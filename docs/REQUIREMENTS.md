@@ -5,7 +5,7 @@
 | Product | WHIN-MKT, the marketing platform of WHINERP (beside WHIN-Finance, WHIN-CRM, WHIN-HR) |
 | Version | 1.0 draft · 1 Dec 2026 |
 | Launch markets | India, United Arab Emirates (then KSA, Oman, Qatar, Bahrain, Egypt) |
-| Related | [PRODUCT_PLAN.md](PRODUCT_PLAN.md) · [WORKFLOW.md](WORKFLOW.md) · [tracker/stories.json](../tracker/stories.json) · [TRACKER.md](../tracker/TRACKER.md) · Design: [design/](../design/) |
+| Related | [PRODUCT_PLAN.md](PRODUCT_PLAN.md) · [WORKFLOW.md](WORKFLOW.md) · [tracker/stories.json](../tracker/stories.json) · [TRACKER.md](../tracker/TRACKER.md) · Design: [UI guidelines](../design/finance-ui-guidelines.md), [UI/UX Handbook (PDF)](../design/WHINERP_UI_UX_Handbook.pdf) |
 
 How to read this document: section 6 lists the requirements per module. Each requirement points to the **stories** (e.g. `M07-06`) that deliver it. The stories, with their acceptance criteria, live in `tracker/stories.json` and are the unit of build, review and testing.
 

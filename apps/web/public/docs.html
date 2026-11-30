@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" dir="ltr" data-theme="light">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WHIN-MKT · Docs</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/css/whin-tokens.css"><link rel="stylesheet" href="/css/whin-components.css"><link rel="stylesheet" href="/css/whin-shell.css"><link rel="stylesheet" href="/app.css">
@@ -13,7 +13,7 @@
 import { loadIcons, header, wireTheme, md, esc } from '/shared.js';
 await loadIcons();
 const f = new URLSearchParams(location.search).get('f') || 'docs/REQUIREMENTS.md';
-const NAV = [['docs/REQUIREMENTS.md','Requirements'],['docs/WORKFLOW.md','Workflow'],['docs/REVIEW_CHECKLIST.md','Review checklist'],['docs/testing/README.md','Hand testing'],['docs/testing/M00-foundation-and-app-shell.md','Hand test · M00'],['tracker/TRACKER.md','Tracker (Markdown)'],['docs/PRODUCT_PLAN.md','Product plan'],['docs/adr/0001-stack.md','ADR-0001 Stack'],['README.md','README'],['CLAUDE.md','CLAUDE.md']];
+const NAV = [['docs/REQUIREMENTS.md','Requirements'],['docs/WORKFLOW.md','Workflow'],['docs/REVIEW_CHECKLIST.md','Review checklist'],['docs/testing/README.md','Hand testing'],['docs/testing/M00-foundation-and-app-shell.md','Hand test · M00'],['tracker/TRACKER.md','Tracker (Markdown)'],['docs/PRODUCT_PLAN.md','Product plan'],['docs/adr/0001-stack.md','ADR-0001 Stack'],['README.md','README'],['CLAUDE.md','CLAUDE.md'],['design/finance-ui-guidelines.md','Design guidelines']];
 const active = { 'docs/REQUIREMENTS.md': 'Requirements', 'docs/WORKFLOW.md': 'Workflow' }[f] || '';
 document.getElementById('hdr').innerHTML = header(active); wireTheme();
 document.getElementById('side').innerHTML = NAV.map(([p, l]) => `<a href="?f=${p}"${p === f ? ' aria-current="page"' : ''}>${l}</a>`).join('');

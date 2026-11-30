@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" dir="ltr" data-theme="light">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WHIN-MKT · Build tracker</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/css/whin-tokens.css"><link rel="stylesheet" href="/css/whin-components.css"><link rel="stylesheet" href="/css/whin-shell.css"><link rel="stylesheet" href="/app.css">
@@ -49,7 +49,7 @@ function open(id) {
   const s = data.stories.find(x => x.id === id), m = data.modules.find(x => x.id === s.module);
   document.getElementById('overlay').innerHTML = `<div class="scrim sheet" id="scrim"><div class="side-sheet lg" role="dialog" aria-modal="true" aria-label="${esc(s.id)}">
    <div class="overlay-head"><div class="overlay-title"><h2 class="h2">${esc(s.id)} · ${esc(s.title)}</h2><p>${esc(m.id)} ${esc(m.name)} · ${s.priority} · size ${s.size}</p></div><button class="icon-button" id="x" aria-label="Close">${ic('x')}</button></div>
-   <div class="overlay-body" style="display:grid;gap:16px">${chip(s.status)}<p>${esc(s.story)}</p>
+   <div class="overlay-body" style="display:grid;gap:16px"><div>${chip(s.status)}</div><p>${esc(s.story)}</p>
    <div><h3 class="h2">Acceptance criteria</h3><ol class="ac">${s.acceptance.map(a => `<li>${esc(a).replace(/`([^`]+)`/g,'<code>$1</code>')}</li>`).join('')}</ol></div>
    <dl class="fact-list"><div><dt>Branch</dt><dd>${s.branch ? `<code>${esc(s.branch)}</code>` : '—'}</dd></div><div><dt>Started</dt><dd>${s.startedAt || '—'}</dd></div><div><dt>Built</dt><dd>${s.builtAt || '—'}</dd></div><div><dt>Done</dt><dd>${s.doneAt || '—'}</dd></div><div><dt>Commit</dt><dd>${s.commit || '—'}</dd></div><div><dt>Notes</dt><dd>${esc(s.notes) || '—'}</dd></div></dl>
    <div><h3 class="h2">Commands</h3><pre style="background:var(--surface-2);padding:12px;border-radius:6px;border:1px solid var(--line);overflow-x:auto">npm run story -- start ${s.id}\nnpm run story -- built ${s.id}\nnpm run story -- done ${s.id}</pre></div>
