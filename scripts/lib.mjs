@@ -24,7 +24,7 @@ export const inGit = () => git('rev-parse --is-inside-work-tree', { quiet: true 
 /** Commit tracker (and review) changes so branches can be switched cleanly. */
 export function commitTracker(msg) {
   if (!inGit()) return;
-  git('add tracker docs/reviews', { quiet: true });
+  git('add -- ' + ['tracker', 'docs/reviews'].filter((d) => existsSync(join(ROOT, d))).join(' '), { quiet: true });
   if (git('diff --cached --quiet', { quiet: true }) === null) git(`commit -q -m "${msg.replace(/"/g, "'")}"`, { quiet: true });
 }
 
