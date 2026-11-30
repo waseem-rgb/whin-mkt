@@ -1,0 +1,252 @@
+# WHIN-MKT build tracker
+
+_Generated from `tracker/stories.json` by `npm run tracker`. Do not edit by hand — use the `npm run story` / `npm run module` commands._
+
+**Progress:** 1 of 98 stories done (1%) · To do: 97 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 1
+
+## Modules
+
+| Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M00 | Foundation and app shell | MVP | Building | 1/10 | █░░░░░░░░░ 10% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
+| M01 | Contacts, segments and consent [2] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
+| M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
+| M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M06 | Email marketing [3] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
+| M08 | Lead capture and scoring [5] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
+| M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
+| M14 | Events and webinars [10] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
+| M15 | Loyalty and referrals [14] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
+| M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
+| M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
+
+## M00 · Foundation and app shell — Building
+
+Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languages, audit log, country-pack engine.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M00-01 | Repository, local environment and build tracker | Must | M | Done | `main` | 2026-12-01 |
+| M00-02 | Production stack decision and project skeleton | Must | M | To do |  |  |
+| M00-03 | WHIN app shell | Must | M | To do |  |  |
+| M00-04 | Company, brand and user sign-in | Must | L | To do |  |  |
+| M00-05 | Roles and permissions | Must | M | To do |  |  |
+| M00-06 | Languages: English, Arabic, Hindi | Must | M | To do |  |  |
+| M00-07 | Country-pack engine | Must | L | To do |  |  |
+| M00-08 | Inbox and approvals | Must | M | To do |  |  |
+| M00-09 | Audit log | Must | S | To do |  |  |
+| M00-10 | Links to WHIN-Finance and WHIN-CRM | Must | L | To do |  |  |
+
+## M01 · Contacts, segments and consent — Not started
+
+Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL rights.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M01-01 | Contact record | Must | M | To do |  |  |
+| M01-02 | Import contacts with consent proof | Must | M | To do |  |  |
+| M01-03 | Consent ledger | Must | L | To do |  |  |
+| M01-04 | Privacy notices | Must | S | To do |  |  |
+| M01-05 | Data-subject rights requests | Must | M | To do |  |  |
+| M01-06 | Lists and dynamic segments | Must | L | To do |  |  |
+| M01-07 | Segment from plain words (Audience agent) | Should | M | To do |  |  |
+| M01-08 | Preference centre and unsubscribe | Must | M | To do |  |  |
+
+## M02 · AI core — Not started
+
+AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI audit.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M02-01 | AI gateway | Must | M | To do |  |  |
+| M02-02 | WHIN AI copilot panel | Must | M | To do |  |  |
+| M02-03 | AI suggestion chip | Must | S | To do |  |  |
+| M02-04 | Agent runtime and tools | Must | L | To do |  |  |
+| M02-05 | Guardrails and autonomy settings | Must | M | To do |  |  |
+| M02-06 | Brand voice and knowledge | Should | M | To do |  |  |
+| M02-07 | AI evaluation suite | Should | M | To do |  |  |
+
+## M03 · Marketing plan, goals and budget — Not started
+
+Plan, goals, budget split, Finance cost centres, actuals, pacing.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M03-01 | Marketing plan and goals | Must | M | To do |  |  |
+| M03-02 | Budget split | Must | M | To do |  |  |
+| M03-03 | Sync budgets with WHIN-Finance | Must | L | To do |  |  |
+| M03-04 | Actuals from Finance | Must | M | To do |  |  |
+| M03-05 | Strategist agent plan draft | Should | M | To do |  |  |
+| M03-06 | Pacing alerts | Should | S | To do |  |  |
+
+## M04 · Campaigns and calendar — Not started
+
+Campaign records, activities, calendar, approvals, A/B tests.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M04-01 | Campaign record | Must | L | To do |  |  |
+| M04-02 | Campaign activities | Must | M | To do |  |  |
+| M04-03 | Marketing calendar | Must | M | To do |  |  |
+| M04-04 | Campaign approval | Must | S | To do |  |  |
+| M04-05 | A/B tests | Should | M | To do |  |  |
+| M04-06 | Campaign list and saved views | Must | S | To do |  |  |
+
+## M05 · Content and asset library — Not started
+
+Brand kit, assets, templates, approval workflow, Content agent.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M05-01 | Brand kit | Must | S | To do |  |  |
+| M05-02 | Asset library | Must | M | To do |  |  |
+| M05-03 | Templates | Must | M | To do |  |  |
+| M05-04 | Approval workflow for content | Must | S | To do |  |  |
+| M05-05 | Content agent drafts | Should | M | To do |  |  |
+
+## M06 · Email marketing — Not started
+
+Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M06-01 | Sending domain and deliverability setup | Must | M | To do |  |  |
+| M06-02 | Drag-and-drop email builder | Must | L | To do |  |  |
+| M06-03 | Send and schedule email | Must | M | To do |  |  |
+| M06-04 | Bounces, complaints and unsubscribes | Must | M | To do |  |  |
+| M06-05 | Email reports | Must | S | To do |  |  |
+
+## M07 · WhatsApp, SMS and push — Not started
+
+WhatsApp Cloud API, templates, SMS (DLT / TDRA), push, Compliance guard, cost estimate.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M07-01 | WhatsApp Business connection | Must | L | To do |  |  |
+| M07-02 | WhatsApp templates | Must | M | To do |  |  |
+| M07-03 | WhatsApp broadcast and cost estimate | Must | M | To do |  |  |
+| M07-04 | Shared inbox for replies | Should | M | To do |  |  |
+| M07-05 | SMS India (DLT) | Must | M | To do |  |  |
+| M07-06 | SMS UAE (TDRA) | Must | M | To do |  |  |
+| M07-07 | Push notifications | Should | M | To do |  |  |
+| M07-08 | Compliance guard on every send | Must | M | To do |  |  |
+
+## M08 · Lead capture and scoring — Not started
+
+Forms, landing pages, pop-ups, lead scoring, MQL to SQL hand-off to WHIN-CRM.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M08-01 | Form builder | Must | M | To do |  |  |
+| M08-02 | Landing page builder | Must | L | To do |  |  |
+| M08-03 | Pop-ups | Could | S | To do |  |  |
+| M08-04 | Lead scoring model | Must | M | To do |  |  |
+| M08-05 | MQL → SQL hand-off to WHIN-CRM | Must | M | To do |  |  |
+
+## M09 · Journeys and automation — Not started
+
+Visual journey builder, triggers, waits, splits, drips, journey agent.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M09-01 | Journey canvas | Must | L | To do |  |  |
+| M09-02 | Triggers | Must | M | To do |  |  |
+| M09-03 | Actions | Must | M | To do |  |  |
+| M09-04 | Journey engine reliability | Must | L | To do |  |  |
+| M09-05 | Journey from a sentence (Journey agent) | Should | M | To do |  |  |
+| M09-06 | Starter journeys | Should | S | To do |  |  |
+
+## M10 · Analytics, attribution and ROI — Not started
+
+Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Analyst agent.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M10-01 | Home figures and dashboards | Must | M | To do |  |  |
+| M10-02 | Funnel report | Must | M | To do |  |  |
+| M10-03 | Campaign ROI from Finance invoices | Must | L | To do |  |  |
+| M10-04 | Attribution models | Should | L | To do |  |  |
+| M10-05 | Analyst agent weekly report | Should | M | To do |  |  |
+
+## M11 · Website tracking, UTM and SEO — Not started
+
+Tracking script, visitor identity, UTM builder, page analytics, SEO checks, cookie consent.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M11-01 | Tracking script | Must | M | To do |  |  |
+| M11-02 | Cookie consent banner | Must | M | To do |  |  |
+| M11-03 | UTM builder and link manager | Must | S | To do |  |  |
+| M11-04 | Page analytics | Should | M | To do |  |  |
+| M11-05 | SEO checks | Could | M | To do |  |  |
+
+## M12 · Social media — Not started
+
+Account connections, post scheduler, unified inbox, basic listening.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M12-01 | Connect social accounts | Must | M | To do |  |  |
+| M12-02 | Post scheduler | Must | M | To do |  |  |
+| M12-03 | Unified social inbox | Should | L | To do |  |  |
+| M12-04 | Basic listening | Could | M | To do |  |  |
+
+## M13 · Ads integration — Not started
+
+Google (Data Manager API), Meta, LinkedIn sync, audiences, offline conversions, pacing.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M13-01 | Connect Google, Meta, LinkedIn ad accounts | Must | M | To do |  |  |
+| M13-02 | Audiences to ad platforms | Must | M | To do |  |  |
+| M13-03 | Offline conversions | Must | L | To do |  |  |
+| M13-04 | Ads pacing (Ads agent) | Should | M | To do |  |  |
+
+## M14 · Events and webinars — Not started
+
+Events, registration, tickets, QR check-in, follow-ups.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M14-01 | Events and registration | Must | M | To do |  |  |
+| M14-02 | Tickets and payments | Should | M | To do |  |  |
+| M14-03 | QR check-in | Must | S | To do |  |  |
+| M14-04 | Event follow-ups | Must | S | To do |  |  |
+
+## M15 · Loyalty and referrals — Not started
+
+Points from Finance invoices, rewards, tiers, referral codes.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M15-01 | Loyalty programme and points | Must | M | To do |  |  |
+| M15-02 | Rewards and tiers | Must | M | To do |  |  |
+| M15-03 | Referral codes | Must | S | To do |  |  |
+
+## M16 · Surveys and feedback — Not started
+
+NPS, CSAT, survey builder, results feeding segments and CRM tasks.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M16-01 | NPS and CSAT surveys | Must | M | To do |  |  |
+| M16-02 | Survey builder | Should | M | To do |  |  |
+| M16-03 | Feedback to segments and CRM | Must | S | To do |  |  |
+
+## M17 · Autopilot and advanced AI — Not started
+
+Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, MCP server.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M17-01 | Autopilot mode | Must | L | To do |  |  |
+| M17-02 | Send-time optimisation | Should | M | To do |  |  |
+| M17-03 | Predictive lead and churn scores | Should | L | To do |  |  |
+| M17-04 | MCP server | Could | M | To do |  |  |

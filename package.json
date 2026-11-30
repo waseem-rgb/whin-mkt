@@ -1,0 +1,16 @@
+{
+  "name": "whin-mkt",
+  "version": "0.0.1",
+  "private": true,
+  "description": "WHIN-MKT — marketing platform of WHINERP (India, UAE)",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/server.mjs",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/server.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.mjs\"",
+    "tracker": "node scripts/tracker.mjs",
+    "story": "node scripts/story.mjs",
+    "module": "node scripts/module.mjs"
+  }
+}
