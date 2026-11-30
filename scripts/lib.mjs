@@ -21,6 +21,13 @@ export function git(cmd, { quiet = false } = {}) {
 }
 export const inGit = () => git('rev-parse --is-inside-work-tree', { quiet: true }) === 'true';
 
+/** Commit tracker (and review) changes so branches can be switched cleanly. */
+export function commitTracker(msg) {
+  if (!inGit()) return;
+  git('add tracker docs/reviews', { quiet: true });
+  if (git('diff --cached --quiet', { quiet: true }) === null) git(`commit -q -m "${msg.replace(/"/g, "'")}"`, { quiet: true });
+}
+
 export function findStory(data, id) {
   const s = data.stories.find((x) => x.id.toLowerCase() === String(id || '').toLowerCase());
   if (!s) fail(`No story "${id}". See tracker/TRACKER.md for ids.`);

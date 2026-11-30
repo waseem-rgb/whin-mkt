@@ -1,7 +1,7 @@
 // npm run module -- <status|review|close> <Mxx>
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { load, save, findModule, storiesOf, today, git, inGit, fail, ok, ROOT } from './lib.mjs';
+import { load, save, findModule, storiesOf, today, git, inGit, commitTracker, fail, ok, ROOT } from './lib.mjs';
 
 const [cmd, id] = process.argv.slice(2);
 const data = load();
@@ -41,7 +41,7 @@ switch (cmd) {
     }
     st.forEach((s) => { if (s.status === 'Built') s.status = 'In review'; });
     m.status = 'In review'; m.review = `docs/reviews/${m.id}-review.md`;
-    save(data);
+    save(data); commitTracker(`${m.id}: review opened`);
     ok(`Review opened: docs/reviews/${m.id}-review.md — go through the checklist on localhost, log issues, then: npm run module -- close ${m.id}`);
     break;
   }
