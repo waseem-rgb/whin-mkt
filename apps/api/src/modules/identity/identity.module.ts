@@ -4,26 +4,30 @@ import pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { TenantModule } from '../tenant/tenant.module.js';
+import { ApprovalLimitsService } from './approval-limits.service.js';
 import { AUTH, createAuth } from './auth.js';
 import { CompanyUsersController } from './company-users.controller.js';
 import { InvitationsService } from './invitations.service.js';
 import { MAILER, type Mailer, SmtpMailer } from './mailer.js';
 import { MembershipsService } from './memberships.service.js';
+import { RolesController } from './roles.controller.js';
 import { SessionController } from './session.controller.js';
 import { SessionGuard } from './session.guard.js';
 
 const AUTH_POOL = Symbol('AuthPool');
 
 /**
- * Sign-in, sessions, people and invitations (M00-04). The session guard runs before every
+ * Sign-in, sessions, people and invitations (M00-04); roles, permissions and approval limits (M00-05). The session guard runs before every
  * endpoint of the app; endpoints that work signed out are marked @Public().
  */
 @Module({
   imports: [TenantModule],
-  controllers: [SessionController, CompanyUsersController],
+  controllers: [SessionController, CompanyUsersController, RolesController],
   providers: [
     MembershipsService,
     InvitationsService,
+    // M00-05: approval limits; other modules ask limits.needsApproval(user, { audienceSize, spend }).
+    ApprovalLimitsService,
     { provide: APP_GUARD, useClass: SessionGuard },
     {
       // The sign-in library's connections: the API's login, inside the identity schema.
@@ -53,7 +57,7 @@ const AUTH_POOL = Symbol('AuthPool');
         }),
     },
   ],
-  exports: [AUTH, MAILER],
+  exports: [AUTH, MAILER, ApprovalLimitsService],
 })
 export class IdentityModule implements OnApplicationShutdown {
   constructor(@Inject(AUTH_POOL) private readonly pool: pg.Pool) {}

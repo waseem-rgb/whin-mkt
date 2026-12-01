@@ -142,6 +142,32 @@ const MESSAGES = {
     ar: 'هذه القيمة غير صالحة.',
     hi: 'यह मान मान्य नहीं है।',
   },
+  // M00-05: roles, permissions and approval limits
+  last_owner: {
+    en: 'A company always keeps at least one owner.',
+    ar: 'يجب أن يبقى للشركة مالك واحد على الأقل دائمًا.',
+    hi: 'कंपनी में हमेशा कम से कम एक मालिक होना चाहिए।',
+  },
+  own_role: {
+    en: 'You cannot change your own role. Ask another owner.',
+    ar: 'لا يمكنك تغيير دورك بنفسك. اطلب ذلك من مالك آخر.',
+    hi: 'आप अपनी भूमिका खुद नहीं बदल सकते। किसी दूसरे मालिक से कहें।',
+  },
+  own_membership: {
+    en: 'You cannot remove yourself. Ask another owner.',
+    ar: 'لا يمكنك إزالة نفسك. اطلب ذلك من مالك آخر.',
+    hi: 'आप खुद को नहीं हटा सकते। किसी दूसरे मालिक से कहें।',
+  },
+  owner_invite_only: {
+    en: 'Only an owner can invite another owner.',
+    ar: 'لا يمكن دعوة مالك جديد إلا من قِبل مالك.',
+    hi: 'केवल मालिक ही किसी दूसरे मालिक को आमंत्रित कर सकता है।',
+  },
+  brands_required: {
+    en: 'Choose at least one brand for an agency member.',
+    ar: 'اختر علامة تجارية واحدة على الأقل لعضو الوكالة.',
+    hi: 'एजेंसी सदस्य के लिए कम से कम एक ब्रांड चुनें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

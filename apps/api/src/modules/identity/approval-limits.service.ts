@@ -1,0 +1,129 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type pg from 'pg';
+import { Database } from '../../database/database.js';
+import { ApiError, type FieldProblem } from '../../errors/api-error.js';
+import { compareAmounts, isAmount, normaliseAmount } from './decimal-amount.js';
+import { ALL_ROLE_KEYS, type AnyRoleKey } from './permissions.js';
+
+/**
+ * R-ROLE-2: what one person (or agent) may do without approval. `maxAudience`: the most people one
+ * send may reach; `maxSpend`: the most one item may commit, in the company's currency (a decimal
+ * string, never a float). null = no limit; 0 = everything needs approval.
+ */
+export type ApprovalLimit = { maxAudience: number | null; maxSpend: string | null; currency: string };
+export type RoleLimits = ApprovalLimit & { role: AnyRoleKey; editable: boolean; isDefault: boolean };
+
+/** Roles whose limits an Owner may change. The Owner has no limit and approves above the others. */
+export const LIMITED_ROLES = ALL_ROLE_KEYS.filter((role): role is Exclude<AnyRoleKey, 'owner'> => role !== 'owner');
+
+/**
+ * The defaults until an Owner changes them. Spend depends on the currency (the same number would
+ * mean very different money in INR and AED); any other currency uses the AED-sized numbers.
+ */
+const DEFAULT_SPEND: Record<string, Partial<Record<AnyRoleKey, string>>> = {
+  INR: { marketing_manager: '100000', marketer: '10000' },
+  AED: { marketing_manager: '5000', marketer: '500' },
+};
+const DEFAULT_AUDIENCE: Record<AnyRoleKey, number | null> = {
+  owner: null,
+  marketing_manager: 50000,
+  marketer: 5000,
+  viewer: 0,
+  agency: 0,
+  ai_agent: 0,
+};
+
+export function defaultLimit(role: AnyRoleKey, currency: string): ApprovalLimit {
+  if (role === 'owner') return { maxAudience: null, maxSpend: null, currency };
+  const spend = (DEFAULT_SPEND[currency] ?? DEFAULT_SPEND.AED!)[role] ?? '0';
+  return { maxAudience: DEFAULT_AUDIENCE[role], maxSpend: spend, currency };
+}
+
+/** What M00-08 (Inbox) and M07 (sends) ask before acting. */
+export type ApprovalCheck = { audienceSize?: number; spend?: string };
+export type ApprovalAnswer = {
+  needed: boolean;
+  /** Which limit the action is over. */
+  reasons: ('audience_over_limit' | 'spend_over_limit')[];
+  limit: ApprovalLimit;
+};
+
+/** Whether an action within these limits needs someone's approval first (pure; no database). */
+export function needsApprovalWithin(limit: ApprovalLimit, check: ApprovalCheck): ApprovalAnswer {
+  const reasons: ApprovalAnswer['reasons'] = [];
+  if (check.audienceSize !== undefined) {
+    if (!Number.isInteger(check.audienceSize) || check.audienceSize < 0) throw new Error('audienceSize must be a whole number ≥ 0');
+    if (limit.maxAudience !== null && check.audienceSize > limit.maxAudience) reasons.push('audience_over_limit');
+  }
+  if (check.spend !== undefined) {
+    if (!isAmount(check.spend)) throw new Error('spend must be a decimal string');
+    if (limit.maxSpend !== null && compareAmounts(check.spend, limit.maxSpend) > 0) reasons.push('spend_over_limit');
+  }
+  return { needed: reasons.length > 0, reasons, limit };
+}
+
+type LimitRow = { role: AnyRoleKey; max_audience: number | null; max_spend: string | null };
+
+/** Approval limits per company and role (M00-05). */
+@Injectable()
+export class ApprovalLimitsService {
+  constructor(@Inject(Database) private readonly database: Database) {}
+
+  /** Every role's limits in the company (defaults where none was set). */
+  list(tenantId: string): Promise<RoleLimits[]> {
+    return this.database.inTenant(tenantId, (client) => this.read(client));
+  }
+
+  /** One role's limit in the company. */
+  async limitOf(tenantId: string, role: AnyRoleKey): Promise<ApprovalLimit> {
+    const { maxAudience, maxSpend, currency } = (await this.list(tenantId)).find((item) => item.role === role)!;
+    return { maxAudience, maxSpend, currency };
+  }
+
+  /**
+   * limits.needsApproval(user, { audienceSize, spend }): true when the action is over the person's
+   * role limits in their company, so it must wait in the Inbox (M00-08). `spend` is a decimal string
+   * in the company's currency. An Owner never needs approval.
+   */
+  async needsApproval(user: { tenantId: string; role: AnyRoleKey }, check: ApprovalCheck): Promise<ApprovalAnswer> {
+    return needsApprovalWithin(await this.limitOf(user.tenantId, user.role), check);
+  }
+
+  /** An Owner sets one role's limits; null = no limit. */
+  set(tenantId: string, userId: string, role: AnyRoleKey, body: Record<string, unknown>): Promise<RoleLimits[]> {
+    if (!(LIMITED_ROLES as readonly string[]).includes(role)) throw ApiError.notFound();
+    const problems: FieldProblem[] = [];
+    const audience = body.maxAudience;
+    const spend = body.maxSpend;
+    const audienceOk = audience === null || (typeof audience === 'number' && Number.isInteger(audience) && audience >= 0 && audience <= 2_000_000_000);
+    const spendOk = spend === null || isAmount(spend);
+    if (!audienceOk) problems.push({ field: 'maxAudience', code: audience === undefined ? 'field_required' : 'field_invalid' });
+    if (!spendOk) problems.push({ field: 'maxSpend', code: spend === undefined ? 'field_required' : 'field_invalid' });
+    if (problems.length) throw ApiError.invalidFields(problems);
+    return this.database.inTenant(tenantId, async (client) => {
+      await client.query(
+        `INSERT INTO identity.approval_limits (role, max_audience, max_spend, updated_by) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (tenant_id, role) DO UPDATE
+           SET max_audience = excluded.max_audience, max_spend = excluded.max_spend,
+               updated_by = excluded.updated_by, updated_at = now()`,
+        [role, audience, spend, userId],
+      );
+      // M00-09: audit approval limits changed (role, before/after)
+      return this.read(client);
+    });
+  }
+
+  private async read(client: pg.PoolClient): Promise<RoleLimits[]> {
+    const { rows: company } = await client.query<{ currency: string }>('SELECT currency FROM tenant.companies');
+    const currency = company[0]?.currency;
+    if (!currency) throw ApiError.notFound();
+    const { rows } = await client.query<LimitRow>('SELECT role, max_audience, max_spend::text AS max_spend FROM identity.approval_limits');
+    return ALL_ROLE_KEYS.map((role) => {
+      const saved = rows.find((row) => row.role === role);
+      const limit = saved
+        ? { maxAudience: saved.max_audience, maxSpend: saved.max_spend === null ? null : normaliseAmount(saved.max_spend), currency }
+        : defaultLimit(role, currency);
+      return { role, ...limit, editable: role !== 'owner', isDefault: !saved };
+    });
+  }
+}

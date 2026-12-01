@@ -54,17 +54,24 @@ export const SAMPLE_COMPANIES: SampleCompany[] = [
   },
 ];
 
-export const SAMPLE_USERS: { email: string; name: string; language: 'en' | 'ar' | 'hi'; memberships: [string, Role][] }[] = [
+/** A membership: company, role and, for Agency, the names of the brands they work on (M00-05). */
+type SampleMembership = [string, Role] | [string, 'agency', string[]];
+
+export const SAMPLE_USERS: { email: string; name: string; language: 'en' | 'ar' | 'hi'; memberships: SampleMembership[] }[] = [
   { email: 'owner@desertbloom.test', name: 'Layla Haddad', language: 'en', memberships: [[DESERT_BLOOM_ID, 'owner']] },
   { email: 'owner@lotusretail.test', name: 'Priya Sharma', language: 'en', memberships: [[LOTUS_ID, 'owner']] },
   { email: 'marketer@lotusretail.test', name: 'Arjun Mehta', language: 'en', memberships: [[LOTUS_ID, 'marketer']] },
+  // M00-05: one sample person per role.
+  { email: 'manager@lotusretail.test', name: 'Kavya Nair', language: 'en', memberships: [[LOTUS_ID, 'marketing_manager']] },
+  { email: 'viewer@lotusretail.test', name: 'Rohan Gupta', language: 'en', memberships: [[LOTUS_ID, 'viewer']] },
   {
     email: 'agency@example.test',
     name: 'Sam Agency',
     language: 'en',
     memberships: [
-      [DESERT_BLOOM_ID, 'agency'],
-      [LOTUS_ID, 'agency'],
+      [DESERT_BLOOM_ID, 'agency', ['Desert Bloom']],
+      // Lotus Home only: the agency does not see Lotus Kids.
+      [LOTUS_ID, 'agency', ['Lotus Home']],
     ],
   },
 ];
@@ -108,12 +115,20 @@ export async function seed(adminUrl: string, password: string, log = console.log
         );
       }
       for (const user of SAMPLE_USERS) {
-        for (const [companyId, role] of user.memberships) {
+        for (const [companyId, role, brands] of user.memberships) {
           if (companyId !== company.id) continue;
-          await client.query(
+          const { rowCount } = await client.query(
             `INSERT INTO identity.memberships (user_id, role) VALUES ($1, $2) ON CONFLICT (user_id, tenant_id) DO NOTHING`,
             [userIds.get(user.email), role],
           );
+          // Only for a new membership: brands an owner changed later are never put back.
+          if (rowCount && brands) {
+            await client.query(
+              `INSERT INTO identity.membership_brands (user_id, brand_id)
+               SELECT $1, id FROM tenant.brands WHERE name = ANY($2::text[])`,
+              [userIds.get(user.email), brands],
+            );
+          }
         }
       }
     }

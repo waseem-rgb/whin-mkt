@@ -1,0 +1,155 @@
+// M00-05: the built-in roles and what each may do (REQUIREMENTS §2, R-ROLE-1). Permissions are
+// stable names "<area>:<action>"; they cover today's screens and the MVP modules ahead, so later
+// stories only use them. Roles are fixed sets (not editable). docs/permissions.md shows this matrix
+// and permissions.test.ts fails when the two differ (regenerate with renderPermissionMatrix()).
+import { ROLE_KEYS, type RoleKey } from './roles.js';
+
+/** Every permission, with one plain sentence for the matrix document. Order is the document's. */
+export const PERMISSION_INFO = {
+  'company:edit': 'Change company settings (names, currency, time zone, number format)',
+  'brands:manage': 'Add, rename, archive and restore brands',
+  'users:view': 'See the company’s members and the Roles & limits page',
+  'users:invite': 'Invite people and manage open invitations (inviting an Owner: Owners only)',
+  'users:manage': 'Change a member’s role and brands, remove members',
+  'limits:edit': 'Change each role’s approval limits',
+  'audit:view': 'Read the audit log',
+  'country-packs:view': 'Read the country packs (rules, holidays, laws)',
+  'country-packs:check': 'Check an intended send against the country rules',
+  'integrations:manage': 'Connect and configure Finance, CRM and channel providers',
+  'contacts:view': 'See contacts, lists and segments',
+  'contacts:edit': 'Create and change contacts, consent records, lists and segments',
+  'contacts:export': 'Export contacts to a file',
+  'plan:view': 'See the marketing plan and goals',
+  'plan:edit': 'Create and change the marketing plan and goals',
+  'budget:view': 'See budgets and spend',
+  'budget:edit': 'Create and change budget lines',
+  'budget:approve': 'Approve budgets and spend (within the role’s limits)',
+  'campaigns:view': 'See campaigns and the calendar',
+  'campaigns:edit': 'Create and change campaigns and activities',
+  'campaigns:approve': 'Approve campaigns',
+  'content:view': 'See content, assets and templates',
+  'content:edit': 'Create and change content, assets and templates',
+  'content:approve': 'Approve content',
+  'sends:send': 'Send or schedule messages (within the role’s limits)',
+  'sends:approve': 'Approve sends above another person’s limits',
+  'journeys:view': 'See journeys',
+  'journeys:edit': 'Create and change journeys',
+  'journeys:activate': 'Start and stop journeys',
+  'analytics:view': 'See reports, dashboards and ROI',
+  'agents:use': 'Ask AI agents for drafts and proposals',
+  'agents:configure': 'Set each agent’s autonomy and limits',
+  'approvals:decide': 'Approve, send back or reject requests in the Inbox',
+} as const;
+
+export type Permission = keyof typeof PERMISSION_INFO;
+export const PERMISSIONS = Object.keys(PERMISSION_INFO) as Permission[];
+
+export function isPermission(value: unknown): value is Permission {
+  return typeof value === 'string' && value in PERMISSION_INFO;
+}
+
+/**
+ * The AI agent role: not a person's role (people get ROLE_KEYS), the set every agent works within
+ * (M02). Agents act only through registered tools; each tool checks these permissions and limits.
+ */
+export const AGENT_ROLE = 'ai_agent' as const;
+export type AnyRoleKey = RoleKey | typeof AGENT_ROLE;
+export const ALL_ROLE_KEYS: readonly AnyRoleKey[] = [...ROLE_KEYS, AGENT_ROLE];
+
+const ALL = PERMISSIONS;
+const without = (...excluded: Permission[]) => ALL.filter((permission) => !excluded.includes(permission));
+
+/** What each built-in role may do. */
+export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
+  // Everything; sets limits and agent autonomy; approves above limits.
+  owner: ALL,
+  // Plan, budget, campaigns, approvals within limits, settings except roles, limits and agents.
+  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure'),
+  // Creates content, segments, campaigns, journeys; sends within limits.
+  marketer: [
+    'users:view',
+    'country-packs:view',
+    'country-packs:check',
+    'contacts:view',
+    'contacts:edit',
+    'plan:view',
+    'budget:view',
+    'campaigns:view',
+    'campaigns:edit',
+    'content:view',
+    'content:edit',
+    'sends:send',
+    'journeys:view',
+    'journeys:edit',
+    'journeys:activate',
+    'analytics:view',
+    'agents:use',
+  ],
+  // Reads reports and calendars. No contacts (personal data).
+  viewer: ['users:view', 'country-packs:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view'],
+  // Works on assigned brands only; cannot export contacts; does not see the company's people.
+  agency: [
+    'country-packs:view',
+    'country-packs:check',
+    'contacts:view',
+    'contacts:edit',
+    'campaigns:view',
+    'campaigns:edit',
+    'content:view',
+    'content:edit',
+    'sends:send',
+    'journeys:view',
+    'journeys:edit',
+    'analytics:view',
+    'agents:use',
+  ],
+  // Drafts and proposes through registered tools; never approves, exports or configures.
+  ai_agent: [
+    'country-packs:view',
+    'country-packs:check',
+    'contacts:view',
+    'contacts:edit',
+    'plan:view',
+    'plan:edit',
+    'budget:view',
+    'campaigns:view',
+    'campaigns:edit',
+    'content:view',
+    'content:edit',
+    'sends:send',
+    'journeys:view',
+    'journeys:edit',
+    'analytics:view',
+  ],
+};
+
+export function permissionsOf(role: AnyRoleKey): Permission[] {
+  return [...ROLE_PERMISSIONS[role]];
+}
+
+export function roleHas(role: AnyRoleKey, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/** Roles whose members see only the brands assigned to them. */
+export const BRAND_SCOPED_ROLES: readonly AnyRoleKey[] = ['agency'];
+
+const ROLE_TITLES: Record<AnyRoleKey, string> = {
+  owner: 'Owner',
+  marketing_manager: 'Marketing manager',
+  marketer: 'Marketer',
+  viewer: 'Viewer',
+  agency: 'Agency',
+  ai_agent: 'AI agent',
+};
+
+/** The matrix as a Markdown table, exactly as docs/permissions.md shows it. */
+export function renderPermissionMatrix(): string {
+  const header = `| Permission | What it allows | ${ALL_ROLE_KEYS.map((role) => ROLE_TITLES[role]).join(' | ')} |`;
+  const rule = `| --- | --- | ${ALL_ROLE_KEYS.map(() => ':---:').join(' | ')} |`;
+  const rows = PERMISSIONS.map(
+    (permission) =>
+      `| \`${permission}\` | ${PERMISSION_INFO[permission]} | ${ALL_ROLE_KEYS.map((role) => (roleHas(role, permission) ? '✓' : '–')).join(' | ')} |`,
+  );
+  return [header, rule, ...rows].join('\n');
+}

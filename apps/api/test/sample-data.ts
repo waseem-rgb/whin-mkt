@@ -6,5 +6,7 @@ export const TEST_PASSWORD = 'Test-Password-2026';
 
 export const LOTUS_OWNER = 'owner@lotusretail.test';
 export const LOTUS_MARKETER = 'marketer@lotusretail.test';
+export const LOTUS_MANAGER = 'manager@lotusretail.test';
+export const LOTUS_VIEWER = 'viewer@lotusretail.test';
 export const DESERT_OWNER = 'owner@desertbloom.test';
 export const AGENCY = 'agency@example.test';
