@@ -235,8 +235,9 @@ export class AgentsService implements OnModuleInit {
     if (!usageWithin(usage, tool.limits)) return refuse('tool_limit_exceeded', { asked: usage, limit: tool.limits });
 
     if (tool.kind === 'read') {
-      const output = await this.execute(tool, call, call.company);
-      return log({ outcome: 'executed', output });
+      const output = await this.executeOrRefuse(tool, call, call.company);
+      if (output.refused) return refuse(output.refused.code, output.refused.output);
+      return log({ outcome: 'executed', output: output.value });
     }
 
     // Write tools: daily caps, then autonomy.
@@ -282,9 +283,32 @@ export class AgentsService implements OnModuleInit {
     }).then(async (result) => {
       if (result) return result;
       // "Act within limits": run it now.
-      const output = await this.execute(tool, call, call.company);
-      return log({ outcome: 'executed', output }, usage);
+      const output = await this.executeOrRefuse(tool, call, call.company);
+      if (output.refused) return refuse(output.refused.code, output.refused.output);
+      return log({ outcome: 'executed', output: output.value }, usage);
     });
+  }
+
+  /**
+   * Live Cerebras check (M02 wave A): a tool's own validation (e.g. segment rules) can refuse input
+   * that passed the registry's broad schema. That is the model's mistake, not a failed run: hand
+   * the reason back as a refused step so the model can correct itself within the step limit.
+   * Server errors (5xx, anything that is not an ApiError) still fail the run.
+   */
+  private async executeOrRefuse(
+    tool: AgentTool,
+    call: { runId: string | null; agent: AgentKey; language: Language; dryRun: boolean; input: Record<string, unknown> },
+    company: CompanyContext,
+  ): Promise<{ value?: unknown; refused?: { code: ErrorCode; output?: unknown } }> {
+    try {
+      return { value: await this.execute(tool, call, company) };
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 403) {
+        const fields = error.fields.slice(0, 10).map((field) => ({ field: field.field, code: field.code }));
+        return { refused: { code: 'tool_input_invalid', output: { code: error.code, ...(fields.length > 0 && { fields }) } } };
+      }
+      throw error;
+    }
   }
 
   /** Runs the tool (never in a dry run for write tools) and writes the audit entry as the agent. */

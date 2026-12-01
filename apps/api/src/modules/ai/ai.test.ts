@@ -266,6 +266,15 @@ describe('Agent runtime and tools (M02-04)', () => {
     expect(fake.requests[1]!.messages.at(-1)!.content).toContain('refused (tool_not_registered)');
   });
 
+  it('a tool that refuses the model’s input (e.g. bad segment rules) does not fail the run: the model is told and can try again', async () => {
+    // Found in the live Cerebras check: the model sent rules the segments service refused (400).
+    fake.script(tool('segments.preview', { rules: { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'nonsense', op: 'eq', value: 'x' }] } } }), final());
+    const run = await agents.run({ agent: 'audience', company: await contextFor(LOTUS_OWNER), input: 'x', dryRun: true });
+    expect(run.status).toBe('done');
+    expect(run.steps[1]).toMatchObject({ tool: 'segments.preview', outcome: 'refused', outcomeCode: 'tool_input_invalid' });
+    expect(fake.requests[1]!.messages.at(-1)!.content).toContain('refused (tool_input_invalid)');
+  });
+
   it('checks the person’s permission and the AI agent role per tool', async () => {
     fake.script(tool('contacts.search', { query: 'a' }), final());
     const viewerRun = await agents.run({ agent: 'audience', company: await contextFor(LOTUS_VIEWER), input: 'x', dryRun: false });
