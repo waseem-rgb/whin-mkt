@@ -5,6 +5,8 @@ import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
+import { maskEmail } from '../audit/audit-values.js';
+import { asUser, AuditService } from '../audit/audit.service.js';
 import type { Language } from '../../errors/messages.js';
 import { checkId } from '../tenant/company.service.js';
 import { insertLocalUser } from './local-users.js';
@@ -92,6 +94,7 @@ export class InvitationsService {
     @Inject(Database) private readonly database: Database,
     @Inject(MAILER) private readonly mailer: Mailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   members(tenantId: string): Promise<Member[]> {
@@ -134,8 +137,14 @@ export class InvitationsService {
          VALUES ($1, $2, $3, now() + make_interval(days => $4), $5) RETURNING id`,
         [email, role, hash, INVITATION_DAYS, company.userId],
       );
-      // M00-09: audit invitation created
-      return { invitation: await this.row(client, rows[0]!.id), companyName: await this.companyName(client) };
+      const invitation = await this.row(client, rows[0]!.id);
+      // The log names the invited person by a masked email only (no personal data it doesn't need).
+      await this.audit.record(client, {
+        action: 'create',
+        record: { type: 'invitation', id: invitation.id, label: maskEmail(invitation.email) },
+        after: { email: maskEmail(invitation.email), role: invitation.role, expiresAt: invitation.expires_at.toISOString() },
+      });
+      return { invitation, companyName: await this.companyName(client) };
     });
     await this.sendInvitation(company, result.invitation.email, token, result.companyName, inviterLanguage);
     return toInvitation(result.invitation);
@@ -146,14 +155,24 @@ export class InvitationsService {
     checkId(id);
     const { token, hash } = newToken(company.tenantId);
     const result = await this.database.inTenant(company.tenantId, async (client) => {
+      const { rows: old } = await client.query<{ expires_at: Date }>(
+        'SELECT expires_at FROM identity.invitations WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL FOR UPDATE',
+        [id],
+      );
       const { rowCount } = await client.query(
         `UPDATE identity.invitations SET token_hash = $2, expires_at = now() + make_interval(days => $3), updated_at = now()
           WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL`,
         [id, hash, INVITATION_DAYS],
       );
-      if (!rowCount) throw ApiError.notFound();
-      // M00-09: audit invitation resent
-      return { invitation: await this.row(client, id), companyName: await this.companyName(client) };
+      if (!rowCount || !old[0]) throw ApiError.notFound();
+      const invitation = await this.row(client, id);
+      await this.audit.record(client, {
+        action: 'send',
+        record: { type: 'invitation', id, label: maskEmail(invitation.email) },
+        before: { expiresAt: old[0].expires_at.toISOString() },
+        after: { expiresAt: invitation.expires_at.toISOString() },
+      });
+      return { invitation, companyName: await this.companyName(client) };
     });
     await this.sendInvitation(company, result.invitation.email, token, result.companyName, inviterLanguage);
     return toInvitation(result.invitation);
@@ -162,13 +181,18 @@ export class InvitationsService {
   cancel(tenantId: string, id: string): Promise<void> {
     checkId(id);
     return this.database.inTenant(tenantId, async (client) => {
-      const { rowCount } = await client.query(
+      const { rows } = await client.query<{ email: string }>(
         `UPDATE identity.invitations SET cancelled_at = now(), updated_at = now()
-          WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL`,
+          WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL RETURNING email`,
         [id],
       );
-      if (!rowCount) throw ApiError.notFound();
-      // M00-09: audit invitation cancelled
+      if (!rows[0]) throw ApiError.notFound();
+      await this.audit.record(client, {
+        action: 'cancel',
+        record: { type: 'invitation', id, label: maskEmail(rows[0].email) },
+        before: { status: 'pending' },
+        after: { status: 'cancelled' },
+      });
     });
   }
 
@@ -195,13 +219,14 @@ export class InvitationsService {
     try {
       return await this.database.inTenant(tenantId, async (client) => {
       const invitation = await this.usable(client, body.token as string, true);
-      const { rows: existing } = await client.query<{ id: string; password: string | null }>(
-        `SELECT u.id, a.password FROM identity.users u
+      const { rows: existing } = await client.query<{ id: string; name: string; password: string | null }>(
+        `SELECT u.id, u.name, a.password FROM identity.users u
            LEFT JOIN identity.accounts a ON a.user_id = u.id AND a.provider_id = 'credential'
           WHERE u.email = $1`,
         [invitation.email],
       );
       let userId: string;
+      let userName: string;
       if (existing[0]) {
         // The same 10-wrong-passwords lock as sign-in (identity.sign_in_failures).
         if (await failures.isLocked(invitation.email)) throw new ApiError(429, 'too_many_requests');
@@ -211,6 +236,7 @@ export class InvitationsService {
         }
         await failures.clear(invitation.email);
         userId = existing[0].id;
+        userName = existing[0].name;
       } else {
         const problems: FieldProblem[] = [];
         if (!name) problems.push({ field: 'name', code: 'field_required' });
@@ -224,15 +250,37 @@ export class InvitationsService {
           passwordHash: await hashPassword(password),
           language,
         });
-        // M00-09: audit user created (from invitation)
+        userName = name;
+        // The person accepting is not signed in yet: they are the actor of these entries.
+        await this.audit.record(client, {
+          action: 'create',
+          record: { type: 'user', id: userId, label: name },
+          after: { name, language },
+          actor: asUser({ id: userId, name }),
+        });
       }
-      await client.query(
+      const actor = asUser({ id: userId, name: userName });
+      const { rowCount: joined } = await client.query(
         `INSERT INTO identity.memberships (user_id, role, created_by) VALUES ($1, $2, $3)
          ON CONFLICT (user_id, tenant_id) DO NOTHING`,
         [userId, invitation.role, invitation.invited_by],
       );
+      if (joined) {
+        await this.audit.record(client, {
+          action: 'create',
+          record: { type: 'membership', id: userId, label: userName },
+          after: { role: invitation.role },
+          actor,
+        });
+      }
       await client.query('UPDATE identity.invitations SET accepted_at = now(), updated_at = now() WHERE id = $1', [invitation.id]);
-      // M00-09: audit invitation accepted, membership created
+      await this.audit.record(client, {
+        action: 'accept',
+        record: { type: 'invitation', id: invitation.id, label: maskEmail(invitation.email) },
+        before: { status: 'pending' },
+        after: { status: 'accepted' },
+        actor,
+      });
       return { email: invitation.email };
       });
     } catch (error) {

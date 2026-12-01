@@ -7,6 +7,7 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
+import { requestContextMiddleware } from './modules/audit/request-context.js';
 
 /**
  * Shared set-up for the real server and the tests: request ids first (so every answer has one),
@@ -25,9 +26,12 @@ export function setUpApp(app: INestApplication): INestApplication {
   // The sign-in endpoints (Better Auth) at /auth/... (the browser calls /api/auth/... on the web app).
   // Before the JSON parser: the library reads the body itself.
   const auth = optional<Auth>(app, AUTH);
-  if (auth) server.all(`${AUTH_BASE_PATH}/{*path}`, toNodeHandler(auth));
+  // M00-09: each request runs with its own audit context (request id, address, who), set up
+  // right before its handler so nothing between loses it.
+  if (auth) server.all(`${AUTH_BASE_PATH}/{*path}`, requestContextMiddleware, toNodeHandler(auth));
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
+  server.use(requestContextMiddleware);
   app.setGlobalPrefix('v1', { exclude: ['health', 'health/{*path}'] });
   app.enableShutdownHooks();
   return app;
