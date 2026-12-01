@@ -9,7 +9,8 @@
     "./tokens.css": "./src/styles/tokens.css",
     "./components.css": "./src/styles/components.css",
     "./shell.css": "./src/styles/shell.css",
-    "./mkt": "./src/mkt/index.ts"
+    "./mkt": "./src/mkt/index.ts",
+    "./mkt.css": "./src/mkt/mkt.css"
   },
   "scripts": {
     "test": "tsc --noEmit -p tsconfig.json && vitest run"

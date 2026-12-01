@@ -19,11 +19,24 @@ for (const d of ['src', 'test']) rmSync(join(to, d), { recursive: true, force: t
 for (const f of ['src', 'test', 'tsconfig.json', 'vitest.config.ts']) cpSync(join(from, f), join(to, f), { recursive: true });
 if (saved) { cpSync(saved, keep, { recursive: true }); rmSync(saved, { recursive: true, force: true }); }
 
+// WHIN-MKT's few, small changes to Finance's files (e.g. extra app icons) live as patches and are
+// applied again after every copy. If Finance changed the same lines, stop: update the patch by hand.
+const patchDir = join(to, 'patches');
+const patches = existsSync(patchDir) ? readdirSync(patchDir).filter((f) => f.endsWith('.patch')).sort() : [];
+for (const patch of patches) {
+  try {
+    execSync(`patch -p1 --forward --silent < "${join(patchDir, patch)}"`, { cwd: to, stdio: 'pipe' });
+  } catch (error) {
+    console.error(`✗ Patch ${patch} no longer fits Finance's whin-ui. Fix it, then sync again.\n${error.stdout ?? ''}`);
+    process.exit(1);
+  }
+}
+
 // whin-ui's tests read the Finance UI guidelines (docs/design/ui-guidelines.md, a link to this file).
 cpSync(join(finance, 'docs', 'design', 'ui-guidelines.md'), join(ROOT, 'design', 'finance-ui-guidelines.md'));
 
 let commit = 'unknown';
 try { commit = execSync('git rev-parse --short HEAD', { cwd: finance }).toString().trim(); } catch {}
 const files = readdirSync(join(to, 'src', 'components')).length;
-writeFileSync(join(to, 'SOURCE.md'), `# Source of this copy\n\nCopied from WHIN-Finance \`packages/whin-ui\` at commit \`${commit}\` on ${new Date().toISOString().slice(0, 10)} by \`pnpm sync:whin-ui\`.\n\n- Do not edit Finance's files here; change them in WHIN-Finance and sync again.\n- WHIN-MKT's own components go in \`src/mkt/\` (kept across syncs) and are exported from \`src/mkt/index.ts\`.\n`);
-console.log(`✓ whin-ui synced from ${finance} @ ${commit} (${files} component files).`);
+writeFileSync(join(to, 'SOURCE.md'), `# Source of this copy\n\nCopied from WHIN-Finance \`packages/whin-ui\` at commit \`${commit}\` on ${new Date().toISOString().slice(0, 10)} by \`pnpm sync:whin-ui\`.\n\n- Do not edit Finance's files here; change them in WHIN-Finance and sync again.\n- WHIN-MKT's own components go in \`src/mkt/\` (kept across syncs) and are exported from \`src/mkt/index.ts\`.\n- WHIN-MKT's changes to Finance's files are kept as \`patches/*.patch\` and re-applied after every sync (today: extra app icons in \`src/mkt/icons.ts\`).\n`);
+console.log(`✓ whin-ui synced from ${finance} @ ${commit} (${files} component files, ${patches.length} WHIN-MKT patch(es)).`);

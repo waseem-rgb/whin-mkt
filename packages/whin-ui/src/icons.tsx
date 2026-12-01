@@ -126,6 +126,7 @@ const AssistantMark = createLucideIcon('whin-assistant', [
   ['path', { d: 'M7.5 8.5 9.75 13 12 9.5l2.25 3.5 2.25-4.5', key: 'w' }],
 ]);
 import { cx } from './cx';
+import { MKT_APP_ICONS } from './mkt/icons';
 
 /** Interface icons: the handbook's names (chapter 7), then the few Finance screens add. */
 const INTERFACE_ICONS = {
@@ -256,7 +257,7 @@ const APP_ICONS = {
   'audit-log': History,
 } as const satisfies Record<string, LucideIcon>;
 
-export const ICONS = { ...INTERFACE_ICONS, ...APP_ICONS } as const;
+export const ICONS = { ...INTERFACE_ICONS, ...APP_ICONS, ...MKT_APP_ICONS } as const;
 export type IconName = keyof typeof ICONS;
 export const INTERFACE_ICON_NAMES = Object.keys(INTERFACE_ICONS) as IconName[];
 

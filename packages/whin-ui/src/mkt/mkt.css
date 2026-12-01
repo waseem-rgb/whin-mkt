@@ -1,0 +1,8 @@
+/* WHIN-MKT additions to the WHIN design kit. Import after shell.css. Tokens only. */
+
+/* The "MKT" tag of the logo: drawn as text in the SVG's own units (viewBox 1386 × 308). */
+.logo .logo-tag-text {
+  font: 800 220px/1 var(--font-inter, Inter), system-ui, sans-serif;
+  fill: var(--logo-tag-ink);
+  letter-spacing: 6px;
+}
