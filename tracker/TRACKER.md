@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 20 of 106 stories done (19%) · To do: 85 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 20
+**Progress:** 21 of 106 stories done (20%) · To do: 85 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 21
 
 ## Modules
 
@@ -10,7 +10,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Building | 7/8 | █████████░ 88% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
-| M02 | AI core [16] | MVP | Building | 2/7 | ███░░░░░░░ 29% | — | [guide](../docs/testing/M02-ai-core.md) |
+| M02 | AI core [16] | MVP | Building | 3/7 | ████░░░░░░ 43% | — | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -70,7 +70,7 @@ AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI aud
 | M02-02 | WHIN AI copilot panel | Must | M | To do |  |  |
 | M02-03 | AI suggestion chip | Must | S | To do |  |  |
 | M02-04 | Agent runtime and tools | Must | L | Done | `story/M02-04-agent-runtime-and-tools` | 2026-12-01 |
-| M02-05 | Guardrails and autonomy settings | Must | M | Built | `story/M02-05-guardrails-and-autonomy-settings` |  |
+| M02-05 | Guardrails and autonomy settings | Must | M | Done | `story/M02-05-guardrails-and-autonomy-settings` | 2026-12-01 |
 | M02-06 | Brand voice and knowledge | Should | M | To do |  |  |
 | M02-07 | AI evaluation suite | Should | M | To do |  |  |
 

@@ -772,13 +772,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M02-05-guardrails-and-autonomy-settings",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-01",
+   "commit": "c48d8ae",
    "notes": "Started before M00, M01 closed (--force)."
   },
   {
