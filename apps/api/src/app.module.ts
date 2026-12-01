@@ -13,6 +13,7 @@ import { ContactsModule } from './modules/contacts/contacts.module.js';
 import { PrivacyModule } from './modules/privacy/privacy.module.js';
 import { SegmentsModule } from './modules/segments/segments.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
+import { PlanningModule } from './modules/planning/planning.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -39,6 +40,8 @@ import { AiModule } from './modules/ai/ai.module.js';
     SegmentsModule,
     // M02-01, M02-04, M02-05: AI gateway, agent runtime and tools, AI & agents settings.
     AiModule,
+    // M03-01, M03-02: marketing plan, goals and budget split.
+    PlanningModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

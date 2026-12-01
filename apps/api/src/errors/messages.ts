@@ -657,6 +657,47 @@ const MESSAGES = {
     ar: 'لم يتمكن وكيل المحتوى من إعادة صياغة هذا النص. جرّب نصًا أقصر أو حاول لاحقًا.',
     hi: 'कंटेंट एजेंट यह टेक्स्ट दोबारा नहीं लिख सका। छोटा टेक्स्ट आज़माएँ या बाद में फिर कोशिश करें।',
   },
+  // M03-01, M03-02: marketing plan, goals and budget split
+  plan_period_invalid: {
+    en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',
+    ar: 'التواريخ لا تطابق الفترة: يجب أن تتبع السنة أو الربع السنة المالية للشركة، ولا تتجاوز الفترة المخصّصة سنتين.',
+    hi: 'तारीख़ें अवधि से मेल नहीं खातीं: साल या तिमाही कंपनी के वित्त वर्ष के अनुसार होनी चाहिए, और कस्टम अवधि ज़्यादा से ज़्यादा दो साल की हो सकती है।',
+  },
+  plan_date_outside: {
+    en: 'Pick a date inside the plan’s period.',
+    ar: 'اختر تاريخًا ضمن فترة الخطة.',
+    hi: 'प्लान की अवधि के अंदर की तारीख़ चुनें।',
+  },
+  plan_locked: {
+    en: 'This plan is approved and locked. Request a change; it needs approval too.',
+    ar: 'هذه الخطة معتمدة ومقفلة. اطلب تعديلًا؛ والتعديل يحتاج إلى اعتماد أيضًا.',
+    hi: 'यह प्लान मंज़ूर होकर लॉक है। बदलाव का अनुरोध करें; उसे भी मंज़ूरी चाहिए।',
+  },
+  plan_not_editable: {
+    en: 'This plan cannot be changed in its current status.',
+    ar: 'لا يمكن تعديل هذه الخطة في حالتها الحالية.',
+    hi: 'इस प्लान को इसकी मौजूदा स्थिति में बदला नहीं जा सकता।',
+  },
+  plan_change_open: {
+    en: 'This plan already has an open change request.',
+    ar: 'لهذه الخطة طلب تعديل مفتوح بالفعل.',
+    hi: 'इस प्लान का एक बदलाव अनुरोध पहले से खुला है।',
+  },
+  plan_no_goals: {
+    en: 'Add at least one goal before submitting the plan.',
+    ar: 'أضف هدفًا واحدًا على الأقل قبل إرسال الخطة.',
+    hi: 'प्लान भेजने से पहले कम से कम एक लक्ष्य जोड़ें।',
+  },
+  plan_budget_not_reconciled: {
+    en: 'The budget lines must add up to exactly the plan total. Allocate the remaining amount first.',
+    ar: 'يجب أن يساوي مجموع بنود الميزانية إجمالي الخطة تمامًا. وزّع المبلغ المتبقي أولًا.',
+    hi: 'बजट लाइनों का जोड़ प्लान के कुल के बिल्कुल बराबर होना चाहिए। पहले बची हुई राशि बाँटें।',
+  },
+  plan_request_outdated: {
+    en: 'This request is for an older version of the plan. Withdraw it; a newer request is in the Inbox.',
+    ar: 'هذا الطلب لنسخة أقدم من الخطة. اسحبه؛ يوجد طلب أحدث في صندوق الوارد.',
+    hi: 'यह अनुरोध प्लान के पुराने संस्करण का है। इसे वापस लें; नया अनुरोध इनबॉक्स में है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
