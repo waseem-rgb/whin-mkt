@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 28 of 106 stories done (26%) · To do: 76 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 28
+**Progress:** 28 of 106 stories done (26%) · To do: 76 · In progress: 0 · Built: 2 · In review: 0 · Fixing: 0 · Done: 28
 
 ## Modules
 
@@ -82,7 +82,7 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | --- | --- | --- | --- | --- | --- | --- |
 | M03-01 | Marketing plan and goals | Must | M | Done | `story/M03-01-marketing-plan-and-goals` | 2026-12-01 |
 | M03-02 | Budget split | Must | M | Done | `story/M03-02-budget-split` | 2026-12-01 |
-| M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | In progress | `story/M03-03-budgets-in-whin-mkt-synced-to-whin-finan` |  |
+| M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | Built | `story/M03-03-budgets-in-whin-mkt-synced-to-whin-finan` |  |
 | M03-04 | Spend actuals (entered, imported or from Finance) | Must | M | Built | `story/M03-04-spend-actuals-entered-imported-or-from-f` |  |
 | M03-05 | Strategist agent plan draft | Should | M | To do |  |  |
 | M03-06 | Pacing alerts | Should | S | To do |  |  |
