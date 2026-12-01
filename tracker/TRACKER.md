@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 24 of 106 stories done (23%) · To do: 82 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 24
+**Progress:** 24 of 106 stories done (23%) · To do: 81 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 24
 
 ## Modules
 
@@ -71,7 +71,7 @@ AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI aud
 | M02-03 | AI suggestion chip | Must | S | Done | `story/M02-03-ai-suggestion-chip` | 2026-12-01 |
 | M02-04 | Agent runtime and tools | Must | L | Done | `story/M02-04-agent-runtime-and-tools` | 2026-12-01 |
 | M02-05 | Guardrails and autonomy settings | Must | M | Done | `story/M02-05-guardrails-and-autonomy-settings` | 2026-12-01 |
-| M02-06 | Brand voice and knowledge | Should | M | To do |  |  |
+| M02-06 | Brand voice and knowledge | Should | M | In progress | `story/M02-06-brand-voice-and-knowledge` |  |
 | M02-07 | AI evaluation suite | Should | M | To do |  |  |
 
 ## M03 · Marketing plan, goals and budget — Not started

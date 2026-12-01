@@ -4,7 +4,7 @@ Result: Pending
 
 | | |
 | --- | --- |
-| Reviewer | |
+| Reviewer | System test 1 Dec 2026 (fresh reviewer, M01-01…06): docs/reviews/M01-system-test/report.md. M01-07 checked live by the lead (Cerebras, EN/AR/HI); independent review together with the M02 AI review |
 | Started | 2026-12-01 |
 | Commit | c7bc677 |
 | Hand-test guide | [docs/testing/M01-contacts-segments-and-consent.md](../../docs/testing/M01-contacts-segments-and-consent.md) |
@@ -66,7 +66,12 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M01-01 (seed) | Major | Seeded contacts carried the other company's brand (MF-1) | fix/M01-system-test | Fixed |
+| 2 | M01-03 / M01-02 | Major | Imported "given" could override a later withdrawal (MF-2) | fix/M01-system-test | Fixed |
+| 3 | M01-05 | Major | Erased person returned via CRM sync / manual re-create (MF-3) | fix/M01-system-test | Fixed |
+| 4 | M01-08 / M01-05 | Major | "Delete my data" one click, no confirmation, no dedupe (MF-4) | fix/M01-system-test | Fixed |
+| 5 | M01-07 | Major | Live Cerebras could not produce valid rules (no format, vague errors) | story/M01-07 (segments.draft tool, precise feedback) | Fixed — live EN/AR/HI valid |
+| 6 | Pending | — | Independent review of M01-07 with the M02 AI review | | Open |
 
 ## Decision
 
