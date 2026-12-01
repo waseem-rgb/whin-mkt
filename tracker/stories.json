@@ -794,11 +794,11 @@
    ],
    "priority": "Should",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M02-06-brand-voice-and-knowledge",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01 closed (--force)."
