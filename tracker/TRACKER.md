@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 26 of 106 stories done (25%) · To do: 78 · In progress: 0 · Built: 2 · In review: 0 · Fixing: 0 · Done: 26
+**Progress:** 27 of 106 stories done (25%) · To do: 78 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 27
 
 ## Modules
 
@@ -11,7 +11,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
-| M03 | Marketing plan, goals and budget [12] | MVP | Building | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M03 | Marketing plan, goals and budget [12] | MVP | Building | 1/6 | ██░░░░░░░░ 17% | — | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -80,7 +80,7 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M03-01 | Marketing plan and goals | Must | M | Built | `story/M03-01-marketing-plan-and-goals` |  |
+| M03-01 | Marketing plan and goals | Must | M | Done | `story/M03-01-marketing-plan-and-goals` | 2026-12-01 |
 | M03-02 | Budget split | Must | M | Built | `story/M03-02-budget-split` |  |
 | M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | To do |  |  |
 | M03-04 | Spend actuals (entered, imported or from Finance) | Must | M | To do |  |  |
