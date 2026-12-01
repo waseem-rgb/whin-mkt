@@ -10,7 +10,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
-| M02 | AI core [16] | MVP | Building | 7/7 | ██████████ 100% | — | [guide](../docs/testing/M02-ai-core.md) |
+| M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -60,7 +60,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | M01-07 | Segment from plain words (Audience agent) | Should | M | Done | `story/M01-07-segment-from-plain-words-audience-agent` | 2026-12-01 |
 | M01-08 | Preference centre and unsubscribe | Must | M | Done | `story/M01-08-preference-centre-and-unsubscribe` | 2026-12-01 |
 
-## M02 · AI core — Building
+## M02 · AI core — In review
 
 AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI audit.
 

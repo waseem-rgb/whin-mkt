@@ -51,8 +51,8 @@
    ],
    "phase": "MVP",
    "summary": "AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI audit.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M02-review.md",
    "handTest": "docs/testing/M02-ai-core.md",
    "closedAt": null
   },
