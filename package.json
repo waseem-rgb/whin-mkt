@@ -12,6 +12,7 @@
     "stop:all": "node scripts/stop-all.mjs",
     "workspace": "node tools/workspace/server.mjs",
     "db:migrate": "pnpm --filter @whin-mkt/api db:migrate",
+    "db:seed": "pnpm --filter @whin-mkt/api db:seed",
     "build": "pnpm -r build",
     "test": "node scripts/run-tests.mjs",
     "tracker": "node scripts/tracker.mjs",

@@ -1,7 +1,7 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiError } from './api-error.js';
-import { type ErrorCode, languageFrom, messageIn } from './messages.js';
+import { type ErrorCode, type Language, languageFrom, messageIn } from './messages.js';
 import { requestIdOf } from './request-id.js';
 
 /** Nest's own HTTP errors (e.g. an unknown route) mapped to our codes by status. */
@@ -29,7 +29,10 @@ export class ApiErrorFilter implements ExceptionFilter {
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
     const requestId = requestIdOf(request, response);
-    const language = languageFrom(request.headers['accept-language']);
+    // M00-04: a signed-in person gets errors in their saved language; others in the browser's.
+    const language =
+      (request as Request & { auth?: { user: { language: Language } } }).auth?.user.language ??
+      languageFrom(request.headers['accept-language']);
     const error = this.toApiError(exception, requestId);
 
     if (response.headersSent) {

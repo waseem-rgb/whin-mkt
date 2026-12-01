@@ -55,6 +55,77 @@ const MESSAGES = {
     ar: 'هذا الحقل مطلوب.',
     hi: 'यह फ़ील्ड आवश्यक है।',
   },
+  // M00-04: company, brands, users and sign-in
+  field_too_long: {
+    en: 'This is too long.',
+    ar: 'هذا النص طويل جدًا.',
+    hi: 'यह बहुत लंबा है।',
+  },
+  invalid_choice: {
+    en: 'Choose one of the options.',
+    ar: 'اختر أحد الخيارات.',
+    hi: 'विकल्पों में से एक चुनें।',
+  },
+  invalid_email: {
+    en: 'Enter a valid email address.',
+    ar: 'أدخل عنوان بريد إلكتروني صحيحًا.',
+    hi: 'एक मान्य ईमेल पता दर्ज करें।',
+  },
+  password_too_short: {
+    en: 'Use at least 10 characters.',
+    ar: 'استخدم 10 أحرف على الأقل.',
+    hi: 'कम से कम 10 अक्षर इस्तेमाल करें।',
+  },
+  password_too_long: {
+    en: 'Use at most 128 characters.',
+    ar: 'استخدم 128 حرفًا على الأكثر.',
+    hi: 'अधिकतम 128 अक्षर इस्तेमाल करें।',
+  },
+  wrong_password: {
+    en: 'This password is not right.',
+    ar: 'كلمة المرور هذه غير صحيحة.',
+    hi: 'यह पासवर्ड सही नहीं है।',
+  },
+  brand_name_taken: {
+    en: 'Another brand already has this name.',
+    ar: 'توجد علامة تجارية أخرى بهذا الاسم.',
+    hi: 'इस नाम का एक और ब्रांड पहले से है।',
+  },
+  last_active_brand: {
+    en: 'A company needs at least one active brand. Add another brand before archiving this one.',
+    ar: 'تحتاج الشركة إلى علامة تجارية نشطة واحدة على الأقل. أضف علامة أخرى قبل أرشفة هذه.',
+    hi: 'कंपनी में कम से कम एक सक्रिय ब्रांड होना चाहिए। इसे संग्रहित करने से पहले दूसरा ब्रांड जोड़ें।',
+  },
+  already_member: {
+    en: 'This person is already a member of the company.',
+    ar: 'هذا الشخص عضو في الشركة بالفعل.',
+    hi: 'यह व्यक्ति पहले से कंपनी का सदस्य है।',
+  },
+  already_invited: {
+    en: 'This person already has an open invitation. Resend it instead.',
+    ar: 'لدى هذا الشخص دعوة مفتوحة بالفعل. أعد إرسالها بدلًا من ذلك.',
+    hi: 'इस व्यक्ति के पास पहले से एक खुला निमंत्रण है। उसे दोबारा भेजें।',
+  },
+  invitation_invalid: {
+    en: 'This invitation link is not valid. Ask for a new invitation.',
+    ar: 'رابط الدعوة هذا غير صالح. اطلب دعوة جديدة.',
+    hi: 'यह निमंत्रण लिंक मान्य नहीं है। नया निमंत्रण माँगें।',
+  },
+  invitation_expired: {
+    en: 'This invitation has expired. Ask for a new invitation.',
+    ar: 'انتهت صلاحية هذه الدعوة. اطلب دعوة جديدة.',
+    hi: 'यह निमंत्रण समाप्त हो गया है। नया निमंत्रण माँगें।',
+  },
+  invitation_used: {
+    en: 'This invitation has already been used. Sign in instead.',
+    ar: 'تم استخدام هذه الدعوة بالفعل. سجّل الدخول بدلًا من ذلك.',
+    hi: 'यह निमंत्रण पहले ही इस्तेमाल हो चुका है। इसके बजाय साइन इन करें।',
+  },
+  no_company: {
+    en: 'You are not a member of any company yet.',
+    ar: 'لست عضوًا في أي شركة بعد.',
+    hi: 'आप अभी किसी कंपनी के सदस्य नहीं हैं।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

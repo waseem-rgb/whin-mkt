@@ -9,6 +9,16 @@ export type AppConfig = {
   apiHost: string;
   /** The API's own login (whinmkt_app); migrations use DATABASE_URL instead. */
   databaseAppUrl: string;
+  /** Where people open the web app (links in emails, sign-in origin check). */
+  webOrigin: string;
+  /** Outgoing email (locally the Mailpit test mailbox). */
+  smtpUrl: string;
+  /** The sender of every email. */
+  mailFrom: string;
+  /** Signs sign-in cookies: at least 32 characters, never in git. */
+  authSecret: string;
+  /** Start of the sign-in cookie names, so copies on one Mac don't share a sign-in. */
+  sessionCookiePrefix: string;
 };
 
 export class ConfigError extends Error {
@@ -35,7 +45,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push('DATABASE_APP_URL must start with postgres://');
   }
 
+  const authSecret = env.BETTER_AUTH_SECRET ?? '';
+  if (authSecret.length < 32) problems.push('BETTER_AUTH_SECRET must be at least 32 characters (copy it from .env.example)');
+
+  const webOrigin = (env.WEB_ORIGIN ?? `http://localhost:${env.WEB_PORT ?? 3200}`).replace(/\/+$/, '');
+  if (!/^https?:\/\/[^/]+$/.test(webOrigin)) problems.push('WEB_ORIGIN must look like http://localhost:3200');
+
   if (problems.length) throw new ConfigError(`Settings problem: ${problems.join('; ')}.`);
   const apiHost = env.API_HOST ?? '127.0.0.1';
-  return { nodeEnv, apiPort, apiHost, databaseAppUrl };
+  return {
+    nodeEnv,
+    apiPort,
+    apiHost,
+    databaseAppUrl,
+    webOrigin,
+    smtpUrl: env.SMTP_URL ?? 'smtp://127.0.0.1:1026',
+    mailFrom: env.MAIL_FROM ?? 'WHIN-MKT <no-reply@whin-mkt.test>',
+    authSecret,
+    sessionCookiePrefix: env.SESSION_COOKIE_PREFIX || 'whinmkt',
+  };
 }
