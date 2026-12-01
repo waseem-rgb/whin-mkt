@@ -12,6 +12,11 @@ import { AiSettingsService } from './ai-settings.service.js';
 import { AgentsService } from './agents.service.js';
 import { BuiltinTools } from './builtin-tools.js';
 import { ToolRegistry } from './tool-registry.js';
+import { ContactTagSuggestions } from './contact-tag-suggestions.js';
+import { CopilotController, SuggestionsController } from './copilot.controller.js';
+import { CopilotService } from './copilot.service.js';
+import { SuggestionTargets } from './suggestion-targets.js';
+import { SuggestionsService } from './suggestions.service.js';
 
 /**
  * M02-01 AI gateway, M02-04 agent runtime and tools, M02-05 guardrails and autonomy settings.
@@ -20,8 +25,9 @@ import { ToolRegistry } from './tool-registry.js';
  */
 @Module({
   imports: [AuditModule, InboxModule, ContactsModule, SegmentsModule, CountryPacksModule],
-  controllers: [AiController],
-  providers: [{ provide: AI_CONFIG, useFactory: () => aiConfigFromEnv() }, AiProviderHolder, AiSettingsService, AiGateway, ToolRegistry, AgentsService, BuiltinTools],
-  exports: [AiGateway, AgentsService, ToolRegistry, AiSettingsService],
+  // M02-02 copilot, M02-03 AI suggestions (chips).
+  controllers: [AiController, CopilotController, SuggestionsController],
+  providers: [{ provide: AI_CONFIG, useFactory: () => aiConfigFromEnv() }, AiProviderHolder, AiSettingsService, AiGateway, ToolRegistry, AgentsService, BuiltinTools, CopilotService, SuggestionTargets, SuggestionsService, ContactTagSuggestions],
+  exports: [AiGateway, AgentsService, ToolRegistry, AiSettingsService, SuggestionTargets, SuggestionsService],
 })
 export class AiModule {}

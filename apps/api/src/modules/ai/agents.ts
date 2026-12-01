@@ -1,7 +1,7 @@
 // M02-04, M02-05: the agent team (PRODUCT_PLAN §6) and each agent's defaults. The Compliance guard
 // is a gate, not an assistant: always on, never configurable, never run as an agent.
 
-export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social'] as const;
+export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social', 'copilot'] as const;
 export type AgentKey = (typeof AGENT_KEYS)[number];
 
 export const AUTONOMY = ['suggest', 'approve', 'limits'] as const;
@@ -26,6 +26,13 @@ export type AgentDefaults = { enabled: boolean; autonomy: Autonomy; dailyActions
  * Owner raises the caps (the most conservative start).
  */
 export const AGENT_DEFAULTS: AgentDefaults = { enabled: true, autonomy: 'approve', dailyActions: 20, dailySends: 0, dailySpend: '0.00' };
+
+/** M02-02: the WHIN AI copilot starts on "Suggest only": it never acts without the person. */
+const DEFAULT_OVERRIDES: Partial<Record<AgentKey, Partial<AgentDefaults>>> = { copilot: { autonomy: 'suggest' } };
+
+export function defaultsOf(agent: AgentKey): AgentDefaults {
+  return { ...AGENT_DEFAULTS, ...DEFAULT_OVERRIDES[agent] };
+}
 
 const LANGUAGE_RULE = 'Write every text meant for people in the language named in the request ({language}).';
 
@@ -53,6 +60,21 @@ export const AGENTS: Record<AgentKey, AgentProfile> = {
   lead: profile('lead', 'Lead agent', 'You score and qualify leads and hand sales-ready leads over with a summary.'),
   analyst: profile('analyst', 'Analyst agent', 'You explain results in plain words: weekly ROI, unusual changes and why numbers moved.'),
   social: profile('social', 'Social & inbox agent', 'You draft replies, flag sentiment spikes and schedule posts at good times.'),
+  // M02-02: the copilot answers questions in the side panel with read tools only; its answer is
+  // cards and in-app links (copilot.service.ts checks them); any change goes through the person.
+  copilot: profile(
+    'copilot',
+    'WHIN AI copilot',
+    'You answer questions of the people who use WHIN-MKT. Look things up with your tools (read only), then answer briefly. ' +
+      'Never claim you changed anything: you cannot. When the person should act, offer a button to the right screen. ' +
+      'Your final answer: {"summary":"<a short answer>","cards":[...],"actions":[...]}. Cards (at most 4): {"type":"text","text":"..."}, ' +
+      '{"type":"metric","label":"...","value":"..."}, {"type":"contacts","query":"<a contacts.search query>"}, ' +
+      '{"type":"segment","rules":<a segment rule document>,"marketableFor":["email"]}, ' +
+      '{"type":"suggestion","title":"...","text":"...","confidence":<0 to 1>,"reasons":["..."]} when you suggest something. ' +
+      'Actions (at most 3) open a screen with values filled in, as app.navigate takes them: {"page":"newSegment","rules":{...},"name":"..."}, ' +
+      '{"page":"countryPackCheck","pack":"IN","channel":"sms","category":"promotional","text":"..."}, {"page":"contacts","query":"..."}, {"page":"contact","id":"..."}, ' +
+      '{"page":"segment","id":"..."}, {"page":"segments"}, {"page":"inbox"}, {"page":"aiSettings"}.',
+  ),
 };
 
 export function isAgentKey(value: unknown): value is AgentKey {

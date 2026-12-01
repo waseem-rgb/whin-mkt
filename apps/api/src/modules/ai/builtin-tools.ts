@@ -7,9 +7,12 @@ import { parseCheckRequest } from '../country-packs/send-input.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { SegmentsService } from '../segments/segments.service.js';
 import { AGENT_KEYS, type AgentKey, COMPLIANCE_GUARD } from './agents.js';
+import { appLink, LINK_PAGES } from './copilot-links.js';
 import { type JsonSchema, ToolRegistry } from './tool-registry.js';
 
 const EVERY_AGENT: AgentKey[] = AGENT_KEYS.filter((agent) => agent !== COMPLIANCE_GUARD);
+/** M02-02: the copilot only reads; it never gets a write tool. */
+const WRITING_AGENTS: AgentKey[] = EVERY_AGENT.filter((agent) => agent !== 'copilot');
 const PURPOSES: JsonSchema = { type: 'array', maxItems: 5, items: { enum: ['email', 'whatsapp', 'sms', 'calls', 'profiling'] } };
 const RULES: JsonSchema = { type: 'object', description: 'A segment rule document (version 1), as GET /v1/segments/schema describes.' };
 
@@ -55,7 +58,7 @@ export class BuiltinTools implements OnModuleInit {
     this.registry.register<{ name: string; description?: string; rules: unknown; marketableFor?: string[] }>({
       name: 'segments.create',
       description: 'Save a new dynamic segment (consent filter always on).',
-      agentScope: EVERY_AGENT,
+      agentScope: WRITING_AGENTS,
       permission: 'segments:edit',
       kind: 'write',
       inputSchema: {
@@ -83,6 +86,38 @@ export class BuiltinTools implements OnModuleInit {
         const { pack, send } = parseCheckRequest(input, this.packs.all());
         const result = this.packs.check(pack, send, language);
         return { outcome: result.outcome, reasons: result.reasons.map((reason) => ({ code: reason.code, message: reason.message })) };
+      },
+    });
+
+    // M02-02: the copilot's "navigate" tool. It changes nothing: it only says whether a screen can
+    // be opened for this person with these values (the link). Every role holds its permission;
+    // the page's own permission is checked in appLink.
+    this.registry.register<Record<string, unknown>>({
+      name: 'app.navigate',
+      description: 'Get the in-app link to a screen (with values prefilled) to offer the person as a button. Changes nothing.',
+      agentScope: ['copilot'],
+      permission: 'country-packs:view',
+      kind: 'read',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          page: { enum: [...LINK_PAGES] },
+          id: { type: 'string', maxLength: 36 },
+          query: { type: 'string', maxLength: 100 },
+          tag: { type: 'string', maxLength: 40 },
+          rules: RULES,
+          name: { type: 'string', maxLength: 120 },
+          pack: { type: 'string', maxLength: 2 },
+          channel: { type: 'string', maxLength: 20 },
+          category: { type: 'string', maxLength: 30 },
+          text: { type: 'string', maxLength: 1000 },
+        },
+        required: ['page'],
+        additionalProperties: false,
+      },
+      handler: async ({ company }, input) => {
+        const link = appLink(company, input);
+        return link ? { href: link.href } : { href: null, note: 'Not available to this person.' };
       },
     });
   }

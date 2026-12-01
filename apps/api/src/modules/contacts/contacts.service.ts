@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { maskEmail } from '../audit/audit-values.js';
-import { AuditService } from '../audit/audit.service.js';
+import { asUser, AuditService } from '../audit/audit.service.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { IntegrationsService } from '../integrations/integrations.service.js';
 import type { CrmContact } from '../integrations/link-types.js';
@@ -505,6 +505,35 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
     }).catch(duplicateFromIndex);
     this.pushLater(company.tenantId, id);
     return this.get(company, id);
+  }
+
+  /**
+   * M02-03: adds and removes tags in the caller's transaction (an accepted AI suggestion and its
+   * Undo). Returns exactly what changed: tags already there are not "added", tags not there are not
+   * "removed", so an Undo reverts only what the Accept did. Audited as the person, with `note`
+   * (e.g. which agent suggested it). The CRM push is queued by `queueCrmPush` after the caller commits.
+   */
+  async changeTags(client: pg.PoolClient, company: CompanyContext, id: string, change: { add?: string[]; remove?: string[] }, note: Record<string, string> = {}): Promise<{ added: string[]; removed: string[] }> {
+    const row = await this.row(client, company, id, true);
+    if (row.status !== 'active') throw new ApiError(409, 'contact_archived');
+    const before = row.tags;
+    const add = (change.add ?? []).map((tag) => tag.trim().toLowerCase()).filter((tag) => tag && !before.includes(tag));
+    const remove = (change.remove ?? []).filter((tag) => before.includes(tag));
+    const added = [...new Set(add)];
+    const removed = [...new Set(remove)];
+    if (!added.length && !removed.length) return { added, removed };
+    const tags = [...before.filter((tag) => !removed.includes(tag)), ...added];
+    const linked = await this.crmLinked(client);
+    await client.query(
+      `UPDATE contacts.contacts SET tags = $1, crm_status = CASE WHEN $2 THEN 'pending' ELSE crm_status END, updated_by = $3, updated_at = now() WHERE id = $4`,
+      [tags, linked, company.userId, id],
+    );
+    await this.audit.record(client, { action: 'update', record: { type: 'contact', id, label: row.display_name }, before: { tags: before.join(', ') }, after: { tags: tags.join(', '), ...note }, actor: asUser({ id: company.userId, name: company.userName }) });
+    return { added, removed };
+  }
+
+  queueCrmPush(tenantId: string, contactId: string): void {
+    this.pushLater(tenantId, contactId);
   }
 
   /** Archive (no hard delete: erasure is M01-05) or restore: { status }. */

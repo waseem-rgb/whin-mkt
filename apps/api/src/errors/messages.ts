@@ -598,6 +598,37 @@ const MESSAGES = {
     ar: 'توقف الوكيل بعد استخدام أقصى قدر من النص المسموح به في تشغيل واحد.',
     hi: 'एक रन में इस्तेमाल हो सकने वाले अधिकतम टेक्स्ट तक पहुँचने पर एजेंट रुक गया।',
   },
+  // M02-02, M02-03: WHIN AI copilot and AI suggestions
+  copilot_rate_limited: {
+    en: 'You asked a lot of questions in a short time. Please wait a minute and ask again.',
+    ar: 'طرحت أسئلة كثيرة في وقت قصير. يرجى الانتظار دقيقة ثم السؤال مجددًا.',
+    hi: 'आपने कम समय में बहुत सारे सवाल पूछे। कृपया एक मिनट रुककर फिर पूछें।',
+  },
+  suggestion_decided: {
+    en: 'This suggestion was already decided.',
+    ar: 'تم البت في هذا الاقتراح من قبل.',
+    hi: 'इस सुझाव पर पहले ही फ़ैसला हो चुका है।',
+  },
+  suggestion_not_undoable: {
+    en: 'Only an accepted suggestion can be undone.',
+    ar: 'يمكن التراجع عن الاقتراح المقبول فقط.',
+    hi: 'केवल स्वीकार किए गए सुझाव को ही पहले जैसा किया जा सकता है।',
+  },
+  suggestion_undo_expired: {
+    en: 'Undo is only possible for 30 seconds. Change the record by hand instead.',
+    ar: 'التراجع ممكن خلال 30 ثانية فقط. عدّل السجل يدويًا بدلًا من ذلك.',
+    hi: 'पहले जैसा करना केवल 30 सेकंड तक संभव है। अब रिकॉर्ड को ख़ुद बदलें।',
+  },
+  suggestion_undo_not_yours: {
+    en: 'Only the person who accepted this suggestion can undo it.',
+    ar: 'يمكن فقط للشخص الذي قبل هذا الاقتراح التراجع عنه.',
+    hi: 'इस सुझाव को केवल वही व्यक्ति पहले जैसा कर सकता है जिसने इसे स्वीकार किया।',
+  },
+  suggestion_none: {
+    en: 'The AI has no new tags to suggest for this contact.',
+    ar: 'لا يملك الذكاء الاصطناعي وسومًا جديدة يقترحها لجهة الاتصال هذه.',
+    hi: 'AI के पास इस संपर्क के लिए सुझाने को कोई नया टैग नहीं है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
