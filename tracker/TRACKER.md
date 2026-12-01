@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 26 of 106 stories done (25%) · To do: 78 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 26
+**Progress:** 26 of 106 stories done (25%) · To do: 78 · In progress: 0 · Built: 2 · In review: 0 · Fixing: 0 · Done: 26
 
 ## Modules
 
@@ -81,7 +81,7 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M03-01 | Marketing plan and goals | Must | M | Built | `story/M03-01-marketing-plan-and-goals` |  |
-| M03-02 | Budget split | Must | M | In progress | `story/M03-02-budget-split` |  |
+| M03-02 | Budget split | Must | M | Built | `story/M03-02-budget-split` |  |
 | M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | To do |  |  |
 | M03-04 | Spend actuals (entered, imported or from Finance) | Must | M | To do |  |  |
 | M03-05 | Strategist agent plan draft | Should | M | To do |  |  |
