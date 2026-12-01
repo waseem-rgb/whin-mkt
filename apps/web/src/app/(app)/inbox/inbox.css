@@ -183,3 +183,13 @@
 .inbox-after {
   font-weight: 600;
 }
+.inbox-diff tbody th {
+  overflow-wrap: normal;
+  min-inline-size: 6em;
+}
+@media (max-width: 599px) {
+  /* Phones: no empty checkbox column beside rows that cannot be picked. */
+  .inbox-pick:empty {
+    display: none;
+  }
+}

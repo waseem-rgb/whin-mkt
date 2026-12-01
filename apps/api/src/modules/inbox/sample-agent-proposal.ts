@@ -10,7 +10,7 @@ export const SAMPLE_AGENT_PROPOSAL = 'sample.agent-proposal';
 export const SAMPLE_AGENT_PROPOSAL_TYPE: RequestTypeDefinition = {
   permission: 'campaigns:approve',
   describe: {
-    name: { en: 'AI agent proposal', ar: 'اقتراح وكيل ذكاء اصطناعي', hi: 'AI एजेंट का प्रस्ताव' },
+    name: { en: 'Sample request', ar: 'طلب نموذجي', hi: 'नमूना अनुरोध' },
     fields: {
       sendTime: { en: 'Send time', ar: 'وقت الإرسال', hi: 'भेजने का समय' },
       subject: { en: 'Subject', ar: 'الموضوع', hi: 'विषय' },

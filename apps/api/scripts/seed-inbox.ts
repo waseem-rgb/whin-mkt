@@ -142,7 +142,7 @@ export async function seedInboxSamples(client: pg.Client, country: 'IN' | 'AE', 
          agent_name, confidence, audience_size, spend, currency, before, after, reasons, risk, sample)
        SELECT $1, 'sample.agent-proposal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
               CASE WHEN $11::numeric IS NULL THEN NULL ELSE currency END, $12, $13, $14, $15, true
-         FROM tenant.companies
+         FROM tenant.companies WHERE id = app.current_tenant_id()
        ON CONFLICT (id) DO NOTHING`,
       [
         sample.id,

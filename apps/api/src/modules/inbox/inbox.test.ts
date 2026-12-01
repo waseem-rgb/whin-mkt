@@ -72,7 +72,7 @@ describe('Inbox and approvals (M00-08)', () => {
       const detail = (await owner.get(`/v1/inbox/${id}`).expect(200)).body;
       expect(detail).toMatchObject({
         status: 'awaiting_approval',
-        typeName: 'AI agent proposal',
+        typeName: 'Sample request',
         requestedBy: { type: 'user', id: arjun.id, name: arjun.name, agentName: null },
         audienceSize: 120000,
         risk: 'normal',
@@ -94,7 +94,7 @@ describe('Inbox and approvals (M00-08)', () => {
       try {
         const detail = (await owner.get(`/v1/inbox/${id}`).expect(200)).body;
         expect(detail.reasons[0].text).toBe('يتواصل مع العملاء.');
-        expect(detail.typeName).toBe('اقتراح وكيل ذكاء اصطناعي');
+        expect(detail.typeName).toBe('طلب نموذجي');
       } finally {
         await owner.put('/v1/me/preferences').send({ language: 'en' }).expect(200);
       }
@@ -280,7 +280,7 @@ describe('Inbox and approvals (M00-08)', () => {
       expect(all.items.every((item: { requestedBy: { id: string } }) => item.requestedBy.id === arjun.id)).toBe(true);
       const oldest = (await owner.get(`/v1/inbox?view=all&type=${SAMPLE_AGENT_PROPOSAL}&sort=oldest&limit=1`).expect(200)).body;
       expect(oldest.items[0].sample).toBe(true);
-      expect(oldest.types).toContainEqual({ code: SAMPLE_AGENT_PROPOSAL, name: 'AI agent proposal' });
+      expect(oldest.types).toContainEqual({ code: SAMPLE_AGENT_PROPOSAL, name: 'Sample request' });
       await owner.get('/v1/inbox?view=everything').expect(400);
       await owner.get('/v1/inbox?status=done').expect(400);
       // Someone else's request is not visible to a person without approvals:decide.
@@ -295,6 +295,9 @@ describe('Inbox and approvals (M00-08)', () => {
       expect(lotus.map((item: { requestedBy: { agentName: string | null } }) => item.requestedBy.agentName).sort()).toEqual(['Ads', 'Content', 'Strategist', null].sort());
       const desert = (await desertOwner.get('/v1/inbox?view=all').expect(200)).body.items.filter((item: { sample: boolean }) => item.sample);
       expect(desert).toHaveLength(4);
+      // Money in each company's own currency.
+      expect(lotus.find((item: { spend: unknown }) => item.spend).spend).toEqual({ amount: '150000', currency: 'INR' });
+      expect(desert.find((item: { spend: unknown }) => item.spend).spend).toEqual({ amount: '2000', currency: 'AED' });
       // The marketer's own sample: he cannot decide it; the owner and manager can.
       const arjuns = lotus.find((item: { requestedBy: { id: string; type: string } }) => item.requestedBy.type === 'user')!;
       expect(arjuns.requestedBy.id).toBe(arjun.id);

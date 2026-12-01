@@ -40,7 +40,7 @@ const session: SessionInfo = {
 const agentItem: InboxItem = {
   id: 'r1',
   type: 'sample.agent-proposal',
-  typeName: 'AI agent proposal',
+  typeName: 'Sample request',
   title: 'Move the Diwali email to Friday 10:00',
   record: { type: 'campaign', id: null, label: 'Diwali offers 2026' },
   requestedBy: { type: 'agent', id: 'u1', name: 'Priya Sharma', agentName: 'Strategist' },
@@ -118,7 +118,7 @@ describe('Inbox screens (M00-08)', () => {
   });
 
   describe('the list', () => {
-    const page: InboxPage = { items: [agentItem, lowItem], counts: { waiting: 2, raisedOpen: 1 }, types: [{ code: 'sample.agent-proposal', name: 'AI agent proposal' }] };
+    const page: InboxPage = { items: [agentItem, lowItem], counts: { waiting: 2, raisedOpen: 1 }, types: [{ code: 'sample.agent-proposal', name: 'Sample request' }] };
 
     it('has the three views, the agent and audience in lakh grouping, and a Sample chip; only low-risk rows can be picked', () => {
       renderIn('en', <InboxList query={{ view: 'waiting', status: '', type: '', sort: 'newest' }} page={page} format={format} />);

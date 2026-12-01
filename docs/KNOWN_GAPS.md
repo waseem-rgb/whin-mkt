@@ -21,3 +21,8 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-10 | A new webhook secret replaces the old one at once (WHIN-Finance keeps the old one valid 24 h) | When a live link is first used |
 | M00-10 | Behind the hosting proxy every webhook sender would share one address, so the per-address webhook limit is one shared ceiling (the per-connection limit still applies) | Hosting phase, with the trusted reverse proxy (see the M00-04 row) |
 | M00-10 review | `INTEGRATIONS_KEY` has one fixed key id (`v1`) and fixed HKDF salt: there is no way yet to rotate the key (re-encrypt every secret with a new key while the old one still reads) | Before real hosting (a key-rotation command) |
+| M00-08 | One decision per request: no multi-step approval routes and no "Delegate while I'm away" (WHIN-Finance has both) | When a module needs two approvers, or the owner asks |
+| M00-08 | Nobody is told when a request waits for them or is decided (no email or push yet); the count in the header is the only signal | Notifications story |
+| M00-08 | Each Inbox view shows at most 200 requests (no paging) | When companies have that many open requests |
+| M00-08 | Home shows only the "Waiting for you" count, not Autopilot's approve / edit / skip cards (PRODUCT_PLAN §5) | M02 (agents) / M10-01 (Home) |
+| M00-08 | Requests carry no brand: Agency members see only their own requests, but deciders see every brand's | First brand-scoped request type (campaign sends, M07) |
