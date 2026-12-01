@@ -1,6 +1,6 @@
 # M03 · Marketing plan, goals and budget — module review
 
-Result: Pending
+Result: Passed
 
 | | |
 | --- | --- |
