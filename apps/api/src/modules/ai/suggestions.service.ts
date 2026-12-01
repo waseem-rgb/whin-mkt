@@ -93,6 +93,7 @@ export class SuggestionsService {
     const target = typeof query.targetType === 'string' ? this.targets.get(query.targetType) : undefined;
     if (!target || typeof query.targetId !== 'string' || !UUID.test(query.targetId)) throw ApiError.notFound();
     if (!can(company, target.permission)) throw ApiError.forbidden();
+    await target.visible?.(company, query.targetId);
     return this.database.inTenant(company.tenantId, async (client) => {
       const { rows } = await client.query<Row>(
         `SELECT ${COLUMNS} FROM ai.suggestions

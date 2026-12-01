@@ -313,7 +313,7 @@ export function fakeRewrite(system: string, text: string, language: 'en' | 'ar' 
 function fakeContentRewrite(request: ProviderRequest, step: number): Record<string, unknown> {
   const language = languageOf(request);
   const sample = /Sample text \([^)]*\):\n([\s\S]*?)\n<\/data>/.exec(request.messages[0]?.content ?? '')?.[1] ?? '';
-  const text = fakeRewrite(request.system, sample.replace(/&lt;/g, '<'), language);
+  const text = fakeRewrite(`${request.system}\n${request.messages[0]?.content ?? ''}`, sample.replace(/&lt;/g, '<'), language);
   const target = /For content\.check use ([^\n]*)\./.exec(request.system)?.[1] ?? '';
   const brandId = /"brandId":"([^"]+)"/.exec(target)?.[1] ?? 'company';
   if (step === 1) return { action: 'tool', tool: 'content.check', input: { text, language, brandId } };

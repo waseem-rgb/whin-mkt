@@ -8,6 +8,10 @@
 //      (at most 2), a circuit breaker per provider, and falls back to the next provider;
 //   4. puts the placeholders back, checks a JSON answer, and meters the call (tokens, cost in USD,
 //      latency, outcome) per company and agent.
+// M02 system test (CW-3): before the call its cost is estimated (prompt size + the answer's token
+// limit, at the dearest allowed provider) and reserved under a per-company lock: a call whose
+// estimate would go over the monthly budget is refused. After the call the reservation is settled
+// to the real cost; failed and timed-out attempts are charged the estimated input cost each.
 // Keys never leave the providers; nothing here logs a prompt or an answer.
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
@@ -15,11 +19,12 @@ import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import type { RequestTypeDefinition } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
-import { AI_CONFIG, type AiConfig, costOf, toMicros } from './ai-config.js';
+import { AI_CONFIG, type AiConfig, costOf, fromMicros, toMicros } from './ai-config.js';
+import { purposeTag } from './ai-scope.js';
 import { AiProviderHolder } from './ai-provider-holder.js';
 import { type AiProcessing, AiSettingsService } from './ai-settings.service.js';
 import { DATA_RULE, frame, looksLikeInstructions } from './injection.js';
-import { type AiMessage, type AiProvider, AiProviderError, type ProviderAnswer, type ProviderRequest, CircuitBreaker } from './providers.js';
+import { type AiMessage, type AiProvider, AiProviderError, type ProviderAnswer, type ProviderRequest, CircuitBreaker, fakeTokens } from './providers.js';
 import { type RedactionCounts, Redactor } from './redaction.js';
 
 export type CompleteInput = {
@@ -58,7 +63,7 @@ export type CompleteResult = {
   flags: string[];
 };
 
-type Outcome = 'ok' | 'failed' | 'invalid_output' | 'refused_region' | 'refused_budget';
+type Outcome = 'reserved' | 'ok' | 'failed' | 'invalid_output' | 'refused_region' | 'refused_budget';
 
 export const BUDGET_NOTICE_TYPE = 'ai.budget-reached';
 
@@ -150,8 +155,9 @@ export class AiGateway implements OnModuleInit {
       );
       return { facts, company, used: rows[0]!.used, month: rows[0]!.month };
     });
+    let reservation: string | null = null;
     const meter = (outcome: Outcome, extra: Partial<{ provider: string; model: string; answer: ProviderAnswer; cost: string; attempts: number; redacted: RedactionCounts }> = {}) =>
-      this.meter(input, outcome, Math.round(performance.now() - started), extra);
+      reservation ? this.settle(input.tenantId, reservation, outcome, Math.round(performance.now() - started), extra) : this.meter(input, outcome, Math.round(performance.now() - started), extra);
 
     if (toMicros(gate.used) >= toMicros(gate.company.monthlyBudget)) {
       await this.database.inTenant(input.tenantId, async (client) => {
@@ -191,7 +197,27 @@ export class AiGateway implements OnModuleInit {
       meta: input.meta,
     };
 
+    // The reservation: the dearest allowed provider, the whole prompt and the answer's token limit.
+    const promptTokens = fakeTokens(request.system + request.messages.map((message) => message.content).join('\n'));
+    const estimate = (provider: AiProvider, outputTokens: number) => costOf(provider.id, provider.model, promptTokens, outputTokens);
+    const reserve = allowed.map((provider) => estimate(provider, request.maxTokens)).reduce((a, b) => (toMicros(a) >= toMicros(b) ? a : b));
+    reservation = await this.database.inTenant(input.tenantId, async (client) => {
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':ai-budget'))`);
+      const { rows } = await client.query<{ used: string }>(
+        `SELECT coalesce(sum(cost), 0)::text AS used FROM ai.calls WHERE created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)`,
+        [gate.facts.timeZone],
+      );
+      if (toMicros(rows[0]!.used) + toMicros(reserve) > toMicros(gate.company.monthlyBudget)) {
+        await this.recordCall(client, input, 'refused_budget', 0, { provider: allowed[0]!.id, model: allowed[0]!.model });
+        if (toMicros(rows[0]!.used) >= toMicros(gate.company.monthlyBudget)) await this.noticeOnce(client, gate.month, gate.company.monthlyBudget, rows[0]!.used);
+        return null;
+      }
+      return this.recordCall(client, input, 'reserved', 0, { provider: allowed[0]!.id, model: allowed[0]!.model, cost: reserve });
+    });
+    if (!reservation) throw new ApiError(409, 'ai_budget_reached');
+
     let attempts = 0;
+    let failedCost = 0n;
     for (const provider of allowed) {
       const breaker = this.breakerOf(provider.id);
       if (!breaker.allows()) continue;
@@ -216,6 +242,8 @@ export class AiGateway implements OnModuleInit {
         } catch (error) {
           if (error instanceof ApiError) throw error;
           const failure = error instanceof AiProviderError ? error : new AiProviderError('rejected', false);
+          // A failed or timed-out attempt may still have been charged: count its input.
+          failedCost += toMicros(estimate(provider, 0));
           if (failure.countsForBreaker) breaker.failed();
           this.logger.warn(`AI provider ${provider.id} failed (${input.purpose}): ${failure.reason}`);
           if (!failure.retryable || attempt === this.config.maxRetries || !breaker.allows()) break;
@@ -223,7 +251,7 @@ export class AiGateway implements OnModuleInit {
         }
       }
     }
-    await meter('failed', { provider: allowed[0]!.id, model: allowed[0]!.model, attempts });
+    await meter('failed', { provider: allowed[0]!.id, model: allowed[0]!.model, attempts, cost: fromMicros(failedCost) });
     throw new ApiError(503, 'ai_unavailable');
   }
 
@@ -246,6 +274,17 @@ export class AiGateway implements OnModuleInit {
     }
   }
 
+  /** Settles a reservation to what the call really cost. */
+  private async settle(tenantId: string, id: string, outcome: Outcome, latencyMs: number, extra: Parameters<AiGateway['recordCall']>[4]): Promise<string> {
+    await this.database.inTenant(tenantId, (client) =>
+      client.query(
+        `UPDATE ai.calls SET outcome = $2, provider = $3, model = $4, input_tokens = $5, output_tokens = $6, cost = $7, latency_ms = $8, attempts = $9, redacted = $10 WHERE id = $1`,
+        [id, outcome, extra.provider ?? 'none', extra.model ?? 'none', extra.answer?.usage.inputTokens ?? 0, extra.answer?.usage.outputTokens ?? 0, extra.cost ?? '0', latencyMs, extra.attempts ?? 0, JSON.stringify(extra.redacted ?? {})],
+      ),
+    );
+    return id;
+  }
+
   private meter(input: CompleteInput, outcome: Outcome, latencyMs: number, extra: Parameters<AiGateway['recordCall']>[4]): Promise<string> {
     return this.database.inTenant(input.tenantId, (client) => this.recordCall(client, input, outcome, latencyMs, extra));
   }
@@ -258,8 +297,8 @@ export class AiGateway implements OnModuleInit {
     extra: Partial<{ provider: string; model: string; answer: ProviderAnswer; cost: string; attempts: number; redacted: RedactionCounts }>,
   ): Promise<string> {
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO ai.calls (agent, purpose, provider, model, run_id, input_tokens, output_tokens, cost, latency_ms, outcome, attempts, redacted)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+      `INSERT INTO ai.calls (agent, purpose, provider, model, run_id, input_tokens, output_tokens, cost, latency_ms, outcome, attempts, redacted, purpose_tag)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
       [
         input.agent,
         input.purpose.slice(0, 80),
@@ -273,6 +312,7 @@ export class AiGateway implements OnModuleInit {
         outcome,
         extra.attempts ?? 0,
         JSON.stringify(extra.redacted ?? {}),
+        purposeTag(),
       ],
     );
     return rows[0]!.id;

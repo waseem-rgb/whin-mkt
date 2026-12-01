@@ -350,7 +350,7 @@ describe('Agent runtime and tools (M02-04)', () => {
     expect(detail.body).toMatchObject({ type: 'agent.action', requestedBy: { type: 'agent', agentName: 'Audience agent' } });
     await manager.post(`/v1/inbox/${requestId}/approve`).send({}).expect(200);
     expect(await segmentCount()).toBe(1);
-    const approved = await agents.get(LOTUS_ID, run.id);
+    const approved = await agents.get(owner, run.id);
     expect(approved.steps[1]).toMatchObject({ outcome: 'approved' });
     expect(approved.steps[1]!.output).toMatchObject({ name: `${name} a` });
 
@@ -397,7 +397,7 @@ describe('Agent runtime and tools (M02-04)', () => {
     await asAdmin((client) => client.query(`INSERT INTO ai.agent_settings (tenant_id, agent, enabled, autonomy, daily_actions, daily_sends, daily_spend) VALUES ($1, 'audience', false, 'approve', 20, 0, 0)`, [LOTUS_ID]));
     await expect(agents.run({ agent: 'audience', company: await contextFor(LOTUS_OWNER), input: 'x', dryRun: true })).rejects.toMatchObject({ code: 'agent_off' });
     await expect(agents.run({ agent: 'compliance', company: await contextFor(LOTUS_OWNER), input: 'x', dryRun: true })).rejects.toMatchObject({ code: 'agent_not_runnable' });
-    await expect(agents.get(DESERT_BLOOM_ID, run.id)).rejects.toMatchObject({ status: 404 });
+    await expect(agents.get(await contextFor(DESERT_OWNER, DESERT_BLOOM_ID), run.id)).rejects.toMatchObject({ status: 404 });
     // Desert Bloom's own agent still runs (settings are per company).
     await expect(agents.run({ agent: 'audience', company: await contextFor(DESERT_OWNER, DESERT_BLOOM_ID), input: 'x', dryRun: true })).resolves.toMatchObject({ status: 'done' });
   });

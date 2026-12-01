@@ -154,4 +154,24 @@ _Golden test cases per agent (Audience, Content, WHIN AI copilot) in English, Ar
 | 7.6 | **(real AI)** Open that report. | Provider cerebras and the model; a table per agent with score and threshold; a **Failures** table naming each failed case, its language and why (e.g. "contains best"). | | |
 | 7.7 | **(real AI)** If the result is **Failed**: note which agent and property fell below the threshold. | The run exits with an error ("an agent scored below its threshold"); nothing in the app changed. Tell the developer the report's name. | | |
 | 7.8 | To try one agent only: `pnpm --filter @whin-mkt/api eval:live --agents content --yes`. **(real AI)** | Only the content cases run (8 model cases, 16 checks); cheaper. | | |
-| 7.9 | As Priya open **Settings → AI & agents**. | This month's usage includes the evaluation's calls (Audience, Content, copilot) and its cost; the copilot panel history has no eval conversations. | | |
+| 7.9 | As Priya open **Settings → AI & agents**. | This month's usage card does **not** include the evaluation's calls (they are tagged "eval"); the copilot panel history has no eval conversations. | | |
+
+## M02 system test fixes
+
+_Fixes from `docs/reviews/M02-system-test/report.md` and the first live evaluation. **Budget note (CW-8):** `eval:live` runs as the sample Owner of Lotus Retail, so its calls count against **Lotus Retail's monthly AI budget** (about USD 0.06 a full run on Cerebras). Its runs and calls are tagged purpose "eval" and are left out of the usage card; it also clears the AI per-person limits (identity.rate_limits keys `ai:…`) of the development database before each case. Raise the budget in Settings → AI & agents if a run is refused with "AI budget used up"._
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| S.1 | As Priya (Owner) ask the copilot "Who is our best customer?". Then sign in as the Marketer and open **Settings → AI & agents → Recent runs**. | The Marketer does not see Priya's copilot run (opening its address shows "Not found"). Priya still sees it. | | |
+| S.2 | As the Agency user open **Recent runs**. | Only the Agency user's own runs are listed. | | |
+| S.3 | As Priya open her copilot run's details. | Emails and phone numbers in the stored answer show masked (e.g. `p***@example.com`, `***67`). | | |
+| S.4 | As Priya switch the **Audience agent** off. As the Marketer open a contact and press the AI tag chip, then try **Describe your audience** in a new segment. | Both say the agent is switched off; no AI call is made. Switch it back on. | | |
+| S.5 | Switch the **Content agent** off; as the Marketer press **Preview** in Settings → Brand voice. | "This agent is switched off." Switch it back on. | | |
+| S.6 | As the Marketer press **Describe your audience** eleven times within a minute. | The eleventh says you used this AI feature many times; after a minute it works again. | | |
+| S.7 | Brand voice → Preview: text "تخفيضات كبيرة على المصابيح", Arabic, UAE, SMS, promotional. | The rewrite ends with the UAE opt-out line ("للإلغاء أرسل B إلى 7726") even if the AI left it out; then a note says it was added and the confidence is at most 0.60. | | |
+| S.8 | Ask the copilot "Can I send a promotional SMS in India at 10 pm?". | The answer has a **Check this message in Country packs** button that opens Country packs with India and SMS filled in. | | |
+| S.9 | Ask the copilot "How many customers can I email?". | A short answer with a number (no "step limit" error). | | |
+| S.10 | With the screen in English, describe an audience "Hindi speakers we may message on WhatsApp". | The explanation is in English (if the AI answers in Hindi, the app shows its own plain-English description of the rules instead). | | |
+| S.11 | Ask the copilot a question with a phone number written in Arabic digits ("٠٥٠١٢٣٤٥٦٧") or as "00971 50 123 4567", then open the run. | The run log shows the number masked (`***67`); the AI never saw it (placeholders). | | |
+| S.12 | As Priya set the company's monthly AI budget very low (Settings → AI & agents → 0.01) and use the tag chip. | "AI budget used up": a call whose estimated cost would pass the budget is refused before it is made. Restore the budget. | | |
+

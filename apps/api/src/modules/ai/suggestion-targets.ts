@@ -24,6 +24,8 @@ export type SuggestionTarget = {
   revert(client: pg.PoolClient, company: CompanyContext, change: { targetId: string; applied: unknown; agentName: string }): Promise<void>;
   /** A short label of the value for the audit log ("vip, loyal"). */
   describe(value: unknown): string;
+  /** CW-7: throws not found when the person may not see the record (e.g. out of their brands). */
+  visible?(company: CompanyContext, targetId: string): Promise<void>;
   /** After the transaction commits (e.g. queue a CRM push). */
   afterCommit?(company: CompanyContext, targetId: string): void;
 };

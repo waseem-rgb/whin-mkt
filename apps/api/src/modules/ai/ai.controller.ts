@@ -8,7 +8,8 @@ import { AgentsService } from './agents.service.js';
 /**
  * M02-01, M02-04, M02-05: Settings → AI & agents. Every member reads it (what the agents may do is
  * not secret); only Owners change it (agents:configure). The "Run a test agent" button is for
- * Owners and is a dry run unless they untick it. The run log needs agents:use.
+ * Owners and is a dry run unless they untick it. The run log needs agents:use and shows only the
+ * runs the person may see (MF-1: AgentsService.visible).
  */
 @Controller('ai')
 export class AiController {
@@ -50,12 +51,12 @@ export class AiController {
   @Get('runs')
   @RequirePermission('agents:use')
   runs(@CurrentCompany() company: CompanyContext) {
-    return this.agents.recent(company.tenantId);
+    return this.agents.recent(company);
   }
 
   @Get('runs/:id')
   @RequirePermission('agents:use')
   run(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
-    return this.agents.get(company.tenantId, id);
+    return this.agents.get(company, id);
   }
 }

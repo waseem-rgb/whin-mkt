@@ -9,6 +9,7 @@ import { objectWithOnly } from '../contacts/contact-input.js';
 import { ContactsService } from '../contacts/contacts.service.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { AiGateway } from './ai-gateway.js';
+import { AgentsService } from './agents.service.js';
 import { SuggestionTargets } from './suggestion-targets.js';
 import { type SuggestionReason, SuggestionsService, type SuggestionView } from './suggestions.service.js';
 
@@ -64,6 +65,7 @@ export class ContactTagSuggestions implements OnModuleInit {
     @Inject(SuggestionsService) private readonly suggestions: SuggestionsService,
     @Inject(ContactsService) private readonly contacts: ContactsService,
     @Inject(AiGateway) private readonly gateway: AiGateway,
+    @Inject(AgentsService) private readonly agents: AgentsService,
   ) {}
 
   onModuleInit(): void {
@@ -88,6 +90,10 @@ export class ContactTagSuggestions implements OnModuleInit {
         return cleanTags(tags).join(', ');
       },
       afterCommit: (company, targetId) => this.contacts.queueCrmPush(company.tenantId, targetId),
+      // CW-7: only people who may see the contact (brand scope) see its suggestions.
+      visible: async (company, targetId) => {
+        await this.contacts.get(company, targetId);
+      },
     });
   }
 
@@ -97,6 +103,8 @@ export class ContactTagSuggestions implements OnModuleInit {
     if (!can(company, 'contacts:edit')) throw ApiError.forbidden();
     const { contactId } = objectWithOnly(body, ['contactId']);
     if (typeof contactId !== 'string') throw ApiError.invalidFields([{ field: 'contactId', code: 'field_invalid' }]);
+    // MF-2: the Audience agent must be on (409 agent_off), and the person within the chip's limit.
+    await this.agents.ensureFeature(company, 'audience', 'suggest.contact_tags');
     const contact = await this.contacts.get(company, contactId);
     if (contact.status !== 'active') throw new ApiError(409, 'contact_archived');
     const open = await this.database.inTenant(company.tenantId, (client) => this.suggestions.open(client, CONTACT_TAGS, contact.id));

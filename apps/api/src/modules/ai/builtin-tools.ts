@@ -70,6 +70,32 @@ export class BuiltinTools implements OnModuleInit {
       },
     });
 
+    // M02 live eval: "How many customers can I email?" in one step. Counts through the segment
+    // preview (brand scope and consent applied exactly as on the screens); no names come back.
+    this.registry.register<{ country?: string; city?: string; tag?: string; marketableFor?: string[] }>({
+      name: 'contacts.count',
+      description: 'Count active contacts, optionally by country (IN, AE), city or tag, and only those you may contact for a purpose (marketableFor, e.g. ["email"]). Answers {total, marketable (consent applied), excluded}.',
+      agentScope: EVERY_AGENT,
+      permission: 'segments:view',
+      kind: 'read',
+      inputSchema: {
+        type: 'object',
+        properties: { country: { type: 'string', maxLength: 2 }, city: { type: 'string', maxLength: 100 }, tag: { type: 'string', maxLength: 40 }, marketableFor: PURPOSES },
+        additionalProperties: false,
+      },
+      handler: async ({ company }, input) => {
+        const rules: Record<string, unknown>[] = [];
+        if (input.country) rules.push({ type: 'field', field: 'country', operator: 'equals', value: input.country.toUpperCase() });
+        if (input.city) rules.push({ type: 'field', field: 'city', operator: 'equals', value: input.city });
+        if (input.tag) rules.push({ type: 'field', field: 'tags', operator: 'in', value: [input.tag.toLowerCase()] });
+        // No filter: every contact (a group cannot be empty).
+        if (!rules.length) rules.push({ op: 'or', rules: [{ type: 'field', field: 'city', operator: 'is_empty' }, { type: 'field', field: 'city', operator: 'is_not_empty' }] });
+        const preview = await this.segments.preview(company, { rules: { version: 1, root: { op: 'and', rules } }, ...(input.marketableFor?.length ? { marketableFor: input.marketableFor } : {}) });
+        // total: every matching contact; marketable: those you may contact for marketableFor.
+        return { total: preview.matched, marketable: preview.count, excluded: preview.excluded, marketableFor: preview.marketableFor };
+      },
+    });
+
     // M01-07: the Audience agent's draft tool. Its input IS the rule document; the description holds
     // the full format (from the validator's own constants) with this company's fields, lists and
     // segments; a wrong draft is refused with each problem's path, expectation, value and a hint.

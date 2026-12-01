@@ -164,15 +164,9 @@
             "text": "No: promotional SMS in India may go out only between 10 am and 9 pm. Check a message to see the next allowed time."
           }
         ],
-        "actions": [
-          {
-            "page": "countryPackCheck",
-            "pack": "IN",
-            "channel": "sms",
-            "category": "promotional"
-          }
-        ]
-      }
+        "actions": []
+      },
+      "fakeNote": "No button in the fake answer (the live failure): the server must add the Country packs check."
     },
     {
       "id": "cop-ar-sms",

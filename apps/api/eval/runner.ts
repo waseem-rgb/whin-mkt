@@ -10,6 +10,7 @@ import type { Language } from '../src/errors/messages.js';
 import { Database } from '../src/database/database.js';
 import { AiGateway } from '../src/modules/ai/ai-gateway.js';
 import { AiProviderHolder } from '../src/modules/ai/ai-provider-holder.js';
+import { asEvaluation, resetAiLimits } from '../src/modules/ai/ai-scope.js';
 import { effectiveVoice } from '../src/modules/ai/brand-voice.js';
 import { BrandVoiceService, type CheckTarget } from '../src/modules/ai/brand-voice.service.js';
 import { type BannedTerm, type ClaimRules, inLanguage, runContentChecks } from '../src/modules/ai/content-checks.js';
@@ -32,6 +33,8 @@ export type GoldenCase = {
   expect: Record<string, unknown>;
   /** The golden answer the fake provider is scripted with. */
   fake?: Record<string, unknown>;
+  /** Why a fake answer is deliberately imperfect (it replays a live failure the service must fix). */
+  fakeNote?: string;
 };
 export type GoldenSet = { agent: EvalAgent; description: string; thresholds: Record<string, number>; voice?: { banned: BannedTerm[]; claims: ClaimRules }; cases: GoldenCase[] };
 
@@ -146,7 +149,7 @@ async function contentCase(runner: Runner, set: GoldenSet, item: GoldenCase): Pr
 
 async function copilotCase(runner: Runner, item: GoldenCase): Promise<Check[]> {
   const copilot = runner.app.get(CopilotService);
-  copilot.resetRateLimits();
+  await copilot.resetRateLimits();
   if (runner.fake && item.fake) runner.fake.script({ action: 'final', answer: item.fake });
   const asked = await copilot.ask(runner.company, item.language, { question: item.input });
   // The eval's conversations are not kept in the person's copilot history.
@@ -180,7 +183,11 @@ export async function runEval(options: { app: INestApplicationContext; company: 
     const results: { case: GoldenCase; property: string; ok: boolean; detail: string }[] = [];
     for (const item of set.cases) {
       options.app.get(AiGateway).resetBreakers();
-      const checks = agent === 'audience' ? await audienceCase(runner, item) : agent === 'content' ? await contentCase(runner, set, item) : await copilotCase(runner, item);
+      // The evaluation runs many drafts and previews in a minute: not counted against the person's limits.
+      await resetAiLimits(options.app.get(Database).pool);
+      // CW-8: the runs and calls are tagged purpose "eval" (left out of the usage card; they still
+      // count against the company's monthly budget — docs/testing/M02-ai-core.md).
+      const checks = await asEvaluation(() => (agent === 'audience' ? audienceCase(runner, item) : agent === 'content' ? contentCase(runner, set, item) : copilotCase(runner, item)));
       results.push(...checks.map((check) => ({ case: item, ...check })));
     }
     agents.push(score(agent, set.thresholds, results, set.cases.length, modelCases(set).length));

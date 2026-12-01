@@ -193,11 +193,12 @@
         "marketableFor": [
           "whatsapp"
         ],
-        "explanation": "Contacts whose language is Hindi and who agreed to WhatsApp messages.",
+        "explanation": "यह खंड उन हिंदी-भाषी लोगों को शामिल करता है जिन्हें व्हाट्सएप पर संदेश भेजा जा सकता है।",
         "confidence": 0.88,
         "reasons": [],
         "notCovered": []
-      }
+      },
+      "fakeNote": "Hindi explanation for an English screen (the live failure): the service must answer in English."
     },
     {
       "id": "aud-hi-hindi-wa",
