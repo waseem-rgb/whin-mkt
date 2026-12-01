@@ -40,6 +40,7 @@ describe('app registry (M00-03)', () => {
     expect(favouritesFrom(null).map((app) => app.id)).toEqual(DEFAULT_FAVOURITES);
     expect(favouritesFrom(['inbox', 'nope', 'home']).map((app) => app.id)).toEqual(['inbox', 'home']);
     expect(favouritesFrom([])).toEqual([]);
+    expect(favouritesFrom(['inbox', 'inbox']).map((app) => app.id)).toEqual(['inbox']);
   });
 
   it('the phone tab bar takes the first two openable Favourites (not Home or Inbox)', () => {

@@ -33,17 +33,17 @@
   "appHint.audience": "الشرائح والقوائم والموافقة",
   "appHint.website": "التتبع والصفحات وتحسين محركات البحث",
   "appHint.messaging": "رسائل مع فحص الامتثال",
-  "appHint.social": "الجدولة والصندوق والرصد",
+  "appHint.social": "الجدولة وصندوق الرسائل والرصد",
   "appHint.ads": "Google وMeta وLinkedIn",
   "appHint.journeys": "منشئ أتمتة مرئي",
-  "appHint.leads": "تسليم MQL ← SQL إلى إدارة العملاء",
+  "appHint.leads": "تحويل العملاء من MQL إلى SQL وتسليمهم إلى CRM",
   "appHint.events": "التسجيل والتذاكر وتسجيل الحضور",
   "appHint.loyalty": "النقاط والمكافآت ورموز الإحالة",
   "appHint.surveys": "NPS وCSAT",
   "appHint.analytics": "العائد ومسار التحويل والإسناد",
   "appHint.country-packs": "الموافقة وساعات الهدوء وقواعد المرسل",
   "appHint.settings": "القنوات والتكاملات والمستخدمون",
-  "appGroup.my-work": "عملي",
+  "appGroup.my-work": "مهامي",
   "appGroup.plan": "التخطيط",
   "appGroup.create": "الإنشاء",
   "appGroup.audience": "الجمهور",
@@ -74,5 +74,6 @@
   "home.allApps": "كل التطبيقات",
   "inbox.title": "صندوق الوارد",
   "inbox.emptyTitle": "لا يوجد ما ينتظرك",
-  "inbox.emptyText": "ستظهر هنا الموافقات المطلوبة من فريقك ووكلاء الذكاء الاصطناعي."
+  "inbox.emptyText": "ستظهر هنا الموافقات المطلوبة من فريقك ووكلاء الذكاء الاصطناعي.",
+  "shell.starLabel": "مفضّل: {app}"
 }

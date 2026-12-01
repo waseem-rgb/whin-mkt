@@ -182,13 +182,14 @@ function AppMenu(props: { open: boolean; query: string; onQuery: (query: string)
   const entry = (app: MktApp): LauncherEntry => ({
     id: app.id,
     label: t(appLabelKey(app)),
-    hint: t(appHintKey(app)),
+    // Not built yet: no address (can't be opened) and "Coming soon" in the hint. Not whin-ui's
+    // `preview`, which also hides the star, so a Favourite could never be removed.
+    hint: app.delivered ? t(appHintKey(app)) : `${t('shell.comingSoon')} · ${t(appHintKey(app))}`,
     icon: app.icon,
     hue: app.hue,
     href: app.delivered ? app.href : undefined,
     starred: favouriteIds.includes(app.id),
     current: app.id === currentId,
-    preview: app.delivered ? undefined : t('shell.comingSoon'),
   });
 
   const text = props.query.trim();
@@ -222,7 +223,7 @@ function AppMenu(props: { open: boolean; query: string; onQuery: (query: string)
         saveOpenGroup(next);
       }}
       noResults={t('shell.menuNoResults', { query: text })}
-      starLabel={(item) => item.label}
+      starLabel={(item) => t('shell.starLabel', { app: item.label })}
       onToggleStar={(item) => appById(item.id) && shell.toggleFavourite(item.id)}
       onPick={() => props.onClose()}
     />

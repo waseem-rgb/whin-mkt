@@ -74,5 +74,6 @@
   "home.allApps": "सभी ऐप",
   "inbox.title": "इनबॉक्स",
   "inbox.emptyTitle": "आपके लिए कुछ भी बाकी नहीं है",
-  "inbox.emptyText": "आपकी टीम और AI एजेंटों के अनुमोदन यहाँ दिखेंगे।"
+  "inbox.emptyText": "आपकी टीम और AI एजेंटों के अनुमोदन यहाँ दिखेंगे।",
+  "shell.starLabel": "पसंदीदा: {app}"
 }
