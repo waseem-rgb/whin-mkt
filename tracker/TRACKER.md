@@ -9,7 +9,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
-| M01 | Contacts, segments and consent [2] | MVP | Building | 8/8 | ██████████ 100% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
+| M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | Building | 5/7 | ███████░░░ 71% | — | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -45,7 +45,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | M00-10 | Links to WHIN-Finance and WHIN-CRM | Must | L | Done | `story/M00-10-links-to-whin-finance-and-whin-crm` | 2026-12-01 |
 | M00-11 | Company sign-up and password reset | Must | M | Done | `story/M00-11-company-sign-up-and-password-reset` | 2026-12-01 |
 
-## M01 · Contacts, segments and consent — Building
+## M01 · Contacts, segments and consent — In review
 
 Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL rights.
 

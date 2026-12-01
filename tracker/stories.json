@@ -38,8 +38,8 @@
    ],
    "phase": "MVP",
    "summary": "Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL rights.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M01-review.md",
    "handTest": "docs/testing/M01-contacts-segments-and-consent.md",
    "closedAt": null
   },
