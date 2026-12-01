@@ -1,6 +1,9 @@
 node_modules/
 data/
+# Any .env file or copy of it (".env copy.txt", ".env.bak"…) holds secrets; only the example is tracked.
 .env
+.env*
+!.env.example
 *.log
 .DS_Store
 dist/
