@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 31 of 106 stories done (29%) · To do: 74 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 31
+**Progress:** 32 of 106 stories done (30%) · To do: 74 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 32
 
 ## Modules
 
@@ -11,7 +11,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
-| M03 | Marketing plan, goals and budget [12] | MVP | Building | 5/6 | ████████░░ 83% | — | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
+| M03 | Marketing plan, goals and budget [12] | MVP | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -85,7 +85,7 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | Done | `story/M03-03-budgets-in-whin-mkt-synced-to-whin-finan` | 2026-12-01 |
 | M03-04 | Spend actuals (entered, imported or from Finance) | Must | M | Done | `story/M03-04-spend-actuals-entered-imported-or-from-f` | 2026-12-01 |
 | M03-05 | Strategist agent plan draft | Should | M | Done | `story/M03-05-strategist-agent-plan-draft` | 2026-12-01 |
-| M03-06 | Pacing alerts | Should | S | Built | `story/M03-06-pacing-alerts` |  |
+| M03-06 | Pacing alerts | Should | S | Done | `story/M03-06-pacing-alerts` | 2026-12-01 |
 
 ## M04 · Campaigns and calendar — Not started
 
