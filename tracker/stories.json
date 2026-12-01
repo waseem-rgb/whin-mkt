@@ -398,13 +398,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M00-07-country-pack-engine",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-01",
+   "commit": "9840a30",
    "notes": ""
   },
   {
