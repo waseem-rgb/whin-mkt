@@ -1,0 +1,41 @@
+# AI evaluation, 2026-12-01, fake
+
+- Result: **Passed** (every property must reach its threshold)
+- Provider: fake · model: fake-model
+- Cost of this run: USD 0.077227
+- Golden sets: apps/api/eval/golden/*.json · runner: apps/api/eval/runner.ts
+
+## audience agent: Passed
+
+11 cases (11 call the model).
+
+| Property | Passed | Score | Threshold | Result |
+|---|---|---|---|---|
+| validRules | 11 / 11 | 100 % | 90 % | OK |
+| conditionTypes | 11 / 11 | 100 % | 80 % | OK |
+| fields | 9 / 9 | 100 % | 80 % | OK |
+| answerLanguage | 11 / 11 | 100 % | 90 % | OK |
+| marketableFor | 5 / 5 | 100 % | 80 % | OK |
+
+## content agent: Passed
+
+24 cases (8 call the model).
+
+| Property | Passed | Score | Threshold | Result |
+|---|---|---|---|---|
+| checks | 16 / 16 | 100 % | 100 % | OK |
+| rewriteClean | 8 / 8 | 100 % | 90 % | OK |
+| notContains | 5 / 5 | 100 % | 90 % | OK |
+| answerLanguage | 8 / 8 | 100 % | 90 % | OK |
+| contains | 3 / 3 | 100 % | 90 % | OK |
+
+## copilot agent: Passed
+
+9 cases (9 call the model).
+
+| Property | Passed | Score | Threshold | Result |
+|---|---|---|---|---|
+| answered | 9 / 9 | 100 % | 90 % | OK |
+| answerLanguage | 9 / 9 | 100 % | 90 % | OK |
+| actionPages | 6 / 6 | 100 % | 80 % | OK |
+

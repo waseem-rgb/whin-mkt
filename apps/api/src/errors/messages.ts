@@ -635,6 +635,22 @@ const MESSAGES = {
     ar: 'لم يتمكن الذكاء الاصطناعي من تحويل هذا إلى شريحة. جرّب وصف الجمهور بطريقة أخرى، أو أنشئ القواعد يدويًا.',
     hi: 'AI इसे सेगमेंट में नहीं बदल सका। ऑडियंस को दूसरे शब्दों में बताकर देखें, या नियम ख़ुद बनाएँ।',
   },
+  // M02-06: brand voice and knowledge
+  catalogue_has_errors: {
+    en: 'Some rows of the catalogue file have problems. Nothing was imported: fix the rows listed and upload the file again.',
+    ar: 'في بعض صفوف ملف الكتالوج مشكلات. لم يُستورد أي شيء: صحّح الصفوف المذكورة ثم ارفع الملف مرة أخرى.',
+    hi: 'कैटलॉग फ़ाइल की कुछ पंक्तियों में समस्याएँ हैं। कुछ भी इम्पोर्ट नहीं हुआ: बताई गई पंक्तियाँ ठीक करके फ़ाइल फिर से अपलोड करें।',
+  },
+  catalogue_too_many_rows: {
+    en: 'A catalogue can have at most 2,000 products. Split the file or remove rows.',
+    ar: 'يمكن أن يضم الكتالوج 2000 منتج كحد أقصى. قسّم الملف أو احذف بعض الصفوف.',
+    hi: 'एक कैटलॉग में ज़्यादा से ज़्यादा 2,000 उत्पाद हो सकते हैं। फ़ाइल को बाँटें या कुछ पंक्तियाँ हटाएँ।',
+  },
+  voice_preview_failed: {
+    en: 'The Content agent could not rewrite this text. Try a shorter text or try again later.',
+    ar: 'لم يتمكن وكيل المحتوى من إعادة صياغة هذا النص. جرّب نصًا أقصر أو حاول لاحقًا.',
+    hi: 'कंटेंट एजेंट यह टेक्स्ट दोबारा नहीं लिख सका। छोटा टेक्स्ट आज़माएँ या बाद में फिर कोशिश करें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

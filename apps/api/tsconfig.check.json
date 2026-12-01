@@ -5,5 +5,5 @@
     "rootDir": ".",
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "scripts", "test", "vitest.config.ts"]
+  "include": ["src", "scripts", "test", "eval", "vitest.config.ts", "vitest.eval.config.ts"]
 }

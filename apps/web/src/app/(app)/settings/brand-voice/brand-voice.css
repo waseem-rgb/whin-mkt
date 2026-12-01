@@ -1,0 +1,110 @@
+/* M02-06: Settings → Brand voice. Handbook tokens only; logical properties only. */
+.voice-grid,
+.voice-tones {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.voice-banned {
+  display: grid;
+  gap: var(--sp-3);
+  margin-block-end: var(--sp-3);
+}
+
+.voice-banned-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  align-items: end;
+}
+
+.voice-upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+  margin-block-end: var(--sp-4);
+}
+
+.voice-drop {
+  position: relative;
+  display: grid;
+  gap: var(--sp-1);
+  flex: 1 1 280px;
+  min-block-size: 64px;
+  padding: var(--sp-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.voice-drop:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.voice-drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.voice-drop-title {
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.voice-problems ul,
+.voice-violations {
+  margin: var(--sp-2) 0 0;
+  padding-inline-start: var(--sp-5);
+}
+
+.voice-violations {
+  list-style: none;
+  padding-inline-start: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.voice-problems {
+  margin-block-end: var(--sp-4);
+}
+
+.voice-preview-options {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.voice-result {
+  margin-block-start: var(--sp-4);
+}
+
+.voice-result h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-body, 1rem);
+}
+
+.voice-result-pair {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.voice-rewrite {
+  display: block;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 600px) {
+  .voice-banned-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .voice-banned-row > :first-child {
+    grid-column: 1 / -1;
+  }
+}

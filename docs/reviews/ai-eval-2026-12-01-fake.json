@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-01",
+  "provider": "fake",
+  "model": "fake-model",
+  "agents": [
+    {
+      "agent": "audience",
+      "cases": 11,
+      "modelCases": 11,
+      "properties": {
+        "validRules": {
+          "passed": 11,
+          "total": 11,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "conditionTypes": {
+          "passed": 11,
+          "total": 11,
+          "score": 1,
+          "threshold": 0.8,
+          "ok": true
+        },
+        "fields": {
+          "passed": 9,
+          "total": 9,
+          "score": 1,
+          "threshold": 0.8,
+          "ok": true
+        },
+        "answerLanguage": {
+          "passed": 11,
+          "total": 11,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "marketableFor": {
+          "passed": 5,
+          "total": 5,
+          "score": 1,
+          "threshold": 0.8,
+          "ok": true
+        }
+      },
+      "failures": [],
+      "passed": true
+    },
+    {
+      "agent": "content",
+      "cases": 24,
+      "modelCases": 8,
+      "properties": {
+        "checks": {
+          "passed": 16,
+          "total": 16,
+          "score": 1,
+          "threshold": 1,
+          "ok": true
+        },
+        "rewriteClean": {
+          "passed": 8,
+          "total": 8,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "notContains": {
+          "passed": 5,
+          "total": 5,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "answerLanguage": {
+          "passed": 8,
+          "total": 8,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "contains": {
+          "passed": 3,
+          "total": 3,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        }
+      },
+      "failures": [],
+      "passed": true
+    },
+    {
+      "agent": "copilot",
+      "cases": 9,
+      "modelCases": 9,
+      "properties": {
+        "answered": {
+          "passed": 9,
+          "total": 9,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "answerLanguage": {
+          "passed": 9,
+          "total": 9,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "actionPages": {
+          "passed": 6,
+          "total": 6,
+          "score": 1,
+          "threshold": 0.8,
+          "ok": true
+        }
+      },
+      "failures": [],
+      "passed": true
+    }
+  ],
+  "cost": "0.077227",
+  "passed": true
+}

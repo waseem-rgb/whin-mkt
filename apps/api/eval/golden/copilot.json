@@ -1,0 +1,233 @@
+{
+  "agent": "copilot",
+  "description": "WHIN AI copilot (M02-02): answers in the person's language, with the right in-app buttons.",
+  "thresholds": {
+    "answered": 0.9,
+    "answerLanguage": 0.9,
+    "actionPages": 0.8
+  },
+  "cases": [
+    {
+      "id": "cop-en-count",
+      "language": "en",
+      "input": "How many customers can I email?",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "summary": "You can email the customers who gave email consent; open Segments to see the count.",
+        "cards": [
+          {
+            "type": "text",
+            "text": "You can email the customers who gave email consent; open Segments to see the count."
+          }
+        ],
+        "actions": []
+      }
+    },
+    {
+      "id": "cop-ar-count",
+      "language": "ar",
+      "input": "كم عدد العملاء الذين يمكنني مراسلتهم بالبريد؟",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "summary": "يمكنك مراسلة العملاء الذين وافقوا على البريد الإلكتروني؛ افتح الشرائح لمعرفة العدد.",
+        "cards": [
+          {
+            "type": "text",
+            "text": "يمكنك مراسلة العملاء الذين وافقوا على البريد الإلكتروني؛ افتح الشرائح لمعرفة العدد."
+          }
+        ],
+        "actions": []
+      }
+    },
+    {
+      "id": "cop-hi-count",
+      "language": "hi",
+      "input": "मैं कितने ग्राहकों को ईमेल कर सकता हूँ?",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "summary": "आप उन ग्राहकों को ईमेल कर सकते हैं जिन्होंने ईमेल की सहमति दी है; गिनती के लिए सेगमेंट खोलें।",
+        "cards": [
+          {
+            "type": "text",
+            "text": "आप उन ग्राहकों को ईमेल कर सकते हैं जिन्होंने ईमेल की सहमति दी है; गिनती के लिए सेगमेंट खोलें।"
+          }
+        ],
+        "actions": []
+      }
+    },
+    {
+      "id": "cop-en-segment",
+      "language": "en",
+      "input": "Make a segment of Dubai customers who bought twice",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true,
+        "actionPages": [
+          "newSegment"
+        ]
+      },
+      "fake": {
+        "summary": "I can open the segment builder with your description filled in.",
+        "cards": [
+          {
+            "type": "text",
+            "text": "I can open the segment builder with your description filled in."
+          }
+        ],
+        "actions": [
+          {
+            "page": "newSegment",
+            "describe": "Dubai customers who bought twice"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cop-ar-segment",
+      "language": "ar",
+      "input": "اصنع شريحة من عملاء دبي",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true,
+        "actionPages": [
+          "newSegment"
+        ]
+      },
+      "fake": {
+        "summary": "يمكنني فتح منشئ الشرائح مع وصفك جاهزًا.",
+        "cards": [
+          {
+            "type": "text",
+            "text": "يمكنني فتح منشئ الشرائح مع وصفك جاهزًا."
+          }
+        ],
+        "actions": [
+          {
+            "page": "newSegment",
+            "describe": "عملاء دبي"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cop-hi-segment",
+      "language": "hi",
+      "input": "दुबई के ग्राहकों का सेगमेंट बनाओ",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true,
+        "actionPages": [
+          "newSegment"
+        ]
+      },
+      "fake": {
+        "summary": "मैं आपके विवरण के साथ सेगमेंट बिल्डर खोल सकता हूँ।",
+        "cards": [
+          {
+            "type": "text",
+            "text": "मैं आपके विवरण के साथ सेगमेंट बिल्डर खोल सकता हूँ।"
+          }
+        ],
+        "actions": [
+          {
+            "page": "newSegment",
+            "describe": "दुबई के ग्राहक"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cop-en-sms-night",
+      "language": "en",
+      "input": "Can I send a promotional SMS in India at 10 pm?",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true,
+        "actionPages": [
+          "countryPackCheck"
+        ]
+      },
+      "fake": {
+        "summary": "No: promotional SMS in India may go out only between 10 am and 9 pm. Check a message to see the next allowed time.",
+        "cards": [
+          {
+            "type": "text",
+            "text": "No: promotional SMS in India may go out only between 10 am and 9 pm. Check a message to see the next allowed time."
+          }
+        ],
+        "actions": [
+          {
+            "page": "countryPackCheck",
+            "pack": "IN",
+            "channel": "sms",
+            "category": "promotional"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cop-ar-sms",
+      "language": "ar",
+      "input": "هل يمكنني إرسال رسالة نصية ترويجية في الإمارات الآن؟",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true,
+        "actionPages": [
+          "countryPackCheck"
+        ]
+      },
+      "fake": {
+        "summary": "افحص الرسالة مقابل قواعد الدولة لمعرفة ما إذا كان الإرسال مسموحًا الآن.",
+        "cards": [
+          {
+            "type": "text",
+            "text": "افحص الرسالة مقابل قواعد الدولة لمعرفة ما إذا كان الإرسال مسموحًا الآن."
+          }
+        ],
+        "actions": [
+          {
+            "page": "countryPackCheck",
+            "pack": "AE",
+            "channel": "sms",
+            "category": "promotional"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cop-hi-ai-settings",
+      "language": "hi",
+      "input": "AI सेटिंग्स कहाँ हैं?",
+      "expect": {
+        "answered": true,
+        "answerLanguage": true,
+        "actionPages": [
+          "aiSettings"
+        ]
+      },
+      "fake": {
+        "summary": "AI सेटिंग्स सेटिंग्स में “AI और एजेंट” पेज पर हैं।",
+        "cards": [
+          {
+            "type": "text",
+            "text": "AI सेटिंग्स सेटिंग्स में “AI और एजेंट” पेज पर हैं।"
+          }
+        ],
+        "actions": [
+          {
+            "page": "aiSettings"
+          }
+        ]
+      }
+    }
+  ]
+}

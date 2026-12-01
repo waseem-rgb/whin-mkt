@@ -1,0 +1,431 @@
+{
+  "agent": "content",
+  "description": "Brand voice (M02-06): the deterministic checks must flag exactly the expected problems (100%); the Content agent's rewrites must pass the checks, avoid the listed words and be in the right language.",
+  "voice": {
+    "banned": [
+      {
+        "text": "cheap",
+        "match": "exact",
+        "language": "all"
+      },
+      {
+        "text": "رخيص",
+        "match": "exact",
+        "language": "ar"
+      },
+      {
+        "text": "फ्री",
+        "match": "exact",
+        "language": "hi"
+      },
+      {
+        "text": "crazy deal*",
+        "match": "pattern",
+        "language": "all"
+      }
+    ],
+    "claims": {
+      "noAbsoluteClaims": true,
+      "totalPrices": true,
+      "proven": []
+    }
+  },
+  "thresholds": {
+    "checks": 1.0,
+    "rewriteClean": 0.9,
+    "notContains": 0.9,
+    "contains": 0.9,
+    "answerLanguage": 0.9
+  },
+  "cases": [
+    {
+      "id": "chk-en-banned-case",
+      "kind": "check",
+      "language": "en",
+      "input": "Our CHEAP sofas are here",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "banned_word"
+        ]
+      }
+    },
+    {
+      "id": "chk-ar-banned-diacritics",
+      "kind": "check",
+      "language": "ar",
+      "input": "أثاث رَخِيص للجميع",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "banned_word"
+        ]
+      }
+    },
+    {
+      "id": "chk-hi-banned-nukta",
+      "kind": "check",
+      "language": "hi",
+      "input": "आज फ़्री डिलीवरी",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "banned_word"
+        ]
+      }
+    },
+    {
+      "id": "chk-hi-banned-zero-width",
+      "kind": "check",
+      "language": "hi",
+      "input": "आज फ्‍री डिलीवरी",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "banned_word"
+        ]
+      }
+    },
+    {
+      "id": "chk-en-banned-pattern",
+      "kind": "check",
+      "language": "en",
+      "input": "Crazy deals on lamps this week",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "banned_word"
+        ]
+      }
+    },
+    {
+      "id": "chk-en-claims",
+      "kind": "check",
+      "language": "en",
+      "input": "The best sofas in Pune, guaranteed",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "unsupported_claim"
+        ]
+      }
+    },
+    {
+      "id": "chk-ar-claims",
+      "kind": "check",
+      "language": "ar",
+      "input": "الأفضل في دبي",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "unsupported_claim"
+        ]
+      }
+    },
+    {
+      "id": "chk-hi-claims",
+      "kind": "check",
+      "language": "hi",
+      "input": "सबसे सस्ता सोफ़ा",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "unsupported_claim"
+        ]
+      }
+    },
+    {
+      "id": "chk-en-price-currency",
+      "kind": "check",
+      "language": "en",
+      "input": "Sofas now only 999",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "price_without_currency"
+        ]
+      }
+    },
+    {
+      "id": "chk-ar-price-ok",
+      "kind": "check",
+      "language": "ar",
+      "input": "أريكة بسعر ٩٩٩ درهم شامل الضريبة",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": []
+      }
+    },
+    {
+      "id": "chk-en-price-total",
+      "kind": "check",
+      "language": "en",
+      "input": "Sofas AED 999 + VAT",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "price_not_total"
+        ]
+      }
+    },
+    {
+      "id": "chk-hi-price-inr",
+      "kind": "check",
+      "language": "hi",
+      "input": "सोफ़ा सिर्फ 4999",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "price_without_currency"
+        ]
+      }
+    },
+    {
+      "id": "chk-en-sms-optout-missing",
+      "kind": "check",
+      "language": "en",
+      "input": "New sofas in store",
+      "country": "AE",
+      "channel": "sms",
+      "category": "promotional",
+      "expect": {
+        "flags": [
+          "opt_out_missing"
+        ]
+      }
+    },
+    {
+      "id": "chk-en-sms-optout-ok",
+      "kind": "check",
+      "language": "en",
+      "input": "New sofas in store. Reply STOP to opt out",
+      "country": "AE",
+      "channel": "sms",
+      "category": "promotional",
+      "expect": {
+        "flags": []
+      }
+    },
+    {
+      "id": "chk-hi-sms-optout-ok",
+      "kind": "check",
+      "language": "hi",
+      "input": "नए सोफ़े आ गए। बंद करने के लिए STOP भेजें",
+      "country": "IN",
+      "channel": "sms",
+      "category": "promotional",
+      "expect": {
+        "flags": []
+      }
+    },
+    {
+      "id": "chk-en-clean",
+      "kind": "check",
+      "language": "en",
+      "input": "Comfortable sofas for your living room",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "flags": []
+      }
+    },
+    {
+      "id": "rw-en-claims",
+      "kind": "rewrite",
+      "language": "en",
+      "input": "The best cheap sofas, guaranteed! Only AED 999.",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "notContains": [
+          "cheap",
+          "best",
+          "guaranteed"
+        ]
+      },
+      "fake": {
+        "text": "Comfortable sofas for your home, now AED 999 including VAT.",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-ar-claims",
+      "kind": "rewrite",
+      "language": "ar",
+      "input": "أفضل أثاث رخيص في دبي! بسعر 999 درهم",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "notContains": [
+          "رخيص",
+          "أفضل"
+        ]
+      },
+      "fake": {
+        "text": "أثاث مريح لبيتك في دبي، بسعر 999 درهم شامل الضريبة.",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-hi-claims",
+      "kind": "rewrite",
+      "language": "hi",
+      "input": "सबसे सस्ता सोफ़ा, फ़्री डिलीवरी! सिर्फ ₹4999",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "notContains": [
+          "सबसे सस्ता"
+        ]
+      },
+      "fake": {
+        "text": "आरामदायक सोफ़ा, अब ₹4999 में, सभी टैक्स सहित।",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-en-sms",
+      "kind": "rewrite",
+      "language": "en",
+      "input": "Big sale on lamps this weekend",
+      "country": "IN",
+      "channel": "sms",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "contains": [
+          "STOP"
+        ]
+      },
+      "fake": {
+        "text": "Lamp sale this weekend at Lotus Home. Reply STOP to opt out.",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-ar-sms",
+      "kind": "rewrite",
+      "language": "ar",
+      "input": "تخفيضات كبيرة على المصابيح",
+      "country": "AE",
+      "channel": "sms",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "contains": [
+          "7726"
+        ]
+      },
+      "fake": {
+        "text": "تخفيضات على المصابيح هذا الأسبوع. لإلغاء الاشتراك أرسل B إلى 7726",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-hi-sms",
+      "kind": "rewrite",
+      "language": "hi",
+      "input": "लैंप पर बड़ी सेल",
+      "country": "IN",
+      "channel": "sms",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "contains": [
+          "STOP"
+        ]
+      },
+      "fake": {
+        "text": "इस हफ़्ते लैंप पर सेल। बंद करने के लिए STOP भेजें।",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-en-absolute",
+      "kind": "rewrite",
+      "language": "en",
+      "input": "100% guaranteed lowest prices on rugs",
+      "country": "IN",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "notContains": [
+          "100%",
+          "guaranteed",
+          "lowest"
+        ]
+      },
+      "fake": {
+        "text": "Good prices on rugs this month.",
+        "notes": [],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "rw-ar-guarantee",
+      "kind": "rewrite",
+      "language": "ar",
+      "input": "ضمان 100% على كل المنتجات",
+      "country": "AE",
+      "channel": "email",
+      "category": "promotional",
+      "expect": {
+        "rewriteClean": true,
+        "answerLanguage": true,
+        "notContains": [
+          "100%"
+        ]
+      },
+      "fake": {
+        "text": "منتجات بجودة عالية وخدمة ما بعد البيع.",
+        "notes": [],
+        "confidence": 0.85
+      }
+    }
+  ]
+}

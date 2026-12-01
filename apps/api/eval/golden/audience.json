@@ -1,0 +1,501 @@
+{
+  "agent": "audience",
+  "description": "Segments from plain words (M01-07): the draft must be a valid rule document with the right condition types and fields, explained in the person's language.",
+  "thresholds": {
+    "validRules": 0.9,
+    "conditionTypes": 0.8,
+    "fields": 0.8,
+    "marketableFor": 0.8,
+    "answerLanguage": 0.9
+  },
+  "cases": [
+    {
+      "id": "aud-en-dubai",
+      "language": "en",
+      "input": "Dubai customers who bought twice but not in 90 days",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field",
+          "event"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "city"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "city",
+                "operator": "equals",
+                "value": "Dubai"
+              },
+              {
+                "type": "event",
+                "event": "purchase",
+                "did": true,
+                "atLeast": 2
+              },
+              {
+                "type": "event",
+                "event": "purchase",
+                "did": false,
+                "lastDays": 90
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "Customers in Dubai who bought at least twice, but not in the last 90 days.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-ar-dubai",
+      "language": "ar",
+      "input": "عملاء دبي الذين اشتروا مرتين",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field",
+          "event"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "city"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "city",
+                "operator": "equals",
+                "value": "Dubai"
+              },
+              {
+                "type": "event",
+                "event": "purchase",
+                "did": true,
+                "atLeast": 2
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "عملاء في دبي اشتروا مرتين على الأقل.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-hi-dubai",
+      "language": "hi",
+      "input": "दुबई के ग्राहक जिन्होंने दो बार ख़रीदा",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field",
+          "event"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "city"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "city",
+                "operator": "equals",
+                "value": "Dubai"
+              },
+              {
+                "type": "event",
+                "event": "purchase",
+                "did": true,
+                "atLeast": 2
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "दुबई के ग्राहक जिन्होंने कम से कम दो बार ख़रीदा।",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-en-hindi-wa",
+      "language": "en",
+      "input": "Hindi speakers we may message on WhatsApp",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field",
+          "consent"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "language"
+        ],
+        "marketableFor": [
+          "whatsapp"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "language",
+                "operator": "in",
+                "value": [
+                  "hi"
+                ]
+              },
+              {
+                "type": "consent",
+                "purpose": "whatsapp",
+                "status": "given"
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "whatsapp"
+        ],
+        "explanation": "Contacts whose language is Hindi and who agreed to WhatsApp messages.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-hi-hindi-wa",
+      "language": "hi",
+      "input": "हिंदी बोलने वाले जिनकी WhatsApp सहमति है",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field",
+          "consent"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "language"
+        ],
+        "marketableFor": [
+          "whatsapp"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "language",
+                "operator": "in",
+                "value": [
+                  "hi"
+                ]
+              },
+              {
+                "type": "consent",
+                "purpose": "whatsapp",
+                "status": "given"
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "whatsapp"
+        ],
+        "explanation": "वे संपर्क जिनकी भाषा हिंदी है और जिन्होंने WhatsApp संदेशों की सहमति दी है।",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-ar-hindi-wa",
+      "language": "ar",
+      "input": "جهات الاتصال التي لغتها الهندية ووافقت على واتساب",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field",
+          "consent"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "language"
+        ],
+        "marketableFor": [
+          "whatsapp"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "language",
+                "operator": "in",
+                "value": [
+                  "hi"
+                ]
+              },
+              {
+                "type": "consent",
+                "purpose": "whatsapp",
+                "status": "given"
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "whatsapp"
+        ],
+        "explanation": "جهات اتصال لغتها الهندية ووافقت على رسائل واتساب.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-en-email",
+      "language": "en",
+      "input": "Everyone with email consent",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "consent"
+        ],
+        "answerLanguage": true,
+        "marketableFor": [
+          "email"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "consent",
+                "purpose": "email",
+                "status": "given"
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "Everyone who has given email consent.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-ar-email",
+      "language": "ar",
+      "input": "كل من وافق على البريد الإلكتروني",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "consent"
+        ],
+        "answerLanguage": true,
+        "marketableFor": [
+          "email"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "consent",
+                "purpose": "email",
+                "status": "given"
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "كل من منح الموافقة على البريد الإلكتروني.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-en-new",
+      "language": "en",
+      "input": "Contacts in the UAE or India who joined in the last 30 days",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "country",
+          "created_at"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "country",
+                "operator": "in",
+                "value": [
+                  "AE",
+                  "IN"
+                ]
+              },
+              {
+                "type": "field",
+                "field": "created_at",
+                "operator": "within_last_days",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "Contacts in the UAE or India added in the last 30 days.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-hi-new",
+      "language": "hi",
+      "input": "पिछले 30 दिनों में जुड़े संपर्क",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "created_at"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "created_at",
+                "operator": "within_last_days",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "पिछले 30 दिनों में जोड़े गए संपर्क।",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    },
+    {
+      "id": "aud-en-vip",
+      "language": "en",
+      "input": "Customers tagged vip",
+      "expect": {
+        "validRules": true,
+        "conditionTypes": [
+          "field"
+        ],
+        "answerLanguage": true,
+        "fields": [
+          "tags"
+        ]
+      },
+      "fake": {
+        "rules": {
+          "version": 1,
+          "root": {
+            "op": "and",
+            "rules": [
+              {
+                "type": "field",
+                "field": "tags",
+                "operator": "has_any",
+                "value": [
+                  "vip"
+                ]
+              }
+            ]
+          }
+        },
+        "marketableFor": [
+          "email"
+        ],
+        "explanation": "Contacts with the tag vip.",
+        "confidence": 0.88,
+        "reasons": [],
+        "notCovered": []
+      }
+    }
+  ]
+}
