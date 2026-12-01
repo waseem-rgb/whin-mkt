@@ -192,11 +192,6 @@ export class InboxService {
     this.types.set(code, definition);
   }
 
-  /** Registered type codes (tests, docs). */
-  typeCodes(): string[] {
-    return [...this.types.keys()];
-  }
-
   /**
    * Raises a request inside the requester's own transaction (`client` from Database.inTenant), so
    * the change waiting for approval and its request are saved together. Returns the request's id.
@@ -362,6 +357,7 @@ export class InboxService {
       const person = rulePerson(company, limit);
       const type = this.types.get(row.type);
       const request = ruleRequest(row);
+      if (options.lowRiskOnly && row.risk !== 'low') throw new ApiError(409, 'not_low_risk');
       // Idempotent: the same person repeating the same decision gets the result again, unchanged.
       if (this.alreadyDone(row, decision, company.userId)) return this.detail(client, row, company, limit, language);
       if (decision === 'resubmit' || decision === 'withdraw') {
@@ -372,7 +368,6 @@ export class InboxService {
         if (!type) throw new ApiError(403, 'approval_not_allowed');
         const blocker = decision === 'approve' ? approveBlocker(request, person, type.permission) : decideBlocker(request, person, type.permission);
         if (blocker) throw blockerError(blocker);
-        if (options.lowRiskOnly && row.risk !== 'low') throw new ApiError(409, 'not_low_risk');
       }
       const handler = step.handler ? type?.[step.handler] : undefined;
       if (handler) await handler(client, forType(row), decider(company));

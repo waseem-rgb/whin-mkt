@@ -173,7 +173,15 @@ export function InboxList(props: { query: InboxQuery; page: InboxPage | null; fo
                           <bdi>{row.title}</bdi>
                         </span>
                         <span className="inbox-summary">
-                          {[row.typeName, requesterText(t, row.requestedBy), format.reach(row), format.when(row.requestedAt)].filter(Boolean).join(' · ')}
+                          {/* Each part isolated, so English names and numbers keep their order in Arabic. */}
+                          {[row.typeName, requesterText(t, row.requestedBy), format.reach(row), format.when(row.requestedAt)]
+                            .filter(Boolean)
+                            .map((part, index) => (
+                              <span key={part}>
+                                {index > 0 && ' · '}
+                                <bdi>{part}</bdi>
+                              </span>
+                            ))}
                         </span>
                       </span>
                       <span className="inbox-end">

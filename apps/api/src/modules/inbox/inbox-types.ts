@@ -3,8 +3,7 @@
 // raises requests with InboxService.raise inside its own transaction (docs/integrations/inbox.md).
 import type pg from 'pg';
 import type { Language } from '../../errors/messages.js';
-import type { Permission } from '../identity/permissions.js';
-import type { AnyRoleKey } from '../identity/permissions.js';
+import type { AnyRoleKey, Permission } from '../identity/permissions.js';
 
 /** A text in every app language. `{name}` is replaced by the reason's parameter of that name. */
 export type LocalText = Record<Language, string>;
