@@ -80,6 +80,21 @@ Answer `201`: `{ "id": "crm_l_…", "dealId": "crm_d_…", "status": "accepted",
 
 `outcome` is `open`, `won` or `lost`. Money is a decimal string with its currency.
 
+## What WHIN-MKT does with it today (M01-01)
+
+Standalone first (ADR-0002): contacts live in WHIN-MKT and everything works with no CRM. When the
+company's CRM link is **connected** (Settings → Integrations, mock mode today):
+
+| Direction | When | What |
+| --- | --- | --- |
+| Push (out) | After every contact create, change or merge is **committed** | `upsertContact` with our contact id, first/last name, email, phone (E.164) and country. The contact's "CRM sync" status becomes Synced (with the CRM id) or Sync failed. A failure is logged without personal data and **never blocks the save**; the contact page's CRM tab has **Retry**. Archived contacts are not pushed again. |
+| Pull (in) | "Sync now" on the CRM card | `listContacts` since the saved cursor. Each CRM contact is matched by our id, then email, then phone: a match gets the CRM id and its empty first/last name filled; no match creates a WHIN-MKT contact (source `crm`, the company's first active brand, language English). |
+| Consent | Never | No consent is taken from the CRM (WD-19). A CRM consent record would be stored only if the CRM sends one explicitly (source `crm`); the mock sends none. |
+
+Timeline: each push or pull adds a `crm_synced` event to the contact. Not yet: CRM webhooks
+(`contact.updated`) are stored in the webhook inbox but not applied, and pushes are not retried
+automatically (no outbox yet; see KNOWN_GAPS).
+
 ## Events WHIN-CRM sends us (webhooks in)
 
 Address: `https://<WHIN-MKT API>/v1/integrations/crm/webhooks?connection=<id>` (shown on the

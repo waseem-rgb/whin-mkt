@@ -59,3 +59,18 @@
 .notice-footer {
   text-align: center;
 }
+
+.notice-card {
+  display: grid;
+  gap: var(--sp-5);
+}
+.notice-head {
+  display: grid;
+  gap: var(--sp-2);
+  padding-block-end: var(--sp-4);
+  border-block-end: 1px solid var(--border);
+}
+.notice-head h1,
+.notice-head p {
+  margin: 0;
+}

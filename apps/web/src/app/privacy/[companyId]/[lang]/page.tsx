@@ -1,5 +1,6 @@
 import '../../notice.css';
-import { Card, EmptyState, Logo } from '@whinora/whin-ui';
+import { Card, EmptyState } from '@whinora/whin-ui';
+import { MktLogo } from '@whinora/whin-ui/mkt';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { NoticeBody } from '@/components/settings/privacy-notices';
@@ -50,10 +51,10 @@ export default async function PublicNoticePage(props: { params: Promise<{ compan
   return (
     <main className="notice-page" lang={shown} dir={directionOf(shown)}>
       <div className="notice-sheet">
-        <Logo />
+        <MktLogo brand />
         {notice ? (
-          <Card>
-            <header className="notice-sheet">
+          <Card className="notice-card">
+            <header className="notice-head">
               <p className="muted">{notice.companyName}</p>
               <h1>{notice.title}</h1>
               <p className="notice-meta muted small">
