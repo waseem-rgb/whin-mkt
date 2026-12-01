@@ -38,7 +38,7 @@
    ],
    "phase": "MVP",
    "summary": "Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL rights.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M01-contacts-segments-and-consent.md",
    "closedAt": null
@@ -508,14 +508,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M01-01-contact-record",
+   "startedAt": "2026-12-01",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first). | Started before M00 closed (--force)."
   },
   {
    "id": "M01-02",
