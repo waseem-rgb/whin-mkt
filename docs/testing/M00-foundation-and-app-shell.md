@@ -28,7 +28,7 @@ Result: Pending
 | 1.5 | Click module card **M07** | Table shows only the 8 M07 stories; card is highlighted; click again shows all | | |
 | 1.6 | Type `consent` in Search stories | Only stories mentioning consent remain; typing keeps focus in the box | | |
 | 1.7 | Choose status **Done** in the filter | Only M00-01 remains | | |
-| 1.8 | Click story **M07-06** | Side sheet shows the story, 4 acceptance criteria (AD- sender, 07:00–21:00 …), commands and a link to the hand-test guide; Esc closes it | | |
+| 1.8 | Click story **M07-06** | Side sheet shows the story, 4 acceptance criteria (AD- sender, promotional window from the country pack …), commands and a link to the hand-test guide; Esc closes it | | |
 | 1.9 | Click **Requirements** in the header | Requirements document renders with headings and tables; left list of documents; links to other .md files open in the viewer | | |
 | 1.10 | Click **Prototype** | The clickable WHIN-MKT prototype opens; Menu shows all apps | | |
 | 1.11 | Press the moon button | Local pages switch to dark; reload keeps dark | | |
