@@ -838,11 +838,11 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M03-01-marketing-plan-and-goals",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01, M02 closed (--force)."
