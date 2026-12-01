@@ -118,6 +118,47 @@
       }
     ]
   },
+  "privacy": {
+    "rightsResponseDays": 30,
+    "rightsResponseNote": "DPDP Rules 2025, rule 14(3): grievances answered within at most 90 days. WHIN-MKT uses 30 calendar days for every rights request as the conservative working value (WD-21).",
+    "optOutKeywords": {
+      "stop": [
+        "stop",
+        "stopall",
+        "unsubscribe",
+        "end",
+        "quit",
+        "cancel",
+        "optout",
+        "opt out",
+        "रोकें",
+        "रोको",
+        "बंद",
+        "बंद करें",
+        "बंद करो"
+      ],
+      "start": [
+        "start",
+        "yes",
+        "unstop",
+        "शुरू",
+        "शुरू करें"
+      ]
+    },
+    "reOptInByKeyword": true,
+    "keywordReplies": {
+      "optOut": {
+        "en": "You will no longer get marketing messages from {brand} on this channel. Reply START to join again.",
+        "ar": "لن تصلك رسائل تسويقية من {brand} على هذه القناة بعد الآن. أرسل START للاشتراك مجددًا.",
+        "hi": "अब आपको इस चैनल पर {brand} से मार्केटिंग संदेश नहीं मिलेंगे। फिर से जुड़ने के लिए START भेजें।"
+      },
+      "optIn": {
+        "en": "You will get marketing messages from {brand} on this channel again. Reply STOP to stop.",
+        "ar": "ستصلك رسائل تسويقية من {brand} على هذه القناة مجددًا. أرسل STOP للإيقاف.",
+        "hi": "आपको इस चैनल पर {brand} से मार्केटिंग संदेश फिर मिलेंगे। रोकने के लिए STOP भेजें।"
+      }
+    }
+  },
   "quietHours": {
     "promotional": {
       "start": "10:00",

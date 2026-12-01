@@ -23,6 +23,8 @@ export const PERMISSION_INFO = {
   // M01-01, M01-04: the company's contact fields and privacy notices.
   'contacts:fields': 'Define the company’s own contact fields',
   'notices:manage': 'Write and publish privacy notices',
+  // M01-05: rights requests (export, erasure, objection) and their downloads.
+  'privacy:manage': 'Record and answer privacy rights requests: export a person’s data, erase it',
   'plan:view': 'See the marketing plan and goals',
   'plan:edit': 'Create and change the marketing plan and goals',
   'budget:view': 'See budgets and spend',

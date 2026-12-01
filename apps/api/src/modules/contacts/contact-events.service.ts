@@ -17,6 +17,9 @@ export const EVENT_TYPES = [
   'crm_synced',
   'merged',
   'created',
+  // M01-02, M01-05: added or updated by an import; a rights request about the person.
+  'imported',
+  'privacy_request',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

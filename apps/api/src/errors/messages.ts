@@ -334,6 +334,117 @@ const MESSAGES = {
     ar: 'نظام إدارة العملاء غير متصل. اربطه من الإعدادات ← التكاملات.',
     hi: 'CRM जुड़ा नहीं है। इसे सेटिंग्स → इंटीग्रेशन में जोड़ें।',
   },
+  // M01-02, M01-08, M01-05: imports, preference centre, rights requests
+  import_file_type: {
+    en: 'Choose a CSV (.csv) or Excel (.xlsx) file.',
+    ar: 'اختر ملف CSV ‏(.csv) أو Excel ‏(.xlsx).',
+    hi: 'CSV (.csv) या Excel (.xlsx) फ़ाइल चुनें।',
+  },
+  import_file_too_large: {
+    en: 'The file is larger than 10 MB. Split it into smaller files.',
+    ar: 'حجم الملف أكبر من 10 ميغابايت. قسّمه إلى ملفات أصغر.',
+    hi: 'फ़ाइल 10 MB से बड़ी है। इसे छोटी फ़ाइलों में बाँटें।',
+  },
+  import_no_header: {
+    en: 'The file needs a first row of column names and at least one row of data.',
+    ar: 'يجب أن يحتوي الملف على صف أول بأسماء الأعمدة وصف بيانات واحد على الأقل.',
+    hi: 'फ़ाइल की पहली पंक्ति में कॉलम के नाम और कम से कम एक पंक्ति डेटा होना चाहिए।',
+  },
+  import_too_many_rows: {
+    en: 'The file has more than 50,000 rows. Split it into smaller files.',
+    ar: 'يحتوي الملف على أكثر من 50,000 صف. قسّمه إلى ملفات أصغر.',
+    hi: 'फ़ाइल में 50,000 से ज़्यादा पंक्तियाँ हैं। इसे छोटी फ़ाइलों में बाँटें।',
+  },
+  import_too_many_columns: {
+    en: 'The file has more than 256 columns.',
+    ar: 'يحتوي الملف على أكثر من 256 عمودًا.',
+    hi: 'फ़ाइल में 256 से ज़्यादा कॉलम हैं।',
+  },
+  import_file_unreadable: {
+    en: 'This file could not be read. Save it again as CSV (UTF-8) or .xlsx and try again.',
+    ar: 'تعذّرت قراءة هذا الملف. احفظه مجددًا بصيغة CSV ‏(UTF-8) أو ‎.xlsx وحاول مرة أخرى.',
+    hi: 'यह फ़ाइल पढ़ी नहीं जा सकी। इसे CSV (UTF-8) या .xlsx में दोबारा सेव करके फिर कोशिश करें।',
+  },
+  import_workbook_too_large: {
+    en: 'This Excel file is too large once unpacked. Save only the sheet with the contacts.',
+    ar: 'ملف Excel هذا كبير جدًا بعد فكّه. احفظ ورقة جهات الاتصال فقط.',
+    hi: 'यह Excel फ़ाइल खोलने पर बहुत बड़ी है। केवल संपर्कों वाली शीट सेव करें।',
+  },
+  import_workbook_macros: {
+    en: 'Files with macros or links to other workbooks cannot be imported.',
+    ar: 'لا يمكن استيراد ملفات تحتوي على وحدات ماكرو أو روابط إلى مصنفات أخرى.',
+    hi: 'मैक्रो या दूसरी वर्कबुक के लिंक वाली फ़ाइलें इंपोर्ट नहीं की जा सकतीं।',
+  },
+  import_not_draft: {
+    en: 'This import is already finished.',
+    ar: 'اكتمل هذا الاستيراد بالفعل.',
+    hi: 'यह इंपोर्ट पहले ही पूरा हो चुका है।',
+  },
+  import_has_errors: {
+    en: 'Some rows have problems. Nothing was imported: fix the file and try again.',
+    ar: 'بعض الصفوف فيها مشكلات. لم يُستورد شيء: صحّح الملف وحاول مرة أخرى.',
+    hi: 'कुछ पंक्तियों में समस्याएँ हैं। कुछ भी इंपोर्ट नहीं हुआ: फ़ाइल ठीक करके फिर कोशिश करें।',
+  },
+  import_no_identifier: {
+    en: 'Map at least one column to email, phone or WhatsApp.',
+    ar: 'اربط عمودًا واحدًا على الأقل بالبريد الإلكتروني أو الهاتف أو واتساب.',
+    hi: 'कम से कम एक कॉलम को ईमेल, फ़ोन या WhatsApp से जोड़ें।',
+  },
+  import_bought_list: {
+    en: 'A bought or scraped list cannot be used as consent for marketing. Import it as not marketable.',
+    ar: 'لا يمكن اعتبار قائمة مشتراة أو مجمّعة من الإنترنت موافقة على التسويق. استوردها كجهات غير قابلة للتسويق.',
+    hi: 'ख़रीदी गई या इंटरनेट से जुटाई गई सूची को मार्केटिंग की सहमति नहीं माना जा सकता। इसे मार्केटिंग के लिए नहीं के रूप में इंपोर्ट करें।',
+  },
+  import_proof_required: {
+    en: 'Describe where the consent came from and when it was collected.',
+    ar: 'صِف مصدر الموافقة ومتى جُمعت.',
+    hi: 'बताएँ कि सहमति कहाँ से मिली और कब ली गई।',
+  },
+  import_consent_value: {
+    en: 'Use yes or no (or given / withdrawn) in a consent column.',
+    ar: 'استخدم نعم أو لا (أو given / withdrawn) في عمود الموافقة.',
+    hi: 'सहमति वाले कॉलम में हाँ या नहीं (या given / withdrawn) लिखें।',
+  },
+  import_duplicate_in_file: {
+    en: 'The same email or phone appears earlier in this file.',
+    ar: 'البريد الإلكتروني أو الهاتف نفسه موجود في صف سابق من هذا الملف.',
+    hi: 'यही ईमेल या फ़ोन इस फ़ाइल में पहले भी आ चुका है।',
+  },
+  import_brand_unknown: {
+    en: 'No brand with this name (or not one of yours).',
+    ar: 'لا توجد علامة تجارية بهذا الاسم (أو ليست من علاماتك).',
+    hi: 'इस नाम का कोई ब्रांड नहीं है (या वह आपका नहीं है)।',
+  },
+  preference_link_invalid: {
+    en: 'This link is not valid any more. Use the link in our latest message, or contact us.',
+    ar: 'هذا الرابط لم يعد صالحًا. استخدم الرابط في أحدث رسالة منا، أو تواصل معنا.',
+    hi: 'यह लिंक अब मान्य नहीं है। हमारे सबसे नए संदेश का लिंक इस्तेमाल करें या हमसे संपर्क करें।',
+  },
+  privacy_request_closed: {
+    en: 'This request is already closed.',
+    ar: 'هذا الطلب مغلق بالفعل.',
+    hi: 'यह अनुरोध पहले ही बंद हो चुका है।',
+  },
+  privacy_wrong_type: {
+    en: 'This action does not fit this type of request.',
+    ar: 'هذا الإجراء لا يناسب هذا النوع من الطلبات.',
+    hi: 'यह कार्रवाई इस प्रकार के अनुरोध के लिए नहीं है।',
+  },
+  privacy_confirm_mismatch: {
+    en: 'Type the word exactly as shown to confirm.',
+    ar: 'اكتب الكلمة كما تظهر تمامًا للتأكيد.',
+    hi: 'पुष्टि के लिए शब्द ठीक वैसा ही लिखें जैसा दिखाया गया है।',
+  },
+  contact_erased: {
+    en: 'This person’s data was erased. Their record cannot be changed.',
+    ar: 'مُحيت بيانات هذا الشخص. لا يمكن تغيير سجله.',
+    hi: 'इस व्यक्ति का डेटा मिटा दिया गया है। उसका रिकॉर्ड बदला नहीं जा सकता।',
+  },
+  pdf_unavailable: {
+    en: 'The PDF could not be made right now. Download the JSON file, or try again later.',
+    ar: 'تعذّر إنشاء ملف PDF الآن. نزّل ملف JSON أو حاول لاحقًا.',
+    hi: 'अभी PDF नहीं बन सकी। JSON फ़ाइल डाउनलोड करें या बाद में कोशिश करें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

@@ -66,6 +66,20 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
   tax?.string('label');
   tax?.string('note');
 
+  // M01-05, M01-08: rights-request response time and the opt-out / opt-in keywords with their replies.
+  const privacy = pack.object('privacy', { optional: true });
+  if (privacy) {
+    if (privacy.number('rightsResponseDays', { integer: true, min: 1 }) > 90) privacy.problem('rightsResponseDays', 'use 1 to 90');
+    privacy.string('rightsResponseNote');
+    const keywords = privacy.object('optOutKeywords');
+    keywords?.strings('stop', { min: 1 });
+    keywords?.strings('start', { min: 1 });
+    privacy.boolean('reOptInByKeyword');
+    const replies = privacy.object('keywordReplies');
+    checkLocalText(replies?.object('optOut'));
+    checkLocalText(replies?.object('optIn'));
+  }
+
   const lawIds = new Set<string>();
   for (const law of pack.list('laws', { min: 1 })) {
     const id = law.string('id');
