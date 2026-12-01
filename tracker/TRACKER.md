@@ -2,13 +2,13 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 7 of 98 stories done (7%) · To do: 89 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 7
+**Progress:** 8 of 98 stories done (8%) · To do: 88 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 8
 
 ## Modules
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M00 | Foundation and app shell | MVP | Fixing | 7/10 | ███████░░░ 70% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
+| M00 | Foundation and app shell | MVP | Fixing | 8/10 | ████████░░ 80% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
 | M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -40,8 +40,8 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | M00-05 | Roles and permissions | Must | M | Done | `story/M00-05-roles-and-permissions` | 2026-12-01 |
 | M00-06 | Languages: English, Arabic, Hindi | Must | M | Done | `fix/M00-06-review-guard-gaps-money-truncation-api-l` | 2026-12-01 |
 | M00-07 | Country-pack engine | Must | L | Done | `story/M00-07-country-pack-engine` | 2026-12-01 |
-| M00-08 | Inbox and approvals | Must | M | To do |  |  |
-| M00-09 | Audit log | Must | S | In progress | `story/M00-09-audit-log` |  |
+| M00-08 | Inbox and approvals | Must | M | In progress | `story/M00-08-inbox-and-approvals` |  |
+| M00-09 | Audit log | Must | S | Done | `story/M00-09-audit-log` | 2026-12-01 |
 | M00-10 | Links to WHIN-Finance and WHIN-CRM | Must | L | In progress | `story/M00-10-links-to-whin-finance-and-whin-crm` |  |
 
 ## M01 · Contacts, segments and consent — Not started

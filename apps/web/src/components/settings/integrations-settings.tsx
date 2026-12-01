@@ -346,7 +346,7 @@ function ConnectionSheet(props: { connection: Connection; name: string; onClose:
         />
         <TextField
           label={t('integrations.apiKey')}
-          help={keyMoves ? t('integrations.apiKeyAgain') : current.apiKeyLast4 ? t('integrations.apiKeyKeep', { last4: current.apiKeyLast4 }) : t('integrations.apiKeyHelp')}
+          help={keyMoves ? (errors.apiKey ? undefined : t('integrations.apiKeyAgain')) : current.apiKeyLast4 ? t('integrations.apiKeyKeep', { last4: current.apiKeyLast4 }) : t('integrations.apiKeyHelp')}
           required={keyMoves}
           type="password"
           autoComplete="off"

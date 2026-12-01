@@ -64,6 +64,14 @@ server log only.
 A saved API key is never sent somewhere new: changing the mode or the address's origin needs the
 key to be entered again (`422 credential_required`).
 
+## Audit log
+
+Every change is in the company's audit log (record type **Integration**), in the same transaction:
+set up / changed (mode, address, `keyEnding` = the key's last 4 characters, status; never the key),
+**Tested** (result code), **Synced** (counts per data type), **New secret made** (never the secret),
+**Sent** (mock test event) and **Received** (a stored webhook event: actor = the system, the event's
+id and type, never its payload; a replay logs nothing).
+
 ## Limits on the webhook endpoint
 
 Per connection 120 calls a minute and per sending address 600 a minute (`429 too_many_requests` with

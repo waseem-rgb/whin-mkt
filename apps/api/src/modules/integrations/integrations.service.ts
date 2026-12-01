@@ -18,6 +18,7 @@ import {
   type System,
   type TestOutcome,
 } from './link-types.js';
+import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { LiveCrmLink, LiveFinanceLink, type LiveSettings } from './live-links.js';
 import { mockEvent } from './mock/mock-events.js';
@@ -127,6 +128,7 @@ export class IntegrationsService {
     @Inject(Database) private readonly database: Database,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(CountryPacksService) private readonly countryPacks: CountryPacksService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
     this.policy = { production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts };
@@ -196,6 +198,7 @@ export class IntegrationsService {
     await this.database.inTenant(tenantId, async (client) => {
       const { rows } = await client.query<ConnectionRow>('SELECT * FROM integrations.connections WHERE system = $1 FOR UPDATE', [system]);
       let current = rows[0];
+      const created = !current;
       if (!current) {
         const inserted = await client.query<ConnectionRow>(
           `INSERT INTO integrations.connections (system, created_by, updated_by) VALUES ($1, $2, $2) RETURNING *`,
@@ -229,7 +232,15 @@ export class IntegrationsService {
          WHERE id = $1`,
         [current.id, input.mode, input.baseUrl, credential.encrypted, credential.last4, changed, userId],
       );
-      // M00-09: audit "integration.connection_saved" (system, mode, base URL; never the key)
+      // M00-09: the change, never the key or a secret: only the key's last 4 characters.
+      const auditBefore = created ? null : auditView(current);
+      const auditAfter = { mode: input.mode, baseUrl: input.baseUrl, keyEnding: credential.last4, status: changed ? 'not_connected' : current.status };
+      await this.audit.record(client, {
+        action: created ? 'create' : 'update',
+        record: { type: 'integration', id: current.id, label: SYSTEM_NAMES[system] },
+        before: auditBefore,
+        after: auditAfter,
+      });
     });
     return this.get(tenantId, system, language);
   }
@@ -237,14 +248,19 @@ export class IntegrationsService {
   /** A new webhook secret: returned this once, then only stored encrypted. */
   async rollWebhookSecret(tenantId: string, userId: string, system: System): Promise<{ secret: string }> {
     const secret = newWebhookSecret();
-    const { rowCount } = await this.database.inTenant(tenantId, (client) =>
-      client.query(
-        `UPDATE integrations.connections SET webhook_secret_encrypted = $2, updated_by = $3, updated_at = now() WHERE system = $1`,
+    await this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `UPDATE integrations.connections SET webhook_secret_encrypted = $2, updated_by = $3, updated_at = now() WHERE system = $1 RETURNING id`,
         [system, this.box.seal(secret, secretContext(tenantId, system, 'webhook')), userId],
-      ),
-    );
-    if (!rowCount) throw new ApiError(409, 'integration_not_saved');
-    // M00-09: audit "integration.webhook_secret_rolled"
+      );
+      if (!rows[0]) throw new ApiError(409, 'integration_not_saved');
+      // Only that a new one was made: never the value.
+      await this.audit.record(client, {
+        action: 'rotate',
+        record: { type: 'integration', id: rows[0].id, label: SYSTEM_NAMES[system] },
+        after: { webhookSigning: 'replaced' },
+      });
+    });
     return { secret };
   }
 
@@ -255,13 +271,17 @@ export class IntegrationsService {
     if (!row) throw new ApiError(409, 'integration_not_saved');
     const outcome = await this.runTest(tenantId, row);
     const testedAt = new Date();
-    await this.database.inTenant(tenantId, (client) =>
-      client.query(
+    await this.database.inTenant(tenantId, async (client) => {
+      await client.query(
         `UPDATE integrations.connections SET status = $2, status_reason = $3, last_tested_at = $4, updated_by = $5, updated_at = now() WHERE id = $1`,
         [row.id, outcome.ok ? 'connected' : 'failed', outcome.ok ? null : outcome.reason, testedAt, userId],
-      ),
-    );
-    // M00-09: audit "integration.tested" (result and reason)
+      );
+      await this.audit.record(client, {
+        action: 'test',
+        record: { type: 'integration', id: row.id, label: SYSTEM_NAMES[system] },
+        after: { mode: row.mode, result: outcome.reason, status: outcome.ok ? 'connected' : 'failed' },
+      });
+    });
     return {
       ok: outcome.ok,
       reason: outcome.reason,
@@ -322,8 +342,12 @@ export class IntegrationsService {
           [row.id, outcome.reason, userId],
         );
       }
+      await this.audit.record(client, {
+        action: 'sync',
+        record: { type: 'integration', id: row.id, label: SYSTEM_NAMES[system] },
+        after: { result: outcome.reason, ...counts },
+      });
     });
-    // M00-09: audit "integration.synced" (counts)
     return { ok: outcome.ok, reason: outcome.reason, message: reasonMessage(outcome.reason, language, row.mode), counts, connection: await this.get(tenantId, system, language) };
   }
 
@@ -366,14 +390,25 @@ export class IntegrationsService {
     if (!event || (headers.eventId !== undefined && headers.eventId !== event.id)) throw new ApiError(400, 'webhook_body_invalid');
     const known = INBOUND_EVENT_TYPES[system].includes(event.type);
     const status = !known ? 'ignored' : event.type === 'ping' ? 'processed' : 'received';
-    const inserted = await this.database.inTenant(found.tenant_id, (client) =>
-      client.query(
+    const inserted = await this.database.inTenant(found.tenant_id, async (client) => {
+      const result = await client.query(
         `INSERT INTO integrations.inbox_events (connection_id, system, event_id, event_type, occurred_at, status, processed_at, data)
          VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'processed' THEN now() END, $7)
          ON CONFLICT (tenant_id, system, event_id) DO NOTHING`,
         [found.id, system, event.id, event.type, event.createdAt, status, JSON.stringify(event.data)],
-      ),
-    );
+      );
+      // Received by the system (no person); the event's id and type, never its payload. A replay
+      // stores nothing, so it logs nothing.
+      if (result.rowCount) {
+        await this.audit.record(client, {
+          action: 'receive',
+          actor: SYSTEM,
+          record: { type: 'integration', id: found.id, label: SYSTEM_NAMES[system] },
+          after: { eventType: event.type, eventId: event.id, inboxStatus: status },
+        });
+      }
+      return result;
+    });
     return { received: true, duplicate: inserted.rowCount === 0 };
   }
 
@@ -412,6 +447,13 @@ export class IntegrationsService {
     const secret = this.box.open(row.webhook_secret_encrypted, secretContext(tenantId, system, 'webhook'));
     const event = await mockEvent(system, await this.link(tenantId, system));
     const body = JSON.stringify(event);
+    await this.database.inTenant(tenantId, (client) =>
+      this.audit.record(client, {
+        action: 'send',
+        record: { type: 'integration', id: row.id, label: SYSTEM_NAMES[system] },
+        after: { mockEventType: event.type, eventId: event.id },
+      }),
+    );
     const result = await this.receiveWebhook(system, row.id, Buffer.from(body), { signature: signWebhookBody([secret], body), eventId: event.id });
     return { eventId: event.id, type: event.type, duplicate: result.duplicate };
   }
@@ -524,6 +566,14 @@ function listOf(link: FinanceLink | CrmLink, type: string): (since: Cursor, limi
   const method = methods[type];
   if (!method) throw new Error(`No list for ${type}`);
   return method;
+}
+
+/** The record's name in the audit log. */
+const SYSTEM_NAMES: Record<System, string> = { finance: 'WHIN-Finance', crm: 'WHIN-CRM' };
+
+/** A connection as the audit log shows it: never the key or a secret, only the key's end. */
+function auditView(row: ConnectionRow) {
+  return { mode: row.mode, baseUrl: row.base_url, keyEnding: row.credential_last4, status: row.status };
 }
 
 function secretContext(tenantId: string, system: System, purpose: 'credential' | 'webhook'): string {

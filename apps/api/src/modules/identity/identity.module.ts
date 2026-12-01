@@ -3,9 +3,10 @@ import { APP_GUARD } from '@nestjs/core';
 import pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
+import { asUser, AuditService, SYSTEM } from '../audit/audit.service.js';
 import { TenantModule } from '../tenant/tenant.module.js';
 import { ApprovalLimitsService } from './approval-limits.service.js';
-import { AUTH, createAuth } from './auth.js';
+import { AUTH, createAuth, type SecurityEvent } from './auth.js';
 import { CompanyUsersController } from './company-users.controller.js';
 import { InvitationsService } from './invitations.service.js';
 import { MAILER, type Mailer, SmtpMailer } from './mailer.js';
@@ -46,14 +47,28 @@ const AUTH_POOL = Symbol('AuthPool');
     },
     {
       provide: AUTH,
-      inject: [AUTH_POOL, MAILER, APP_CONFIG],
-      useFactory: (pool: pg.Pool, mailer: Mailer, config: AppConfig) =>
+      inject: [AUTH_POOL, MAILER, APP_CONFIG, AuditService],
+      useFactory: (pool: pg.Pool, mailer: Mailer, config: AppConfig, audit: AuditService) =>
         createAuth({
           pool,
           mailer,
           webOrigin: config.webOrigin,
           secret: config.authSecret,
           cookiePrefix: config.sessionCookiePrefix,
+          // M00-09: sign-ins, failed sign-ins and sign-outs go to the log of each of the person's
+          // companies, after the answer. A failed attempt is made by someone unknown (the system
+          // records it); the person whose account was tried is the record, never the actor.
+          onSecurityEvent: (event: SecurityEvent, findPerson) =>
+            audit.later(async () => {
+              const person = await findPerson();
+              if (!person) return;
+              await audit.recordForPerson(person.id, {
+                action: event.kind,
+                record: { type: 'user', id: person.id, label: person.name },
+                after: event.step ? { step: event.step } : null,
+                actor: event.kind === 'sign_in_failed' ? SYSTEM : asUser(person),
+              });
+            }),
         }),
     },
   ],

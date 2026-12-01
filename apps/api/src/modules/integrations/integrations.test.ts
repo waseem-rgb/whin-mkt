@@ -457,6 +457,54 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     expect(rows.rows.map((row: { tenant_id: string }) => row.tenant_id)).toEqual([DESERT_BLOOM_ID]);
   });
 
+  it('audit log: every write logs one entry in its transaction, and never a key or secret', async () => {
+    const entries = async (id: string) =>
+      (
+        await asAdmin((client) =>
+          client.query(`SELECT action, actor_type, before, after FROM audit.entries WHERE record_type = 'integration' AND record_id = $1 ORDER BY occurred_at, id`, [id]),
+        )
+      ).rows as { action: string; actor_type: string; before: object | null; after: object | null }[];
+    const key = 'crm_live_AuditSecretPart_9876';
+    const created = await desertOwner.put('/v1/integrations/crm').send({ mode: 'mock', apiKey: key }).expect(200);
+    const id = created.body.id;
+    expect((await entries(id)).map((entry) => entry.action)).toEqual(['create']);
+    await desertOwner.put('/v1/integrations/crm').send({ mode: 'mock', baseUrl: 'http://localhost:4000', apiKey: key }).expect(200);
+    await desertOwner.post('/v1/integrations/crm/test').expect(200);
+    await desertOwner.post('/v1/integrations/crm/sync').expect(200);
+    const secret = (await desertOwner.post('/v1/integrations/crm/webhook-secret').expect(200)).body.secret;
+    await desertOwner.post('/v1/integrations/crm/mock-event').expect(200);
+    const log = await entries(id);
+    expect(log.map((entry) => `${entry.action}:${entry.actor_type}`)).toEqual([
+      'create:user',
+      'update:user',
+      'test:user',
+      'sync:user',
+      'rotate:user',
+      'send:user',
+      'receive:system',
+    ]);
+    expect(log[0]!.after).toMatchObject({ mode: 'mock', keyEnding: '9876', status: 'not_connected' });
+    expect(log[1]!.after).toMatchObject({ baseUrl: 'http://localhost:4000' });
+    expect(log[2]!.after).toMatchObject({ result: 'connected' });
+    expect(log[3]!.after).toMatchObject({ result: 'connected', contacts: 5, companies: 3, dealStageChanges: 5 });
+    expect(log[6]!.after).toMatchObject({ eventType: 'deal.stage_changed' });
+    // A replayed webhook stores nothing and logs nothing.
+    const body = JSON.stringify({ id: 'evt_audit_once', type: 'ping', data: {} });
+    for (let i = 0; i < 2; i++) {
+      await request(app.getHttpServer())
+        .post(`/v1/integrations/crm/webhooks?connection=${id}`)
+        .set('Content-Type', 'application/json')
+        .set('Whinora-Signature', signWebhookBody([secret], body))
+        .send(body)
+        .expect(200);
+    }
+    expect((await entries(id)).filter((entry) => entry.action === 'receive')).toHaveLength(2);
+    const text = JSON.stringify(await entries(id));
+    expect(text).not.toContain('AuditSecretPart');
+    expect(text).not.toContain(secret);
+    expect(text).not.toContain('whsec_');
+  });
+
   it('integrations:manage changes the links (403 for a marketer); integrations:view reads them', async () => {
     await marketer.get('/v1/integrations').expect(200);
     for (const [method, path] of [

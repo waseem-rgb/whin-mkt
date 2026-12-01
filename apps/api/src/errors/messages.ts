@@ -224,6 +224,12 @@ const MESSAGES = {
     ar: 'اختر علامة تجارية واحدة على الأقل لعضو الوكالة.',
     hi: 'एजेंसी सदस्य के लिए कम से कम एक ब्रांड चुनें।',
   },
+  // M00-09: audit log
+  date_range_reversed: {
+    en: 'The end date must be on or after the start date.',
+    ar: 'يجب أن يكون تاريخ النهاية في تاريخ البداية أو بعده.',
+    hi: 'अंतिम तारीख़ शुरुआती तारीख़ के दिन या उसके बाद की होनी चाहिए।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

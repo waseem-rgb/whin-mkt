@@ -78,3 +78,61 @@
   gap: var(--sp-2);
   overflow-wrap: anywhere;
 }
+
+/* M00-09: the audit log. */
+.audit-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.audit-record-filter,
+.audit-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.audit-dates {
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+
+.audit-more {
+  display: flex;
+  justify-content: center;
+}
+
+.audit-changes-title {
+  margin: 0;
+  font-size: var(--fs-h2);
+}
+
+.audit-diff {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.audit-diff th,
+.audit-diff td {
+  padding: var(--sp-2) var(--sp-3);
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.audit-diff thead th {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.audit-before {
+  background: var(--error-bg);
+}
+
+.audit-after {
+  background: var(--success-bg);
+}
