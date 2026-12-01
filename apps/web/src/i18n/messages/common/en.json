@@ -41,5 +41,7 @@
   "system.database": "Database",
   "system.sampleFigures": "Sample figures",
   "system.sampleIndia": "India company",
-  "system.sampleUae": "UAE company"
+  "system.sampleUae": "UAE company",
+  "proxy.notFound": "We could not find what you asked for.",
+  "proxy.internalError": "Something went wrong on our side. Please try again."
 }

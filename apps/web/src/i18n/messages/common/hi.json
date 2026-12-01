@@ -41,5 +41,7 @@
   "system.database": "डेटाबेस",
   "system.sampleFigures": "नमूना आँकड़े",
   "system.sampleIndia": "भारत की कंपनी",
-  "system.sampleUae": "UAE की कंपनी"
+  "system.sampleUae": "UAE की कंपनी",
+  "proxy.notFound": "आपने जो माँगा वह हमें नहीं मिला।",
+  "proxy.internalError": "हमारी ओर से कुछ गलत हो गया। कृपया फिर से कोशिश करें।"
 }

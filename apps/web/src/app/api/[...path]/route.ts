@@ -1,5 +1,8 @@
 // /api/... on this web app is passed on to the API server (see lib/api-proxy.ts).
-import { apiTarget, HOP_HEADERS, proxyProblem, REQUEST_HEADERS } from '@/lib/api-proxy';
+import { cookies } from 'next/headers';
+import { getI18n } from '@/i18n/server';
+import { LOCALE_COOKIE } from '@/i18n/locale-basics';
+import { apiLanguage, apiTarget, HOP_HEADERS, proxyProblem, REQUEST_HEADERS } from '@/lib/api-proxy';
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -7,14 +10,17 @@ async function forward(request: Request, context: Context): Promise<Response> {
   const { path } = await context.params;
   const url = new URL(request.url);
   const requestId = request.headers.get('x-request-id');
+  const { t } = await getI18n();
   const target = apiTarget(path, url.search);
-  if (!target) return proxyProblem('not_found', 404, requestId);
+  if (!target) return proxyProblem('not_found', 404, requestId, t('proxy.notFound'));
 
   const headers = new Headers();
   for (const name of REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  const language = apiLanguage((await cookies()).get(LOCALE_COOKIE)?.value, request.headers.get('accept-language'));
+  if (language) headers.set('accept-language', language);
   const visitor = request.headers.get('x-forwarded-for');
   if (visitor) headers.set('x-forwarded-for', visitor);
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
@@ -30,7 +36,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
       cache: 'no-store',
     });
   } catch {
-    return proxyProblem('internal_error', 502, requestId);
+    return proxyProblem('internal_error', 502, requestId, t('proxy.internalError'));
   }
 
   const responseHeaders = new Headers();
