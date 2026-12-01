@@ -274,7 +274,7 @@ export class PlansService {
     const current = await this.readVersion(client, plan.current_version_id);
     const from = current.lines.find((line) => line.slotId === move.fromSlotId);
     const to = current.lines.find((line) => line.slotId === move.toSlotId);
-    if (!from || !to || !isMoney(move.amount) || sumAmounts([from.amount]) === '0') throw new ApiError(409, 'pacing_suggestion_outdated');
+    if (!from || !to || !isMoney(move.amount)) throw new ApiError(409, 'pacing_suggestion_outdated');
     const left = reconcile(from.amount, [{ amount: move.amount }]);
     if (left.remaining.startsWith('-')) throw new ApiError(409, 'pacing_suggestion_outdated');
     const lines = current.lines.map((line) =>

@@ -12,7 +12,6 @@
   "strategy.drafting": "The Strategist agent is drafting your plan…",
   "strategy.review.title": "Review the draft",
   "strategy.review.chip": "Plan draft · Strategist agent",
-  "strategy.review.summary": "{name} · {budget} · {period}",
   "strategy.mix": "Channel mix",
   "strategy.lines": "Budget lines",
   "strategy.campaigns": "Campaigns",

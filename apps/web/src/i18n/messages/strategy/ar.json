@@ -12,7 +12,6 @@
   "strategy.drafting": "وكيل الاستراتيجية يُعدّ خطتك…",
   "strategy.review.title": "راجِع المسودة",
   "strategy.review.chip": "مسودة خطة · وكيل الاستراتيجية",
-  "strategy.review.summary": "{name} · {budget} · {period}",
   "strategy.mix": "توزيع القنوات",
   "strategy.lines": "بنود الميزانية",
   "strategy.campaigns": "الحملات",
@@ -62,7 +61,7 @@
   "pacing.openPlan": "افتح الخطة",
   "bell.title": "الإشعارات",
   "bell.empty": "لا توجد إشعارات.",
-  "bell.item": "{plan}: {line}",
+  "bell.item": "خطة {plan}: {line}",
   "notice.acknowledge": "إقرار بالاستلام",
   "notice.acknowledged": "تم الإقرار.",
   "notice.hint": "هذا إشعار: الإقرار به يغلقه."

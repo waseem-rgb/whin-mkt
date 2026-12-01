@@ -24,7 +24,7 @@ export function usePacing(planId: string | null) {
   const load = useCallback(async () => {
     if (!planId) return setPacing(null);
     const result = await api<Pacing>(`/v1/plans/${planId}/pacing`);
-    setPacing(result.ok ? result.data : null);
+    setPacing(result.ok && Array.isArray(result.data?.alerts) && Array.isArray(result.data.lines) ? result.data : null);
   }, [planId]);
   useEffect(() => {
     void load();
@@ -46,7 +46,7 @@ export function PacingChip(props: { line: PacingLine | undefined }) {
   );
 }
 
-const lineLabel = (t: ReturnType<typeof useI18n>['t'], item: { campaignName: string; channel: string; period: string }) => `${item.campaignName} · ${t(channelKey(item.channel))} · ${item.period}`;
+type LineRef = { campaignName: string; channel: string; period: string };
 
 /**
  * M03-06: the plan's active pacing alerts, each with its Inbox notice, and the suggested fix as an
@@ -58,6 +58,7 @@ export function PacingAlerts(props: { pacing: Pacing; grouping: Grouping; onChan
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const { pacing } = props;
+  const lineLabel = (item: LineRef) => [item.campaignName, t(channelKey(item.channel)), item.period].join(' · ');
   const money = (value: string) => formatMoney(value, pacing.currency, props.grouping);
   const labels = {
     level: { high: t('copilot.chip.level.high'), medium: t('copilot.chip.level.medium'), low: t('copilot.chip.level.low') },
@@ -99,15 +100,14 @@ export function PacingAlerts(props: { pacing: Pacing; grouping: Grouping; onChan
         <div className="pacing-alerts">
           {pacing.alerts.map((alert) => {
             const suggestion = pacing.suggestions.find((item) => item.alertId === alert.id && (item.status === 'proposed' || item.undoSecondsLeft > 0));
-            type Side = { campaignName: string; channel: string; period: string };
-            const proposed = (suggestion?.proposed ?? {}) as { amount?: string; fromLabel?: string; toLabel?: string; fromLine?: Side; toLine?: Side };
+            const proposed = (suggestion?.proposed ?? {}) as { amount?: string; fromLabel?: string; toLabel?: string; fromLine?: LineRef; toLine?: LineRef };
             return (
               <div key={alert.id}>
                 <div className={`pacing-alert${alert.level === 'over_forecast' ? ' over' : ''}`} role="note">
                   <p>
                     {alert.level === 'over_forecast'
-                      ? t('pacing.alert.overForecast', { line: lineLabel(t, alert), forecast: money(alert.forecast), budget: money(alert.budget) })
-                      : t('pacing.alert.used80', { line: lineLabel(t, alert), used: money(alert.used), budget: money(alert.budget), percent: String(Math.floor((Number(alert.used) / Math.max(Number(alert.budget), 0.01)) * 100)) })}
+                      ? t('pacing.alert.overForecast', { line: lineLabel(alert), forecast: money(alert.forecast), budget: money(alert.budget) })
+                      : t('pacing.alert.used80', { line: lineLabel(alert), used: money(alert.used), budget: money(alert.budget), percent: String(Math.floor((Number(alert.used) / Math.max(Number(alert.budget), 0.01)) * 100)) })}
                   </p>
                   <StatusChip tone={alert.status === 'open' ? 'warning' : 'neutral'}>{t(alert.status === 'open' ? 'pacing.status.open' : 'pacing.status.acknowledged')}</StatusChip>
                   {props.showPlanLink && <Link href={`/plan/${alert.planId}?tab=budget`}>{t('pacing.openPlan')}</Link>}
@@ -126,7 +126,7 @@ export function PacingAlerts(props: { pacing: Pacing; grouping: Grouping; onChan
                     onDismiss={() => void decide(suggestion, 'dismiss')}
                     onUndo={() => void decide(suggestion, 'undo')}
                   >
-                    <bdi>{t('pacing.fix.move', { amount: money(proposed.amount ?? '0'), from: proposed.fromLine ? lineLabel(t, proposed.fromLine) : (proposed.fromLabel ?? ''), to: proposed.toLine ? lineLabel(t, proposed.toLine) : (proposed.toLabel ?? '') })}</bdi>
+                    <bdi>{t('pacing.fix.move', { amount: money(proposed.amount ?? '0'), from: proposed.fromLine ? lineLabel(proposed.fromLine) : (proposed.fromLabel ?? ''), to: proposed.toLine ? lineLabel(proposed.toLine) : (proposed.toLabel ?? '') })}</bdi>
                   </AiChip>
                 )}
               </div>

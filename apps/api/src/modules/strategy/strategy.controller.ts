@@ -4,8 +4,8 @@ import { PacingService } from './pacing.service.js';
 import { StrategistService } from './strategist.service.js';
 
 /**
- * M03-05: "Draft a plan with AI" (agents:use; the service also needs plan:edit, and "Use this
- * draft" plan:edit + budget:edit). Only the person who asked sees their drafts.
+ * M03-05: "Draft a plan with AI" (plan:edit; the service also needs agents:use, and "Use this
+ * draft" budget:edit too). Only the person who asked sees their drafts.
  */
 @Controller('plans')
 export class StrategistController {
@@ -16,27 +16,27 @@ export class StrategistController {
 
   @Post('draft')
   @HttpCode(200)
-  @RequirePermission('agents:use')
+  @RequirePermission('plan:edit')
   draft(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
     return this.strategist.draft(company, auth.user.language, body);
   }
 
   @Get('drafts/:id')
-  @RequirePermission('agents:use')
+  @RequirePermission('plan:edit')
   get(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.strategist.get(company, id);
   }
 
   @Post('drafts/:id/use')
   @HttpCode(200)
-  @RequirePermission('agents:use')
+  @RequirePermission('plan:edit')
   use(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.strategist.use(company, id);
   }
 
   @Post('drafts/:id/dismiss')
   @HttpCode(200)
-  @RequirePermission('agents:use')
+  @RequirePermission('plan:edit')
   dismiss(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.strategist.dismiss(company, id);
   }

@@ -12,7 +12,6 @@
   "strategy.drafting": "स्ट्रैटेजिस्ट एजेंट आपका प्लान बना रहा है…",
   "strategy.review.title": "ड्राफ़्ट देखें",
   "strategy.review.chip": "प्लान ड्राफ़्ट · स्ट्रैटेजिस्ट एजेंट",
-  "strategy.review.summary": "{name} · {budget} · {period}",
   "strategy.mix": "चैनल मिक्स",
   "strategy.lines": "बजट लाइनें",
   "strategy.campaigns": "अभियान",
@@ -62,7 +61,7 @@
   "pacing.openPlan": "प्लान खोलें",
   "bell.title": "सूचनाएँ",
   "bell.empty": "कोई सूचना नहीं।",
-  "bell.item": "{plan}: {line}",
+  "bell.item": "प्लान {plan}: {line}",
   "notice.acknowledge": "देख लिया",
   "notice.acknowledged": "देख लिया गया।",
   "notice.hint": "यह एक सूचना है: 'देख लिया' करने पर यह बंद हो जाती है।"

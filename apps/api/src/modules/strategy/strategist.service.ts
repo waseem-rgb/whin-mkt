@@ -183,7 +183,7 @@ export class StrategistService implements OnModuleInit {
 
   /** POST /v1/plans/draft { goal:{metric,target}, budget, periodType?, startsOn?, endsOn?, brandId?, notes?, language? } */
   async draft(company: CompanyContext, language: Language, body: unknown): Promise<PlanDraftView> {
-    if (!can(company, 'plan:edit')) throw ApiError.forbidden();
+    if (!can(company, 'plan:edit') || !can(company, 'agents:use')) throw ApiError.forbidden();
     const input = objectWithOnly(body, ['goal', 'budget', 'periodType', 'startsOn', 'endsOn', 'brandId', 'notes', 'language']);
     if ((LANGUAGES as readonly unknown[]).includes(input.language)) language = input.language as Language;
     const request = await this.readRequest(company, input);
