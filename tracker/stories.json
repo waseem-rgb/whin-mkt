@@ -474,6 +474,28 @@
    "notes": ""
   },
   {
+   "id": "M00-11",
+   "module": "M00",
+   "title": "Company sign-up and password reset",
+   "story": "As a business that buys only WHIN-MKT, I want to create my company and recover my password myself so that I can use WHIN-MKT without any other WHIN app (ADR-0002).",
+   "acceptance": [
+    "Public sign-up: company name, country (India/UAE), owner name, email, password; the email is confirmed with a code before the company exists; currency, time zone, fiscal year and number format default from the country pack; a first brand is created",
+    "Forgot password: emailed link or code, short-lived and single use, same answer whether or not the email exists; after a reset every session of that person is signed out",
+    "Change password for a signed-in person (current password required); sign-up can be switched off by a setting (for WHINERP single sign-on installs)",
+    "Rate limits, CSRF protection and audit entries; EN/AR/HI; hand-test section"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Added 1 Dec 2026 (owner decision) after ADR-0002 standalone first."
+  },
+  {
    "id": "M01-01",
    "module": "M01",
    "title": "Contact record",
