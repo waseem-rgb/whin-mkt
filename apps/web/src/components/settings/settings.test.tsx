@@ -73,7 +73,7 @@ describe('settings pages (M00-04)', () => {
 
   it('Company: a UAE company shows its jurisdiction; a non-owner only reads', () => {
     renderIn('en', <CompanySettings company={{ ...lotus, country: 'AE', currency: 'AED', jurisdiction: 'difc', numberFormat: 'international' }} canEdit={false} />);
-    expect(screen.getByText('Only an owner can change these settings.')).toBeInTheDocument();
+    expect(screen.getByText('Your role can read these settings but not change them.')).toBeInTheDocument();
     expect(screen.getByLabelText(/Jurisdiction/)).toHaveDisplayValue('DIFC (Dubai International Financial Centre)');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
@@ -95,7 +95,7 @@ describe('settings pages (M00-04)', () => {
   });
 
   it('Users: invite needs a valid email and a role, in the person’s language', () => {
-    renderIn('ar', <InviteSheet onClose={() => {}} onInvited={() => {}} />);
+    renderIn('ar', <InviteSheet brands={[]} canInviteOwner onClose={() => {}} onInvited={() => {}} />);
     fireEvent.change(screen.getByLabelText(/البريد الإلكتروني/), { target: { value: 'nope' } });
     fireEvent.click(screen.getByRole('button', { name: 'إرسال الدعوة' }));
     expect(screen.getByText('أدخل عنوان بريد إلكتروني صحيحًا.')).toBeInTheDocument();
@@ -108,9 +108,11 @@ describe('settings pages (M00-04)', () => {
       'en',
       <UsersSettings
         currentUserId="u1"
-        canEdit
-        members={[{ userId: 'u1', name: 'Priya Sharma', email: 'owner@lotusretail.test', role: 'owner', joinedAt: '2026-12-01T00:00:00Z' }]}
-        invitations={[{ id: 'i1', email: 'neha@lotusretail.test', role: 'marketer', expiresAt: '2026-12-08T00:00:00Z', expired: false, invitedBy: 'Priya Sharma', createdAt: '' }]}
+        access={{ canInvite: true, canManage: true, canInviteOwner: true }}
+        brands={[]}
+        companyName="Lotus Retail"
+        members={[{ userId: 'u1', name: 'Priya Sharma', email: 'owner@lotusretail.test', role: 'owner', brandIds: [], joinedAt: '2026-12-01T00:00:00Z' }]}
+        invitations={[{ id: 'i1', email: 'neha@lotusretail.test', role: 'marketer', brandIds: [], expiresAt: '2026-12-08T00:00:00Z', expired: false, invitedBy: 'Priya Sharma', createdAt: '' }]}
       />,
     );
     expect(screen.getAllByText('Priya Sharma (you)').length).toBeGreaterThan(0);

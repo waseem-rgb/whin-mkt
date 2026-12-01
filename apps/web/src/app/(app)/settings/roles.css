@@ -1,0 +1,63 @@
+/* M00-05: Settings → Roles & limits and the role parts of Users. Handbook tokens only; logical properties only. */
+.roles-foot {
+  margin: var(--sp-3) 0 0;
+}
+
+.roles-tick {
+  display: inline-flex;
+  align-items: center;
+  color: var(--success);
+}
+
+.roles-dash {
+  color: var(--ink-2);
+}
+
+/* Wide screens: the whole matrix. Phones: one role at a time. */
+.roles-matrix-narrow {
+  display: none;
+}
+
+.roles-area {
+  margin-block-start: var(--sp-4);
+}
+
+.roles-area-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.roles-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.roles-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--target-touch);
+  border-block-end: 1px solid var(--line);
+}
+
+.roles-item .roles-dash,
+.roles-item .roles-tick {
+  inline-size: var(--sp-5);
+  justify-content: center;
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .roles-matrix-wide {
+    display: none;
+  }
+
+  .roles-matrix-narrow {
+    display: block;
+  }
+}
