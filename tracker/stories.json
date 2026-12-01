@@ -948,14 +948,14 @@
    ],
    "priority": "Should",
    "size": "S",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M03-06-pacing-alerts",
+   "startedAt": "2026-12-01",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02 closed (--force)."
   },
   {
    "id": "M04-01",
