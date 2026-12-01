@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 18 of 106 stories done (17%) · To do: 88 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 18
+**Progress:** 18 of 106 stories done (17%) · To do: 87 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 18
 
 ## Modules
 
@@ -10,7 +10,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Building | 7/8 | █████████░ 88% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
-| M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
+| M02 | AI core [16] | MVP | Building | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -60,13 +60,13 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | M01-07 | Segment from plain words (Audience agent) | Should | M | To do |  |  |
 | M01-08 | Preference centre and unsubscribe | Must | M | Done | `story/M01-08-preference-centre-and-unsubscribe` | 2026-12-01 |
 
-## M02 · AI core — Not started
+## M02 · AI core — Building
 
 AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI audit.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M02-01 | AI gateway | Must | M | To do |  |  |
+| M02-01 | AI gateway | Must | M | In progress | `story/M02-01-ai-gateway` |  |
 | M02-02 | WHIN AI copilot panel | Must | M | To do |  |  |
 | M02-03 | AI suggestion chip | Must | S | To do |  |  |
 | M02-04 | Agent runtime and tools | Must | L | To do |  |  |

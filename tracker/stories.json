@@ -51,7 +51,7 @@
    ],
    "phase": "MVP",
    "summary": "AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI audit.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M02-ai-core.md",
    "closedAt": null
@@ -684,14 +684,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M02-01-ai-gateway",
+   "startedAt": "2026-12-01",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01 closed (--force)."
   },
   {
    "id": "M02-02",
