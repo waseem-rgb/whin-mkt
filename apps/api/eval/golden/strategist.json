@@ -1,0 +1,229 @@
+{
+  "agent": "strategist",
+  "description": "Plan drafts (M03-05): the final draft passes the checks with lines adding up exactly to the budget, plans around the seasons of the period, gives expected results for the goal, and explains in the person's language. With the fake provider the default fake Strategist answers (fake: {\"default\": true}).",
+  "thresholds": {
+    "validDraft": 0.9,
+    "seasons": 0.8,
+    "expectedResults": 0.9,
+    "answerLanguage": 0.9
+  },
+  "cases": [
+    {
+      "id": "str-en-desert-showroom",
+      "language": "en",
+      "company": "desert",
+      "input": "300 leads for the Dubai showroom this quarter, AED 60,000",
+      "request": {
+        "goal": {
+          "metric": "leads",
+          "target": "300"
+        },
+        "budget": "60000",
+        "periodType": "quarter",
+        "startsOn": "2027-01-01",
+        "endsOn": "2027-03-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "dsf",
+          "ramadan"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-en-lotus-diwali",
+      "language": "en",
+      "company": "lotus",
+      "input": "A Diwali push for Lotus: festive offers on home and kitchen, most sales come in the two weeks before Diwali",
+      "request": {
+        "goal": {
+          "metric": "revenue",
+          "target": "2500000"
+        },
+        "budget": "600000",
+        "periodType": "quarter",
+        "startsOn": "2027-10-01",
+        "endsOn": "2027-12-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "diwali"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-en-lotus-q4",
+      "language": "en",
+      "company": "lotus",
+      "input": "Republic Day sale and spring leads for the new store in Pune, INR 4.5 lakh with paise",
+      "request": {
+        "goal": {
+          "metric": "leads",
+          "target": "500"
+        },
+        "budget": "450000.50",
+        "periodType": "quarter",
+        "startsOn": "2027-01-01",
+        "endsOn": "2027-03-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "republic-day"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-ar-desert-ramadan",
+      "language": "ar",
+      "company": "desert",
+      "input": "حملة رمضان والعيد لمعرض دبي: 40 صفقة بميزانية 45,000 درهم",
+      "request": {
+        "goal": {
+          "metric": "won_deals",
+          "target": "40"
+        },
+        "budget": "45000",
+        "periodType": "quarter",
+        "startsOn": "2027-01-01",
+        "endsOn": "2027-03-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "ramadan"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-ar-desert-q4",
+      "language": "ar",
+      "company": "desert",
+      "input": "العروض في الجمعة البيضاء واليوم الوطني ومهرجان دبي للتسوق، 250 عميلًا محتملًا",
+      "request": {
+        "goal": {
+          "metric": "leads",
+          "target": "250"
+        },
+        "budget": "80000",
+        "periodType": "quarter",
+        "startsOn": "2027-10-01",
+        "endsOn": "2027-12-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "white-friday"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-ar-lotus",
+      "language": "ar",
+      "company": "lotus",
+      "input": "خطة للهند في الربع الأخير من السنة المالية: 400 عميل محتمل",
+      "request": {
+        "goal": {
+          "metric": "leads",
+          "target": "400"
+        },
+        "budget": "300000",
+        "periodType": "quarter",
+        "startsOn": "2027-01-01",
+        "endsOn": "2027-03-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "republic-day"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-hi-lotus-diwali",
+      "language": "hi",
+      "company": "lotus",
+      "input": "दिवाली के लिए 300 लीड, ज़्यादातर WhatsApp और विज्ञापन से",
+      "request": {
+        "goal": {
+          "metric": "leads",
+          "target": "300"
+        },
+        "budget": "500000",
+        "periodType": "quarter",
+        "startsOn": "2027-10-01",
+        "endsOn": "2027-12-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "diwali"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    },
+    {
+      "id": "str-hi-lotus-holi",
+      "language": "hi",
+      "company": "lotus",
+      "input": "होली और गणतंत्र दिवस पर बिक्री, 60 सौदे",
+      "request": {
+        "goal": {
+          "metric": "won_deals",
+          "target": "60"
+        },
+        "budget": "250000",
+        "periodType": "quarter",
+        "startsOn": "2027-01-01",
+        "endsOn": "2027-03-31"
+      },
+      "expect": {
+        "validDraft": true,
+        "seasons": [
+          "republic-day"
+        ],
+        "expectedResults": true,
+        "answerLanguage": true
+      },
+      "fake": {
+        "default": true
+      }
+    }
+  ]
+}

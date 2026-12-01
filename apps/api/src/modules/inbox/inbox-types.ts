@@ -95,6 +95,11 @@ export type RequestTypeDefinition = {
     fields?: Record<string, LocalText>;
     reasons?: Record<string, LocalText>;
   };
+  /**
+   * M03-06: a notice (e.g. a pacing alert), not a change: the screens show Approve as "Acknowledge"
+   * and offer no Send back or Reject; acknowledging closes it (onApproved).
+   */
+  notice?: boolean;
   /** The change is applied (e.g. the send is scheduled). */
   onApproved?: DecisionHandler;
   onRejected?: DecisionHandler;

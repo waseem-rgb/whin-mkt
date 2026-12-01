@@ -28,6 +28,8 @@ export const AI_LIMITS = {
   'voice.preview': 10,
   'segments.draft': 10,
   'suggest.contact_tags': 30,
+  // M03-05: the Strategist agent's plan draft.
+  'plans.draft': 5,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

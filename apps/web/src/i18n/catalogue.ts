@@ -69,6 +69,9 @@ import shellHi from './messages/shell/hi.json';
 import spendAr from './messages/spend/ar.json';
 import spendEn from './messages/spend/en.json';
 import spendHi from './messages/spend/hi.json';
+import strategyAr from './messages/strategy/ar.json';
+import strategyEn from './messages/strategy/en.json';
+import strategyHi from './messages/strategy/hi.json';
 import type { Locale } from './locale-basics';
 
 const NAMESPACES = {
@@ -94,6 +97,7 @@ const NAMESPACES = {
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
   spend: { en: spendEn, ar: spendAr, hi: spendHi },
+  strategy: { en: strategyEn, ar: strategyAr, hi: strategyHi },
 } as const;
 
 type EnglishOf<N> = N extends { en: infer E } ? E : never;

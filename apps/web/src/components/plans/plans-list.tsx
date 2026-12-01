@@ -9,7 +9,7 @@ import { type PlanSummary, STATUS_TONE, statusKey } from '@/lib/plans';
 import { Money, PeriodText } from './plan-editors';
 
 /** M03-01: the company's marketing plans (Plan → Marketing plan). */
-export function PlansList(props: { items: PlanSummary[] | null; canEdit: boolean; grouping: Grouping }) {
+export function PlansList(props: { items: PlanSummary[] | null; canEdit: boolean; canDraft?: boolean; grouping: Grouping }) {
   const { t } = useI18n();
   const router = useRouter();
   const columns: GridColumn<PlanSummary>[] = [
@@ -44,9 +44,17 @@ export function PlansList(props: { items: PlanSummary[] | null; canEdit: boolean
         subtitle={t('planning.listSubtitle')}
         actions={
           props.canEdit ? (
-            <Link className="btn btn-primary" href="/plan/new">
-              {t('planning.newPlan')}
-            </Link>
+            <div className="plan-actions-row">
+              {/* M03-05: the Strategist agent drafts a plan from a goal and a budget. */}
+              {props.canDraft && (
+                <Link className="btn btn-outline" href="/plan/draft">
+                  {t('strategy.draftWithAi')}
+                </Link>
+              )}
+              <Link className="btn btn-primary" href="/plan/new">
+                {t('planning.newPlan')}
+              </Link>
+            </div>
           ) : undefined
         }
       />

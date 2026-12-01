@@ -168,3 +168,13 @@
 .avatar-company:disabled:not([aria-current='true']) {
   opacity: 0.6;
 }
+/* M03-06: the header bell's panel. Logical properties, tokens only. */
+.bell-panel { display: grid; gap: var(--sp-2); padding: var(--sp-2); }
+.bell-title { margin: 0; font-weight: 600; }
+.bell-empty, .bell-muted { margin: 0; color: var(--text-2); font-size: var(--fs-12, 12px); }
+.bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); max-block-size: 60vh; overflow-y: auto; }
+.bell-list a { display: grid; gap: 2px; padding: var(--sp-2); border-radius: var(--radius-md, 8px); color: var(--ink); text-decoration: none; min-block-size: 44px; }
+.bell-list a:hover, .bell-list a:focus-visible { background: var(--surface-2); }
+.bell-open a { border-inline-start: 3px solid var(--warning); }
+.bell-head { display: inline-flex; align-items: center; gap: var(--sp-1); font-weight: 600; }
+.bell-list a > span { min-inline-size: 0; overflow-wrap: anywhere; }

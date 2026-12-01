@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDate, formatDateTime } from '@/i18n/dates';
 import { formatMoney, type Grouping } from '@/i18n/format';
+import { PacingAlerts, PacingChip, type Pacing, usePacing } from './pacing';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { channelKey } from '@/lib/plans';
@@ -115,13 +116,22 @@ function OverviewPanel(props: { data: Overview; grouping: Grouping; onPlan: (id:
   if (!data.plans.length || !data.plan) return <EmptyState icon="empty" title={t('spend.noPlans')} text={t('spend.noPlansText')} />;
   const plan = data.plan;
   const status = data.plans.find((item) => item.id === plan.planId)?.status;
+  return <OverviewBody {...props} plan={plan} status={status} />;
+}
+
+function OverviewBody(props: { data: Overview; plan: PlanTotals; status: string | undefined; grouping: Grouping; onPlan: (id: string) => void; onChanged: () => void }) {
+  const { t } = useI18n();
+  const { data, plan, status } = props;
+  // M03-06: pacing chips and alerts for the chosen plan.
+  const { pacing, reload } = usePacing(plan.planId);
   return (
     <div className="spend-overview">
       <div className="spend-plan-pick">
         <SelectField label={t('spend.plan')} value={plan.planId} options={data.plans.map((item) => ({ value: item.id, label: item.name }))} onChange={(e) => props.onPlan(e.target.value)} />
       </div>
       <PlanFigures plan={plan} grouping={props.grouping} />
-      <LineTable plan={plan} grouping={props.grouping} financeConnected={data.financeConnected} canSync={data.can.edit && (status === 'approved' || status === 'closed')} onChanged={props.onChanged} />
+      {pacing && pacing.alerts.length > 0 && <PacingAlerts pacing={pacing} grouping={props.grouping} onChanged={() => void reload()} />}
+      <LineTable plan={plan} grouping={props.grouping} financeConnected={data.financeConnected} canSync={data.can.edit && (status === 'approved' || status === 'closed')} onChanged={props.onChanged} pacing={pacing} />
       <div className="spend-two">
         <GroupTable title={t('spend.byQuarter')} first={t('spend.col.quarter')} rows={plan.byQuarter} label={(key) => key} plan={plan} grouping={props.grouping} />
         <GroupTable title={t('spend.byChannel')} first={t('spend.col.channel')} rows={plan.byChannel} label={(key) => t(channelKey(key))} plan={plan} grouping={props.grouping} />
@@ -151,7 +161,7 @@ export function PlanFigures(props: { plan: PlanTotals; grouping: Grouping }) {
   );
 }
 
-export function LineTable(props: { plan: PlanTotals; grouping: Grouping; financeConnected: boolean; canSync: boolean; onChanged: () => void }) {
+export function LineTable(props: { plan: PlanTotals; grouping: Grouping; financeConnected: boolean; canSync: boolean; onChanged: () => void; pacing?: Pacing | null }) {
   const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -188,6 +198,11 @@ export function LineTable(props: { plan: PlanTotals; grouping: Grouping; finance
     { id: 'actual', header: t('spend.col.actual'), value: (row) => row.actual, render: (row) => money(row.actual), align: 'end', mobile: true },
     { id: 'remaining', header: t('spend.col.remaining'), value: (row) => row.remaining, render: (row) => <span className={row.remaining.startsWith('-') ? 'spend-over' : undefined}>{money(row.remaining)}</span>, align: 'end', mobile: true },
   ];
+  // M03-06: the pacing chip of each line (approved plans).
+  if (props.pacing?.lines.length) {
+    const pacing = props.pacing;
+    columns.push({ id: 'pacing', header: t('pacing.col'), value: (row) => pacing.lines.find((line) => line.slotId === row.slotId)?.levels.join(',') ?? '', render: (row) => <PacingChip line={pacing.lines.find((line) => line.slotId === row.slotId)} />, mobile: true });
+  }
   if (showSync) {
     columns.push({
       id: 'finance',

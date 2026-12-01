@@ -261,6 +261,49 @@ export class PlansService {
   }
 
   /**
+   * M03-06: a suggested budget move becomes a CHANGE REQUEST on the approved plan (never a direct
+   * edit of the locked plan), in the caller's transaction: a draft copy of the approved version
+   * with `amount` moved from one line slot to another (the total is unchanged). The person submits
+   * it for approval as usual. Returns the new version's id.
+   */
+  async proposeLineMove(client: pg.PoolClient, company: CompanyContext, planId: string, move: { fromSlotId: string; toSlotId: string; amount: string }, reason: string): Promise<{ versionId: string; number: number }> {
+    if (!can(company, 'plan:edit') || !can(company, 'budget:edit')) throw ApiError.forbidden();
+    const plan = await this.lockPlan(client, company, planId);
+    if (plan.status !== 'approved') throw new ApiError(409, 'plan_not_editable');
+    if (plan.pending_version_id) throw new ApiError(409, 'plan_change_open');
+    const current = await this.readVersion(client, plan.current_version_id);
+    const from = current.lines.find((line) => line.slotId === move.fromSlotId);
+    const to = current.lines.find((line) => line.slotId === move.toSlotId);
+    if (!from || !to || !isMoney(move.amount)) throw new ApiError(409, 'pacing_suggestion_outdated');
+    const left = reconcile(from.amount, [{ amount: move.amount }]);
+    if (left.remaining.startsWith('-')) throw new ApiError(409, 'pacing_suggestion_outdated');
+    const lines = current.lines.map((line) =>
+      line.slotId === from.slotId ? { ...line, amount: left.remaining } : line.slotId === to.slotId ? { ...line, amount: sumAmounts([line.amount, move.amount]) } : { ...line },
+    );
+    const number = await this.nextNumber(client, planId);
+    const versionId = await this.insertVersion(client, planId, number, current.total, current.taxNote, reason.slice(0, 500), company.userId);
+    await this.writeContent(client, versionId, current.goals, lines);
+    await client.query('UPDATE planning.plans SET pending_version_id = $2, updated_at = now() WHERE id = $1', [planId, versionId]);
+    const before = { lines: this.snapshotOf({ name: plan.name, startsOn: plan.starts_on, endsOn: plan.ends_on, ...current }).lines };
+    const after = { lines: this.snapshotOf({ name: plan.name, startsOn: plan.starts_on, endsOn: plan.ends_on, ...current, lines }).lines };
+    await this.history(client, planId, number, 'change_requested', before, after, company, reason.slice(0, 1000));
+    await this.audit.record(client, { action: 'request_change', record: { type: 'plan', id: planId, label: plan.name }, after: { version: number, reason, moved: move.amount } });
+    return { versionId, number };
+  }
+
+  /** M03-06 Undo: withdraws a change request made by proposeLineMove while it is still a draft. */
+  async withdrawProposedChange(client: pg.PoolClient, company: CompanyContext, planId: string, versionId: string): Promise<void> {
+    const plan = await this.lockPlan(client, company, planId);
+    if (plan.pending_version_id !== versionId) throw new ApiError(409, 'pacing_undo_too_late');
+    const pending = await this.readVersion(client, versionId);
+    if (pending.status !== 'draft') throw new ApiError(409, 'pacing_undo_too_late');
+    await client.query(`UPDATE planning.plan_versions SET status = 'withdrawn', decided_at = now(), decided_by = $2 WHERE id = $1`, [versionId, company.userId]);
+    await client.query('UPDATE planning.plans SET pending_version_id = NULL, updated_at = now() WHERE id = $1', [planId]);
+    await this.history(client, planId, pending.number, 'change_discarded', null, null, company);
+    await this.audit.record(client, { action: 'withdraw', record: { type: 'plan', id: planId, label: plan.name }, after: { version: pending.number, undo: true } });
+  }
+
+  /**
    * Submit for approval: the lines must add up to exactly the total and there must be a goal.
    * Raises a plan.approval request in the Inbox with the totals and the split per quarter and channel.
    */

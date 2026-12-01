@@ -52,6 +52,8 @@ export type InboxItem = {
   audienceSize: number | null;
   spend: { amount: string; currency: string } | null;
   confidence: string | null;
+  /** M03-06: a notice to acknowledge (no Send back or Reject). */
+  notice: boolean;
 };
 
 export type InboxDetail = InboxItem & {
@@ -258,6 +260,28 @@ export class InboxService {
     return id;
   }
 
+  /**
+   * M03-06: the raising module closes its own request that is no longer needed (e.g. a pacing alert
+   * that resolved itself), in its own transaction: withdrawn, with the history and the audit log.
+   * Does nothing when the request was already decided.
+   */
+  async withdrawByModule(client: pg.PoolClient, id: string, by: Requester, comment: string | null = null): Promise<boolean> {
+    const { rows } = await client.query<Row>(`SELECT ${COLUMNS} FROM inbox.requests WHERE id = $1 FOR UPDATE`, [id]);
+    const row = rows[0];
+    if (!row || (row.status !== 'awaiting_approval' && row.status !== 'sent_back')) return false;
+    await client.query(`UPDATE inbox.requests SET status = 'withdrawn', updated_at = now() WHERE id = $1`, [id]);
+    await addHistory(client, id, 'withdrawn', actorOf(by), comment);
+    const person = by.type === 'agent' ? by.onBehalfOf : by;
+    await this.audit.record(client, {
+      action: 'withdraw',
+      record: { type: 'approval_request', id, label: row.title },
+      before: { status: row.status },
+      after: { status: 'withdrawn' },
+      actor: by.type === 'agent' ? asAgent(by.agentName, person) : asUser(person),
+    });
+    return true;
+  }
+
   /** The Inbox: waiting for me (default), raised by me, or all I may see; newest first. */
   async list(company: CompanyContext, language: Language, query: InboxQuery = {}): Promise<InboxPage> {
     const limit = await this.limits.limitOf(company.tenantId, company.role);
@@ -358,6 +382,7 @@ export class InboxService {
       const type = this.types.get(row.type);
       const request = ruleRequest(row);
       if (options.lowRiskOnly && row.risk !== 'low') throw new ApiError(409, 'not_low_risk');
+      if (type?.notice && decision !== 'approve') throw new ApiError(409, 'notice_acknowledge_only');
       // Idempotent: the same person repeating the same decision gets the result again, unchanged.
       if (this.alreadyDone(row, decision, company.userId)) return this.detail(client, row, company, limit, language);
       if (decision === 'resubmit' || decision === 'withdraw') {
@@ -451,6 +476,7 @@ export class InboxService {
       audienceSize: row.audience_size,
       spend: row.spend === null ? null : { amount: normaliseAmount(row.spend), currency: row.currency ?? '' },
       confidence: row.confidence,
+      notice: this.types.get(row.type)?.notice === true,
     };
   }
 
@@ -466,7 +492,9 @@ export class InboxService {
     const keys = [...new Set([...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})])];
     const person = rulePerson(company, limit);
     const permission = type?.permission ?? 'approvals:decide';
-    const can = type ? actionsFor(ruleRequest(row), person, permission) : { approve: false, sendBack: false, reject: false, resubmit: false, withdraw: false };
+    const actions = type ? actionsFor(ruleRequest(row), person, permission) : { approve: false, sendBack: false, reject: false, resubmit: false, withdraw: false };
+    // M03-06: a notice is only acknowledged (Approve), never sent back, rejected or withdrawn by a person.
+    const can = type?.notice ? { ...actions, sendBack: false, reject: false, resubmit: false, withdraw: false } : actions;
     return {
       ...this.item(row, language),
       before: row.before,

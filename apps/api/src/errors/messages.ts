@@ -724,6 +724,32 @@ const MESSAGES = {
     ar: 'هذا الطلب لنسخة أقدم من الخطة. اسحبه؛ يوجد طلب أحدث في صندوق الوارد.',
     hi: 'यह अनुरोध प्लान के पुराने संस्करण का है। इसे वापस लें; नया अनुरोध इनबॉक्स में है।',
   },
+  // M03-05, M03-06: the Strategist agent's plan drafts and pacing alerts
+  plan_draft_failed: {
+    en: 'The Strategist agent could not make a plan from this. Try a clearer goal or budget, or build the plan by hand.',
+    ar: 'لم يتمكن وكيل الاستراتيجية من إعداد خطة من هذا. جرّب هدفًا أو ميزانية أوضح، أو أنشئ الخطة يدويًا.',
+    hi: 'स्ट्रैटेजिस्ट एजेंट इससे प्लान नहीं बना सका। लक्ष्य या बजट और साफ़ लिखकर देखें, या प्लान ख़ुद बनाएँ।',
+  },
+  plan_draft_decided: {
+    en: 'This draft was already used or dismissed.',
+    ar: 'تم استخدام هذه المسودة أو تجاهلها بالفعل.',
+    hi: 'यह ड्राफ़्ट पहले ही इस्तेमाल या ख़ारिज हो चुका है।',
+  },
+  notice_acknowledge_only: {
+    en: 'This is a notice: it can only be acknowledged.',
+    ar: 'هذا إشعار: يمكن فقط الإقرار باستلامه.',
+    hi: 'यह एक सूचना है: इसे केवल स्वीकार (देख लिया) किया जा सकता है।',
+  },
+  pacing_suggestion_outdated: {
+    en: 'The plan changed since this suggestion was made. Open the plan’s Budget tab for a fresh one.',
+    ar: 'تغيّرت الخطة منذ إعداد هذا الاقتراح. افتح تبويب الميزانية في الخطة للحصول على اقتراح جديد.',
+    hi: 'यह सुझाव बनने के बाद प्लान बदल गया है। नए सुझाव के लिए प्लान का बजट टैब खोलें।',
+  },
+  pacing_undo_too_late: {
+    en: 'The change request was already sent for approval or closed, so it can no longer be undone here.',
+    ar: 'أُرسل طلب التعديل للاعتماد أو أُغلق بالفعل، لذا لا يمكن التراجع عنه هنا.',
+    hi: 'बदलाव अनुरोध मंज़ूरी के लिए भेजा जा चुका है या बंद हो चुका है, इसलिए इसे यहाँ वापस नहीं लिया जा सकता।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

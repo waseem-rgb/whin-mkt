@@ -77,7 +77,7 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
     setProblem(null);
     setRequest(result.data);
     close();
-    toast.show({ tone: 'success', message: t(DONE[action], { title: request.title }) });
+    toast.show({ tone: 'success', message: request.notice && action === 'approve' ? t('notice.acknowledged') : t(DONE[action], { title: request.title }) });
     shell?.refreshInbox();
     router.refresh();
   }
@@ -139,7 +139,7 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
             )}
             {request.can.approve && (
               <Button variant="primary" icon="check" loading={busy === 'approve'} onClick={() => void run('approve')}>
-                {t('inbox.approve')}
+                {request.notice ? t('notice.acknowledge') : t('inbox.approve')}
               </Button>
             )}
           </>
