@@ -2,14 +2,14 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 12 of 106 stories done (11%) · To do: 92 · In progress: 0 · Built: 2 · In review: 0 · Fixing: 0 · Done: 12
+**Progress:** 13 of 106 stories done (12%) · To do: 92 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 13
 
 ## Modules
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
-| M01 | Contacts, segments and consent [2] | MVP | Building | 1/8 | █░░░░░░░░░ 13% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
+| M01 | Contacts, segments and consent [2] | MVP | Building | 2/8 | ███░░░░░░░ 25% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -53,7 +53,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | --- | --- | --- | --- | --- | --- | --- |
 | M01-01 | Contact record | Must | M | Done | `story/M01-01-contact-record` | 2026-12-01 |
 | M01-02 | Import contacts with consent proof | Must | M | To do |  |  |
-| M01-03 | Consent ledger | Must | L | Built | `story/M01-03-consent-ledger` |  |
+| M01-03 | Consent ledger | Must | L | Done | `story/M01-03-consent-ledger` | 2026-12-01 |
 | M01-04 | Privacy notices | Must | S | Built | `story/M01-04-privacy-notices` |  |
 | M01-05 | Data-subject rights requests | Must | M | To do |  |  |
 | M01-06 | Lists and dynamic segments | Must | L | To do |  |  |
