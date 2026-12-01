@@ -16,8 +16,8 @@ function money(amount: string, currency: string): Money {
 /** India and the UAE spend in different sizes: INR amounts are about 22× the AED ones. */
 function amounts(country: Country) {
   return country === 'IN'
-    ? { po: ['250000.00', '180000.00', '95000.00'], bill: ['118000.00', '64900.00', '42480.00', '250000.00'], card: ['45000.00', '32500.50', '12999.00', '8250.00', '60000.00'], inv: ['354000.00', '118000.00', '59000.00', '236000.00', '29500.00', '88500.00'] }
-    : { po: ['12000.00', '8500.00', '4200.00'], bill: ['5250.00', '3150.00', '1890.00', '12000.00'], card: ['2100.00', '1475.25', '599.00', '380.00', '2750.00'], inv: ['15750.00', '5250.00', '2625.00', '10500.00', '1312.50', '3937.50'] };
+    ? { po: ['250000.00', '180000.00', '95000.00'], bill: ['118000.00', '64900.00', '42480.00', '236000.00'], card: ['45000.00', '32500.50', '12999.00', '8250.00', '60000.00'], inv: ['354000.00', '118000.00', '59000.00', '236000.00', '29500.00', '88500.00'] }
+    : { po: ['12000.00', '8500.00', '4200.00'], bill: ['5250.00', '3150.00', '1890.00', '12600.00'], card: ['2100.00', '1475.25', '599.00', '380.00', '2750.00'], inv: ['15750.00', '5250.00', '2625.00', '10500.00', '1312.50', '3937.50'] };
 }
 
 const VENDORS = {
@@ -68,8 +68,29 @@ const COMPANIES = {
 const region = (country: Country) => (country === 'IN' ? 'IN' : 'AE');
 const prefix = (country: Country) => (country === 'IN' ? 'IN' : 'DXB');
 
-export function financeSamples(country: Country, currency: string): SampleRecord[] {
+/**
+ * The sample tax rate of a country's standard rate (India GST 18 %, UAE VAT 5 %), as the mock
+ * WHIN-Finance would charge it. WHIN-MKT itself never calculates tax; this is sample data only.
+ */
+const SAMPLE_TAX_RATE: Record<string, number> = { IN: 18, AE: 5 };
+
+/** Splits a tax-inclusive 2-decimal total exactly into subtotal + tax (no floats). */
+export function splitTax(total: string, currency: string, label: string, rate: number) {
+  const cents = BigInt(total.replace('.', ''));
+  const net = (cents * 100n) / BigInt(100 + rate);
+  if (net * BigInt(100 + rate) !== cents * 100n) {
+    throw new Error(`Sample total ${total} does not split exactly at ${rate} %`);
+  }
+  const text = (value: bigint) => {
+    const digits = value.toString().padStart(3, '0');
+    return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+  };
+  return { subtotal: money(text(net), currency), tax: { label, rate: `${rate}.00`, amount: money(text(cents - net), currency) } };
+}
+
+export function financeSamples(country: Country, currency: string, taxLabel = 'Tax'): SampleRecord[] {
   const a = amounts(country);
+  const rate = SAMPLE_TAX_RATE[region(country)]!;
   const vendors = VENDORS[region(country)];
   const customers = CUSTOMERS[region(country)];
   const p = prefix(country);
@@ -83,7 +104,7 @@ export function financeSamples(country: Country, currency: string): SampleRecord
   });
   a.bill.forEach((amount, i) => {
     const [vendorId, vendorName] = vendors[i % vendors.length]!;
-    const bill: Bill = { ...base, id: `bill-${i + 1}`, number: `BILL-${p}-0${201 + i}`, status: i === 3 ? 'posted' : 'paid', date: `2026-10-1${i}`, dueDate: `2026-11-1${i}`, total: money(amount, currency), marketingReference: null, vendorId, vendorName, purchaseOrderId: i < 3 ? `po-${i + 1}` : null };
+    const bill: Bill = { ...base, ...splitTax(amount, currency, taxLabel, rate), id: `bill-${i + 1}`, number: `BILL-${p}-0${201 + i}`, status: i === 3 ? 'posted' : 'paid', date: `2026-10-1${i}`, dueDate: `2026-11-1${i}`, total: money(amount, currency), marketingReference: null, vendorId, vendorName, purchaseOrderId: i < 3 ? `po-${i + 1}` : null };
     records.push({ kind: 'bill', externalId: bill.id, data: bill });
   });
   a.card.forEach((amount, i) => {
@@ -93,7 +114,7 @@ export function financeSamples(country: Country, currency: string): SampleRecord
   a.inv.forEach((amount, i) => {
     const [customerId, , , email] = customers[i % customers.length]!;
     const paid = i < 3;
-    const invoice: Invoice = { ...base, costCentreCode: null, id: `inv-${i + 1}`, number: `INV-${p}-00${41 + i}`, status: paid ? 'paid' : i === 3 ? 'partly_paid' : 'posted', date: `2026-11-0${i + 2}`, total: money(amount, currency), amountDue: money(paid ? '0.00' : i === 3 ? halve(amount) : amount, currency), marketingReference: i % 2 === 0 ? 'campaign:diwali-2026' : null, customerId, contactEmail: email };
+    const invoice: Invoice = { ...base, ...splitTax(amount, currency, taxLabel, rate), costCentreCode: null, id: `inv-${i + 1}`, number: `INV-${p}-00${41 + i}`, status: paid ? 'paid' : i === 3 ? 'partly_paid' : 'posted', date: `2026-11-0${i + 2}`, total: money(amount, currency), amountDue: money(paid ? '0.00' : i === 3 ? halve(amount) : amount, currency), marketingReference: i % 2 === 0 ? 'campaign:diwali-2026' : null, customerId, contactEmail: email };
     records.push({ kind: 'invoice', externalId: invoice.id, data: invoice });
   });
   [0, 1, 2, 3].forEach((i) => {

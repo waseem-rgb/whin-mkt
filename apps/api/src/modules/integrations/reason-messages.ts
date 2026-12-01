@@ -13,15 +13,15 @@ const REASONS: Record<ReasonCode, Record<Language, string>> = {
     ar: 'أدخل العنوان ومفتاح API أولًا.',
     hi: 'पहले पता और API कुंजी दर्ज करें।',
   },
-  unreachable: {
-    en: 'Could not reach the address. Check it and try again.',
-    ar: 'تعذّر الوصول إلى العنوان. تحقق منه وحاول مرة أخرى.',
-    hi: 'पते तक नहीं पहुँच सके। उसे जाँचें और फिर से कोशिश करें।',
+  address_not_allowed: {
+    en: 'This address is not allowed. Use the public https address of WHIN-Finance or WHIN-CRM.',
+    ar: 'هذا العنوان غير مسموح به. استخدم عنوان https العام لـ WHIN-Finance أو WHIN-CRM.',
+    hi: 'यह पता अनुमत नहीं है। WHIN-Finance या WHIN-CRM का सार्वजनिक https पता इस्तेमाल करें।',
   },
-  timeout: {
-    en: 'The other system did not answer in time.',
-    ar: 'لم يستجب النظام الآخر في الوقت المحدد.',
-    hi: 'दूसरे सिस्टम ने समय पर जवाब नहीं दिया।',
+  not_reachable: {
+    en: 'The other system could not be reached or did not answer as expected. Check the address and try again.',
+    ar: 'تعذّر الوصول إلى النظام الآخر أو لم يستجب كما هو متوقع. تحقق من العنوان وحاول مرة أخرى.',
+    hi: 'दूसरे सिस्टम तक नहीं पहुँच सके या उसने उम्मीद के मुताबिक जवाब नहीं दिया। पता जाँचें और फिर से कोशिश करें।',
   },
   credential_rejected: {
     en: 'The API key was refused. Check it, or make a new key in the other system.',
@@ -32,11 +32,6 @@ const REASONS: Record<ReasonCode, Record<Language, string>> = {
     en: 'The API key works but lacks a permission this link needs.',
     ar: 'مفتاح API يعمل لكنه يفتقد صلاحية يحتاجها هذا الربط.',
     hi: 'API कुंजी काम करती है, पर इसमें इस लिंक के लिए ज़रूरी एक अनुमति नहीं है।',
-  },
-  unexpected_answer: {
-    en: 'The address answered, but not like WHIN-Finance or WHIN-CRM.',
-    ar: 'استجاب العنوان، لكن ليس كما يستجيب WHIN-Finance أو WHIN-CRM.',
-    hi: 'पते ने जवाब दिया, पर WHIN-Finance या WHIN-CRM की तरह नहीं।',
   },
   secret_unreadable: {
     en: 'The saved key can no longer be read. Enter it again.',

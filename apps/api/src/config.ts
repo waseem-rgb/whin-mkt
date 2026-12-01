@@ -21,6 +21,13 @@ export type AppConfig = {
   sessionCookiePrefix: string;
   /** M00-10: encrypts the Finance/CRM API keys and webhook secrets at rest (AES-256-GCM). */
   integrationsKey: string;
+  /**
+   * M00-10: local mode only, "host:port" addresses on this machine or a private network that a
+   * live link may call (e.g. a local WHIN-Finance on localhost:4000). Production refuses it.
+   */
+  integrationsAllowPrivateHosts: string[];
+  /** M00-10: where other systems reach this API (webhook addresses); https in production. */
+  apiPublicUrl: string;
 };
 
 /** The secret in .env.example: fine on this Mac, refused in production. */
@@ -68,6 +75,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push('INTEGRATIONS_KEY is the local example value: set a real random key in production');
   }
 
+  const integrationsAllowPrivateHosts = (env.INTEGRATIONS_ALLOW_PRIVATE_HOSTS ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (integrationsAllowPrivateHosts.some((entry) => !/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+):\d{1,5}$/.test(entry))) {
+    problems.push('INTEGRATIONS_ALLOW_PRIVATE_HOSTS must be a comma list of host:port (e.g. localhost:4000)');
+  }
+  if (nodeEnv === 'production' && integrationsAllowPrivateHosts.length > 0) {
+    problems.push('INTEGRATIONS_ALLOW_PRIVATE_HOSTS is for local mode only: leave it empty in production');
+  }
+
+  const apiPublicUrl = (env.API_PUBLIC_URL || `http://localhost:${env.API_PORT ?? 4200}`).replace(/\/+$/, '');
+  if (!/^https?:\/\/[^/?#]+(\/[^?#]*)?$/.test(apiPublicUrl)) problems.push('API_PUBLIC_URL must look like https://api.example.com');
+  else if (nodeEnv === 'production' && !apiPublicUrl.startsWith('https://')) {
+    problems.push('API_PUBLIC_URL must start with https:// in production');
+  }
+
   const webOrigin = (env.WEB_ORIGIN ?? `http://localhost:${env.WEB_PORT ?? 3200}`).replace(/\/+$/, '');
   if (!/^https?:\/\/[^/]+$/.test(webOrigin)) problems.push('WEB_ORIGIN must look like http://localhost:3200');
   else if (nodeEnv === 'production' && !webOrigin.startsWith('https://')) {
@@ -87,5 +111,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     authSecret,
     sessionCookiePrefix: env.SESSION_COOKIE_PREFIX || 'whinmkt',
     integrationsKey,
+    integrationsAllowPrivateHosts,
+    apiPublicUrl,
   };
 }

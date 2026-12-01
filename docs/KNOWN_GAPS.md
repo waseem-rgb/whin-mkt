@@ -17,6 +17,6 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-10 | Integration changes (save, test, sync, new webhook secret) are not in the audit log yet (`// M00-09: audit` marks each place) | M00-09 |
 | M00-10 | The live Finance and CRM adapters only test the connection; every other call answers `integration_live_not_ready`, and Sync now works in mock mode only | The stories that use the data: M01-01, M03-03/04, M08-05, M10-03 |
 | M00-10 | Received webhook events stay `received` (nothing processes them yet); our outbound events (`mkt.*`) are documented but not sent (no outbox yet) | The stories above; the outbox story |
-| M00-10 | The webhook address is shown as a path: webhooks go to the API's public address, not through the web app's `/api` proxy (it drops the signature headers). The public webhook endpoint has no rate limit | Hosting phase |
-| M00-10 | A live address can be any http(s) address the owner types (https only in production); the server calls it on Test, with no block on private network addresses | Before real hosting |
 | M00-10 | A new webhook secret replaces the old one at once (WHIN-Finance keeps the old one valid 24 h) | When a live link is first used |
+| M00-10 | Behind the hosting proxy every webhook sender would share one address, so the per-address webhook limit is one shared ceiling (the per-connection limit still applies) | Hosting phase, with the trusted reverse proxy (see the M00-04 row) |
+| M00-10 review | `INTEGRATIONS_KEY` has one fixed key id (`v1`) and fixed HKDF salt: there is no way yet to rotate the key (re-encrypt every secret with a new key while the old one still reads) | Before real hosting (a key-rotation command) |

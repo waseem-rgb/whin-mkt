@@ -5,6 +5,7 @@ import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestA
 import { isSystem, type System } from './link-types.js';
 import { type ConnectionView, type InboxEvent, IntegrationsService, type SyncResult, type TestResult } from './integrations.service.js';
 import { SIGNATURE_HEADER } from './webhook-signature.js';
+import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 
 function systemOf(value: string): System {
   if (!isSystem(value)) throw ApiError.notFound();
@@ -96,6 +97,8 @@ export class IntegrationsController {
     return this.integrations.receiveWebhook(target, typeof connection === 'string' ? connection : undefined, raw, {
       signature: header(SIGNATURE_HEADER),
       eventId: header('whinora-event-id'),
+      // Set by the API from the connection itself (client-ip.ts), never taken from the caller.
+      clientIp: header(CLIENT_IP_HEADER) ?? null,
     });
   }
 }

@@ -26,10 +26,48 @@ integration has a local mock so every story can be built and hand-tested on loca
   (`apps/api/src/modules/integrations/link-types.ts`). In mock mode that is the built-in sample
   service; in live mode the live adapter (today a stub that only tests the connection).
 - **Webhooks in** at `POST /v1/integrations/{finance|crm}/webhooks?connection=<id>` on the API's
-  public address, signed like WHIN-Finance signs its webhooks (below), stored once per event id in
+  public address (setting `API_PUBLIC_URL`; the Settings card shows the full address with a copy
+  button; not through the web app's `/api` proxy), signed like WHIN-Finance signs its webhooks (below), stored once per event id in
   `integrations.inbox_events`.
-- **Money** is always `{ "amount": "1180.00", "currency": "INR" }`: a decimal string, never a
-  number. **Times** are ISO 8601 in UTC (`2026-12-01T09:00:00.000Z`); dates `YYYY-MM-DD`.
+- **Money** that a `FinanceLink` / `CrmLink` returns is always the normalised shape
+  `{ "amount": "1180.00", "currency": "INR" }`: a decimal string with the currency's decimals,
+  never a number. WHIN-Finance itself sends flat 4-decimal strings plus a `currency` field; the
+  adapter converts them without rounding ([finance.md](finance.md), "Money"). **Times** are ISO 8601 in UTC (`2026-12-01T09:00:00.000Z`); dates `YYYY-MM-DD`.
+
+## Who may see and change the links
+
+`integrations:view` (Owner, Marketing manager, Marketer, Viewer) sees the cards and sync status, never
+a key. `integrations:manage` (Owner, Marketing manager) saves, tests, syncs, makes a new webhook
+secret and sends mock test events. See [docs/permissions.md](../permissions.md).
+
+## Which addresses may be called (live mode)
+
+The live adapters call only addresses that pass `apps/api/src/modules/integrations/url-policy.ts`
+(the approach of WHIN-Finance's webhook URL policy):
+
+- http or https (https only in production); no user name, password, query or fragment; redirects
+  are not followed;
+- the name is resolved and every answer must be a public address: loopback, private (10/8,
+  172.16/12, 192.168/16), link-local (169.254/16, e.g. cloud metadata), CGNAT (100.64/10),
+  multicast, unspecified, IPv4-mapped IPv6, IPv6 unique-local and link-local are refused, also when
+  written as a number (`http://2130706433`, `http://0x7f000001`);
+- the call then connects to the address that was checked (pinned, with the original Host and TLS
+  name), so a name cannot switch to an internal address between check and call;
+- checked when the address is saved and again before every call;
+- local mode only: `INTEGRATIONS_ALLOW_PRIVATE_HOSTS` (e.g. `localhost:4000,127.0.0.1:4000`) names
+  `host:port` addresses on this machine that may be called; production refuses that setting.
+
+Every refusal is the one code `address_not_allowed`, and every failure to reach the system is
+`not_reachable`, so the answers cannot be used to map a network; the detail is written to the
+server log only.
+
+A saved API key is never sent somewhere new: changing the mode or the address's origin needs the
+key to be entered again (`422 credential_required`).
+
+## Limits on the webhook endpoint
+
+Per connection 120 calls a minute and per sending address 600 a minute (`429 too_many_requests` with
+`Retry-After`); a body over 256 KB is `413 payload_too_large`.
 
 ## Signing (both directions)
 

@@ -158,10 +158,20 @@ const MESSAGES = {
     ar: 'هذا يعمل في وضع المحاكاة فقط.',
     hi: 'यह केवल मॉक मोड में काम करता है।',
   },
-  integration_url_invalid: {
-    en: 'Enter a web address such as https://finance.example.com (no user name, password or query).',
-    ar: 'أدخل عنوان ويب مثل https://finance.example.com (بدون اسم مستخدم أو كلمة مرور أو استعلام).',
-    hi: 'https://finance.example.com जैसा वेब पता दर्ज करें (उपयोगकर्ता नाम, पासवर्ड या क्वेरी के बिना)।',
+  address_not_allowed: {
+    en: 'This address is not allowed. Use the public https address of the other system.',
+    ar: 'هذا العنوان غير مسموح به. استخدم عنوان https العام للنظام الآخر.',
+    hi: 'यह पता अनुमत नहीं है। दूसरे सिस्टम का सार्वजनिक https पता इस्तेमाल करें।',
+  },
+  credential_required: {
+    en: 'Enter the API key again: a saved key is never sent to a new address or mode.',
+    ar: 'أدخل مفتاح API مرة أخرى: لا يُرسل المفتاح المحفوظ أبدًا إلى عنوان أو وضع جديد.',
+    hi: 'API कुंजी फिर से दर्ज करें: सहेजी गई कुंजी कभी किसी नए पते या मोड पर नहीं भेजी जाती।',
+  },
+  payload_too_large: {
+    en: 'The request is too large.',
+    ar: 'الطلب كبير جدًا.',
+    hi: 'अनुरोध बहुत बड़ा है।',
   },
   integration_key_invalid: {
     en: 'An API key has at least 8 characters and no spaces.',

@@ -52,5 +52,18 @@
   "integrations.sheetTitle": "{name} कनेक्शन",
   "integrations.saved": "{name} कनेक्शन सहेजा गया। कनेक्ट करने के लिए इसे टेस्ट करें।",
   "integrations.rollTitle": "{name} के लिए नया वेबहुक सीक्रेट बनाएँ?",
-  "integrations.rollText": "पुराना सीक्रेट तुरंत काम करना बंद कर देता है: उससे हस्ताक्षरित इवेंट तब तक अस्वीकार होंगे जब तक आप नया सीक्रेट दूसरे सिस्टम में दर्ज नहीं करते।"
+  "integrations.rollText": "पुराना सीक्रेट तुरंत काम करना बंद कर देता है: उससे हस्ताक्षरित इवेंट तब तक अस्वीकार होंगे जब तक आप नया सीक्रेट दूसरे सिस्टम में दर्ज नहीं करते।",
+  "integrations.reason.connected": "कनेक्ट हो गया। दूसरे सिस्टम ने जवाब दिया और कुंजी स्वीकार की।",
+  "integrations.reason.connectedMock": "बिल्ट-इन नमूना सेवा से कनेक्ट (मॉक मोड)।",
+  "integrations.reason.notConfigured": "पहले पता और API कुंजी दर्ज करें।",
+  "integrations.reason.addressNotAllowed": "यह पता अनुमत नहीं है। WHIN-Finance या WHIN-CRM का सार्वजनिक https पता इस्तेमाल करें।",
+  "integrations.reason.notReachable": "दूसरे सिस्टम तक नहीं पहुँच सके या उसने उम्मीद के मुताबिक जवाब नहीं दिया। पता जाँचें और फिर से कोशिश करें।",
+  "integrations.reason.credentialRejected": "API कुंजी अस्वीकार कर दी गई। उसे जाँचें, या दूसरे सिस्टम में नई कुंजी बनाएँ।",
+  "integrations.reason.permissionMissing": "API कुंजी काम करती है, पर इसमें इस लिंक के लिए ज़रूरी एक अनुमति नहीं है।",
+  "integrations.reason.secretUnreadable": "सहेजी गई कुंजी अब पढ़ी नहीं जा सकती। उसे फिर से दर्ज करें।",
+  "integrations.reason.unknown": "पिछला टेस्ट सफल नहीं हुआ। फिर से कोशिश करें।",
+  "integrations.apiKeyAgain": "API कुंजी फिर से दर्ज करें: सहेजी गई कुंजी कभी किसी नए पते या मोड पर नहीं भेजी जाती।",
+  "integrations.copyAddress": "वेबहुक पता कॉपी करें",
+  "integrations.copied": "कॉपी हो गया।",
+  "integrations.copyFailed": "कॉपी नहीं हो सका। पता चुनकर खुद कॉपी करें।"
 }

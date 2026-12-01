@@ -1,9 +1,10 @@
-// M00-10: the live links, a stub for now. Only test() is real: it checks that the address answers
-// like WHIN-Finance / WHIN-CRM (GET /health) and that the API key is accepted (one small read
-// with the key, see HANDSHAKE_PATHS). Every other call refuses with integration_live_not_ready
+// M00-10: the live links, a stub for now. Only test() is real: it checks the address against the
+// URL policy (url-policy.ts), that it answers like WHIN-Finance / WHIN-CRM (GET /health) and that
+// the API key is accepted (one small read with the key, see HANDSHAKE_PATHS). Every other call refuses with integration_live_not_ready
 // until the story that needs it writes the real adapter against docs/integrations/*.md.
 import { ApiError } from '../../errors/api-error.js';
 import type { CrmLink, FinanceLink, System, TestOutcome } from './link-types.js';
+import { type CheckedTarget, checkAddress, pinnedGet, type UrlPolicyOptions } from './url-policy.js';
 
 /** The read each test makes with the key: the smallest call that needs the scope we use most. */
 export const HANDSHAKE_PATHS: Record<System, string> = {
@@ -15,37 +16,56 @@ export const HANDSHAKE_PATHS: Record<System, string> = {
 
 const TIMEOUT_MS = 5000;
 
-export type LiveSettings = { baseUrl: string | null; apiKey: string | null; fetchFn?: typeof fetch; timeoutMs?: number };
+export type LiveSettings = {
+  baseUrl: string | null;
+  apiKey: string | null;
+  policy: UrlPolicyOptions;
+  timeoutMs?: number;
+  /** Where the detail of a failure goes (server log only; never the key). */
+  log?: (message: string) => void;
+};
 
-/** GET /health, then the handshake read with the key. Never throws; returns a reason instead. */
+/**
+ * Checks the address (url-policy.ts), then GET /health and the handshake read with the key, both
+ * to the checked address only. Never throws; returns a coarse reason instead (security review).
+ */
 export async function testLive(system: System, settings: LiveSettings): Promise<TestOutcome> {
   if (!settings.baseUrl || !settings.apiKey) return { ok: false, reason: 'not_configured' };
-  const fetchFn = settings.fetchFn ?? fetch;
-  const base = settings.baseUrl.replace(/\/+$/, '');
-  const call = async (path: string, withKey: boolean) =>
-    fetchFn(`${base}${path}`, {
-      method: 'GET',
-      redirect: 'manual',
-      headers: { accept: 'application/json', 'user-agent': 'WHIN-MKT integrations', ...(withKey ? { authorization: `Bearer ${settings.apiKey}` } : {}) },
-      signal: AbortSignal.timeout(settings.timeoutMs ?? TIMEOUT_MS),
-    });
+  const log = settings.log ?? (() => {});
+  let target: CheckedTarget;
   try {
-    const health = await call('/health', false);
-    if (!health.ok) return { ok: false, reason: 'unexpected_answer' };
-    const body = (await health.json().catch(() => null)) as { status?: unknown; version?: unknown } | null;
-    if (!body || typeof body !== 'object') return { ok: false, reason: 'unexpected_answer' };
-    const handshake = await call(HANDSHAKE_PATHS[system], true);
+    target = await checkAddress(settings.baseUrl, settings.policy);
+  } catch (error) {
+    log(`${system} live test: address refused (${(error as Error).message})`);
+    return { ok: false, reason: 'address_not_allowed' };
+  }
+  const origin = target.url.origin;
+  const headers = { accept: 'application/json', 'user-agent': 'WHIN-MKT integrations' };
+  const timeoutMs = settings.timeoutMs ?? TIMEOUT_MS;
+  try {
+    const health = await pinnedGet(target, '/health', headers, timeoutMs);
+    let body: unknown = null;
+    try {
+      body = JSON.parse(health.body);
+    } catch {
+      body = null;
+    }
+    if (health.status !== 200 || !body || typeof body !== 'object') {
+      log(`${system} live test: ${origin}/health answered ${health.status}`);
+      return { ok: false, reason: 'not_reachable' };
+    }
+    const handshake = await pinnedGet(target, HANDSHAKE_PATHS[system], { ...headers, authorization: `Bearer ${settings.apiKey}` }, timeoutMs);
     if (handshake.status === 401) return { ok: false, reason: 'credential_rejected' };
     if (handshake.status === 403) return { ok: false, reason: 'permission_missing' };
-    if (!handshake.ok) return { ok: false, reason: 'unexpected_answer' };
-    return {
-      ok: true,
-      reason: 'connected',
-      details: { service: system === 'finance' ? 'WHIN-Finance' : 'WHIN-CRM', version: typeof body.version === 'string' ? body.version.slice(0, 40) : 'v1' },
-    };
+    if (handshake.status < 200 || handshake.status > 299) {
+      log(`${system} live test: ${origin} handshake answered ${handshake.status}`);
+      return { ok: false, reason: 'not_reachable' };
+    }
+    const version = (body as { version?: unknown }).version;
+    return { ok: true, reason: 'connected', details: { service: system === 'finance' ? 'WHIN-Finance' : 'WHIN-CRM', version: typeof version === 'string' ? version.slice(0, 40) : 'v1' } };
   } catch (error) {
-    const name = (error as { name?: string }).name;
-    return { ok: false, reason: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'unreachable' };
+    log(`${system} live test: ${origin} not reached (${(error as Error).name}: ${(error as Error).message})`);
+    return { ok: false, reason: 'not_reachable' };
   }
 }
 

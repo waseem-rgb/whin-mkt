@@ -98,9 +98,9 @@ describe('roles and permissions (M00-05)', () => {
       // Public only where signing in is not possible yet.
       expect(routes.filter((route) => route.isPublic && route.path.startsWith('/v1')).map((route) => `${route.method} ${route.path}`).sort()).toEqual([
         'GET /v1/invitation',
-        'POST /v1/invitation/accept',
         // M00-10: signed by the sending system (HMAC), not a session.
         'POST /v1/integrations/:system/webhooks',
+        'POST /v1/invitation/accept',
       ]);
     });
 

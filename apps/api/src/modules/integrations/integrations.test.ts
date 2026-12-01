@@ -10,6 +10,8 @@ import { FAILURE_REASONS } from './link-types.js';
 import { ALL_REASON_MESSAGES, reasonMessage } from './reason-messages.js';
 import { IntegrationsService } from './integrations.service.js';
 import { lastFour, SecretBox } from './secret-box.js';
+import { normaliseAmount } from './money.js';
+import { WEBHOOK_LIMITS } from './webhook-limits.js';
 import { signWebhookBody, verifyWebhookSignature } from './webhook-signature.js';
 
 const FINANCE_KEY = 'whk_test_ab12cd34_SecretPartNeverShown_WXYZ';
@@ -40,6 +42,15 @@ describe('secrets at rest (M00-10)', () => {
     }
     expect(reasonMessage('credential_rejected', 'ar', 'live')).toContain('مفتاح API');
     expect(reasonMessage('connected', 'hi', 'mock')).toContain('मॉक');
+  });
+
+  it('Finance amounts: 4-decimal strings become the currency’s decimals; extra non-zero digits are refused, never rounded', () => {
+    expect(normaliseAmount('354000.0000', 'INR')).toEqual({ amount: '354000.00', currency: 'INR' });
+    expect(normaliseAmount('1312.5000', 'AED')).toEqual({ amount: '1312.50', currency: 'AED' });
+    expect(normaliseAmount('1.2500', 'KWD')).toEqual({ amount: '1.250', currency: 'KWD' });
+    expect(normaliseAmount('-0.0000', 'INR')).toEqual({ amount: '0.00', currency: 'INR' });
+    expect(() => normaliseAmount('10.0050', 'INR')).toThrow(/more decimals/);
+    expect(() => normaliseAmount('1e5', 'INR')).toThrow();
   });
 
   it('signatures: good, tampered, too old, malformed (5-minute window either side)', () => {
@@ -87,7 +98,12 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       res.writeHead(handshakeStatus, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [], page: { nextCursor: null } }));
     });
     await new Promise<void>((resolve) => fake.listen(0, '127.0.0.1', resolve));
-    fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+    const port = (fake.address() as AddressInfo).port;
+    fakeUrl = `http://127.0.0.1:${port}`;
+    // Local mode: only these addresses on this machine may be called (url-policy.ts). Port 9 is
+    // closed (nothing answers there).
+    process.env.INTEGRATIONS_ALLOW_PRIVATE_HOSTS = `127.0.0.1:${port},localhost:${port},localhost:4000,127.0.0.1:9`;
+    process.env.API_PUBLIC_URL = 'https://api.mkt.example';
 
     await resetSignInLimits();
     app = await createTestApp(mailer);
@@ -116,7 +132,7 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
   it('the key is stored encrypted and never returned: only its last 4 characters', async () => {
     const saved = await owner.put('/v1/integrations/finance').send({ mode: 'mock', baseUrl: 'http://localhost:4000', apiKey: FINANCE_KEY }).expect(200);
     expect(saved.body).toMatchObject({ system: 'finance', mode: 'mock', baseUrl: 'http://localhost:4000', apiKeyLast4: 'WXYZ', status: 'not_connected', hasWebhookSecret: true });
-    expect(saved.body.webhookPath).toBe(`/v1/integrations/finance/webhooks?connection=${saved.body.id}`);
+    expect(saved.body.webhookUrl).toBe(`https://api.mkt.example/v1/integrations/finance/webhooks?connection=${saved.body.id}`);
     expect(JSON.stringify(saved.body)).not.toContain('SecretPart');
 
     const stored = await asAdmin((client) => client.query('SELECT credential_encrypted, credential_last4, webhook_secret_encrypted FROM integrations.connections WHERE tenant_id = $1', [LOTUS_ID]));
@@ -129,15 +145,66 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       const read = await marketer.get(path).expect(200);
       expect(JSON.stringify(read.body)).not.toContain('SecretPart');
     }
-    // Leaving the key out keeps it; the rest can change.
-    const kept = await owner.put('/v1/integrations/finance').send({ mode: 'mock', baseUrl: null }).expect(200);
-    expect(kept.body).toMatchObject({ apiKeyLast4: 'WXYZ', baseUrl: null });
+    // Leaving the key out keeps it while mode and address origin stay the same.
+    const kept = await owner.put('/v1/integrations/finance').send({ mode: 'mock', baseUrl: 'http://localhost:4000/' }).expect(200);
+    expect(kept.body).toMatchObject({ apiKeyLast4: 'WXYZ', baseUrl: 'http://localhost:4000' });
+  });
+
+  it('a saved key is never sent somewhere new: changing mode or address origin needs the key again (422)', async () => {
+    for (const change of [{ mode: 'live', baseUrl: 'http://localhost:4000' }, { mode: 'mock', baseUrl: 'https://93.184.216.34' }, { mode: 'mock', baseUrl: null }]) {
+      const refused = await owner.put('/v1/integrations/finance').send(change).expect(422);
+      expect(refused.body.error.code).toBe('credential_required');
+      expect(refused.body.error.fields).toEqual([expect.objectContaining({ field: 'apiKey', code: 'credential_required' })]);
+    }
+    const unchanged = await owner.get('/v1/integrations/finance').expect(200);
+    expect(unchanged.body).toMatchObject({ mode: 'mock', baseUrl: 'http://localhost:4000', apiKeyLast4: 'WXYZ' });
+  });
+
+  it('SSRF: loopback, private, link-local and other internal addresses are refused with one generic code', async () => {
+    const bad = [
+      'http://127.0.0.1',
+      'http://127.0.0.1:4001',
+      'http://2130706433',
+      'http://0x7f000001',
+      'http://[::1]:4000',
+      'http://[::ffff:127.0.0.1]',
+      'http://169.254.169.254',
+      'http://10.0.0.5',
+      'http://172.16.0.1',
+      'http://192.168.1.10',
+      'http://100.64.0.1',
+      'http://0.0.0.0',
+      'http://localhost',
+      'http://localhost:4001',
+      'ftp://finance.example.com',
+      'https://user:pw@finance.example.com',
+    ];
+    for (const baseUrl of bad) {
+      const refused = await owner.put('/v1/integrations/crm').send({ mode: 'live', baseUrl, apiKey: 'crm-good-key-5678' });
+      expect(refused.status, baseUrl).toBe(400);
+      expect(refused.body.error.fields, baseUrl).toEqual([expect.objectContaining({ field: 'baseUrl', code: 'address_not_allowed' })]);
+    }
+  });
+
+  it('the address is checked again on every call, and production allows https public addresses only', async () => {
+    const { checkAddress } = await import('./url-policy.js');
+    const production = { production: true, allowPrivateHosts: ['localhost:4000'] };
+    await expect(checkAddress('http://93.184.216.34', production)).rejects.toThrow();
+    // The allow-list does nothing in production.
+    await expect(checkAddress('https://localhost:4000', production)).rejects.toThrow();
+    await expect(checkAddress('https://93.184.216.34/api', production)).resolves.toMatchObject({ address: '93.184.216.34' });
+    // A row that somehow holds an internal address (written behind the API's back) is refused on Test.
+    await owner.put('/v1/integrations/crm').send({ mode: 'live', baseUrl: fakeUrl, apiKey: 'crm-good-key-5678' }).expect(200);
+    await asAdmin((client) => client.query(`UPDATE integrations.connections SET base_url = 'http://169.254.169.254' WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID]));
+    const test = await owner.post('/v1/integrations/crm/test').expect(200);
+    expect(test.body).toMatchObject({ ok: false, reason: 'address_not_allowed' });
+    await owner.put('/v1/integrations/crm').send({ mode: 'mock', apiKey: 'crm-good-key-5678' }).expect(200);
   });
 
   it('checks every field and names each problem', async () => {
     const refused = await owner.put('/v1/integrations/finance').send({ mode: 'real', baseUrl: 'ftp://x', apiKey: 'a b' }).expect(400);
     const fields = Object.fromEntries(refused.body.error.fields.map((field: { field: string; code: string }) => [field.field, field.code]));
-    expect(fields).toEqual({ mode: 'invalid_choice', baseUrl: 'integration_url_invalid', apiKey: 'integration_key_invalid' });
+    expect(fields).toEqual({ mode: 'invalid_choice', baseUrl: 'address_not_allowed', apiKey: 'integration_key_invalid' });
     await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: 'https://user:pw@finance.example.com' }).expect(400);
     await owner.put('/v1/integrations/finance').send({ baseUrl: 'https://finance.example.com' }).expect(400);
   });
@@ -163,8 +230,8 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     await owner.post('/v1/integrations/crm/test').expect(200);
   });
 
-  it('test button, live stub: health + handshake with the key; refused, missing rights, unreachable, not set up', async () => {
-    await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: fakeUrl }).expect(200);
+  it('test button, live stub: health + handshake with the key; refused, missing rights, not reachable, not set up', async () => {
+    await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: fakeUrl, apiKey: FINANCE_KEY }).expect(200);
     handshakeStatus = 200;
     const ok = await owner.post('/v1/integrations/finance/test').expect(200);
     expect(ok.body).toMatchObject({ ok: true, reason: 'connected', connection: { status: 'connected', mode: 'live' } });
@@ -176,9 +243,13 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     expect((await owner.post('/v1/integrations/finance/test').expect(200)).body.reason).toBe('permission_missing');
     handshakeStatus = 200;
 
-    await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: 'http://127.0.0.1:9' }).expect(200);
-    expect((await owner.post('/v1/integrations/finance/test').expect(200)).body.reason).toBe('unreachable');
-    await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: null }).expect(200);
+    // A strange answer and no answer look the same from outside (no network mapping).
+    handshakeStatus = 500;
+    expect((await owner.post('/v1/integrations/finance/test').expect(200)).body.reason).toBe('not_reachable');
+    handshakeStatus = 200;
+    await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: 'http://127.0.0.1:9', apiKey: FINANCE_KEY }).expect(200);
+    expect((await owner.post('/v1/integrations/finance/test').expect(200)).body.reason).toBe('not_reachable');
+    await owner.put('/v1/integrations/finance').send({ mode: 'live', baseUrl: null, apiKey: FINANCE_KEY }).expect(200);
     expect((await owner.post('/v1/integrations/finance/test').expect(200)).body.reason).toBe('not_configured');
 
     // Live mode does nothing else yet: sync and every adapter call say so clearly.
@@ -187,7 +258,7 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     const finance = await app.get(IntegrationsService).finance(LOTUS_ID);
     expect(finance.mode).toBe('live');
     await expect(finance.listInvoices(null)).rejects.toMatchObject({ status: 501, code: 'integration_live_not_ready' });
-    await owner.put('/v1/integrations/finance').send({ mode: 'mock' }).expect(200);
+    await owner.put('/v1/integrations/finance').send({ mode: 'mock', apiKey: FINANCE_KEY }).expect(200);
   });
 
   it('Sync now (mock): pulls every data type since the cursor and records counts and time', async () => {
@@ -211,6 +282,13 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     expect(lotus.items[0]!.total).toEqual({ amount: '354000.00', currency: 'INR' });
     expect(desert.items[0]!.total).toEqual({ amount: '15750.00', currency: 'AED' });
     expect(lotus.items.every((invoice) => typeof invoice.total.amount === 'string')).toBe(true);
+    // Tax as the mock WHIN-Finance charged it, labelled from the country pack; subtotal + tax = total.
+    expect(lotus.items[0]).toMatchObject({ subtotal: { amount: '300000.00', currency: 'INR' }, tax: { label: 'GST', rate: '18.00', amount: { amount: '54000.00', currency: 'INR' } } });
+    expect(desert.items[0]).toMatchObject({ subtotal: { amount: '15000.00', currency: 'AED' }, tax: { label: 'VAT', rate: '5.00', amount: { amount: '750.00', currency: 'AED' } } });
+    const cents = (amount: string) => BigInt(amount.replace('.', ''));
+    for (const invoice of [...lotus.items, ...desert.items]) expect(cents(invoice.subtotal.amount) + cents(invoice.tax.amount.amount)).toBe(cents(invoice.total.amount));
+    const bills = await (await service.finance(DESERT_BLOOM_ID)).listBills(null);
+    for (const bill of bills.items) expect(cents(bill.subtotal.amount) + cents(bill.tax.amount.amount)).toBe(cents(bill.total.amount));
     // Paging with a cursor: two at a time, no repeats.
     const page1 = await (await service.finance(LOTUS_ID)).listInvoices(null, 2);
     const page2 = await (await service.finance(LOTUS_ID)).listInvoices(page1.nextCursor, 2);
@@ -316,6 +394,39 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       secret = newSecret;
     });
 
+    it('limits: per connection and per sending address, 429 with Retry-After', async () => {
+      await resetSignInLimits();
+      const saved = { ...WEBHOOK_LIMITS };
+      try {
+        WEBHOOK_LIMITS.perConnection = 3;
+        for (let i = 1; i <= 3; i++) {
+          const body = event(`evt_limit_${i}`);
+          await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], body)).send(body).expect(200);
+        }
+        const body = event('evt_limit_4');
+        const limited = await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], body)).send(body).expect(429);
+        expect(limited.body.error.code).toBe('too_many_requests');
+        expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+        // Per address: even unknown connections count against the sender.
+        await resetSignInLimits();
+        WEBHOOK_LIMITS.perConnection = 120;
+        WEBHOOK_LIMITS.perAddress = 2;
+        await webhook('/v1/integrations/finance/webhooks').set('Content-Type', 'application/json').send('{}').expect(401);
+        await webhook('/v1/integrations/finance/webhooks').set('Content-Type', 'application/json').send('{}').expect(401);
+        const byAddress = await webhook('/v1/integrations/finance/webhooks').set('Content-Type', 'application/json').send('{}').expect(429);
+        expect(byAddress.headers['retry-after']).toBeDefined();
+      } finally {
+        Object.assign(WEBHOOK_LIMITS, saved);
+        await resetSignInLimits();
+      }
+    });
+
+    it('a body over 256 KB is refused with 413 payload_too_large', async () => {
+      const big = JSON.stringify({ id: 'evt_big', type: 'ping', data: { pad: 'x'.repeat(300 * 1024) } });
+      const refused = await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], big)).send(big).expect(413);
+      expect(refused.body.error).toMatchObject({ code: 'payload_too_large', message: 'The request is too large.' });
+    });
+
     it('the mock service sends a signed sample event through the same path (mock mode only)', async () => {
       const sent = await owner.post('/v1/integrations/finance/mock-event').expect(200);
       expect(sent.body).toMatchObject({ type: 'invoice.posted', duplicate: false });
@@ -346,7 +457,7 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     expect(rows.rows.map((row: { tenant_id: string }) => row.tenant_id)).toEqual([DESERT_BLOOM_ID]);
   });
 
-  it('only an owner may manage the links (403 for a marketer); everyone may read', async () => {
+  it('integrations:manage changes the links (403 for a marketer); integrations:view reads them', async () => {
     await marketer.get('/v1/integrations').expect(200);
     for (const [method, path] of [
       ['put', '/v1/integrations/finance'],

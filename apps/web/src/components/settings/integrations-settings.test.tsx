@@ -27,7 +27,7 @@ const finance: Connection = {
   baseUrl: 'http://localhost:4000',
   apiKeyLast4: 'WXYZ',
   hasWebhookSecret: true,
-  webhookPath: '/v1/integrations/finance/webhooks?connection=11111111-1111-4111-8111-111111111111',
+  webhookUrl: 'http://localhost:4200/v1/integrations/finance/webhooks?connection=11111111-1111-4111-8111-111111111111',
   status: 'connected',
   statusReason: null,
   statusMessage: null,
@@ -46,7 +46,7 @@ const crm: Connection = {
   baseUrl: null,
   apiKeyLast4: null,
   hasWebhookSecret: false,
-  webhookPath: null,
+  webhookUrl: null,
   status: 'not_connected',
   lastTestedAt: null,
   lastSyncedAt: null,
@@ -122,6 +122,32 @@ describe('Settings → Integrations (M00-10)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'New webhook secret' }));
     expect(await screen.findByText('whsec_shown_once_123')).toBeInTheDocument();
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/integrations/finance/webhook-secret');
+  });
+
+  it('the failure reason is written in the page’s language from its code (not the API’s old sentence)', () => {
+    const failed = { ...finance, status: 'failed' as const, statusReason: 'credential_rejected', statusMessage: 'The API key was refused. Check it, or make a new key in the other system.' };
+    renderIn('ar', <IntegrationsSettings connections={[failed, crm]} canEdit />);
+    expect(screen.getByText('تم رفض مفتاح API. تحقق منه أو أنشئ مفتاحًا جديدًا في النظام الآخر.')).toBeInTheDocument();
+    expect(screen.queryByText(/The API key was refused/)).toBeNull();
+  });
+
+  it('shows the full webhook address with a copy button', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    expect(screen.getByText(finance.webhookUrl!)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the webhook address' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(finance.webhookUrl));
+  });
+
+  it('a saved key is not moved: changing the mode asks for the key again before saving', async () => {
+    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    const financeCard = screen.getByRole('heading', { name: 'WHIN-Finance' }).closest('section')!;
+    fireEvent.click(within(financeCard).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Live' }));
+    expect(screen.getAllByText('Enter the API key again: a saved key is never sent to a new address or mode.').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('a non-owner reads only (Arabic, right to left words)', () => {

@@ -2,6 +2,7 @@
 
 import {
   Button,
+  IconButton,
   Card,
   CheckboxField,
   ConfirmDialog,
@@ -27,7 +28,8 @@ export type Connection = {
   baseUrl: string | null;
   apiKeyLast4: string | null;
   hasWebhookSecret: boolean;
-  webhookPath: string | null;
+  /** The full address the other system posts its webhooks to. */
+  webhookUrl: string | null;
   status: 'not_connected' | 'connected' | 'failed';
   statusReason: string | null;
   statusMessage: string | null;
@@ -40,7 +42,7 @@ export type Connection = {
   updatedAt: string | null;
 };
 
-type Outcome = { ok: boolean; message: string; connection: Connection };
+type Outcome = { ok: boolean; reason: string; message: string; connection: Connection };
 
 /** The data types each link pulls, in the order the card lists them. */
 const SYNC_TYPES: Record<System, string[]> = {
@@ -91,6 +93,23 @@ function ConnectionCard(props: { connection: Connection; canEdit: boolean; onCha
   const saved = connection.id !== null;
   const mock = connection.mode === 'mock';
 
+  /** The reason's sentence in the page's language (built here, so switching language updates it). */
+  function reasonText(reason: string): string {
+    if (reason === 'connected') return t(mock ? 'integrations.reason.connectedMock' : 'integrations.reason.connected');
+    const key = `integrations.reason.${reason.replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase())}` as MessageKey;
+    const text = t(key);
+    return text === key ? t('integrations.reason.unknown') : text;
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.show({ tone: 'success', message: t('integrations.copied') });
+    } catch {
+      toast.show({ tone: 'error', message: t('integrations.copyFailed') });
+    }
+  }
+
   async function run(kind: 'test' | 'sync') {
     setBusy(kind);
     const answer = await api<Outcome>(`/v1/integrations/${connection.system}/${kind}`, { method: 'POST' });
@@ -100,7 +119,7 @@ function ConnectionCard(props: { connection: Connection; canEdit: boolean; onCha
       return;
     }
     props.onChange(answer.data.connection);
-    setResult({ ok: answer.data.ok, message: kind === 'sync' && answer.data.ok ? t('integrations.syncDone') : answer.data.message });
+    setResult({ ok: answer.data.ok, message: kind === 'sync' && answer.data.ok ? t('integrations.syncDone') : reasonText(answer.data.reason) });
   }
 
   async function sendEvent() {
@@ -136,7 +155,19 @@ function ConnectionCard(props: { connection: Connection; canEdit: boolean; onCha
     { id: 'synced', label: t('integrations.lastSync'), value: time(connection.lastSyncedAt) },
     { id: 'events', label: t('integrations.events'), value: connection.eventsReceived ? t('integrations.eventsValue', { count: connection.eventsReceived, when: time(connection.lastEventAt) }) : t('integrations.noEvents') },
   ];
-  if (connection.webhookPath) facts.push({ id: 'webhook', label: t('integrations.webhookAddress'), value: connection.webhookPath, ltr: true });
+  if (connection.webhookUrl) {
+    const address = connection.webhookUrl;
+    facts.push({
+      id: 'webhook',
+      label: t('integrations.webhookAddress'),
+      value: (
+        <span className="integration-webhook">
+          <span className="ltr">{address}</span>
+          <IconButton icon="copy" tone="plain" label={t('integrations.copyAddress')} onClick={() => void copy(address)} />
+        </span>
+      ),
+    });
+  }
 
   const counts: FactItem[] = SYNC_TYPES[connection.system].map((type) => ({
     id: type,
@@ -147,9 +178,9 @@ function ConnectionCard(props: { connection: Connection; canEdit: boolean; onCha
   return (
     <Card title={name} icon={ICONS[connection.system]} actions={<StatusWord status={connection.status} />}>
       <p className="muted settings-note">{t(`integrations.${connection.system}.about` as MessageKey)}</p>
-      {connection.status === 'failed' && connection.statusMessage && (
+      {connection.status === 'failed' && connection.statusReason && (
         <p className="settings-problem integration-problem" role="alert">
-          {connection.statusMessage}
+          {reasonText(connection.statusReason)}
         </p>
       )}
       <FactList facts={facts} />
@@ -244,11 +275,17 @@ function ConnectionSheet(props: { connection: Connection; name: string; onClose:
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const dirty = mode !== current.mode || baseUrl !== (current.baseUrl ?? '') || apiKey !== '' || removeKey;
+  // A saved key is never sent to a new mode or address: the API asks for it again (security review).
+  const keyMoves = current.apiKeyLast4 !== null && !removeKey && (mode !== current.mode || originOf(baseUrl.trim()) !== originOf(current.baseUrl ?? ''));
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (mode === 'live' && !baseUrl.trim()) {
       setErrors({ baseUrl: t('settings.error.required') });
+      return;
+    }
+    if (keyMoves && !apiKey.trim()) {
+      setErrors({ apiKey: t('integrations.apiKeyAgain') });
       return;
     }
     setBusy(true);
@@ -309,7 +346,8 @@ function ConnectionSheet(props: { connection: Connection; name: string; onClose:
         />
         <TextField
           label={t('integrations.apiKey')}
-          help={current.apiKeyLast4 ? t('integrations.apiKeyKeep', { last4: current.apiKeyLast4 }) : t('integrations.apiKeyHelp')}
+          help={keyMoves ? t('integrations.apiKeyAgain') : current.apiKeyLast4 ? t('integrations.apiKeyKeep', { last4: current.apiKeyLast4 }) : t('integrations.apiKeyHelp')}
+          required={keyMoves}
           type="password"
           autoComplete="off"
           dir="ltr"
@@ -325,4 +363,14 @@ function ConnectionSheet(props: { connection: Connection; name: string; onClose:
       </form>
     </SideSheet>
   );
+}
+
+/** "https://host:port" of an address, or the text itself when it is not one. */
+function originOf(value: string): string {
+  if (!value) return '';
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value;
+  }
 }

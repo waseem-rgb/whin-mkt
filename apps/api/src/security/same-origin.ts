@@ -16,6 +16,14 @@ const GUARDED = /^\/(v1|auth)(\/|$)/;
  * exactly this address is exempt; nothing else is.
  */
 export const WEBHOOK_ROUTE = '/v1/integrations/:system/webhooks';
+/** The largest webhook body accepted; more is 413 payload_too_large. */
+export const WEBHOOK_BODY_LIMIT = '256kb';
+
+/** After the webhook's raw-body reader: a body over the limit gets the API's own 413 answer. */
+export function webhookBodyTooLarge(error: unknown, request: Request, response: Response, next: NextFunction): void {
+  if ((error as { type?: string } | null)?.type === 'entity.too.large') return refuse(request, response, 413, 'payload_too_large');
+  next(error);
+}
 const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {

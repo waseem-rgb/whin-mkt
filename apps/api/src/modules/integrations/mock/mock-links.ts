@@ -47,6 +47,8 @@ export class MockStore {
     private readonly database: Database,
     private readonly tenantId: string,
     readonly system: System,
+    /** The tax label of a country (from its country pack). */
+    private readonly taxLabelOf: (country: string) => string = () => 'Tax',
   ) {}
 
   private run<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
@@ -63,7 +65,7 @@ export class MockStore {
     const { rows } = await client.query<{ country: string; currency: string }>('SELECT country, currency FROM tenant.companies LIMIT 1');
     const company = rows[0];
     if (!company) return;
-    const samples = this.system === 'finance' ? financeSamples(company.country, company.currency) : crmSamples(company.country, company.currency);
+    const samples = this.system === 'finance' ? financeSamples(company.country, company.currency, this.taxLabelOf(company.country)) : crmSamples(company.country, company.currency);
     for (const sample of samples) {
       await client.query(
         `INSERT INTO integrations.mock_records (system, kind, external_id, data) VALUES ($1, $2, $3, $4)
@@ -129,8 +131,8 @@ export class MockFinanceLink implements FinanceLink {
   readonly mode = 'mock' as const;
   private readonly store: MockStore;
 
-  constructor(database: Database, tenantId: string, private readonly apiKey: string | null) {
-    this.store = new MockStore(database, tenantId, 'finance');
+  constructor(database: Database, tenantId: string, private readonly apiKey: string | null, taxLabelOf?: (country: string) => string) {
+    this.store = new MockStore(database, tenantId, 'finance', taxLabelOf);
   }
 
   async test(): Promise<TestOutcome> {

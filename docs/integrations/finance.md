@@ -25,10 +25,12 @@ below that says **exists** is in that API today; **requested** means WHIN-Financ
 | Idempotency | `Idempotency-Key: <uuid>` on every POST (WHIN-Finance keeps keys 24 h) |
 | Rate limits | Respect `429` + `Retry-After`; `X-RateLimit-*` headers |
 
-**Test button (live):** `GET /health` (no key; must answer JSON), then `GET /v1/invoices?limit=1`
-with the key. 401 → `credential_rejected`, 403 → `permission_missing`, other errors →
-`unexpected_answer`, no answer in 5 s → `timeout`, refused/DNS → `unreachable`, no address or
-key → `not_configured`.
+**Test button (live):** the address is checked first (see "Which addresses may be called" in
+[README.md](README.md)), then `GET /health` (no key; must answer JSON), then
+`GET /v1/invoices?limit=1` with the key, both to the checked address only. 401 →
+`credential_rejected`, 403 → `permission_missing`, a refused address → `address_not_allowed`, any
+other answer, no answer within 5 s or a connection error → `not_reachable` (one code on purpose:
+the detail goes to the server log only), no address or key → `not_configured`.
 
 ## What WHIN-MKT calls (adapter `FinanceLink`)
 
@@ -68,19 +70,51 @@ Content-Type: application/json
 Answer `201`: the same fields plus `"id": "bud_…"`, `"status": "active"`, `"createdAt": "2026-12-01T09:00:00.000Z"`.
 The same `reference` again returns the same budget.
 
-### Example: an invoice as we read it (in)
+### Money: WHIN-Finance's raw shape and our normalised shape
+
+**What WHIN-Finance sends (raw).** Its public API writes money as **flat decimal strings with 4
+decimals** next to one `currency` field per document, e.g. a row of `GET /v1/invoices`
+(`InvoiceSummary` in its `docs/api/openapi.json`):
 
 ```json
-{ "id": "inv_8c1…", "number": "INV-IN-0041", "status": "paid", "date": "2026-11-02",
+{ "data": [
+    { "id": "inv_8c1…", "number": "INV-IN-0041", "status": "posted", "date": "2026-11-02",
+      "dueDate": "2026-12-02", "customerId": "cus_51a…", "customerName": "Ananya Iyer",
+      "reference": "campaign:diwali-2026", "currency": "INR",
+      "total": "354000.0000", "baseTotal": "354000.0000", "amountDue": "0.0000",
+      "paymentStatus": "paid", "branchId": null, "createdAt": "2026-11-02T06:30:00.000Z" } ],
+  "page": { "nextCursor": "eyJpZCI6Imludl84YzEi…", "limit": 50 } }
+```
+
+(The summary row has `createdAt` but no `updatedAt`, which is why `sort`/`filter` on `updatedAt`
+is requested below.)
+
+**What a `FinanceLink` returns (normalised).** The live adapter turns every amount into
+`{ "amount", "currency" }` with **the currency's own decimals** (2 for INR and AED, 3 for KWD, BHD,
+OMR, JOD): `"354000.0000"` + `INR` → `{ "amount": "354000.00", "currency": "INR" }`. It only drops
+zeros. If a digit beyond the currency's decimals is not zero (`"10.0050"` INR), the amount is
+**refused, never rounded**: the record is skipped, logged and the sync reports it (the same rule as
+the web's `apps/web/src/i18n/format.ts`; helper `normaliseAmount()` in
+`apps/api/src/modules/integrations/money.ts`). Money is never a floating-point number. The mock
+returns this normalised shape directly:
+
+```json
+{ "id": "inv-1", "number": "INV-IN-0041", "status": "paid", "date": "2026-11-02",
+  "subtotal": { "amount": "300000.00", "currency": "INR" },
+  "tax": { "label": "GST", "rate": "18.00", "amount": { "amount": "54000.00", "currency": "INR" } },
   "total": { "amount": "354000.00", "currency": "INR" },
   "amountDue": { "amount": "0.00", "currency": "INR" },
-  "customerId": "cus_51a…", "contactEmail": "ananya.iyer@example.in",
+  "customerId": "c-in-1", "contactEmail": "ananya.iyer@example.in",
   "costCentreCode": null, "marketingReference": "campaign:diwali-2026",
   "updatedAt": "2026-11-20T06:30:00.000Z" }
 ```
 
-WHIN-Finance writes money as decimal strings with 4 decimals (`"354000.0000"`); we keep the
-string as is and never convert it to a floating-point number.
+`subtotal + tax.amount = total` always. The tax label comes from the company's country pack (GST
+in India, VAT in the UAE); the rate and amount are what WHIN-Finance charged. WHIN-MKT never
+calculates tax.
+
+Webhook payloads stay raw (thin envelope, `"total": "354000.0000"`, `"currency": "INR"`): they are
+stored as received and normalised when a story processes them.
 
 ## Events WHIN-Finance sends us (webhooks in)
 
@@ -105,6 +139,7 @@ names or tax ids); we fetch details with the key.
 | `bill.posted`, `vendor_payment.posted` | yes | actual spend (M03-04) |
 | `contact.created`, `contact.updated` | yes | link customers to contacts (M01-01) |
 | `ping` | yes | the "send test" in WHIN-Finance's settings; stored as processed |
+| `journal.posted`, `journal.reversed`, `export.ready` | yes | not used: received and stored as `ignored` |
 | `purchase_order.issued` | requested | committed spend (M03-04) |
 | `expense.posted` | requested | card spend (M03-04) |
 | `payment_link.paid` | requested | event tickets, loyalty purchases |

@@ -21,9 +21,10 @@ outcomes **in**; tasks **out**. Used by M01-01 (contact sync), M08-05 (MQL → S
 | Idempotency | `Idempotency-Key: <uuid>` on every POST/PUT; kept 24 h |
 | Errors | `{ "error": { "code", "message", "fields", "requestId" } }`, as in WHIN-Finance |
 
-**Test button (live):** `GET /health` (JSON), then `GET /v1/contacts?limit=1` with the key. Reason
-codes as for Finance: `credential_rejected` (401), `permission_missing` (403), `unexpected_answer`,
-`timeout`, `unreachable`, `not_configured`.
+**Test button (live):** the address check (README, "Which addresses may be called"), `GET /health`
+(JSON), then `GET /v1/contacts?limit=1` with the key. Reason codes as for Finance:
+`credential_rejected` (401), `permission_missing` (403), `address_not_allowed`, `not_reachable`,
+`not_configured`.
 
 ## Endpoints WHIN-MKT calls (adapter `CrmLink`)
 

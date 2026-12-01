@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -18,11 +18,14 @@ import {
   type System,
   type TestOutcome,
 } from './link-types.js';
-import { LiveCrmLink, LiveFinanceLink } from './live-links.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
+import { LiveCrmLink, LiveFinanceLink, type LiveSettings } from './live-links.js';
 import { mockEvent } from './mock/mock-events.js';
 import { MockCrmLink, MockFinanceLink } from './mock/mock-links.js';
 import { reasonMessage } from './reason-messages.js';
 import { lastFour, SecretBox } from './secret-box.js';
+import { AddressNotAllowed, checkAddress, type UrlPolicyOptions } from './url-policy.js';
+import { countCall, WEBHOOK_LIMITS } from './webhook-limits.js';
 import { signWebhookBody, verifyWebhookSignature } from './webhook-signature.js';
 
 export type ConnectionStatus = 'not_connected' | 'connected' | 'failed';
@@ -37,7 +40,8 @@ export type ConnectionView = {
   apiKeyLast4: string | null;
   hasWebhookSecret: boolean;
   /** Where the other system sends its webhooks (on the API's public address). */
-  webhookPath: string | null;
+  /** Where the other system sends its webhooks: the API's public address + path. */
+  webhookUrl: string | null;
   status: ConnectionStatus;
   statusReason: ReasonCode | null;
   statusMessage: string | null;
@@ -116,13 +120,31 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 @Injectable()
 export class IntegrationsService {
   private readonly box: SecretBox;
+  private readonly policy: UrlPolicyOptions;
+  private readonly logger = new Logger('Integrations');
 
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(CountryPacksService) private readonly countryPacks: CountryPacksService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
+    this.policy = { production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts };
   }
+
+  /** Live settings: the address is checked again by the URL policy before every call. */
+  private live(row: ConnectionRow, apiKey: string | null): LiveSettings {
+    return { baseUrl: row.base_url, apiKey, policy: this.policy, log: (message) => this.logger.warn(message) };
+  }
+
+  /** The tax label of the company's country pack (GST, VAT), for the mock's sample documents. */
+  private taxLabelOf = (country: string): string => {
+    try {
+      return this.countryPacks.get(country).tax.label;
+    } catch {
+      return 'Tax';
+    }
+  };
 
   // ------------------------------------------------------------ links for later stories
 
@@ -131,14 +153,14 @@ export class IntegrationsService {
     const row = await this.row(tenantId, 'finance');
     const apiKey = row ? this.readKey(row) : null;
     return row?.mode === 'live'
-      ? new LiveFinanceLink({ baseUrl: row.base_url, apiKey })
-      : new MockFinanceLink(this.database, tenantId, apiKey);
+      ? new LiveFinanceLink(this.live(row, apiKey))
+      : new MockFinanceLink(this.database, tenantId, apiKey, this.taxLabelOf);
   }
 
   async crm(tenantId: string): Promise<CrmLink> {
     const row = await this.row(tenantId, 'crm');
     const apiKey = row ? this.readKey(row) : null;
-    return row?.mode === 'live' ? new LiveCrmLink({ baseUrl: row.base_url, apiKey }) : new MockCrmLink(this.database, tenantId, apiKey);
+    return row?.mode === 'live' ? new LiveCrmLink(this.live(row, apiKey)) : new MockCrmLink(this.database, tenantId, apiKey);
   }
 
   private link(tenantId: string, system: System): Promise<FinanceLink | CrmLink> {
@@ -156,8 +178,21 @@ export class IntegrationsService {
     return this.view(system, await this.row(tenantId, system), language);
   }
 
-  /** Saves mode, address and key. Any change means the link must be tested again. */
+  /**
+   * Saves mode, address and key. Any change means the link must be tested again. The address must
+   * pass the URL policy. A saved key is never sent to a new place: changing the mode or the
+   * address's origin needs the key again (security review), else 422 credential_required.
+   */
   async save(tenantId: string, userId: string, system: System, input: ConnectionInput, language: Language): Promise<ConnectionView> {
+    if (input.baseUrl) {
+      try {
+        await checkAddress(input.baseUrl, this.policy);
+      } catch (error) {
+        if (!(error instanceof AddressNotAllowed)) throw error;
+        this.logger.warn(`${system} address refused on save (${error.message})`);
+        throw ApiError.invalidFields([{ field: 'baseUrl', code: 'address_not_allowed' }]);
+      }
+    }
     await this.database.inTenant(tenantId, async (client) => {
       const { rows } = await client.query<ConnectionRow>('SELECT * FROM integrations.connections WHERE system = $1 FOR UPDATE', [system]);
       let current = rows[0];
@@ -173,6 +208,10 @@ export class IntegrationsService {
           current.id,
           this.box.seal(newWebhookSecret(), secretContext(tenantId, system, 'webhook')),
         ]);
+      }
+      const movesKey = current.credential_encrypted !== null && (input.mode !== current.mode || originOf(input.baseUrl) !== originOf(current.base_url));
+      if (movesKey && input.apiKey === undefined) {
+        throw new ApiError(422, 'credential_required', [{ field: 'apiKey', code: 'credential_required' }]);
       }
       const credential =
         input.apiKey === undefined
@@ -298,9 +337,10 @@ export class IntegrationsService {
     system: System,
     connectionId: string | undefined,
     rawBody: Buffer,
-    headers: { signature?: string; eventId?: string },
+    headers: { signature?: string; eventId?: string; clientIp?: string | null },
     now: Date = new Date(),
   ): Promise<{ received: true; duplicate: boolean }> {
+    if (headers.clientIp) await this.limit(`webhook-ip:${headers.clientIp}`, WEBHOOK_LIMITS.perAddress);
     if (!connectionId || !UUID.test(connectionId)) throw new ApiError(401, 'webhook_signature_invalid');
     const found = await this.database.inTenant(NO_COMPANY, async (client) => {
       await client.query(`SELECT set_config('app.webhook_connection_id', $1, true)`, [connectionId]);
@@ -311,6 +351,7 @@ export class IntegrationsService {
       return rows[0] ?? null;
     });
     if (!found?.webhook_secret_encrypted) throw new ApiError(401, 'webhook_signature_invalid');
+    await this.limit(`webhook-connection:${found.id}`, WEBHOOK_LIMITS.perConnection);
     let secret: string;
     try {
       secret = this.box.open(found.webhook_secret_encrypted, secretContext(found.tenant_id, system, 'webhook'));
@@ -334,6 +375,11 @@ export class IntegrationsService {
       ),
     );
     return { received: true, duplicate: inserted.rowCount === 0 };
+  }
+
+  private async limit(key: string, max: number): Promise<void> {
+    const check = await countCall(this.database.pool, key, max);
+    if (!check.allowed) throw new ApiError(429, 'too_many_requests', [], { 'Retry-After': String(check.retryAfterSeconds) });
   }
 
   async events(tenantId: string, system: System): Promise<InboxEvent[]> {
@@ -393,7 +439,7 @@ export class IntegrationsService {
         baseUrl: null,
         apiKeyLast4: null,
         hasWebhookSecret: false,
-        webhookPath: null,
+        webhookUrl: null,
         status: 'not_connected',
         statusReason: null,
         statusMessage: null,
@@ -413,7 +459,7 @@ export class IntegrationsService {
       baseUrl: row.base_url,
       apiKeyLast4: row.credential_last4,
       hasWebhookSecret: row.webhook_secret_encrypted !== null,
-      webhookPath: `/v1/integrations/${system}/webhooks?connection=${row.id}`,
+      webhookUrl: `${this.config.apiPublicUrl}/v1/integrations/${system}/webhooks?connection=${row.id}`,
       status: row.status,
       statusReason: row.status_reason,
       statusMessage: row.status_reason ? reasonMessage(row.status_reason, language, row.mode) : null,
@@ -441,7 +487,8 @@ export class IntegrationsService {
       else if (input.baseUrl.trim().length > 300) problems.push({ field: 'baseUrl', code: 'field_too_long' });
       else {
         baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
-        if (!isAllowedUrl(baseUrl, this.config.nodeEnv === 'production')) problems.push({ field: 'baseUrl', code: 'integration_url_invalid' });
+        // The full check (resolving the name) runs in save(); here only the shape.
+        if (!isWellFormedUrl(baseUrl)) problems.push({ field: 'baseUrl', code: 'address_not_allowed' });
       }
     }
 
@@ -487,15 +534,23 @@ function newWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString('base64url')}`;
 }
 
-/** http(s) only, no user:password in it; production only https. */
-export function isAllowedUrl(value: string, production: boolean): boolean {
+/** http(s), no user:password, query or fragment (url-policy.ts checks the rest). */
+function isWellFormedUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    if (url.username || url.password || url.search || url.hash) return false;
-    if (production) return url.protocol === 'https:';
-    return url.protocol === 'https:' || url.protocol === 'http:';
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password && !url.search && !url.hash;
   } catch {
     return false;
+  }
+}
+
+/** "https://host:port" of an address, or null. */
+function originOf(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value;
   }
 }
 

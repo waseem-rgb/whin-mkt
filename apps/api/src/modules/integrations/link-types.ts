@@ -26,14 +26,18 @@ export type Page<T> = { items: T[]; nextCursor: Cursor; hasMore: boolean };
 /** Where a list continues from: null = from the beginning. Cursors are opaque strings. */
 export type Cursor = string | null;
 
-/** Why a test (or sync) did not work. Each has EN/AR/HI text (reason-messages.ts). */
+/**
+ * Why a test (or sync) did not work. Each has EN/AR/HI text (reason-messages.ts, and the web's
+ * integrations message area). Deliberately coarse (security review): an address that is refused
+ * is only `address_not_allowed`, and no answer, a timeout or a strange answer are all
+ * `not_reachable`, so the codes cannot be used to map a network. Details go to the server log.
+ */
 export const FAILURE_REASONS = [
   'not_configured',
-  'unreachable',
-  'timeout',
+  'address_not_allowed',
+  'not_reachable',
   'credential_rejected',
   'permission_missing',
-  'unexpected_answer',
   'secret_unreadable',
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
@@ -76,11 +80,15 @@ type FinanceDocument = {
   marketingReference: string | null;
   updatedAt: string;
 };
+/** Tax on a document as WHIN-Finance worked it out (WHIN-MKT never calculates tax). */
+export type DocumentTax = { label: string; rate: string; amount: Money };
+/** Before tax, the tax, and total = subtotal + tax.amount. */
+type Taxed = { subtotal: Money; tax: DocumentTax };
 export type PurchaseOrder = FinanceDocument & { vendorId: string; vendorName: string };
-export type Bill = FinanceDocument & { vendorId: string; vendorName: string; purchaseOrderId: string | null; dueDate: string };
+export type Bill = FinanceDocument & Taxed & { vendorId: string; vendorName: string; purchaseOrderId: string | null; dueDate: string };
 /** Card spend: an expense paid by company card (ad platforms, tools). */
 export type CardSpend = FinanceDocument & { merchant: string; cardLast4: string };
-export type Invoice = FinanceDocument & { customerId: string; contactEmail: string | null; amountDue: Money };
+export type Invoice = FinanceDocument & Taxed & { customerId: string; contactEmail: string | null; amountDue: Money };
 export type Payment = FinanceDocument & { customerId: string; invoiceIds: string[]; method: string };
 
 /** A payment link for an event ticket or loyalty purchase (M14/M15). */

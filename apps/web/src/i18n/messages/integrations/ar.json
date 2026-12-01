@@ -52,5 +52,18 @@
   "integrations.sheetTitle": "اتصال {name}",
   "integrations.saved": "تم حفظ اتصال {name}. اختبره لإتمام الاتصال.",
   "integrations.rollTitle": "إنشاء سر webhook جديد لـ {name}؟",
-  "integrations.rollText": "يتوقف السر القديم عن العمل فورًا: تُرفض الأحداث الموقّعة به حتى تُدخل السر الجديد في النظام الآخر."
+  "integrations.rollText": "يتوقف السر القديم عن العمل فورًا: تُرفض الأحداث الموقّعة به حتى تُدخل السر الجديد في النظام الآخر.",
+  "integrations.reason.connected": "متصل. استجاب النظام الآخر وقبل المفتاح.",
+  "integrations.reason.connectedMock": "متصل بخدمة العينة المدمجة (وضع المحاكاة).",
+  "integrations.reason.notConfigured": "أدخل العنوان ومفتاح API أولًا.",
+  "integrations.reason.addressNotAllowed": "هذا العنوان غير مسموح به. استخدم عنوان https العام لـ WHIN-Finance أو WHIN-CRM.",
+  "integrations.reason.notReachable": "تعذّر الوصول إلى النظام الآخر أو لم يستجب كما هو متوقع. تحقق من العنوان وحاول مرة أخرى.",
+  "integrations.reason.credentialRejected": "تم رفض مفتاح API. تحقق منه أو أنشئ مفتاحًا جديدًا في النظام الآخر.",
+  "integrations.reason.permissionMissing": "مفتاح API يعمل لكنه يفتقد صلاحية يحتاجها هذا الربط.",
+  "integrations.reason.secretUnreadable": "لم يعد من الممكن قراءة المفتاح المحفوظ. أدخله مرة أخرى.",
+  "integrations.reason.unknown": "لم ينجح الاختبار الأخير. حاول مرة أخرى.",
+  "integrations.apiKeyAgain": "أدخل مفتاح API مرة أخرى: لا يُرسل المفتاح المحفوظ أبدًا إلى عنوان أو وضع جديد.",
+  "integrations.copyAddress": "نسخ عنوان الـ webhook",
+  "integrations.copied": "تم النسخ.",
+  "integrations.copyFailed": "تعذّر النسخ. حدّد العنوان وانسخه بنفسك."
 }

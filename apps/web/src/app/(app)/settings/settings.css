@@ -71,3 +71,10 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+.integration-webhook {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  overflow-wrap: anywhere;
+}
