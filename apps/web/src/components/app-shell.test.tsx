@@ -121,6 +121,9 @@ describe('WHIN app shell (M00-03)', () => {
     const session: SessionInfo = {
       user: { id: 'u1', name: 'Sam Agency', email: 'agency@example.test', language: 'en', theme: 'light', favourites: ['inbox'] },
       role: 'agency',
+      // M00-05: what an Agency member may do.
+      permissions: ['country-packs:view', 'contacts:view', 'campaigns:view', 'campaigns:edit', 'content:view', 'journeys:view', 'analytics:view', 'agents:use'],
+      brandIds: ['b1'],
       company: {
         id: 'c1',
         legalName: 'Desert Bloom Trading LLC',

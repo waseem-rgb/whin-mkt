@@ -22,7 +22,7 @@ Every country rule in WHIN-MKT (consent, quiet hours, sender names, registries, 
 | `GET /v1/country-packs/:code` | The whole pack (rule links resolved); 404 `not_found` if unknown |
 | `POST /v1/country-packs/check` with `{ "send": { … } }` | The result above; each reason also has `message` in the caller's language (`Accept-Language` en / ar / hi). Bad input → 400 `validation_failed` with `fields` |
 
-No sign-in yet (M00-04); permissions `country-packs.read` / `country-packs.check` come with roles (M00-05).
+Needs a session (M00-04) and a permission (M00-05): reading needs `country-packs:view` (every person's role), checking needs `country-packs:check` (not Viewer); see `docs/permissions.md`.
 
 ### The send
 

@@ -17,11 +17,13 @@ import type { CompanyContext } from './session-context.js';
 /** An invitation link works for 7 days from the last send. */
 export const INVITATION_DAYS = 7;
 
-export type Member = { userId: string; name: string; email: string; role: RoleKey; joinedAt: string };
+/** M00-05: `brandIds` are an Agency member's assigned brands (empty for every other role). */
+export type Member = { userId: string; name: string; email: string; role: RoleKey; brandIds: string[]; joinedAt: string };
 export type Invitation = {
   id: string;
   email: string;
   role: RoleKey;
+  brandIds: string[];
   expiresAt: string;
   expired: boolean;
   invitedBy: string | null;
@@ -34,6 +36,7 @@ type InvitationRow = {
   tenant_id: string;
   email: string;
   role: RoleKey;
+  brand_ids: string[];
   expires_at: Date;
   accepted_at: Date | null;
   cancelled_at: Date | null;
@@ -75,6 +78,7 @@ function toInvitation(row: InvitationRow): Invitation {
     id: row.id,
     email: row.email,
     role: row.role,
+    brandIds: row.brand_ids,
     expiresAt: row.expires_at.toISOString(),
     expired: row.expires_at.getTime() <= Date.now(),
     invitedBy: row.invited_by_name,
@@ -82,7 +86,7 @@ function toInvitation(row: InvitationRow): Invitation {
   };
 }
 
-const INVITATION_COLUMNS = `i.id, i.tenant_id, i.email, i.role, i.expires_at, i.accepted_at, i.cancelled_at, i.created_at,
+const INVITATION_COLUMNS = `i.id, i.tenant_id, i.email, i.role, i.brand_ids, i.expires_at, i.accepted_at, i.cancelled_at, i.created_at,
   (SELECT u.name FROM identity.users u WHERE u.id = i.invited_by) AS invited_by_name`;
 
 /** Members of a company, invitations by email, and accepting them (M00-04). */
@@ -95,13 +99,65 @@ export class InvitationsService {
   ) {}
 
   members(tenantId: string): Promise<Member[]> {
-    return this.database.inTenant(tenantId, async (client) => {
-      const { rows } = await client.query<{ user_id: string; name: string; email: string; role: RoleKey; created_at: Date }>(
-        `SELECT m.user_id, u.name, u.email, m.role, m.created_at
-           FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id
-          ORDER BY lower(u.name)`,
-      );
-      return rows.map((row) => ({ userId: row.user_id, name: row.name, email: row.email, role: row.role, joinedAt: row.created_at.toISOString() }));
+    return this.database.inTenant(tenantId, (client) => this.membersIn(client));
+  }
+
+  private async membersIn(client: pg.PoolClient): Promise<Member[]> {
+    const { rows } = await client.query<{ user_id: string; name: string; email: string; role: RoleKey; brand_ids: string[]; created_at: Date }>(
+      `SELECT m.user_id, u.name, u.email, m.role, m.created_at,
+              coalesce((SELECT array_agg(mb.brand_id ORDER BY mb.brand_id) FROM identity.membership_brands mb
+                         WHERE mb.user_id = m.user_id), '{}') AS brand_ids
+         FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id
+        ORDER BY lower(u.name)`,
+    );
+    return rows.map((row) => ({
+      userId: row.user_id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      brandIds: row.brand_ids,
+      joinedAt: row.created_at.toISOString(),
+    }));
+  }
+
+  /**
+   * M00-05: an Owner changes a member's role and (for Agency) their brands. Nobody changes their
+   * own role, and the last owner is never demoted.
+   */
+  changeMember(company: CompanyContext, userId: string, role: RoleKey, brandIds: string[] | undefined): Promise<Member> {
+    checkId(userId);
+    return this.database.inTenant(company.tenantId, async (client) => {
+      await lockCompany(client, company.tenantId);
+      const current = await this.membership(client, userId);
+      if (userId === company.userId && role !== current.role) throw new ApiError(409, 'own_role');
+      if (current.role === 'owner' && role !== 'owner') await assertAnotherOwner(client, userId);
+      const brands = role === 'agency' ? await checkBrands(client, brandIds) : [];
+      await client.query('UPDATE identity.memberships SET role = $2 WHERE user_id = $1', [userId, role]);
+      await client.query('DELETE FROM identity.membership_brands WHERE user_id = $1', [userId]);
+      for (const brandId of brands) {
+        await client.query('INSERT INTO identity.membership_brands (user_id, brand_id, created_by) VALUES ($1, $2, $3)', [
+          userId,
+          brandId,
+          company.userId,
+        ]);
+      }
+      // M00-09: audit member role / brands changed (before/after)
+      return (await this.membersIn(client)).find((member) => member.userId === userId)!;
+    });
+  }
+
+  /** M00-05: an Owner removes a member (never themselves, never the last owner). */
+  removeMember(company: CompanyContext, userId: string): Promise<void> {
+    checkId(userId);
+    if (userId === company.userId) throw new ApiError(409, 'own_membership');
+    return this.database.inTenant(company.tenantId, async (client) => {
+      await lockCompany(client, company.tenantId);
+      const current = await this.membership(client, userId);
+      if (current.role === 'owner') await assertAnotherOwner(client, userId);
+      // Their brand assignments go with the membership (ON DELETE CASCADE). Their open sessions
+      // lose this company on the next request (the session guard re-reads memberships).
+      await client.query('DELETE FROM identity.memberships WHERE user_id = $1', [userId]);
+      // M00-09: audit member removed
     });
   }
 
@@ -116,9 +172,12 @@ export class InvitationsService {
     });
   }
 
-  async invite(company: CompanyContext, email: string, role: RoleKey, inviterLanguage: Language): Promise<Invitation> {
+  async invite(company: CompanyContext, email: string, role: RoleKey, brandIds: string[] | undefined, inviterLanguage: Language): Promise<Invitation> {
+    // M00-05: only an Owner hands out the Owner role.
+    if (role === 'owner' && company.role !== 'owner') throw new ApiError(403, 'owner_invite_only');
     const { token, hash } = newToken(company.tenantId);
     const result = await this.database.inTenant(company.tenantId, async (client) => {
+      const brands = role === 'agency' ? await checkBrands(client, brandIds) : [];
       const { rows: members } = await client.query(
         `SELECT 1 FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id WHERE u.email = $1`,
         [email],
@@ -130,9 +189,9 @@ export class InvitationsService {
       );
       if (open.length) throw ApiError.invalidFields([{ field: 'email', code: 'already_invited' }]);
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO identity.invitations (email, role, token_hash, expires_at, invited_by)
-         VALUES ($1, $2, $3, now() + make_interval(days => $4), $5) RETURNING id`,
-        [email, role, hash, INVITATION_DAYS, company.userId],
+        `INSERT INTO identity.invitations (email, role, brand_ids, token_hash, expires_at, invited_by)
+         VALUES ($1, $2, $6, $3, now() + make_interval(days => $4), $5) RETURNING id`,
+        [email, role, hash, INVITATION_DAYS, company.userId, brands],
       );
       // M00-09: audit invitation created
       return { invitation: await this.row(client, rows[0]!.id), companyName: await this.companyName(client) };
@@ -146,6 +205,9 @@ export class InvitationsService {
     checkId(id);
     const { token, hash } = newToken(company.tenantId);
     const result = await this.database.inTenant(company.tenantId, async (client) => {
+      // M00-05: resending an Owner invitation hands out the Owner role again: Owners only.
+      const { rows: found } = await client.query<{ role: RoleKey }>('SELECT role FROM identity.invitations WHERE id = $1', [id]);
+      if (found[0]?.role === 'owner' && company.role !== 'owner') throw new ApiError(403, 'owner_invite_only');
       const { rowCount } = await client.query(
         `UPDATE identity.invitations SET token_hash = $2, expires_at = now() + make_interval(days => $3), updated_at = now()
           WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL`,
@@ -159,9 +221,12 @@ export class InvitationsService {
     return toInvitation(result.invitation);
   }
 
-  cancel(tenantId: string, id: string): Promise<void> {
+  cancel(company: CompanyContext, id: string): Promise<void> {
     checkId(id);
-    return this.database.inTenant(tenantId, async (client) => {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      // M00-05: an Owner invitation is handled by Owners only (invite, resend and cancel).
+      const { rows: found } = await client.query<{ role: RoleKey }>('SELECT role FROM identity.invitations WHERE id = $1', [id]);
+      if (found[0]?.role === 'owner' && company.role !== 'owner') throw new ApiError(403, 'owner_invite_only');
       const { rowCount } = await client.query(
         `UPDATE identity.invitations SET cancelled_at = now(), updated_at = now()
           WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL`,
@@ -226,11 +291,19 @@ export class InvitationsService {
         });
         // M00-09: audit user created (from invitation)
       }
-      await client.query(
+      const { rowCount: joined } = await client.query(
         `INSERT INTO identity.memberships (user_id, role, created_by) VALUES ($1, $2, $3)
          ON CONFLICT (user_id, tenant_id) DO NOTHING`,
         [userId, invitation.role, invitation.invited_by],
       );
+      // M00-05: an Agency member starts with the invitation's brands (those still in the company).
+      if (joined && invitation.role === 'agency') {
+        await client.query(
+          `INSERT INTO identity.membership_brands (user_id, brand_id, created_by)
+           SELECT $1, b.id, $3 FROM tenant.brands b WHERE b.id = ANY($2::uuid[])`,
+          [userId, invitation.brand_ids, invitation.invited_by],
+        );
+      }
       await client.query('UPDATE identity.invitations SET accepted_at = now(), updated_at = now() WHERE id = $1', [invitation.id]);
       // M00-09: audit invitation accepted, membership created
       return { email: invitation.email };
@@ -253,12 +326,13 @@ export class InvitationsService {
       id: string;
       email: string;
       role: RoleKey;
+      brand_ids: string[];
       expires_at: Date;
       accepted_at: Date | null;
       cancelled_at: Date | null;
       invited_by: string | null;
     }>(
-      `SELECT id, email, role, expires_at, accepted_at, cancelled_at, invited_by
+      `SELECT id, email, role, brand_ids, expires_at, accepted_at, cancelled_at, invited_by
          FROM identity.invitations WHERE token_hash = $1 ${lock ? 'FOR UPDATE' : ''}`,
       [hashToken(token)],
     );
@@ -267,6 +341,12 @@ export class InvitationsService {
     if (invitation.accepted_at) throw new ApiError(409, 'invitation_used');
     if (invitation.expires_at.getTime() <= Date.now()) throw new ApiError(410, 'invitation_expired');
     return invitation;
+  }
+
+  private async membership(client: pg.PoolClient, userId: string): Promise<{ role: RoleKey }> {
+    const { rows } = await client.query<{ role: RoleKey }>('SELECT role FROM identity.memberships WHERE user_id = $1', [userId]);
+    if (!rows[0]) throw ApiError.notFound();
+    return rows[0];
   }
 
   private async row(client: pg.PoolClient, id: string): Promise<InvitationRow> {
@@ -290,4 +370,33 @@ export class InvitationsService {
       buildEmail('invite', email, rows[0]?.preferred_language ?? fallback, { inviter: company.userName, company: companyName }, url),
     );
   }
+}
+
+/** One membership change at a time per company, so two demotions can't both pass the owner check. */
+async function lockCompany(client: pg.PoolClient, tenantId: string): Promise<void> {
+  await client.query('SELECT 1 FROM tenant.companies WHERE id = $1 FOR UPDATE', [tenantId]);
+}
+
+/** M00-05: a company always keeps at least one owner. */
+async function assertAnotherOwner(client: pg.PoolClient, userId: string): Promise<void> {
+  const { rows } = await client.query<{ others: number }>(
+    `SELECT count(*)::int AS others FROM identity.memberships WHERE role = 'owner' AND user_id <> $1`,
+    [userId],
+  );
+  if (rows[0]!.others === 0) throw new ApiError(409, 'last_owner');
+}
+
+/**
+ * M00-05: an Agency member's brands: at least one, each an active brand of this company (read under
+ * row-level security, so another company's brand id is simply not found).
+ */
+async function checkBrands(client: pg.PoolClient, brandIds: string[] | undefined): Promise<string[]> {
+  const ids = [...new Set(brandIds ?? [])];
+  if (ids.length === 0) throw ApiError.invalidFields([{ field: 'brandIds', code: 'brands_required' }]);
+  if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+    throw ApiError.invalidFields([{ field: 'brandIds', code: 'invalid_choice' }]);
+  }
+  const { rows } = await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE id = ANY($1::uuid[]) AND status = 'active'`, [ids]);
+  if (rows.length !== ids.length) throw ApiError.invalidFields([{ field: 'brandIds', code: 'invalid_choice' }]);
+  return ids.sort();
 }
