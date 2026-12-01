@@ -11,7 +11,8 @@
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",
     "db:reset": "node scripts/db-reset.ts",
-    "perf:segments": "node scripts/perf-segments.ts"
+    "perf:segments": "node scripts/perf-segments.ts",
+    "eval:live": "node eval/live.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.2",

@@ -270,12 +270,17 @@ export class BrandVoiceService implements OnModuleInit {
     if (!text || text.length > MAX_SAMPLE) throw ApiError.invalidFields([{ field: 'text', code: text ? 'field_too_long' : 'field_required' }]);
     const target = this.target(input, await this.companyCountry(company));
     const { scope: found, voice, catalogue } = await this.effective(company, scope);
+    return this.rewrite(company, { label: found.label, brandRef: found.brandId ?? 'company', voice, catalogue }, text, target);
+  }
+
+  /** The Content agent rewrites `text` in `voice` (the preview; M02-07 runs its golden cases through it). */
+  async rewrite(company: CompanyContext, brand: { label: string; brandRef: string; voice: EffectiveVoice; catalogue: CatalogueItem[] }, text: string, target: CheckTarget) {
+    const { label, brandRef, voice, catalogue } = brand;
     const options = this.checkOptions(voice, target);
-    const brandRef = found.brandId ?? 'company';
     const instructions = [
       PREVIEW_INSTRUCTIONS,
       `For content.check use "brandId":"${brandRef}", "language":"${target.language}", "country":"${target.country}", "channel":"${target.channel}", "category":"${target.category}".`,
-      voicePrompt(found.label, voice, target.language, catalogue),
+      voicePrompt(label, voice, target.language, catalogue),
     ].join('\n');
     const run = await this.agents.run({ agent: 'content', company, input: `Sample text (${target.channel}, ${target.category}):\n${text}`, dryRun: false, language: target.language, tools: PREVIEW_TOOLS, instructions });
     const answer = (run.answer ?? {}) as Record<string, unknown>;
