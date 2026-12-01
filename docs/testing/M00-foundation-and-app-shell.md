@@ -14,6 +14,12 @@ Result: Pending
 1. Install Node.js 24 (`node -v`), pnpm 10 (`pnpm -v`) and Docker Desktop, and start Docker Desktop.
 2. In the repo folder run `pnpm install` (first time only), then `pnpm start:all`.
 3. Open http://localhost:3200 (the WHIN-MKT app) and http://localhost:5180 (the build workspace).
+4. **Signing in (from M00-04).** Every app page asks you to sign in first. `pnpm start:all` adds sample sign-ins (password `Whin-Mkt-Local-2026`, the `SEED_USER_PASSWORD` in `.env`):
+   - `owner@lotusretail.test` — Owner of Lotus Retail Pvt Ltd (India, INR, brands Lotus Home and Lotus Kids)
+   - `marketer@lotusretail.test` — Marketer at Lotus Retail (can read settings, cannot change them)
+   - `owner@desertbloom.test` — Owner of Desert Bloom Trading LLC (UAE mainland, AED, brand Desert Bloom)
+   - `agency@example.test` — Agency in both companies
+5. **The sign-in code.** After the password, WHIN-MKT emails a 6-digit code. Open the test mailbox at http://localhost:8026, click the newest message to the address you used: the code is in the subject ("Your WHIN-MKT sign-in code: 123456"). It works once, for 10 minutes.
 
 ---
 
@@ -69,7 +75,7 @@ Result: Pending
 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 3.1 | Open http://localhost:3200 on a wide screen (1440 px) | Dark navy header: **Menu** pill, the **whin MKT** logo (MKT on the amber box), a centred **Search apps** pill, the Inbox icon and a round avatar **G** (Guest). Below: the navy Home hero "Your marketing, from budget to ROI" and the **Top apps** card | | |
+| 3.1 | Sign in as `owner@lotusretail.test` (see Before you start) and open http://localhost:3200 on a wide screen (1440 px) | Dark navy header: **Menu** pill, the **whin MKT** logo (MKT on the amber box), a centred **Search apps** pill, the Inbox icon and a round avatar with your initials **PS**. Below: the navy Home hero "Your marketing, from budget to ROI" and the **Top apps** card | | |
 | 3.2 | Click **Menu** | A drawer opens from the start side: search box, **Favourites**, then the groups My work · Plan · Create · Audience · Channels · Automate · Insights · Administration. Apps not built yet say **Coming soon** in their description and cannot be opened (Tab skips them; the arrow keys reach them). Pressing Tab repeatedly stays inside the drawer | | |
 | 3.3 | In the drawer type `whats` | Only **WhatsApp, SMS & push** remains. Type `zzz`: "No apps match “zzz”" | | |
 | 3.4 | Clear the search; under **My work** click the star next to **Inbox** | Inbox is added to Favourites (top of the drawer and on Home's Top apps). Reload: still there | | |
@@ -78,7 +84,7 @@ Result: Pending
 | 3.6 | Click the **Search apps** pill in the header | The Menu opens with the cursor in its search box | | |
 | 3.6b | On Home click the **Campaigns** tile | The Menu opens (Campaigns is not built yet). Typing http://localhost:3200/campaigns in the address bar shows a "not found" page | | |
 | 3.7 | Click the Inbox icon | The Inbox page: "Nothing waiting for you" | | |
-| 3.8 | Click the avatar **G**, choose **Dark** | The whole app turns dark at once; reload keeps dark. Choose **System**: follows the computer's setting | | |
+| 3.8 | Click the avatar **PS**, choose **Dark** | The whole app turns dark at once; reload keeps dark. Choose **System**: follows the computer's setting | | |
 | 3.9 | In the avatar menu choose **العربية** | Everything mirrors: Menu pill and logo on the right, avatar on the left; the drawer opens from the right | | |
 | 3.9b | In the avatar menu choose **हिन्दी** | Menu, app names and Home are in Hindi; WHIN-MKT and app codes (CRM, SMS) stay in Latin letters | | |
 | 3.10 | Tablet width (834 px) | The centred search pill is replaced by a search icon (centred in its circle) next to the Inbox icon | | |
@@ -99,9 +105,32 @@ Result: Pending
 | 6.8 | Click **English** | Back to English, left to right | | |
 | 6.9 | In the browser's developer tools set the cookie `whinmkt-locale` to `xx` and reload | The page shows in English (unknown languages fall back safely) | | |
 
-Note: "language choice saved on the user" is finished in M00-04 (when users exist); until then it is saved on the device.
+Note: since M00-04 the language is saved on the signed-in person (see 4.7); the device remembers it too, for the sign-in page.
 
-_Sections for M00-04, M00-05 and M00-07 to M00-10 are added when each story starts._
+## M00-04 · Company, brand and user sign-in
+
+Use a wide window unless a step says otherwise. Codes: see "Before you start" (test mailbox http://localhost:8026).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | In a private window open http://localhost:3200/settings/brands | You land on **Sign in** (address `/sign-in?next=%2Fsettings%2Fbrands`): a blue panel with "Your marketing, from budget to ROI" on the start side, a card with Email and Password, the language switch on top. A browser set to Arabic first opens it in Arabic | | |
+| 4.2 | Click **Continue** with both fields empty; then enter `owner@lotusretail.test` and the password `wrong-password`, click **Continue** | First "This field is required." under both fields. Then a red message "The email or password is not right."; no email arrives in the test mailbox | | |
+| 4.3 | Enter the right password `Whin-Mkt-Local-2026`, click **Continue** | The **Enter your code** page: "We emailed you a 6-digit code."; "Send a new code in 30 s" counts down. The test mailbox has "Your WHIN-MKT sign-in code: ……" to owner@lotusretail.test | | |
+| 4.4 | Type `000000` and click **Sign in**; then type the code from the email and click **Sign in** | First: "This code is not right…". Then you are signed in and land on **Settings → Brands** (the page you asked for). Using the same code again later (sign out, sign in, enter the old code) is refused | | |
+| 4.5 | Click the avatar **PS** | The menu shows **Priya Sharma**, owner@lotusretail.test, **Owner · Lotus Retail**, theme, language and **Sign out** | | |
+| 4.6 | In the avatar menu choose **العربية**; then sign in as the same person in another browser | The app turns Arabic, right to left. The other browser also opens in Arabic after sign-in (the language is saved on the person). http://localhost:3200/api/v1/companies/x answers in Arabic ("لم نعثر على ما طلبته."). Switch back to **English** | | |
+| 4.7 | Menu → **Administration → Settings** | Settings opens on **Company**: Legal name "Lotus Retail Pvt Ltd", Display name "Lotus Retail", Country **India** (locked), Currency **INR · Indian Rupee**, Fiscal year starts in **April**, Time zone **Asia/Kolkata**, Number format **Lakh and crore (12,34,567.00)**; a **Sign-in** card says WHINERP sign-in comes later | | |
+| 4.8 | Empty **Display name**, click **Save**; then type `Lotus Retail India`, click **Save** | First "This field is required."; then a green "Company settings saved." Reload: the new name stays; the avatar menu shows "Owner · Lotus Retail India". Set it back to `Lotus Retail` | | |
+| 4.9 | **Brands** tab → **Add brand**, name `Lotus Garden`, default language **हिन्दी**, **Add brand** | "Lotus Garden added."; it is in the list as **Active**. Adding `lotus garden` again says "Another brand already has this name." | | |
+| 4.10 | Row menu (⋯) of Lotus Garden → **Rename** to `Lotus Outdoor`; then ⋯ → **Archive** → confirm | Renamed; then the chip shows **Archived** and ⋯ offers **Restore** | | |
+| 4.11 | Sign out; sign in as `owner@desertbloom.test` (UAE) → Settings | Company shows Country **United Arab Emirates**, **AED**, **January**, **Asia/Dubai**, **Jurisdiction: Mainland** (choices Mainland, DIFC, ADGM). Brands: **Desert Bloom** only, and its ⋯ **Archive** is greyed with "The last active brand cannot be archived." | | |
+| 4.12 | Sign in again as `owner@lotusretail.test` → **Users** tab → **Invite**: email `neha@lotusretail.test`, role **Marketer**, **Send invitation** | "Invitation sent to neha@lotusretail.test."; it shows under **Invitations** as **Pending** with a date 7 days ahead; ⋯ offers **Resend** and **Cancel invitation**. The test mailbox has "Priya Sharma invited you to Lotus Retail on WHIN-MKT" | | |
+| 4.13 | Copy the email's **Accept invitation** link into a new private window | "Join your team — You are invited to Lotus Retail as Marketer", the email locked. Enter name `Neha Rao`, a 10+ character password twice, **Join** → the sign-in page says "You have joined Lotus Retail. Sign in to continue." with the email filled in. Sign in (with the emailed code): Settings → Users lists **Neha Rao (you)**, **Marketer**, and shows "Only an owner can change these settings." with no Invite button; on **Company** every field is read-only with no Save button. Opening the same link again says "This invitation has already been used." | | |
+| 4.14 | Sign in as `agency@example.test`, open the avatar menu | **Agency · Desert Bloom** and a **Switch company** list: Desert Bloom (Current) and Lotus Retail. Click **Lotus Retail**: Home reloads and the menu now says **Agency · Lotus Retail**; Settings → Brands shows only Lotus brands | | |
+| 4.15 | Avatar → **Sign out**, then open http://localhost:3200/settings | Back on the sign-in page; the settings are not shown | | |
+| 4.16 | Phone width (390 px), in English and Arabic: sign-in, code, Settings → Company, Brands and Users | The blue panel is hidden, the logo sits above the card; tables become cards; buttons are full width; nothing cut off, Arabic mirrored | | |
+
+_Sections for M00-05 and M00-07 to M00-10 are added when each story starts._
 
 ## Sign-off
 
