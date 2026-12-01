@@ -179,6 +179,37 @@ const MESSAGES = {
     ar: 'يجب أن يكون تاريخ النهاية في تاريخ البداية أو بعده.',
     hi: 'अंतिम तारीख़ शुरुआती तारीख़ के दिन या उसके बाद की होनी चाहिए।',
   },
+  // M00-08: Inbox and approvals
+  request_not_awaiting: {
+    en: 'This request is no longer awaiting approval. Refresh to see what changed.',
+    ar: 'هذا الطلب لم يعد بانتظار الموافقة. حدّث الصفحة لترى ما تغيّر.',
+    hi: 'यह अनुरोध अब मंज़ूरी की प्रतीक्षा में नहीं है। क्या बदला, यह देखने के लिए पेज रीफ़्रेश करें।',
+  },
+  own_request: {
+    en: 'You raised this request, so someone else must decide it.',
+    ar: 'أنت من قدّم هذا الطلب، لذلك يجب أن يقرّر فيه شخص آخر.',
+    hi: 'यह अनुरोध आपने किया है, इसलिए इस पर फ़ैसला किसी और को करना होगा।',
+  },
+  approval_not_allowed: {
+    en: 'Your role cannot decide this kind of request.',
+    ar: 'دورك لا يسمح لك بالبتّ في هذا النوع من الطلبات.',
+    hi: 'आपकी भूमिका इस तरह के अनुरोध पर फ़ैसला नहीं कर सकती।',
+  },
+  approval_over_limit: {
+    en: 'This request is over your own approval limit. Send it back, or ask someone with a higher limit to approve it.',
+    ar: 'هذا الطلب يتجاوز حدّ الموافقة الخاص بك. أعده للتعديل، أو اطلب الموافقة من شخص لديه حدّ أعلى.',
+    hi: 'यह अनुरोध आपकी अपनी मंज़ूरी सीमा से ज़्यादा है। इसे वापस भेजें, या ज़्यादा सीमा वाले किसी व्यक्ति से मंज़ूरी दिलवाएँ।',
+  },
+  not_requester: {
+    en: 'Only the person who raised this request can do this.',
+    ar: 'لا يمكن القيام بذلك إلا لمن قدّم هذا الطلب.',
+    hi: 'यह केवल वही व्यक्ति कर सकता है जिसने यह अनुरोध किया है।',
+  },
+  not_low_risk: {
+    en: 'Only low-risk requests can be approved together. Open this one to decide it.',
+    ar: 'لا يمكن الموافقة معًا إلا على الطلبات منخفضة المخاطر. افتح هذا الطلب لتقرّر فيه.',
+    hi: 'केवल कम जोखिम वाले अनुरोध एक साथ मंज़ूर किए जा सकते हैं। इस पर फ़ैसला करने के लिए इसे खोलें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
