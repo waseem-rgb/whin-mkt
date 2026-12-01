@@ -6,6 +6,7 @@ import { ApiError } from '../../errors/api-error.js';
 import { type Language, LANGUAGES } from '../../errors/messages.js';
 import { Database } from '../../database/database.js';
 import { AUTH, type Auth, SESSION_MAX_DAYS } from './auth.js';
+import { setRequestPerson } from '../audit/request-context.js';
 import { MembershipsService } from './memberships.service.js';
 import { BRAND_SCOPED_ROLES, type Permission } from './permissions.js';
 import {
@@ -61,6 +62,8 @@ export class SessionGuard implements CanActivate {
     const chosen = (found.session as { activeTenantId?: string | null }).activeTenantId;
     // A company the person has left (or never belonged to) is never used.
     const membership = memberships.find((item) => item.tenantId === chosen) ?? memberships[0] ?? null;
+    // M00-09: the audit log names this person for everything this request changes.
+    setRequestPerson({ id: found.user.id, name: found.user.name });
     request.auth = {
       user: {
         id: found.user.id,

@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { ApiError } from '../../errors/api-error.js';
 import type { Language } from '../../errors/messages.js';
 import { Database } from '../../database/database.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { BrandInput, CompanySettings, Country, Jurisdiction, NumberFormat } from './company-input.js';
 
 export type Company = CompanySettings & { id: string; updatedAt: string };
@@ -77,6 +78,16 @@ function toBrand(row: BrandRow): Brand {
   };
 }
 
+/** What the audit log keeps of the company: its settings, not the bookkeeping columns. */
+function companyValues(company: Company): Record<string, unknown> {
+  const { id: _id, updatedAt: _updatedAt, ...settings } = company;
+  return settings;
+}
+
+function brandValues(brand: Brand): Record<string, unknown> {
+  return { name: brand.name, defaultLanguage: brand.defaultLanguage, status: brand.status };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A made-up or malformed id is simply "not found". */
@@ -97,7 +108,10 @@ function nameTaken(error: unknown): boolean {
  */
 @Injectable()
 export class CompanyService {
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
 
   get(tenantId: string, id = tenantId): Promise<Company> {
     checkId(id);
@@ -110,6 +124,10 @@ export class CompanyService {
 
   update(tenantId: string, userId: string, changes: Partial<CompanySettings>): Promise<Company> {
     return this.database.inTenant(tenantId, async (client) => {
+      const { rows: current } = await client.query<CompanyRow>(`SELECT ${COMPANY_COLUMNS} FROM tenant.companies WHERE id = $1 FOR UPDATE`, [
+        tenantId,
+      ]);
+      if (!current[0]) throw ApiError.notFound();
       const entries = Object.entries(changes) as [keyof CompanySettings, unknown][];
       const sets = entries.map(([field], index) => `${COLUMN_OF[field]} = $${index + 3}`);
       const { rows } = await client.query<CompanyRow>(
@@ -118,8 +136,14 @@ export class CompanyService {
         [tenantId, userId, ...entries.map(([, value]) => value)],
       );
       if (!rows[0]) throw ApiError.notFound();
-      // M00-09: audit company updated (the changed fields)
-      return toCompany(rows[0]);
+      const after = toCompany(rows[0]);
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'company', id: after.id, label: after.displayName },
+        before: companyValues(toCompany(current[0])),
+        after: companyValues(after),
+      });
+      return after;
     });
   }
 
@@ -143,8 +167,9 @@ export class CompanyService {
            VALUES ($1, $2, $3, $3) RETURNING ${BRAND_COLUMNS}`,
           [input.name, input.defaultLanguage ?? 'en', userId],
         );
-        // M00-09: audit brand created
-        return toBrand(rows[0]!);
+        const brand = toBrand(rows[0]!);
+        await this.audit.record(client, { action: 'create', record: { type: 'brand', id: brand.id, label: brand.name }, after: brandValues(brand) });
+        return brand;
       } catch (error) {
         if (nameTaken(error)) throw ApiError.invalidFields([{ field: 'name', code: 'brand_name_taken' }]);
         throw error;
@@ -173,8 +198,17 @@ export class CompanyService {
             WHERE id = $1 RETURNING ${BRAND_COLUMNS}`,
           [id, input.name ?? null, input.defaultLanguage ?? null, input.status ?? null, userId],
         );
-        // M00-09: audit brand renamed / archived / restored
-        return toBrand(rows[0]!);
+        const before = toBrand(current);
+        const brand = toBrand(rows[0]!);
+        // Archiving and restoring have their own actions, so the log can be filtered by them.
+        const action = before.status === brand.status ? 'update' : brand.status === 'archived' ? 'archive' : 'restore';
+        await this.audit.record(client, {
+          action,
+          record: { type: 'brand', id: brand.id, label: brand.name },
+          before: brandValues(before),
+          after: brandValues(brand),
+        });
+        return brand;
       } catch (error) {
         if (nameTaken(error)) throw ApiError.invalidFields([{ field: 'name', code: 'brand_name_taken' }]);
         throw error;

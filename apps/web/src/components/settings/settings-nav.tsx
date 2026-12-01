@@ -15,6 +15,7 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'brands', label: t('settings.nav.brands'), href: '/settings/brands' },
     { id: 'users', label: t('settings.nav.users'), href: '/settings/users', permission: 'users:view' },
     { id: 'roles', label: t('roles.nav.roles'), href: '/settings/roles', permission: 'users:view' },
+    { id: 'audit', label: t('audit.nav'), href: '/settings/audit', permission: 'audit:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

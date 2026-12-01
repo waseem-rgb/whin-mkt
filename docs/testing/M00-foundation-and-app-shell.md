@@ -191,7 +191,30 @@ What each role may do is in `docs/permissions.md`. Use a wide window unless a st
 | 5.14 | As the owner, ⋯ on **Neha Rao** (joined in 4.13) → **Remove from company** → confirm | "Remove Neha Rao? They lose access to Lotus Retail at once. Their past work stays." → "Neha Rao removed."; she is gone from the list after a reload | | |
 | 5.15 | Phone width (390 px), English and Arabic: Settings → Roles & limits and Users | Limits become cards; the matrix shows a **Show for role** choice with ✓ / – per permission; Arabic is mirrored; nothing cut off | | |
 
-_Sections for M00-08 to M00-10 are added when each story starts._
+## M00-09 · Audit log
+
+Use a wide window unless a step says otherwise. Sign-in codes: see "Before you start" (test mailbox http://localhost:8026). Times on the page are in the company's time zone (Lotus Retail: Asia/Kolkata).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 9.1 | Sign in as `owner@lotusretail.test` → Menu → **Administration → Settings** | The settings strip shows **Company · Brands · Users · Roles & limits · Audit log** | | |
+| 9.2 | Click **Audit log** | A list with columns **Time, Who, Action, Record**, newest first. The top rows include your own **Signed in** (Who: Priya Sharma, Record: Person Priya Sharma) with today's date and time in India time. The sentence above says times are in Asia/Kolkata and entries can never be changed or deleted | | |
+| 9.3 | **Company** tab: change **Display name** to `Lotus Retail Test`, **Save**; then back to **Audit log** | A new top row **Changed · Company Lotus Retail Test** by Priya Sharma. Click it: a side panel shows Time, Who, Record ID, Request ID, Client address and a table **What changed** with one line: Display name — Before `Lotus Retail` (red tint) — After `Lotus Retail Test` (green tint). Set the name back to `Lotus Retail` afterwards | | |
+| 9.4 | **Brands** → **Add brand** `Audit Test`; rename it to `Audit Test 2`; ⋯ → **Archive**; ⋯ → **Restore**. Back to **Audit log** | Four new rows for the brand: **Created**, **Changed**, **Archived**, **Restored**. The archive row's panel shows Status: Before **Active**, After **Archived** | | |
+| 9.5 | In the panel of any Audit Test row click **This record's history** | The list shows only that brand's four rows, with a chip "History of one record: Brand …"; click the **×** next to it to see everything again | | |
+| 9.6 | **Users** → **Invite** `audit.person@lotusretail.test` as **Viewer**; ⋯ → **Resend**; ⋯ → **Cancel invitation**. Back to **Audit log** | Rows **Created**, **Sent**, **Cancelled** for **Invitation a\*\*\*@lotusretail.test**: the email is masked everywhere in the log; the invitation link never appears | | |
+| 9.7 | Filters: **Action** → **Archived** | Only archive rows remain. Set **Action** back to "Any action"; choose **Who** → Priya Sharma: only her rows | | |
+| 9.8 | **More filters** → **From** and **To** = today's date | Only today's rows. Set **From** later than **To**: a red message "The end date must be on or after the start date." and the list does not change. Clear both dates | | |
+| 9.9 | Click **Export CSV** (with **Action** = Changed) | A file `audit-log-<today>.csv` downloads. Opened in Excel or Numbers: a header row in the language you use the app in (English: Time (UTC), Time (Asia/Kolkata), Actor type, Who, Agent, Action, Record type, …) and only the "update" rows. The export itself now shows in the log as **Exported · Audit log CSV**. (Over 50,000 rows a yellow message says only the first 50,000 were exported.) | | |
+| 9.10 | **Brands** → **Add brand** named `=1+1 حملة` → **Audit log** → **Export CSV** | In the spreadsheet the record cell reads `'=1+1 حملة` as text (not 2), and the Arabic word is readable | | |
+| 9.11 | Sign out. On the sign-in page enter `owner@lotusretail.test` with the password `wrong-password`; then sign in properly, typing `000000` once as the code before the right code | Among the newest rows of the **Audit log** (order may vary slightly): **Signed out** (Who: Priya Sharma), two **Sign-in failed** rows with Who **Unknown visitor** and Record **Person Priya Sharma** (panels: Failed step **Password**, then **Emailed code**), and **Signed in** (Who: Priya Sharma). Choosing **Who** → Priya Sharma does not list the failed attempts. No password or code appears anywhere | | |
+| 9.12 | Sign in as `owner@desertbloom.test` → Settings → **Audit log** | Only Desert Bloom's entries: none of the Lotus rows from the steps above, nobody called Priya Sharma | | |
+| 9.13 | Sign in as `marketer@lotusretail.test` → Settings; then open http://localhost:3200/settings/audit. Then sign in as `manager@lotusretail.test` → Settings | Marketer: the strip has no **Audit log**; the page shows a lock and "You don't have access to this page"; http://localhost:3200/api/v1/audit answers `403` "You don't have permission to do this.". Manager (Kavya Nair): the strip shows **Audit log** and the list opens, with **Export CSV** | | |
+| 9.14 | As the owner: **Users** → ⋯ on **Rohan Gupta** → **Change role** to **Marketer**, **Save**, then back to **Viewer**; **Roles & limits** → ⋯ on **Viewer** → **Edit limits** → Max audience `10`, **Save**. Back to **Audit log** | Two **Changed · Membership Rohan Gupta** rows (panel: Role **Viewer** → **Marketer**, then back) and **Changed · Approval limit Viewer** (Max audience per send 0 → 10). Set Max audience back to `0` afterwards | | |
+| 9.15 | As the Lotus owner, avatar menu → **العربية** → Settings → **سجل التدقيق** | Everything in Arabic and mirrored: columns الوقت، من، الإجراء، السجل; open a row: "ما الذي تغيّر" with قبل / بعد. Switch back to **English** | | |
+| 9.16 | Phone width (390 px), English and Arabic: the audit log and a row's panel | Rows become cards (action as title, time under it); filters fold under **More filters**; the panel fills the screen and the before/after table wraps without being cut off | | |
+
+_Sections for M00-08 and M00-10 are added when each story starts._
 
 ## Sign-off
 

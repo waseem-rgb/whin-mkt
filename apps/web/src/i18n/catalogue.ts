@@ -3,6 +3,9 @@
 // to NAMESPACES below — one import line per language and one NAMESPACES line per area, kept in
 // alphabetical order of the area, so parallel branches add lines in different places. Keys are "<area>.<name>" and must exist in all three languages
 // (catalogue.test.ts checks it). The browser only receives the one language a page needs.
+import auditAr from './messages/audit/ar.json';
+import auditEn from './messages/audit/en.json';
+import auditHi from './messages/audit/hi.json';
 import authAr from './messages/auth/ar.json';
 import authEn from './messages/auth/en.json';
 import authHi from './messages/auth/hi.json';
@@ -21,6 +24,7 @@ import shellHi from './messages/shell/hi.json';
 import type { Locale } from './locale-basics';
 
 const NAMESPACES = {
+  audit: { en: auditEn, ar: auditAr, hi: auditHi },
   auth: { en: authEn, ar: authAr, hi: authHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },

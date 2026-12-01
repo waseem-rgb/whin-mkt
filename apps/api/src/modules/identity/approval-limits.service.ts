@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
+import { AuditService } from '../audit/audit.service.js';
 import { compareAmounts, isAmount, normaliseAmount } from './decimal-amount.js';
 import { ALL_ROLE_KEYS, type AnyRoleKey } from './permissions.js';
 
@@ -75,7 +76,10 @@ type LimitRow = { role: AnyRoleKey; max_audience: number | null; max_spend: stri
 /** Approval limits per company and role (M00-05). */
 @Injectable()
 export class ApprovalLimitsService {
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
 
   /** Every role's limits in the company (defaults where none was set). */
   list(tenantId: string): Promise<RoleLimits[]> {
@@ -109,6 +113,9 @@ export class ApprovalLimitsService {
     if (!spendOk) problems.push({ field: 'maxSpend', code: spend === undefined ? 'field_required' : 'field_invalid' });
     if (problems.length) throw ApiError.invalidFields(problems);
     return this.database.inTenant(tenantId, async (client) => {
+      // One change at a time per company, so the "before" is the one this change replaces.
+      await client.query('SELECT 1 FROM tenant.companies WHERE id = $1 FOR UPDATE', [tenantId]);
+      const before = (await this.read(client)).find((item) => item.role === role)!;
       await client.query(
         `INSERT INTO identity.approval_limits (role, max_audience, max_spend, updated_by) VALUES ($1, $2, $3, $4)
          ON CONFLICT (tenant_id, role) DO UPDATE
@@ -116,8 +123,15 @@ export class ApprovalLimitsService {
                updated_by = excluded.updated_by, updated_at = now()`,
         [role, audience, spend, userId],
       );
-      // M00-09: audit approval limits changed (role, before/after)
-      return this.read(client);
+      const limits = await this.read(client);
+      const after = limits.find((item) => item.role === role)!;
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'approval_limit', id: role, label: role },
+        before: { maxAudience: before.maxAudience, maxSpend: before.maxSpend, currency: before.currency },
+        after: { maxAudience: after.maxAudience, maxSpend: after.maxSpend, currency: after.currency },
+      });
+      return limits;
     });
   }
 
