@@ -89,5 +89,10 @@
   "audit.field.maxAudience": "Max audience per send",
   "audit.field.maxSpend": "Max spend per item",
   "audit.field.truncated": "Cut at the limit",
-  "audit.value.brandCount": "{count} brand(s)"
+  "audit.value.brandCount": "{count} brand(s)",
+  "audit.action.test": "Tested",
+  "audit.action.sync": "Synced",
+  "audit.action.rotate": "New secret made",
+  "audit.action.receive": "Received",
+  "audit.type.integration": "Integration"
 }

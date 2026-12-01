@@ -23,11 +23,16 @@ export const AUDIT_ACTIONS = [
   'sign_in',
   'sign_in_failed',
   'sign_out',
+  // M00-10: integrations (test a link, sync it, make a new webhook secret, receive an event).
+  'test',
+  'sync',
+  'rotate',
+  'receive',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 /** The kinds of records entries are about. A later story adds its own (one line). */
-export const AUDIT_RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'audit_log', 'approval_limit'] as const;
+export const AUDIT_RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'audit_log', 'approval_limit', 'integration'] as const;
 export type AuditRecordType = (typeof AUDIT_RECORD_TYPES)[number];
 
 /** Who did it: a person, an AI agent acting for a person, or the system itself. */

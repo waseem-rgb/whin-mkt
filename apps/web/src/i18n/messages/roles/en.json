@@ -80,6 +80,7 @@
   "roles.permission.auditView": "Read the audit log",
   "roles.permission.countryPacksView": "Read the country rules",
   "roles.permission.countryPacksCheck": "Check a send against the country rules",
+  "roles.permission.integrationsView": "See integrations and their sync status",
   "roles.permission.integrationsManage": "Connect Finance, CRM and channels",
   "roles.permission.contactsView": "See contacts and segments",
   "roles.permission.contactsEdit": "Change contacts, consent and segments",

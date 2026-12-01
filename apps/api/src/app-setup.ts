@@ -7,6 +7,7 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
+import { WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
 import { requestContextMiddleware } from './modules/audit/request-context.js';
 
 /**
@@ -29,6 +30,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   // M00-09: each request runs with its own audit context (request id, address, who), set up
   // right before its handler so nothing between loses it.
   if (auth) server.all(`${AUTH_BASE_PATH}/{*path}`, requestContextMiddleware, toNodeHandler(auth));
+  // M00-10: inbound webhooks are signed over their exact bytes, so their body is kept raw.
+  server.post(WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   server.use(requestContextMiddleware);

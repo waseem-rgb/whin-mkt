@@ -89,5 +89,10 @@
   "audit.field.maxAudience": "أقصى جمهور لكل إرسال",
   "audit.field.maxSpend": "أقصى إنفاق لكل بند",
   "audit.field.truncated": "تم القطع عند الحد",
-  "audit.value.brandCount": "عدد العلامات التجارية: {count}"
+  "audit.value.brandCount": "عدد العلامات التجارية: {count}",
+  "audit.action.test": "تم الاختبار",
+  "audit.action.sync": "تمت المزامنة",
+  "audit.action.rotate": "تم إنشاء سر جديد",
+  "audit.action.receive": "تم الاستلام",
+  "audit.type.integration": "تكامل"
 }

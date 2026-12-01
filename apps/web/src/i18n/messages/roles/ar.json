@@ -80,6 +80,7 @@
   "roles.permission.auditView": "قراءة سجل التدقيق",
   "roles.permission.countryPacksView": "قراءة قواعد الدولة",
   "roles.permission.countryPacksCheck": "فحص إرسال وفق قواعد الدولة",
+  "roles.permission.integrationsView": "عرض التكاملات وحالة مزامنتها",
   "roles.permission.integrationsManage": "ربط المالية وإدارة علاقات العملاء والقنوات",
   "roles.permission.contactsView": "عرض جهات الاتصال والشرائح",
   "roles.permission.contactsEdit": "تغيير جهات الاتصال والموافقات والشرائح",

@@ -42,7 +42,7 @@ describe('translation catalogues (M00-06)', () => {
 
   it('Arabic and Hindi texts are really translated (not copied English), apart from codes and names', () => {
     // Brand names, codes and platform names stay as they are.
-    const sameAllowed = /^(meta\.title|ui\.exportCsv|system\.api|home\.eyebrow|appHint\.ads)$/;
+    const sameAllowed = /^(meta\.title|ui\.exportCsv|system\.api|home\.eyebrow|appHint\.ads|integrations\.(finance|crm)\.name)$/;
     for (const locale of ['ar', 'hi'] as const) {
       for (const [key, text] of Object.entries(MESSAGES[locale])) {
         if (sameAllowed.test(key)) continue;
