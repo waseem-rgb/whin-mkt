@@ -43,3 +43,31 @@
     min-height: var(--target-touch);
   }
 }
+
+/* M00-10: Settings → Integrations. */
+.integration-subtitle {
+  margin-block: var(--sp-4) var(--sp-2);
+  margin-inline: 0;
+  font-size: var(--fs-body);
+}
+
+.integration-result {
+  margin-block: var(--sp-3) 0;
+  margin-inline: 0;
+  padding: var(--sp-3);
+  border-radius: var(--radius-input);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.integration-problem {
+  margin-block-end: var(--sp-3);
+}
+
+.integration-secret {
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
