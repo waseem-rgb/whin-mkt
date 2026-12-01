@@ -82,6 +82,41 @@ Result: Pending
 | 3.11 | Phone width (390 px) | No Menu pill in the header; a bottom tab bar with **Home**, **Inbox** and **Menu**; nothing hidden under the tab bar when scrolled to the bottom | | |
 | 3.12 | On the phone, tap **Menu** in the tab bar | The Menu drawer opens | | |
 
+## M00-07 · Country-pack engine
+
+The engine has no screen yet (screens use it from M01 and M07); test it in the browser and with `curl` in a terminal, with `pnpm start:all` running. Two requests are used below; copy each into a terminal as one command.
+
+**Request A**: a UAE promotional SMS from sender `SALE` at 22:30 Dubai time, with consent, DNCR checked and opt-out text:
+
+```sh
+curl -s -X POST http://localhost:3200/api/v1/country-packs/check -H 'Content-Type: application/json' -d '{"send":{"channel":"sms","category":"promotional","scheduledAt":"2026-12-01T22:30:00+04:00","recipient":{"country":"AE","consents":[{"purpose":"marketing","status":"given"}],"dndRegistered":false},"sender":{"smsSenderId":"SALE"},"content":{"text":"Winter sale: 30% off. Reply STOP to opt out","language":"en"},"company":{"country":"AE","jurisdiction":"mainland"}}}'
+```
+
+**Request B**: an India promotional SMS at 12:00 IST with consent, a DLT entity id and header id only, to a number on the DND list:
+
+```sh
+curl -s -X POST http://localhost:3200/api/v1/country-packs/check -H 'Content-Type: application/json' -d '{"send":{"channel":"sms","category":"promotional","scheduledAt":"2026-12-01T12:00:00+05:30","recipient":{"country":"IN","consents":[{"purpose":"marketing","status":"given"}],"dndRegistered":true},"sender":{"dltEntityId":"1101000000001","dltHeaderId":"1105000000002"},"company":{"country":"IN"}}}'
+```
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | Open http://localhost:3200/api/v1/country-packs | Two items: `AE` (United Arab Emirates, `AED`, `Asia/Dubai`, languages en, ar) and `IN` (India, `INR`, `Asia/Kolkata`, languages en, hi) | | |
+| 7.2 | Open http://localhost:3200/api/v1/country-packs/AE | The whole UAE pack: `tax.label` VAT; `quietHours.promotional` 07:00 to 21:00; `channels.sms.senderId` prefix `AD-`, maxLength 11; jurisdictions mainland, difc, adgm; every law has a `source`; holidays where Ramadan and both Eids say `"approximate": true` and National Day (2026-12-02) says `false` | | |
+| 7.3 | Open http://localhost:3200/api/v1/country-packs/in | The India pack: `tax.label` GST; window 10:00 to 21:00 `Asia/Kolkata`; the `dpdp` law lists phases from 2025-11-13, 2026-11-13 and 2027-05-13; `rateCards.whatsapp.sample` has `"sample": true` | | |
+| 7.4 | Open http://localhost:3200/api/v1/country-packs/XX | Error `"code":"not_found"` with "We could not find what you asked for." | | |
+| 7.5 | Run **Request A** | `"outcome":"block"` with exactly two reasons: `ae.sms.ad-prefix` "Promotional SMS sender names must start with "AD-"." and `ae.promo.window` "Promotional messages may only go out between 07:00 and 21:00 (Asia/Dubai); this one is set for 2026-12-01 22:30. Next allowed time: 2026-12-02 07:00." | | |
+| 7.6 | Run Request A again with `-H 'Accept-Language: ar'` added after `curl -s` | The same two reasons with Arabic messages, the first one "يجب أن يبدأ اسم مرسل الرسائل النصية الترويجية بـ "AD-"." | | |
+| 7.7 | In Request A change `SALE` to `AD-WHIN` and `22:30` to `10:00` | `"outcome":"pass"` and `"reasons":[]` | | |
+| 7.8 | Then also change `"jurisdiction":"mainland"` to `"jurisdiction":"difc"` | `"outcome":"warn"`, one reason `ae.privacy.free-zone`: "Your company is in DIFC (Dubai International Financial Centre): its own data protection law also applies. Check with your advisor." | | |
+| 7.9 | In Request A change `SALE` to `AD-WHINORAMK` (12 characters) and `22:30` to `07:00` | `"outcome":"block"`, one reason `ae.sms.ad-prefix` with code `sender_id_too_long`: "The SMS sender name has 12 characters; the most allowed is 11, including the prefix." (07:00 itself is allowed) | | |
+| 7.10 | In Request A change `SALE` to `AD-WHIN`, `22:30` to `21:00`, and delete ` Reply STOP to opt out` from the text | `"outcome":"block"` with two reasons: `ae.sms.opt-out-text` (opt-out wording missing) and `ae.promo.window` (21:00 is already outside the window) | | |
+| 7.11 | Run **Request B** | `"outcome":"block"` with two reasons: `in.sms.dlt-template` "Registered DLT details are missing: dltTemplateId." and `in.sms.dnd` "This number is on the NCPR do-not-disturb list, so promotional messages cannot be sent to it." | | |
+| 7.12 | In Request B change `"dndRegistered":true` to `false`, add `,"dltTemplateId":"1107000000003"` after `"1105000000002"`, and change `"status":"given"` to `"status":"withdrawn"` | `"outcome":"block"`, one reason `in.privacy.dpdp-consent`: "This person has withdrawn consent for "marketing" messages." Change `withdrawn` back to `given`: `"outcome":"pass"` | | |
+| 7.13 | In the passing Request B change `12:00:00+05:30` to `09:59:00+05:30`, then to `10:00:00+05:30` | 09:59 is blocked by `in.promo.window` with "Next allowed time: 2026-12-01 10:00"; 10:00 passes | | |
+| 7.14 | Run `curl -s -X POST http://localhost:3200/api/v1/country-packs/check -H 'Content-Type: application/json' -d '{"send":{"channel":"fax"}}'` | Error `"code":"validation_failed"`; `fields` lists `send.channel` (field_invalid), `send.category`, `send.recipient` and `send.company` (field_required) | | |
+
+How to add a country as data: [docs/integrations/country-packs.md](../integrations/country-packs.md). Legal readings taken without an advisor: [docs/compliance/working-decisions.md](../compliance/working-decisions.md).
+
 ## M00-06 · Languages: English, Arabic, Hindi
 
 | # | Steps | Expected result | Result | Notes |
@@ -98,7 +133,7 @@ Result: Pending
 
 Note: "language choice saved on the user" is finished in M00-04 (when users exist); until then it is saved on the device.
 
-_Sections for M00-04, M00-05 and M00-07 to M00-10 are added when each story starts._
+_Sections for M00-04, M00-05 and M00-08 to M00-10 are added when each story starts._
 
 ## Sign-off
 
