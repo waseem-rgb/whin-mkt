@@ -1,0 +1,467 @@
+{
+  "code": "IN",
+  "name": {
+    "en": "India",
+    "ar": "الهند",
+    "hi": "भारत"
+  },
+  "currency": "INR",
+  "timeZone": "Asia/Kolkata",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "defaultLanguage": "en",
+  "numberGrouping": "lakh",
+  "tax": {
+    "label": "GST",
+    "note": "GST is charged on invoices raised through WHIN-Finance; WHIN-MKT never calculates tax itself."
+  },
+  "laws": [
+    {
+      "id": "dpdp",
+      "name": "Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025",
+      "notes": "Marketing needs purpose-wise consent that is free, specific and can be withdrawn as easily as it was given. Notices in English and, on request, in a scheduled language. The Rules were published on 14 Nov 2025 (gazette dated 13 Nov 2025); the phases count from publication. Working decision WD-01: the consent rule is enforced now, before the May 2027 phase.",
+      "source": {
+        "name": "Press Information Bureau (PIB), 17 Nov 2025: DPDP Rules 2025 notified",
+        "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf"
+      },
+      "inForceFrom": "2025-11-14",
+      "phases": [
+        {
+          "from": "2025-11-14",
+          "description": "Rules published; Data Protection Board provisions in force."
+        },
+        {
+          "from": "2026-11-14",
+          "description": "Consent Manager registration and duties (in force)."
+        },
+        {
+          "from": "2027-05-14",
+          "description": "Notice, consent, data principal rights and breach notification duties."
+        }
+      ],
+      "moreSources": [
+        {
+          "name": "Ministry of Electronics and Information Technology (MeitY): DPDP Act 2023",
+          "url": "https://www.meity.gov.in/"
+        }
+      ]
+    },
+    {
+      "id": "tccpr",
+      "name": "TRAI Telecom Commercial Communications Customer Preference Regulations, 2018 (DLT)",
+      "notes": "Every commercial SMS goes out on a DLT-registered entity, header and content template. Headers are alphanumeric, up to 11 characters (e.g. VD-KOTAKB). The February 2025 amendment adds header suffixes (-P promotional, -S service, -T transactional, -G government) and treats Service-Explicit messages like promotional ones (DND / NCPR and the time band apply); Service-Implicit and transactional messages may reach DND numbers. The 10:00–21:00 IST band is the stricter of the times in vendor guidance and is not yet verified against TRAI's text (WD-04).",
+      "source": {
+        "name": "Telecom Regulatory Authority of India (TRAI): TCCCPR 2018 and advice to senders",
+        "url": "https://trai.gov.in/advice-to-senders"
+      },
+      "inForceFrom": "2018-07-19",
+      "phases": [
+        {
+          "from": "2018-07-19",
+          "description": "TCCCPR 2018 notified; DLT registration of entities, headers and templates."
+        },
+        {
+          "from": "2025-02-12",
+          "description": "TCCCPR (Amendment) 2025: header suffixes -P/-S/-T/-G; Service-Explicit treated as promotional. Notification date to confirm against TRAI's gazette."
+        }
+      ]
+    },
+    {
+      "id": "cpa",
+      "name": "Consumer Protection Act, 2019 and CCPA Guidelines on Misleading Advertisements, 2022",
+      "notes": "Offers must be truthful and not misleading.",
+      "source": {
+        "name": "Central Consumer Protection Authority (CCPA), Department of Consumer Affairs"
+      },
+      "inForceFrom": "2020-07-20"
+    }
+  ],
+  "jurisdictions": [
+    {
+      "code": "national",
+      "name": {
+        "en": "India",
+        "ar": "الهند",
+        "hi": "भारत"
+      },
+      "lawIds": [
+        "dpdp",
+        "tccpr",
+        "cpa"
+      ]
+    }
+  ],
+  "consent": {
+    "purposes": [
+      {
+        "purpose": "marketing",
+        "label": {
+          "en": "marketing messages",
+          "ar": "الرسائل التسويقية",
+          "hi": "मार्केटिंग संदेशों"
+        },
+        "basis": "consent",
+        "note": "Purpose-wise consent, given and not withdrawn (DPDP). Withdrawal must take effect quickly (M01-03: within 5 minutes)."
+      },
+      {
+        "purpose": "service",
+        "label": {
+          "en": "service messages",
+          "ar": "رسائل الخدمة",
+          "hi": "सेवा संदेशों"
+        },
+        "basis": "legitimate-use",
+        "note": "Messages the person asked for (order updates, OTPs) do not need marketing consent."
+      }
+    ]
+  },
+  "quietHours": {
+    "promotional": {
+      "start": "10:00",
+      "end": "21:00",
+      "timeZone": "Asia/Kolkata",
+      "recipientTimeZone": "warn",
+      "note": "Promotional window, configurable; default 10:00–21:00 IST. 10:00 is allowed, 21:00 is not. A recipient whose own time zone is outside the window gives a warning."
+    }
+  },
+  "dndRegistries": [
+    {
+      "id": "NCPR",
+      "name": "National Customer Preference Register (DND)"
+    }
+  ],
+  "channels": {
+    "email": {
+      "promotional": {
+        "unsubscribeLink": true
+      },
+      "note": "Promotional email carries an unsubscribe link."
+    },
+    "sms": {
+      "categories": [
+        "promotional",
+        "service-explicit",
+        "service-implicit",
+        "transactional"
+      ],
+      "registration": {
+        "registry": "DLT",
+        "fields": [
+          "dltEntityId",
+          "dltHeaderId",
+          "dltTemplateId"
+        ]
+      },
+      "senderId": {
+        "note": "DLT header: alphanumeric, up to 11 characters (e.g. VD-KOTAKB); suffix -P, -S, -T or -G by category since the 2025 amendment (checked at DLT registration)."
+      },
+      "note": "Categories follow TRAI DLT: promotional and service-explicit follow the promotional rules (DND, time band); service-implicit and transactional may reach DND numbers. Every SMS goes out on DLT-registered ids."
+    },
+    "whatsapp": {
+      "templates": {
+        "optOutButtonFor": [
+          "marketing"
+        ],
+        "optOutButtonOutcome": "warn"
+      },
+      "note": "Template category (marketing, utility, authentication) must match the message (Meta's rules). Meta's opt-out button on marketing templates is optional; a missing button gives a warning."
+    },
+    "push": {
+      "note": "Promotional push follows the promotional window (product policy)."
+    }
+  },
+  "rateCards": {
+    "whatsapp": {
+      "source": "Meta WhatsApp Business Platform pricing (per message, by category and recipient country)",
+      "syncedBy": "M07-03 rate-card sync; prices are never hard-coded or read from this pack",
+      "dimensions": [
+        "category",
+        "recipientCountry",
+        "effectiveFrom",
+        "currency",
+        "pricePerMessage"
+      ],
+      "sample": {
+        "sample": true,
+        "effectiveFrom": "2026-01-01",
+        "category": "marketing",
+        "recipientCountry": "IN",
+        "currency": "INR",
+        "pricePerMessage": 0.86,
+        "note": "Example only (about INR 0.86 per marketing message since Jan 2026); never used for estimates."
+      }
+    }
+  },
+  "holidays": [
+    {
+      "id": "republic-day",
+      "name": {
+        "en": "Republic Day",
+        "ar": "يوم الجمهورية",
+        "hi": "गणतंत्र दिवस"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-01-26",
+          "approximate": false
+        },
+        {
+          "year": 2027,
+          "start": "2027-01-26",
+          "approximate": false
+        }
+      ]
+    },
+    {
+      "id": "holi",
+      "name": {
+        "en": "Holi",
+        "ar": "مهرجان هولي",
+        "hi": "होली"
+      },
+      "kind": "festival",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-03-04",
+          "approximate": true
+        },
+        {
+          "year": 2027,
+          "start": "2027-03-22",
+          "approximate": true
+        }
+      ],
+      "note": "Lunar calendar; confirm each year."
+    },
+    {
+      "id": "eid-al-fitr",
+      "name": {
+        "en": "Eid al-Fitr",
+        "ar": "عيد الفطر",
+        "hi": "ईद-उल-फ़ित्र"
+      },
+      "kind": "festival",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-03-21",
+          "approximate": true
+        },
+        {
+          "year": 2027,
+          "start": "2027-03-10",
+          "approximate": true
+        }
+      ],
+      "note": "Depends on moon sighting; may move by a day."
+    },
+    {
+      "id": "independence-day",
+      "name": {
+        "en": "Independence Day",
+        "ar": "يوم الاستقلال",
+        "hi": "स्वतंत्रता दिवस"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-08-15",
+          "approximate": false
+        },
+        {
+          "year": 2027,
+          "start": "2027-08-15",
+          "approximate": false
+        }
+      ]
+    },
+    {
+      "id": "navratri-dussehra",
+      "name": {
+        "en": "Navratri and Dussehra",
+        "ar": "نافراتري ودوسهرا",
+        "hi": "नवरात्रि और दशहरा"
+      },
+      "kind": "season",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-10-11",
+          "end": "2026-10-20",
+          "approximate": true
+        },
+        {
+          "year": 2027,
+          "start": "2027-09-30",
+          "end": "2027-10-09",
+          "approximate": true
+        }
+      ],
+      "note": "Lunar calendar; Dussehra is the last day. Confirm each year."
+    },
+    {
+      "id": "diwali",
+      "name": {
+        "en": "Diwali",
+        "ar": "ديوالي",
+        "hi": "दिवाली"
+      },
+      "kind": "festival",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-11-08",
+          "approximate": true
+        },
+        {
+          "year": 2027,
+          "start": "2027-10-29",
+          "approximate": true
+        }
+      ],
+      "note": "Lakshmi Puja day; the sales season starts about two weeks earlier. Confirm each year."
+    },
+    {
+      "id": "christmas",
+      "name": {
+        "en": "Christmas",
+        "ar": "عيد الميلاد",
+        "hi": "क्रिसमस"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-12-25",
+          "approximate": false
+        },
+        {
+          "year": 2027,
+          "start": "2027-12-25",
+          "approximate": false
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "in.privacy.dpdp-consent",
+      "type": "consent-required",
+      "law": "dpdp",
+      "when": {
+        "categories": [
+          "promotional",
+          "service-explicit",
+          "marketing"
+        ]
+      },
+      "params": {
+        "purpose": "marketing"
+      }
+    },
+    {
+      "id": "in.sms.dlt-template",
+      "type": "registration-ids-required",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "sms"
+        ]
+      },
+      "params": "@channels.sms.registration"
+    },
+    {
+      "id": "in.sms.dnd",
+      "type": "dnd-registry",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional",
+          "service-explicit"
+        ]
+      },
+      "params": {
+        "registry": "NCPR",
+        "unknownStatus": "block"
+      }
+    },
+    {
+      "id": "in.sms.promo-window",
+      "type": "time-window",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional",
+          "service-explicit"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "in.app.promo-window",
+      "type": "time-window",
+      "policy": "product-policy",
+      "when": {
+        "channels": [
+          "whatsapp",
+          "push"
+        ],
+        "categories": [
+          "promotional",
+          "marketing"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "in.email.unsubscribe",
+      "type": "unsubscribe-link",
+      "policy": "product-policy",
+      "when": {
+        "channels": [
+          "email"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      }
+    },
+    {
+      "id": "in.whatsapp.template",
+      "type": "whatsapp-template",
+      "policy": "meta-whatsapp-policy",
+      "when": {
+        "channels": [
+          "whatsapp"
+        ],
+        "categories": [
+          "marketing",
+          "utility",
+          "authentication"
+        ]
+      },
+      "params": "@channels.whatsapp.templates"
+    },
+    {
+      "id": "in.content.language",
+      "type": "language-supported",
+      "policy": "product-policy"
+    }
+  ]
+}

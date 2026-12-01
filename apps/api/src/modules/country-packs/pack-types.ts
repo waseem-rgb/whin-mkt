@@ -1,0 +1,147 @@
+// M00-07: the shape of a country pack (data, one JSON file per country in ./packs) and of one
+// intended send that the rules engine checks. See docs/integrations/country-packs.md.
+
+export const CHANNELS = ['email', 'sms', 'whatsapp', 'push'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+/**
+ * Default categories per channel: email, SMS and push use the first three; WhatsApp uses Meta's
+ * categories. A pack may list its own for a channel in `channels.<channel>.categories` (India's
+ * SMS uses the TRAI DLT categories).
+ */
+export const CATEGORIES_BY_CHANNEL: Record<Channel, readonly Category[]> = {
+  email: ['promotional', 'transactional', 'service'],
+  sms: ['promotional', 'transactional', 'service'],
+  push: ['promotional', 'transactional', 'service'],
+  whatsapp: ['marketing', 'utility', 'authentication', 'service'],
+};
+export const CATEGORIES = [
+  'promotional',
+  'transactional',
+  'service',
+  'service-explicit',
+  'service-implicit',
+  'marketing',
+  'utility',
+  'authentication',
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CONSENT_STATUSES = ['given', 'withdrawn', 'objected'] as const;
+export type ConsentStatus = (typeof CONSENT_STATUSES)[number];
+
+export type Outcome = 'pass' | 'warn' | 'block';
+
+/** Text in the three product languages. */
+export type LocalText = { en: string; ar: string; hi: string };
+
+export type Law = {
+  id: string;
+  name: string;
+  /** Short plain-words note on what it means for marketing. */
+  notes: string;
+  /** Official source by name (and a link where we have one). */
+  source: { name: string; url?: string };
+  /** Further sources (e.g. law-firm summaries of a resolution). */
+  moreSources?: Array<{ name: string; url?: string }>;
+  inForceFrom?: string;
+  phases?: Array<{ from: string; description: string }>;
+  /** True while parts are still pending (e.g. executive regulations). */
+  pending?: boolean;
+};
+
+/** `approximate: false` only for dates fixed by law or officially announced (`confirmedBy`). */
+export type HolidayDate = { year: number; start: string; end?: string; approximate: boolean; confirmedBy?: string };
+export type Holiday = {
+  id: string;
+  name: LocalText;
+  kind: 'holiday' | 'festival' | 'season' | 'shopping';
+  dates: HolidayDate[];
+  note?: string;
+};
+
+export type RuleEntry = {
+  /** Stable id, e.g. `ae.sms.ad-prefix`. */
+  id: string;
+  /** A rule type from the registry in rules.ts (generic, reused by every pack). */
+  type: string;
+  /** Law id from `laws` this rule comes from… */
+  law?: string;
+  /** …or, when it is not law, the policy it comes from (exactly one of `law` / `policy`). */
+  policy?: (typeof POLICIES)[number];
+  /** Which sends the rule looks at. Missing = every channel / category. */
+  when?: { channels?: Channel[]; categories?: Category[] };
+  /** Overrides the rule type's usual outcome when it fails (e.g. `warn` instead of `block`). */
+  outcome?: 'warn' | 'block';
+  /** Parameters; a string starting with `@` points into the pack (e.g. `@quietHours.promotional`). */
+  params?: Record<string, unknown> | string;
+};
+
+/** Rules that are not law: WHIN-MKT's own product policy, or the platform's (Meta) rules. */
+export const POLICIES = ['product-policy', 'meta-whatsapp-policy'] as const;
+
+/** What to do when the recipient's own time zone is outside a window: nothing, warn or block. */
+export const RECIPIENT_ZONE_MODES = ['off', 'warn', 'block'] as const;
+
+/** A pack as stored in its JSON file. Sections other than `rules` describe the country; rules read them via `@` links. */
+export type CountryPack = {
+  code: string;
+  name: LocalText;
+  currency: string;
+  timeZone: string;
+  languages: string[];
+  defaultLanguage: string;
+  numberGrouping: 'lakh' | 'international';
+  tax: { label: string; note: string };
+  laws: Law[];
+  jurisdictions: Array<{ code: string; name: LocalText; lawIds: string[] }>;
+  consent: { purposes: Array<{ purpose: string; label: LocalText; basis: string; note: string }> };
+  /** Daily windows. Which channels and categories a window covers is set only by the rules that link to it. */
+  quietHours: Record<
+    string,
+    { start: string; end: string; timeZone?: string; recipientTimeZone?: (typeof RECIPIENT_ZONE_MODES)[number]; note?: string }
+  >;
+  dndRegistries: Array<{ id: string; name: string }>;
+  channels: Partial<Record<Channel, Record<string, unknown>>>;
+  rateCards: Record<string, unknown>;
+  holidays: Holiday[];
+  /** Other sections a pack may add for its rules to link to (e.g. `consumerProtection`). */
+  consumerProtection?: Record<string, unknown>;
+  rules: RuleEntry[];
+};
+
+/** A rule with its `@` links resolved and its parameters checked: what the engine runs. */
+export type LoadedRule = Omit<RuleEntry, 'params'> & { params: unknown };
+export type LoadedPack = Omit<CountryPack, 'rules'> & { rules: LoadedRule[] };
+
+/** One intended message, as the caller describes it. */
+export type Send = {
+  channel: Channel;
+  category: Category;
+  /** When it will go out (ISO 8601). Missing = now. */
+  scheduledAt?: string;
+  recipient: {
+    country: string;
+    timeZone?: string;
+    consents?: Array<{ purpose: string; status: ConsentStatus }>;
+    /** On the country's do-not-disturb / do-not-call registry. Missing = not checked yet. */
+    dndRegistered?: boolean;
+  };
+  sender?: {
+    smsSenderId?: string;
+    dltEntityId?: string;
+    dltHeaderId?: string;
+    dltTemplateId?: string;
+    emailFrom?: string;
+    hasUnsubscribeLink?: boolean;
+    whatsappTemplateId?: string;
+    whatsappTemplateCategory?: Category;
+    whatsappTemplateLanguage?: string;
+    hasOptOutButton?: boolean;
+  };
+  content?: { text?: string; language?: string };
+  company: { country: string; jurisdiction?: string; hasLocalEntity?: boolean };
+};
+
+export type Reason = { rule: string; outcome: 'warn' | 'block'; code: string; params: Record<string, string | number> };
+export type CheckResult = { pack: string; outcome: Outcome; reasons: Reason[]; checked: string[]; at: string };

@@ -10,3 +10,4 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-06 review | A first visit without a cookie is always English (the browser's language is not used for pages) | M00-04 (sign-in page) |
 | M00-06 review | Language names in the switch have no `lang` attribute (screen readers, Devanagari font on non-Hindi pages); whin-ui's SegmentedControl has no per-option `lang` | Ask for it in WHIN-Finance's whin-ui, then sync |
 | M00-06 review | Number grouping is chosen by country (IN = lakh); switch to the company's number-format setting | M00-04 (company settings) |
+| M00-07 build | The country-pack API (`GET /v1/country-packs`, `GET /v1/country-packs/:code`, `POST /v1/country-packs/check`) has no sign-in or permission check yet (marked `// M00-05` in the controller) | M00-04 / M00-05 |
