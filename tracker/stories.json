@@ -310,7 +310,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M00-03-review-unstar-defaults-search-icon-centr",
    "startedAt": "2026-12-01",
