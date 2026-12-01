@@ -1,0 +1,107 @@
+/* The app shell's own rules, on the handbook components (packages/whin-ui shell.css), as in
+   WHIN-Finance's (app)/shell.css. Tokens only; logical properties only. */
+
+/* ===== Frame ===== */
+.app-frame {
+  min-height: 100vh;
+  background: var(--canvas);
+}
+
+.app-frame > .page {
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: var(--sp-6) var(--page-margin) var(--sp-12);
+  display: grid;
+  gap: var(--section-gap);
+  align-content: start;
+}
+
+.app-frame > .page > * {
+  min-width: 0;
+}
+
+/* Phones: room under the page for the bottom tab bar. */
+@media (max-width: 599px) {
+  .app-frame > .page {
+    padding: var(--sp-4) var(--sp-4) calc(var(--tabbar-h) + var(--sp-8));
+  }
+}
+
+/* ===== Header search: a pill that opens the Menu's app search ===== */
+.mkt-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  inline-size: 100%;
+  max-inline-size: 480px;
+  min-block-size: var(--target);
+  padding-inline: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mkt-search-trigger:hover {
+  border-color: var(--line-strong);
+}
+
+/* Below 1200 px the header hides the centred search; this icon takes its place. */
+.mkt-search-compact {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  .mkt-search-compact {
+    display: inline-flex;
+  }
+}
+
+/* ===== Avatar button and menu ===== */
+.avatar-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  cursor: pointer;
+}
+
+.avatar-panel {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+}
+
+.avatar-name {
+  font-weight: 700;
+}
+
+.avatar-section {
+  display: grid;
+  gap: var(--sp-2);
+  padding-block: var(--sp-3);
+  border-block-start: 1px solid var(--line);
+}
+
+.avatar-section-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--ink-2);
+}
+
+.avatar-section .segment-group {
+  display: flex;
+  width: 100%;
+}
+
+.avatar-section .segment-group button {
+  flex: 1;
+  justify-content: center;
+}

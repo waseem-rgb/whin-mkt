@@ -1,3 +1,4 @@
+import './shell.css';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { currentTheme } from '@/lib/appearance-server';

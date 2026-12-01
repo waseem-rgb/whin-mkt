@@ -46,7 +46,8 @@ Result: Pending
 | Home | | | | | |
 | Build tracker | | | | | |
 | Docs viewer | | | | | |
-| WHIN-MKT web app (skeleton) | | — | | | |
+| WHIN-MKT Home and shell | | | | | |
+| Menu drawer | | | | | |
 
 ## M00-02 · Production stack decision and project skeleton
 
@@ -64,6 +65,23 @@ Result: Pending
 | 2.10 | Run `pnpm stop:all` in the WHIN-MKT folder | WHIN-MKT stops; WHIN-Finance (if running) keeps running | | |
 | 2.11 | Open `docs/adr/0001-stack.md` in the docs viewer (http://localhost:5180/docs.html) | Status says **Accepted**, with the stack table and the ports table | | |
 
+## M00-03 · WHIN app shell
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | Open http://localhost:3200 on a wide screen (1440 px) | Dark navy header: **Menu** pill, the **whin MKT** logo (MKT on the amber box), a centred **Search apps** pill, the Inbox icon and a round avatar **G** (Guest). Below: the navy Home hero "Your marketing, from budget to ROI" and the **Top apps** card | | |
+| 3.2 | Click **Menu** | A drawer opens from the start side: search box, **Favourites**, then the groups My work · Plan · Create · Audience · Channels · Automate · Insights · Administration. Apps not built yet show **Coming soon** and cannot be opened | | |
+| 3.3 | In the drawer type `whats` | Only **WhatsApp, SMS & push** remains. Type `zzz`: "No apps match “zzz”" | | |
+| 3.4 | Clear the search, open **My work**, click the star next to **Inbox** | Inbox is added to Favourites (top of the drawer and on Home's Top apps). Reload: still there | | |
+| 3.5 | Press **Esc** | The drawer closes and focus returns to the Menu pill | | |
+| 3.6 | Click the **Search apps** pill in the header | The Menu opens with the cursor in its search box | | |
+| 3.7 | Click the Inbox icon | The Inbox page: "Nothing waiting for you" | | |
+| 3.8 | Click the avatar **G**, choose **Dark** | The whole app turns dark at once; reload keeps dark. Choose **System**: follows the computer's setting | | |
+| 3.9 | In the avatar menu choose **العربية** | Everything mirrors: Menu pill and logo on the right, avatar on the left; the drawer opens from the right | | |
+| 3.10 | Tablet width (834 px) | The centred search pill is replaced by a search icon next to the Inbox icon | | |
+| 3.11 | Phone width (390 px) | No Menu pill in the header; a bottom tab bar with **Home**, **Inbox** and **Menu**; nothing hidden under the tab bar when scrolled to the bottom | | |
+| 3.12 | On the phone, tap **Menu** in the tab bar | The Menu drawer opens | | |
+
 ## M00-06 · Languages: English, Arabic, Hindi
 
 | # | Steps | Expected result | Result | Notes |
@@ -80,7 +98,7 @@ Result: Pending
 
 Note: "language choice saved on the user" is finished in M00-04 (when users exist); until then it is saved on the device.
 
-_Sections for M00-03, M00-04, M00-05 and M00-07 to M00-10 are added when each story starts._
+_Sections for M00-04, M00-05 and M00-07 to M00-10 are added when each story starts._
 
 ## Sign-off
 

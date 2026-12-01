@@ -239,24 +239,29 @@ function AvatarMenu(props: { theme: Theme }) {
       label={t('shell.avatarMenu')}
       align="end"
       trigger={(attributes) => (
-        <button type="button" className="avatar-button" {...attributes} aria-label={t('shell.avatarMenu')}>
+        <button type="button" className="avatar-button" title={t('shell.guest')} {...attributes}>
+          <span className="sr-only">{`${t('shell.avatarMenu')}: ${t('shell.guest')}`}</span>
           <Avatar name={t('shell.guest')} />
         </button>
       )}
     >
       {() => (
-        <div className="mkt-avatar-menu">
-          <p className="muted small">{t('shell.guest')}</p>
-          <SegmentedControl
-            label={t('shell.theme')}
-            value={theme}
-            options={THEMES.map((value) => ({ value, label: labels[value], icon: `theme-${value}` as const }))}
-            onChange={(value) => {
-              setTheme(value);
-              applyTheme(value);
-            }}
-          />
-          <LanguageSwitch />
+        <div className="avatar-panel">
+          <div className="avatar-name">{t('shell.guest')}</div>
+          <div className="avatar-section">
+            <p className="avatar-section-title">{t('shell.theme')}</p>
+            <SegmentedControl
+              label={t('shell.theme')}
+              value={theme}
+              options={THEMES.map((value) => ({ value, label: labels[value], icon: `theme-${value}` as const }))}
+              onChange={(value) => {
+                setTheme(value);
+                applyTheme(value);
+              }}
+            />
+            <p className="avatar-section-title">{t('language.label')}</p>
+            <LanguageSwitch />
+          </div>
         </div>
       )}
     </Popover>
