@@ -2,13 +2,13 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 2 of 98 stories done (2%) · To do: 95 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 2
+**Progress:** 3 of 98 stories done (3%) · To do: 95 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 3
 
 ## Modules
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M00 | Foundation and app shell | MVP | Building | 2/10 | ██░░░░░░░░ 20% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
+| M00 | Foundation and app shell | MVP | Building | 3/10 | ███░░░░░░░ 30% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
 | M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -38,7 +38,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | M00-03 | WHIN app shell | Must | M | To do |  |  |
 | M00-04 | Company, brand and user sign-in | Must | L | To do |  |  |
 | M00-05 | Roles and permissions | Must | M | To do |  |  |
-| M00-06 | Languages: English, Arabic, Hindi | Must | M | Built | `story/M00-06-languages-english-arabic-hindi` |  |
+| M00-06 | Languages: English, Arabic, Hindi | Must | M | Done | `story/M00-06-languages-english-arabic-hindi` | 2026-12-01 |
 | M00-07 | Country-pack engine | Must | L | To do |  |  |
 | M00-08 | Inbox and approvals | Must | M | To do |  |  |
 | M00-09 | Audit log | Must | S | To do |  |  |
