@@ -16,7 +16,7 @@ export default async function UsersSettingsPage() {
   const [{ t }, result] = await Promise.all([getI18n(), loadSession()]);
   if (result.status !== 'signed-in') return <ErrorState title={t('settings.error.loadFailed')} />;
   const session = result.session;
-  if (!can(session, 'users:view')) return <NoAccess session={session} />;
+  if (!can(session, 'users:view')) return <NoAccess session={session} titleAs="h2" />;
   const canInvite = can(session, 'users:invite');
   const canManage = can(session, 'users:manage');
   const [members, invitations, brands] = await Promise.all([
