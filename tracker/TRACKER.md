@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 11 of 99 stories done (11%) · To do: 85 · In progress: 3 · Built: 0 · In review: 0 · Fixing: 0 · Done: 11
+**Progress:** 11 of 106 stories done (10%) · To do: 92 · In progress: 3 · Built: 0 · In review: 0 · Fixing: 0 · Done: 11
 
 ## Modules
 
@@ -14,9 +14,9 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
-| M06 | Email marketing [3] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
-| M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
-| M08 | Lead capture and scoring [5] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
+| M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -114,7 +114,7 @@ Brand kit, assets, templates, approval workflow, Content agent.
 
 ## M06 · Email marketing — Not started
 
-Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability.
+Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability; own or third-party email providers.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -123,10 +123,11 @@ Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverabilit
 | M06-03 | Send and schedule email | Must | M | To do |  |  |
 | M06-04 | Bounces, complaints and unsubscribes | Must | M | To do |  |  |
 | M06-05 | Email reports | Must | S | To do |  |  |
+| M06-06 | Third-party email providers (bring your own) | Must | M | To do |  |  |
 
 ## M07 · WhatsApp, SMS and push — Not started
 
-WhatsApp Cloud API, templates, SMS (DLT / TDRA), push, Compliance guard, cost estimate.
+WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gateway, push, Compliance guard, cost estimate.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -138,10 +139,11 @@ WhatsApp Cloud API, templates, SMS (DLT / TDRA), push, Compliance guard, cost es
 | M07-06 | SMS UAE (TDRA) | Must | M | To do |  |  |
 | M07-07 | Push notifications | Should | M | To do |  |  |
 | M07-08 | Compliance guard on every send | Must | M | To do |  |  |
+| M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | To do |  |  |
 
-## M08 · Lead capture and scoring — Not started
+## M08 · Lead generation, capture and scoring — Not started
 
-Forms, landing pages, pop-ups, lead scoring, MQL to SQL hand-off to WHIN-CRM.
+Lead generation from every source (forms, pages, ad lead forms, portals, click-to-WhatsApp, missed calls, webhooks), one lead inbox with instant reply, scoring, MQL to SQL hand-off, ROI by source.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -150,6 +152,11 @@ Forms, landing pages, pop-ups, lead scoring, MQL to SQL hand-off to WHIN-CRM.
 | M08-03 | Pop-ups | Could | S | To do |  |  |
 | M08-04 | Lead scoring model | Must | M | To do |  |  |
 | M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | To do |  |  |
+| M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | To do |  |  |
+| M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
+| M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | To do |  |  |
+| M08-09 | One lead inbox with instant auto-reply | Must | L | To do |  |  |
+| M08-10 | Cost per lead and ROI by lead source | Should | M | To do |  |  |
 
 ## M09 · Journeys and automation — Not started
 

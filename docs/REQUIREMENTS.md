@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Product | WHIN-MKT, the marketing platform of WHINERP (beside WHIN-Finance, WHIN-CRM, WHIN-HR) |
-| Version | 1.0 draft · 1 Dec 2026 |
+| Version | 1.1 draft · 1 Dec 2026 · CHANGE-001 lead generation and providers |
 | Launch markets | India, United Arab Emirates (then KSA, Oman, Qatar, Bahrain, Egypt) |
 | Related | [PRODUCT_PLAN.md](PRODUCT_PLAN.md) · [WORKFLOW.md](WORKFLOW.md) · [tracker/stories.json](../tracker/stories.json) · [TRACKER.md](../tracker/TRACKER.md) · Design: [UI guidelines](../design/finance-ui-guidelines.md), [UI/UX Handbook (PDF)](../design/WHINERP_UI_UX_Handbook.pdf) |
 
@@ -131,7 +131,7 @@ Build order follows the module numbers. MVP = M00–M10, Phase 2 = M11–M14, Ph
 - FR-05.1 Brand kit. `M05-01` · FR-05.2 Asset library with auto-resize and AI alt text. `M05-02` · FR-05.3 Templates per channel and language. `M05-03` · FR-05.4 Content approval workflow. `M05-04` · FR-05.5 Content agent drafts. `M05-05`
 
 ### M06 Email marketing [3]
-- FR-06.1 Domain verification (SPF, DKIM, DMARC). `M06-01` · FR-06.2 Drag-and-drop builder with RTL. `M06-02` · FR-06.3 Send, schedule, send-time option, throttling. `M06-03` · FR-06.4 Bounces, complaints, unsubscribes, suppression. `M06-04` · FR-06.5 Email reports. `M06-05`
+- FR-06.1 Domain verification (SPF, DKIM, DMARC). `M06-01` · FR-06.2 Drag-and-drop builder with RTL. `M06-02` · FR-06.3 Send, schedule, send-time option, throttling. `M06-03` · FR-06.4 Bounces, complaints, unsubscribes, suppression. `M06-04` · FR-06.5 Email reports. `M06-05` · FR-06.6 Send through own or third-party email providers (SES, SendGrid, Brevo, Mailgun, SMTP). `M06-06`
 
 ### M07 WhatsApp, SMS and push [7]
 - FR-07.1 WhatsApp Cloud API connection. `M07-01`
@@ -142,9 +142,15 @@ Build order follows the module numbers. MVP = M00–M10, Phase 2 = M11–M14, Ph
 - FR-07.6 UAE SMS: `AD-` sender, promotional window from the country pack (working decision 09:00–18:00 under Cabinet Resolution 56/2024, see docs/compliance/working-decisions.md WD-15), opt-out, DNCR. `M07-06`
 - FR-07.7 Web and app push. `M07-07`
 - FR-07.8 Compliance guard on every send, re-checked at send time. `M07-08`
+- FR-07.9 Bring-your-own WhatsApp BSP and SMS gateway through provider adapters, with the same compliance rules, cost tracking and optional failover. `M07-09`
 
-### M08 Lead capture and scoring [5]
+### M08 Lead generation, capture and scoring [5]
 - FR-08.1 Forms with consent per purpose. `M08-01` · FR-08.2 Landing pages with custom domain, RTL. `M08-02` · FR-08.3 Pop-ups. `M08-03` · FR-08.4 Lead scoring (fit + behaviour, decay). `M08-04` · FR-08.5 MQL → SQL hand-off to CRM with AI summary and SLA. `M08-05`
+- FR-08.6 Ad lead forms (Meta, Google, LinkedIn) synced in under 60 s. `M08-06`
+- FR-08.7 Leads from directory and property sites through connectors, email parsing or CSV. `M08-07`
+- FR-08.8 Click-to-WhatsApp and missed-call leads with a WhatsApp qualifying flow. `M08-08`
+- FR-08.9 One lead inbox: every source de-duplicated and tagged, consent basis recorded, auto-reply within 2 minutes, SLA alerts. `M08-09`
+- FR-08.10 Cost per lead, cost per SQL and ROI by lead source. `M08-10`
 
 ### M09 Journeys and automation [4]
 - FR-09.1 Visual canvas. `M09-01` · FR-09.2 Triggers incl. Finance purchases and CRM stages. `M09-02` · FR-09.3 Actions incl. CRM and ad audiences. `M09-03` · FR-09.4 Durable, idempotent engine. `M09-04` · FR-09.5 Journey from a sentence. `M09-05` · FR-09.6 Starter journeys per country. `M09-06`
@@ -159,7 +165,7 @@ Build order follows the module numbers. MVP = M00–M10, Phase 2 = M11–M14, Ph
 `M12-01` connect accounts · `M12-02` scheduler · `M12-03` unified inbox · `M12-04` listening
 
 ### M13 Ads integration [13] — Phase 2
-`M13-01` connect Google/Meta/LinkedIn · `M13-02` audiences · `M13-03` offline conversions (Google **Data Manager API**, Meta and LinkedIn Conversions APIs) · `M13-04` pacing
+`M13-01` connect Google/Meta/LinkedIn · `M13-02` audiences · `M13-03` offline conversions (Google **Data Manager API**, Meta and LinkedIn Conversions APIs) · `M13-04` pacing (lead-form sync is delivered earlier in M08-06)
 
 ### M14 Events and webinars [10] — Phase 2
 `M14-01` events and registration · `M14-02` tickets and payments via Finance · `M14-03` QR check-in · `M14-04` follow-ups
@@ -197,6 +203,7 @@ Agents: Strategist, Content, Audience, Journey, Compliance guard, Ads, Lead, Ana
 - WhatsApp marketing rate approx. ₹0.86 per message (Meta rate card from Jan 2026) — always read from the synced rate card, never hard-coded.
 - Promotional window: configurable (default 10:00–21:00 IST).
 - Languages EN, HI; GST on any invoice raised (via Finance); lakh/crore grouping.
+- Lead sources: a lead from a third-party source may receive only a service reply unless the source passed a valid marketing-consent basis; bought or scraped lists may not be messaged for marketing. Consent basis is stored per lead.
 
 ### United Arab Emirates (AE)
 - **Federal PDPL (Decree-Law 45/2021)**: consent is the default basis for marketing; right to object to direct marketing. Executive regulations pending — keep retention, response times and transfer rules configurable. DIFC and ADGM selectable per company.
@@ -204,6 +211,7 @@ Agents: Strategist, Content, Audience, Journey, Compliance guard, Ads, Lead, Ana
 - **Cabinet Resolution 56/2024 (telemarketing, in force 27 Aug 2024; penalties Res. 57/2024)**: counts marketing SMS and social messages as telemarketing; marketing only 09:00–18:00; DNCR duties. Working decision: promotional window 09:00–18:00 UAE time until an advisor confirms (see docs/compliance/working-decisions.md WD-15).
 - Consumer protection: truthful offers and total prices.
 - Languages EN, AR (RTL); VAT on invoices via Finance.
+- Lead sources: a lead from a third-party source may receive only a service reply unless the source passed a valid marketing-consent basis; bought or scraped lists may not be messaged for marketing. Consent basis is stored per lead.
 
 R-PACK-1 a new country pack must be addable as data (rules, templates, holidays, languages) within 6 weeks, without code changes to modules. (`M00-07`)
 
@@ -225,6 +233,13 @@ Every integration is **optional** (ADR-0002): WHIN-MKT works without any of them
 | LinkedIn | ⇄ | Marketing API, Conversions API |
 | Social networks | ⇄ | Facebook, Instagram, LinkedIn, X, YouTube publishing and inbox |
 | Assistants | ← | MCP server (M17-04) |
+| Third-party WhatsApp BSPs | ⇄ | Same as WhatsApp Platform, through the provider adapter (candidates: Gupshup, AiSensy, Interakt, Infobip, Twilio …) |
+| Third-party SMS gateways | ⇄ | Send, delivery reports, inbound/STOP (candidates: MSG91, Karix/Tanla, Exotel, Infobip, Unifonic, Twilio …) |
+| Third-party email providers | ⇄ | Send, webhooks (SES, SendGrid, Brevo, Mailgun, SMTP) |
+| Ad lead forms | ← | Meta lead ads, Google Ads lead forms, LinkedIn Lead Gen Forms |
+| Directory and property sites | ← | Enquiries via API, email parsing or CSV (candidates: IndiaMART, JustDial, Sulekha, 99acres, MagicBricks, Housing.com, Bayut, Property Finder, Dubizzle) |
+| Telephony (missed call) | ← | Exotel, Knowlarity, Ozonetel (UAE provider to be confirmed) |
+| Automation platforms | ← | Signed webhook, Zapier, Make |
 
 All integrations have a local mock so every story can be built and hand-tested on localhost.
 
@@ -242,6 +257,7 @@ All integrations have a local mock so every story can be built and hand-tested o
 | Responsive | 1440, 834, 390 px layouts per handbook. |
 | Observability | Structured logs, traces, metrics; alert on send failures and queue lag. |
 | Testing | Unit tests for rules; API tests per story; hand-test guide per module; E2E smoke per release. |
+| Lead response | New leads de-duplicated and auto-replied within 2 minutes at p95; ad lead-form leads arrive within 60 s. |
 
 ## 11. UI requirements
 
@@ -256,6 +272,7 @@ WHIN-MKT status words (extension to handbook §8): Draft, Awaiting approval, Sch
 3. Email: own MTA or provider for v1?
 4. Hosting regions and providers for India and UAE.
 5. Pilot customers (5 IN, 5 AE) and first industries.
+6. Which third-party providers (WhatsApp BSP, SMS gateway, email) and lead sources (portals, directories) to build first — by pilot customers' industries.
 
 ## 13. Glossary
 

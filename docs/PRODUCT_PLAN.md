@@ -57,8 +57,8 @@ Every record carries: owner, status (handbook words), approval state, cost, attr
 | PLAN | PLAN | Marketing plan & goals · **12 Budget & spend** · **1 Campaigns** (calendar, A/B) | Goal → budget split → campaign calendar |
 | BUILD | CREATE | **9 Content & assets** (brand kit, templates, approvals) · **3 Email builder** · **5 Forms & landing pages** · **16 AI Studio** | Drag-and-drop email, forms, landing pages, brand kit |
 | REACH | AUDIENCE | **2 Contacts, segments & consent** · **11 Website tracking & UTM** | Dynamic segments, consent ledger, tracking script |
-| LAUNCH | CHANNELS | **3 Email** · **7 WhatsApp, SMS, push** · **8 Social** (scheduler, unified inbox, listening) · **13 Ads** (Google, Meta, LinkedIn) | Email + WhatsApp + SMS (DLT/TDRA) |
-| ENGAGE | AUTOMATE | **4 Journeys** (visual builder, triggers, drips) · **5 Lead scoring & CRM hand-off** · **10 Events & webinars** · **14 Loyalty & referrals** · **15 Surveys (NPS/CSAT)** | Journeys, scoring, MQL→SQL |
+| LAUNCH | CHANNELS | **3 Email** · **7 WhatsApp, SMS, push** — own or third-party providers · **8 Social** (scheduler, unified inbox, listening) · **13 Ads** (Google, Meta, LinkedIn) | Email + WhatsApp + SMS (DLT/TDRA) |
+| ENGAGE | AUTOMATE | **4 Journeys** (visual builder, triggers, drips) · **5 Lead generation, capture & scoring** (all sources, one lead inbox, ROI by source) · **10 Events & webinars** · **14 Loyalty & referrals** · **15 Surveys (NPS/CSAT)** | Journeys, scoring, MQL→SQL |
 | MEASURE | INSIGHTS | **6 Analytics & attribution** (ROI, funnel, multi-touch) · AI weekly report | Campaign ROI, funnel, first/last/linear attribution |
 | ADMIN | ADMINISTRATION | Settings · Country packs · Channels & numbers · Users & roles · Integrations · Audit log · AI guardrails | — |
 
@@ -123,7 +123,7 @@ Guardrails: confidence chip on every suggestion (handbook AI chip), "why" reason
 | Phase | Months | Scope | Exit criterion |
 | --- | --- | --- | --- |
 | 0 Foundation | 0–2 | Tenant, shell (handbook), contacts, consent ledger, country packs IN/AE, Finance + CRM links | Import contacts with consent proof |
-| 1 MVP "Plan to ROI" | 2–6 | Plan & goals, budget (Finance sync), campaigns + calendar, email builder, WhatsApp + SMS, forms/landing pages, journeys, lead scoring → CRM, campaign ROI; agents: Strategist, Content, Compliance guard, Analyst; **DPDP-ready** | 20 pilot customers (10 IN, 10 AE) live |
+| 1 MVP "Plan to ROI" | 2–6 | Plan & goals, budget (Finance sync), campaigns + calendar, email builder, WhatsApp + SMS, forms/landing pages, journeys, lead scoring → CRM, campaign ROI; lead generation from ad lead forms, portals, click-to-WhatsApp and missed calls; bring-your-own providers; agents: Strategist, Content, Compliance guard, Analyst; **DPDP-ready** | 20 pilot customers (10 IN, 10 AE) live |
 | 2 Growth | 6–10 | Social scheduler + unified inbox, content library + approvals, website tracking & UTM, ads integration (Google Data Manager API, Meta CAPI, LinkedIn), multi-touch attribution, events; agents: Ads, Lead, Journey | Customer runs full quarter without other tools |
 | 3 Retention & scale | 10–14 | Loyalty & referrals, NPS/CSAT surveys → segments, predictive scoring, send-time optimisation everywhere, Autopilot mode GA, listening | 40% of sends agent-prepared |
 | 4 New geographies | 14+ | KSA (PDPL, SDAIA), Oman, Qatar, Bahrain, Egypt; more Indian languages | Country pack per market in ≤ 6 weeks |
