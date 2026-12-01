@@ -574,14 +574,14 @@
    ],
    "priority": "Must",
    "size": "S",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M01-04-privacy-notices",
+   "startedAt": "2026-12-01",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00 closed (--force)."
   },
   {
    "id": "M01-05",
