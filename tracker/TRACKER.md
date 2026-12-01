@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 30 of 106 stories done (28%) · To do: 76 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 30
+**Progress:** 30 of 106 stories done (28%) · To do: 75 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 30
 
 ## Modules
 
@@ -84,7 +84,7 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | M03-02 | Budget split | Must | M | Done | `story/M03-02-budget-split` | 2026-12-01 |
 | M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | Done | `story/M03-03-budgets-in-whin-mkt-synced-to-whin-finan` | 2026-12-01 |
 | M03-04 | Spend actuals (entered, imported or from Finance) | Must | M | Done | `story/M03-04-spend-actuals-entered-imported-or-from-f` | 2026-12-01 |
-| M03-05 | Strategist agent plan draft | Should | M | To do |  |  |
+| M03-05 | Strategist agent plan draft | Should | M | In progress | `story/M03-05-strategist-agent-plan-draft` |  |
 | M03-06 | Pacing alerts | Should | S | To do |  |  |
 
 ## M04 · Campaigns and calendar — Not started
