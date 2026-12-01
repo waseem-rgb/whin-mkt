@@ -442,13 +442,13 @@
    ],
    "priority": "Must",
    "size": "S",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M00-09-audit-log",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-01",
+   "commit": "7897c40",
    "notes": ""
   },
   {
