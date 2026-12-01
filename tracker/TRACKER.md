@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 10 of 99 stories done (10%) · To do: 89 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 10
+**Progress:** 10 of 99 stories done (10%) · To do: 88 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 10
 
 ## Modules
 
@@ -43,7 +43,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | M00-08 | Inbox and approvals | Must | M | Done | `story/M00-08-inbox-and-approvals` | 2026-12-01 |
 | M00-09 | Audit log | Must | S | Done | `story/M00-09-audit-log` | 2026-12-01 |
 | M00-10 | Links to WHIN-Finance and WHIN-CRM | Must | L | Done | `story/M00-10-links-to-whin-finance-and-whin-crm` | 2026-12-01 |
-| M00-11 | Company sign-up and password reset | Must | M | To do |  |  |
+| M00-11 | Company sign-up and password reset | Must | M | In progress | `story/M00-11-company-sign-up-and-password-reset` |  |
 
 ## M01 · Contacts, segments and consent — Not started
 
