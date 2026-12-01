@@ -73,7 +73,7 @@ Each module has a hand-testing guide in `docs/testing/`, written while the stori
 
 ## 6. Git conventions
 
-- `main` is always runnable (`pnpm start:all` works, `ppnpm test` passes).
+- `main` is always runnable (`pnpm start:all` works, `pnpm test` passes).
 - Branches: `story/<id>-<slug>`, `fix/<id>-<slug>`.
 - Tags: `module/<Mxx>-done` when a module closes; releases `v0.<module>.0`.
 - Never commit secrets; use `.env` (ignored) — see `.env.example`.

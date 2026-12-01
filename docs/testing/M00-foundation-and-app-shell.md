@@ -36,7 +36,7 @@ Result: Pending
 | 1.13 | Run `pnpm story start M01-01` | Refused with "Module gate: finish M00 before starting M01-01" | | |
 | 1.14 | Run `pnpm story next` | Shows M00-02 with its acceptance criteria and the start command | | |
 | 1.15 | Run `pnpm module review M00` | Refused, listing the M00 stories that are not built yet | | |
-| 1.16 | Run `ppnpm test` | Ends with "✓ All tests passed." | | |
+| 1.16 | Run `pnpm test` | Ends with "✓ All tests passed." | | |
 | 1.17 | Stop with Ctrl+C, set `WORKSPACE_PORT=5190` in `.env`, run `pnpm start:all` again | The workspace runs on http://localhost:5190 (set it back to 5180 afterwards) | | |
 
 ## Matrix checks (local pages)
