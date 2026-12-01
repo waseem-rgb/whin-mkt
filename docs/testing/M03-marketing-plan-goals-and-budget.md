@@ -69,4 +69,46 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | 13 | Open the **History** tab. | Newest first, each with who and when: Approved · v3 (Priya), Submitted, Changed the plan (Total INR 1200000 → INR 1300000 · Budget lines…), Requested a change, Rejected · v2, …, Created the plan. | | |
 | 14 | Phone width (390 px), Arabic: open the Budget tab. | No sideways scrolling of the page (the grid scrolls inside its card); budget lines show as stacked cards with labels; amounts keep "INR" and Latin digits. | | |
 
-_Sections for M03-03 (spend actuals), M03-04 (budget vs actual, ROI from recorded spend) and the later M03 stories are added when those stories are built._
+## M03-04 · Spend actuals (entered, imported or from WHIN-Finance)
+
+Sample files: `docs/testing/samples/m03-spend-import.csv` (4 good rows) and `m03-spend-import-bad.csv` (2 wrong rows). Lotus' plan lines have cost centre codes `mkt-00000000-00000000` (Q3 Diwali offer · Email) … `mkt-00000000-00000005` (Q4 Republic Day sale · Ads).
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Kavya, open the launcher → **Budget & spend**. | The app opens (no longer "Coming soon"). Above the tabs: **Spend: entered in WHIN-MKT**. Plan **FY 2026-27 marketing plan** is chosen. | | |
+| 2 | Look at the four figures. | Budget **INR 12,00,000.00**, Committed **INR 95,000.00**, Actual **INR 1,96,730.50**, Remaining **INR 9,08,269.50**. Below: "Untagged spend … committed INR 60000 · actual INR 12999". | | |
+| 3 | Look at **By budget line**, row *Diwali offer · Q3 · Ads*. | Budget INR 2,50,000.00 · Committed INR 95,000.00 · Actual INR 1,18,000.00 · Remaining INR 37,000.00; its code `mkt-00000000-00000002` is shown. **By quarter** and **By channel** add up to the same totals. No "WHIN-Finance" column (Finance is not connected). | | |
+| 4 | Open **Spend entries**. | 6 sample entries (chip "Sample"), newest first; Google Ads shows **Open receipt**; Canva and Delhi Events Co show "Untagged". | | |
+| 5 | Click **Add spend**. Date today, Amount `1000.555`, Vendor empty, **Save**. | Stays open: the amount says it cannot have more decimals than the currency (never rounded); Vendor is required. | | |
+| 6 | Amount `12,500.50`, Vendor `Test Vendor`, Status Actual, Channel Ads, Budget line *FY 2026-27 marketing plan · Q4 · Republic Day sale · Ads*; **Attach receipt** with a `.gif` or `.txt` file. | Refused: "A receipt must be a PDF, JPG or PNG file." | | |
+| 7 | Attach a small PDF instead, then **Save**. | "Spend entry saved." The row shows INR 12,500.50, tagged to Q4 · Republic Day sale · Ads, with **Open receipt** (downloads the PDF). Overview → that line's Actual is INR 12,500.50. | | |
+| 8 | Click the row, change the amount to `12500`, **Save**; then row menu → **Remove** → confirm. | The amount changes, then the row disappears. Settings → Audit log shows Created, Changed and Deleted for "Test Vendor". | | |
+| 9 | **Import** → choose `m03-spend-import-bad.csv` → **Check rows**. | "0 of 2 rows are ready"; "2 rows need fixing. Nothing is imported…"; Row 2 · Amount (decimals), Row 3 · Date. No import button. | | |
+| 10 | **Import** → `m03-spend-import.csv` → columns are matched automatically → **Check rows** → **Import 4 entries**. | "4 spend entries imported." Each row has the chip "Imported"; total imported INR 1,53,950.25; the Mailchimp date is 4 Nov 2026; Mumbai Print House is Untagged. | | |
+| 11 | Open **Untagged**. | Canva, Delhi Events Co and Mumbai Print House. Row menu → **Tag to a line** → pick *Q3 · Diwali offer · Email* → **Tag to a line**. | Mumbai Print House leaves the list; Overview → Diwali offer · Email actual grows by INR 2,450.75. | |
+| 12 | Open the plan (Plan → FY 2026-27 marketing plan) → **Budget** tab. | Under the split: **Spent against this budget** with the same figures per line and "Spend: entered in WHIN-MKT". The Goals tab: an ROI goal now shows a value from this spend (no longer "no spend yet"). | | |
+| 13 | **Switch the mock Finance link on**: as Priya, Settings → Integrations → WHIN-Finance: Mode **Mock**, address `http://localhost:4000`, key `whk_test_demo_1234`, **Save**, **Test**. | Status **Connected**. | | |
+| 14 | As Priya, Budget & spend → **Use WHIN-Finance for spend** → read the dialog → confirm. | The badge says **Spend: from WHIN-Finance · refreshed <time>**. Committed **INR 1,32,000.00**, Actual **INR 2,60,400.50**; Diwali offer · Ads: actual INR 1,63,000.00, committed INR 1,32,000.00. Spend entries shows a note that they are kept but **Not counted**. | | |
+| 15 | **Untagged** tab. | WHIN-Finance documents without a line code: e.g. EXP-IN-0303 (Canva, INR 12,999.00), BILL-IN-0204, PO-IN-0102 (committed INR 1,15,100.00 = PO less its bill). Tag EXP-IN-0303 to *Q4 · Republic Day sale · Email*: it leaves the list, and stays tagged after **Refresh now**. | | |
+| 16 | **Use spend entered in WHIN-MKT** → confirm. Then Settings → Audit log, filter type "spend_source". | The figures are the built-in ones again (step 2 plus your entries), never both added. The audit log shows both switches, who and when. | | |
+
+## M03-03 · Budgets in WHIN-MKT, sent to WHIN-Finance when linked
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | With WHIN-Finance **not** connected (if you did M03-04 step 13: Settings → Integrations → WHIN-Finance, change the key to `whk_test_other_5678`, **Save**; status Not connected). As Kavya, create a plan `Sync test` (year 2026-27, total `30000`, a goal, lines Q3 Email `10000.50` and Q4 Ads `19999.50`), submit. As Priya, approve it in the Inbox. | Approved and locked, exactly as before: budgets work with no other app. | | |
+| 2 | Budget & spend → choose plan **Sync test**. | Budget INR 30,000.00, nothing spent; no WHIN-Finance column, no "Send budget" button. | | |
+| 3 | Switch the mock Finance link on (key `whk_test_demo_1234`, Save, Test → Connected). Reload Budget & spend, plan Sync test. | A **WHIN-Finance** column shows **Not synced** for both lines and a **Send budget to WHIN-Finance** button. | | |
+| 4 | Click **Send budget to WHIN-Finance**. | "Budget lines sent to WHIN-Finance." Both lines **Synced**. | | |
+| 5 | Click it again (or reload and click). | Still Synced; no second budget is made (the mock keeps one budget per line, keyed by the line). | | |
+| 6 | Switch the link off (change the key, Save → Not connected), then on again (the first key, Save, Test). Click **Send budget to WHIN-Finance**. | Synced; still one Finance budget per line (no duplicates). | | |
+| 7 | While the link is off, open Budget & spend for Sync test. | The figures and lines are all there; nothing nags. The send button is hidden. | | |
+| 8 | Link on. As Kavya, on the plan **Request a change**; edit the budget: rename the Q4 line to `Ads FAIL-TEST` and move `1000` from Email to it (Email `9000.50`, Ads `20999.50`); submit. As Priya, approve. | The plan shows v2. Budget & spend (wait a second, reload): Email line **Synced** with the new amount; Ads line **Failed** with "WHIN-Finance refused the budget" (the mock refuses names with FAIL-TEST). | | |
+| 9 | The button now reads **Retry**. Click it. | Still Failed with the reason (the name is still refused); the toast says some lines could not be sent. | | |
+| 10 | As Kavya, request another change, rename the line back to `Ads`, submit; as Priya approve. Reload Budget & spend. | Both lines **Synced**; the Ads line kept the same Finance budget (its id is unchanged, amount updated). | | |
+| 11 | Settings → Audit log, record type "plan". | "sync" entries for Sync test (Budget to WHIN-Finance) with the counts of synced and failed lines. | | |
+| 12 | Desert Bloom: sign in as Layla → Budget & spend. | Desert Bloom's own (draft) plan, nothing spent, no Lotus data anywhere. | | |
+| 13 | As Sam (Agency) open http://localhost:3200/budget. | "No access": agencies do not see budgets or spend. As Arjun (Marketer): the page opens read-only (no Add spend, Import, Tag or Send buttons). | | |
+| 14 | Phone width (390 px), Arabic: open Budget & spend. | Right-to-left, no sideways page scrolling; lines become cards with their figures; amounts keep "INR" and Latin digits; the source badge is in Arabic. | | |
+
+_Sections for the later M03 stories are added when those stories are built._

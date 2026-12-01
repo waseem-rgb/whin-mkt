@@ -27,3 +27,7 @@
   .spend-group th { grid-column: 1 / -1; }
   .spend-group td::before { content: attr(data-label); display: block; font-size: var(--fs-12, 12px); color: var(--text-2); }
 }
+/* Lakh amounts with paise are long: one figure per row on phones so none runs out of its card. */
+@media (max-width: 599px) {
+  .spend-kpis .kpi-strip { grid-template-columns: minmax(0, 1fr); }
+}

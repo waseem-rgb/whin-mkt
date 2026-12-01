@@ -3,8 +3,8 @@
 import { Button, Card, ConfirmDialog, DataGrid, EmptyState, ErrorState, type GridColumn, KpiCard, KpiStrip, Modal, PageHeader, SelectField, Skeleton, StatusChip, Tabs, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { formatDateTime } from '@/i18n/dates';
-import type { Grouping } from '@/i18n/format';
+import { formatDate, formatDateTime } from '@/i18n/dates';
+import { formatMoney, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { channelKey } from '@/lib/plans';
@@ -138,13 +138,15 @@ export function PlanFigures(props: { plan: PlanTotals; grouping: Grouping }) {
   const used = Number(plan.budget) > 0 ? Math.round(((Number(plan.committed) + Number(plan.actual)) / Number(plan.budget)) * 100) : 0;
   return (
     <>
+      <div className="spend-kpis">
       <KpiStrip label={t('spend.byLine')}>
         <KpiCard label={t('spend.kpi.budget')} icon="expenses" value={money(plan.budget)} />
         <KpiCard label={t('spend.kpi.committed')} value={money(plan.committed)} />
         <KpiCard label={t('spend.kpi.actual')} value={money(plan.actual)} progress={{ value: Math.min(used, 100), valueText: t('spend.kpi.spentOf', { percent: String(used) }), tone: used > 100 ? 'error' : used > 85 ? 'warning' : 'brand' }} />
         <KpiCard label={t('spend.kpi.remaining')} value={money(plan.remaining)} />
       </KpiStrip>
-      <p className="spend-muted spend-untagged-note">{t('spend.untaggedTotal', { committed: `${plan.currency} ${plan.untagged.committed}`, actual: `${plan.currency} ${plan.untagged.actual}` })}</p>
+      </div>
+      <p className="spend-muted spend-untagged-note">{t('spend.untaggedTotal', { committed: formatMoney(plan.untagged.committed, plan.currency, props.grouping), actual: formatMoney(plan.untagged.actual, plan.currency, props.grouping) })}</p>
     </>
   );
 }
@@ -182,9 +184,9 @@ export function LineTable(props: { plan: PlanTotals; grouping: Grouping; finance
       pinned: true,
     },
     { id: 'budget', header: t('spend.col.budget'), value: (row) => row.budget, render: (row) => money(row.budget), align: 'end', mobile: true },
-    { id: 'committed', header: t('spend.col.committed'), value: (row) => row.committed, render: (row) => money(row.committed), align: 'end', mobile: true },
+    { id: 'committed', header: t('spend.col.committed'), value: (row) => row.committed, render: (row) => money(row.committed), align: 'end' },
     { id: 'actual', header: t('spend.col.actual'), value: (row) => row.actual, render: (row) => money(row.actual), align: 'end', mobile: true },
-    { id: 'remaining', header: t('spend.col.remaining'), value: (row) => row.remaining, render: (row) => <span className={row.remaining.startsWith('-') ? 'spend-over' : undefined}>{money(row.remaining)}</span>, align: 'end', mobile: 'subtitle' },
+    { id: 'remaining', header: t('spend.col.remaining'), value: (row) => row.remaining, render: (row) => <span className={row.remaining.startsWith('-') ? 'spend-over' : undefined}>{money(row.remaining)}</span>, align: 'end', mobile: true },
   ];
   if (showSync) {
     columns.push({
@@ -275,7 +277,7 @@ function UntaggedPanel(props: { targets: Target[]; canEdit: boolean; grouping: G
   const columns: GridColumn<UntaggedItem>[] = [
     { id: 'vendor', header: t('spend.col.vendor'), value: (row) => row.vendor, render: (row) => <bdi>{row.vendor}</bdi>, mobile: 'title', pinned: true },
     { id: 'reference', header: t('spend.col.reference'), value: (row) => row.reference, render: (row) => <span className="spend-line-cell"><bdi>{row.reference}</bdi><span className="spend-muted spend-small">{t(`spend.kind.${row.kind.replace(/_(\w)/g, (_m, c: string) => c.toUpperCase())}` as 'spend.kind.bill')}</span></span>, mobile: 'subtitle' },
-    { id: 'date', header: t('spend.col.date'), value: (row) => row.date, mobile: true },
+    { id: 'date', header: t('spend.col.date'), value: (row) => row.date, render: (row) => formatDate(t, `${row.date}T12:00:00Z`, 'UTC'), mobile: true },
     { id: 'status', header: t('spend.col.status'), value: (row) => t(`spend.status.${row.status}` as const), render: (row) => <StatusChip tone={row.status === 'actual' ? 'success' : 'warning'}>{t(`spend.status.${row.status}` as const)}</StatusChip>, desktopOnly: true },
     { id: 'code', header: t('spend.col.code'), value: (row) => row.costCentreCode ?? '', render: (row) => (row.costCentreCode ? <bdi dir="ltr">{row.costCentreCode}</bdi> : '—'), desktopOnly: true },
     { id: 'amount', header: t('spend.col.amount'), value: (row) => row.amount, render: (row) => <Money value={row.amount} currency={row.currency} grouping={props.grouping} />, align: 'end', mobile: true },

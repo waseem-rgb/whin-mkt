@@ -3,6 +3,7 @@
 import { Button, Card, Chip, ConfirmDialog, DataGrid, DateField, EmptyState, ErrorState, FilterSelect, type GridColumn, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextField, useToast } from '@whinora/whin-ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Grouping } from '@/i18n/format';
+import { formatDate } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 import { CHANNELS, channelKey } from '@/lib/plans';
@@ -59,7 +60,7 @@ export function SpendEntries(props: { currency: string; source: SpendSourceName;
       mobile: 'title',
       pinned: true,
     },
-    { id: 'date', header: t('spend.col.date'), value: (row) => row.date, mobile: true },
+    { id: 'date', header: t('spend.col.date'), value: (row) => row.date, render: (row) => formatDate(t, `${row.date}T12:00:00Z`, 'UTC'), mobile: true },
     { id: 'status', header: t('spend.col.status'), value: (row) => t(`spend.status.${row.status}` as const), render: (row) => <StatusChip tone={row.status === 'actual' ? 'success' : 'warning'}>{t(`spend.status.${row.status}` as const)}</StatusChip>, mobile: 'subtitle' },
     { id: 'tag', header: t('spend.col.tag'), value: (row) => row.line?.campaignName ?? '', render: (row) => (row.line ? <bdi>{`${row.line.period} · ${row.line.campaignName} · ${t(channelKey(row.line.channel))}`}</bdi> : <span className="spend-muted">{t('spend.untagged')}</span>), desktopOnly: true },
     { id: 'receipt', header: t('spend.col.receipt'), value: (row) => row.receipt?.fileName ?? '', render: (row) => (row.receipt ? <a href={`/api/v1/spend/receipts/${row.receipt.id}`}>{t('spend.receipt.open')}</a> : '—'), desktopOnly: true },
