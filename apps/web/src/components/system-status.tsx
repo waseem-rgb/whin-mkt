@@ -1,33 +1,47 @@
-import { Card, StatusChip } from '@whinora/whin-ui';
+import { Amount, Card, StatusChip } from '@whinora/whin-ui';
+import { amountDigits } from '@/i18n/format';
+import type { Translate } from '@/i18n/translate';
 
 export type PartStatus = 'ok' | 'failed';
 
-/** Text for the skeleton page. Moves into the translation files with M00-06 (t()). */
-const TEXT = {
-  title: 'System status',
-  web: 'Web app',
-  api: 'API',
-  database: 'Database',
-  ok: 'Running',
-  failed: 'Failed',
-} as const;
-
 /** One row per part of the app, each with a handbook status chip (word + icon, never colour alone). */
-export function SystemStatus(props: { api: PartStatus; database: PartStatus }) {
+export function SystemStatus(props: { t: Translate; api: PartStatus; database: PartStatus }) {
+  const { t } = props;
   const rows: { key: string; label: string; status: PartStatus }[] = [
-    { key: 'web', label: TEXT.web, status: 'ok' },
-    { key: 'api', label: TEXT.api, status: props.api },
-    { key: 'database', label: TEXT.database, status: props.database },
+    { key: 'web', label: t('system.web'), status: 'ok' },
+    { key: 'api', label: t('system.api'), status: props.api },
+    { key: 'database', label: t('system.database'), status: props.database },
   ];
   return (
-    <Card title={TEXT.title} icon="info">
+    <Card title={t('system.title')} icon="info">
       <ul className="mkt-status-list">
         {rows.map((row) => (
           <li key={row.key} data-part={row.key}>
             <span>{row.label}</span>
-            <StatusChip tone={row.status === 'ok' ? 'success' : 'error'}>{TEXT[row.status]}</StatusChip>
+            <StatusChip tone={row.status === 'ok' ? 'success' : 'error'}>
+              {row.status === 'ok' ? t('status.running') : t('status.failed')}
+            </StatusChip>
           </li>
         ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** M00-06: the same amount as an Indian and a UAE company writes it (lakh grouping vs thousands). */
+export function SampleFigures(props: { t: Translate }) {
+  const { t } = props;
+  return (
+    <Card title={t('system.sampleFigures')} icon="info">
+      <ul className="mkt-status-list">
+        <li data-sample="IN">
+          <span>{t('system.sampleIndia')}</span>
+          <Amount value={amountDigits('1234567.5', 'INR', 'IN')} currency="INR" />
+        </li>
+        <li data-sample="AE">
+          <span>{t('system.sampleUae')}</span>
+          <Amount value={amountDigits('1234567.5', 'AED', 'AE')} currency="AED" />
+        </li>
       </ul>
     </Card>
   );

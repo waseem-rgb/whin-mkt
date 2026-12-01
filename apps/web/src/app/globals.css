@@ -1,4 +1,23 @@
-/* WHIN-MKT page rules. Handbook tokens only — no raw colours, sizes or spacing. */
+/* WHIN-MKT page rules. Handbook tokens only — no raw colours, sizes or spacing; logical
+   properties only (inline/block, never left/right), so Arabic mirrors by itself. */
+
+/* ===== Fonts =====
+   next/font serves the fonts under generated family names (layout.tsx); the handbook stacks start
+   with those: Inter for English, Noto Sans Arabic for Arabic, Noto Sans Devanagari for Hindi
+   (with Inter for Latin letters and digits). */
+:root {
+  --font: var(--font-inter), 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-ar: var(--font-noto-arabic), var(--font-inter), 'Segoe UI', system-ui, sans-serif;
+  --font-hi: var(--font-inter), var(--font-noto-devanagari), 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Hindi like Arabic (ui-guidelines §10): its own font, 22 px line height. */
+html[lang='hi'] {
+  font-family: var(--font-hi);
+  line-height: 22px;
+}
+
+/* ===== Skeleton page (replaced by Home in M00-03) ===== */
 .mkt-skeleton {
   max-width: 960px;
   margin-inline: auto;
