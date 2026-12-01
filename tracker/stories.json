@@ -464,11 +464,11 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M00-10-links-to-whin-finance-and-whin-crm",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": ""
