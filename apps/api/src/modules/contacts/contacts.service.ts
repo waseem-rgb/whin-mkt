@@ -60,6 +60,8 @@ export type ContactQuery = {
   status?: 'active' | 'archived';
   /** Consent status per purpose: given | withdrawn | objected | none. */
   consent?: Partial<Record<Purpose, string>>;
+  /** M01-06: members of a list or segment ("View members"). */
+  segment?: string;
   sort?: 'name' | 'created' | 'updated';
   direction?: 'asc' | 'desc';
   cursor?: string;
@@ -324,6 +326,12 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
     if (query.owner) add((n) => `c.owner_id = $${n}::uuid`, query.owner);
     if (query.source) add((n) => `c.source = $${n}`, query.source);
     if (query.country) add((n) => `c.country = $${n}`, query.country.toUpperCase());
+    // M01-06: in a segment (its kept membership) or a static list.
+    if (query.segment)
+      add(
+        (n) => `(EXISTS (SELECT 1 FROM segments.memberships m WHERE m.segment_id = $${n}::uuid AND m.contact_id = c.id) OR EXISTS (SELECT 1 FROM segments.list_members l WHERE l.list_id = $${n}::uuid AND l.contact_id = c.id))`,
+        query.segment,
+      );
     for (const [purpose, state] of Object.entries(query.consent ?? {})) {
       params.push(purpose);
       const p = params.length;

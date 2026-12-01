@@ -17,14 +17,18 @@ export const PERMISSION_INFO = {
   'country-packs:check': 'Check an intended send against the country rules',
   'integrations:view': 'See the links to Finance, CRM and channel providers and their sync status (never the keys)',
   'integrations:manage': 'Connect and configure Finance, CRM and channel providers',
-  'contacts:view': 'See contacts, lists and segments',
-  'contacts:edit': 'Create and change contacts, consent records, lists and segments',
+  'contacts:view': 'See contacts (and who is in each list and segment)',
+  'contacts:edit': 'Create and change contacts and consent records',
   'contacts:export': 'Export contacts to a file',
   // M01-01, M01-04: the company's contact fields and privacy notices.
   'contacts:fields': 'Define the company’s own contact fields',
   'notices:manage': 'Write and publish privacy notices',
   // M01-05: rights requests (export, erasure, objection) and their downloads.
   'privacy:manage': 'Record and answer privacy rights requests: export a person’s data, erase it',
+  // M01-06: lists and segments (Agency: their brands' only); the consent filter switch (Owner).
+  'segments:view': 'See lists and segments, their rules and counts',
+  'segments:edit': 'Create and change lists and segments, add and remove list members',
+  'segments:include-non-consented': 'Switch a segment’s consent filter off for service (non-marketing) messages',
   'plan:view': 'See the marketing plan and goals',
   'plan:edit': 'Create and change the marketing plan and goals',
   'budget:view': 'See budgets and spend',
@@ -70,7 +74,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
   // Everything; sets limits and agent autonomy; approves above limits.
   owner: ALL,
   // Plan, budget, campaigns, approvals within limits, settings except roles, limits and agents.
-  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure'),
+  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure', 'segments:include-non-consented'),
   // Creates content, segments, campaigns, journeys; sends within limits.
   marketer: [
     'users:view',
@@ -79,6 +83,8 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'integrations:view',
     'contacts:view',
     'contacts:edit',
+    'segments:view',
+    'segments:edit',
     'plan:view',
     'budget:view',
     'campaigns:view',
@@ -93,13 +99,15 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'agents:use',
   ],
   // Reads reports and calendars. No contacts (personal data).
-  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view'],
+  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view'],
   // Works on assigned brands only; cannot export contacts; does not see the company's people.
   agency: [
     'country-packs:view',
     'country-packs:check',
     'contacts:view',
     'contacts:edit',
+    'segments:view',
+    'segments:edit',
     'campaigns:view',
     'campaigns:edit',
     'content:view',
@@ -116,6 +124,8 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'country-packs:check',
     'contacts:view',
     'contacts:edit',
+    'segments:view',
+    'segments:edit',
     'plan:view',
     'plan:edit',
     'budget:view',

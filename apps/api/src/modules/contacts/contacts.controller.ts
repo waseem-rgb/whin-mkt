@@ -14,7 +14,7 @@ import { NoticesService } from './notices.service.js';
 export class ContactsController {
   constructor(@Inject(ContactsService) private readonly contacts: ContactsService) {}
 
-  /** GET /v1/contacts?q=&tag=&brand=&owner=&source=&country=&status=&consent.email=given&sort=&direction=&cursor=&limit= */
+  /** GET /v1/contacts?q=&tag=&brand=&segment=&owner=&source=&country=&status=&consent.email=given&sort=&direction=&cursor=&limit= */
   @Get()
   @RequirePermission('contacts:view')
   list(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
@@ -185,7 +185,7 @@ function parseQuery(query: Record<string, unknown>): ContactQuery {
     return value;
   };
   const out: ContactQuery = { q: text('q'), tag: text('tag', 50), source: text('source', 40), country: text('country', 2), cursor: text('cursor', 10) };
-  for (const field of ['brand', 'owner'] as const) {
+  for (const field of ['brand', 'owner', 'segment'] as const) {
     const value = text(field);
     if (value && !isUuid(value)) problems.push({ field, code: 'invalid_choice' });
     else out[field] = value;
