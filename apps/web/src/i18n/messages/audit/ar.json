@@ -94,5 +94,15 @@
   "audit.action.sync": "تمت المزامنة",
   "audit.action.rotate": "تم إنشاء سر جديد",
   "audit.action.receive": "تم الاستلام",
-  "audit.type.integration": "تكامل"
+  "audit.type.integration": "تكامل",
+  "audit.action.reject": "تم الرفض",
+  "audit.action.sendBack": "أُعيد للتعديل",
+  "audit.action.resubmit": "قُدّم مرة أخرى",
+  "audit.action.withdraw": "تم السحب",
+  "audit.type.approvalRequest": "طلب موافقة",
+  "audit.value.awaitingApproval": "بانتظار الموافقة",
+  "audit.value.sentBack": "أُعيد للتعديل",
+  "audit.value.withdrawn": "مسحوب",
+  "audit.value.approved": "تمت الموافقة",
+  "audit.value.rejected": "مرفوض"
 }

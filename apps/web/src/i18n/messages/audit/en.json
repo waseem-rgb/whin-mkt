@@ -94,5 +94,15 @@
   "audit.action.sync": "Synced",
   "audit.action.rotate": "New secret made",
   "audit.action.receive": "Received",
-  "audit.type.integration": "Integration"
+  "audit.type.integration": "Integration",
+  "audit.action.reject": "Rejected",
+  "audit.action.sendBack": "Sent back",
+  "audit.action.resubmit": "Submitted again",
+  "audit.action.withdraw": "Withdrawn",
+  "audit.type.approvalRequest": "Approval request",
+  "audit.value.awaitingApproval": "Awaiting approval",
+  "audit.value.sentBack": "Sent back",
+  "audit.value.withdrawn": "Withdrawn",
+  "audit.value.approved": "Approved",
+  "audit.value.rejected": "Rejected"
 }

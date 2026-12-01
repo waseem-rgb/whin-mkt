@@ -1,0 +1,185 @@
+/* M00-08: the Inbox (as WHIN-Finance's UI-05 screens). Tokens only; logical properties only. */
+.inbox-card {
+  display: grid;
+  gap: var(--sp-3);
+}
+.inbox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-3);
+}
+.inbox-rows {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.inbox-pick {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--target);
+  block-size: var(--target);
+}
+.inbox-pick input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--brand);
+}
+.inbox-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.inbox-open:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.inbox-row.is-selected .inbox-open {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.inbox-agent-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: var(--info-bg);
+  color: var(--info);
+}
+.inbox-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+.inbox-title {
+  font-weight: 600;
+}
+.inbox-summary {
+  overflow: hidden;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-end {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+}
+@media (max-width: 599px) {
+  .inbox-open {
+    flex-wrap: wrap;
+  }
+  .inbox-summary {
+    white-space: normal;
+  }
+  .inbox-end {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* One request */
+.inbox-problem {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-input);
+  background: var(--error-bg);
+  color: var(--error);
+}
+.inbox-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-input);
+  background: var(--info-bg);
+  color: var(--ink);
+}
+.inbox-note .icon {
+  flex: none;
+  color: var(--info);
+}
+.inbox-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--section-gap);
+  align-items: start;
+}
+.inbox-detail-main {
+  display: grid;
+  gap: var(--section-gap);
+  min-inline-size: 0;
+}
+@media (max-width: 1199px) {
+  .inbox-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.inbox-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-4);
+}
+.inbox-sample-note {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-small);
+}
+.inbox-reasons {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  display: grid;
+  gap: var(--sp-1);
+}
+.inbox-diff-wrap {
+  overflow-x: auto;
+}
+.inbox-diff {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.inbox-diff th,
+.inbox-diff td {
+  padding: var(--sp-2) var(--sp-3);
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.inbox-diff thead th {
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
+.inbox-before {
+  color: var(--ink-2);
+}
+.inbox-after {
+  font-weight: 600;
+}
