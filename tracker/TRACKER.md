@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 8 of 98 stories done (8%) · To do: 89 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 8
+**Progress:** 8 of 98 stories done (8%) · To do: 88 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 8
 
 ## Modules
 
@@ -40,7 +40,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | M00-05 | Roles and permissions | Must | M | Done | `story/M00-05-roles-and-permissions` | 2026-12-01 |
 | M00-06 | Languages: English, Arabic, Hindi | Must | M | Done | `fix/M00-06-review-guard-gaps-money-truncation-api-l` | 2026-12-01 |
 | M00-07 | Country-pack engine | Must | L | Done | `story/M00-07-country-pack-engine` | 2026-12-01 |
-| M00-08 | Inbox and approvals | Must | M | To do |  |  |
+| M00-08 | Inbox and approvals | Must | M | In progress | `story/M00-08-inbox-and-approvals` |  |
 | M00-09 | Audit log | Must | S | Done | `story/M00-09-audit-log` | 2026-12-01 |
 | M00-10 | Links to WHIN-Finance and WHIN-CRM | Must | L | In progress | `story/M00-10-links-to-whin-finance-and-whin-crm` |  |
 
