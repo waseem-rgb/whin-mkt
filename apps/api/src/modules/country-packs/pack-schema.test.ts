@@ -27,7 +27,7 @@ describe('country pack data (M00-07)', () => {
     expect([...packs.keys()]).toEqual(['AE', 'IN']);
     const india = packs.get('IN')!;
     const uae = packs.get('AE')!;
-    expect(india).toMatchObject({ currency: 'INR', timeZone: 'Asia/Kolkata', languages: ['en', 'hi'], numberGrouping: 'lakh', tax: { label: 'GST' } });
+    expect(india).toMatchObject({ currency: 'INR', timeZone: 'Asia/Kolkata', languages: ['en', 'hi'], numberGrouping: 'lakh', fiscalYearStartMonth: 4, tax: { label: 'GST' } });
     expect(uae).toMatchObject({ currency: 'AED', timeZone: 'Asia/Dubai', languages: ['en', 'ar'], numberGrouping: 'international', tax: { label: 'VAT' } });
     expect(india.quietHours.promotional).toMatchObject({ start: '10:00', end: '21:00' });
     expect(uae.quietHours.promotional).toMatchObject({ start: '09:00', end: '18:00', recipientTimeZone: 'warn' });
@@ -148,6 +148,7 @@ describe('a new country added as data only (R-PACK-1)', () => {
     languages: ['en', 'fr'],
     defaultLanguage: 'en',
     numberGrouping: 'international',
+    fiscalYearStartMonth: 1,
     tax: { label: 'VAT', note: 'Through Finance.' },
     laws: [{ id: 'zz-privacy', name: 'Testland Privacy Act', notes: 'Consent for marketing.', source: { name: 'Testland Gazette' } }],
     jurisdictions: [{ code: 'national', name: { en: 'Testland', ar: 'أرض الاختبار', hi: 'टेस्टलैंड' }, lawIds: ['zz-privacy'] }],

@@ -1,0 +1,15 @@
+/* M00-11: the person's own account pages. Handbook tokens only; logical properties only. */
+.account-page {
+  display: grid;
+  gap: var(--section-gap);
+  max-inline-size: 40rem;
+}
+
+.account-fields {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.account-fields .muted {
+  margin: 0;
+}

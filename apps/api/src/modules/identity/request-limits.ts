@@ -1,0 +1,25 @@
+// M00-11: attempt limits for the sign-up and password endpoints, kept in the same table as the
+// sign-in library's own limits (identity.rate_limits) under keys starting with "v1:". A fixed
+// window per key: the first request opens it, `max` requests fit in it.
+import type pg from 'pg';
+import { ApiError } from '../../errors/api-error.js';
+
+export type Limit = { key: string; max: number; seconds: number };
+
+/** Counts one request against each limit; over any of them: 429 too_many_requests. */
+export async function checkLimits(pool: Pick<pg.Pool, 'query'>, limits: Limit[]): Promise<void> {
+  const now = Date.now();
+  let over = false;
+  for (const limit of limits) {
+    const { rows } = await pool.query<{ count: number }>(
+      `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, 1, $2)
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN 1 ELSE rate_limits.count + 1 END,
+         last_request = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $2 ELSE rate_limits.last_request END
+       RETURNING count`,
+      [`v1:${limit.key}`, now, limit.seconds * 1000],
+    );
+    if (rows[0]!.count > limit.max) over = true;
+  }
+  if (over) throw new ApiError(429, 'too_many_requests');
+}

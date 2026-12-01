@@ -60,6 +60,8 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
   if (languages.some((l) => !/^[a-z]{2}$/.test(l))) pack.problem('languages', 'use two-letter codes such as en, ar, hi');
   pack.string('defaultLanguage', { oneOf: languages });
   pack.string('numberGrouping', { oneOf: ['lakh', 'international'] });
+  // M00-11: the month a new company's fiscal year starts (1 = January … 12 = December).
+  if (pack.number('fiscalYearStartMonth', { integer: true, min: 1 }) > 12) pack.problem('fiscalYearStartMonth', 'use 1 to 12');
   const tax = pack.object('tax');
   tax?.string('label');
   tax?.string('note');

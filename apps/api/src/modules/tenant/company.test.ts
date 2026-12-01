@@ -3,7 +3,7 @@ import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER } from '../../../test/sample-data.js';
 import { createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
-import { countryDefaults } from './company-input.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
 
 describe('company and brands (M00-04)', () => {
   let app: INestApplication;
@@ -23,7 +23,9 @@ describe('company and brands (M00-04)', () => {
     await app.close();
   });
 
-  it('country defaults: India INR, Asia/Kolkata, April, lakh; UAE AED, Asia/Dubai, January, mainland', () => {
+  it('country defaults (from the country packs, M00-11): India INR, Asia/Kolkata, April, lakh; UAE AED, Asia/Dubai, January, mainland', () => {
+    const packs = new CountryPacksService();
+    const countryDefaults = (code: string) => packs.companyDefaults(code);
     expect(countryDefaults('IN')).toEqual({
       currency: 'INR',
       timeZone: 'Asia/Kolkata',

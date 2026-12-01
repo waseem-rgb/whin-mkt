@@ -29,7 +29,9 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-const TEXTS: Record<'code' | 'invite', Record<Language, EmailTexts>> = {
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed';
+
+const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
     en: {
       subject: 'Your WHIN-MKT sign-in code: {code}',
@@ -73,6 +75,93 @@ const TEXTS: Record<'code' | 'invite', Record<Language, EmailTexts>> = {
       footer: 'अगर आपको इसकी उम्मीद नहीं थी, तो इस ईमेल को अनदेखा कर सकते हैं।',
     },
   },
+  // M00-11: company sign-up and password reset.
+  signup_code: {
+    en: {
+      subject: 'Your WHIN-MKT sign-up code: {code}',
+      greeting: 'Hello {name},',
+      body: 'Use this code to confirm your email and create {company} on WHIN-MKT. It works once, for 10 minutes.',
+      footer: 'If you did not sign up, you can ignore this email: nothing is created without the code.',
+    },
+    ar: {
+      subject: 'رمز التسجيل في WHIN-MKT: {code}',
+      greeting: 'مرحبًا {name}،',
+      body: 'استخدم هذا الرمز لتأكيد بريدك الإلكتروني وإنشاء {company} على WHIN-MKT. يصلح لمرة واحدة ولمدة 10 دقائق.',
+      footer: 'إذا لم تقم بالتسجيل، يمكنك تجاهل هذه الرسالة: لا يُنشأ شيء دون الرمز.',
+    },
+    hi: {
+      subject: 'आपका WHIN-MKT साइन-अप कोड: {code}',
+      greeting: 'नमस्ते {name},',
+      body: 'अपना ईमेल पक्का करने और WHIN-MKT पर {company} बनाने के लिए यह कोड इस्तेमाल करें। यह एक बार, 10 मिनट तक काम करता है।',
+      footer: 'अगर आपने साइन अप नहीं किया, तो इस ईमेल को अनदेखा कर सकते हैं: कोड के बिना कुछ नहीं बनता।',
+    },
+  },
+  signup_exists: {
+    en: {
+      subject: 'Someone tried to sign up to WHIN-MKT with your email',
+      greeting: 'Hello {name},',
+      body: 'Someone tried to create a new WHIN-MKT account with this email address. You already have an account: sign in, or reset your password if you have forgotten it.',
+      button: 'Reset your password',
+      footer: 'If this was not you, you can ignore this email. Nothing was changed.',
+    },
+    ar: {
+      subject: 'حاول شخص ما التسجيل في WHIN-MKT ببريدك الإلكتروني',
+      greeting: 'مرحبًا {name}،',
+      body: 'حاول شخص ما إنشاء حساب جديد في WHIN-MKT بعنوان البريد الإلكتروني هذا. لديك حساب بالفعل: سجّل الدخول، أو أعد تعيين كلمة المرور إذا نسيتها.',
+      button: 'إعادة تعيين كلمة المرور',
+      footer: 'إذا لم تكن أنت، يمكنك تجاهل هذه الرسالة. لم يتغيّر شيء.',
+    },
+    hi: {
+      subject: 'किसी ने आपके ईमेल से WHIN-MKT पर साइन अप करने की कोशिश की',
+      greeting: 'नमस्ते {name},',
+      body: 'किसी ने इस ईमेल पते से WHIN-MKT का नया खाता बनाने की कोशिश की। आपका खाता पहले से है: साइन इन करें, या पासवर्ड भूल गए हों तो उसे रीसेट करें।',
+      button: 'अपना पासवर्ड रीसेट करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा कर सकते हैं। कुछ नहीं बदला गया।',
+    },
+  },
+  reset: {
+    en: {
+      subject: 'Reset your WHIN-MKT password',
+      greeting: 'Hello {name},',
+      body: 'Open the link to choose a new password. The link works once, for 30 minutes. After the reset you are signed out everywhere.',
+      button: 'Choose a new password',
+      footer: 'If you did not ask for this, you can ignore this email. Your password stays the same.',
+    },
+    ar: {
+      subject: 'إعادة تعيين كلمة مرور WHIN-MKT',
+      greeting: 'مرحبًا {name}،',
+      body: 'افتح الرابط لاختيار كلمة مرور جديدة. يصلح الرابط لمرة واحدة ولمدة 30 دقيقة. بعد إعادة التعيين يُسجَّل خروجك من كل الأجهزة.',
+      button: 'اختيار كلمة مرور جديدة',
+      footer: 'إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة. تبقى كلمة المرور كما هي.',
+    },
+    hi: {
+      subject: 'अपना WHIN-MKT पासवर्ड रीसेट करें',
+      greeting: 'नमस्ते {name},',
+      body: 'नया पासवर्ड चुनने के लिए लिंक खोलें। लिंक एक बार, 30 मिनट तक काम करता है। रीसेट के बाद आप हर जगह से साइन आउट हो जाते हैं।',
+      button: 'नया पासवर्ड चुनें',
+      footer: 'अगर आपने यह नहीं माँगा, तो इस ईमेल को अनदेखा कर सकते हैं। आपका पासवर्ड वही रहेगा।',
+    },
+  },
+  password_changed: {
+    en: {
+      subject: 'Your WHIN-MKT password was changed',
+      greeting: 'Hello {name},',
+      body: 'The password of your WHIN-MKT account was just changed, and your other sessions were signed out.',
+      footer: 'If this was not you, reset your password at once and tell your company owner.',
+    },
+    ar: {
+      subject: 'تم تغيير كلمة مرور WHIN-MKT',
+      greeting: 'مرحبًا {name}،',
+      body: 'تم للتو تغيير كلمة مرور حسابك في WHIN-MKT، وسُجّل الخروج من جلساتك الأخرى.',
+      footer: 'إذا لم تكن أنت، فأعد تعيين كلمة المرور فورًا وأبلغ مالك شركتك.',
+    },
+    hi: {
+      subject: 'आपका WHIN-MKT पासवर्ड बदल दिया गया',
+      greeting: 'नमस्ते {name},',
+      body: 'आपके WHIN-MKT खाते का पासवर्ड अभी बदला गया, और आपके दूसरे सेशन से साइन आउट कर दिया गया।',
+      footer: 'अगर यह आप नहीं थे, तो तुरंत अपना पासवर्ड रीसेट करें और अपनी कंपनी के मालिक को बताएँ।',
+    },
+  },
 };
 
 /**
@@ -80,7 +169,7 @@ const TEXTS: Record<'code' | 'invite', Record<Language, EmailTexts>> = {
  * invitation has one button link (pass `url`). Values are escaped: people type names.
  */
 export function buildEmail(
-  kind: 'code' | 'invite',
+  kind: EmailKind,
   to: string,
   language: Language,
   values: Record<string, string>,
@@ -95,11 +184,13 @@ export function buildEmail(
   const code = values.code;
   const action = code
     ? `<p dir="ltr" style="margin:24px 0;font-size:32px;font-weight:bold;letter-spacing:8px;font-family:monospace">${escapeHtml(code)}</p>`
-    : `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0b2545;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">${html(texts.button ?? '')}</a></p>`;
+    : !url
+      ? ''
+      : `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0b2545;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">${html(texts.button ?? '')}</a></p>`;
   return {
     to,
     subject: plain(texts.subject),
-    text: [plain(texts.greeting), '', plain(texts.body), '', code ?? url, '', plain(texts.footer)].join('\n'),
+    text: [plain(texts.greeting), '', plain(texts.body), '', ...(code || url ? [code ?? url, ''] : []), plain(texts.footer)].join('\n'),
     // Email programs do not support CSS variables: the brand navy and ink are written out.
     html: `<div dir="${dir}" lang="${language}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2a37;max-width:520px">
 <p>${html(texts.greeting)}</p><p>${html(texts.body)}</p>${action}<p style="color:#5b6472;font-size:13px">${html(texts.footer)}</p></div>`,

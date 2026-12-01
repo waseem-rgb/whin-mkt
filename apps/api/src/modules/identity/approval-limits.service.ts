@@ -135,6 +135,20 @@ export class ApprovalLimitsService {
     });
   }
 
+  /**
+   * M00-11: a new company starts with every limited role's default written down, so an Owner sees
+   * the same numbers the checks use. Runs inside the new company's transaction.
+   */
+  async createDefaults(client: pg.PoolClient, currency: string, userId: string): Promise<void> {
+    for (const role of LIMITED_ROLES) {
+      const limit = defaultLimit(role, currency);
+      await client.query(
+        'INSERT INTO identity.approval_limits (role, max_audience, max_spend, updated_by) VALUES ($1, $2, $3, $4)',
+        [role, limit.maxAudience, limit.maxSpend, userId],
+      );
+    }
+  }
+
   private async read(client: pg.PoolClient): Promise<RoleLimits[]> {
     const { rows: company } = await client.query<{ currency: string }>('SELECT currency FROM tenant.companies');
     const currency = company[0]?.currency;
