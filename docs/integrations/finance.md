@@ -42,6 +42,7 @@ the detail goes to the server log only), no address or key → `not_configured`.
 | `listCardSpend(since)` | `GET /v1/expenses?filter[paidThrough]=card&…` | list exists; the card filter is requested |
 | `listPurchaseOrders(since)` | `GET /v1/purchase-orders?…` | route exists, **not yet open to API keys** (requested) |
 | `createCostCentreBudget(input)` | `POST /v1/budgets` (cost centre = a WHIN-Finance dimension value, `GET /v1/dimensions`) | **requested** |
+| `updateCostCentreBudget(id, input)` (M03-03) | `PATCH /v1/budgets/{id}` with `Idempotency-Key` = our line slot id + amount | **requested** |
 | `createPaymentLink(input)` | `POST /v1/payment-links` | route exists, not yet open to API keys (requested) |
 | `createCreditNote(input)` | `POST /v1/credit-notes` | exists |
 
@@ -69,6 +70,36 @@ Content-Type: application/json
 
 Answer `201`: the same fields plus `"id": "bud_…"`, `"status": "active"`, `"createdAt": "2026-12-01T09:00:00.000Z"`.
 The same `reference` again returns the same budget.
+
+### M03-03 / M03-04: how WHIN-MKT uses budgets and spend
+
+- **Budgets out.** When a plan (or a change request) is approved and the Finance link is
+  Connected, each budget line in force becomes one Finance budget: `reference` = the line's
+  **slot id** (stable across plan versions), `costCentreCode` = `mkt-<last 8 of plan id>-<last 8 of
+  slot id>`, period = the line's quarter, amount = the line amount with the currency's decimals.
+  WHIN-MKT stores Finance's `id` per line (`spend.finance_budgets`); a later change calls
+  `updateCostCentreBudget(id, …)`; a line removed by a change request is updated to `0.00`. Because
+  `reference` is ours, switching the link off and on never makes a second budget. Failures are kept
+  per line (Failed + reason, **Retry** on the Budget & spend page); nothing is sent while the link
+  is not Connected (lines simply stay in WHIN-MKT).
+- **Spend in.** Purchase orders (committed: the PO total less its non-void bills), bills and card
+  spend (actual) are pulled by cursor every 15 minutes and on "Refresh now", into a local mirror
+  (`spend.finance_items`, upsert by document id: idempotent). A document is matched to a budget line
+  by `costCentreCode` (or `marketingReference`) equal to the line's code; the rest is **Untagged**,
+  where a person can tag it — that tag is kept in WHIN-MKT only (writing tags back to Finance is for
+  later, when its API allows it). An amount with a non-zero digit beyond the currency's decimals
+  stops the refresh (`amount_not_exact`): figures always equal Finance's to the paisa/fils.
+- **Decisions (M03-03/04, autopilot 2 Dec 2026).** The spend source is switched explicitly
+  (Budget & spend → "Use WHIN-Finance for spend"), by people with `integrations:manage` (Owner,
+  Marketing manager), only while the link is Connected; it is audited. If the link drops later,
+  Finance stays the source and the page shows the last refresh with a "not connected" note.
+  Budget lines keep a stable **slot id** across plan versions (`planning.budget_lines.slot_id`),
+  which spend tags and Finance budgets use. A plan line carries spend from any date (the plan's
+  period is not enforced on tags). Receipts are stored in the database (`spend.receipts`, bytea).
+- **Mock.** `updateCostCentreBudget` keeps id and reference. A budget whose name contains
+  `FAIL-TEST` is refused (`finance_refused`) so "Failed → Retry" can be tried by hand. The seed tags
+  some of Lotus Retail's sample documents with its plan's line codes (PO-IN-0101, BILL-IN-0201/0202,
+  EXP-IN-0301/0302).
 
 ### Money: WHIN-Finance's raw shape and our normalised shape
 

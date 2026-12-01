@@ -657,6 +657,32 @@ const MESSAGES = {
     ar: 'لم يتمكن وكيل المحتوى من إعادة صياغة هذا النص. جرّب نصًا أقصر أو حاول لاحقًا.',
     hi: 'कंटेंट एजेंट यह टेक्स्ट दोबारा नहीं लिख सका। छोटा टेक्स्ट आज़माएँ या बाद में फिर कोशिश करें।',
   },
+  // M03-04, M03-03: spend actuals and budgets sent to WHIN-Finance
+  spend_amount_invalid: {
+    en: 'Enter an amount above zero with no more decimals than the currency has (2 for INR and AED). Amounts are never rounded.',
+    ar: 'أدخل مبلغًا أكبر من صفر دون منازل عشرية أكثر مما تسمح به العملة (منزلتان للروبية والدرهم). لا تُقرَّب المبالغ أبدًا.',
+    hi: 'शून्य से ज़्यादा राशि डालें, मुद्रा से ज़्यादा दशमलव अंक नहीं (INR और AED के लिए 2)। राशियाँ कभी राउंड नहीं की जातीं।',
+  },
+  spend_receipt_type: {
+    en: 'A receipt must be a PDF, JPG or PNG file.',
+    ar: 'يجب أن يكون الإيصال ملف PDF أو JPG أو PNG.',
+    hi: 'रसीद PDF, JPG या PNG फ़ाइल होनी चाहिए।',
+  },
+  spend_receipt_too_large: {
+    en: 'A receipt can be at most 5 MB.',
+    ar: 'يمكن أن يكون حجم الإيصال 5 ميغابايت على الأكثر.',
+    hi: 'रसीद ज़्यादा से ज़्यादा 5 MB की हो सकती है।',
+  },
+  spend_finance_not_connected: {
+    en: 'WHIN-Finance is not connected. Connect and test it in Settings → Integrations first.',
+    ar: 'WHIN-Finance غير متصل. اربطه واختبره أولًا من الإعدادات ← التكاملات.',
+    hi: 'WHIN-Finance जुड़ा नहीं है। पहले सेटिंग्स → इंटीग्रेशन में इसे जोड़ें और जाँचें।',
+  },
+  spend_plan_not_approved: {
+    en: 'Only an approved plan’s budget is sent to WHIN-Finance.',
+    ar: 'تُرسَل ميزانية الخطة المعتمدة فقط إلى WHIN-Finance.',
+    hi: 'सिर्फ़ मंज़ूर प्लान का बजट WHIN-Finance को भेजा जाता है।',
+  },
   // M03-01, M03-02: marketing plan, goals and budget split
   plan_period_invalid: {
     en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',

@@ -10,6 +10,7 @@ import { seedPrivacySamples } from './seed-privacy.ts';
 import { seedSegmentSamples } from './seed-segments.ts';
 import { seedInboxSamples } from './seed-inbox.ts';
 import { seedPlanSamples } from './seed-plans.ts';
+import { seedSpendSamples } from './seed-spend.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -150,6 +151,7 @@ export async function seed(adminUrl: string, password: string, log = console.log
       // M03-01, M03-02: a sample marketing plan (Lotus approved, Desert Bloom draft).
       const person = (email: string) => ({ id: userIds.get(email)!, name: SAMPLE_USERS.find((user) => user.email === email)!.name });
       await seedPlanSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), company.country === 'IN' ? person('manager@lotusretail.test') : null);
+      await seedSpendSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

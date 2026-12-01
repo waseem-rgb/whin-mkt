@@ -105,7 +105,8 @@ describe('Marketing plans over the API (M03-01, M03-02)', () => {
     expect(bySource.revenue.source).toBe('mkt_purchases');
     expect(bySource.won_deals.source).toBe('mkt_purchases');
     expect(bySource.sqls).toMatchObject({ value: null, source: 'lead_stages_later' });
-    expect(bySource.roi).toMatchObject({ value: null, source: 'no_spend_yet' });
+    // M03-04: ROI now uses the company's spend source (the seeded built-in spend), with revenue's source.
+    expect(bySource.roi.source).toBe('mkt_purchases');
     expect(bySource.custom).toMatchObject({ value: null, source: 'no_live_source' });
     // A purchase recorded now raises revenue by exactly its amount.
     const contact = (await owner.post('/v1/contacts').send({ firstName: 'Plan', lastName: unique(), email: `p.${unique()}@example.in` }).expect(201)).body;

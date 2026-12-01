@@ -69,4 +69,8 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M03-01 | ROI shows "No spend recorded yet": no spend actuals until M03-04 (or WHIN-Finance when linked) | M03-04: `GoalProgressService.useSpend()` |
 | M03-01 | A plan request that was sent back and then submitted again from the plan (not from the Inbox) leaves the old sent-back request in "Raised by me"; approving it later is refused ("older version of the plan") but it must be withdrawn by hand | Later: InboxService.withdraw inside the caller's transaction |
 | M03-02 | Budget lines are campaign *slots*: `campaign_id` exists but no campaign can be attached yet; the Hierarchy shows "No campaign attached yet" | M04 campaigns |
-| M03-02 | The **Budget & spend** app stays "Coming soon": the budget split lives on the plan's Budget tab; spend and budget-vs-actual come with M03-03/M03-04 | M03-03, M03-04 |
+| M03-04 | Receipts are not virus-scanned (no scanner in this stack); they are type-checked by their first bytes, ≤ 5 MB, stored in the database and downloaded as attachments only | Deployment phase: a scanner (e.g. ClamAV) before storing |
+| M03-04 | Tags given to WHIN-Finance documents in WHIN-MKT are not written back to Finance (its API has no tag write yet) | When WHIN-Finance offers it |
+| M03-04 | The live WHIN-Finance link still answers "not yet" for budgets and spend lists (mock only), as for every M00-10 live call | Live Finance phase |
+| M03-04 | Spend in another currency is stored with its original amount and a rate note only; no conversion. Finance documents in another currency are kept but not counted | Later (FX) |
+| M03-04 | ROI on a plan uses all actual spend of the company in the goal's period (tagged or not), not only the plan's lines | M10 ROI |

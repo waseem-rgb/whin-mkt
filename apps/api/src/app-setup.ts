@@ -42,6 +42,9 @@ export function setUpApp(app: INestApplication): INestApplication {
   server.post(WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // M01-02: an import's file arrives as base64 JSON (a 10 MB file is about 13.4 MB as text).
   server.post('/v1/contacts/imports', express.json({ limit: '15mb' }));
+  // M03-04: spend imports and receipts (≤ 5 MB, sent as base64).
+  server.post('/v1/spend/imports', express.json({ limit: '15mb' }));
+  server.post('/v1/spend/receipts', express.json({ limit: '8mb' }));
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   server.use(requestContextMiddleware);

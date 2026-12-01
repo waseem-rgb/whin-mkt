@@ -133,7 +133,8 @@ export function groupAmount(amount: string, numberFormat: string): string {
 }
 
 export type GoalInput = { metric: GoalMetric; label: string | null; target: string; targetDate: string; brandId: string | null; channel: Channel | null };
-export type LineInput = { period: string; campaignName: string; campaignId: string | null; channel: Channel; amount: string };
+/** slotId (M03-04): the line's stable identity across versions; null = a new line. */
+export type LineInput = { period: string; campaignName: string; campaignId: string | null; channel: Channel; amount: string; slotId?: string | null };
 
 const PERCENT = /^\d{1,6}(\.\d{1,2})?$/;
 const WHOLE = /^\d{1,12}$/;
@@ -201,6 +202,7 @@ export function readLines(value: unknown, periods: readonly string[], problems: 
       campaignId: campaignId as string | null,
       channel: item.channel as Channel,
       amount: isMoney(item.amount) ? normaliseAmount(item.amount) : '0',
+      slotId: isUuid(item.slotId) ? item.slotId : null,
     };
   });
 }

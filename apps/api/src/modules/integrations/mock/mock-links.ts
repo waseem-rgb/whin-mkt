@@ -126,6 +126,20 @@ function mockTest(system: System, apiKey: string | null): TestOutcome {
 
 const now = () => new Date().toISOString();
 
+/** The mock refuses a write the way WHIN-Finance would (a 4xx answer): the reason is a short code. */
+export class MockFinanceRefused extends Error {
+  override name = 'MockFinanceRefused';
+  constructor(readonly reason: string) {
+    super(`Mock WHIN-Finance refused: ${reason}`);
+  }
+}
+
+/** A budget whose name contains this word is refused by the mock, so "Failed → Retry" can be tried by hand. */
+export const MOCK_FAIL_WORD = 'FAIL-TEST';
+function refuseTestFailure(input: CostCentreBudgetInput): void {
+  if (input.name.toUpperCase().includes(MOCK_FAIL_WORD)) throw new MockFinanceRefused('finance_refused');
+}
+
 export class MockFinanceLink implements FinanceLink {
   readonly system = 'finance' as const;
   readonly mode = 'mock' as const;
@@ -140,7 +154,16 @@ export class MockFinanceLink implements FinanceLink {
   }
 
   createCostCentreBudget(input: CostCentreBudgetInput): Promise<CostCentreBudget> {
+    refuseTestFailure(input);
     return this.store.createOnce('cost_centre_budget', input.reference, () => ({ ...input, id: `ccb-${randomUUID()}`, status: 'active' as const, createdAt: now() }));
+  }
+
+  /** M03-03: the budget keeps its id and reference; amount, name and period change. */
+  async updateCostCentreBudget(id: string, input: CostCentreBudgetInput): Promise<CostCentreBudget> {
+    refuseTestFailure(input);
+    const existing = await this.store.find<CostCentreBudget>('cost_centre_budget', input.reference);
+    if (!existing || existing.id !== id) throw new MockFinanceRefused('budget_not_found');
+    return this.store.put('cost_centre_budget', input.reference, { ...existing, ...input, id, reference: existing.reference });
   }
 
   listPurchaseOrders(since: Cursor, limit?: number) {
