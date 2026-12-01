@@ -1,6 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import { toNodeHandler } from 'better-auth/node';
-import type { Express } from 'express';
+import express, { type Express } from 'express';
+import { APP_CONFIG } from './config.module.js';
+import type { AppConfig } from './config.js';
+import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
@@ -11,21 +14,27 @@ import { clientIpMiddleware } from './modules/identity/client-ip.js';
  * No CORS: browsers reach the API only through the web app's /api proxy (same origin).
  */
 export function setUpApp(app: INestApplication): INestApplication {
-  const express = app.getHttpAdapter().getInstance() as Express;
-  express.disable('x-powered-by');
-  express.use(requestIdMiddleware);
+  const server = app.getHttpAdapter().getInstance() as Express;
+  server.disable('x-powered-by');
+  server.use(requestIdMiddleware);
   // M00-04: the visitor's address comes from the connection only, never from a header they sent.
-  express.use(clientIpMiddleware);
+  server.use(clientIpMiddleware);
+  // M00-04 security review: changes come only from the web app itself, and /v1 bodies are JSON.
+  const config = optional<AppConfig>(app, APP_CONFIG);
+  if (config) server.use(sameOriginGuard(config.webOrigin));
   // The sign-in endpoints (Better Auth) at /auth/... (the browser calls /api/auth/... on the web app).
+  // Before the JSON parser: the library reads the body itself.
   const auth = optional<Auth>(app, AUTH);
-  if (auth) express.all(`${AUTH_BASE_PATH}/{*path}`, toNodeHandler(auth));
+  if (auth) server.all(`${AUTH_BASE_PATH}/{*path}`, toNodeHandler(auth));
+  // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
+  server.use(express.json({ limit: '1mb' }));
   app.setGlobalPrefix('v1', { exclude: ['health', 'health/{*path}'] });
   app.enableShutdownHooks();
   return app;
 }
 
 /** A provider the app may not have (small test apps without the identity module). */
-function optional<T>(app: INestApplication, token: symbol): T | null {
+function optional<T>(app: INestApplication, token: symbol | string): T | null {
   try {
     return app.get<T>(token, { strict: false });
   } catch {

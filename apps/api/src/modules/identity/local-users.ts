@@ -1,5 +1,6 @@
-// Creating a person who signs in locally (email + password + emailed code): one row in users and
-// one "credential" account holding the password hash, in the shape Better Auth reads.
+// Creating a person who signs in locally (email + password + emailed code): one row in users, one
+// "credential" account holding the password hash and one two-step row (wrong-code counter), in the
+// shape Better Auth reads.
 // Used by invitations and by the seed script, so it has no relative imports.
 import type pg from 'pg';
 
@@ -22,6 +23,13 @@ export async function insertLocalUser(client: pg.ClientBase, user: NewLocalUser)
     `INSERT INTO identity.accounts (account_id, provider_id, user_id, password, updated_at)
      VALUES ($1::text, 'credential', $1::uuid, $2, now())`,
     [id, user.passwordHash],
+  );
+  // The two-step add-on counts wrong codes per person in this row (10 in a row: 15-minute lock).
+  // Only emailed codes are used: authenticator apps and backup codes are switched off, so the
+  // secret and backup codes are placeholders that are never read.
+  await client.query(
+    `INSERT INTO identity.two_factors (secret, backup_codes, user_id) VALUES ('otp-only', '', $1)`,
+    [id],
   );
   return id;
 }

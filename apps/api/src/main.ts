@@ -12,6 +12,6 @@ if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
 // Fail fast, with every settings problem named, before anything starts.
 const config = loadConfig();
 
-const app = setUpApp(await NestFactory.create(AppModule));
+const app = setUpApp(await NestFactory.create(AppModule, { bodyParser: false }));
 await app.listen(config.apiPort, config.apiHost);
 console.log(`WHIN-MKT API on http://localhost:${config.apiPort} (health: /health)`);

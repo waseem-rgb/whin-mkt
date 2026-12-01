@@ -5,7 +5,7 @@ import type { Response } from 'express';
 import { ApiError } from '../../errors/api-error.js';
 import { type Language, LANGUAGES } from '../../errors/messages.js';
 import { Database } from '../../database/database.js';
-import { AUTH, type Auth } from './auth.js';
+import { AUTH, type Auth, SESSION_MAX_DAYS } from './auth.js';
 import { MembershipsService } from './memberships.service.js';
 import { PUBLIC_METADATA, type RequestWithAuth } from './session-context.js';
 
@@ -34,6 +34,11 @@ export class SessionGuard implements CanActivate {
       returnHeaders: true,
     });
     if (!found) throw new ApiError(401, 'unauthorized');
+    // However active, a session ends 30 days after signing in (ASVS L2): sign in again.
+    if (Date.now() - new Date(found.session.createdAt).getTime() > SESSION_MAX_DAYS * 24 * 60 * 60 * 1000) {
+      await this.database.pool.query('DELETE FROM identity.sessions WHERE id = $1', [found.session.id]);
+      throw new ApiError(401, 'unauthorized');
+    }
     // A session that was extended sends its refreshed cookie back.
     const refreshed = headers.getSetCookie();
     if (refreshed.length > 0) http.getResponse<Response>().append('Set-Cookie', refreshed);

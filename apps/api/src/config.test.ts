@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, LOCAL_EXAMPLE_SECRET, loadConfig } from './config.js';
 
 describe('settings (M00-02)', () => {
   const good = {
@@ -36,5 +36,16 @@ describe('settings (M00-02)', () => {
 
   it('refuses a database address that is not PostgreSQL', () => {
     expect(() => loadConfig({ ...good, DATABASE_APP_URL: 'mysql://x' })).toThrow(/postgres/);
+  });
+
+  it('production refuses the example secret and a non-https web address (M00-04 review)', () => {
+    const production = { ...good, NODE_ENV: 'production', WEB_ORIGIN: 'https://mkt.whinerp.example' };
+    expect(() => loadConfig({ ...production, BETTER_AUTH_SECRET: LOCAL_EXAMPLE_SECRET })).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() => loadConfig({ ...production, BETTER_AUTH_SECRET: 'x'.repeat(30) + '-change-me' })).toThrow(/local example/);
+    expect(() => loadConfig({ ...production, BETTER_AUTH_SECRET: 'short' })).toThrow(/at least 32/);
+    expect(() => loadConfig({ ...production, WEB_ORIGIN: 'http://mkt.whinerp.example' })).toThrow(/https/);
+    expect(loadConfig(production).webOrigin).toBe('https://mkt.whinerp.example');
+    // On this Mac the example secret is fine.
+    expect(loadConfig({ ...good, BETTER_AUTH_SECRET: LOCAL_EXAMPLE_SECRET }).authSecret).toBe(LOCAL_EXAMPLE_SECRET);
   });
 });

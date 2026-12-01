@@ -21,6 +21,9 @@ export type AppConfig = {
   sessionCookiePrefix: string;
 };
 
+/** The secret in .env.example: fine on this Mac, refused in production. */
+export const LOCAL_EXAMPLE_SECRET = 'local-only-whin-mkt-secret-change-me-0001';
+
 export class ConfigError extends Error {
   override name = 'ConfigError';
 }
@@ -47,9 +50,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const authSecret = env.BETTER_AUTH_SECRET ?? '';
   if (authSecret.length < 32) problems.push('BETTER_AUTH_SECRET must be at least 32 characters (copy it from .env.example)');
+  // Production never runs with the local example secret (security review, M00-04).
+  if (nodeEnv === 'production' && (authSecret === LOCAL_EXAMPLE_SECRET || /change-me/i.test(authSecret))) {
+    problems.push('BETTER_AUTH_SECRET is the local example value: set a real random secret in production');
+  }
 
   const webOrigin = (env.WEB_ORIGIN ?? `http://localhost:${env.WEB_PORT ?? 3200}`).replace(/\/+$/, '');
   if (!/^https?:\/\/[^/]+$/.test(webOrigin)) problems.push('WEB_ORIGIN must look like http://localhost:3200');
+  else if (nodeEnv === 'production' && !webOrigin.startsWith('https://')) {
+    problems.push('WEB_ORIGIN must start with https:// in production (secure sign-in cookies)');
+  }
 
   if (problems.length) throw new ConfigError(`Settings problem: ${problems.join('; ')}.`);
   const apiHost = env.API_HOST ?? '127.0.0.1';

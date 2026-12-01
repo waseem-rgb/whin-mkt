@@ -10,8 +10,15 @@ import { CountryPacksModule } from './modules/country-packs/country-packs.module
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
 @Module({
-  imports: [ConfigModule, DatabaseModule, HealthModule, IdentityModule],
-import { CountryPacksModule } from './modules/country-packs/country-packs.module.js';
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    HealthModule,
+    // M00-04: sign-in, sessions, companies, brands and people.
+    IdentityModule,
+    // M00-07: country packs and the rules engine.
+    CountryPacksModule,
+  ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })
 export class AppModule {}

@@ -157,7 +157,7 @@ describe('sign-in: email + password + emailed code (M00-04)', () => {
       const response = await request(server).get(path).expect(401);
       expect(response.body.error.code).toBe('unauthorized');
     }
-    await request(server).patch('/v1/company').send({ displayName: 'x' }).expect(401);
+    await request(server).patch('/v1/company').set('Origin', ORIGIN).send({ displayName: 'x' }).expect(401);
     await request(server).get('/health').expect(200);
   });
 
@@ -166,6 +166,126 @@ describe('sign-in: email + password + emailed code (M00-04)', () => {
     await agent.get('/v1/session').expect(200);
     await agent.post('/auth/sign-out').set('Origin', ORIGIN).send({}).expect(200);
     await agent.get('/v1/session').expect(401);
+  });
+});
+
+describe('security review fixes (M00-04)', () => {
+  let app: INestApplication;
+  const mailer = new RecordingMailer();
+
+  beforeAll(async () => {
+    app = await createTestApp(mailer);
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+  beforeEach(resetSignInLimits);
+
+  const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000');
+
+  it('10 wrong codes in a row, over several codes, lock two-step sign-in even for the right code', async () => {
+    const agent = request.agent(app.getHttpServer());
+    let code = '';
+    for (const wrongTries of [4, 4, 2]) {
+      await startSignIn(agent, LOTUS_MARKETER).expect(200);
+      await sendCode(agent).expect(200);
+      code = mailer.codeFor(LOTUS_MARKETER);
+      for (let attempt = 0; attempt < wrongTries; attempt += 1) {
+        const refused = await enterCode(agent, wrongFor(code));
+        expect(refused.status).not.toBe(200);
+      }
+    }
+    const locked = await enterCode(agent, code);
+    expect(locked.status).toBe(429);
+    expect(locked.body.code).toBe('ACCOUNT_TEMPORARILY_LOCKED');
+    await agent.get('/v1/session').expect(401);
+  });
+
+  it('every local person has a wrong-code counter (seeded and invited people alike)', async () => {
+    const { rows } = await asAdmin((admin) =>
+      admin.query(`SELECT count(*)::int AS missing FROM identity.users u
+                    WHERE NOT EXISTS (SELECT 1 FROM identity.two_factors t WHERE t.user_id = u.id)`),
+    );
+    expect(rows[0].missing).toBe(0);
+  });
+
+  it('"trust this device" is ignored: the next sign-in asks for a code again', async () => {
+    const agent = request.agent(app.getHttpServer());
+    await startSignIn(agent, LOTUS_MARKETER).expect(200);
+    await sendCode(agent).expect(200);
+    const done = await agent
+      .post('/auth/two-factor/verify-otp')
+      .set('Origin', ORIGIN)
+      .send({ code: mailer.codeFor(LOTUS_MARKETER), trustDevice: true })
+      .expect(200);
+    const cookies = (done.headers['set-cookie'] as unknown as string[]) ?? [];
+    expect(cookies.some((line) => /trust_device=[^;]+/.test(line))).toBe(false);
+    await agent.post('/auth/sign-out').set('Origin', ORIGIN).send({}).expect(200);
+    const again = await startSignIn(agent, LOTUS_MARKETER).expect(200);
+    expect(again.body.twoFactorRedirect).toBe(true);
+  });
+
+  it('library endpoints we do not use are closed', async () => {
+    const server = app.getHttpServer();
+    for (const path of ['/auth/verify-password', '/auth/update-session', '/auth/sign-in/social', '/auth/refresh-token']) {
+      const response = await request(server).post(path).set('Origin', ORIGIN).send({});
+      expect(response.status, path).toBe(404);
+    }
+    const info = await request(server).get('/auth/account-info');
+    expect(info.status).toBe(404);
+  });
+
+  it('a session ends 30 days after signing in, however active', async () => {
+    const agent = await signedIn(app, mailer, LOTUS_MARKETER);
+    await agent.get('/v1/session').expect(200);
+    // The newest session of this person is the one just opened.
+    const { rows } = await asAdmin((admin) =>
+      admin.query(
+        `UPDATE identity.sessions SET created_at = now() - interval '31 days'
+          WHERE id = (SELECT s.id FROM identity.sessions s JOIN identity.users u ON u.id = s.user_id
+                       WHERE u.email = $1 ORDER BY s.created_at DESC LIMIT 1)
+          RETURNING id`,
+        [LOTUS_MARKETER],
+      ),
+    );
+    await agent.get('/v1/session').expect(401);
+    const left = await asAdmin((admin) => admin.query('SELECT 1 FROM identity.sessions WHERE id = $1', [rows[0].id]));
+    expect(left.rows).toEqual([]);
+  });
+
+  it('cross-site requests are refused: another origin, or a form post (403 / 415)', async () => {
+    const owner = await signedIn(app, mailer, LOTUS_OWNER);
+    // The reviewer's case: a form from another site, with the person's cookie.
+    const form = await owner
+      .post('/v1/brands')
+      .set('Origin', 'http://evil.localhost:9999')
+      .type('form')
+      .send('name=CsrfBrand');
+    expect(form.status).toBe(403);
+    expect(form.body.error.code).toBe('forbidden');
+    await owner.post('/v1/brands').set('Origin', 'http://evil.localhost:9999').send({ name: 'CsrfBrand' }).expect(403);
+    // No origin at all (and no same-origin fetch mark): refused too.
+    const bare = await request(app.getHttpServer()).post('/v1/invitation/accept').send({ token: 'x' });
+    expect(bare.status).toBe(403);
+    // From the web app, but not JSON: 415.
+    const notJson = await owner.post('/v1/brands').type('form').send('name=CsrfBrand');
+    expect(notJson.status).toBe(415);
+    expect(notJson.body.error.code).toBe('unsupported_media_type');
+    // The sign-in endpoints too.
+    await request(app.getHttpServer())
+      .post('/auth/sign-in/email')
+      .set('Origin', 'http://evil.localhost:9999')
+      .send({ email: LOTUS_OWNER, password: TEST_PASSWORD })
+      .expect(403);
+    // A same-origin fetch without an Origin header passes; reading never needs one.
+    await request(app.getHttpServer())
+      .post('/v1/invitation/accept')
+      .set('Sec-Fetch-Site', 'same-origin')
+      .send({ token: 'x' })
+      .expect(404);
+    await owner.get('/v1/brands').set('Origin', 'http://evil.localhost:9999').expect(200);
+    const brands = await owner.get('/v1/brands').expect(200);
+    expect(brands.body.items.map((brand: { name: string }) => brand.name)).not.toContain('CsrfBrand');
   });
 });
 

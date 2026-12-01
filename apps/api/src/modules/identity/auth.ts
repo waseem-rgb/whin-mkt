@@ -5,6 +5,7 @@ import type pg from 'pg';
 import type { Language } from '../../errors/messages.js';
 import { CLIENT_IP_HEADER } from './client-ip.js';
 import { buildEmail, type Mailer } from './mailer.js';
+import { passwordFailures } from './password-failures.js';
 import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, verifyPassword } from './password.js';
 
 export type AuthSettings = {
@@ -21,11 +22,13 @@ export type AuthSettings = {
 /** A sign-in code works for 10 minutes, once, with at most 5 tries (brief M00-04). */
 export const CODE_MINUTES = 10;
 export const CODE_ATTEMPTS = 5;
-/** Wrong passwords for one email, from any address, before that email waits 15 minutes. */
-export const PASSWORD_FAILURE_LIMIT = 10;
-const PASSWORD_FAILURE_WINDOW = '15 minutes';
-/** A session lasts 7 days and is extended once a day while it is used. */
+/** Wrong codes in a row for one person, across codes and sign-ins, before a 15-minute lock. */
+export const CODE_FAILURE_LIMIT = 10;
+const CODE_LOCK_MINUTES = 15;
+/** A session lasts 7 days and is extended once a day while it is used… */
 const SESSION_DAYS = 7;
+/** …but never beyond 30 days from signing in (ASVS L2): then sign in again (session.guard.ts). */
+export const SESSION_MAX_DAYS = 30;
 
 /** The sign-in endpoints: /api/auth/… in the browser, /auth/… on the API (the proxy strips /api). */
 export const AUTH_BASE_PATH = '/auth';
@@ -43,34 +46,6 @@ function columns<const K extends string>(fields: K[]): Record<K, string> {
 export function emailOf(body: unknown): string | null {
   const email = (body as { email?: unknown } | undefined)?.email;
   return typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
-}
-
-/** Counts wrong passwords per email (identity.sign_in_failures), across all addresses. */
-function passwordFailures(pool: pg.Pool) {
-  return {
-    async isLocked(email: string): Promise<boolean> {
-      const { rows } = await pool.query(
-        `SELECT 1 FROM sign_in_failures
-          WHERE email = $1 AND failures >= $2 AND first_failure_at > now() - $3::interval`,
-        [email, PASSWORD_FAILURE_LIMIT, PASSWORD_FAILURE_WINDOW],
-      );
-      return rows.length > 0;
-    },
-    async record(email: string): Promise<void> {
-      await pool.query(
-        `INSERT INTO sign_in_failures (email, failures) VALUES ($1, 1)
-         ON CONFLICT (email) DO UPDATE SET
-           failures = CASE WHEN sign_in_failures.first_failure_at <= now() - $2::interval
-                           THEN 1 ELSE sign_in_failures.failures + 1 END,
-           first_failure_at = CASE WHEN sign_in_failures.first_failure_at <= now() - $2::interval
-                                   THEN now() ELSE sign_in_failures.first_failure_at END`,
-        [email, PASSWORD_FAILURE_WINDOW],
-      );
-    },
-    async clear(email: string): Promise<void> {
-      await pool.query('DELETE FROM sign_in_failures WHERE email = $1', [email]);
-    },
-  };
 }
 
 /**
@@ -188,6 +163,14 @@ export function createAuth(settings: AuthSettings) {
       '/two-factor/generate-backup-codes',
       '/two-factor/verify-backup-code',
       '/two-factor/view-backup-codes',
+      // Security review (M00-04): nothing else of the library is reachable.
+      '/verify-password',
+      '/account-info',
+      '/get-access-token',
+      '/refresh-token',
+      '/sign-in/social',
+      '/update-session',
+      '/delete-user/callback',
     ],
 
     plugins: [
@@ -203,6 +186,9 @@ export function createAuth(settings: AuthSettings) {
         },
         // The code step must be finished within the code's own lifetime.
         twoFactorCookieMaxAge: CODE_MINUTES * MINUTE,
+        // 10 wrong codes in a row, across codes and sign-ins, lock two-step sign-in for 15 minutes.
+        // It counts in identity.two_factors, so every local user has a row there (local-users.ts).
+        accountLockout: { enabled: true, maxFailedAttempts: CODE_FAILURE_LIMIT, durationSeconds: CODE_LOCK_MINUTES * MINUTE },
         schema: {
           user: { fields: { twoFactorEnabled: 'two_factor_enabled' } },
           twoFactor: {
@@ -216,6 +202,11 @@ export function createAuth(settings: AuthSettings) {
     hooks: {
       // Too many wrong passwords for this email: refuse before even checking the password.
       before: createAuthMiddleware(async (ctx) => {
+        // No "trust this device": every sign-in asks for a code.
+        if (ctx.path === '/two-factor/verify-otp') {
+          const body = (ctx.body ?? {}) as Record<string, unknown>;
+          return { context: { body: { ...body, trustDevice: false } } };
+        }
         if (ctx.path !== '/sign-in/email') return;
         const email = emailOf(ctx.body);
         if (email && (await failures.isLocked(email))) {

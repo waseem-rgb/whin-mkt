@@ -73,6 +73,9 @@ describe('sign-in pages (M00-04)', () => {
   it('the code form takes 6 digits and explains a wrong or expired code', async () => {
     renderIn('ar', <CodeForm />);
     expect(screen.getByRole('heading', { level: 1, name: 'أدخل الرمز' })).toBeInTheDocument();
+    // Our alert region is for problems only; the "code sent" note is a polite status.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('status').some((region) => region.textContent?.includes('أرسلنا إليك'))).toBe(true);
     expect(screen.getByText('أرسلنا إليك رمزًا من 6 أرقام بالبريد الإلكتروني.')).toBeInTheDocument();
     const field = screen.getByLabelText('الرمز المكوّن من 6 أرقام');
     expect(field).toHaveAttribute('autocomplete', 'one-time-code');
@@ -96,10 +99,13 @@ describe('sign-in pages (M00-04)', () => {
     fetchMock.mockResolvedValueOnce(answer(200, { email: 'neha@lotusretail.test', companyName: 'Lotus Retail', role: 'marketing_manager', hasAccount: false }));
     renderIn('en', <AcceptInviteForm token="t" />);
     expect(await screen.findByText('You are invited to Lotus Retail as Marketing manager.')).toBeInTheDocument();
+    expect(screen.getByText('At least 10 characters.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Choose a password'), { target: { value: 'short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     expect(screen.getByText('This field is required.')).toBeInTheDocument();
     expect(screen.getByText('Use at least 10 characters.')).toBeInTheDocument();
+    // One line under the password: the problem replaces the rule.
+    expect(screen.queryByText('At least 10 characters.')).toBeNull();
     expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument();
   });
 

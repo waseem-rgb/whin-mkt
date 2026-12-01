@@ -9,6 +9,7 @@ import type { Language } from '../../errors/messages.js';
 import { checkId } from '../tenant/company.service.js';
 import { insertLocalUser } from './local-users.js';
 import { buildEmail, MAILER, type Mailer } from './mailer.js';
+import { passwordFailures } from './password-failures.js';
 import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, verifyPassword } from './password.js';
 import type { RoleKey } from './roles.js';
 import type { CompanyContext } from './session-context.js';
@@ -189,7 +190,10 @@ export class InvitationsService {
     const tenantId = tenantOfToken(body.token);
     const password = typeof body.password === 'string' ? body.password : '';
     const name = typeof body.name === 'string' ? body.name.trim() : '';
-    return this.database.inTenant(tenantId, async (client) => {
+    const failures = passwordFailures(this.database.pool);
+    let wrongPasswordFor: string | null = null;
+    try {
+      return await this.database.inTenant(tenantId, async (client) => {
       const invitation = await this.usable(client, body.token as string, true);
       const { rows: existing } = await client.query<{ id: string; password: string | null }>(
         `SELECT u.id, a.password FROM identity.users u
@@ -199,9 +203,13 @@ export class InvitationsService {
       );
       let userId: string;
       if (existing[0]) {
+        // The same 10-wrong-passwords lock as sign-in (identity.sign_in_failures).
+        if (await failures.isLocked(invitation.email)) throw new ApiError(429, 'too_many_requests');
         if (!existing[0].password || !(await verifyPassword(existing[0].password, password))) {
+          wrongPasswordFor = invitation.email;
           throw ApiError.invalidFields([{ field: 'password', code: 'wrong_password' }]);
         }
+        await failures.clear(invitation.email);
         userId = existing[0].id;
       } else {
         const problems: FieldProblem[] = [];
@@ -226,7 +234,17 @@ export class InvitationsService {
       await client.query('UPDATE identity.invitations SET accepted_at = now(), updated_at = now() WHERE id = $1', [invitation.id]);
       // M00-09: audit invitation accepted, membership created
       return { email: invitation.email };
-    });
+      });
+    } catch (error) {
+      // Counted outside the refused transaction, so the count is kept.
+      if (wrongPasswordFor) await failures.record(wrongPasswordFor);
+      // Two invitations for the same new email accepted at the same moment: the second finds the
+      // account the first has just created. It may open its link again and confirm with that password.
+      if ((error as { code?: string; constraint?: string }).constraint === 'users_email_key') {
+        throw new ApiError(409, 'conflict');
+      }
+      throw error;
+    }
   }
 
   /** The invitation for this token, if it can still be used; `lock` holds it until accepted. */

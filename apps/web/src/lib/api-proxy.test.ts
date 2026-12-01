@@ -40,6 +40,7 @@ describe('API proxy (M00-02)', () => {
       'x-whin-client-ip': '7.7.7.7',
       cookie: 'a=b',
       origin: 'http://localhost:3200',
+      'sec-fetch-site': 'same-origin',
       'content-type': 'application/json',
       authorization: 'Bearer nope',
     });
@@ -49,6 +50,7 @@ describe('API proxy (M00-02)', () => {
     expect(sent.get('authorization')).toBeNull();
     expect(sent.get('cookie')).toBe('a=b');
     expect(sent.get('origin')).toBe('http://localhost:3200');
+    expect(sent.get('sec-fetch-site')).toBe('same-origin');
     expect(sent.get('accept-language')).toBe('hi');
     expect(sent.get('x-forwarded-host')).toBe('localhost:3200');
   });

@@ -10,8 +10,9 @@ export const REQUEST_HEADERS = [
   'content-type',
   'cookie',
   'idempotency-key',
-  // Better Auth checks that sign-in requests come from the web app itself (M00-04).
+  // The API refuses changes that don't come from the web app itself (M00-04, same-origin guard).
   'origin',
+  'sec-fetch-site',
   'user-agent',
   'x-request-id',
 ];

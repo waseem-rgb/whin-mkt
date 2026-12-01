@@ -121,6 +121,11 @@ const MESSAGES = {
     ar: 'تم استخدام هذه الدعوة بالفعل. سجّل الدخول بدلًا من ذلك.',
     hi: 'यह निमंत्रण पहले ही इस्तेमाल हो चुका है। इसके बजाय साइन इन करें।',
   },
+  unsupported_media_type: {
+    en: 'Send this request as JSON.',
+    ar: 'أرسل هذا الطلب بصيغة JSON.',
+    hi: 'यह अनुरोध JSON में भेजें।',
+  },
   no_company: {
     en: 'You are not a member of any company yet.',
     ar: 'لست عضوًا في أي شركة بعد.',

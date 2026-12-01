@@ -191,7 +191,10 @@ describe('country-pack API (M00-07)', () => {
       recipient: { country: 'ZZ', consents: [{ purpose: 'marketing', status: 'maybe' }], dndRegistered: 'no' },
       company: {},
     };
-    const response = await http().post('/v1/country-packs/check').set('Accept-Language', 'ar').send({ send }).expect(400);
+    // M00-04: a signed-in person gets messages in their saved language.
+    await http().put('/v1/me/preferences').send({ language: 'ar' }).expect(200);
+    const response = await http().post('/v1/country-packs/check').send({ send }).expect(400);
+    await http().put('/v1/me/preferences').send({ language: 'en' }).expect(200);
     expect(response.body.error.code).toBe('validation_failed');
     expect(response.body.error.fields).toEqual([
       { field: 'send.channel', code: 'field_invalid', message: 'هذه القيمة غير صالحة.' },

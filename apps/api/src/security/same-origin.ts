@@ -1,0 +1,41 @@
+// Cross-site request forgery guard (M00-04 security review). A change (POST, PUT, PATCH, DELETE)
+// to /v1 or the sign-in endpoints is accepted only when the browser says it comes from the web app
+// itself: Origin equal to WEB_ORIGIN, or Sec-Fetch-Site "same-origin" (the web app's /api proxy
+// passes both on). /v1 bodies must be JSON: a form post from another site can never be one
+// without the browser asking first (CORS), and we never say yes.
+import type { NextFunction, Request, Response } from 'express';
+import { type ErrorCode, languageFrom, messageIn } from '../errors/messages.js';
+import { requestIdOf } from '../errors/request-id.js';
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const GUARDED = /^\/(v1|auth)(\/|$)/;
+
+function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
+  const requestId = requestIdOf(request, response);
+  const language = languageFrom(request.headers['accept-language']);
+  response
+    .status(status)
+    .setHeader('Content-Language', language)
+    .json({ error: { code, message: messageIn(code, language), requestId } });
+}
+
+/** True when the request carries a body (a length above 0, or a chunked one). */
+function hasBody(request: Request): boolean {
+  const length = Number(request.headers['content-length'] ?? 0);
+  return length > 0 || request.headers['transfer-encoding'] !== undefined;
+}
+
+export function sameOriginGuard(webOrigin: string) {
+  return (request: Request, response: Response, next: NextFunction) => {
+    if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
+    const origin = request.headers.origin;
+    const fetchSite = request.headers['sec-fetch-site'];
+    const sameOrigin = origin === webOrigin || (origin === undefined && fetchSite === 'same-origin');
+    if (!sameOrigin) return refuse(request, response, 403, 'forbidden');
+    if (request.path.startsWith('/v1') && hasBody(request)) {
+      const type = (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
+      if (type !== 'application/json') return refuse(request, response, 415, 'unsupported_media_type');
+    }
+    next();
+  };
+}

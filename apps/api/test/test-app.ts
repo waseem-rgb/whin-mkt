@@ -41,7 +41,7 @@ export async function createTestApp(mailer: Mailer = new RecordingMailer()): Pro
     .overrideProvider(MAILER)
     .useValue(mailer)
     .compile();
-  const app = setUpApp(moduleRef.createNestApplication({ logger: false }));
+  const app = setUpApp(moduleRef.createNestApplication({ logger: false, bodyParser: false }));
   await app.init();
   return app;
 }
@@ -49,12 +49,13 @@ export async function createTestApp(mailer: Mailer = new RecordingMailer()): Pro
 /** Sign-in requests come from the web app's own origin (the library checks it). */
 export const ORIGIN = loadConfig().webOrigin;
 
-/** Attempt counters start empty in each test (they are per address, and every test shares one). */
+/** Attempt counters (per address, per email, per person's codes) start empty in each test. */
 export async function resetSignInLimits(): Promise<void> {
   const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
   try {
-    await admin.query('DELETE FROM identity.rate_limits; DELETE FROM identity.sign_in_failures');
+    await admin.query(`DELETE FROM identity.rate_limits; DELETE FROM identity.sign_in_failures;
+      UPDATE identity.two_factors SET failed_verification_count = 0, locked_until = NULL`);
   } finally {
     await admin.end();
   }
@@ -91,5 +92,7 @@ export async function signedIn(app: INestApplication, mailer: RecordingMailer, e
   if (first.status !== 200 || !first.body.twoFactorRedirect) throw new Error(`Sign-in failed: ${first.status} ${JSON.stringify(first.body)}`);
   await sendCode(agent).expect(200);
   await enterCode(agent, mailer.codeFor(email)).expect(200);
+  // Like a browser on the web app: every request names its origin (the same-origin guard).
+  agent.set('Origin', ORIGIN);
   return agent;
 }

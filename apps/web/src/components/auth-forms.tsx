@@ -353,7 +353,8 @@ export function AcceptInviteForm(props: { token: string }) {
             label={t('auth.field.newPassword')}
             type="password"
             autoComplete="new-password"
-            help={t('auth.field.passwordHelp')}
+            // One line at a time: the rule, or the problem with it.
+            help={errors.password ? undefined : t('auth.field.passwordHelp')}
             value={password}
             error={errors.password}
             onChange={(event) => setPassword(event.target.value)}
