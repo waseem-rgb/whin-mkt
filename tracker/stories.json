@@ -25,8 +25,8 @@
    "subModules": [],
    "phase": "MVP",
    "summary": "Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languages, audit log, country-pack engine.",
-   "status": "Fixing",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M00-review.md",
    "handTest": "docs/testing/M00-foundation-and-app-shell.md",
    "closedAt": null
   },

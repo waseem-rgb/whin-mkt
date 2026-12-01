@@ -8,7 +8,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M00 | Foundation and app shell | MVP | Fixing | 10/10 | ██████████ 100% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
+| M00 | Foundation and app shell | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
 | M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -27,7 +27,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 
-## M00 · Foundation and app shell — Fixing
+## M00 · Foundation and app shell — In review
 
 Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languages, audit log, country-pack engine.
 
