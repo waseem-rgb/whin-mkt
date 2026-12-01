@@ -2,14 +2,14 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 23 of 106 stories done (22%) · To do: 82 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 23
+**Progress:** 24 of 106 stories done (23%) · To do: 82 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 24
 
 ## Modules
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
-| M01 | Contacts, segments and consent [2] | MVP | Building | 7/8 | █████████░ 88% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
+| M01 | Contacts, segments and consent [2] | MVP | Building | 8/8 | ██████████ 100% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | Building | 5/7 | ███████░░░ 71% | — | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -57,7 +57,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | M01-04 | Privacy notices | Must | S | Done | `story/M01-04-privacy-notices` | 2026-12-01 |
 | M01-05 | Data-subject rights requests | Must | M | Done | `story/M01-05-data-subject-rights-requests` | 2026-12-01 |
 | M01-06 | Lists and dynamic segments | Must | L | Done | `story/M01-06-lists-and-dynamic-segments` | 2026-12-01 |
-| M01-07 | Segment from plain words (Audience agent) | Should | M | Built | `story/M01-07-segment-from-plain-words-audience-agent` |  |
+| M01-07 | Segment from plain words (Audience agent) | Should | M | Done | `story/M01-07-segment-from-plain-words-audience-agent` | 2026-12-01 |
 | M01-08 | Preference centre and unsubscribe | Must | M | Done | `story/M01-08-preference-centre-and-unsubscribe` | 2026-12-01 |
 
 ## M02 · AI core — Building
