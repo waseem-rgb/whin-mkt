@@ -6,10 +6,14 @@
 import commonAr from './messages/common/ar.json';
 import commonEn from './messages/common/en.json';
 import commonHi from './messages/common/hi.json';
+import shellAr from './messages/shell/ar.json';
+import shellEn from './messages/shell/en.json';
+import shellHi from './messages/shell/hi.json';
 import type { Locale } from './locale-basics';
 
 const NAMESPACES = {
   common: { en: commonEn, ar: commonAr, hi: commonHi },
+  shell: { en: shellEn, ar: shellAr, hi: shellHi },
 } as const;
 
 type EnglishOf<N> = N extends { en: infer E } ? E : never;

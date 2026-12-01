@@ -1,6 +1,7 @@
 import '@whinora/whin-ui/tokens.css';
 import '@whinora/whin-ui/components.css';
 import '@whinora/whin-ui/shell.css';
+import '@whinora/whin-ui/mkt.css';
 import './globals.css';
 import type { Metadata } from 'next';
 import { Inter, Noto_Sans_Arabic, Noto_Sans_Devanagari } from 'next/font/google';
@@ -10,6 +11,8 @@ import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import { directionOf } from '@/i18n/locale-basics';
 import { currentLocale, getI18n } from '@/i18n/server';
+import { THEME_SCRIPT, themeAttributes } from '@/lib/appearance';
+import { currentTheme } from '@/lib/appearance-server';
 
 // next/font downloads these at build time and serves them from our own server (no font CDN at run
 // time). The handbook's fonts: Inter for English, Noto Sans Arabic for Arabic, Noto Sans
@@ -28,15 +31,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('meta.title'), description: t('meta.description') };
 }
 
-// Theme switching comes with the shell (M00-03).
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await currentLocale();
+  const [locale, theme] = await Promise.all([currentLocale(), currentTheme()]);
   return (
+    // The head script may change data-theme before React starts ("system"): not a mismatch.
     <html
       lang={locale}
       dir={directionOf(locale)}
       className={`${inter.variable} ${notoArabic.variable} ${notoDevanagari.variable}`}
+      {...themeAttributes(theme)}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <I18nProvider locale={locale} messages={MESSAGES[locale]}>
           <WhinUiProviders>{children}</WhinUiProviders>

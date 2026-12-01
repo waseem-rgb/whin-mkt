@@ -25,7 +25,7 @@ describe('translation catalogues (M00-06)', () => {
       });
 
       it('names keys "<area>.<name>"', () => {
-        for (const key of Object.keys(english)) expect(key).toMatch(/^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/);
+        for (const key of Object.keys(english)) expect(key).toMatch(/^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)+$/);
       });
     });
   }
@@ -41,7 +41,8 @@ describe('translation catalogues (M00-06)', () => {
   });
 
   it('Arabic and Hindi texts are really translated (not copied English), apart from codes and names', () => {
-    const sameAllowed = /^(meta\.title|ui\.exportCsv|system\.api)$/;
+    // Brand names, codes and platform names stay as they are.
+    const sameAllowed = /^(meta\.title|ui\.exportCsv|system\.api|home\.eyebrow|appHint\.ads)$/;
     for (const locale of ['ar', 'hi'] as const) {
       for (const [key, text] of Object.entries(MESSAGES[locale])) {
         if (sameAllowed.test(key)) continue;

@@ -17,15 +17,7 @@ html[lang='hi'] {
   line-height: 22px;
 }
 
-/* ===== Skeleton page (replaced by Home in M00-03) ===== */
-.mkt-skeleton {
-  max-width: 960px;
-  margin-inline: auto;
-  padding: var(--sp-6) var(--sp-4);
-  display: grid;
-  gap: var(--sp-4);
-}
-
+/* ===== Home cards (system status, sample figures) ===== */
 .mkt-status-list {
   display: grid;
   gap: var(--sp-3);
