@@ -332,13 +332,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "fix/M00-04-system-test-csrf-guard-bypass-with-v1-pa",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
    "doneAt": "2026-12-01",
-   "commit": "c858854",
+   "commit": "a6e03b9",
    "notes": "Fix 2026-12-01: system test: CSRF guard bypass with /V1 path case"
   },
   {
