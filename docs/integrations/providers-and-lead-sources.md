@@ -1,0 +1,50 @@
+# Providers and lead sources
+
+Status of every third-party integration. Update the status column when an adapter or connector story is built.
+Candidates are to be confirmed with the owner and checked for an official API before building.
+Every provider and source is optional (ADR-0002, standalone first): WHIN-MKT works with its own direct connections and built-in capture; these adapters let a customer keep what they already use.
+
+## Channel providers (adapters)
+
+| Channel | Provider | Market | Status | Notes |
+| --- | --- | --- | --- | --- |
+| WhatsApp | Meta Cloud API (direct) | IN, AE | Planned (M07-01) | Default |
+| WhatsApp | Gupshup | IN | Candidate | |
+| WhatsApp | AiSensy | IN | Candidate | |
+| WhatsApp | Interakt | IN | Candidate | |
+| WhatsApp / SMS | Infobip | AE, IN | Candidate | |
+| WhatsApp / SMS | Twilio | Global | Candidate | |
+| SMS | MSG91 | IN | Candidate | DLT |
+| SMS | Karix / Tanla | IN | Candidate | DLT |
+| SMS | Unifonic | AE | Candidate | TDRA |
+| Email | Amazon SES | Global | Candidate | |
+| Email | SendGrid | Global | Candidate | |
+| Email | Brevo | Global | Candidate | |
+| Email | Mailgun | Global | Candidate | |
+| Email | SMTP (generic) | Global | Planned (M06-06) | |
+
+## Lead sources (connectors)
+
+| Source | Market | Method | Status | Notes |
+| --- | --- | --- | --- | --- |
+| Meta lead ads | IN, AE | Webhook | Planned (M08-06) | |
+| Google Ads lead forms | IN, AE | Webhook | Planned (M08-06) | |
+| LinkedIn Lead Gen Forms | IN, AE | API | Planned (M08-06) | |
+| Click-to-WhatsApp ads | IN, AE | WhatsApp inbound | Planned (M08-08) | |
+| IndiaMART | IN | API / email | Candidate | B2B |
+| JustDial | IN | API / email | Candidate | Local services |
+| Sulekha | IN | Email / CSV | Candidate | |
+| 99acres / MagicBricks / Housing.com | IN | API / email | Candidate | Real estate |
+| Bayut / Property Finder / Dubizzle | AE | API / email | Candidate | Real estate, classifieds |
+| Missed call (Exotel, Knowlarity, Ozonetel) | IN | Webhook | Candidate | |
+| Website chat | IN, AE | Native | Planned (M08-09) | |
+| Signed webhook / Zapier / Make | Any | Webhook | Planned (M08-09) | |
+| CSV upload | Any | Upload | Planned (M08-09) | |
+
+## Rules for every adapter and connector
+1. Implements the shared interface; no channel logic outside the adapter.
+2. Goes through the Compliance guard and the consent ledger.
+3. Has a local mock and contract tests.
+4. Credentials only in `.env` or the vault (encrypted at rest like M00-10's integration keys).
+5. Records cost where the provider charges.
+6. Outbound calls to a provider's address follow the integrations address policy (no internal or private addresses; M00-10 SSRF protection).

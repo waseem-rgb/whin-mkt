@@ -102,7 +102,7 @@
     3
    ],
    "phase": "MVP",
-   "summary": "Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability.",
+   "summary": "Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability; own or third-party email providers.",
    "status": "Not started",
    "review": null,
    "handTest": "docs/testing/M06-email-marketing.md",
@@ -115,7 +115,7 @@
     7
    ],
    "phase": "MVP",
-   "summary": "WhatsApp Cloud API, templates, SMS (DLT / TDRA), push, Compliance guard, cost estimate.",
+   "summary": "WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gateway, push, Compliance guard, cost estimate.",
    "status": "Not started",
    "review": null,
    "handTest": "docs/testing/M07-whatsapp-sms-and-push.md",
@@ -123,15 +123,15 @@
   },
   {
    "id": "M08",
-   "name": "Lead capture and scoring",
+   "name": "Lead generation, capture and scoring",
    "subModules": [
     5
    ],
    "phase": "MVP",
-   "summary": "Forms, landing pages, pop-ups, lead scoring, MQL to SQL hand-off to WHIN-CRM.",
+   "summary": "Lead generation from every source (forms, pages, ad lead forms, portals, click-to-WhatsApp, missed calls, webhooks), one lead inbox with instant reply, scoring, MQL to SQL hand-off, ROI by source.",
    "status": "Not started",
    "review": null,
-   "handTest": "docs/testing/M08-lead-capture-and-scoring.md",
+   "handTest": "docs/testing/M08-lead-generation-capture-and-scoring.md",
    "closedAt": null
   },
   {
@@ -1310,6 +1310,28 @@
    "notes": ""
   },
   {
+   "id": "M06-06",
+   "module": "M06",
+   "title": "Third-party email providers (bring your own)",
+   "story": "As an owner, I want to send email through the provider we already use (e.g. Amazon SES, SendGrid, Brevo, Mailgun, SMTP) so that we keep our sending reputation and contracts.",
+   "acceptance": [
+    "Provider adapter interface: send, batch send, status webhooks (delivered, bounced, complained, opened, clicked); one adapter per provider plus a generic SMTP adapter",
+    "Provider chosen per brand in Settings › Channels, with credential test, domain verification status and sending limits",
+    "Bounces, complaints and unsubscribes from the provider's webhooks feed the same suppression list and consent ledger (M01-08, M06-04)",
+    "Local mock provider so every email story can be hand-tested on localhost; secrets kept in .env or the vault, never in git"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001"
+  },
+  {
    "id": "M07-01",
    "module": "M07",
    "title": "WhatsApp Business connection",
@@ -1486,6 +1508,29 @@
    "notes": ""
   },
   {
+   "id": "M07-09",
+   "module": "M07",
+   "title": "Third-party WhatsApp and SMS providers (bring your own)",
+   "story": "As an owner, I want to connect the WhatsApp BSP or SMS gateway we already use so that we don't have to switch providers to use WHIN-MKT.",
+   "acceptance": [
+    "Provider adapter interface for WhatsApp (templates, send, media, inbound messages, status webhooks) and SMS (send, delivery reports, inbound/STOP); direct Meta Cloud API stays the default WhatsApp adapter",
+    "Adapters to build first are to be confirmed with the owner. Candidates: India – Gupshup, MSG91, Karix/Tanla, AiSensy, Interakt, Exotel; UAE – Infobip, Unifonic; global – Twilio. Each adapter is listed with its status in docs/integrations/providers-and-lead-sources.md",
+    "Every provider goes through the Compliance guard (M07-08); DLT entity, header and template IDs (India) and AD- sender, quiet hours and DNCR (UAE) are enforced whatever the provider",
+    "Cost per message is read from the provider's rate settings and charged to the campaign; failover to a second provider can be set per channel",
+    "Local mock provider for WhatsApp and SMS; contract tests run against the mock for every adapter"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001"
+  },
+  {
    "id": "M08-01",
    "module": "M08",
    "title": "Form builder",
@@ -1594,6 +1639,118 @@
    "doneAt": null,
    "commit": "",
    "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
+  },
+  {
+   "id": "M08-06",
+   "module": "M08",
+   "title": "Ad lead forms synced in real time (Meta, Google, LinkedIn)",
+   "story": "As a marketer, I want leads from Meta lead ads, Google Ads lead forms and LinkedIn Lead Gen Forms to arrive in WHIN-MKT within a minute so that we reply while the lead is warm.",
+   "acceptance": [
+    "Connect each platform once (OAuth or webhook key); map form fields to contact fields, with a preview",
+    "New leads arrive in under 60 seconds through webhooks, with polling as a backup; no lead is lost or duplicated (idempotent on the platform lead id)",
+    "Consent shown on the ad form (checkboxes or disclaimer text) is stored in the consent ledger with source = platform + form id",
+    "Lead is tagged with platform, campaign, ad set, ad and form, and linked to the WHIN campaign for cost per lead",
+    "Moved forward from M13 (phase 2) because lead generation is MVP; M13-01 reuses these connections"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001"
+  },
+  {
+   "id": "M08-07",
+   "module": "M08",
+   "title": "Leads from directory and property sites",
+   "story": "As a marketer, I want enquiries from sites where our customers get leads (directories, B2B marketplaces, property portals) to come in automatically so that nobody copies them by hand.",
+   "acceptance": [
+    "Connector framework for lead sources: authentication, pull or webhook, field mapping, schedule, error log",
+    "First connectors to be confirmed with the owner and checked for an official API or export. Candidates: India – IndiaMART, JustDial, Sulekha, 99acres, MagicBricks, Housing.com; UAE – Bayut, Property Finder, Dubizzle. Where there is no API, use email parsing or CSV import",
+    "Each lead records its source site, listing or product, and the consent basis given by the source; leads without a marketing-consent basis are marked 'service reply only'",
+    "Per-source enable/disable and a health status in Settings › Lead sources"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001"
+  },
+  {
+   "id": "M08-08",
+   "module": "M08",
+   "title": "Click-to-WhatsApp and missed-call leads",
+   "story": "As a marketer in India or the UAE, I want people who message us from a click-to-WhatsApp ad or give a missed call to become leads automatically so that these high-intent contacts are never missed.",
+   "acceptance": [
+    "Inbound WhatsApp from a click-to-WhatsApp ad creates or updates a lead, with ad referral data (ad id, headline) where the platform provides it",
+    "A WhatsApp qualifying flow (name, need, budget, city, consent) can run automatically; answers update the lead and its score",
+    "Missed-call numbers through a telephony provider (candidates: Exotel, Knowlarity, Ozonetel; UAE provider to be confirmed) create a lead and trigger an SMS or WhatsApp reply allowed by the country pack",
+    "Phone numbers are normalised to E.164 and de-duplicated against existing contacts"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001"
+  },
+  {
+   "id": "M08-09",
+   "module": "M08",
+   "title": "One lead inbox with instant auto-reply",
+   "story": "As a one-person team, I want every new lead from every source in one inbox, cleaned and answered instantly so that response time is minutes, not days.",
+   "acceptance": [
+    "Sources: forms, landing pages, ad lead forms, directory and property sites, click-to-WhatsApp, missed calls, website chat, a generic webhook (signed), Zapier/Make, CSV upload",
+    "Every lead is de-duplicated (email, phone, platform id), tagged with source and campaign, and has its consent basis recorded",
+    "Auto-reply within 2 minutes by the channel the lead used, using the template allowed for its consent basis (Compliance guard applies); then it enters scoring (M08-04) and the CRM hand-off rules (M08-05)",
+    "Inbox list with filters (source, status, owner, score), assign, and an SLA timer; leads not contacted within the set hours raise an Inbox alert",
+    "Lead agent summarises each lead in one line (need, budget, urgency) in the user's language"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001"
+  },
+  {
+   "id": "M08-10",
+   "module": "M08",
+   "title": "Cost per lead and ROI by lead source",
+   "story": "As an owner, I want cost per lead, cost per SQL and revenue for each lead source so that we put money where it pays back.",
+   "acceptance": [
+    "Spend per source from ad platforms, provider costs and spend recorded in WHIN-MKT (e.g. portal subscriptions; Finance bills when Finance is linked), allocated by period",
+    "Report per source and campaign: leads, MQLs, SQLs, won deals, revenue (recorded in WHIN-MKT, or paid invoices when Finance is linked), cost per lead, cost per SQL, ROI",
+    "Lead quality score per source (share of leads that become SQL), with an Analyst agent note on the best and worst sources",
+    "Export CSV; figures match M10 analytics for the same period"
+   ],
+   "priority": "Should",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "CHANGE-001; criteria 1–2 worded for ADR-0002 (standalone first: WHIN-MKT records, Finance when linked)"
   },
   {
    "id": "M09-01",
