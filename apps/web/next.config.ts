@@ -1,0 +1,29 @@
+import { existsSync } from 'node:fs';
+import type { NextConfig } from 'next';
+
+// Local development reads settings from the repository's .env file.
+const rootEnvFile = new URL('../../.env', import.meta.url);
+if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
+
+const nextConfig: NextConfig = {
+  // No generated AGENTS.md: the repo's CLAUDE.md is the one set of instructions (as in Finance).
+  agentRules: false,
+  // The WHINERP component library ships as TypeScript source (packages/whin-ui).
+  transpilePackages: ['@whinora/whin-ui'],
+  devIndicators: false,
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

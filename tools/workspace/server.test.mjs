@@ -1,8 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-process.env.DB_FILE = ':memory:';
-const { createApp } = await import('../server/server.mjs');
+const { createApp } = await import('./server.mjs');
 let server, base;
 
 before(async () => {
@@ -17,7 +16,6 @@ test('health check reports ok', async () => {
   assert.equal(r.status, 200);
   const j = await r.json();
   assert.equal(j.status, 'ok');
-  assert.equal(j.db, 'ok');
 });
 
 test('tracker API returns modules and stories', async () => {

@@ -1,0 +1,23 @@
+/* WHIN-MKT page rules. Handbook tokens only — no raw colours, sizes or spacing. */
+.mkt-skeleton {
+  max-width: 960px;
+  margin-inline: auto;
+  padding: var(--sp-6) var(--sp-4);
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.mkt-status-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mkt-status-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}

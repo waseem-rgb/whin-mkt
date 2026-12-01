@@ -51,7 +51,7 @@ switch (cmd) {
     if (!['In progress', 'Fixing'].includes(s.status)) fail(`${s.id} is ${s.status}; only In progress or Fixing stories can be marked Built.`);
     if (!flags.has('--skip-tests')) {
       console.log('Running tests…');
-      try { execSync('npm test --silent', { cwd: ROOT, stdio: 'inherit' }); } catch { fail('Tests failed. Fix them, then run this again.'); }
+      try { execSync('pnpm test', { cwd: ROOT, stdio: 'inherit' }); } catch { fail('Tests failed. Fix them, then run this again.'); }
     }
     s.status = 'Built'; s.builtAt = today();
     save(data); commitTracker(`${s.id}: built`);

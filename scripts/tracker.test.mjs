@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, gateFor, summary } from '../scripts/lib.mjs';
+import { load, gateFor, summary } from './lib.mjs';
 
 const data = load();
 

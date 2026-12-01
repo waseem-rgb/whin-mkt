@@ -1,16 +1,26 @@
 {
   "name": "whin-mkt",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "WHIN-MKT — marketing platform of WHINERP (India, UAE)",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "packageManager": "pnpm@10.34.3",
+  "engines": { "node": ">=24" },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server/server.mjs",
-    "dev": "node --disable-warning=ExperimentalWarning --watch server/server.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.mjs\"",
+    "start:all": "node scripts/start-all.mjs",
+    "start": "node scripts/start-all.mjs",
+    "stop:all": "node scripts/stop-all.mjs",
+    "workspace": "node tools/workspace/server.mjs",
+    "db:migrate": "pnpm --filter @whin-mkt/api db:migrate",
+    "build": "pnpm -r build",
+    "test": "node scripts/run-tests.mjs",
     "tracker": "node scripts/tracker.mjs",
     "story": "node scripts/story.mjs",
-    "module": "node scripts/module.mjs"
+    "module": "node scripts/module.mjs",
+    "sync:whin-ui": "node scripts/sync-whin-ui.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6",
+    "typescript": "~6.0.3"
   }
 }

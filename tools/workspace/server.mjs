@@ -1,12 +1,12 @@
-// WHIN-MKT local server. Node 22+, no dependencies. Replaced by the accepted stack in story M00-02.
+// WHIN-MKT local workspace (build tracker, docs viewer, clickable prototype) on WORKSPACE_PORT (5180).
+// Not part of the product: the app itself is apps/web (Next.js) + apps/api (NestJS) — see ADR-0001.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, normalize, extname, sep } from 'node:path';
-import { ROOT } from '../scripts/lib.mjs';
-import { openDb } from './db.mjs';
+import { ROOT } from '../../scripts/lib.mjs';
 
-const PUBLIC = join(ROOT, 'apps', 'web', 'public');
+const PUBLIC = join(ROOT, 'tools', 'workspace', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.pdf': 'application/pdf', '.md': 'text/markdown; charset=utf-8', '.ico': 'image/x-icon' };
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
@@ -35,12 +35,11 @@ async function sendFile(res, base, rel) {
 }
 
 export function createApp() {
-  const db = openDb();
   return createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const p = decodeURIComponent(url.pathname);
     try {
-      if (p === '/api/health') return json(res, 200, { status: 'ok', app: 'whin-mkt', version: pkg.version, db: db.check(), time: new Date().toISOString() });
+      if (p === '/api/health') return json(res, 200, { status: 'ok', app: 'whin-mkt-workspace', version: pkg.version, time: new Date().toISOString() });
       if (p === '/api/tracker') return json(res, 200, JSON.parse(await readFile(join(ROOT, 'tracker', 'stories.json'), 'utf8')));
       if (p.startsWith('/raw/')) { // read-only access to docs, tracker and design for the in-browser viewers
         const rel = p.slice(5);
@@ -55,9 +54,9 @@ export function createApp() {
 
 if (process.argv[1] && process.argv[1].endsWith('server.mjs')) {
   loadEnv();
-  const port = Number(process.env.PORT || 5180);
+  const port = Number(process.env.WORKSPACE_PORT || 5180);
   createApp().listen(port, () => {
-    console.log(`WHIN-MKT running on http://localhost:${port}`);
+    console.log(`WHIN-MKT workspace running on http://localhost:${port}`);
     console.log(`  Build tracker   http://localhost:${port}/tracker/`);
     console.log(`  Docs            http://localhost:${port}/docs.html?f=docs/REQUIREMENTS.md`);
     console.log(`  Prototype       http://localhost:${port}/prototype/`);
