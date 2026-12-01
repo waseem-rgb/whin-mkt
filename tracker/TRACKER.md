@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 14 of 106 stories done (13%) · To do: 91 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 14
+**Progress:** 14 of 106 stories done (13%) · To do: 90 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 14
 
 ## Modules
 
@@ -58,7 +58,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | M01-05 | Data-subject rights requests | Must | M | To do |  |  |
 | M01-06 | Lists and dynamic segments | Must | L | To do |  |  |
 | M01-07 | Segment from plain words (Audience agent) | Should | M | To do |  |  |
-| M01-08 | Preference centre and unsubscribe | Must | M | To do |  |  |
+| M01-08 | Preference centre and unsubscribe | Must | M | In progress | `story/M01-08-preference-centre-and-unsubscribe` |  |
 
 ## M02 · AI core — Not started
 
