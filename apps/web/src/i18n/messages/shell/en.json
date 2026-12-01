@@ -75,5 +75,12 @@
   "inbox.title": "Inbox",
   "inbox.emptyTitle": "Nothing waiting for you",
   "inbox.emptyText": "Approvals from your team and AI agents will appear here.",
-  "shell.starLabel": "Favourite: {app}"
+  "shell.starLabel": "Favourite: {app}",
+  "shell.roleAtCompany": "{role} · {company}",
+  "shell.noCompany": "Not a member of any company yet",
+  "shell.switchCompany": "Switch company",
+  "shell.currentCompany": "Current",
+  "shell.signOut": "Sign out",
+  "shell.unreachableTitle": "We can't reach WHIN-MKT right now",
+  "shell.unreachableText": "Please try again in a moment."
 }

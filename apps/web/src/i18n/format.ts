@@ -1,16 +1,27 @@
 // Numbers and money. Digits are always Latin (0–9, as in WHIN-Finance); the grouping follows the
-// company's country: India writes 12,34,567.00 (lakh/crore), everyone else 1,234,567.00.
+// company's number-format setting (M00-04): lakh writes 12,34,567.00 (lakh/crore), international
+// 1,234,567.00. A new company's setting comes from its country (India: lakh).
 // The currency code is always shown with an amount (requirements §11).
 
-/** ISO country of the company (from its country pack); grouping only depends on it. */
+/** The company's number-format setting. */
+export type NumberFormat = 'lakh' | 'international';
+/** ISO country of the company: where only the country is known, it picks the default format. */
 export type Country = 'IN' | 'AE' | (string & {});
 
-function grouping(country: Country): string {
-  return country === 'IN' ? 'en-IN' : 'en-US';
+/** A company's number format, or a country (its default format). */
+export type Grouping = NumberFormat | Country;
+
+export function defaultNumberFormat(country: Country): NumberFormat {
+  return country === 'IN' ? 'lakh' : 'international';
+}
+
+function grouping(choice: Grouping): string {
+  const format = choice === 'lakh' || choice === 'international' ? choice : defaultNumberFormat(choice);
+  return format === 'lakh' ? 'en-IN' : 'en-US';
 }
 
 /** A plain number: formatNumber(1234567, 'IN') → "12,34,567". */
-export function formatNumber(value: number, country: Country, fractionDigits = 0): string {
+export function formatNumber(value: number, country: Grouping, fractionDigits = 0): string {
   return new Intl.NumberFormat(grouping(country), {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
@@ -22,7 +33,7 @@ export function formatNumber(value: number, country: Country, fractionDigits = 0
  * The digits of an amount, from an exact decimal string (money is never a float):
  * amountDigits('1234567.5', 'INR', 'IN') → "12,34,567.50". Use with whin-ui <Amount currency=…>.
  */
-export function amountDigits(amount: string, currency: string, country: Country): string {
+export function amountDigits(amount: string, currency: string, country: Grouping): string {
   const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(amount.trim());
   if (!match) throw new Error(`Not a decimal amount: "${amount}"`);
   const [, minus = '', whole = '0', fraction = ''] = match;
@@ -45,7 +56,7 @@ export function amountDigits(amount: string, currency: string, country: Country)
  * (CSV, emails): screens use whin-ui <Amount value={amountDigits(…)} currency=…>, which keeps the
  * amount left to right inside Arabic text.
  */
-export function formatMoney(amount: string, currency: string, country: Country): string {
+export function formatMoney(amount: string, currency: string, country: Grouping): string {
   return `${currency} ${amountDigits(amount, currency, country)}`;
 }
 

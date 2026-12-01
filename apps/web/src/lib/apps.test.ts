@@ -47,7 +47,7 @@ describe('app registry (M00-03)', () => {
     const delivered = APPS.filter((app) => app.delivered);
     expect(tabBarApps(favouritesFrom(['home', 'inbox']))).toEqual([]);
     expect(tabBarApps(favouritesFrom(DEFAULT_FAVOURITES)).every((app) => app.delivered)).toBe(true);
-    expect(delivered.map((app) => app.id)).toEqual(['home', 'inbox']);
+    expect(delivered.map((app) => app.id)).toEqual(['home', 'inbox', 'settings']);
   });
 
   it('finds the app of a page by the longest matching address', () => {

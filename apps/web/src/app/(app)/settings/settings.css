@@ -1,0 +1,45 @@
+/* M00-04: the settings pages. Handbook tokens only; logical properties only. */
+.settings-head {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.settings-form,
+.settings-stack {
+  display: grid;
+  gap: var(--section-gap);
+}
+
+.settings-note {
+  margin: 0 0 var(--sp-3);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding-block-start: var(--sp-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.settings-sheet-form {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.settings-problem {
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--radius-input);
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+@media (max-width: 599px) {
+  .settings-actions .btn {
+    flex: 1;
+    min-height: var(--target-touch);
+  }
+}

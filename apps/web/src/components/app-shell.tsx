@@ -4,6 +4,7 @@ import {
   AppHeader,
   Avatar,
   BadgeIconLink,
+  Button,
   BottomTabBar,
   Icon,
   type LauncherEntry,
@@ -20,7 +21,10 @@ import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { LanguageSwitch } from '@/components/language-switch';
 import { useI18n } from '@/i18n/i18n-provider';
-import { applyTheme, type Theme, THEMES } from '@/lib/appearance';
+import { api, savePreferences } from '@/lib/api-client';
+import { applyTheme, type Theme, THEME_COOKIE, THEMES } from '@/lib/appearance';
+import { type RoleKey, roleLabelKey, type SessionInfo } from '@/lib/session';
+import { localeCookie } from '@/i18n/locale-basics';
 import {
   APP_GROUPS,
   type AppGroup,
@@ -70,16 +74,30 @@ const GROUP_LOOK: Record<AppGroup, Pick<MktApp, 'icon' | 'hue'>> = {
  * WHIN MKT logo, app search, Inbox with its count, avatar menu with theme and language), the Menu
  * drawer, the page, and on phones (below 600 px) the bottom tab bar.
  */
-export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?: number }) {
+export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?: number; session?: SessionInfo }) {
   const { t } = useI18n();
   const pathname = usePathname() ?? '/';
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
-  // Favourites live on this device until the person's own are saved with sign-in (M00-04).
-  const [saved, setSaved] = useState<string[] | null>(null);
-  useEffect(() => setSaved(readFavourites()), []);
+  const signedIn = Boolean(props.session);
+  // Favourites are saved on the person (M00-04), the same on every device. Until they choose their
+  // own (or without a session), this device's list is used, else the default list.
+  const personal = props.session?.user.favourites ?? null;
+  const [saved, setSaved] = useState<string[] | null>(personal);
+  useEffect(() => {
+    if (personal === null) setSaved(readFavourites());
+  }, [personal]);
   const favourites = useMemo(() => favouritesFrom(saved), [saved]);
   const inboxCount = props.inboxCount ?? 0;
+
+  // The device's language and theme cookies follow the person's saved choices, so the first page
+  // after signing in elsewhere, and the API proxy, use them too.
+  const language = props.session?.user.language;
+  const theme = props.session?.user.theme;
+  useEffect(() => {
+    if (language) document.cookie = localeCookie(language);
+    if (theme) document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  }, [language, theme]);
 
   const toggleFavourite = useCallback(
     (id: string) => {
@@ -87,8 +105,9 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
       const next = ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
       setSaved(next);
       saveFavourites(next);
+      if (signedIn) void savePreferences({ favourites: next });
     },
-    [favourites],
+    [favourites, signedIn],
   );
 
   const state: ShellState = { favourites, toggleFavourite, openMenu: () => setMenuOpen(true), inboxCount };
@@ -141,7 +160,7 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
                 <Icon name="search" size={18} />
               </button>
               <BadgeIconLink linkAs={Link} icon="inbox" label={t('app.inbox')} href="/inbox" count={inboxCount} current={onInbox} />
-              <AvatarMenu theme={props.theme} />
+              <AvatarMenu theme={props.theme} session={props.session} />
             </>
           }
         />
@@ -230,25 +249,78 @@ function AppMenu(props: { open: boolean; query: string; onQuery: (query: string)
   );
 }
 
-/** The avatar menu: theme (Light · Dark · System) and language. Name and sign-out come with M00-04. */
-function AvatarMenu(props: { theme: Theme }) {
+/** The avatar menu: who is signed in (name, role, company), company switch, theme, language, Sign out. */
+function AvatarMenu(props: { theme: Theme; session?: SessionInfo }) {
   const { t } = useI18n();
   const [theme, setTheme] = useState<Theme>(props.theme);
+  const [busy, setBusy] = useState(false);
   const labels: Record<Theme, string> = { light: t('shell.themeLight'), dark: t('shell.themeDark'), system: t('shell.themeSystem') };
+  const session = props.session;
+  const name = session?.user.name ?? t('shell.guest');
+  const roleName = (role: RoleKey | null) => (role ? t(roleLabelKey(role)) : '');
+
+  async function switchCompany(companyId: string) {
+    setBusy(true);
+    const result = await api('/v1/session/company', { method: 'PUT', body: { companyId } });
+    // A full reload: every page shows the other company's data from the start.
+    if (result.ok) window.location.assign('/');
+    else setBusy(false);
+  }
+
+  async function signOut() {
+    setBusy(true);
+    await api('/auth/sign-out', { method: 'POST', body: {} });
+    window.location.assign('/sign-in');
+  }
+
   return (
     <Popover
       label={t('shell.avatarMenu')}
       align="end"
       trigger={(attributes) => (
-        <button type="button" className="avatar-button" title={t('shell.guest')} {...attributes}>
-          <span className="sr-only">{`${t('shell.avatarMenu')}: ${t('shell.guest')}`}</span>
-          <Avatar name={t('shell.guest')} />
+        <button type="button" className="avatar-button" title={name} {...attributes}>
+          <span className="sr-only">{`${t('shell.avatarMenu')}: ${name}`}</span>
+          <Avatar name={name} />
         </button>
       )}
     >
       {() => (
         <div className="avatar-panel">
-          <div className="avatar-name">{t('shell.guest')}</div>
+          <div className="avatar-who">
+            <div className="avatar-name">{name}</div>
+            {session && (
+              <>
+                <div className="avatar-detail">{session.user.email}</div>
+                <div className="avatar-detail">
+                  {session.company ? t('shell.roleAtCompany', { role: roleName(session.role), company: session.company.displayName }) : t('shell.noCompany')}
+                </div>
+              </>
+            )}
+          </div>
+          {session && session.companies.length > 1 && (
+            <div className="avatar-section">
+              <p className="avatar-section-title">{t('shell.switchCompany')}</p>
+              <ul className="avatar-companies">
+                {session.companies.map((company) => {
+                  const current = company.id === session.company?.id;
+                  return (
+                    <li key={company.id}>
+                      <button
+                        type="button"
+                        className="avatar-company"
+                        aria-current={current ? 'true' : undefined}
+                        disabled={busy || current}
+                        onClick={() => void switchCompany(company.id)}
+                      >
+                        <span>{company.displayName}</span>
+                        <span className="avatar-detail">{current ? t('shell.currentCompany') : roleName(company.role)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           <div className="avatar-section">
             <p className="avatar-section-title">{t('shell.theme')}</p>
             <SegmentedControl
@@ -258,11 +330,19 @@ function AvatarMenu(props: { theme: Theme }) {
               onChange={(value) => {
                 setTheme(value);
                 applyTheme(value);
+                if (session) void savePreferences({ theme: value });
               }}
             />
             <p className="avatar-section-title">{t('language.label')}</p>
-            <LanguageSwitch />
+            <LanguageSwitch save={Boolean(session)} />
           </div>
+          {session && (
+            <div className="avatar-section">
+              <Button icon="signout" block loading={busy} onClick={() => void signOut()}>
+                {t('shell.signOut')}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Popover>

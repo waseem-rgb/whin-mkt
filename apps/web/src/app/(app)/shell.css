@@ -118,3 +118,53 @@
   flex: 1;
   justify-content: center;
 }
+
+/* M00-04: who is signed in, and the company switch */
+.avatar-who {
+  display: grid;
+  gap: var(--sp-1);
+  min-inline-size: 240px;
+}
+
+.avatar-detail {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.avatar-companies {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avatar-company {
+  display: grid;
+  gap: var(--sp-1);
+  inline-size: 100%;
+  min-block-size: var(--target);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.avatar-company:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.avatar-company[aria-current='true'] {
+  border-color: var(--brand);
+  cursor: default;
+}
+
+.avatar-company:disabled:not([aria-current='true']) {
+  opacity: 0.6;
+}

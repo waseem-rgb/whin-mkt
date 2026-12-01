@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
+import type { SessionInfo } from '@/lib/session';
 import { AppShell } from './app-shell';
 import { HomeTopApps } from './home-top-apps';
 import { WhinUiProviders } from './whin-ui-providers';
@@ -11,11 +12,11 @@ import { WhinUiProviders } from './whin-ui-providers';
 let pathname = '/';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ refresh: vi.fn() }) }));
 
-function renderShell(locale: Locale = 'en', children = <HomeTopApps />) {
+function renderShell(locale: Locale = 'en', children = <HomeTopApps />, session?: SessionInfo) {
   return render(
     <I18nProvider locale={locale} messages={MESSAGES[locale]}>
       <WhinUiProviders>
-        <AppShell theme="light" inboxCount={3}>
+        <AppShell theme="light" inboxCount={3} session={session}>
           {children}
         </AppShell>
       </WhinUiProviders>
@@ -114,5 +115,69 @@ describe('WHIN app shell (M00-03)', () => {
     renderShell('ar');
     expect(within(header()).getByRole('button', { name: 'القائمة' })).toBeInTheDocument();
     expect(screen.getByText('أهم التطبيقات')).toBeInTheDocument();
+  });
+
+  describe('signed in (M00-04)', () => {
+    const session: SessionInfo = {
+      user: { id: 'u1', name: 'Sam Agency', email: 'agency@example.test', language: 'en', theme: 'light', favourites: ['inbox'] },
+      role: 'agency',
+      company: {
+        id: 'c1',
+        legalName: 'Desert Bloom Trading LLC',
+        displayName: 'Desert Bloom',
+        country: 'AE',
+        currency: 'AED',
+        timeZone: 'Asia/Dubai',
+        fiscalYearStartMonth: 1,
+        jurisdiction: 'mainland',
+        numberFormat: 'international',
+        updatedAt: '',
+      },
+      companies: [
+        { id: 'c1', displayName: 'Desert Bloom', role: 'agency' },
+        { id: 'c2', displayName: 'Lotus Retail', role: 'agency' },
+      ],
+    };
+    const fetchMock = vi.fn();
+    beforeEach(() => {
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('the avatar menu shows the name, role and company, the company switch and Sign out', () => {
+      renderShell('en', <HomeTopApps />, session);
+      fireEvent.click(within(header()).getByRole('button', { name: 'Your menu: Sam Agency' }));
+      expect(screen.getByText('Sam Agency')).toBeInTheDocument();
+      expect(screen.getByText('Agency · Desert Bloom')).toBeInTheDocument();
+      expect(screen.getByText('Switch company')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Desert Bloom/ })).toHaveAttribute('aria-current', 'true');
+      expect(screen.getByRole('button', { name: /Lotus Retail/ })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    });
+
+    it('speaks Arabic and Hindi in the avatar menu', () => {
+      renderShell('ar', <HomeTopApps />, session);
+      fireEvent.click(within(header()).getByRole('button', { name: /Sam Agency/ }));
+      expect(screen.getByText('وكالة في Desert Bloom')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'تسجيل الخروج' })).toBeInTheDocument();
+    });
+
+    it('Favourites and theme are saved on the person', () => {
+      renderShell('en', <HomeTopApps />, session);
+      // The person's own Favourites, not this device's.
+      expect(screen.getAllByText('Inbox').length).toBeGreaterThan(1);
+      fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
+      const drawer = screen.getByRole('dialog', { name: 'Menu' });
+      fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'campaigns' } });
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Favourite: Campaigns' }));
+      const saved = fetchMock.mock.calls.find((call) => call[0] === '/api/v1/me/preferences');
+      expect(JSON.parse(saved![1].body)).toEqual({ favourites: ['inbox', 'campaigns'] });
+      fireEvent.keyDown(drawer, { key: 'Escape' });
+      fireEvent.click(within(header()).getByRole('button', { name: /Sam Agency/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+      expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({ theme: 'dark' });
+    });
   });
 });
