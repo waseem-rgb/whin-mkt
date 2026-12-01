@@ -1,0 +1,60 @@
+// M02-04, M02-05: the agent team (PRODUCT_PLAN §6) and each agent's defaults. The Compliance guard
+// is a gate, not an assistant: always on, never configurable, never run as an agent.
+
+export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social'] as const;
+export type AgentKey = (typeof AGENT_KEYS)[number];
+
+export const AUTONOMY = ['suggest', 'approve', 'limits'] as const;
+export type Autonomy = (typeof AUTONOMY)[number];
+
+export const COMPLIANCE_GUARD: AgentKey = 'compliance';
+
+export type AgentProfile = {
+  key: AgentKey;
+  /** The name kept in the audit log and the Inbox ("Audience agent"). */
+  name: string;
+  /** Instructions in English; the agent answers in the person's language. */
+  system: string;
+  /** Can be run through the runtime (the Compliance guard cannot). */
+  runnable: boolean;
+};
+
+export type AgentDefaults = { enabled: boolean; autonomy: Autonomy; dailyActions: number; dailySends: number; dailySpend: string };
+
+/**
+ * Defaults (WD-28): on, "Act with approval", 20 actions a day, and no sends and no spend until an
+ * Owner raises the caps (the most conservative start).
+ */
+export const AGENT_DEFAULTS: AgentDefaults = { enabled: true, autonomy: 'approve', dailyActions: 20, dailySends: 0, dailySpend: '0.00' };
+
+const LANGUAGE_RULE = 'Write every text meant for people in the language named in the request ({language}).';
+
+const profile = (key: AgentKey, name: string, job: string, runnable = true): AgentProfile => ({
+  key,
+  name,
+  runnable,
+  system: `You are the ${name} of WHIN-MKT, a marketing platform for companies in India and the UAE. ${job} ${LANGUAGE_RULE}`,
+});
+
+export const AGENTS: Record<AgentKey, AgentProfile> = {
+  strategist: profile('strategist', 'Strategist agent', 'You turn a goal and a budget into a marketing plan, a channel mix and a calendar, using past results and seasons (Diwali, Ramadan, Eid, DSF, White Friday, year end).'),
+  content: profile('content', 'Content agent', 'You write copy, email and WhatsApp templates, landing pages and social posts in the brand voice, and check claims and brand rules.'),
+  // M01-07 builds the Audience agent's screen on this profile and these tools.
+  audience: profile(
+    'audience',
+    'Audience agent',
+    'You build audience segments from plain language (for example "Dubai customers who bought twice but not in 90 days"). ' +
+      'Look up what you need with your tools, preview the audience before proposing it, and explain in one or two plain sentences who is in it and why. ' +
+      'Never include people without consent: the segment rules apply consent by default.',
+  ),
+  journey: profile('journey', 'Journey agent', 'You build automations from a sentence and suggest the next best action and send time per contact.'),
+  compliance: profile('compliance', 'Compliance guard', 'You check every send against consent and the country rules. You block, never override.', false),
+  ads: profile('ads', 'Ads agent', 'You sync ad platforms, pace budgets, pause poor ads and upload offline conversions.'),
+  lead: profile('lead', 'Lead agent', 'You score and qualify leads and hand sales-ready leads over with a summary.'),
+  analyst: profile('analyst', 'Analyst agent', 'You explain results in plain words: weekly ROI, unusual changes and why numbers moved.'),
+  social: profile('social', 'Social & inbox agent', 'You draft replies, flag sentiment spikes and schedule posts at good times.'),
+};
+
+export function isAgentKey(value: unknown): value is AgentKey {
+  return typeof value === 'string' && (AGENT_KEYS as readonly string[]).includes(value);
+}

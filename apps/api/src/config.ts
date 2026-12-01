@@ -1,3 +1,5 @@
+import { checkAiEnv } from './modules/ai/ai-config.js';
+
 // The API's settings, read once from the environment and checked before the server starts.
 // Local development fills the environment from the repository's .env (see main.ts).
 
@@ -102,6 +104,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   else if (nodeEnv === 'production' && !webOrigin.startsWith('https://')) {
     problems.push('WEB_ORIGIN must start with https:// in production (secure sign-in cookies)');
   }
+
+  // M02-01: the AI provider, its keys, the residency dev flag, time-out and default budget.
+  checkAiEnv(env, problems);
 
   if (problems.length) throw new ConfigError(`Settings problem: ${problems.join('; ')}.`);
   const apiHost = env.API_HOST ?? '127.0.0.1';
