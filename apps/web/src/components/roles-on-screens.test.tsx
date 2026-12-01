@@ -165,13 +165,13 @@ describe('settings pages per role', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('the settings tabs: Agency sees Company, Brands and Country packs; a Viewer also Users and Roles & limits', () => {
+  it('the settings tabs: Agency sees Company, Brands and Country packs; a Viewer also Users and Roles & limits; everyone AI & agents (read only)', () => {
     const { unmount } = renderIn('en', <SettingsNav permissions={AGENCY} />);
     const nav = () => screen.getByRole('navigation', { name: 'Settings pages' });
-    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Country packs', 'Contact fields', 'Privacy notices']);
+    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Country packs', 'Contact fields', 'Privacy notices', 'AI & agents']);
     unmount();
     renderIn('hi', <SettingsNav permissions={VIEWER} />);
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ', 'देश पैक']);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ', 'देश पैक', 'AI और एजेंट']);
   });
 
   const members = [

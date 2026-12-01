@@ -6,6 +6,9 @@
 import accountAr from './messages/account/ar.json';
 import accountEn from './messages/account/en.json';
 import accountHi from './messages/account/hi.json';
+import aiAr from './messages/ai/ar.json';
+import aiEn from './messages/ai/en.json';
+import aiHi from './messages/ai/hi.json';
 import auditAr from './messages/audit/ar.json';
 import auditEn from './messages/audit/en.json';
 import auditHi from './messages/audit/hi.json';
@@ -55,6 +58,7 @@ import type { Locale } from './locale-basics';
 
 const NAMESPACES = {
   account: { en: accountEn, ar: accountAr, hi: accountHi },
+  ai: { en: aiEn, ar: aiAr, hi: aiHi },
   audit: { en: auditEn, ar: auditAr, hi: auditHi },
   auth: { en: authEn, ar: authAr, hi: authHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },

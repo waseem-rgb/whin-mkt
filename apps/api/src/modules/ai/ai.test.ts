@@ -42,7 +42,8 @@ async function contextFor(email: string, tenantId = LOTUS_ID): Promise<CompanyCo
 
 const tool = (name: string, input: Record<string, unknown> = {}) => ({ action: 'tool', tool: name, input });
 const final = (summary = 'done') => ({ action: 'final', answer: { summary } });
-const RULES = { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN'] }] } };
+// A city no other test uses, so segments made here never pick up other tests' contacts.
+const RULES = { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'city', operator: 'equals', value: 'Agent Test Town' }] } };
 
 beforeAll(async () => {
   mailer = new RecordingMailer();
