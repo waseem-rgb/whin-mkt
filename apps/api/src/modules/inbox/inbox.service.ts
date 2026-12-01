@@ -8,7 +8,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
-import { type ErrorCode, isErrorCode, type Language, messageIn } from '../../errors/messages.js';
+import { type ErrorCode, type Language, messageIn } from '../../errors/messages.js';
 import { hideSecrets } from '../audit/audit-values.js';
 import { asAgent, asUser, type AuditAction, type AuditActor, AuditService } from '../audit/audit.service.js';
 import { type ApprovalLimit, ApprovalLimitsService } from '../identity/approval-limits.service.js';
@@ -119,11 +119,11 @@ const MAX_LIMIT = 200;
 
 type Decision = 'approve' | 'send_back' | 'reject' | 'resubmit' | 'withdraw';
 
-const DECISIONS: Record<Decision, { status: RequestStatus; event: HistoryEvent; audit: AuditAction; handler: keyof RequestTypeDefinition }> = {
+const DECISIONS: Record<Decision, { status: RequestStatus; event: HistoryEvent; audit: AuditAction; handler: 'onApproved' | 'onSentBack' | 'onRejected' | 'onWithdrawn' | null }> = {
   approve: { status: 'approved', event: 'approved', audit: 'approve', handler: 'onApproved' },
   send_back: { status: 'sent_back', event: 'sent_back', audit: 'send_back', handler: 'onSentBack' },
   reject: { status: 'rejected', event: 'rejected', audit: 'reject', handler: 'onRejected' },
-  resubmit: { status: 'awaiting_approval', event: 'resubmitted', audit: 'resubmit', handler: 'onResubmitted' as never },
+  resubmit: { status: 'awaiting_approval', event: 'resubmitted', audit: 'resubmit', handler: null },
   withdraw: { status: 'withdrawn', event: 'withdrawn', audit: 'withdraw', handler: 'onWithdrawn' },
 };
 
@@ -374,7 +374,7 @@ export class InboxService {
         if (blocker) throw blockerError(blocker);
         if (options.lowRiskOnly && row.risk !== 'low') throw new ApiError(409, 'not_low_risk');
       }
-      const handler = type?.[step.handler as 'onApproved'];
+      const handler = step.handler ? type?.[step.handler] : undefined;
       if (handler) await handler(client, forType(row), decider(company));
       const decided = decision === 'resubmit' || decision === 'withdraw' ? null : company;
       const { rows } = await client.query<Row>(
@@ -530,4 +530,3 @@ function checkReason(reason: Reason): void {
   }
 }
 
-export { isErrorCode };

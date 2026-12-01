@@ -8,6 +8,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { CountryPacksModule } from './modules/country-packs/country-packs.module.js';
 import { IntegrationsModule } from './modules/integrations/integrations.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { InboxModule } from './modules/inbox/inbox.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -24,6 +25,8 @@ import { AuditModule } from './modules/audit/audit.module.js';
     IntegrationsModule,
     // M00-09: the audit log (every change is recorded here).
     AuditModule,
+    // M00-08: the Inbox (approval requests from people and agents).
+    InboxModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })
