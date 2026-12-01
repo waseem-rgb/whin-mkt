@@ -500,7 +500,16 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
       const p = raw as Record<string, unknown>;
       const source = typeof p.source === 'string' ? p.source.trim() : '';
       const collectedOn = typeof p.collectedOn === 'string' ? p.collectedOn : '';
-      const validDay = /^\d{4}-\d{2}-\d{2}$/.test(collectedOn) && !Number.isNaN(Date.parse(`${collectedOn}T00:00:00Z`)) && Date.parse(`${collectedOn}T00:00:00Z`) <= Date.now();
+      // "Today" is today in the company's time zone, by the database clock: India and the UAE are
+      // ahead of UTC, so comparing with UTC midnight refused today's date after local midnight.
+      let validDay = /^\d{4}-\d{2}-\d{2}$/.test(collectedOn) && !Number.isNaN(Date.parse(`${collectedOn}T00:00:00Z`));
+      if (validDay) {
+        const { rows } = await client.query<{ ok: boolean }>(
+          `SELECT $1::date <= (now() AT TIME ZONE c.time_zone)::date AS ok FROM tenant.companies c WHERE c.id = current_setting('app.tenant_id')::uuid`,
+          [collectedOn],
+        );
+        validDay = rows[0]?.ok === true;
+      }
       if (!source || source.length > 500 || !validDay) throw new ApiError(400, 'import_proof_required', [...(!source || source.length > 500 ? [{ field: 'consent.proof.source', code: 'field_required' as const }] : []), ...(!validDay ? [{ field: 'consent.proof.collectedOn', code: 'field_invalid' as const }] : [])]);
       let noticeVersionId: string | null = null;
       if (p.noticeVersionId !== undefined && p.noticeVersionId !== null && p.noticeVersionId !== '') {
