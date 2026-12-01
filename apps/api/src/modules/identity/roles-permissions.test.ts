@@ -104,6 +104,8 @@ describe('roles and permissions (M00-05)', () => {
         // M00-11: sign-up and password reset happen before anyone can sign in.
         'POST /v1/password/forgot',
         'POST /v1/password/reset',
+        // M01-04: the public privacy notice.
+        'GET /v1/public/notices/:companyId/:language',
         'GET /v1/sign-up',
         'POST /v1/sign-up',
         'POST /v1/sign-up/confirm',

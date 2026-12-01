@@ -298,6 +298,42 @@ const MESSAGES = {
     ar: 'انتهت صلاحية رابط إعادة التعيين هذا. اطلب رابطًا جديدًا.',
     hi: 'इस रीसेट लिंक की समय-सीमा ख़त्म हो गई है। नया लिंक माँगें।',
   },
+  // M01-01, M01-03, M01-04: contacts, consent and privacy notices
+  contact_duplicate: {
+    en: 'A contact with this email or phone number already exists.',
+    ar: 'توجد جهة اتصال بهذا البريد الإلكتروني أو رقم الهاتف بالفعل.',
+    hi: 'इस ईमेल या फ़ोन नंबर वाला संपर्क पहले से मौजूद है।',
+  },
+  phone_invalid: {
+    en: 'Enter a valid phone number, with the country code if it is from another country.',
+    ar: 'أدخل رقم هاتف صحيحًا، مع رمز الدولة إن كان من دولة أخرى.',
+    hi: 'सही फ़ोन नंबर डालें; दूसरे देश का हो तो देश कोड के साथ।',
+  },
+  contact_archived: {
+    en: 'This contact is archived. Restore it first.',
+    ar: 'جهة الاتصال هذه مؤرشفة. استعِدها أولًا.',
+    hi: 'यह संपर्क संग्रहित है। पहले इसे वापस लाएँ।',
+  },
+  merge_same_contact: {
+    en: 'Choose two different contacts to merge.',
+    ar: 'اختر جهتَي اتصال مختلفتين للدمج.',
+    hi: 'मिलाने के लिए दो अलग संपर्क चुनें।',
+  },
+  custom_field_taken: {
+    en: 'A field with this key already exists.',
+    ar: 'يوجد حقل بهذا المفتاح بالفعل.',
+    hi: 'इस कुंजी वाला फ़ील्ड पहले से मौजूद है।',
+  },
+  notice_not_draft: {
+    en: 'This version is published and can no longer be changed. Make a new version instead.',
+    ar: 'هذا الإصدار منشور ولا يمكن تغييره. أنشئ إصدارًا جديدًا بدلًا من ذلك.',
+    hi: 'यह संस्करण प्रकाशित है और अब बदला नहीं जा सकता। इसकी जगह नया संस्करण बनाएँ।',
+  },
+  crm_not_connected: {
+    en: 'The CRM is not connected. Connect it in Settings → Integrations.',
+    ar: 'نظام إدارة العملاء غير متصل. اربطه من الإعدادات ← التكاملات.',
+    hi: 'CRM जुड़ा नहीं है। इसे सेटिंग्स → इंटीग्रेशन में जोड़ें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

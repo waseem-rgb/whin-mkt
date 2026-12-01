@@ -1,0 +1,108 @@
+/* M01-01, M01-03: contacts, consent and timeline. Tokens only; logical properties only. */
+.contacts-card {
+  display: grid;
+  gap: var(--sp-3);
+}
+.contact-name-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.consent-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.contact-form {
+  display: grid;
+  gap: var(--sp-4);
+}
+.contact-duplicate {
+  padding: var(--sp-3);
+  border-radius: var(--radius);
+  background: var(--warning-bg, var(--surface-2));
+  border-inline-start: 4px solid var(--warning);
+}
+.contact-duplicate p {
+  margin: 0;
+}
+.contact-merged {
+  margin-block: var(--sp-3);
+}
+.consent-purposes,
+.consent-history,
+.contact-timeline,
+.duplicate-pairs {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.consent-purpose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-block: var(--sp-2);
+  border-block-end: 1px solid var(--border);
+}
+.consent-purpose-name,
+.consent-purpose-actions,
+.consent-history-head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.consent-purpose-actions .btn {
+  min-block-size: var(--target);
+}
+.consent-history > li {
+  display: grid;
+  gap: var(--sp-2);
+  padding-block: var(--sp-3);
+  border-block-end: 1px solid var(--border);
+}
+.consent-proof {
+  margin: 0;
+}
+.contact-timeline > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-block: var(--sp-2);
+  border-block-end: 1px solid var(--border);
+}
+.contact-timeline-what {
+  display: grid;
+  gap: var(--sp-1);
+}
+.duplicate-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+  margin-block-start: var(--sp-3);
+}
+.duplicate-side {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--sp-1);
+}
+.tab-panel-stack,
+[role='tabpanel'] {
+  display: grid;
+  gap: var(--sp-4);
+}
+@media (max-width: 599px) {
+  .duplicate-pair {
+    grid-template-columns: 1fr;
+  }
+  .consent-purpose-actions .btn {
+    min-block-size: 44px;
+  }
+}

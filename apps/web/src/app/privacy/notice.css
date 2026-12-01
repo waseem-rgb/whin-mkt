@@ -1,0 +1,76 @@
+/* M01-04: the public privacy notice (no sign-in), in the handbook's reading layout. */
+.notice-page {
+  min-block-size: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  padding: var(--sp-6) var(--sp-4);
+}
+.notice-sheet {
+  max-inline-size: 760px;
+  margin-inline: auto;
+  display: grid;
+  gap: var(--sp-4);
+}
+.notice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.notice-body {
+  display: grid;
+  gap: var(--sp-3);
+  line-height: 1.6;
+}
+.notice-body p,
+.notice-body ul {
+  margin: 0;
+}
+.notice-body ul {
+  padding-inline-start: var(--sp-5);
+}
+.notice-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.notice-languages a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+}
+.notice-links {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.notice-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.notice-links code {
+  overflow-wrap: anywhere;
+}
+.notice-footer {
+  text-align: center;
+}
+
+.notice-card {
+  display: grid;
+  gap: var(--sp-5);
+}
+.notice-head {
+  display: grid;
+  gap: var(--sp-2);
+  padding-block-end: var(--sp-4);
+  border-block-end: 1px solid var(--border);
+}
+.notice-head h1,
+.notice-head p {
+  margin: 0;
+}

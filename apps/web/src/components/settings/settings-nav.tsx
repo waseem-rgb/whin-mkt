@@ -20,6 +20,9 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'integrations', label: t('integrations.nav'), href: '/settings/integrations', permission: 'integrations:view' },
     // M00 system test (R3 #7): the country packs and "Check a message".
     { id: 'country-packs', label: t('countryPacks.nav'), href: '/settings/country-packs', permission: 'country-packs:view' },
+    // M01-01, M01-04: the company's contact fields and privacy notices.
+    { id: 'contact-fields', label: t('contacts.fields.nav'), href: '/settings/contact-fields', permission: 'contacts:view' },
+    { id: 'privacy-notices', label: t('notices.nav'), href: '/settings/privacy-notices', permission: 'contacts:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

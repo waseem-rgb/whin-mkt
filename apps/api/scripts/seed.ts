@@ -5,6 +5,7 @@ import pg from 'pg';
 import { insertLocalUser } from '../src/modules/identity/local-users.ts';
 import { hashPassword } from '../src/modules/identity/password.ts';
 import { databaseUrls, loadLocalEnv, refuseInProduction } from './db-config.ts';
+import { seedContactSamples } from './seed-contacts.ts';
 import { seedInboxSamples } from './seed-inbox.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
@@ -136,6 +137,9 @@ export async function seed(adminUrl: string, password: string, log = console.log
       }
       // M00-08: sample approval requests in the Inbox.
       await seedInboxSamples(client, company.country, new Map(SAMPLE_USERS.map((user) => [user.email, { id: userIds.get(user.email)!, name: user.name }])));
+      // M01-01, M01-03, M01-04: sample contacts, consent, timeline and privacy notices.
+      const owners = SAMPLE_USERS.filter((user) => user.memberships.some(([id, role]) => id === company.id && (role === 'owner' || role === 'marketer' || role === 'marketing_manager')));
+      await seedContactSamples(client, company.country, owners.map((user) => userIds.get(user.email)!));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

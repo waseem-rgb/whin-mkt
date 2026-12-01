@@ -16,6 +16,8 @@ export class ApiError extends Error {
     readonly fields: FieldProblem[] = [],
     /** Extra answer headers, e.g. Retry-After on a 429 (M00-10). */
     readonly headers: Record<string, string> = {},
+    /** M01-01: extra facts for the caller, e.g. the existing contact a duplicate matches. */
+    readonly details?: Record<string, unknown>,
   ) {
     super(code);
   }
