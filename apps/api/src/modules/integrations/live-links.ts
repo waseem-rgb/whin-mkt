@@ -81,6 +81,7 @@ export class LiveFinanceLink implements FinanceLink {
     return testLive('finance', this.settings);
   }
   createCostCentreBudget = notYet;
+  updateCostCentreBudget = notYet;
   listPurchaseOrders = notYet;
   listBills = notYet;
   listCardSpend = notYet;

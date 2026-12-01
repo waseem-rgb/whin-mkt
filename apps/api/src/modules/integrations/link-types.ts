@@ -103,6 +103,8 @@ export interface FinanceLink extends IntegrationLink {
   readonly system: 'finance';
   /** Out: a cost centre budget. Repeating the same reference returns the same budget. */
   createCostCentreBudget(input: CostCentreBudgetInput): Promise<CostCentreBudget>;
+  /** M03-03: changes a budget made before (amount, name, period); `input.reference` stays the same. */
+  updateCostCentreBudget(id: string, input: CostCentreBudgetInput): Promise<CostCentreBudget>;
   /** In: changes since the cursor, oldest first. */
   listPurchaseOrders(since: Cursor, limit?: number): Promise<Page<PurchaseOrder>>;
   listBills(since: Cursor, limit?: number): Promise<Page<Bill>>;

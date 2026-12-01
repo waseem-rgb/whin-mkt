@@ -133,6 +133,13 @@ export class PlansService {
     return this.database.inTenant(company.tenantId, (client) => this.detail(client, company, id));
   }
 
+  private readonly approvedHandlers: ((client: pg.PoolClient, planId: string) => Promise<void>)[] = [];
+
+  /** M03-03: runs inside the approval's transaction when a plan version (first or a change) is approved. */
+  onPlanApproved(handler: (client: pg.PoolClient, planId: string) => Promise<void>): void {
+    this.approvedHandlers.push(handler);
+  }
+
   /** Guided create: { name, brandId?, periodType, startsOn?, endsOn?, total, taxNote?, goals?, lines? }. */
   create(company: CompanyContext, body: unknown) {
     const input = objectWithOnly(body, ['name', 'brandId', 'periodType', 'startsOn', 'endsOn', 'total', 'taxNote', 'goals', 'lines']);
@@ -155,7 +162,7 @@ export class PlansService {
       const quarters = isDate(period.startsOn) && isDate(period.endsOn) ? quartersOf(period, info.fiscalStart).map((q) => q.label) : [];
       const goals = input.goals === undefined ? [] : readGoals(input.goals, period, problems);
       for (const [index, goal] of goals.entries()) await this.checkBrand(client, company, goal.brandId, `goals.${index}.brandId`, problems, true);
-      const lines = input.lines === undefined ? [] : readLines(input.lines, quarters, problems);
+      const lines = (input.lines === undefined ? [] : readLines(input.lines, quarters, problems)).map((line) => ({ ...line, slotId: null }));
       if (input.lines !== undefined && !can(company, 'budget:edit')) throw ApiError.forbidden();
       if (problems.length) throw ApiError.invalidFields(problems);
       const total = normaliseAmount(input.total as string);
@@ -202,6 +209,7 @@ export class PlansService {
       if (input.goals !== undefined) for (const [index, goal] of goals.entries()) await this.checkBrand(client, company, goal.brandId, `goals.${index}.brandId`, problems, true);
       const lines = input.lines === undefined ? current.lines : readLines(input.lines, quartersOf(period, info.fiscalStart).map((q) => q.label), problems);
       if (problems.length) throw ApiError.invalidFields(problems);
+      if (input.lines !== undefined) await this.keepKnownSlots(client, id, lines);
       const total = input.total === undefined ? current.total : normaliseAmount(input.total as string);
       const before = this.snapshotOf({ name: plan.name, startsOn: plan.starts_on, endsOn: plan.ends_on, ...current });
       const after = this.snapshotOf({ name, startsOn: plan.starts_on, endsOn: plan.ends_on, total, taxNote, goals, lines });
@@ -368,6 +376,7 @@ export class PlansService {
     const after = this.snapshotOf({ name: plan.name, startsOn: plan.starts_on, endsOn: plan.ends_on, ...content });
     await this.history(client, plan.id, version.number, 'approved', before, after, { userId: decider.userId, userName: decider.name });
     await this.audit.record(client, { action: 'approve', record: { type: 'plan', id: plan.id, label: plan.name }, after: { version: version.number, total: content.total } });
+    for (const handler of this.approvedHandlers) await handler(client, plan.id);
   }
 
   /** Sent back, rejected or withdrawn: the version is editable again (a change request: the approved version is untouched). */
@@ -478,10 +487,10 @@ export class PlansService {
       [versionId],
     );
     const lines = await client.query(
-      `SELECT id, period, campaign_name, campaign_id, channel, amount::text FROM planning.budget_lines WHERE version_id = $1 AND NOT removed ORDER BY position`,
+      `SELECT id, period, campaign_name, campaign_id, channel, amount::text, slot_id FROM planning.budget_lines WHERE version_id = $1 AND NOT removed ORDER BY position`,
       [versionId],
     );
-    const lineList: Line[] = lines.rows.map((row) => ({ id: row.id, period: row.period, campaignName: row.campaign_name, campaignId: row.campaign_id, channel: row.channel, amount: normaliseAmount(row.amount) }));
+    const lineList: Line[] = lines.rows.map((row) => ({ id: row.id, slotId: row.slot_id, period: row.period, campaignName: row.campaign_name, campaignId: row.campaign_id, channel: row.channel, amount: normaliseAmount(row.amount) }));
     const total = normaliseAmount(version.total_amount);
     return {
       id: version.id,
@@ -604,9 +613,23 @@ export class PlansService {
     }
     for (const [position, line] of lines.entries()) {
       await client.query(
-        `INSERT INTO planning.budget_lines (version_id, position, period, campaign_name, campaign_id, channel, amount) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [versionId, position, line.period, line.campaignName, line.campaignId, line.channel, line.amount],
+        `INSERT INTO planning.budget_lines (version_id, position, period, campaign_name, campaign_id, channel, amount, slot_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [versionId, position, line.period, line.campaignName, line.campaignId, line.channel, line.amount, line.slotId ?? null],
       );
+    }
+  }
+
+  /** M03-04: a line keeps its slot only when the slot is this plan's and not used twice; else it is a new line. */
+  private async keepKnownSlots(client: pg.PoolClient, planId: string, lines: LineInput[]) {
+    const { rows } = await client.query<{ slot_id: string }>(
+      'SELECT DISTINCT l.slot_id FROM planning.budget_lines l JOIN planning.plan_versions v ON v.id = l.version_id WHERE v.plan_id = $1',
+      [planId],
+    );
+    const known = new Set(rows.map((row) => row.slot_id));
+    const used = new Set<string>();
+    for (const line of lines) {
+      if (!line.slotId || !known.has(line.slotId) || used.has(line.slotId)) line.slotId = null;
+      else used.add(line.slotId);
     }
   }
 
