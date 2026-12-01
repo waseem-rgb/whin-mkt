@@ -376,13 +376,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "fix/M00-06-review-guard-gaps-money-truncation-api-l",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
    "doneAt": "2026-12-01",
-   "commit": "ef295d7",
+   "commit": "916cc71",
    "notes": "AC4 (language saved on the user) completes in M00-04: until users exist the choice is kept on the device (cookie whinmkt-locale). | Fix 2026-12-01: review: guard gaps, money truncation, API language"
   },
   {
