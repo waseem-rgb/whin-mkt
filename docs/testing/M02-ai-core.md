@@ -81,3 +81,42 @@ _What the automatic tests also prove (no screen yet, M01-07 adds the Audience ag
 | 5.8 | Sign in as Kavya (Marketing manager). Open **Settings → AI & agents**. | Read only; no Change on any agent. | | |
 | 5.9 | Switch to Arabic at 390 px width. | Cards stack, the agents table becomes cards, text is right to left, nothing is cut off. | | |
 | 5.10 | Daily caps: set Audience's **Actions a day** to `0`. | Saved. (The automatic tests prove a write action over today's cap is refused until midnight in the company's time zone.) Set it back to 20. | | |
+
+## M02-02 · WHIN AI copilot panel
+
+_With `AI_PROVIDER=fake`: the test provider always answers with the same segment preview, a suggestion and two buttons. Steps marked **(real)** also work with the owner's Cerebras key and then give real, varying answers._
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | Sign in as Arjun (Marketer). Look at the header. | An **Ask** button with the WHIN AI mark sits left of the Inbox (on a phone only the mark). **(real)** | | |
+| 2.2 | Click **Ask**. | A side panel **WHIN AI** opens with "Try asking" (three questions for Home) and "Recent conversations" ("No conversations yet."). **(real)** | | |
+| 2.3 | Close it. Open **Audience → Segments**, click on an empty part of the page and press the **/** key. | The panel opens again; the suggested questions are now about segments. Click into any text box on the page and type **/**: a slash is typed, the panel does not open. **(real)** | | |
+| 2.4 | In the panel click **Build a segment of UAE customers who can get WhatsApp**. | Your question appears, then "Test answer (no real AI): …", a **Segment preview** card (people in it, a warning chip with those left out without consent, five names), a **Suggested segment** AI chip with **High confidence 86%** and **Why?**, and buttons **Open this segment in the builder** and **Check this message in Country packs**. **(real: the answer and cards differ)** | | |
+| 2.5 | Click **Why?** on the chip. | Two reasons: "They are in India or the UAE." and "They agreed to receive email." | | |
+| 2.6 | Click **Open this segment in the builder**. | The panel closes; **New segment** opens with the condition Country is one of IN, AE already filled in and the count on the right. Nothing was saved: you name and save it yourself. | | |
+| 2.7 | Press **/**, click **New conversation**, then click your earlier question under **Recent conversations**. | The earlier question and answer come back (saved on the server). | | |
+| 2.8 | In that conversation type `And in Dubai?` and press **Enter**. Then click **Check this message in Country packs**. | A new answer is added below. **Settings → Country packs** opens with **Check a message** set to Email / promotional for India. | | |
+| 2.9 | Click **Menu**, type `who can I email` in the search, click **Ask WHIN AI: "who can I email"**. | The Menu closes, the panel opens and answers that question in a new conversation. **(real)** | | |
+| 2.10 | Sign out, sign in as Kavya (Manager), open the panel. | Kavya's **Recent conversations** do not show Arjun's questions. | | |
+| 2.11 | As Kavya ask any question; then, in **Recent conversations**, click the bin beside it and confirm **Delete conversation**. | "Conversation deleted"; it is gone from the list. | | |
+| 2.12 | Switch the language to **العربية**, open the panel and click a suggested question; then **हिन्दी**. | The panel, questions, cards and the test answer are in Arabic (panel from the left, right to left), then Hindi. **(real: the model answers in the language)** | | |
+| 2.13 | As Priya set **Monthly AI budget** to `0` (Settings → AI & agents), ask the copilot anything, then set it back to `25`. | The answer is a warning: "This month's AI budget is used up. …". | | |
+
+## M02-03 · AI suggestion chip
+
+_Decision: the first real target is **contact tags**. The Audience agent suggests up to three tags for a contact from its timeline. With `AI_PROVIDER=fake` the tags follow the purchases on the timeline: two or more → "repeat-buyer, loyal" (high, 91%), one purchase or some opens/clicks → "customer" or "engaged" (medium, 72%), nothing → "new-lead" (low, 52%). With the real model the tags and confidence vary **(real)**._
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | As Arjun open **Audience**, open a contact, scroll to **Suggested tags**. | A button **Suggest tags with AI**. **(real)** | | |
+| 3.2 | Click it. | An AI chip: "Suggested tags · Audience", the tags, a confidence chip in words, percent and colour (green High, blue Medium, amber Low), **Why?**, and **Accept**, **Change**, **Dismiss**. **(real)** | | |
+| 3.3 | Click **Why?**. | The reasons in words, e.g. "1 purchases in the timeline" or "Little activity so far (0 events)". | | |
+| 3.4 | Click **Accept**. | "Accepted" and a button **Undo (30 s)** counting down; the contact's tags now include the suggested ones. | | |
+| 3.5 | Within 30 seconds click **Undo**. | "Undone: the tags were removed again."; only the suggested tags are removed; tags the contact had before stay. | | |
+| 3.6 | Click **Suggest tags with AI** again, **Accept**, and wait 30 seconds. | The Undo button disappears; the tags stay. | | |
+| 3.7 | On another contact: **Suggest tags with AI** → **Change**, type `Bad tag!` and **Save tags**. | "Use 2 to 30 letters, numbers or dashes per tag." | | |
+| 3.8 | Type `vip, pune` and **Save tags**. | The chip shows "vip, pune" as accepted with Undo; the contact has those two tags. | | |
+| 3.9 | On a third contact: **Suggest tags with AI** → **Dismiss**. | "Suggestion dismissed"; the tags did not change. | | |
+| 3.10 | As Priya open **Settings → Audit log**. | Entries for Arjun: **Accepted**, **Undone**, **Changed suggestion**, **Dismissed** on `ai_suggestion`, each with "suggestedBy: Audience agent", and **Changed** on the contacts (tags before/after). | | |
+| 3.11 | Open an Inbox request from an agent (e.g. the AI budget notice). | Its proposal uses the same AI chip look; the decision stays with **Approve / Send back / Reject**. | | |
+| 3.12 | Switch to **العربية** and repeat 3.2–3.3. | Chip, confidence words, reasons and buttons in Arabic, right to left. | | |

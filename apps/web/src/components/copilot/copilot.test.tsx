@@ -244,7 +244,7 @@ describe('M02-03 AI chip', () => {
   });
 
   it('on a contact: suggest, accept with Undo, undo; change checks the tags; reasons in words', async () => {
-    const base: Suggestion = { id: 's1', agentName: 'Audience agent', proposed: ['repeat-buyer'], confidence: '0.91', reasons: [{ code: 'purchases', params: { count: 2 } }, { code: 'little_activity', params: { count: 1 } }], status: 'proposed', finalValue: null, undoSecondsLeft: 0 };
+    const base: Suggestion = { id: 's1', agent: 'audience', agentName: 'Audience agent', proposed: ['repeat-buyer'], confidence: '0.91', reasons: [{ code: 'purchases', params: { count: 2 } }, { code: 'little_activity', params: { count: 1 } }], status: 'proposed', finalValue: null, undoSecondsLeft: 0 };
     respond = (call) => {
       if (call.path.startsWith('/v1/ai/suggestions?')) return { ok: true, data: { items: [] } };
       if (call.path === '/v1/ai/suggestions/contact-tags') return { ok: true, data: base };

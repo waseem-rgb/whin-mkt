@@ -11,6 +11,7 @@ import { api } from '@/lib/api-client';
 /** M02-03: one AI suggestion as the API sends it. */
 export type Suggestion = {
   id: string;
+  agent: string;
   agentName: string;
   proposed: unknown;
   confidence: string;
@@ -102,13 +103,19 @@ export function ContactTagSuggestion(props: { contactId: string }) {
     undoFor: (seconds: number) => t('copilot.chip.undoFor', { seconds }),
   };
   const reasons = (suggestion?.reasons ?? []).map((reason) => t(`copilot.reason.${reason.code.replace(/_/g, '-')}` as MessageKey, reason.params));
+  // The agent's name in the person's language (Settings → AI & agents uses the same words).
+  const agentLabel = (item: Suggestion) => {
+    const key = `ai.agent.${item.agent}` as MessageKey;
+    const text = t(key);
+    return text === key ? item.agentName : text;
+  };
   const shown = suggestion && (suggestion.status === 'proposed' || suggestion.undoSecondsLeft > 0);
 
   return (
     <Card title={t('copilot.tags.title')} icon="ai" className="contact-ai-tags">
       {shown ? (
         <AiChip
-          title={`${t('copilot.tags.title')} · ${suggestion.agentName}`}
+          title={`${t('copilot.tags.title')} · ${agentLabel(suggestion)}`}
           confidence={suggestion.confidence}
           reasons={reasons}
           labels={labels}
