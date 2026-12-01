@@ -15,6 +15,7 @@ import { SegmentsModule } from './modules/segments/segments.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
 import { PlanningModule } from './modules/planning/planning.module.js';
 import { SpendModule } from './modules/spend/spend.module.js';
+import { StrategyModule } from './modules/strategy/strategy.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -45,6 +46,8 @@ import { SpendModule } from './modules/spend/spend.module.js';
     PlanningModule,
     // M03-04, M03-03: spend actuals (built in or WHIN-Finance) and budgets sent to Finance.
     SpendModule,
+    // M03-05, M03-06: the Strategist agent's plan drafts and pacing alerts.
+    StrategyModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

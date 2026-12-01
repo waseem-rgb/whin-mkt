@@ -74,3 +74,8 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M03-04 | The live WHIN-Finance link still answers "not yet" for budgets and spend lists (mock only), as for every M00-10 live call | Live Finance phase |
 | M03-04 | Spend in another currency is stored with its original amount and a rate note only; no conversion. Finance documents in another currency are kept but not counted | Later (FX) |
 | M03-04 | ROI on a plan uses all actual spend of the company in the goal's period (tagged or not), not only the plan's lines | M10 ROI |
+| M03-05 | The Strategist agent does not raise a plan in the Inbox itself under "Act with approval": it proposes a draft, the person clicks "Use this draft" and then "Submit for approval" (the plan.approval flow). An agent write tool for this would mean two approvals for one plan | Later, if wanted |
+| M03-05 | Plan drafts have no history list: a draft is shown once (and kept in planning.plan_drafts); leaving the page loses the review | Later |
+| M03-06 | Pacing is per budget line slot (campaign slot); per-campaign pacing waits for M04 campaigns. The bell shows pacing alerts only (no general notification centre yet) | M04 / later |
+| M03-06 | The suggested fix is a fixed rule (move the overshoot, rounded up to 1,000, from the line with the most room; no AI call, no wording by the model); a "pause line" suggestion needs M04 campaigns. Two suggestions may name the same donor; after one is accepted the other is refused until the change request is decided | Later |
+| M03-06 | The daily check runs in the API process (hourly timer, once a day per company) and when a plan's pacing is opened; no queue worker yet | Deployment phase |

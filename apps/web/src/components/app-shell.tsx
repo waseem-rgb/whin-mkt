@@ -23,6 +23,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { CopilotProvider, useCopilot } from '@/components/copilot/copilot';
 import { LanguageSwitch } from '@/components/language-switch';
 import { NoAccess } from '@/components/no-access';
+import { NoticesBell } from '@/components/notices-bell';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, savePreferences } from '@/lib/api-client';
 import { applyTheme, type Theme, THEME_COOKIE, THEMES } from '@/lib/appearance';
@@ -184,6 +185,8 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
                 <Icon name="search" size={18} />
               </button>
  {copilot && <AskButton />}
+              {/* M03-06: the bell (pacing alerts for people who see budgets). */}
+              {session && can(session, 'budget:view') && <NoticesBell grouping={session.company?.numberFormat ?? 'international'} />}
               <BadgeIconLink linkAs={Link} icon="inbox" label={t('app.inbox')} href="/inbox" count={inboxCount} current={onInbox} />
               <AvatarMenu theme={props.theme} session={props.session} />
             </>

@@ -50,6 +50,23 @@ export async function seedSpendSamples(client: pg.Client, country: 'IN' | 'AE', 
       );
     }
   }
+  // M03-06: pacing samples. WhatsApp (Diwali offer, Q3) is clearly over pace (a big late broadcast:
+  // the forecast passes its INR 2,00,000); email (Diwali offer, Q3) sits at 85 % used with a
+  // committed print run (forecast still under budget).
+  const pacing = await client.query('SELECT 1 FROM spend.entries WHERE id = $1', [entryId(7)]);
+  if (!pacing.rowCount) {
+    const extra: [string, string, string, string, string, number, 'actual' | 'committed'][] = [
+      ['2026-11-28', '115000.00', 'Meta (WhatsApp Business)', 'Diwali WhatsApp follow-up broadcast', 'whatsapp', 1, 'actual'],
+      ['2026-11-20', '85020.00', 'Mumbai Print House', 'Diwali catalogue print run (purchase order)', 'email', 0, 'committed'],
+    ];
+    for (const [index, [date, amount, vendor, description, channel, slot, status]] of extra.entries()) {
+      await client.query(
+        `INSERT INTO spend.entries (id, entry_date, amount, currency, vendor, description, channel, plan_id, slot_id, status, sample, created_by, created_by_name, updated_by)
+         VALUES ($1, $2, $3, 'INR', $4, $5, $6, $7, $8, $9, true, $10, $11, $10)`,
+        [entryId(index + 7), date, amount, vendor, description, channel, PLAN, line(slot), status, owner.id, owner.name],
+      );
+    }
+  }
   // The mock WHIN-Finance's documents, with some tagged to the plan's lines (by cost centre code).
   const mock = await client.query(`SELECT 1 FROM integrations.mock_records WHERE system = 'finance' LIMIT 1`);
   if (mock.rowCount) return;

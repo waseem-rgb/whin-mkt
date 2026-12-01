@@ -46,3 +46,18 @@
   .plan-save-row { justify-content: stretch; }
   .plan-save-row > * { flex: 1 1 auto; }
 }
+/* M03-05: the Strategist agent's draft review. */
+.plan-draft-form { max-inline-size: 960px; }
+.plan-draft-review { display: grid; gap: var(--sp-4); }
+.plan-draft-grid { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.plan-draft-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.plan-draft-list p { margin: var(--sp-1) 0 0; }
+.plan-draft-mix { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.plan-draft-mix li { display: grid; grid-template-columns: minmax(80px, 1fr) 2fr auto; gap: var(--sp-3); align-items: center; }
+.plan-draft-bar { display: block; block-size: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.plan-draft-bar span { display: block; block-size: 100%; background: var(--brand); }
+/* M03-06: pacing alerts and suggested fixes. */
+.pacing-alerts { display: grid; gap: var(--sp-3); margin-block-end: var(--sp-4); }
+.pacing-alert { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; padding: var(--sp-3); border: 1px solid var(--border); border-inline-start: 4px solid var(--warning); border-radius: var(--radius-md, 8px); background: var(--surface); }
+.pacing-alert.over { border-inline-start-color: var(--error, var(--danger)); }
+.pacing-alert p { margin: 0; flex: 1 1 280px; }

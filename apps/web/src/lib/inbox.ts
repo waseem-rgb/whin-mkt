@@ -24,6 +24,8 @@ export type InboxItem = {
   audienceSize: number | null;
   spend: { amount: string; currency: string } | null;
   confidence: string | null;
+  /** M03-06: a notice (e.g. a pacing alert): only acknowledged. */
+  notice?: boolean;
 };
 
 export type InboxActions = { approve: boolean; sendBack: boolean; reject: boolean; resubmit: boolean; withdraw: boolean };

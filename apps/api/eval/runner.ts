@@ -17,9 +17,12 @@ import { type BannedTerm, type ClaimRules, inLanguage, runContentChecks } from '
 import { CopilotService } from '../src/modules/ai/copilot.service.js';
 import { FakeAiProvider } from '../src/modules/ai/providers.js';
 import { SegmentDraftService } from '../src/modules/ai/segment-draft.service.js';
+import { permissionsOf } from '../src/modules/identity/permissions.js';
 import type { CompanyContext } from '../src/modules/identity/session-context.js';
+import { StrategistService } from '../src/modules/strategy/strategist.service.js';
+import { DESERT_BLOOM_ID } from '../scripts/seed.ts';
 
-export const EVAL_AGENTS = ['audience', 'content', 'copilot'] as const;
+export const EVAL_AGENTS = ['audience', 'content', 'copilot', 'strategist'] as const;
 export type EvalAgent = (typeof EVAL_AGENTS)[number];
 
 export type GoldenCase = {
@@ -35,6 +38,9 @@ export type GoldenCase = {
   fake?: Record<string, unknown>;
   /** Why a fake answer is deliberately imperfect (it replays a live failure the service must fix). */
   fakeNote?: string;
+  /** M03-05: the Strategist's request (goal, budget, period) and the sample company it runs for. */
+  request?: Record<string, unknown>;
+  company?: 'lotus' | 'desert';
 };
 export type GoldenSet = { agent: EvalAgent; description: string; thresholds: Record<string, number>; voice?: { banned: BannedTerm[]; claims: ClaimRules }; cases: GoldenCase[] };
 
@@ -151,6 +157,40 @@ async function contentCase(runner: Runner, set: GoldenSet, item: GoldenCase): Pr
   }
 }
 
+/**
+ * M03-05: a plan draft. Properties: validDraft (the final answer's draft passed the checks and its
+ * lines add up exactly to the budget), seasons (the expected seasons of the period were used),
+ * expectedResults (a range for the goal's metric), answerLanguage (the explanation).
+ */
+async function strategistCase(runner: Runner, item: GoldenCase): Promise<Check[]> {
+  // With the fake provider the default fake Strategist answers (fake: {"default": true}).
+  const company = item.company === 'desert' ? await desertOwner(runner) : runner.company;
+  try {
+    const draft = await runner.app.get(StrategistService).draft(company, item.language, { ...item.request, notes: item.input, language: item.language });
+    const units = (amount: string) => {
+      const [whole = '0', fraction = ''] = amount.split('.');
+      return BigInt(whole) * 10_000n + BigInt(fraction.padEnd(4, '0').slice(0, 4));
+    };
+    const exact = draft.draft.lines.reduce((total, line) => total + units(line.amount), 0n) === units(draft.request.budget);
+    const checks: Check[] = [{ property: 'validDraft', ok: exact && !draft.warnings.some((warning) => warning.code === 'used_checked_draft'), detail: exact ? 'the final answer\'s draft was not valid (fell back to the last checked draft)' : 'lines do not add up to the budget' }];
+    const seasons = (item.expect.seasons as string[] | undefined) ?? [];
+    if (seasons.length) checks.push({ property: 'seasons', ok: seasons.every((id) => draft.draft.seasonsUsed.includes(id)), detail: `used [${draft.draft.seasonsUsed.join(', ')}], expected [${seasons.join(', ')}]` });
+    const metric = draft.request.goal.metric;
+    checks.push({ property: 'expectedResults', ok: draft.draft.expectedResults.some((result) => result.metric === metric && result.reason.length > 0), detail: `no expected result for ${metric}` });
+    if (item.expect.answerLanguage) checks.push({ property: 'answerLanguage', ok: !!draft.explanation && inLanguage(draft.explanation, item.language), detail: `explanation not in ${item.language}: ${draft.explanation.slice(0, 80)}` });
+    return checks.map((check) => (check.ok ? { ...check, detail: '' } : check));
+  } catch (error) {
+    return [{ property: 'validDraft', ok: false, detail: `no draft: ${errorCode(error)}` }];
+  }
+}
+
+async function desertOwner(runner: Runner): Promise<CompanyContext> {
+  const { rows } = await runner.app.get(Database).pool.query<{ id: string; name: string }>(`SELECT id, name FROM identity.users WHERE email = 'owner@desertbloom.test'`);
+  const owner = rows[0];
+  if (!owner) throw new Error('The sample Owner of Desert Bloom is not in this database: run pnpm db:seed first.');
+  return { tenantId: DESERT_BLOOM_ID, role: 'owner', userId: owner.id, userName: owner.name, permissions: permissionsOf('owner'), brandIds: null };
+}
+
 async function copilotCase(runner: Runner, item: GoldenCase): Promise<Check[]> {
   const copilot = runner.app.get(CopilotService);
   await copilot.resetRateLimits();
@@ -191,7 +231,7 @@ export async function runEval(options: { app: INestApplicationContext; company: 
       await resetAiLimits(options.app.get(Database).pool);
       // CW-8: the runs and calls are tagged purpose "eval" (left out of the usage card; they still
       // count against the company's monthly budget — docs/testing/M02-ai-core.md).
-      const checks = await asEvaluation(() => (agent === 'audience' ? audienceCase(runner, item) : agent === 'content' ? contentCase(runner, set, item) : copilotCase(runner, item)));
+      const checks = await asEvaluation(() => (agent === 'audience' ? audienceCase(runner, item) : agent === 'content' ? contentCase(runner, set, item) : agent === 'strategist' ? strategistCase(runner, item) : copilotCase(runner, item)));
       results.push(...checks.map((check) => ({ case: item, ...check })));
     }
     agents.push(score(agent, set.thresholds, results, set.cases.length, modelCases(set).length));

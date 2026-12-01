@@ -17,5 +17,5 @@ export default async function PlansPage() {
   const session = result.session;
   if (!can(session, 'plan:view')) return <NoAccess session={session} />;
   const page = await serverGet<{ items: PlanSummary[] }>('/v1/plans');
-  return <PlansList items={page?.items ?? null} canEdit={can(session, 'plan:edit')} grouping={session.company?.numberFormat ?? 'international'} />;
+  return <PlansList items={page?.items ?? null} canEdit={can(session, 'plan:edit')} canDraft={can(session, 'plan:edit') && can(session, 'agents:use')} grouping={session.company?.numberFormat ?? 'international'} />;
 }
