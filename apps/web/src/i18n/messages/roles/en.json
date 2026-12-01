@@ -107,5 +107,7 @@
   "roles.permission.approvalsDecide": "Decide on requests in the Inbox",
   "roles.permission.contactsFields": "Define contact fields",
   "roles.permission.noticesManage": "Write and publish privacy notices",
-  "roles.area.notices": "Privacy notices"
+  "roles.area.notices": "Privacy notices",
+  "roles.permission.privacyManage": "Record and answer privacy rights requests: export a person’s data, erase it",
+  "roles.area.privacy": "Privacy requests"
 }

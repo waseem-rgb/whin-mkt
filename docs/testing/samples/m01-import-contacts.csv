@@ -1,0 +1,6 @@
+First name,Last name,Email,Mobile,City,Country,Language,Tags,Email consent,WhatsApp consent
+Priya,Sharma,priya.sharma.sample@example.in,98201 45671,Mumbai,India,English,"diwali, vip",yes,yes
+Arjun,Mehta,arjun.mehta.sample@example.in,98450 22113,Bengaluru,India,Hindi,diwali,yes,no
+Kavya,Nair,kavya.nair.sample@example.in,99860 11427,Kochi,India,English,,no,
+Omar,Al Hashimi,omar.hashimi.sample@example.ae,+971 50 412 7788,Dubai,UAE,Arabic,ramadan,yes,yes
+Layla,Haddad,not-an-email,12345,Sharjah,UAE,Arabic,,maybe,

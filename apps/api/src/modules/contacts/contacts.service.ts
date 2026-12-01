@@ -46,6 +46,8 @@ export type Contact = ContactValues & {
   sample: boolean;
   createdAt: string;
   updatedAt: string;
+  /** M01-05: when the person's data was erased (the record is an archived shell). */
+  erasedAt: string | null;
 };
 
 export type ContactQuery = {
@@ -92,11 +94,12 @@ type ContactRow = {
   sample: boolean;
   created_at: Date;
   updated_at: Date;
+  erased_at: Date | null;
 };
 
 const SELECT = `SELECT c.id, c.first_name, c.last_name, c.display_name, c.email, c.phone, c.whatsapp, c.language, c.city,
   c.country, c.company_name, c.source, c.owner_id, (SELECT u.name FROM identity.users u WHERE u.id = c.owner_id) AS owner_name,
-  c.tags, c.brand_ids, c.custom, c.status, c.merged_into, c.crm_status, c.crm_id, c.crm_synced_at, c.sample, c.created_at, c.updated_at
+  c.tags, c.brand_ids, c.custom, c.status, c.merged_into, c.crm_status, c.crm_id, c.crm_synced_at, c.sample, c.created_at, c.updated_at, c.erased_at
   FROM contacts.contacts c`;
 
 const SORTS = { name: 'lower(c.display_name)', created: 'c.created_at', updated: 'c.updated_at' } as const;
@@ -279,6 +282,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       sample: row.sample,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
+      erasedAt: row.erased_at?.toISOString() ?? null,
     }));
   }
 
@@ -461,6 +465,8 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       const row = await this.row(client, company, id, true);
       if (row.status === status) return;
       if (status === 'active') {
+        // M01-05: an erased person stays erased.
+        if (row.erased_at) throw new ApiError(409, 'contact_erased');
         if (row.merged_into) throw new ApiError(409, 'contact_archived');
         await this.refuseDuplicate(client, valuesOf(row), id);
       }

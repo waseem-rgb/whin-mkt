@@ -40,6 +40,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   if (auth) server.all(`${AUTH_BASE_PATH}/{*path}`, requestContextMiddleware, toNodeHandler(auth));
   // M00-10: inbound webhooks are signed over their exact bytes, so their body is kept raw.
   server.post(WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
+  // M01-02: an import's file arrives as base64 JSON (a 10 MB file is about 13.4 MB as text).
+  server.post('/v1/contacts/imports', express.json({ limit: '15mb' }));
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   server.use(requestContextMiddleware);

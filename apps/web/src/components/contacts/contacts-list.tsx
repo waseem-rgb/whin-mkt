@@ -155,6 +155,11 @@ export function ContactsList(props: {
               {t('contacts.duplicatesLink')}
             </Link>
             {props.canEdit && (
+              <Link className="btn btn-outline" href="/audience/import">
+                {t('imports.link')}
+              </Link>
+            )}
+            {props.canEdit && (
               <Button variant="primary" icon="add" onClick={() => setAdding(true)}>
                 {t('contacts.add')}
               </Button>

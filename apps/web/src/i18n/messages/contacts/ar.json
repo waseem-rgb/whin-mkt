@@ -206,5 +206,7 @@
   "contacts.fields.editTitle": "تعديل {name}",
   "contacts.fields.savedToast": "حُفظ {name}.",
   "contacts.fields.emptyTitle": "لا توجد حقول بعد",
-  "contacts.fields.emptyText": "أضف حقلًا لتحفظ المزيد عن جهات اتصالك."
+  "contacts.fields.emptyText": "أضف حقلًا لتحفظ المزيد عن جهات اتصالك.",
+  "contacts.event.imported": "استيراد",
+  "contacts.event.privacy-request": "طلب خصوصية"
 }

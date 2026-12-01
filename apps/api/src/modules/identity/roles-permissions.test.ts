@@ -106,7 +106,12 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/password/reset',
         // M01-04: the public privacy notice.
         'GET /v1/public/notices/:companyId/:language',
+        // M01-08: the preference centre and one-click unsubscribe (the signed link is the key).
+        'GET /v1/public/preferences/:token',
         'GET /v1/sign-up',
+        'POST /v1/public/preferences/:token',
+        'POST /v1/public/preferences/:token/requests',
+        'POST /v1/public/unsubscribe/:token',
         'POST /v1/sign-up',
         'POST /v1/sign-up/confirm',
       ].sort());

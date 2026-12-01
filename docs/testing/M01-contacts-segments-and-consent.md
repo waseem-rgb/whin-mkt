@@ -91,9 +91,68 @@ Everything here works with **no CRM connected** (WHIN-MKT on its own). Steps 1.1
 | 4.12 | Sign in as **Arjun** (Marketer) → Settings → Privacy notices. | He can read everything (versions, public links, the older-version list) but sees "Only Owners and Marketing managers can write and publish notices." and no **New version** button. | | |
 | 4.13 | Sign in as **Kavya** (Marketing manager) → Privacy notices. | **New version** is there (Owners and Marketing managers manage notices). | | |
 
+## M01-02 · Import contacts with consent proof
+
+Sample files: `docs/testing/samples/m01-import-contacts.csv` (3 Indian and 1 UAE contact, and **one bad row**) and `docs/testing/samples/m01-import-contacts.xlsx` (Arabic column names; Indian and UAE rows).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | As **Priya**: Contacts → **Import**. | "Import contacts" with four steps: Upload · Map columns · Consent · Review. Below: "Import history" (empty or earlier imports). | | |
+| 2.2 | Click **Choose a CSV or Excel file** and pick any PDF or image. | "Choose a CSV (.csv) or Excel (.xlsx) file." Nothing else happens. | | |
+| 2.3 | Choose `m01-import-contacts.csv`. | Step 2: "m01-import-contacts.csv: 5 rows". Each column shows two sample values and is already matched: First name, Last name, Email, Mobile → Phone, City, Country, Language, Tags, Email consent → Consent: Email, WhatsApp consent → Consent: WhatsApp. | | |
+| 2.4 | Set **Email** to "Do not import" and **Mobile** to "Do not import". | "Map at least one column to email, phone or WhatsApp." and **Next** is greyed out. Put Email back to Email and Mobile back to Phone. **Next**. | | |
+| 2.5 | Consent step: choose **Bought or scraped**. | The purpose choices disappear and a note says a bought or scraped list can never be used for marketing; contacts will be imported as not marketable. Switch back to **We collected it ourselves**. | | |
+| 2.6 | Leave every purpose on "No consent". | A note says the contacts will be imported as **not marketable** (no consent recorded). | | |
+| 2.7 | Set **Email** to "From a column in the file" and **WhatsApp** to "From a column in the file". | A "Proof of consent" box appears; **Check every row** is greyed out until "How was consent collected?" and "Date collected" are filled. Type `Diwali store sign-up sheets`, pick 20 Oct 2026, notice = the English v2, reference `Box 4`. **Check every row**. | | |
+| 2.8 | Review step. | "3 problems found", all on row 6: Email (not a valid email), Mobile (not a valid phone number) and Email consent ("Use yes or no…"). "Nothing will be imported until every row is right." | | |
+| 2.9 | Click the grid's **Export / CSV** button. | A CSV downloads with Row, Column, Problem. Then click **Fix and upload again**. Open the CSV file in a text editor, delete the last line (Layla Haddad), save. | | |
+| 2.10 | Upload the fixed file, accept the mapping, same consent choices and proof, **Check every row**. | No problems. Counts: 4 new contacts, 3 marketable, 1 not marketable, consent records. The preview shows each row with "New" and its consent chips (Kavya Nair: "Not marketable"). Indian mobiles show as +91…, Omar's as +971…. | | |
+| 2.11 | **Import 4 contacts**. | "Import finished" with the counts; the history lists the file, Priya Sharma, the time, **Imported**. | | |
+| 2.12 | Contacts → search `priya.sharma.sample` → open her → Consent tab and Timeline. | Consent: Email **given** and WhatsApp **given**, source Import, date 20 Oct 2026, proof mentions the file and "Diwali store sign-up sheets". Timeline: "Imported" and consent events. | | |
+| 2.13 | Import the same fixed CSV again, choose **Update their details**, consent Email "Everyone in the file agreed", proof filled. | 4 updated, 0 new. Kavya Nair (who had no email consent… she had "no" = withdrawn) **keeps** her withdrawn email consent: consent is never overwritten. | | |
+| 2.14 | Import `m01-import-contacts.xlsx`. Then Settings → **Audit log**. | The Arabic headings are matched automatically (الاسم الأول → First name, البريد الإلكتروني → Email…). After importing, the audit log has an **import** entry by Priya with the file name and counts, and **no** email addresses. | | |
+
+## M01-08 · Preference centre and unsubscribe
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | As **Priya**, open a sample contact that has email consent **given** (e.g. Aditya …). In the browser address bar replace the page with `http://localhost:3200/api/v1/contacts/<the contact's id from the address>/preference-link`. | A short text answer with `preferencesUrl` and `unsubscribeUrl`. Copy the `preferencesUrl`. | | |
+| 8.2 | Open the preferences link in a **private window** (not signed in). | "Your message preferences" for the contact's brand, in the contact's language, greeting by first name, the email shown masked (a***@…), one tick box per purpose (Email ticked), links to the privacy notice and the other languages. | | |
+| 8.3 | Switch to **العربية**. | The page turns right-to-left and Arabic. | | |
+| 8.4 | Untick **Email**, tick **SMS**, **Save my choices**. | "Saved. Your choices apply to the very next message." | | |
+| 8.5 | As Priya, the contact → Consent tab. | Two new records: Email **withdrawn** and SMS **given**, source **Preference centre**, with the address and browser as proof. | | |
+| 8.6 | Back in the private window: **Unsubscribe from all marketing**. | Saved; every box is unticked. The contact's consent shows every purpose withdrawn. | | |
+| 8.7 | Change one letter in the middle of the link and open it. | "This link is not valid any more" (no other details). | | |
+| 8.8 | Open the `unsubscribeUrl` (…/u/…) in the private window. | It moves to an "Unsubscribe from emails" page naming the brand with one **Unsubscribe** button; nothing changes until you press it. Press it → "Done. You will get no more marketing emails from us." | | |
+| 8.9 | One-click (what Gmail does): in Terminal run `curl -i -X POST -d "List-Unsubscribe=One-Click" "<the unsubscribeUrl>"`. | `HTTP/1.1 200`. The contact's email consent is withdrawn (already withdrawn: no new record). | | |
+| 8.10 | In the private window open `http://localhost:3200/preferences/abc.def.ghi`. | "This link is not valid any more". Links cannot be guessed; an erased contact's links stop working too (M01-05 step 5.9). | | |
+| 8.11 | Settings → **Privacy requests** → **Try a STOP message**: Channel SMS, From number = the phone of a contact with SMS consent given (e.g. from step 8.4), Message `stop`. **Receive this message**. | "Opted out: consent withdrawn" and the reply "You will no longer get marketing messages from Lotus Home on this channel. Reply START to join again." (in the contact's language). The contact's SMS consent is **withdrawn**, source **STOP keyword**, and the timeline shows it. | | |
+| 8.12 | Same number, Message `START`. | "Opted in again" and the opt-in reply. Then send `START` on **WhatsApp** for the same number: "START not allowed…" or "Nothing to change" (re-opt-in only on the channel that was stopped). | | |
+| 8.13 | Message `रोकें` on SMS. Then `please stop calling` . | First: opted out (Hindi keyword). Second: "Not a keyword: an ordinary message". | | |
+| 8.14 | Sign in as **Layla** (Desert Bloom) → Settings → Privacy requests → test form: SMS, a Desert Bloom contact's phone (with SMS consent), Message `B`. | Opted out; the reply is in the contact's language (Arabic for Arabic contacts). | | |
+
+## M01-05 · Data-subject rights requests
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | As **Priya**: Settings → **Privacy requests**. | "Requests from people about their data. Each must be answered within 30 days." Three sample requests; one (a copy of their data, Ananya Iyer) shows **Overdue** in red, and a line "Overdue requests: 1. They are also in the Inbox." | | |
+| 5.2 | Open the **Inbox** (header icon). | An item "Rights request #… (access) due …" raised by "Privacy due dates", high risk, with the reason saying it was due on that date. **Approve** it. Back on the request: History shows "Seen in the Inbox". | | |
+| 5.3 | **Record a request**: person = any sample contact, What do they ask for = "A copy of their data", Received by = Email, a note. **Record request**. | "Request #… recorded." The request page opens: status **New**, due date = today + 30 days, History "Received" by Priya. | | |
+| 5.4 | **Download data (JSON)**. | A file `personal-data-request-<n>.json` downloads with profile, custom fields, consent history (with proof), timeline, imports and rights requests. | | |
+| 5.5 | **Download data (PDF)**. | A readable PDF "Personal data held by Lotus Retail" with the same sections. History shows "Data downloaded" twice (JSON, PDF). | | |
+| 5.6 | **Start working on it**, then **Mark completed** with outcome `Sent by email`. | Status **In progress**, then **Completed**; History: Received, Started, Data downloaded, Completed. The actions disappear. | | |
+| 5.7 | Record an **Object to marketing** request for another contact; open it → **Record objection for all purposes**. | Completed; the contact's consent shows **objected** for Email, WhatsApp, SMS, Calls and Profiling. | | |
+| 5.8 | Record an **Erase their data** request for `kavya.nair.sample@example.in` (imported in M01-02). Open it → **Erase personal data**. Type `erase` (lower case). | The confirm button stays disabled until you type `ERASE` exactly. Type `ERASE` → confirm. | | |
+| 5.9 | After erasing. | "The person's data was erased." Status Completed; the person shows as "Erased person". Contacts list → filter Archived: the contact has no name/email/phone. Its consent records are still listed. **Restore** is refused: "This person's data was erased…". | | |
+| 5.10 | Import `m01-import-contacts.csv` (fixed) again with **Update their details**. | The review counts "1 erased people, not re-added": Kavya is not re-imported. | | |
+| 5.11 | Settings → Audit log, filter the erased contact. | An **erase** entry naming the request, the fields erased and "tombstones: 1"; it contains no name, email or phone. | | |
+| 5.12 | From the preference page of another contact (M01-08 step 8.2): **Delete my data**. | "Thank you. We received your request to delete your data." As Priya: a new request "Erase their data", received by **Preference page**. | | |
+| 5.13 | Sign in as **Arjun** (Marketer) and as **Sam Agency**: Settings. | No "Privacy requests" tab; opening `/settings/privacy-requests` says they have no access. **Kavya** (Marketing manager) can open it. | | |
+| 5.14 | Sign in as **Layla**: Settings → Privacy requests. | Only Desert Bloom's sample requests (Arabic page right-to-left when the language is Arabic); none of Lotus Retail's. | | |
+
 ## Later M01 stories
 
-_Sections for M01-02 (import), M01-05 (data subject rights), M01-06 (preference centre) and the segment stories are added when they are built._
+_Sections for the segment stories (M01-06, M01-07) are added when they are built._
 
 ---
 

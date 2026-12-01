@@ -1,0 +1,503 @@
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type pg from 'pg';
+import { Database } from '../../database/database.js';
+import { ApiError, type FieldProblem } from '../../errors/api-error.js';
+import { AuditService } from '../audit/audit.service.js';
+import { ConsentService } from '../contacts/consent.service.js';
+import { ContactEventsService } from '../contacts/contact-events.service.js';
+import { isUuid, objectWithOnly, PURPOSES } from '../contacts/contact-input.js';
+import { addTombstones } from '../contacts/tombstones.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
+import { privacyOf } from '../country-packs/pack-types.js';
+import type { CompanyContext } from '../identity/session-context.js';
+import type { RequestTypeDefinition } from '../inbox/inbox-types.js';
+import { InboxService } from '../inbox/inbox.service.js';
+import { renderExportHtml } from './export-html.js';
+import { PdfRenderer } from './pdf-renderer.js';
+
+export const REQUEST_TYPES = ['access', 'correction', 'erasure', 'objection', 'withdrawal'] as const;
+export type RightsRequestType = (typeof REQUEST_TYPES)[number];
+export const RECEIVED_VIA = ['email', 'phone', 'in_person', 'letter', 'preference_page', 'other'] as const;
+export const REQUEST_STATES = ['new', 'in_progress', 'completed', 'rejected'] as const;
+export type RequestState = (typeof REQUEST_STATES)[number];
+
+/** Days before the due date when a request is "due soon" (and gets an Inbox item). */
+export const DUE_SOON_DAYS = 3;
+export const PRIVACY_DUE_TYPE = 'privacy.request-due';
+/** The word typed to confirm an erasure (the same in every language: it is shown to be copied). */
+export const ERASE_CONFIRM_WORD = 'ERASE';
+
+export type RightsRequest = {
+  id: string;
+  number: number;
+  contact: { id: string; displayName: string; erased: boolean };
+  type: RightsRequestType;
+  receivedVia: (typeof RECEIVED_VIA)[number];
+  details: string | null;
+  status: RequestState;
+  outcome: string | null;
+  receivedAt: string;
+  dueOn: string;
+  due: 'overdue' | 'due_soon' | 'on_time' | 'closed';
+  completedAt: string | null;
+  acknowledgedAt: string | null;
+  inboxRequestId: string | null;
+  recordedBy: string | null;
+  sample: boolean;
+};
+export type RequestHistory = { event: string; note: string | null; actor: string | null; at: string };
+
+type Row = {
+  id: string;
+  seq: string;
+  contact_id: string;
+  display_name: string;
+  erased_at: Date | null;
+  type: RightsRequestType;
+  received_via: RightsRequest['receivedVia'];
+  details: string | null;
+  status: RequestState;
+  outcome: string | null;
+  received_at: Date;
+  due_on: string;
+  due: RightsRequest['due'];
+  completed_at: Date | null;
+  acknowledged_at: Date | null;
+  inbox_request_id: string | null;
+  recorded_by_name: string | null;
+  sample: boolean;
+};
+
+const TODAY = `(now() AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid))::date`;
+const SELECT = `SELECT r.id, r.seq, r.contact_id, c.display_name, c.erased_at, r.type, r.received_via, r.details, r.status, r.outcome,
+    r.received_at, to_char(r.due_on, 'YYYY-MM-DD') AS due_on,
+    CASE WHEN r.status IN ('completed', 'rejected') THEN 'closed' WHEN r.due_on < ${TODAY} THEN 'overdue'
+         WHEN r.due_on <= ${TODAY} + ${DUE_SOON_DAYS} THEN 'due_soon' ELSE 'on_time' END AS due,
+    r.completed_at, r.acknowledged_at, r.inbox_request_id, r.recorded_by_name, r.sample
+  FROM privacy.requests r JOIN contacts.contacts c ON c.id = r.contact_id`;
+
+const view = (row: Row): RightsRequest => ({
+  id: row.id,
+  number: Number(row.seq),
+  contact: { id: row.contact_id, displayName: row.display_name, erased: row.erased_at !== null },
+  type: row.type,
+  receivedVia: row.received_via,
+  details: row.details,
+  status: row.status,
+  outcome: row.outcome,
+  receivedAt: row.received_at.toISOString(),
+  dueOn: row.due_on,
+  due: row.due,
+  completedAt: row.completed_at?.toISOString() ?? null,
+  acknowledgedAt: row.acknowledged_at?.toISOString() ?? null,
+  inboxRequestId: row.inbox_request_id,
+  recordedBy: row.recorded_by_name,
+  sample: row.sample,
+});
+
+const PRIVACY_DUE_DEFINITION = (onApproved: RequestTypeDefinition['onApproved']): RequestTypeDefinition => ({
+  permission: 'privacy:manage',
+  describe: {
+    name: { en: 'Privacy request due', ar: 'طلب خصوصية مستحق', hi: 'गोपनीयता अनुरोध की समय-सीमा' },
+    fields: {
+      type: { en: 'Request type', ar: 'نوع الطلب', hi: 'अनुरोध का प्रकार' },
+      dueOn: { en: 'Due date', ar: 'تاريخ الاستحقاق', hi: 'नियत तारीख़' },
+      status: { en: 'Status', ar: 'الحالة', hi: 'स्थिति' },
+    },
+    reasons: {
+      privacy_overdue: {
+        en: 'This rights request was due on {dueOn}. The law expects an answer: open Settings → Privacy requests and finish it.',
+        ar: 'كان موعد هذا الطلب {dueOn}. يتوقع القانون ردًا: افتح الإعدادات ← طلبات الخصوصية وأكمله.',
+        hi: 'इस अधिकार अनुरोध की नियत तारीख़ {dueOn} थी। क़ानून जवाब चाहता है: सेटिंग्स → गोपनीयता अनुरोध खोलें और इसे पूरा करें।',
+      },
+      privacy_due_soon: {
+        en: 'This rights request is due on {dueOn}. Approving marks it as seen; finish it in Settings → Privacy requests.',
+        ar: 'موعد هذا الطلب {dueOn}. الموافقة تعني أنك اطّلعت عليه؛ أكمله من الإعدادات ← طلبات الخصوصية.',
+        hi: 'इस अधिकार अनुरोध की नियत तारीख़ {dueOn} है। स्वीकृति का मतलब है कि आपने इसे देख लिया; इसे सेटिंग्स → गोपनीयता अनुरोध में पूरा करें।',
+      },
+    },
+  },
+  onApproved,
+});
+
+/**
+ * M01-05: data-subject rights requests (DPDP; UAE PDPL incl. the right to object). Staff record a
+ * request (or the person asks from the preference page); the due date comes from the country pack
+ * (`privacy.rightsResponseDays`); export (JSON, PDF), erasure with a tombstone, objection and
+ * withdrawal act on the contact; requests due within 3 days or overdue raise an Inbox item.
+ */
+@Injectable()
+export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('RightsRequests');
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ConsentService) private readonly consent: ConsentService,
+    @Inject(ContactEventsService) private readonly events: ContactEventsService,
+    @Inject(CountryPacksService) private readonly packs: CountryPacksService,
+    @Inject(InboxService) private readonly inbox: InboxService,
+    @Inject(PdfRenderer) private readonly pdf: PdfRenderer,
+  ) {}
+
+  onModuleInit(): void {
+    this.inbox.registerType(
+      PRIVACY_DUE_TYPE,
+      PRIVACY_DUE_DEFINITION(async (client, request, decider) => {
+        if (!request.record.id) return;
+        await client.query('UPDATE privacy.requests SET acknowledged_at = now(), updated_at = now() WHERE id = $1 AND acknowledged_at IS NULL', [request.record.id]);
+        await this.history(client, request.record.id, 'acknowledged', null, decider.name);
+      }),
+    );
+    // The due-date check: hourly (and once shortly after start). Not in tests: they call raiseDue.
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      const run = () => void this.raiseDueEverywhere().catch((error: Error) => this.logger.warn(`Due-date check failed: ${error.message.split('\n')[0]}`));
+      setTimeout(run, 10_000).unref();
+      this.timer = setInterval(run, 60 * 60_000);
+      this.timer.unref();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async raiseDueEverywhere(): Promise<number> {
+    const { rows } = await this.database.inTenant('00000000-0000-0000-0000-000000000000', (client) =>
+      client.query<{ id: string }>('SELECT privacy.companies_with_due_requests() AS id'),
+    );
+    let raised = 0;
+    for (const row of rows) raised += await this.raiseDue(row.id);
+    return raised;
+  }
+
+  /** One Inbox item per open request that is overdue or due within 3 days (raised once). */
+  async raiseDue(tenantId: string): Promise<number> {
+    return this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<Row & { recorded_by: string | null }>(
+        `${SELECT.replace('r.sample', 'r.sample, r.recorded_by')} WHERE r.status IN ('new', 'in_progress') AND r.inbox_request_id IS NULL
+            AND r.due_on <= ${TODAY} + ${DUE_SOON_DAYS} ORDER BY r.due_on FOR UPDATE OF r`,
+      );
+      if (!rows.length) return 0;
+      const owner = await client.query<{ id: string; name: string }>(
+        `SELECT u.id, u.name FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY u.created_at LIMIT 1`,
+      );
+      for (const row of rows) {
+        const person = row.recorded_by
+          ? ((await client.query<{ id: string; name: string }>('SELECT id, name FROM identity.users WHERE id = $1', [row.recorded_by])).rows[0] ?? owner.rows[0])
+          : owner.rows[0];
+        if (!person) continue;
+        const inboxId = await this.inbox.raise(client, {
+          type: PRIVACY_DUE_TYPE,
+          title: `Rights request #${row.seq} (${row.type}) due ${row.due_on}`,
+          record: { type: 'privacy_request', id: row.id, label: `#${row.seq}` },
+          requestedBy: { type: 'agent', agentName: 'Privacy due dates', onBehalfOf: { id: person.id, name: person.name } },
+          after: { type: row.type, dueOn: row.due_on, status: row.status },
+          reasons: [{ code: row.due === 'overdue' ? 'privacy_overdue' : 'privacy_due_soon', params: { dueOn: row.due_on } }],
+          risk: row.due === 'overdue' ? 'high' : 'normal',
+          // Not sample data itself (the Inbox's seeded samples stay countable), even for a sample request.
+          sample: false,
+        });
+        await client.query('UPDATE privacy.requests SET inbox_request_id = $2, updated_at = now() WHERE id = $1', [row.id, inboxId]);
+        await this.history(client, row.id, 'inbox_raised', null, 'Privacy due dates');
+      }
+      return rows.length;
+    });
+  }
+
+  private async history(client: pg.PoolClient, requestId: string, event: string, note: string | null, actor: string | null): Promise<void> {
+    await client.query('INSERT INTO privacy.request_history (request_id, event, note, actor_name) VALUES ($1, $2, $3, $4)', [requestId, event, note?.slice(0, 2000) ?? null, actor?.slice(0, 200) ?? null]);
+  }
+
+  private async row(client: pg.PoolClient, id: string, lock = false): Promise<Row> {
+    if (!isUuid(id)) throw ApiError.notFound();
+    const { rows } = await client.query<Row>(`${SELECT} WHERE r.id = $1${lock ? ' FOR UPDATE OF r' : ''}`, [id]);
+    if (!rows[0]) throw ApiError.notFound();
+    return rows[0];
+  }
+
+  /** The response time of the company's country pack, in days. */
+  private async responseDays(client: pg.PoolClient): Promise<number> {
+    const { rows } = await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`);
+    return privacyOf(this.packs.get(rows[0]!.country)).rightsResponseDays;
+  }
+
+  /** Inside a company transaction (also used by the preference page). */
+  async createIn(
+    client: pg.PoolClient,
+    input: { contactId: string; type: RightsRequestType; receivedVia: RightsRequest['receivedVia']; details: string | null; receivedAt?: string | null; recordedBy: { id: string; name: string } | null },
+  ): Promise<string> {
+    const days = await this.responseDays(client);
+    const { rows } = await client.query<{ id: string; seq: string }>(
+      `INSERT INTO privacy.requests (contact_id, type, received_via, details, received_at, due_on, recorded_by, recorded_by_name)
+       VALUES ($1, $2, $3, $4, coalesce($5::timestamptz, now()),
+               (coalesce($5::timestamptz, now()) AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid))::date + $6::int,
+               $7, $8) RETURNING id, seq`,
+      [input.contactId, input.type, input.receivedVia, input.details, input.receivedAt ?? null, days, input.recordedBy?.id ?? null, input.recordedBy?.name.slice(0, 200) ?? null],
+    );
+    const id = rows[0]!.id;
+    await this.history(client, id, 'received', null, input.recordedBy?.name ?? null);
+    await this.events.record(client, { contactId: input.contactId, type: 'privacy_request', summary: { request: Number(rows[0]!.seq), type: input.type }, source: input.receivedVia === 'preference_page' ? 'preference_centre' : 'manual', actorId: input.recordedBy?.id ?? null });
+    await this.audit.record(client, { action: 'create', record: { type: 'privacy_request', id, label: `#${rows[0]!.seq}` }, after: { type: input.type, receivedVia: input.receivedVia, contactId: input.contactId } });
+    return id;
+  }
+
+  /** { contactId, type, receivedVia, details?, receivedAt? } */
+  async create(company: CompanyContext, body: unknown): Promise<RightsRequest> {
+    const input = objectWithOnly(body, ['contactId', 'type', 'receivedVia', 'details', 'receivedAt']);
+    const problems: FieldProblem[] = [];
+    if (!isUuid(input.contactId)) problems.push({ field: 'contactId', code: 'field_required' });
+    if (!(REQUEST_TYPES as readonly unknown[]).includes(input.type)) problems.push({ field: 'type', code: 'invalid_choice' });
+    if (!(RECEIVED_VIA as readonly unknown[]).includes(input.receivedVia) || input.receivedVia === 'preference_page') problems.push({ field: 'receivedVia', code: 'invalid_choice' });
+    if (input.details !== undefined && input.details !== null && (typeof input.details !== 'string' || input.details.length > 2000)) problems.push({ field: 'details', code: 'field_too_long' });
+    let receivedAt: string | null = null;
+    if (input.receivedAt !== undefined && input.receivedAt !== null && input.receivedAt !== '') {
+      const ok = typeof input.receivedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(input.receivedAt) && !Number.isNaN(Date.parse(input.receivedAt)) && Date.parse(input.receivedAt) <= Date.now() + 60_000;
+      if (!ok) problems.push({ field: 'receivedAt', code: 'field_invalid' });
+      else receivedAt = new Date(input.receivedAt as string).toISOString();
+    }
+    if (problems.length) throw ApiError.invalidFields(problems);
+    const id = await this.database.inTenant(company.tenantId, async (client) => {
+      const contact = await client.query<{ erased_at: Date | null }>('SELECT erased_at FROM contacts.contacts WHERE id = $1', [input.contactId]);
+      if (!contact.rows[0]) throw ApiError.invalidFields([{ field: 'contactId', code: 'invalid_choice' }]);
+      if (contact.rows[0].erased_at) throw new ApiError(409, 'contact_erased');
+      const details = typeof input.details === 'string' && input.details.trim() ? input.details.trim() : null;
+      return this.createIn(client, { contactId: input.contactId as string, type: input.type as RightsRequestType, receivedVia: input.receivedVia as RightsRequest['receivedVia'], details, receivedAt, recordedBy: { id: company.userId, name: company.userName } });
+    });
+    await this.raiseDue(company.tenantId);
+    return this.get(company, id).then((detail) => detail.request);
+  }
+
+  async list(company: CompanyContext, query: { status?: string; contactId?: string }): Promise<{ items: RightsRequest[]; responseDays: number }> {
+    await this.raiseDue(company.tenantId);
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const params: unknown[] = [];
+      const where: string[] = [];
+      if (query.status === 'open') where.push(`r.status IN ('new', 'in_progress')`);
+      else if (query.status && (REQUEST_STATES as readonly string[]).includes(query.status)) {
+        params.push(query.status);
+        where.push(`r.status = $${params.length}`);
+      }
+      if (query.contactId && isUuid(query.contactId)) {
+        params.push(query.contactId);
+        where.push(`r.contact_id = $${params.length}`);
+      }
+      const { rows } = await client.query<Row>(
+        `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+         ORDER BY (r.status IN ('completed', 'rejected')), r.due_on, r.seq LIMIT 500`,
+        params,
+      );
+      return { items: rows.map(view), responseDays: await this.responseDays(client) };
+    });
+  }
+
+  async get(company: CompanyContext, id: string): Promise<{ request: RightsRequest; history: RequestHistory[] }> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, id);
+      const { rows } = await client.query<{ event: string; note: string | null; actor_name: string | null; at: Date }>(
+        'SELECT event, note, actor_name, at FROM privacy.request_history WHERE request_id = $1 ORDER BY seq',
+        [id],
+      );
+      return { request: view(row), history: rows.map((item) => ({ event: item.event, note: item.note, actor: item.actor_name, at: item.at.toISOString() })) };
+    });
+  }
+
+  /** { status: in_progress | completed | rejected, outcome? } (rejected needs the reason). */
+  async setStatus(company: CompanyContext, id: string, body: unknown): Promise<{ request: RightsRequest; history: RequestHistory[] }> {
+    const input = objectWithOnly(body, ['status', 'outcome']);
+    const status = input.status;
+    if (status !== 'in_progress' && status !== 'completed' && status !== 'rejected') throw ApiError.invalidFields([{ field: 'status', code: 'invalid_choice' }]);
+    const outcome = typeof input.outcome === 'string' && input.outcome.trim() ? input.outcome.trim() : null;
+    if (input.outcome !== undefined && input.outcome !== null && (typeof input.outcome !== 'string' || input.outcome.length > 2000)) throw ApiError.invalidFields([{ field: 'outcome', code: 'field_too_long' }]);
+    if (status === 'rejected' && !outcome) throw ApiError.invalidFields([{ field: 'outcome', code: 'field_required' }]);
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, id, true);
+      if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
+      await this.close(client, company, row, status, outcome);
+    });
+    return this.get(company, id);
+  }
+
+  private async close(client: pg.PoolClient, company: CompanyContext, row: Row, status: 'in_progress' | 'completed' | 'rejected', outcome: string | null): Promise<void> {
+    await client.query(
+      `UPDATE privacy.requests SET status = $2, outcome = coalesce($3, outcome), completed_at = CASE WHEN $2 IN ('completed', 'rejected') THEN now() END, updated_at = now() WHERE id = $1`,
+      [row.id, status, outcome],
+    );
+    await this.history(client, row.id, status === 'in_progress' ? 'started' : status, outcome, company.userName);
+    await this.audit.record(client, {
+      action: 'update',
+      record: { type: 'privacy_request', id: row.id, label: `#${row.seq}` },
+      before: { status: row.status },
+      after: { status, ...(outcome && { outcome: '[note]' }) },
+    });
+  }
+
+  /** Objection / withdrawal: records "objected" or "withdrawn" for every purpose, then completes. */
+  async applyConsent(company: CompanyContext, id: string): Promise<{ request: RightsRequest; history: RequestHistory[] }> {
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, id, true);
+      if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
+      if (row.type !== 'objection' && row.type !== 'withdrawal') throw new ApiError(409, 'privacy_wrong_type');
+      if (row.erased_at) throw new ApiError(409, 'contact_erased');
+      const status = row.type === 'objection' ? 'objected' : 'withdrawn';
+      for (const purpose of PURPOSES) {
+        await this.consent.record(client, {
+          contactId: row.contact_id,
+          purpose,
+          status,
+          source: 'manual',
+          proof: `Rights request #${row.seq} (${row.type})`,
+          recordedBy: { id: company.userId, name: company.userName },
+        });
+      }
+      await this.close(client, company, row, 'completed', null);
+    });
+    return this.get(company, id);
+  }
+
+  // ------------------------------------------------------------ export
+
+  /** Everything WHIN-MKT holds about the person: profile, custom fields, consent, timeline, imports, requests. */
+  private async bundle(client: pg.PoolClient, contactId: string) {
+    const { rows } = await client.query(
+      `SELECT c.id, c.first_name, c.last_name, c.display_name, c.email, c.phone, c.whatsapp, c.language, c.city, c.country, c.company_name,
+              c.source, c.tags, c.custom, c.status, c.created_at, c.updated_at, c.erased_at,
+              coalesce((SELECT array_agg(b.name ORDER BY b.name) FROM tenant.brands b WHERE b.id = ANY(c.brand_ids)), '{}') AS brands,
+              (SELECT display_name FROM tenant.companies WHERE id = c.tenant_id) AS company
+         FROM contacts.contacts c WHERE c.id = $1`,
+      [contactId],
+    );
+    const c = rows[0]!;
+    const fields = await client.query<{ key: string; label_en: string }>('SELECT key, label_en FROM contacts.custom_fields');
+    const label = new Map(fields.rows.map((field) => [field.key, field.label_en]));
+    const consent = await this.consent.history(client, contactId);
+    const events = await client.query<{ type: string; occurred_at: Date; channel: string | null; summary: Record<string, unknown>; source: string; amount: string | null; currency: string | null }>(
+      'SELECT type, occurred_at, channel, summary, source, amount::text AS amount, currency FROM contacts.events WHERE contact_id = $1 ORDER BY occurred_at, seq',
+      [contactId],
+    );
+    const imports = await client.query<{ file_name: string; completed_at: Date | null }>(
+      `SELECT DISTINCT i.file_name, i.completed_at FROM contacts.imports i
+        WHERE i.id IN (SELECT (summary->>'import')::uuid FROM contacts.events WHERE contact_id = $1 AND type = 'imported' AND summary ? 'import')`,
+      [contactId],
+    );
+    const requests = await client.query<{ seq: string; type: string; status: string; received_at: Date; due_on: string }>(
+      `SELECT seq, type, status, received_at, to_char(due_on, 'YYYY-MM-DD') AS due_on FROM privacy.requests WHERE contact_id = $1 ORDER BY seq`,
+      [contactId],
+    );
+    return {
+      generatedAt: new Date().toISOString(),
+      company: c.company as string,
+      profile: {
+        id: c.id,
+        firstName: c.first_name,
+        lastName: c.last_name,
+        displayName: c.erased_at ? null : c.display_name,
+        email: c.email,
+        phone: c.phone,
+        whatsapp: c.whatsapp,
+        language: c.language,
+        city: c.city,
+        country: c.country,
+        companyName: c.company_name,
+        source: c.source,
+        tags: c.tags,
+        brands: c.brands,
+        status: c.status,
+        createdAt: c.created_at.toISOString(),
+        updatedAt: c.updated_at.toISOString(),
+        erasedAt: c.erased_at?.toISOString() ?? null,
+      },
+      customFields: Object.entries(c.custom as Record<string, string>).map(([key, value]) => ({ key, label: label.get(key) ?? key, value })),
+      consent: consent.map((record) => ({
+        purpose: record.purpose,
+        status: record.status,
+        source: record.source,
+        occurredAt: record.occurredAt,
+        recordedAt: record.recordedAt,
+        notice: record.notice ? `${record.notice.language} v${record.notice.version}` : null,
+        language: record.language,
+        ip: record.ip,
+        userAgent: record.userAgent,
+        proof: record.proof,
+      })),
+      timeline: events.rows.map((event) => ({
+        type: event.type,
+        occurredAt: event.occurred_at.toISOString(),
+        channel: event.channel,
+        summary: event.summary,
+        source: event.source,
+        amount: event.amount && event.currency ? { amount: event.amount, currency: event.currency } : null,
+      })),
+      imports: imports.rows.map((item) => ({ fileName: item.file_name, completedAt: item.completed_at?.toISOString() ?? null })),
+      rightsRequests: requests.rows.map((item) => ({ number: Number(item.seq), type: item.type, status: item.status, receivedAt: item.received_at.toISOString(), dueOn: item.due_on })),
+    };
+  }
+
+  /** The person's data as JSON or PDF (privacy:manage). Logged in the request's history and the audit log. */
+  async export(company: CompanyContext, id: string, format: string): Promise<{ fileName: string; contentType: string; body: Buffer }> {
+    if (format !== 'json' && format !== 'pdf') throw ApiError.invalidFields([{ field: 'format', code: 'invalid_choice' }]);
+    const { data, seq } = await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, id, true);
+      const data = await this.bundle(client, row.contact_id);
+      await this.history(client, row.id, 'exported', format.toUpperCase(), company.userName);
+      await this.audit.record(client, { action: 'export', record: { type: 'privacy_request', id: row.id, label: `#${row.seq}` }, after: { format, contactId: row.contact_id } });
+      return { data, seq: row.seq };
+    });
+    const fileName = `personal-data-request-${seq}.${format}`;
+    if (format === 'json') return { fileName, contentType: 'application/json; charset=utf-8', body: Buffer.from(JSON.stringify(data, null, 2)) };
+    return { fileName, contentType: 'application/pdf', body: Buffer.from(await this.pdf.htmlToPdf(renderExportHtml(data, Number(seq)))) };
+  }
+
+  // ------------------------------------------------------------ erasure
+
+  /**
+   * { confirm: "ERASE" }: removes the person's data from the contact (names, email, phone, WhatsApp,
+   * city, company, custom values, tags, event details), archives it and revokes its preference
+   * links; keeps hashed tombstones of the email and phones and every consent record (WD-24).
+   */
+  async erase(company: CompanyContext, id: string, body: unknown): Promise<{ request: RightsRequest; history: RequestHistory[] }> {
+    const { confirm } = objectWithOnly(body, ['confirm']);
+    if (confirm !== ERASE_CONFIRM_WORD) throw new ApiError(400, 'privacy_confirm_mismatch', [{ field: 'confirm', code: 'privacy_confirm_mismatch' }]);
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, id, true);
+      if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
+      if (row.type !== 'erasure') throw new ApiError(409, 'privacy_wrong_type');
+      const { rows } = await client.query<{ email: string | null; phone: string | null; whatsapp: string | null; erased_at: Date | null }>(
+        'SELECT email, phone, whatsapp, erased_at FROM contacts.contacts WHERE id = $1 FOR UPDATE',
+        [row.contact_id],
+      );
+      const contact = rows[0]!;
+      if (contact.erased_at) throw new ApiError(409, 'contact_erased');
+      const tombstones = await addTombstones(client, row.contact_id, [
+        ...(contact.email ? [{ kind: 'email' as const, value: contact.email }] : []),
+        ...[...new Set([contact.phone, contact.whatsapp].filter((phone): phone is string => !!phone))].map((value) => ({ kind: 'phone' as const, value })),
+      ]);
+      await client.query(
+        `UPDATE contacts.contacts SET first_name = NULL, last_name = NULL, display_name = 'erased', email = NULL, phone = NULL, whatsapp = NULL,
+           city = NULL, company_name = NULL, custom = '{}', tags = '{}', crm_id = NULL, owner_id = NULL, status = 'archived',
+           archived_at = coalesce(archived_at, now()), erased_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`,
+        [row.contact_id, company.userId],
+      );
+      const blanked = await client.query(`UPDATE contacts.events SET summary = '{"erased": true}'::jsonb WHERE contact_id = $1 AND summary <> '{}'::jsonb`, [row.contact_id]);
+      await client.query('UPDATE contacts.preference_tokens SET revoked_at = now() WHERE contact_id = $1 AND revoked_at IS NULL', [row.contact_id]);
+      // Request notes may name the person: cleared on every request about them.
+      await client.query('UPDATE privacy.requests SET details = NULL WHERE contact_id = $1', [row.contact_id]);
+      await this.history(client, row.id, 'erased', null, company.userName);
+      // The audit entry says what was erased, never the erased values.
+      await this.audit.record(client, {
+        action: 'erase',
+        record: { type: 'contact', id: row.contact_id, label: 'erased' },
+        after: {
+          request: `#${row.seq}`,
+          fieldsErased: ['firstName', 'lastName', 'displayName', 'email', 'phone', 'whatsapp', 'city', 'companyName', 'custom', 'tags'],
+          eventsBlanked: blanked.rowCount ?? 0,
+          tombstones,
+          consentRecordsKept: true,
+        },
+      });
+      await this.close(client, company, row, 'completed', null);
+    });
+    return this.get(company, id);
+  }
+}

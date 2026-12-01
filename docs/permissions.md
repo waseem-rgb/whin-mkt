@@ -39,6 +39,7 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `contacts:export` | Export contacts to a file | ✓ | ✓ | – | – | – | – |
 | `contacts:fields` | Define the company’s own contact fields | ✓ | ✓ | – | – | – | – |
 | `notices:manage` | Write and publish privacy notices | ✓ | ✓ | – | – | – | – |
+| `privacy:manage` | Record and answer privacy rights requests: export a person’s data, erase it | ✓ | ✓ | – | – | – | – |
 | `plan:view` | See the marketing plan and goals | ✓ | ✓ | ✓ | ✓ | – | ✓ |
 | `plan:edit` | Create and change the marketing plan and goals | ✓ | ✓ | – | – | – | ✓ |
 | `budget:view` | See budgets and spend | ✓ | ✓ | ✓ | ✓ | – | ✓ |

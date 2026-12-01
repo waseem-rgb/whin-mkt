@@ -98,6 +98,14 @@ export type CountryPack = {
   laws: Law[];
   jurisdictions: Array<{ code: string; name: LocalText; lawIds: string[] }>;
   consent: { purposes: Array<{ purpose: string; label: LocalText; basis: string; note: string }> };
+  /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */
+  privacy?: {
+    rightsResponseDays: number;
+    rightsResponseNote: string;
+    optOutKeywords: { stop: string[]; start: string[] };
+    reOptInByKeyword: boolean;
+    keywordReplies: { optOut: LocalText; optIn: LocalText };
+  };
   /** Daily windows. Which channels and categories a window covers is set only by the rules that link to it. */
   quietHours: Record<
     string,
@@ -147,3 +155,20 @@ export type Send = {
 
 export type Reason = { rule: string; outcome: 'warn' | 'block'; code: string; params: Record<string, string | number> };
 export type CheckResult = { pack: string; outcome: Outcome; reasons: Reason[]; checked: string[]; at: string };
+
+/**
+ * M01-05, M01-08: a pack's privacy section, or the conservative defaults when a pack has none yet
+ * (30 days to answer; STOP / UNSUBSCRIBE only; no re-opt-in by keyword; English-only replies).
+ */
+export function privacyOf(pack: Pick<CountryPack, 'privacy'>): NonNullable<CountryPack['privacy']> {
+  if (pack.privacy) return pack.privacy;
+  const optOut = 'You will no longer get marketing messages from {brand} on this channel.';
+  const optIn = 'You will get marketing messages from {brand} on this channel again.';
+  return {
+    rightsResponseDays: 30,
+    rightsResponseNote: 'Default: the pack has no privacy section yet.',
+    optOutKeywords: { stop: ['stop', 'unsubscribe'], start: ['start'] },
+    reOptInByKeyword: false,
+    keywordReplies: { optOut: { en: optOut, ar: optOut, hi: optOut }, optIn: { en: optIn, ar: optIn, hi: optIn } },
+  };
+}

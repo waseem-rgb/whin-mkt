@@ -26,6 +26,7 @@ export function webhookBodyTooLarge(error: unknown, request: Request, response: 
   if ((error as { type?: string } | null)?.type === 'entity.too.large') return refuse(request, response, 413, 'payload_too_large');
   next(error);
 }
+const ONE_CLICK_PATH = /^\/v1\/public\/unsubscribe\/[A-Za-z0-9_.-]{1,100}$/;
 const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
@@ -47,6 +48,9 @@ export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
     if (request.method === 'POST' && WEBHOOK_PATH.test(request.path)) return next();
+    // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
+    // signed link is the only key and it can only withdraw email consent.
+    if (request.method === 'POST' && ONE_CLICK_PATH.test(request.path)) return next();
     const origin = request.headers.origin;
     const fetchSite = request.headers['sec-fetch-site'];
     const sameOrigin = origin === webOrigin || (origin === undefined && fetchSite === 'same-origin');

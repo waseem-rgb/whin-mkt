@@ -10,7 +10,7 @@ integration has a local mock so every story can be built and hand-tested on loca
 | WHINERP sign-in (SSO) | ← | Designed, not built (M00-04) | [whinerp-sso.md](whinerp-sso.md) | A small OIDC test provider (with that story) |
 | Country packs | — | Built (M00-07): rules data, not an outside system | [country-packs.md](country-packs.md) | — |
 | WHIN-HR | ← | Not started | — | — |
-| WhatsApp, SMS, email, push | → / ⇄ | Not started (M06, M07) | — | Required with each story |
+| WhatsApp, SMS, email, push | → / ⇄ | Not started (M06, M07). Ready for them: List-Unsubscribe headers and STOP/START keywords (M01-08) | [privacy.md](privacy.md) | STOP test form in Settings → Privacy requests |
 | Google Ads, Meta, LinkedIn, social networks | ⇄ | Not started (Phase 2) | — | Required with each story |
 
 ## What every link to a WHIN app shares (M00-10)
