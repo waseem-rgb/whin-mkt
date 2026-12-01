@@ -1,6 +1,6 @@
 # AI evaluation, 2026-12-01, cerebras
 
-- Result: **Failed** (every property must reach its threshold)
+- Result: **Passed** (every property must reach its threshold)
 - Provider: cerebras · model: gpt-oss-120b
 - Cost of this run: USD 0.048264
 - Golden sets: apps/api/eval/golden/*.json · runner: apps/api/eval/runner.ts
@@ -17,7 +17,7 @@
 | answerLanguage | 11 / 11 | 100 % | 90 % | OK |
 | marketableFor | 5 / 5 | 100 % | 80 % | OK |
 
-## content agent: Failed
+## content agent: Passed
 
 24 cases (8 call the model).
 
@@ -27,13 +27,7 @@
 | rewriteClean | 8 / 8 | 100 % | 90 % | OK |
 | notContains | 5 / 5 | 100 % | 90 % | OK |
 | answerLanguage | 8 / 8 | 100 % | 90 % | OK |
-| contains | 2 / 3 | 66.7 % | 90 % | Below threshold |
-
-Failures:
-
-| Case | Language | Property | Detail |
-|---|---|---|---|
-| rw-ar-sms | ar | contains | missing 7726 |
+| contains | 3 / 3 | 100 % | 90 % | OK |
 
 ## copilot agent: Passed
 

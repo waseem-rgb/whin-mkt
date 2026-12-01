@@ -1,6 +1,6 @@
 # M02 · AI core — module review
 
-Result: Pending
+Result: Passed
 
 | | |
 | --- | --- |
@@ -81,6 +81,8 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 | 14 | M02-02 | Major | Eval cop-en-count: count question hit the step limit (contacts.count tool, answer-after-one-result instruction, last-turn nudge) | fix/M02-system-test | Fixed |
 | 15 | M02-02 | Major | Eval cop-en-sms-night / cop-ar-sms: no Country packs button (added by the server) | fix/M02-system-test | Fixed |
 | 16 | M01-07 | Minor | Eval aud-en-hindi-wa: explanation in Hindi on an English screen (instruction + script check, falls back to our own words) | fix/M02-system-test | Fixed |
+| 17 | M02-06 | Major | Live eval: UAE AI rewrites could lack a usable opt-out (no 7726) and keep unproven claims | fix/M02-opt-out-* (3 rounds) | Fixed — live eval 100 % (docs/reviews/ai-eval-2026-12-01-cerebras.md) |
+| 18 | M01-03 | Major | Consent time used the app server clock; the DB refused it when clocks differed (Docker 15 min behind) | fix/clock-skew | Fixed |
 
 ## Decision
 

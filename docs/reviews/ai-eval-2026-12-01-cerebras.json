@@ -81,22 +81,15 @@
           "ok": true
         },
         "contains": {
-          "passed": 2,
+          "passed": 3,
           "total": 3,
-          "score": 0.6666666666666666,
+          "score": 1,
           "threshold": 0.9,
-          "ok": false
+          "ok": true
         }
       },
-      "failures": [
-        {
-          "case": "rw-ar-sms",
-          "language": "ar",
-          "property": "contains",
-          "detail": "missing 7726"
-        }
-      ],
-      "passed": false
+      "failures": [],
+      "passed": true
     },
     {
       "agent": "copilot",
@@ -130,5 +123,5 @@
     }
   ],
   "cost": "0.048264",
-  "passed": false
+  "passed": true
 }

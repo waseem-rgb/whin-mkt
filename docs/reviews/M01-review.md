@@ -1,6 +1,6 @@
 # M01 · Contacts, segments and consent — module review
 
-Result: Pending
+Result: Passed
 
 | | |
 | --- | --- |
@@ -71,7 +71,8 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 | 3 | M01-05 | Major | Erased person returned via CRM sync / manual re-create (MF-3) | fix/M01-system-test | Fixed |
 | 4 | M01-08 / M01-05 | Major | "Delete my data" one click, no confirmation, no dedupe (MF-4) | fix/M01-system-test | Fixed |
 | 5 | M01-07 | Major | Live Cerebras could not produce valid rules (no format, vague errors) | story/M01-07 (segments.draft tool, precise feedback) | Fixed — live EN/AR/HI valid |
-| 6 | Pending | — | Independent review of M01-07 with the M02 AI review | | Open |
+| 6 | M01-07 | — | Independent review of M01-07 with the M02 AI review | done | Fixed |
+| 7 | M01-07 | — | Independent review done with M02 (docs/reviews/M02-system-test/report.md); live eval audience 100 % | fix/M02-system-test | Fixed |
 
 ## Decision
 
