@@ -287,6 +287,22 @@ describe('security review fixes (M00-04)', () => {
     const brands = await owner.get('/v1/brands').expect(200);
     expect(brands.body.items.map((brand: { name: string }) => brand.name)).not.toContain('CsrfBrand');
   });
+
+  it('changing the case of the path does not get past the guard (M00 system test R1)', async () => {
+    const owner = await signedIn(app, mailer, LOTUS_OWNER);
+    const before = (await owner.get('/v1/company').expect(200)).body;
+    // R1's probes: no Origin, and a foreign Origin with a form body.
+    const bare = await request(app.getHttpServer()).patch('/V1/company').send({ displayName: 'Changed' });
+    expect([403, 404]).toContain(bare.status);
+    for (const path of ['/V1/company', '/v1/COMPANY', '/V1/brands', '/Auth/sign-in/email']) {
+      const res = await owner.post(path).set('Origin', 'http://evil.localhost:9999').type('form').send('name=CsrfCase');
+      expect([403, 404], path).toContain(res.status);
+    }
+    const after = (await owner.get('/v1/company').expect(200)).body;
+    expect(after.displayName).toBe(before.displayName);
+    const brands = await owner.get('/v1/brands').expect(200);
+    expect(brands.body.items.map((brand: { name: string }) => brand.name)).not.toContain('CsrfCase');
+  });
 });
 
 describe('visitor address for attempt limits (M00-04, KNOWN_GAPS)', () => {

@@ -8,7 +8,9 @@ import { type ErrorCode, languageFrom, messageIn } from '../errors/messages.js';
 import { requestIdOf } from '../errors/request-id.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const GUARDED = /^\/(v1|auth)(\/|$)/;
+// Case-insensitive: Express used to route /V1/... like /v1/... (M00 system test R1); the app now
+// routes case-sensitively too (app-setup.ts), so both sides refuse the trick.
+const GUARDED = /^\/(v1|auth)(\/|$)/i;
 
 /**
  * M00-10: inbound webhooks from WHIN-Finance / WHIN-CRM come from another server, never a

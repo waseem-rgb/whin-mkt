@@ -18,6 +18,8 @@ import { requestContextMiddleware } from './modules/audit/request-context.js';
 export function setUpApp(app: INestApplication): INestApplication {
   const server = app.getHttpAdapter().getInstance() as Express;
   server.disable('x-powered-by');
+  // M00 system test R1: /V1/... must not reach the /v1 handlers past the same-origin guard.
+  server.set('case sensitive routing', true);
   server.use(requestIdMiddleware);
   // M00-04: the visitor's address comes from the connection only, never from a header they sent.
   server.use(clientIpMiddleware);
