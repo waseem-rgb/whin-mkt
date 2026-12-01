@@ -25,7 +25,7 @@ function render() {
   const counts = data.statuses.story.map(k => [k, data.stories.filter(s => s.status === k).length]);
   const rows = data.stories.filter(s => (!sel || s.module === sel) && (!fStatus || s.status === fStatus) && (!q || (s.id + ' ' + s.title + ' ' + s.story).toLowerCase().includes(q)));
   document.getElementById('main').innerHTML = `
-  <div class="page-header"><div class="page-header-text"><h1 class="page-title h1">Build tracker</h1><p class="muted">Read from <code>tracker/stories.json</code>. Change statuses with <code>npm run story</code> and <code>npm run module</code>, so every change is in git.</p></div></div>
+  <div class="page-header"><div class="page-header-text"><h1 class="page-title h1">Build tracker</h1><p class="muted">Read from <code>tracker/stories.json</code>. Change statuses with <code>pnpm story</code> and <code>pnpm module</code>, so every change is in git.</p></div></div>
   <div class="kpi-strip-frame"><div class="kpi-strip">
    <section class="card kpi-card"><div class="kpi-label">${ic('list-checks')}<h2 class="h2">Stories done</h2></div><div class="kpi-row"><div><div class="kpi-value num">${done} / ${total}</div><div class="kpi-unit">${Math.round(done/total*100)}% of the build</div></div></div></section>
    <section class="card kpi-card"><div class="kpi-label">${ic('package')}<h2 class="h2">Modules done</h2></div><div class="kpi-row"><div><div class="kpi-value num">${data.modules.filter(m=>m.status==='Done').length} / ${data.modules.length}</div><div class="kpi-unit">MVP is M00–M10</div></div></div></section>
@@ -52,7 +52,7 @@ function open(id) {
    <div class="overlay-body" style="display:grid;gap:16px"><div>${chip(s.status)}</div><p>${esc(s.story)}</p>
    <div><h3 class="h2">Acceptance criteria</h3><ol class="ac">${s.acceptance.map(a => `<li>${esc(a).replace(/`([^`]+)`/g,'<code>$1</code>')}</li>`).join('')}</ol></div>
    <dl class="fact-list"><div><dt>Branch</dt><dd>${s.branch ? `<code>${esc(s.branch)}</code>` : '—'}</dd></div><div><dt>Started</dt><dd>${s.startedAt || '—'}</dd></div><div><dt>Built</dt><dd>${s.builtAt || '—'}</dd></div><div><dt>Done</dt><dd>${s.doneAt || '—'}</dd></div><div><dt>Commit</dt><dd>${s.commit || '—'}</dd></div><div><dt>Notes</dt><dd>${esc(s.notes) || '—'}</dd></div></dl>
-   <div><h3 class="h2">Commands</h3><pre style="background:var(--surface-2);padding:12px;border-radius:6px;border:1px solid var(--line);overflow-x:auto">npm run story -- start ${s.id}\nnpm run story -- built ${s.id}\nnpm run story -- done ${s.id}</pre></div>
+   <div><h3 class="h2">Commands</h3><pre style="background:var(--surface-2);padding:12px;border-radius:6px;border:1px solid var(--line);overflow-x:auto">pnpm story start ${s.id}\npnpm story built ${s.id}\npnpm story done ${s.id}</pre></div>
    <p class="small"><a href="/docs.html?f=${m.handTest}">Hand-test guide for ${m.id}</a></p></div>
    <div class="overlay-foot"><button class="btn btn-outline" id="x2">Close</button></div></div></div>`;
   const close = () => document.getElementById('overlay').innerHTML = '';

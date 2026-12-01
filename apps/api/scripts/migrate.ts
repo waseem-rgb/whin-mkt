@@ -7,6 +7,22 @@ import { APP_ROLE, databaseUrls, loadLocalEnv } from './db-config.ts';
 
 const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations', import.meta.url));
 
+/** Creates the database named in `adminUrl` if it does not exist yet (each builder copy has its own). */
+export async function ensureDatabase(adminUrl: string): Promise<void> {
+  const target = new URL(adminUrl);
+  const name = decodeURIComponent(target.pathname.slice(1));
+  const maintenance = new URL(adminUrl);
+  maintenance.pathname = '/postgres';
+  const client = new pg.Client({ connectionString: maintenance.toString() });
+  await client.connect();
+  try {
+    const { rowCount } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
+    if (!rowCount) await client.query(`CREATE DATABASE ${client.escapeIdentifier(name)}`);
+  } finally {
+    await client.end();
+  }
+}
+
 export async function migrate(adminUrl: string, appUrl: string, log = console.log): Promise<void> {
   await runner({
     databaseUrl: adminUrl,
@@ -42,6 +58,7 @@ async function setAppRolePassword(adminUrl: string, appUrl: string): Promise<voi
 if (import.meta.main) {
   loadLocalEnv();
   const { adminUrl, appUrl } = databaseUrls();
+  await ensureDatabase(adminUrl);
   await migrate(adminUrl, appUrl);
   console.log('Database is up to date.');
 }

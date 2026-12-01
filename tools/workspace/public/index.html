@@ -30,7 +30,7 @@ document.getElementById('main').innerHTML = `
 <section class="card"><div class="card-title"><div class="card-title-text"><h2 class="h2">Where the build stands</h2></div><div class="card-actions"><a class="btn btn-outline btn-sm" href="/tracker/">Open tracker</a></div></div>
 <div class="spread"><div style="flex:1;min-width:200px"><div class="bar"><span style="width:${Math.round(done/total*100)}%"></span></div></div><b class="num">${Math.round(done/total*100)}%</b></div>
 ${current ? `<p>Current module: <b>${esc(current.id)} · ${esc(current.name)}</b> — ${esc(current.status)}</p>` : '<p>All modules done.</p>'}
-${next ? `<p class="small muted">Next story: <b>${esc(next.id)} ${esc(next.title)}</b>. Start it with <code>npm run story -- start ${esc(next.id)}</code></p>` : ''}</section>
+${next ? `<p class="small muted">Next story: <b>${esc(next.id)} ${esc(next.title)}</b>. Start it with <code>pnpm story start ${esc(next.id)}</code></p>` : ''}</section>
 <div class="grid-3">${tiles.map(t => `<a class="tile" href="${t[0]}"><span class="app-icon hue-blue">${ic(t[1], 20)}</span><b>${t[2]}</b><span class="small muted">${t[3]}</span></a>`).join('')}</div>`;
 </script>
 </body>

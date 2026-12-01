@@ -27,11 +27,13 @@ export function apiTarget(path: string[], search: string, apiUrl = process.env.A
 }
 
 /** An error in the API's own format, for problems on this hop. */
-export function proxyProblem(code: 'not_found' | 'internal_error', status: number, requestId: string | null): Response {
+export function proxyProblem(code: 'not_found' | 'internal_error', status: number, incomingId: string | null): Response {
+  // Like the API: always a request id, the caller's when it is valid.
+  const requestId = incomingId && /^[A-Za-z0-9._:-]{8,64}$/.test(incomingId) ? incomingId : crypto.randomUUID();
   const message =
     code === 'not_found' ? 'We could not find what you asked for.' : 'Something went wrong on our side. Please try again.';
   return Response.json(
-    { error: { code, message, ...(requestId && { requestId }) } },
-    { status, headers: requestId ? { 'X-Request-ID': requestId } : {} },
+    { error: { code, message, requestId } },
+    { status, headers: { 'X-Request-ID': requestId } },
   );
 }

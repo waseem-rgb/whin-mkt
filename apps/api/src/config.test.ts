@@ -8,6 +8,7 @@ describe('settings (M00-02)', () => {
     expect(loadConfig(good)).toEqual({
       nodeEnv: 'development',
       apiPort: 4200,
+      apiHost: '127.0.0.1',
       databaseAppUrl: good.DATABASE_APP_URL,
     });
   });

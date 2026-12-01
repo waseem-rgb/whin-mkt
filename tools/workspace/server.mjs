@@ -34,16 +34,28 @@ async function sendFile(res, base, rel) {
   } catch { json(res, 404, { error: 'not found', path: rel }); }
 }
 
+const RAW_DIRS = ['docs', 'tracker', 'design'].map((d) => join(ROOT, d) + sep);
+const RAW_FILES = ['README.md', 'CLAUDE.md'].map((f) => join(ROOT, f));
+
+/** /raw/ may read only docs/, tracker/, design/, README.md and CLAUDE.md — checked on the
+ *  decoded, normalised path, so encoded tricks such as docs%2F..%2F.env are refused. */
+export function rawAllowed(rel) {
+  if (rel.includes('\\') || rel.includes('\0') || rel.split('/').some((part) => part === '..')) return false;
+  const file = normalize(join(ROOT, rel));
+  return RAW_FILES.includes(file) || RAW_DIRS.some((dir) => file.startsWith(dir));
+}
+
 export function createApp() {
   return createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const p = decodeURIComponent(url.pathname);
+    let p;
+    try { p = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: 'bad request' }); }
     try {
       if (p === '/api/health') return json(res, 200, { status: 'ok', app: 'whin-mkt-workspace', version: pkg.version, time: new Date().toISOString() });
       if (p === '/api/tracker') return json(res, 200, JSON.parse(await readFile(join(ROOT, 'tracker', 'stories.json'), 'utf8')));
       if (p.startsWith('/raw/')) { // read-only access to docs, tracker and design for the in-browser viewers
         const rel = p.slice(5);
-        if (!/^(docs|tracker|design)\//.test(rel) && !['README.md', 'CLAUDE.md'].includes(rel)) return json(res, 403, { error: 'forbidden' });
+        if (!rawAllowed(rel)) return json(res, 403, { error: 'forbidden' });
         return sendFile(res, ROOT, rel);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method not allowed' });
@@ -55,7 +67,8 @@ export function createApp() {
 if (process.argv[1] && process.argv[1].endsWith('server.mjs')) {
   loadEnv();
   const port = Number(process.env.WORKSPACE_PORT || 5180);
-  createApp().listen(port, () => {
+  // Only this Mac: the workspace reads repository files.
+  createApp().listen(port, '127.0.0.1', () => {
     console.log(`WHIN-MKT workspace running on http://localhost:${port}`);
     console.log(`  Build tracker   http://localhost:${port}/tracker/`);
     console.log(`  Docs            http://localhost:${port}/docs.html?f=docs/REQUIREMENTS.md`);

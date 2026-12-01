@@ -7,5 +7,5 @@ const envFile = new URL('../.env', import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const port = String(Number(process.env.WEB_PORT ?? 3200));
-const child = spawn('next', ['dev', '--webpack', '--port', port], { stdio: 'inherit', shell: true });
+const child = spawn('next', ['dev', '--webpack', '--hostname', '127.0.0.1', '--port', port], { stdio: 'inherit', shell: true });
 child.on('exit', (code) => process.exit(code ?? 0));

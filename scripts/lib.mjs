@@ -1,4 +1,4 @@
-// Shared helpers for the tracker and workflow commands. No dependencies (Node 22+).
+// Shared helpers for the tracker and workflow commands. No dependencies (Node 24+).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -60,7 +60,7 @@ export function writeTrackerMd(data) {
   const s = summary(data);
   const lines = [];
   lines.push('# WHIN-MKT build tracker', '');
-  lines.push('_Generated from `tracker/stories.json` by `npm run tracker`. Do not edit by hand — use the `npm run story` / `npm run module` commands._', '');
+  lines.push('_Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._', '');
   lines.push(`**Progress:** ${s.done} of ${s.total} stories done (${s.pct}%) · ` + data.statuses.story.map((k) => `${k}: ${s.by[k] || 0}`).join(' · '), '');
   lines.push('## Modules', '', '| Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const m of data.modules) {

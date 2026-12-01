@@ -21,5 +21,8 @@ describe('API proxy (M00-02)', () => {
     expect(response.status).toBe(502);
     expect(response.headers.get('x-request-id')).toBe('ref-12345678');
     expect((await response.json()).error.code).toBe('internal_error');
+    const fresh = proxyProblem('not_found', 404, null);
+    expect(fresh.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await fresh.json()).error.requestId).toBe(fresh.headers.get('x-request-id'));
   });
 });

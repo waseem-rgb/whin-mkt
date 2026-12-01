@@ -32,11 +32,11 @@ Result: Pending
 | 1.9 | Click **Requirements** in the header | Requirements document renders with headings and tables; left list of documents; links to other .md files open in the viewer | | |
 | 1.10 | Click **Prototype** | The clickable WHIN-MKT prototype opens; Menu shows all apps | | |
 | 1.11 | Press the moon button | Local pages switch to dark; reload keeps dark | | |
-| 1.12 | In a second terminal run `npm run tracker` | Prints "1/98 stories done", one line per module, current module M00 and next story M00-02; `tracker/TRACKER.md` updated | | |
-| 1.13 | Run `npm run story -- start M01-01` | Refused with "Module gate: finish M00 before starting M01-01" | | |
-| 1.14 | Run `npm run story -- next` | Shows M00-02 with its acceptance criteria and the start command | | |
-| 1.15 | Run `npm run module -- review M00` | Refused, listing the M00 stories that are not built yet | | |
-| 1.16 | Run `pnpm test` | Ends with "✓ All tests passed." | | |
+| 1.12 | In a second terminal run `pnpm tracker` | Prints "1/98 stories done", one line per module, current module M00 and next story M00-02; `tracker/TRACKER.md` updated | | |
+| 1.13 | Run `pnpm story start M01-01` | Refused with "Module gate: finish M00 before starting M01-01" | | |
+| 1.14 | Run `pnpm story next` | Shows M00-02 with its acceptance criteria and the start command | | |
+| 1.15 | Run `pnpm module review M00` | Refused, listing the M00 stories that are not built yet | | |
+| 1.16 | Run `ppnpm test` | Ends with "✓ All tests passed." | | |
 | 1.17 | Stop with Ctrl+C, set `WORKSPACE_PORT=5190` in `.env`, run `pnpm start:all` again | The workspace runs on http://localhost:5190 (set it back to 5180 afterwards) | | |
 
 ## Matrix checks (local pages)

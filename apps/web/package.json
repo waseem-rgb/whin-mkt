@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node ../../scripts/web-dev.mjs",
     "build": "next build",
-    "start": "next start --port 3200",
+    "start": "next start --port ${WEB_PORT:-3200}",
     "test": "vitest run"
   },
   "dependencies": {

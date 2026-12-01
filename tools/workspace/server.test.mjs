@@ -41,3 +41,14 @@ test('path traversal is refused', async () => {
   const r = await fetch(base + '/..%2F..%2Fpackage.json');
   assert.notEqual(r.status, 200);
 });
+
+test('encoded path tricks cannot read files outside docs, tracker and design', async () => {
+  for (const p of ['/raw/docs%2F..%2F.env', '/raw/docs%2F..%2Fapps%2Fapi%2Fsrc%2Fconfig.ts', '/raw/docs/..%2F.env', '/raw/docs%5C..%5C.env', '/raw/%2e%2e/.env', '/raw/docs/%E0%A4%A']) {
+    const r = await fetch(base + p);
+    assert.ok([400, 403, 404].includes(r.status), `${p} -> ${r.status}`);
+    const body = await r.text();
+    assert.ok(!body.includes('DATABASE_URL') && !body.includes('loadConfig'), `${p} leaked a file`);
+  }
+  assert.equal((await fetch(base + '/raw/README.md')).status, 200);
+  assert.equal((await fetch(base + '/raw/tracker/stories.json')).status, 200);
+});

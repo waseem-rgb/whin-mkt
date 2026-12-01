@@ -42,3 +42,11 @@ WHIN-MKT must look and behave like WHIN-Finance, share sign-in and the Inbox, an
 - The old zero-dependency server stays only as the build workspace (`tools/workspace/`); SQLite is gone.
 - Finance UI fixes reach WHIN-MKT only when someone runs `pnpm sync:whin-ui`; `packages/whin-ui/SOURCE.md` records the Finance commit copied.
 - Integrations with real Finance and CRM come through local mocks first (M00-10).
+
+## Known gaps (from the M00-02 review)
+
+- The web app's `/api` proxy passes on the browser's own `X-Forwarded-For`, so a visitor could claim another address (Finance does the same). Must be fixed before any limit or audit entry relies on the visitor's address (M00-04 sign-in limits).
+
+## Builder copies
+
+Parallel builders work in their own copies (`git worktree add ../whin-mkt-<x>`), each with its own `.env`: different `WEB_PORT`, `API_PORT`, `WORKSPACE_PORT` and database name in `DATABASE_URL`/`DATABASE_APP_URL` (e.g. `whinmkt_a`). They share the Docker services; `pnpm db:migrate` creates the copy's database the first time. The lead records stories with `pnpm story start <id> --no-checkout`.

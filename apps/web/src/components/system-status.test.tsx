@@ -20,6 +20,9 @@ describe('skeleton system status (M00-02)', () => {
     const dbDown = async () => Response.json({ status: 'not_ready', failing: ['database'] }, { status: 503 });
     expect(await readHealth('http://api', dbDown as typeof fetch)).toEqual({ api: 'ok', database: 'failed' });
 
+    const apiError = async () => new Response('oops', { status: 500 });
+    expect(await readHealth('http://api', apiError as typeof fetch)).toEqual({ api: 'failed', database: 'failed' });
+
     const apiDown = async () => {
       throw new TypeError('fetch failed');
     };

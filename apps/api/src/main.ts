@@ -13,5 +13,5 @@ if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
 const config = loadConfig();
 
 const app = setUpApp(await NestFactory.create(AppModule));
-await app.listen(config.apiPort);
+await app.listen(config.apiPort, config.apiHost);
 console.log(`WHIN-MKT API on http://localhost:${config.apiPort} (health: /health)`);

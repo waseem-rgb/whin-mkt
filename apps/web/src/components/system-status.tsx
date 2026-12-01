@@ -45,7 +45,11 @@ export async function readHealth(
     });
     const body = (await response.json().catch(() => ({}))) as { status?: string; failing?: string[] };
     if (response.ok && body.status === 'ok') return { api: 'ok', database: 'ok' };
-    return { api: 'ok', database: body.failing?.includes('database') ? 'failed' : 'ok' };
+    // 503 "not ready": the API runs but names what fails. Anything else: the API itself is not well.
+    if (response.status === 503 && body.status === 'not_ready') {
+      return { api: 'ok', database: body.failing?.includes('database') ? 'failed' : 'ok' };
+    }
+    return { api: 'failed', database: 'failed' };
   } catch {
     return { api: 'failed', database: 'failed' };
   }

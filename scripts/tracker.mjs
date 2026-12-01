@@ -1,4 +1,4 @@
-// npm run tracker — rebuild tracker/TRACKER.md and print where the build stands.
+// pnpm tracker — rebuild tracker/TRACKER.md and print where the build stands.
 import { load, writeTrackerMd, summary, storiesOf } from './lib.mjs';
 
 const data = load();
@@ -13,6 +13,6 @@ for (const m of data.modules) {
 const current = data.modules.find((m) => m.status !== 'Done');
 if (current) {
   const next = storiesOf(data, current.id).find((x) => ['Fixing', 'In progress', 'To do'].includes(x.status));
-  console.log(`\nCurrent module: ${current.id} ${current.name}` + (next ? `\nNext story:     ${next.id} ${next.title} (${next.status})` : '\nAll stories built — run: npm run module -- review ' + current.id));
+  console.log(`\nCurrent module: ${current.id} ${current.name}` + (next ? `\nNext story:     ${next.id} ${next.title} (${next.status})` : '\nAll stories built — run: pnpm module review ' + current.id));
 }
 console.log('\nTracker written to tracker/TRACKER.md');

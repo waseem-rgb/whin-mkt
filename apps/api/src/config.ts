@@ -5,6 +5,8 @@ export type AppConfig = {
   /** development, test or production */
   nodeEnv: 'development' | 'test' | 'production';
   apiPort: number;
+  /** 127.0.0.1 locally (only this Mac); a container sets API_HOST=0.0.0.0. */
+  apiHost: string;
   /** The API's own login (whinmkt_app); migrations use DATABASE_URL instead. */
   databaseAppUrl: string;
 };
@@ -34,5 +36,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   if (problems.length) throw new ConfigError(`Settings problem: ${problems.join('; ')}.`);
-  return { nodeEnv, apiPort, databaseAppUrl };
+  const apiHost = env.API_HOST ?? '127.0.0.1';
+  return { nodeEnv, apiPort, apiHost, databaseAppUrl };
 }

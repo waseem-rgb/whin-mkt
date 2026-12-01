@@ -1,6 +1,6 @@
 # Module review checklist
 
-Copied into `docs/reviews/<Mxx>-review.md` by `npm run module -- review <Mxx>`. Tick each line; write anything that fails in the Issues table.
+Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick each line; write anything that fails in the Issues table.
 
 ## A. Requirements
 - [ ] Every story's acceptance criteria met (check one by one against `tracker/stories.json`)
@@ -32,7 +32,7 @@ Copied into `docs/reviews/<Mxx>-review.md` by `npm run module -- review <Mxx>`. 
 - [ ] Output checked in EN/AR/HI
 
 ## F. Quality
-- [ ] `npm test` passes; new logic has unit tests
+- [ ] `pnpm test` passes; new logic has unit tests
 - [ ] No errors in the browser console or server log during the hand test
 - [ ] Accessibility: keyboard only works; focus visible; labels on fields
 - [ ] Performance targets for the module met
