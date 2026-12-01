@@ -27,7 +27,7 @@ Rules that follow:
 2. **Sources behind one interface.** Each capability reads through one provider interface (e.g. `SpendSource`, `RevenueSource`, `LeadDestination`, `PaymentProvider`) with a built-in provider and linked providers (WHIN-Finance, WHIN-CRM, later others such as Zoho Books, Tally, HubSpot). Screens never ask which one is in use.
 3. **One source of truth per company.** When a link is switched on, the linked system becomes the source for that capability; built-in records are kept, labelled, and never double counted.
 4. **Reports say where figures come from** ("Spend: entered in WHIN-MKT" or "Spend: from WHIN-Finance"). ROI is called *estimated* only when revenue is not tied to recorded payments.
-5. **Standalone customers can sign up and run their company in WHIN-MKT alone** (company creation, password reset — see the open questions in the M00 report).
+5. **Standalone customers can sign up and run their company in WHIN-MKT alone.** Built in M00-11: public company sign-up confirmed by an emailed code (defaults from the country pack, first brand, the signer as Owner), forgot / reset password by an emailed link, and change password. `SIGNUP_ENABLED=false` switches sign-up off for installs that use WHINERP single sign-on.
 
 ## Consequences
 

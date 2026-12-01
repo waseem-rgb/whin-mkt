@@ -41,5 +41,7 @@
   "account.problem.codeUsedUp": "أُدخلت رموز خاطئة كثيرة. املأ النموذج مرة أخرى لتحصل على رمز جديد.",
   "account.problem.linkInvalid": "رابط إعادة التعيين هذا غير صالح أو استُخدم من قبل.",
   "account.problem.linkExpired": "انتهت صلاحية رابط إعادة التعيين هذا.",
-  "account.problem.emailTaken": "أُنشئ للتو حساب بهذا البريد الإلكتروني. سجّل الدخول بدلًا من ذلك."
+  "account.problem.emailTaken": "أُنشئ للتو حساب بهذا البريد الإلكتروني. سجّل الدخول بدلًا من ذلك.",
+  "account.signUp.countryChoose": "اختر الهند أو الإمارات",
+  "account.change.cardTitle": "كلمة المرور الخاصة بك"
 }

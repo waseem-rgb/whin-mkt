@@ -41,5 +41,7 @@
   "account.problem.codeUsedUp": "Too many wrong codes. Fill in the form again to get a new code.",
   "account.problem.linkInvalid": "This reset link is not valid or has already been used.",
   "account.problem.linkExpired": "This reset link has expired.",
-  "account.problem.emailTaken": "An account with this email was just created. Sign in instead."
+  "account.problem.emailTaken": "An account with this email was just created. Sign in instead.",
+  "account.signUp.countryChoose": "Choose India or the UAE",
+  "account.change.cardTitle": "Your password"
 }

@@ -41,5 +41,7 @@
   "account.problem.codeUsedUp": "बहुत सारे ग़लत कोड। नया कोड पाने के लिए फ़ॉर्म फिर से भरें।",
   "account.problem.linkInvalid": "यह रीसेट लिंक मान्य नहीं है या पहले ही इस्तेमाल हो चुका है।",
   "account.problem.linkExpired": "इस रीसेट लिंक की समय-सीमा ख़त्म हो गई है।",
-  "account.problem.emailTaken": "इस ईमेल से अभी-अभी एक खाता बना है। इसके बजाय साइन इन करें।"
+  "account.problem.emailTaken": "इस ईमेल से अभी-अभी एक खाता बना है। इसके बजाय साइन इन करें।",
+  "account.signUp.countryChoose": "भारत या यूएई चुनें",
+  "account.change.cardTitle": "आपका पासवर्ड"
 }

@@ -106,7 +106,7 @@ export function SignUpForm(props: { countries: SignUpCountry[] }) {
       <SelectField
         label={t('account.signUp.country')}
         help={errors.country ? undefined : t('account.signUp.countryHelp')}
-        placeholder=""
+        placeholder={t('account.signUp.countryChoose')}
         value={form.country}
         error={errors.country}
         options={props.countries.map((country) => ({ value: country.code, label: country.name[locale] ?? country.name.en ?? country.code }))}
@@ -371,7 +371,7 @@ export function ChangePasswordForm() {
 
   return (
     <form className="account-password" noValidate onSubmit={(event) => void submit(event)}>
-      <Card title={t('account.change.title')} icon="lock">
+      <Card title={t('account.change.cardTitle')} icon="lock">
         <div className="account-fields">
         <p className="muted">{t('account.change.subtitle')}</p>
         {done && <AuthMessage tone="success">{t('account.change.done')}</AuthMessage>}
