@@ -23,6 +23,7 @@ Result: Passed
 | M00-08 | Inbox and approvals | Done |
 | M00-09 | Audit log | Done |
 | M00-10 | Links to WHIN-Finance and WHIN-CRM | Done |
+| M00-11 | Company sign-up and password reset | Done |
 
 Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick each line; write anything that fails in the Issues table.
 
@@ -81,6 +82,7 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 | 11 | M00-02 | Minor | /v1 answers lack Cache-Control: no-store; no Content-Security-Policy (R1 CW-2, CW-3) | `fix/M00-system-test` | Fixed: `Cache-Control: no-store` on /v1; nonce CSP (Finance's approach) |
 | 12 | M00-10 | Minor | Webhook per-connection limit can be used up by bad signatures; unknown-type events shown with payload to viewers; live URL not normalised (R1 CW-4, CW-5, CW-7) | `fix/M00-system-test` | Fixed: Failed signatures limited per address+connection; ignored events keep no payload; payload only for managers; base URL normalised |
 | 13 | M00-04 | Minor | Seed has no production refusal (R1 CW-6) | `fix/M00-system-test` | Fixed: Seed and `db:reset` refuse NODE_ENV=production |
+| 14 | M00-11 | — | Added after the system test (owner decision, ADR-0002). Lead check: same answers and timing for known/unknown emails on sign-up and forgot password, CSRF refused, 286 API + 178 web tests pass. Covered again by the owner's hand test (section M00-11). | story/M00-11-… | Fixed |
 
 ## Decision
 
