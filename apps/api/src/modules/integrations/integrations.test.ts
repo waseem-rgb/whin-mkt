@@ -262,7 +262,7 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       const accepted = await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], body)).set('Whinora-Event-Id', 'evt_good_1').send(body).expect(200);
       expect(accepted.body).toEqual({ received: true, duplicate: false });
       const events = await owner.get('/v1/integrations/finance/events').expect(200);
-      expect(events.body.items[0]).toMatchObject({ eventId: 'evt_good_1', type: 'invoice.posted', status: 'received', occurredAt: '2026-12-01T09:00:00.000Z' });
+      expect(events.body.items[0]).toMatchObject({ eventId: 'evt_good_1', type: 'invoice.posted', status: 'received', occurredAt: '2026-12-01T09:00:00.000Z', data: { id: 'inv-9', total: '1180.0000', currency: 'INR' } });
     });
 
     it('replayed: the same event id again is acknowledged but never stored twice (idempotent inbox)', async () => {

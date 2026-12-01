@@ -13,3 +13,10 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-04 | A new company's defaults (currency, time zone, fiscal year, number format) come from `company-input.ts`, not the country pack | M00-07 (country-pack engine) |
 | M00-04 | No "forgot password" or "change password" yet, and no way to create a new company outside `pnpm db:seed` (local mode has no public sign-up) | Ask the owner which story (not in M00) |
 | M00-07 build | The country-pack API (`GET /v1/country-packs`, `GET /v1/country-packs/:code`, `POST /v1/country-packs/check`) now needs a session (M00-04) but has no permission check yet (marked `// M00-05` in the controller) | M00-05 |
+| M00-10 | Integration changes (save, test, sync, new webhook secret) are not in the audit log yet (`// M00-09: audit` marks each place) | M00-09 |
+| M00-10 | Only an owner may manage integrations (`// M00-05: permission integrations:manage`) | M00-05 |
+| M00-10 | The live Finance and CRM adapters only test the connection; every other call answers `integration_live_not_ready`, and Sync now works in mock mode only | The stories that use the data: M01-01, M03-03/04, M08-05, M10-03 |
+| M00-10 | Received webhook events stay `received` (nothing processes them yet); our outbound events (`mkt.*`) are documented but not sent (no outbox yet) | The stories above; the outbox story |
+| M00-10 | The webhook address is shown as a path: webhooks go to the API's public address, not through the web app's `/api` proxy (it drops the signature headers). The public webhook endpoint has no rate limit | Hosting phase |
+| M00-10 | A live address can be any http(s) address the owner types (https only in production); the server calls it on Test, with no block on private network addresses | Before real hosting |
+| M00-10 | A new webhook secret replaces the old one at once (WHIN-Finance keeps the old one valid 24 h) | When a live link is first used |

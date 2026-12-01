@@ -52,7 +52,8 @@ export type ConnectionView = {
 
 export type TestResult = { ok: boolean; reason: ReasonCode; message: string; testedAt: string; connection: ConnectionView };
 export type SyncResult = { ok: boolean; reason: ReasonCode; message: string; counts: Record<string, number>; connection: ConnectionView };
-export type InboxEvent = { eventId: string; type: string; status: string; occurredAt: string | null; receivedAt: string };
+/** A received event: its thin data (ids, numbers, amounts) as the sender sent it. */
+export type InboxEvent = { eventId: string; type: string; status: string; occurredAt: string | null; receivedAt: string; data: object };
 
 export type ConnectionInput = { mode: Mode; baseUrl: string | null; apiKey: string | null | undefined };
 
@@ -337,8 +338,8 @@ export class IntegrationsService {
 
   async events(tenantId: string, system: System): Promise<InboxEvent[]> {
     const { rows } = await this.database.inTenant(tenantId, (client) =>
-      client.query<{ event_id: string; event_type: string; status: string; occurred_at: Date | null; received_at: Date }>(
-        `SELECT event_id, event_type, status, occurred_at, received_at FROM integrations.inbox_events
+      client.query<{ event_id: string; event_type: string; status: string; occurred_at: Date | null; received_at: Date; data: object }>(
+        `SELECT event_id, event_type, status, occurred_at, received_at, data FROM integrations.inbox_events
          WHERE system = $1 ORDER BY received_at DESC, event_id LIMIT 20`,
         [system],
       ),
@@ -349,6 +350,7 @@ export class IntegrationsService {
       status: row.status,
       occurredAt: row.occurred_at?.toISOString() ?? null,
       receivedAt: row.received_at.toISOString(),
+      data: row.data,
     }));
   }
 
