@@ -64,8 +64,8 @@
    ],
    "phase": "MVP",
    "summary": "Plan, goals, budget split, Finance cost centres, actuals, pacing.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M03-review.md",
    "handTest": "docs/testing/M03-marketing-plan-goals-and-budget.md",
    "closedAt": null
   },

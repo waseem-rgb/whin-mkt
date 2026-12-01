@@ -11,7 +11,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
-| M03 | Marketing plan, goals and budget [12] | MVP | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
+| M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -74,7 +74,7 @@ AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI aud
 | M02-06 | Brand voice and knowledge | Should | M | Done | `story/M02-06-brand-voice-and-knowledge` | 2026-12-01 |
 | M02-07 | AI evaluation suite | Should | M | Done | `story/M02-07-ai-evaluation-suite` | 2026-12-01 |
 
-## M03 · Marketing plan, goals and budget — Building
+## M03 · Marketing plan, goals and budget — In review
 
 Plan, goals, budget split, Finance cost centres, actuals, pacing.
 
