@@ -26,3 +26,6 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-08 | Each Inbox view shows at most 200 requests (no paging) | When companies have that many open requests |
 | M00-08 | Home shows only the "Waiting for you" count, not Autopilot's approve / edit / skip cards (PRODUCT_PLAN §5) | M02 (agents) / M10-01 (Home) |
 | M00-08 | Requests carry no brand: Agency members see only their own requests, but deciders see every brand's | First brand-scoped request type (campaign sends, M07) |
+| M00 system test | In local development the browser console shows React's "Encountered a script tag while rendering React component" on real 404 pages (the theme script; it still runs via InlineScript, as in WHIN-Finance). Development only | Next.js/React update, or when Finance changes its InlineScript |
+| M00 system test | Country-pack law names, notes and sender-rule notes are shown in English in AR/HI (they are pack data, as published); only the screen's own words are translated | When the packs get translated notes (M07) |
+| M00 system test | One company per tab is enforced for changes (409 `company_changed`, page reloads); other tabs are not told about a switch until they next save or reload | If needed: BroadcastChannel to reload other tabs at once |

@@ -17,6 +17,8 @@ export type RequestAuth = {
   role: RoleKey | null;
   /** M00-05: for a brand-scoped role (Agency), the brands assigned to them; null = every brand. */
   brandIds: string[] | null;
+  /** R1 CW-1: the session's open company is one the person no longer belongs to. */
+  companyLeft?: boolean;
 };
 
 export type RequestWithAuth = Request & { auth?: RequestAuth };
@@ -64,6 +66,7 @@ export type CompanyContext = {
 };
 
 export function companyOf(auth: RequestAuth): CompanyContext {
+  if (auth.companyLeft) throw new ApiError(409, 'company_left');
   if (!auth.tenantId || !auth.role) throw new ApiError(403, 'no_company');
   return {
     tenantId: auth.tenantId,

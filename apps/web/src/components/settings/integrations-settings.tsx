@@ -17,6 +17,7 @@ import {
 } from '@whinora/whin-ui';
 import { type FormEvent, useMemo, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
+import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 
@@ -57,7 +58,7 @@ const ICONS = { finance: 'invoices', crm: 'customers' } as const;
  * mode, address, masked key, status, Test, last sync and counts, Sync now. Owners manage; everyone
  * else reads.
  */
-export function IntegrationsSettings(props: { connections: Connection[]; canEdit: boolean }) {
+export function IntegrationsSettings(props: { connections: Connection[]; canEdit: boolean; timeZone: string }) {
   const { t } = useI18n();
   const [connections, setConnections] = useState(props.connections);
   const replace = (next: Connection) => setConnections((list) => list.map((item) => (item.system === next.system ? next : item)));
@@ -65,7 +66,7 @@ export function IntegrationsSettings(props: { connections: Connection[]; canEdit
     <div className="settings-stack">
       <p className="muted settings-note">{props.canEdit ? t('integrations.intro') : t('settings.ownerOnly')}</p>
       {connections.map((connection) => (
-        <ConnectionCard key={connection.system} connection={connection} canEdit={props.canEdit} onChange={replace} />
+        <ConnectionCard key={connection.system} connection={connection} canEdit={props.canEdit} timeZone={props.timeZone} onChange={replace} />
       ))}
     </div>
   );
@@ -78,7 +79,7 @@ function StatusWord({ status }: { status: Connection['status'] }) {
   return <StatusChip tone="neutral">{t('integrations.status.notConnected')}</StatusChip>;
 }
 
-function ConnectionCard(props: { connection: Connection; canEdit: boolean; onChange: (connection: Connection) => void }) {
+function ConnectionCard(props: { connection: Connection; canEdit: boolean; timeZone: string; onChange: (connection: Connection) => void }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const { connection } = props;
@@ -87,8 +88,7 @@ function ConnectionCard(props: { connection: Connection; canEdit: boolean; onCha
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [confirmRoll, setConfirmRoll] = useState(false);
-  const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', numberingSystem: 'latn' }), [locale]);
-  const time = (value: string | null) => (value ? when.format(new Date(value)) : t('integrations.never'));
+  const time = (value: string | null) => (value ? formatDateTime(t, value, props.timeZone) : t('integrations.never'));
   const name = t(`integrations.${connection.system}.name` as MessageKey);
   const saved = connection.id !== null;
   const mock = connection.mode === 'mock';

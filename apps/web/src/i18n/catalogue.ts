@@ -12,6 +12,9 @@ import authHi from './messages/auth/hi.json';
 import commonAr from './messages/common/ar.json';
 import commonEn from './messages/common/en.json';
 import commonHi from './messages/common/hi.json';
+import countryPacksAr from './messages/countryPacks/ar.json';
+import countryPacksEn from './messages/countryPacks/en.json';
+import countryPacksHi from './messages/countryPacks/hi.json';
 import inboxAr from './messages/inbox/ar.json';
 import inboxEn from './messages/inbox/en.json';
 import inboxHi from './messages/inbox/hi.json';
@@ -33,6 +36,7 @@ const NAMESPACES = {
   audit: { en: auditEn, ar: auditAr, hi: auditHi },
   auth: { en: authEn, ar: authAr, hi: authHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
+  countryPacks: { en: countryPacksEn, ar: countryPacksAr, hi: countryPacksHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },

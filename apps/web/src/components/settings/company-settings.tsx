@@ -4,6 +4,8 @@ import { Button, Card, Fieldset, ReadOnlyField, SelectField, TextField, useToast
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useMemo, useState } from 'react';
 import { amountDigits } from '@/i18n/format';
+import type { MessageKey } from '@/i18n/catalogue';
+import { monthName } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 import type { Company } from '@/lib/session';
@@ -57,14 +59,13 @@ export function CompanySettings(props: { company: Company; canEdit: boolean }) {
   const [busy, setBusy] = useState(false);
   const readOnly = !props.canEdit;
 
-  const monthName = useMemo(() => {
-    const format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
-    return (month: number) => format.format(new Date(Date.UTC(2026, month - 1, 1)));
-  }, [locale]);
-  const currencyName = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: 'currency' });
-    return (code: string) => `${code} · ${names.of(code) ?? code}`;
-  }, [locale]);
+  // R3 #2: names from the message catalogue, so the server and the browser write the same text.
+  const monthOf = (month: number) => monthName(t, month);
+  const currencyName = (code: string) => {
+    const key = `currency.${code}` as MessageKey;
+    const name = t(key);
+    return name === key ? code : `${code} · ${name}`;
+  };
 
   const currencies = [...new Set([saved.currency, ...CURRENCIES])];
   const zones = [...new Set([saved.timeZone, ...TIME_ZONES])];
@@ -151,7 +152,7 @@ export function CompanySettings(props: { company: Company; canEdit: boolean }) {
             value={String(draft.fiscalYearStartMonth)}
             readOnly={readOnly}
             error={errors.fiscalYearStartMonth}
-            options={MONTHS.map((month) => ({ value: String(month), label: monthName(month) }))}
+            options={MONTHS.map((month) => ({ value: String(month), label: monthOf(month) }))}
             onChange={(event) => set('fiscalYearStartMonth', Number(event.target.value))}
           />
           <SelectField

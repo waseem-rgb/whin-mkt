@@ -1,5 +1,6 @@
 // M00-04: the sample data (pnpm db:seed) can be added again and again without duplicates.
 import { describe, expect, it } from 'vitest';
+import { resetTarget } from '../scripts/db-config.ts';
 import { seed } from '../scripts/seed.ts';
 import { TEST_PASSWORD } from './sample-data.ts';
 import { asAdmin } from './test-app.ts';
@@ -51,5 +52,28 @@ describe('sample data (M00-04)', () => {
     expect(rows.companies[1]).toMatchObject({ legal_name: 'Lotus Retail Pvt Ltd', country: 'IN', currency: 'INR', time_zone: 'Asia/Kolkata' });
     expect(rows.companies[1].brands).toEqual(expect.arrayContaining(['Lotus Home', 'Lotus Kids']));
     for (const { password } of rows.hashes) expect(password).toMatch(/^\$argon2id\$/);
+  });
+});
+
+describe('R1 CW-6: sample data and db:reset only for local databases', () => {
+  it('the seed refuses when NODE_ENV is production', async () => {
+    const before = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await expect(seed('postgres://nobody@127.0.0.1:1/whinmkt', TEST_PASSWORD, () => {})).rejects.toThrow(/production/);
+    } finally {
+      process.env.NODE_ENV = before;
+    }
+  });
+
+  it('db:reset only touches the whinmkt… database named in DATABASE_URL, never a test one, never in production', () => {
+    const url = (name: string) => `postgres://whinmkt:pw@127.0.0.1:5434/${name}`;
+    expect(resetTarget({ DATABASE_URL: url('whinmkt_c') })).toBe('whinmkt_c');
+    expect(resetTarget({ NODE_ENV: 'development', DATABASE_URL: url('whinmkt') })).toBe('whinmkt');
+    expect(() => resetTarget({ NODE_ENV: 'production', DATABASE_URL: url('whinmkt') })).toThrow(/production/);
+    expect(() => resetTarget({ NODE_ENV: 'test', DATABASE_URL: url('whinmkt') })).toThrow(/NODE_ENV/);
+    expect(() => resetTarget({ DATABASE_URL: url('whinmkt_c_test') })).toThrow(/test database/);
+    expect(() => resetTarget({ DATABASE_URL: url('finance') })).toThrow(/not a WHIN-MKT/);
+    expect(() => resetTarget({})).toThrow(/DATABASE_URL/);
   });
 });

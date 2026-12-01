@@ -17,6 +17,10 @@ import {
   SIGNED_IN_ONLY_METADATA,
 } from './session-context.js';
 
+/** R1 CW-1: the web app names the company its page was loaded for on every change. */
+export const COMPANY_HEADER = 'x-company-id';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 /**
  * Runs before every /v1 endpoint. Without a valid session cookie the answer is 401, except for
  * endpoints marked @Public(). The company comes from the session and is checked against the
@@ -60,8 +64,11 @@ export class SessionGuard implements CanActivate {
 
     const memberships = await this.memberships.of(found.user.id);
     const chosen = (found.session as { activeTenantId?: string | null }).activeTenantId;
-    // A company the person has left (or never belonged to) is never used.
-    const membership = memberships.find((item) => item.tenantId === chosen) ?? memberships[0] ?? null;
+    // A company the person has left (or never belonged to) is never used. R1 CW-1: nor is another
+    // one taken silently in its place: company work is refused (409 company_left) until the web
+    // switches company explicitly. Only a session that never chose one starts in the first.
+    const left = Boolean(chosen) && !memberships.some((item) => item.tenantId === chosen);
+    const membership = left ? null : (memberships.find((item) => item.tenantId === chosen) ?? memberships[0] ?? null);
     // M00-09: the audit log names this person for everything this request changes.
     setRequestPerson({ id: found.user.id, name: found.user.name });
     request.auth = {
@@ -73,10 +80,17 @@ export class SessionGuard implements CanActivate {
       },
       sessionId: found.session.id,
       tenantId: membership?.tenantId ?? null,
+      companyLeft: left,
       role: membership?.role ?? null,
       brandIds: membership && BRAND_SCOPED_ROLES.includes(membership.role) ? await this.memberships.brandsOf(found.user.id, membership.tenantId) : null,
     };
     if (permission) {
+      // R1 CW-1: a change sent from a page that was loaded for another company (another tab
+      // switched company since) is refused; the web reloads the page.
+      const pageCompany = request.headers[COMPANY_HEADER];
+      if (!SAFE_METHODS.has(request.method) && typeof pageCompany === 'string' && pageCompany !== request.auth.tenantId) {
+        throw new ApiError(409, 'company_changed');
+      }
       // No company: 403 no_company. A role without the permission: 403 forbidden.
       if (!companyOf(request.auth).permissions.includes(permission)) throw ApiError.forbidden();
     } else if (!signedInOnly) {

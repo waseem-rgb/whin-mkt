@@ -15,21 +15,49 @@ function problemOf(status: number, body: unknown): ApiProblem {
   return { status, code: flat?.code ?? (status === 429 ? 'too_many_requests' : 'internal_error'), message: flat?.message ?? '', fields: [] };
 }
 
+/** R1 CW-1: the page names the company it was loaded for in this meta tag (the app layout writes it). */
+export const COMPANY_META = 'whinmkt-company';
+export const COMPANY_HEADER = 'X-Company-Id';
+/** How long the "another company" message stays before the page reloads. */
+export const RELOAD_AFTER_MS = 2500;
+
+function pageCompany(): string | null {
+  if (typeof document === 'undefined') return null;
+  return document.querySelector(`meta[name="${COMPANY_META}"]`)?.getAttribute('content') || null;
+}
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}, fetchFn: typeof fetch = fetch): Promise<ApiResult<T>> {
   try {
+    const headers: Record<string, string> = {};
+    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+    // R1 CW-1: every call names the company this page was loaded for; the API refuses a change
+    // when another tab has switched company since (409 company_changed).
+    const company = pageCompany();
+    if (company) headers[COMPANY_HEADER] = company;
     const response = await fetchFn(`/api${path}`, {
       method: init.method ?? 'GET',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: Object.keys(headers).length ? headers : undefined,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: 'no-store',
     });
     const text = await response.text();
     const body: unknown = text ? JSON.parse(text) : null;
-    if (!response.ok) return { ok: false, problem: problemOf(response.status, body) };
+    if (!response.ok) {
+      const problem = problemOf(response.status, body);
+      // The page shows the API's message (in the person's language), then reloads with the
+      // company that is open now (or, after leaving a company, the company choice).
+      if (problem.code === 'company_changed' || problem.code === 'company_left') reloadSoon();
+      return { ok: false, problem };
+    }
     return { ok: true, data: body as T };
   } catch {
     return { ok: false, problem: { status: 0, code: 'network', message: '', fields: [] } };
   }
+}
+
+function reloadSoon(): void {
+  if (typeof window === 'undefined') return;
+  window.setTimeout(() => window.location.reload(), RELOAD_AFTER_MS);
 }
 
 /** Field problems as { field: message }, for showing each under its field. */

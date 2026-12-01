@@ -33,6 +33,7 @@ export default async function UsersSettingsPage() {
       brands={brands.items.filter((brand) => brand.status === 'active').map(({ id, name }) => ({ id, name }))}
       companyName={session.company?.displayName ?? ''}
       currentUserId={session.user.id}
+      timeZone={session.company?.timeZone ?? 'UTC'}
     />
   );
 }

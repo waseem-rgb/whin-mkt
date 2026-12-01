@@ -9,7 +9,8 @@
     "start": "NODE_ENV=production node dist/main.js",
     "test": "vitest run",
     "db:migrate": "node scripts/migrate.ts",
-    "db:seed": "node scripts/seed.ts"
+    "db:seed": "node scripts/seed.ts",
+    "db:reset": "node scripts/db-reset.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.2",

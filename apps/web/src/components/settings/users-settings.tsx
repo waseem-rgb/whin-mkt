@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@whinora/whin-ui';
 import { type FormEvent, useMemo, useState } from 'react';
+import { formatDate } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 import { ROLE_KEYS, roleLabelKey, type RoleKey } from '@/lib/session';
@@ -54,6 +55,8 @@ export function UsersSettings(props: {
   brands: BrandChoice[];
   companyName: string;
   currentUserId: string;
+  /** The company's time zone: dates are shown in it. */
+  timeZone: string;
 }) {
   const { t, locale } = useI18n();
   const toast = useToast();
@@ -71,7 +74,7 @@ export function UsersSettings(props: {
       .filter(Boolean)
       .join(', ');
   const brandsOf = (item: { role: RoleKey; brandIds: string[] }) => (item.role === 'agency' ? brandNames(item.brandIds) : t('roles.users.allBrands'));
-  const date = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', numberingSystem: 'latn' }), [locale]);
+  const date = { format: (value: Date) => formatDate(t, value, props.timeZone) };
 
   const memberColumns: GridColumn<Member>[] = [
     {

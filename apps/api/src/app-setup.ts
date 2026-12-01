@@ -21,6 +21,12 @@ export function setUpApp(app: INestApplication): INestApplication {
   // M00 system test R1: /V1/... must not reach the /v1 handlers past the same-origin guard.
   server.set('case sensitive routing', true);
   server.use(requestIdMiddleware);
+  // R1 CW-2: API answers carry people's data; no browser or shared cache keeps them. (A handler
+  // may still set its own, e.g. the CSV export.)
+  server.use((request, response, next) => {
+    if (/^\/v1(\/|$)/i.test(request.path)) response.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   // M00-04: the visitor's address comes from the connection only, never from a header they sent.
   server.use(clientIpMiddleware);
   // M00-04 security review: changes come only from the web app itself, and /v1 bodies are JSON.

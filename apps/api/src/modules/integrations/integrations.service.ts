@@ -26,7 +26,7 @@ import { MockCrmLink, MockFinanceLink } from './mock/mock-links.js';
 import { reasonMessage } from './reason-messages.js';
 import { lastFour, SecretBox } from './secret-box.js';
 import { AddressNotAllowed, checkAddress, type UrlPolicyOptions } from './url-policy.js';
-import { countCall, WEBHOOK_LIMITS } from './webhook-limits.js';
+import { countCall, peekCalls, WEBHOOK_LIMITS } from './webhook-limits.js';
 import { signWebhookBody, verifyWebhookSignature } from './webhook-signature.js';
 
 export type ConnectionStatus = 'not_connected' | 'connected' | 'failed';
@@ -58,7 +58,7 @@ export type ConnectionView = {
 export type TestResult = { ok: boolean; reason: ReasonCode; message: string; testedAt: string; connection: ConnectionView };
 export type SyncResult = { ok: boolean; reason: ReasonCode; message: string; counts: Record<string, number>; connection: ConnectionView };
 /** A received event: its thin data (ids, numbers, amounts) as the sender sent it. */
-export type InboxEvent = { eventId: string; type: string; status: string; occurredAt: string | null; receivedAt: string; data: object };
+export type InboxEvent = { eventId: string; type: string; status: string; occurredAt: string | null; receivedAt: string; data?: object };
 
 export type ConnectionInput = { mode: Mode; baseUrl: string | null; apiKey: string | null | undefined };
 
@@ -375,7 +375,10 @@ export class IntegrationsService {
       return rows[0] ?? null;
     });
     if (!found?.webhook_secret_encrypted) throw new ApiError(401, 'webhook_signature_invalid');
-    await this.limit(`webhook-connection:${found.id}`, WEBHOOK_LIMITS.perConnection);
+    // R1 CW-4: failed signatures are counted per sending address and connection, apart from the
+    // connection's own limit, so someone sending bad signatures cannot lock out the real sender.
+    const failuresKey = `webhook-failed:${headers.clientIp ?? 'unknown'}:${found.id}`;
+    await this.limit(failuresKey, WEBHOOK_LIMITS.failedPerAddress, false);
     let secret: string;
     try {
       secret = this.box.open(found.webhook_secret_encrypted, secretContext(found.tenant_id, system, 'webhook'));
@@ -384,7 +387,12 @@ export class IntegrationsService {
     }
     const body = rawBody.toString('utf8');
     const check = verifyWebhookSignature(headers.signature, body, [secret], now);
-    if (!check.ok) throw new ApiError(401, check.reason === 'too_old' ? 'webhook_signature_expired' : 'webhook_signature_invalid');
+    if (!check.ok) {
+      await this.limit(failuresKey, WEBHOOK_LIMITS.failedPerAddress);
+      throw new ApiError(401, check.reason === 'too_old' ? 'webhook_signature_expired' : 'webhook_signature_invalid');
+    }
+    // Only correctly signed calls count against the connection's limit.
+    await this.limit(`webhook-connection:${found.id}`, WEBHOOK_LIMITS.perConnection);
 
     const event = parseEnvelope(body);
     if (!event || (headers.eventId !== undefined && headers.eventId !== event.id)) throw new ApiError(400, 'webhook_body_invalid');
@@ -395,7 +403,8 @@ export class IntegrationsService {
         `INSERT INTO integrations.inbox_events (connection_id, system, event_id, event_type, occurred_at, status, processed_at, data)
          VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'processed' THEN now() END, $7)
          ON CONFLICT (tenant_id, system, event_id) DO NOTHING`,
-        [found.id, system, event.id, event.type, event.createdAt, status, JSON.stringify(event.data)],
+        // R1 CW-5: an event of a type we don't handle keeps only its type and id, not its payload.
+        [found.id, system, event.id, event.type, event.createdAt, status, JSON.stringify(known ? event.data : {})],
       );
       // Received by the system (no person); the event's id and type, never its payload. A replay
       // stores nothing, so it logs nothing.
@@ -412,12 +421,14 @@ export class IntegrationsService {
     return { received: true, duplicate: inserted.rowCount === 0 };
   }
 
-  private async limit(key: string, max: number): Promise<void> {
-    const check = await countCall(this.database.pool, key, max);
+  /** Counts one call under `key` (or, with count = false, only checks it). Over `max`: 429. */
+  private async limit(key: string, max: number, count = true): Promise<void> {
+    const check = count ? await countCall(this.database.pool, key, max) : await peekCalls(this.database.pool, key, max);
     if (!check.allowed) throw new ApiError(429, 'too_many_requests', [], { 'Retry-After': String(check.retryAfterSeconds) });
   }
 
-  async events(tenantId: string, system: System): Promise<InboxEvent[]> {
+  /** R1 CW-5: an event's payload only for those who may manage the connection (`withData`). */
+  async events(tenantId: string, system: System, withData = false): Promise<InboxEvent[]> {
     const { rows } = await this.database.inTenant(tenantId, (client) =>
       client.query<{ event_id: string; event_type: string; status: string; occurred_at: Date | null; received_at: Date; data: object }>(
         `SELECT event_id, event_type, status, occurred_at, received_at, data FROM integrations.inbox_events
@@ -431,7 +442,7 @@ export class IntegrationsService {
       status: row.status,
       occurredAt: row.occurred_at?.toISOString() ?? null,
       receivedAt: row.received_at.toISOString(),
-      data: row.data,
+      ...(withData ? { data: row.data } : {}),
     }));
   }
 
@@ -531,6 +542,8 @@ export class IntegrationsService {
         baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
         // The full check (resolving the name) runs in save(); here only the shape.
         if (!isWellFormedUrl(baseUrl)) problems.push({ field: 'baseUrl', code: 'address_not_allowed' });
+        // R1 CW-7: stored in its normal form (lower-case host, usual IP form, no trailing slash).
+        else baseUrl = normalisedUrl(baseUrl);
       }
     }
 
@@ -582,6 +595,12 @@ function secretContext(tenantId: string, system: System, purpose: 'credential' |
 
 function newWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString('base64url')}`;
+}
+
+/** "HTTP://LOCALHOST:4000/api/" → "http://localhost:4000/api"; "http://2130706433:4000" → "http://127.0.0.1:4000". */
+export function normalisedUrl(value: string): string {
+  const url = new URL(value);
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
 }
 
 /** http(s), no user:password, query or fragment (url-policy.ts checks the rest). */

@@ -57,7 +57,7 @@ describe('Settings → Audit log (M00-09)', () => {
   it('shows time in the company’s time zone, who, action and record; agent actions carry an AI chip with the agent name', () => {
     renderIn('en', <AuditLog initial={page} actors={[{ id: PRIYA, name: 'Priya Sharma' }]} />);
     const table = screen.getAllByRole('table')[0]!;
-    expect(within(table).getByText(/Dec 1, 2026/)).toBeInTheDocument();
+    expect(within(table).getByText("1 Dec 2026, 00:30")).toBeInTheDocument();
     expect(within(table).getByText('AI · Campaign assistant')).toBeInTheDocument();
     expect(within(table).getByText('Archived')).toBeInTheDocument();
     // A code a later story added shows as itself until it has a name.

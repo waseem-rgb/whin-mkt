@@ -136,3 +136,56 @@
 .audit-after {
   background: var(--success-bg);
 }
+
+/* R3 #5: an audit entry's phone card is one tap target. The title button stretches over the whole
+   card (keyboard: Tab to the title, Enter opens it), and the card is at least 44 px tall. */
+.audit-grid .grid-card.selectable {
+  position: relative;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.audit-grid .grid-card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.audit-grid .grid-card-open:focus-visible {
+  outline: none;
+}
+.audit-grid .grid-card.selectable:has(.grid-card-open:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* R3 #7: Settings → Country packs. */
+.pack-list {
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pack-list p {
+  margin-block: var(--sp-1) 0;
+}
+.pack-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.pack-result {
+  margin-block-start: var(--sp-5);
+  padding-block-start: var(--sp-4);
+  border-block-start: 1px solid var(--border);
+}
+.pack-problem {
+  margin-block-start: var(--sp-4);
+  color: var(--error);
+}
+.page-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-3);
+}

@@ -65,7 +65,7 @@ describe('Settings → Integrations (M00-10)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('one card per system: status word, mode, masked key, last sync counts', () => {
-    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    renderIn('en', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit />);
     const financeCard = screen.getByRole('heading', { name: 'WHIN-Finance' }).closest('section')!;
     expect(within(financeCard).getByText('Connected')).toBeInTheDocument();
     expect(within(financeCard).getByText('Mock (sample data)')).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('Settings → Integrations (M00-10)', () => {
         connection: { ...finance, status: 'failed', statusReason: 'credential_rejected', statusMessage: 'The API key was refused. Check it, or make a new key in the other system.' },
       }),
     );
-    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    renderIn('en', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit />);
     const financeCard = screen.getByRole('heading', { name: 'WHIN-Finance' }).closest('section')!;
     fireEvent.click(within(financeCard).getByRole('button', { name: 'Test' }));
     await waitFor(() => expect(within(financeCard).getByText('Failed')).toBeInTheDocument());
@@ -99,7 +99,7 @@ describe('Settings → Integrations (M00-10)', () => {
 
   it('the key is write-only: saving sends it, the form never shows the saved one', async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { ...finance, apiKeyLast4: '9876', status: 'not_connected' }));
-    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    renderIn('en', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit />);
     const financeCard = screen.getByRole('heading', { name: 'WHIN-Finance' }).closest('section')!;
     fireEvent.click(within(financeCard).getByRole('button', { name: 'Edit' }));
     const key = await screen.findByLabelText('API key');
@@ -114,7 +114,7 @@ describe('Settings → Integrations (M00-10)', () => {
 
   it('a new webhook secret is asked for first, then shown once', async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { secret: 'whsec_shown_once_123' }));
-    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    renderIn('en', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit />);
     const financeCard = screen.getByRole('heading', { name: 'WHIN-Finance' }).closest('section')!;
     fireEvent.click(within(financeCard).getByRole('button', { name: 'New webhook secret' }));
     expect(fetchMock).not.toHaveBeenCalled();
@@ -126,7 +126,7 @@ describe('Settings → Integrations (M00-10)', () => {
 
   it('the failure reason is written in the page’s language from its code (not the API’s old sentence)', () => {
     const failed = { ...finance, status: 'failed' as const, statusReason: 'credential_rejected', statusMessage: 'The API key was refused. Check it, or make a new key in the other system.' };
-    renderIn('ar', <IntegrationsSettings connections={[failed, crm]} canEdit />);
+    renderIn('ar', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[failed, crm]} canEdit />);
     expect(screen.getByText('تم رفض مفتاح API. تحقق منه أو أنشئ مفتاحًا جديدًا في النظام الآخر.')).toBeInTheDocument();
     expect(screen.queryByText(/The API key was refused/)).toBeNull();
   });
@@ -134,14 +134,14 @@ describe('Settings → Integrations (M00-10)', () => {
   it('shows the full webhook address with a copy button', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    renderIn('en', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit />);
     expect(screen.getByText(finance.webhookUrl!)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Copy the webhook address' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(finance.webhookUrl));
   });
 
   it('a saved key is not moved: changing the mode asks for the key again before saving', async () => {
-    renderIn('en', <IntegrationsSettings connections={[finance, crm]} canEdit />);
+    renderIn('en', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit />);
     const financeCard = screen.getByRole('heading', { name: 'WHIN-Finance' }).closest('section')!;
     fireEvent.click(within(financeCard).getByRole('button', { name: 'Edit' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Live' }));
@@ -151,7 +151,7 @@ describe('Settings → Integrations (M00-10)', () => {
   });
 
   it('a non-owner reads only (Arabic, right to left words)', () => {
-    renderIn('ar', <IntegrationsSettings connections={[finance, crm]} canEdit={false} />);
+    renderIn('ar', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[finance, crm]} canEdit={false} />);
     expect(screen.getByText('متصل')).toBeInTheDocument();
     expect(screen.getByText('غير متصل')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'اختبار' })).toBeNull();
@@ -159,7 +159,7 @@ describe('Settings → Integrations (M00-10)', () => {
   });
 
   it('Hindi status words', () => {
-    renderIn('hi', <IntegrationsSettings connections={[{ ...finance, status: 'failed', statusMessage: 'x' }, crm]} canEdit />);
+    renderIn('hi', <IntegrationsSettings timeZone="Asia/Kolkata" connections={[{ ...finance, status: 'failed', statusMessage: 'x' }, crm]} canEdit />);
     expect(screen.getByText('विफल')).toBeInTheDocument();
     expect(screen.getByText('कनेक्ट नहीं')).toBeInTheDocument();
   });

@@ -8,7 +8,7 @@ import { asAdmin, createTestApp, ORIGIN, RecordingMailer, resetSignInLimits, sig
 import { LANGUAGES } from '../../errors/messages.js';
 import { FAILURE_REASONS } from './link-types.js';
 import { ALL_REASON_MESSAGES, reasonMessage } from './reason-messages.js';
-import { IntegrationsService } from './integrations.service.js';
+import { IntegrationsService, normalisedUrl } from './integrations.service.js';
 import { lastFour, SecretBox } from './secret-box.js';
 import { normaliseAmount } from './money.js';
 import { WEBHOOK_LIMITS } from './webhook-limits.js';
@@ -146,7 +146,7 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       expect(JSON.stringify(read.body)).not.toContain('SecretPart');
     }
     // Leaving the key out keeps it while mode and address origin stay the same.
-    const kept = await owner.put('/v1/integrations/finance').send({ mode: 'mock', baseUrl: 'http://localhost:4000/' }).expect(200);
+    const kept = await owner.put('/v1/integrations/finance').send({ mode: 'mock', baseUrl: 'HTTP://LOCALHOST:4000/' }).expect(200);
     expect(kept.body).toMatchObject({ apiKeyLast4: 'WXYZ', baseUrl: 'http://localhost:4000' });
   });
 
@@ -375,7 +375,12 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       const odd = event('evt_odd_1', 'stock.moved');
       await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], odd)).send(odd).expect(200);
       const events = await owner.get('/v1/integrations/finance/events').expect(200);
-      expect(events.body.items.find((item: { eventId: string }) => item.eventId === 'evt_odd_1').status).toBe('ignored');
+      const odd1 = events.body.items.find((item: { eventId: string }) => item.eventId === 'evt_odd_1');
+      expect(odd1.status).toBe('ignored');
+      // R1 CW-5: an unknown type keeps only its type and id, never its payload.
+      expect(odd1.data).toEqual({});
+      const stored = await asAdmin((client) => client.query(`SELECT data FROM integrations.inbox_events WHERE event_id = 'evt_odd_1'`));
+      expect(stored.rows[0].data).toEqual({});
       await webhook(path).set('Content-Type', 'text/plain').set('Whinora-Signature', signWebhookBody([secret], odd)).send(odd).expect(415);
     });
 
@@ -392,6 +397,39 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
       await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], body)).send(body).expect(401);
       await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([newSecret], body)).send(body).expect(200);
       secret = newSecret;
+    });
+
+    it('R1 CW-5: payloads are shown to those who manage the connection only', async () => {
+      const own = await owner.get('/v1/integrations/finance/events').expect(200);
+      expect(own.body.items.find((item: { eventId: string }) => item.eventId === 'evt_good_1').data).toBeDefined();
+      const read = await marketer.get('/v1/integrations/finance/events').expect(200);
+      expect(read.body.items.length).toBeGreaterThan(0);
+      for (const item of read.body.items) expect(item).not.toHaveProperty('data');
+    });
+
+    it('R1 CW-4: bad signatures cannot use up the real sender\'s limit for the connection', async () => {
+      await resetSignInLimits();
+      const saved = { ...WEBHOOK_LIMITS };
+      try {
+        WEBHOOK_LIMITS.perConnection = 3;
+        WEBHOOK_LIMITS.failedPerAddress = 2;
+        const body = event('evt_flood');
+        for (let i = 0; i < 2; i++) {
+          await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody(['whsec_wrong'], body)).send(body).expect(401);
+        }
+        // The flooding address is now refused…
+        await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody(['whsec_wrong'], body)).send(body).expect(429);
+        // …but the failures did not count against the connection: the real sender still gets in.
+        await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'integrations:webhook-failed:%'`));
+        for (let i = 0; i < 5; i++) {
+          await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody(['whsec_wrong'], body)).send(body).expect(i < 2 ? 401 : 429);
+        }
+        await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'integrations:webhook-failed:%'`));
+        await webhook(path).set('Content-Type', 'application/json').set('Whinora-Signature', signWebhookBody([secret], body)).send(body).expect(200);
+      } finally {
+        Object.assign(WEBHOOK_LIMITS, saved);
+        await resetSignInLimits();
+      }
     });
 
     it('limits: per connection and per sending address, 429 with Retry-After', async () => {
@@ -522,5 +560,14 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
   it('the key never appears in anything the API printed', () => {
     expect(printed.join('')).not.toContain('SecretPart');
     expect(printed.join('')).not.toContain('whsec_');
+  });
+});
+
+describe('R1 CW-7: the live address is stored in its normal form', () => {
+  it('lower-case host, usual IP form, no trailing slash', () => {
+    expect(normalisedUrl('HTTP://LOCALHOST:4000/')).toBe('http://localhost:4000');
+    expect(normalisedUrl('http://2130706433:4000')).toBe('http://127.0.0.1:4000');
+    expect(normalisedUrl('http://0x7f.1:4000/api/')).toBe('http://127.0.0.1:4000/api');
+    expect(normalisedUrl('https://Finance.Example.com:443/v1')).toBe('https://finance.example.com/v1');
   });
 });
