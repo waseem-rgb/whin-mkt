@@ -3,18 +3,18 @@
 //   2. database migrations, then the sample companies and sign-ins (pnpm db:seed)
 //   3. API (:4200), web app (:3200) and the build workspace (:5180) side by side
 import { execSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { ensureEnvFile } from './env-file.mjs';
 import { ROOT } from './lib.mjs';
 
-const envFile = join(ROOT, '.env');
-if (!existsSync(envFile)) {
-  copyFileSync(join(ROOT, '.env.example'), envFile);
-  console.log('Created .env from .env.example (local values only).');
-}
-process.loadEnvFile(envFile);
+const added = ensureEnvFile();
+if (added.length) console.log(`.env updated from .env.example: ${added.join(', ')} (local values only).`);
+process.loadEnvFile(join(ROOT, '.env'));
 
 const run = (cmd) => execSync(cmd, { cwd: ROOT, stdio: 'inherit' });
+// New stories add packages: install what the lockfile asks for (quick when nothing changed).
+console.log('Checking packages…');
+run('pnpm install --frozen-lockfile --prefer-offline');
 console.log('Starting local services (Docker)…');
 run('docker compose up -d --wait');
 console.log('Updating the database…');
