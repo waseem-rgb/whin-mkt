@@ -2,14 +2,14 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 14 of 106 stories done (13%) · To do: 89 · In progress: 0 · Built: 3 · In review: 0 · Fixing: 0 · Done: 14
+**Progress:** 15 of 106 stories done (14%) · To do: 89 · In progress: 0 · Built: 2 · In review: 0 · Fixing: 0 · Done: 15
 
 ## Modules
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
-| M01 | Contacts, segments and consent [2] | MVP | Building | 3/8 | ████░░░░░░ 38% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
+| M01 | Contacts, segments and consent [2] | MVP | Building | 4/8 | █████░░░░░ 50% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -52,7 +52,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M01-01 | Contact record | Must | M | Done | `story/M01-01-contact-record` | 2026-12-01 |
-| M01-02 | Import contacts with consent proof | Must | M | Built | `story/M01-02-import-contacts-with-consent-proof` |  |
+| M01-02 | Import contacts with consent proof | Must | M | Done | `story/M01-02-import-contacts-with-consent-proof` | 2026-12-01 |
 | M01-03 | Consent ledger | Must | L | Done | `story/M01-03-consent-ledger` | 2026-12-01 |
 | M01-04 | Privacy notices | Must | S | Done | `story/M01-04-privacy-notices` | 2026-12-01 |
 | M01-05 | Data-subject rights requests | Must | M | Built | `story/M01-05-data-subject-rights-requests` |  |

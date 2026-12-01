@@ -530,13 +530,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M01-02-import-contacts-with-consent-proof",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-01",
+   "commit": "6600979",
    "notes": "Started before M00 closed (--force)."
   },
   {
