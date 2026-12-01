@@ -40,8 +40,8 @@ export type AuditFilters = { actorId: string; action: string; recordType: string
 const NO_FILTERS: AuditFilters = { actorId: '', action: '', recordType: '', recordId: '', from: '', to: '' };
 
 /** The codes the log uses so far, with their names (a code without one shows as itself). */
-const ACTIONS = ['create', 'update', 'delete', 'send', 'archive', 'restore', 'cancel', 'accept', 'approve', 'export', 'sign_in', 'sign_in_failed', 'sign_out', 'test', 'sync', 'rotate', 'receive'];
-const RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'approval_limit', 'audit_log', 'integration'];
+const ACTIONS = ['create', 'update', 'delete', 'send', 'archive', 'restore', 'cancel', 'accept', 'approve', 'export', 'sign_in', 'sign_in_failed', 'sign_out', 'test', 'sync', 'rotate', 'receive', 'reject', 'send_back', 'resubmit', 'withdraw'];
+const RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'approval_limit', 'audit_log', 'integration', 'approval_request'];
 
 function camel(code: string): string {
   return code.replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase());

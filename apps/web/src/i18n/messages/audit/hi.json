@@ -94,5 +94,15 @@
   "audit.action.sync": "सिंक किया",
   "audit.action.rotate": "नया सीक्रेट बनाया",
   "audit.action.receive": "प्राप्त हुआ",
-  "audit.type.integration": "इंटीग्रेशन"
+  "audit.type.integration": "इंटीग्रेशन",
+  "audit.action.reject": "अस्वीकार किया",
+  "audit.action.sendBack": "वापस भेजा",
+  "audit.action.resubmit": "फिर से भेजा",
+  "audit.action.withdraw": "वापस लिया",
+  "audit.type.approvalRequest": "मंज़ूरी अनुरोध",
+  "audit.value.awaitingApproval": "मंज़ूरी बाकी",
+  "audit.value.sentBack": "वापस भेजा गया",
+  "audit.value.withdrawn": "वापस लिया गया",
+  "audit.value.approved": "मंज़ूर",
+  "audit.value.rejected": "अस्वीकृत"
 }

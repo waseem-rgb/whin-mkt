@@ -52,6 +52,8 @@ export type ShellState = {
   toggleFavourite: (id: string) => void;
   openMenu: () => void;
   inboxCount: number;
+  /** M00-08: asks the API again how many requests wait for this person (after a decision). */
+  refreshInbox: () => void;
 };
 
 const ShellContext = createContext<ShellState | null>(null);
@@ -93,7 +95,17 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
   // M00-05: only apps the person may open (the API refuses the rest anyway).
   const session = props.session;
   const favourites = useMemo(() => favouritesFrom(saved, session), [saved, session]);
-  const inboxCount = props.inboxCount ?? 0;
+  // M00-08: what waits for this person's decision (GET /v1/inbox/count), fresh on every page.
+  const [inboxCount, setInboxCount] = useState(props.inboxCount ?? 0);
+  const refreshInbox = useCallback(() => {
+    if (!signedIn) return;
+    void api<{ count: number }>('/v1/inbox/count').then((result) => {
+      if (result.ok) setInboxCount(result.data.count);
+    });
+  }, [signedIn]);
+  useEffect(() => {
+    refreshInbox();
+  }, [pathname, refreshInbox]);
 
   // The device's language and theme cookies follow the person's saved choices, so the first page
   // after signing in elsewhere, and the API proxy, use them too.
@@ -116,7 +128,7 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
     [saved, signedIn],
   );
 
-  const state: ShellState = { favourites, toggleFavourite, openMenu: () => setMenuOpen(true), inboxCount };
+  const state: ShellState = { favourites, toggleFavourite, openMenu: () => setMenuOpen(true), inboxCount, refreshInbox };
   const pageApp = appOfPath(pathname);
   const onInbox = pageApp?.id === 'inbox';
 
