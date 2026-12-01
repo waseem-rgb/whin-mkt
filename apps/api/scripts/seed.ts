@@ -1,0 +1,137 @@
+// `pnpm db:seed`: two sample companies with brands and sample people, for trying WHIN-MKT on this
+// Mac (local mode has no public sign-up). Safe to run again: nothing is duplicated, and nothing a
+// person changed is overwritten. Passwords come from SEED_USER_PASSWORD in .env (local only).
+import pg from 'pg';
+import { insertLocalUser } from '../src/modules/identity/local-users.ts';
+import { hashPassword } from '../src/modules/identity/password.ts';
+import { databaseUrls, loadLocalEnv } from './db-config.ts';
+
+type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
+
+type SampleCompany = {
+  id: string;
+  legalName: string;
+  displayName: string;
+  country: 'IN' | 'AE';
+  currency: string;
+  timeZone: string;
+  fiscalYearStartMonth: number;
+  jurisdiction: 'mainland' | null;
+  numberFormat: 'lakh' | 'international';
+  brands: { name: string; language: 'en' | 'ar' | 'hi' }[];
+};
+
+export const DESERT_BLOOM_ID = 'a1e00000-0000-4000-8000-000000000001';
+export const LOTUS_ID = 'a1e00000-0000-4000-8000-000000000002';
+
+export const SAMPLE_COMPANIES: SampleCompany[] = [
+  {
+    id: DESERT_BLOOM_ID,
+    legalName: 'Desert Bloom Trading LLC',
+    displayName: 'Desert Bloom',
+    country: 'AE',
+    currency: 'AED',
+    timeZone: 'Asia/Dubai',
+    fiscalYearStartMonth: 1,
+    jurisdiction: 'mainland',
+    numberFormat: 'international',
+    brands: [{ name: 'Desert Bloom', language: 'ar' }],
+  },
+  {
+    id: LOTUS_ID,
+    legalName: 'Lotus Retail Pvt Ltd',
+    displayName: 'Lotus Retail',
+    country: 'IN',
+    currency: 'INR',
+    timeZone: 'Asia/Kolkata',
+    fiscalYearStartMonth: 4,
+    jurisdiction: null,
+    numberFormat: 'lakh',
+    brands: [
+      { name: 'Lotus Home', language: 'en' },
+      { name: 'Lotus Kids', language: 'hi' },
+    ],
+  },
+];
+
+export const SAMPLE_USERS: { email: string; name: string; language: 'en' | 'ar' | 'hi'; memberships: [string, Role][] }[] = [
+  { email: 'owner@desertbloom.test', name: 'Layla Haddad', language: 'en', memberships: [[DESERT_BLOOM_ID, 'owner']] },
+  { email: 'owner@lotusretail.test', name: 'Priya Sharma', language: 'en', memberships: [[LOTUS_ID, 'owner']] },
+  { email: 'marketer@lotusretail.test', name: 'Arjun Mehta', language: 'en', memberships: [[LOTUS_ID, 'marketer']] },
+  {
+    email: 'agency@example.test',
+    name: 'Sam Agency',
+    language: 'en',
+    memberships: [
+      [DESERT_BLOOM_ID, 'agency'],
+      [LOTUS_ID, 'agency'],
+    ],
+  },
+];
+
+/** Creates whatever of the sample data is missing. Runs each company's rows inside that company. */
+export async function seed(adminUrl: string, password: string, log = console.log): Promise<void> {
+  const client = new pg.Client({ connectionString: adminUrl });
+  await client.connect();
+  try {
+    const passwordHash = await hashPassword(password);
+    await client.query('BEGIN');
+    const userIds = new Map<string, string>();
+    for (const user of SAMPLE_USERS) {
+      const { rows } = await client.query<{ id: string }>('SELECT id FROM identity.users WHERE email = $1', [user.email]);
+      userIds.set(user.email, rows[0]?.id ?? (await insertLocalUser(client, { ...user, passwordHash })));
+    }
+    for (const company of SAMPLE_COMPANIES) {
+      // The same as the API's Database.inTenant: row-level security applies to these rows too.
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [company.id]);
+      await client.query(
+        `INSERT INTO tenant.companies (id, legal_name, display_name, country, currency, time_zone,
+           fiscal_year_start_month, jurisdiction, number_format)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
+        [
+          company.id,
+          company.legalName,
+          company.displayName,
+          company.country,
+          company.currency,
+          company.timeZone,
+          company.fiscalYearStartMonth,
+          company.jurisdiction,
+          company.numberFormat,
+        ],
+      );
+      for (const brand of company.brands) {
+        await client.query(
+          `INSERT INTO tenant.brands (name, default_language) VALUES ($1, $2)
+           ON CONFLICT (tenant_id, lower(name)) DO NOTHING`,
+          [brand.name, brand.language],
+        );
+      }
+      for (const user of SAMPLE_USERS) {
+        for (const [companyId, role] of user.memberships) {
+          if (companyId !== company.id) continue;
+          await client.query(
+            `INSERT INTO identity.memberships (user_id, role) VALUES ($1, $2) ON CONFLICT (user_id, tenant_id) DO NOTHING`,
+            [userIds.get(user.email), role],
+          );
+        }
+      }
+    }
+    await client.query('COMMIT');
+    log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+if (import.meta.main) {
+  loadLocalEnv();
+  const password = process.env.SEED_USER_PASSWORD;
+  if (!password || password.length < 10) {
+    throw new Error('SEED_USER_PASSWORD is not set (10+ characters). Copy it from .env.example into .env.');
+  }
+  await seed(databaseUrls().adminUrl, password);
+}

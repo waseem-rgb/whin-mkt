@@ -3,12 +3,16 @@
 import pg from 'pg';
 import { loadLocalEnv, requiredEnv, testDatabaseUrls } from '../scripts/db-config.ts';
 import { migrate } from '../scripts/migrate.ts';
+import { seed } from '../scripts/seed.ts';
+import { TEST_PASSWORD } from './sample-data.ts';
 
 export default async function setup(): Promise<void> {
   loadLocalEnv();
   const { adminUrl, appUrl, databaseName } = testDatabaseUrls();
   await recreateDatabase(requiredEnv('DATABASE_URL'), databaseName);
   await migrate(adminUrl, appUrl, () => {});
+  // The sample companies and people (M00-04): tests sign in as them.
+  await seed(adminUrl, TEST_PASSWORD, () => {});
 }
 
 async function recreateDatabase(adminUrl: string, databaseName: string): Promise<void> {

@@ -75,5 +75,12 @@
   "inbox.title": "صندوق الوارد",
   "inbox.emptyTitle": "لا يوجد ما ينتظرك",
   "inbox.emptyText": "ستظهر هنا الموافقات المطلوبة من فريقك ووكلاء الذكاء الاصطناعي.",
-  "shell.starLabel": "مفضّل: {app}"
+  "shell.starLabel": "مفضّل: {app}",
+  "shell.roleAtCompany": "{role} في {company}",
+  "shell.noCompany": "لست عضوًا في أي شركة بعد",
+  "shell.switchCompany": "تبديل الشركة",
+  "shell.currentCompany": "الحالية",
+  "shell.signOut": "تسجيل الخروج",
+  "shell.unreachableTitle": "تعذّر الوصول إلى WHIN-MKT الآن",
+  "shell.unreachableText": "يرجى المحاولة مرة أخرى بعد قليل."
 }

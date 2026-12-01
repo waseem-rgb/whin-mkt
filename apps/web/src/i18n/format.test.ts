@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { amountDigits, formatMoney, formatNumber } from './format';
+import { browserLocale } from './locale-basics';
 import { directionOf, fillIn, resolveLocale } from './locale-basics';
 import { translator } from './translate';
 
@@ -72,5 +73,18 @@ describe('language basics (M00-06)', () => {
     const t = translator({ 'ui.showMore': 'Show {count} more' });
     expect(t('ui.showMore', { count: 3 })).toBe('Show 3 more');
     expect(t('ui.close')).toBe('ui.close');
+  });
+
+  it('follows the company’s number-format setting over its country (M00-04)', () => {
+    expect(amountDigits('1234567.5', 'AED', 'lakh')).toBe('12,34,567.50');
+    expect(amountDigits('1234567.5', 'INR', 'international')).toBe('1,234,567.50');
+    expect(formatNumber(1234567, 'lakh')).toBe('12,34,567');
+  });
+
+  it('a first visit opens in the browser’s language when we have it (M00-04)', () => {
+    expect(browserLocale('ar-AE,ar;q=0.9,en;q=0.5')).toBe('ar');
+    expect(browserLocale('fr-FR,hi;q=0.8,en;q=0.5')).toBe('hi');
+    expect(browserLocale('de-DE')).toBe('en');
+    expect(browserLocale(null)).toBe('en');
   });
 });

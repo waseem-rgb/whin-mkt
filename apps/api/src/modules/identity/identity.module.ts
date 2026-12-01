@@ -1,0 +1,64 @@
+import { Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import pg from 'pg';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
+import { TenantModule } from '../tenant/tenant.module.js';
+import { AUTH, createAuth } from './auth.js';
+import { CompanyUsersController } from './company-users.controller.js';
+import { InvitationsService } from './invitations.service.js';
+import { MAILER, type Mailer, SmtpMailer } from './mailer.js';
+import { MembershipsService } from './memberships.service.js';
+import { SessionController } from './session.controller.js';
+import { SessionGuard } from './session.guard.js';
+
+const AUTH_POOL = Symbol('AuthPool');
+
+/**
+ * Sign-in, sessions, people and invitations (M00-04). The session guard runs before every
+ * endpoint of the app; endpoints that work signed out are marked @Public().
+ */
+@Module({
+  imports: [TenantModule],
+  controllers: [SessionController, CompanyUsersController],
+  providers: [
+    MembershipsService,
+    InvitationsService,
+    { provide: APP_GUARD, useClass: SessionGuard },
+    {
+      // The sign-in library's connections: the API's login, inside the identity schema.
+      provide: AUTH_POOL,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => {
+        const pool = new pg.Pool({ connectionString: config.databaseAppUrl, options: '-c search_path=identity', max: 5 });
+        pool.on('error', () => {});
+        return pool;
+      },
+    },
+    {
+      provide: MAILER,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig): Mailer => new SmtpMailer(config.smtpUrl, config.mailFrom),
+    },
+    {
+      provide: AUTH,
+      inject: [AUTH_POOL, MAILER, APP_CONFIG],
+      useFactory: (pool: pg.Pool, mailer: Mailer, config: AppConfig) =>
+        createAuth({
+          pool,
+          mailer,
+          webOrigin: config.webOrigin,
+          secret: config.authSecret,
+          cookiePrefix: config.sessionCookiePrefix,
+        }),
+    },
+  ],
+  exports: [AUTH, MAILER],
+})
+export class IdentityModule implements OnApplicationShutdown {
+  constructor(@Inject(AUTH_POOL) private readonly pool: pg.Pool) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.pool.end();
+  }
+}

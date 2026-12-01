@@ -1,0 +1,162 @@
+/* M00-04: sign-in screens, as WHIN-Finance's auth.css. Handbook tokens only; logical properties only. */
+
+/* ---- The sign-in layout (handbook §1, §6): brand-dark panel beside the form card ---- */
+.signin-page {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 100vh;
+  background: var(--canvas);
+}
+.signin-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-8);
+  padding: var(--sp-10) var(--sp-8);
+  background: var(--brand-dark);
+  color: var(--on-brand);
+}
+.signin-panel-text {
+  display: grid;
+  gap: var(--sp-3);
+  max-inline-size: 420px;
+}
+.signin-panel-text .display {
+  margin: 0;
+  color: var(--on-brand);
+}
+.signin-panel-text p,
+.signin-panel-foot {
+  margin: 0;
+  color: var(--on-brand);
+}
+.signin-panel-foot {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+.signin-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-6);
+  min-width: 0;
+  padding: var(--sp-6) var(--page-margin) var(--sp-10);
+}
+.signin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  inline-size: 100%;
+}
+/* The logo above the card only where the panel is hidden (phones). */
+.signin-bar .signin-phone-logo {
+  display: none;
+  margin-inline-end: auto;
+}
+.signin-card {
+  inline-size: 100%;
+  max-inline-size: 440px;
+  margin-block: auto;
+  padding: var(--sp-8);
+}
+.signin-form {
+  display: grid;
+  gap: var(--sp-4);
+}
+.signin-form h1 {
+  margin: 0;
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+}
+.signin-sub {
+  margin: calc(-1 * var(--sp-2)) 0 0;
+  color: var(--ink-2);
+}
+.signin-switch {
+  margin: 0;
+  text-align: center;
+  color: var(--ink-2);
+}
+.signin-switch.stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.signin-help {
+  margin: calc(-1 * var(--sp-2)) 0 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--ink-2);
+}
+.signin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+/* A form-level message: tone icon + words (status never by colour alone). */
+.signin-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--radius-input);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.signin-message:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.signin-message .icon {
+  flex: none;
+  margin-block-start: 2px;
+}
+.signin-message.tone-error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+.signin-message.tone-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.signin-message.tone-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.signin-message a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* The 6-digit code: large, spaced digits. */
+.signin-code input {
+  font-size: var(--fs-h1);
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .signin-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .signin-panel {
+    display: none;
+  }
+  .signin-bar .signin-phone-logo {
+    display: inline-flex;
+  }
+  .signin-card {
+    margin-block: 0;
+    padding: var(--sp-5) var(--sp-4);
+  }
+  .signin-form .btn,
+  .signin-form input,
+  .signin-form select {
+    min-height: var(--target-touch);
+  }
+}

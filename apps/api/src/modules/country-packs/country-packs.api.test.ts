@@ -2,7 +2,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp } from '../../../test/test-app.js';
+import { LOTUS_MARKETER } from '../../../test/sample-data.js';
+import { createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 
 /** A UAE promotional SMS from SALE at 22:30 Dubai time (consent, DNCR checked, opt-out text). */
 const lateSale = {
@@ -17,15 +18,24 @@ const lateSale = {
 
 describe('country-pack API (M00-07)', () => {
   let app: INestApplication;
+  // M00-04: every /v1 endpoint needs a session, so the tests sign in first.
+  let agent: request.Agent;
 
   beforeAll(async () => {
-    app = await createTestApp();
+    await resetSignInLimits();
+    const mailer = new RecordingMailer();
+    app = await createTestApp(mailer);
+    agent = await signedIn(app, mailer, LOTUS_MARKETER);
   });
   afterAll(async () => {
     await app.close();
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => agent;
+
+  it('needs a session (M00-04)', async () => {
+    await request(app.getHttpServer()).get('/v1/country-packs').expect(401);
+  });
 
   it('GET /v1/country-packs lists India and the UAE', async () => {
     const response = await http().get('/v1/country-packs').expect(200);
@@ -181,7 +191,10 @@ describe('country-pack API (M00-07)', () => {
       recipient: { country: 'ZZ', consents: [{ purpose: 'marketing', status: 'maybe' }], dndRegistered: 'no' },
       company: {},
     };
-    const response = await http().post('/v1/country-packs/check').set('Accept-Language', 'ar').send({ send }).expect(400);
+    // M00-04: a signed-in person gets messages in their saved language.
+    await http().put('/v1/me/preferences').send({ language: 'ar' }).expect(200);
+    const response = await http().post('/v1/country-packs/check').send({ send }).expect(400);
+    await http().put('/v1/me/preferences').send({ language: 'en' }).expect(200);
     expect(response.body.error.code).toBe('validation_failed');
     expect(response.body.error.fields).toEqual([
       { field: 'send.channel', code: 'field_invalid', message: 'هذه القيمة غير صالحة.' },

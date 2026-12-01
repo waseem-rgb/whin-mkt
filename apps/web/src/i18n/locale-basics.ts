@@ -13,7 +13,7 @@ export const LANGUAGE_NAMES: Record<Locale, string> = {
 };
 
 export const DEFAULT_LOCALE: Locale = 'en';
-/** This device's language until the signed-in person's saved choice is known (M00-04). */
+/** This device's language, kept in step with the signed-in person's saved language (M00-04). */
 export const LOCALE_COOKIE = 'whinmkt-locale';
 
 export function isLocale(value: unknown): value is Locale {
@@ -22,6 +22,24 @@ export function isLocale(value: unknown): value is Locale {
 
 export function resolveLocale(value: string | null | undefined): Locale {
   return isLocale(value) ? value : DEFAULT_LOCALE;
+}
+
+/**
+ * The best of our languages in a browser's Accept-Language header ("ar-AE,ar;q=0.9,en;q=0.5"),
+ * English when none of them is there. A first visit opens in it (M00-04).
+ */
+export function browserLocale(header: string | null | undefined): Locale {
+  if (!header) return DEFAULT_LOCALE;
+  const ranked = header
+    .split(',')
+    .map((part) => {
+      const [tag = '', ...params] = part.trim().split(';');
+      const q = params.find((param) => param.trim().startsWith('q='));
+      return { locale: tag.trim().slice(0, 2).toLowerCase(), q: q ? Number(q.trim().slice(2)) : 1 };
+    })
+    .filter((entry) => entry.q > 0)
+    .sort((a, b) => b.q - a.q);
+  return (ranked.find((entry) => isLocale(entry.locale))?.locale as Locale | undefined) ?? DEFAULT_LOCALE;
 }
 
 export function directionOf(locale: Locale): 'ltr' | 'rtl' {

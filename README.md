@@ -8,12 +8,23 @@ Needs **Node.js 24**, **pnpm 10** and **Docker Desktop** (same as WHIN-Finance).
 
 ```bash
 pnpm install
-pnpm start:all     # Docker services + database update + API, web app and workspace
+pnpm start:all     # Docker services + database update + sample data + API, web app and workspace
 pnpm test          # every automated test (needs the database running)
 pnpm stop:all
 ```
 
 `pnpm start:all` creates `.env` from `.env.example` the first time. Ports are chosen so WHIN-Finance can run at the same time.
+
+**Sample sign-ins (local testing only).** `pnpm db:seed` (part of `pnpm start:all`; safe to run again) adds two sample companies and these people. They all sign in with the password in `SEED_USER_PASSWORD` in `.env` (in `.env.example`: `Whin-Mkt-Local-2026`). Never use them anywhere but your own machine.
+
+| Email | Member of, with role |
+| --- | --- |
+| `owner@lotusretail.test` | Lotus Retail Pvt Ltd — India, INR, brands Lotus Home and Lotus Kids (Owner) |
+| `marketer@lotusretail.test` | Lotus Retail Pvt Ltd (Marketer: reads settings, cannot change them) |
+| `owner@desertbloom.test` | Desert Bloom Trading LLC — UAE mainland, AED, brand Desert Bloom (Owner) |
+| `agency@example.test` | Both companies (Agency); switches company in the avatar menu |
+
+**Signing in (local mode).** Email and password, then a 6-digit code sent by email. Locally every email lands in the test mailbox at http://localhost:8026 (open the newest message to the address you signed in with). The code works once, for 10 minutes, with 5 tries. Shared WHINERP sign-in comes later: see [docs/integrations/whinerp-sso.md](docs/integrations/whinerp-sso.md).
 
 | Page | Address |
 | --- | --- |
@@ -54,11 +65,12 @@ pnpm module close M00     # needs review + hand test "Result: Passed"; tags modu
 | `docs/reviews/` | One review record per module |
 | `docs/testing/` | Hand-testing guides, one per module |
 | `docs/adr/` | Architecture decisions |
+| `docs/integrations/` | How WHIN-MKT connects to other systems (e.g. WHINERP sign-in) |
 | `tracker/stories.json` | **Source of truth**: 18 modules, 98 stories with acceptance criteria and status |
 | `tracker/TRACKER.md` | Generated tracker (readable on GitHub) |
 | `scripts/` | Tracker and workflow commands |
 | `apps/web` | Web app (Next.js) |
-| `apps/api` | API (NestJS); SQL migrations in `apps/api/migrations` |
+| `apps/api` | API (NestJS); SQL migrations in `apps/api/migrations`; sample data in `apps/api/scripts/seed.ts` |
 | `packages/whin-ui` | WHIN design components, copied from WHIN-Finance (`pnpm sync:whin-ui`) |
 | `tools/workspace/` | Build workspace: tracker, docs viewer, prototype (port 5180) |
 | `docker-compose.yml` | Local PostgreSQL, Redis and test mailbox |

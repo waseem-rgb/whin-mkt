@@ -1,6 +1,6 @@
 // pnpm start:all — the whole of WHIN-MKT on this Mac:
 //   1. local services in Docker (PostgreSQL, Redis, test mailbox), waiting until healthy
-//   2. database migrations
+//   2. database migrations, then the sample companies and sign-ins (pnpm db:seed)
 //   3. API (:4200), web app (:3200) and the build workspace (:5180) side by side
 import { execSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync } from 'node:fs';
@@ -19,6 +19,8 @@ console.log('Starting local services (Docker)…');
 run('docker compose up -d --wait');
 console.log('Updating the database…');
 run('pnpm db:migrate');
+console.log('Adding the sample companies and sign-ins (once)…');
+run('pnpm db:seed');
 
 const web = process.env.WEB_PORT ?? 3200;
 const api = process.env.API_PORT ?? 4200;

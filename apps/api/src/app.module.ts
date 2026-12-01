@@ -4,6 +4,7 @@ import { ConfigModule } from './config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { ApiErrorFilter } from './errors/api-error.filter.js';
 import { HealthModule } from './health/health.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
 import { CountryPacksModule } from './modules/country-packs/country-packs.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
@@ -13,6 +14,8 @@ import { CountryPacksModule } from './modules/country-packs/country-packs.module
     ConfigModule,
     DatabaseModule,
     HealthModule,
+    // M00-04: sign-in, sessions, companies, brands and people.
+    IdentityModule,
     // M00-07: country packs and the rules engine.
     CountryPacksModule,
   ],

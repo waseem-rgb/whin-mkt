@@ -1,0 +1,82 @@
+// The signed-in person as the API describes them (GET /v1/session), M00-04.
+import type { MessageKey } from '@/i18n/catalogue';
+import type { Locale } from '@/i18n/locale-basics';
+import type { Theme } from './appearance';
+
+export const ROLE_KEYS = ['owner', 'marketing_manager', 'marketer', 'viewer', 'agency'] as const;
+export type RoleKey = (typeof ROLE_KEYS)[number];
+
+/** The message key of a role's name: settings.role.owner, settings.role.marketingManager… */
+export function roleLabelKey(role: RoleKey): MessageKey {
+  return `settings.role.${role.replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase())}` as MessageKey;
+}
+
+export type NumberFormat = 'lakh' | 'international';
+
+export type Company = {
+  id: string;
+  legalName: string;
+  displayName: string;
+  country: 'IN' | 'AE';
+  currency: string;
+  timeZone: string;
+  fiscalYearStartMonth: number;
+  jurisdiction: 'mainland' | 'difc' | 'adgm' | null;
+  numberFormat: NumberFormat;
+  updatedAt: string;
+};
+
+export type SessionInfo = {
+  user: { id: string; name: string; email: string; language: Locale; theme: Theme; favourites: string[] | null };
+  company: Company | null;
+  role: RoleKey | null;
+  companies: { id: string; displayName: string; role: RoleKey }[];
+};
+
+export type SessionResult =
+  | { status: 'signed-in'; session: SessionInfo }
+  | { status: 'signed-out' }
+  | { status: 'unreachable' };
+
+/** Asks the API who is signed in, forwarding the visitor's cookie. */
+export async function fetchSession(
+  apiUrl: string,
+  headers: Record<string, string>,
+  fetchFn: typeof fetch = fetch,
+): Promise<SessionResult> {
+  if (!headers.cookie) return { status: 'signed-out' };
+  try {
+    const response = await fetchFn(`${apiUrl}/v1/session`, { headers, cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (response.status === 401) return { status: 'signed-out' };
+    if (!response.ok) return { status: 'unreachable' };
+    return { status: 'signed-in', session: (await response.json()) as SessionInfo };
+  } catch {
+    return { status: 'unreachable' };
+  }
+}
+
+/** The sign-in cookie set by the API; its name starts with SESSION_COOKIE_PREFIX (as in the API). */
+export function sessionCookieNames(env: Record<string, string | undefined> = process.env): string[] {
+  const name = `${env.SESSION_COOKIE_PREFIX || 'whinmkt'}.session_token`;
+  return [name, `__Secure-${name}`];
+}
+
+/** The page's own path, set by proxy.ts (layouts are not told it otherwise). */
+export const PATH_HEADER = 'x-whin-path';
+
+/** Pages anyone can open. Every other page needs a session. */
+export const PUBLIC_PAGES = ['/sign-in', '/accept-invite'];
+
+export function isPublicPage(pathname: string): boolean {
+  return PUBLIC_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+}
+
+/**
+ * Where to go after signing in: only a path on this site (never "//other.site" or a full URL),
+ * and never back to a sign-in page.
+ */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/';
+  if (isPublicPage(next.split('?')[0]!)) return '/';
+  return next;
+}

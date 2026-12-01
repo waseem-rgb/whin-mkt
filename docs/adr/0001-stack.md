@@ -20,7 +20,7 @@ WHIN-MKT must look and behave like WHIN-Finance, share sign-in and the Inbox, an
 | Database | PostgreSQL 18; SQL migrations with node-pg-migrate (`apps/api/migrations`); API logs in as `whinmkt_app`; company separation by row-level security (`app.enable_tenant_isolation`) | Same as Finance (tenant isolation in the database, not only in code) |
 | Queue and events | Postgres outbox table first (as in Finance); Redis available for caches and rate limits. A durable workflow engine for journeys (e.g. Temporal) is decided in M09 with its own ADR | Start simple; journeys need "never lose, never double-send" (M09-04) |
 | Analytics | PostgreSQL first; a columnar store (e.g. ClickHouse) only when M10 volumes need it (own ADR) | Avoid a second database before it is needed |
-| Sign-in | Better Auth, as in Finance (M00-04 decides shared WHINERP sign-in details) | Same as Finance |
+| Sign-in | Better Auth, as in Finance. Local mode (M00-04): email + password + a 6-digit code by email; WHINERP SSO plugs in later (docs/integrations/whinerp-sso.md) | Same as Finance |
 | Email (local) | Mailpit test mailbox (`:8026`) | Nothing reaches a real inbox while building |
 | Tests | vitest (API, web, whin-ui), Node test runner (workflow tools); `pnpm test` runs all | Same as Finance |
 | Hosting | **Decided later**, after every module is built, reviewed and fixed locally (owner decision, 1 Dec 2026). Expected: Finance's pattern (containers, India and UAE regions) | Local first |
@@ -45,7 +45,7 @@ WHIN-MKT must look and behave like WHIN-Finance, share sign-in and the Inbox, an
 
 ## Known gaps (from the M00-02 review)
 
-- The web app's `/api` proxy passes on the browser's own `X-Forwarded-For`, so a visitor could claim another address (Finance does the same). Must be fixed before any limit or audit entry relies on the visitor's address (M00-04 sign-in limits).
+- ~~The web app's `/api` proxy passes on the browser's own `X-Forwarded-For`~~ — fixed in M00-04: the proxy no longer passes it on and the API takes the address from its connection. The real visitor address behind a hosting proxy is in docs/KNOWN_GAPS.md.
 
 ## Builder copies
 

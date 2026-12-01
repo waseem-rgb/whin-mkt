@@ -41,7 +41,7 @@ export const APPS: readonly MktApp[] = [
   { id: 'surveys', group: 'automate', icon: 'mkt-surveys', hue: 'teal', href: '/surveys', delivered: false },
   { id: 'analytics', group: 'insights', icon: 'reports', hue: 'amber', href: '/analytics', delivered: false },
   { id: 'country-packs', group: 'administration', icon: 'users-roles', hue: 'slate', href: '/settings/country-packs', delivered: false },
-  { id: 'settings', group: 'administration', icon: 'settings', hue: 'slate', href: '/settings', delivered: false },
+  { id: 'settings', group: 'administration', icon: 'settings', hue: 'slate', href: '/settings', delivered: true },
 ];
 
 /** The prototype's default Favourites, used until the person picks their own. */

@@ -75,5 +75,12 @@
   "inbox.title": "इनबॉक्स",
   "inbox.emptyTitle": "आपके लिए कुछ भी बाकी नहीं है",
   "inbox.emptyText": "आपकी टीम और AI एजेंटों के अनुमोदन यहाँ दिखेंगे।",
-  "shell.starLabel": "पसंदीदा: {app}"
+  "shell.starLabel": "पसंदीदा: {app}",
+  "shell.roleAtCompany": "{company} में {role}",
+  "shell.noCompany": "अभी किसी कंपनी के सदस्य नहीं",
+  "shell.switchCompany": "कंपनी बदलें",
+  "shell.currentCompany": "मौजूदा",
+  "shell.signOut": "साइन आउट",
+  "shell.unreachableTitle": "अभी WHIN-MKT तक नहीं पहुँच पा रहे",
+  "shell.unreachableText": "कृपया थोड़ी देर में फिर कोशिश करें।"
 }

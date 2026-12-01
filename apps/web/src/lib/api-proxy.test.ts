@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiLanguage, apiTarget, proxyProblem } from './api-proxy';
+import { apiLanguage, apiTarget, forwardHeaders, proxyProblem } from './api-proxy';
 
 describe('API proxy (M00-02)', () => {
   const api = 'http://127.0.0.1:4200';
@@ -7,6 +7,7 @@ describe('API proxy (M00-02)', () => {
   it('passes /api/v1/... and /api/health on to the API', () => {
     expect(apiTarget(['v1', 'campaigns'], '?page=2', api)).toBe('http://127.0.0.1:4200/v1/campaigns?page=2');
     expect(apiTarget(['health'], '', api)).toBe('http://127.0.0.1:4200/health');
+    expect(apiTarget(['auth', 'sign-in', 'email'], '', api)).toBe('http://127.0.0.1:4200/auth/sign-in/email');
   });
 
   it('refuses other paths and path tricks', () => {
@@ -31,5 +32,26 @@ describe('API proxy (M00-02)', () => {
     expect(apiLanguage(undefined, 'hi-IN')).toBe('hi-IN');
     expect(apiLanguage('xx', 'en')).toBe('en');
     expect(apiLanguage(undefined, null)).toBeNull();
+  });
+
+  it('never passes on a browser-supplied X-Forwarded-For (M00-04)', () => {
+    const incoming = new Headers({
+      'x-forwarded-for': '6.6.6.6',
+      'x-whin-client-ip': '7.7.7.7',
+      cookie: 'a=b',
+      origin: 'http://localhost:3200',
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/json',
+      authorization: 'Bearer nope',
+    });
+    const sent = forwardHeaders(incoming, 'hi', new URL('http://localhost:3200/api/v1/session'));
+    expect(sent.get('x-forwarded-for')).toBeNull();
+    expect(sent.get('x-whin-client-ip')).toBeNull();
+    expect(sent.get('authorization')).toBeNull();
+    expect(sent.get('cookie')).toBe('a=b');
+    expect(sent.get('origin')).toBe('http://localhost:3200');
+    expect(sent.get('sec-fetch-site')).toBe('same-origin');
+    expect(sent.get('accept-language')).toBe('hi');
+    expect(sent.get('x-forwarded-host')).toBe('localhost:3200');
   });
 });

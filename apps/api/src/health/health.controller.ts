@@ -1,9 +1,11 @@
 import { Controller, Get, Inject, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Database } from '../database/database.js';
+import { Public } from '../modules/identity/session-context.js';
 
 export const APP_NAME = 'whin-mkt-api';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@Inject(Database) private readonly database: Database) {}
