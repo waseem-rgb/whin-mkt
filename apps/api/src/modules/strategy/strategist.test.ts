@@ -24,6 +24,17 @@ describe('M03-05 the plan draft format and its checks (unit)', () => {
     expect(draftGuide()).toContain(JSON.stringify(PLAN_DRAFT_EXAMPLE));
   });
 
+  it('campaign names must be in the person\'s language (live eval: an English request got Hindi names)', () => {
+    const draft = clone();
+    const english = { ...context, language: 'en' as const };
+    expect(explainPlanDraft(draft, english)).toEqual([]);
+    draft.campaigns[0].name = 'दीपावली ऑफ़र';
+    const issues = explainPlanDraft(draft, english);
+    expect(issues.some((issue: DraftIssue) => issue.path === 'campaigns[0].name' && /English/.test(issue.expected) && !!issue.hint)).toBe(true);
+    // Without a language (e.g. the worked example's own check) nothing changes.
+    expect(explainPlanDraft(clone(), context)).toEqual([]);
+  });
+
   it('precise feedback with path, expected, received and a hint', () => {
     const draft = clone();
     draft.lines[0].amount = 12000;

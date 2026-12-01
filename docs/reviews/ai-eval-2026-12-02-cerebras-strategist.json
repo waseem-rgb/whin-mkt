@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-01",
+  "date": "2026-12-02",
   "provider": "cerebras",
   "model": "gpt-oss-120b",
   "agents": [
@@ -16,9 +16,9 @@
           "ok": true
         },
         "seasons": {
-          "passed": 8,
+          "passed": 7,
           "total": 8,
-          "score": 1,
+          "score": 0.875,
           "threshold": 0.8,
           "ok": true
         },
@@ -35,12 +35,32 @@
           "score": 1,
           "threshold": 0.9,
           "ok": true
+        },
+        "campaignLanguage": {
+          "passed": 7,
+          "total": 8,
+          "score": 0.875,
+          "threshold": 0.9,
+          "ok": false
         }
       },
-      "failures": [],
-      "passed": true
+      "failures": [
+        {
+          "case": "str-en-desert-showroom",
+          "language": "en",
+          "property": "seasons",
+          "detail": "used [ramadan, eid-al-fitr], expected [dsf, ramadan]"
+        },
+        {
+          "case": "str-en-lotus-diwali",
+          "language": "en",
+          "property": "campaignLanguage",
+          "detail": "campaign names not in en: दीपावली ऑफ़र, क्रिसमस सेल"
+        }
+      ],
+      "passed": false
     }
   ],
-  "cost": "0.029952",
-  "passed": true
+  "cost": "0.040720",
+  "passed": false
 }
