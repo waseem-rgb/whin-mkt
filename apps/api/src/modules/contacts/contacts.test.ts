@@ -400,14 +400,28 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
   });
 
   it('"Sync now" pulls CRM contacts in, matching by email or phone, with no consent', async () => {
+    // Does not assume this is the first sync: integrations.test.ts may already have synced Desert
+    // Bloom's CRM (test files share one database and run in any order). It checks the result.
     await desertOwner.put('/v1/integrations/crm').send({ mode: 'mock' }).expect(200);
-    const before = (await desertOwner.get('/v1/contacts?source=crm&limit=200').expect(200)).body.total;
     await desertOwner.post('/v1/integrations/crm/sync').expect(200);
+    const crmContacts = (await (await app.get(IntegrationsService).crm(DESERT_BLOOM_ID)).listContacts(null, 200)).items;
+    expect(crmContacts.length).toBeGreaterThan(0);
+    const all = (await desertOwner.get('/v1/contacts?limit=200').expect(200)).body.items as {
+      email: string | null;
+      phone: string | null;
+      crm: { status: string };
+      consents: Record<string, unknown>;
+    }[];
+    for (const crm of crmContacts) {
+      const match = all.find((item) => (crm.email && item.email === crm.email.toLowerCase()) || (crm.phone && item.phone === crm.phone));
+      expect(match, crm.email ?? crm.phone ?? '').toBeTruthy();
+    }
     const pulled = (await desertOwner.get('/v1/contacts?source=crm&limit=200').expect(200)).body.items;
-    expect(pulled.length).toBeGreaterThan(before);
+    expect(pulled.length).toBeGreaterThan(0);
     expect(pulled.every((item: { crm: { status: string }; consents: Record<string, unknown> }) => item.crm.status === 'synced' && Object.values(item.consents).every((value) => value === null))).toBe(true);
     // Again: nothing is duplicated.
+    const total = (await desertOwner.get('/v1/contacts?limit=200').expect(200)).body.total;
     await desertOwner.post('/v1/integrations/crm/sync').expect(200);
-    expect((await desertOwner.get('/v1/contacts?source=crm&limit=200').expect(200)).body.total).toBe(pulled.length);
+    expect((await desertOwner.get('/v1/contacts?limit=200').expect(200)).body.total).toBe(total);
   });
 });
