@@ -9,6 +9,7 @@ import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 import { channelKey, keyPart, sourceKey, type Goal, type Hierarchy, type HistoryItem, type Line, type Plan, STATUS_TONE, statusKey } from '@/lib/plans';
+import { PlanSpend } from '../spend/plan-spend';
 import { BudgetSplitEditor, GoalProgress, GoalsEditor, goalName, LinesTable, Money, PeriodText, RemainingToAllocate, SplitGrid, useTargetText } from './plan-editors';
 
 export type PlanTab = 'goals' | 'budget' | 'history' | 'hierarchy';
@@ -174,6 +175,7 @@ export function PlanDetail(props: { plan: Plan; tab: PlanTab; grouping: Grouping
                 <RemainingToAllocate total={(editable ?? shown).total} lines={(editable ?? shown).lines} currency={plan.currency} grouping={props.grouping} />
                 <SplitGrid quarters={plan.quarters} lines={shown.lines} total={shown.total} currency={plan.currency} grouping={props.grouping} />
                 <LinesTable lines={shown.lines} currency={plan.currency} grouping={props.grouping} />
+                {(plan.status === 'approved' || plan.status === 'closed') && <PlanSpend planId={plan.id} grouping={props.grouping} timeZone={props.timeZone} />}
                 {plan.pending && (
                   <div className="plan-pending">
                     <h3>{t('planning.pendingTitle', { n: String(plan.pending.number) })}</h3>

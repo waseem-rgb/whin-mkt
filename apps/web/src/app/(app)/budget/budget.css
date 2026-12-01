@@ -1,0 +1,29 @@
+/* M03-04, M03-03: Budget & spend. Logical properties only (RTL), tokens only. */
+.spend-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.spend-source { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-block: 0 var(--sp-4); }
+.spend-muted { color: var(--text-2); margin: 0; }
+.spend-small { font-size: var(--fs-12, 12px); }
+.spend-tabs { margin-block-end: var(--sp-4); }
+.spend-overview { display: grid; gap: var(--sp-4); }
+.spend-plan-pick { max-inline-size: 480px; }
+.spend-plan-pick .field { margin: 0; }
+.spend-untagged-note { margin-block-start: var(--sp-2); }
+.spend-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--sp-4); }
+.spend-line-cell { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.spend-sync { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.spend-over { color: var(--error, var(--danger)); font-weight: 600; }
+.spend-form { display: grid; gap: var(--sp-3); }
+.spend-form .field { margin: 0; }
+.spend-fieldset { border: 1px solid var(--border); border-radius: var(--radius-md, 8px); padding: var(--sp-3); display: grid; gap: var(--sp-3); margin: 0; }
+.spend-fieldset legend { padding-inline: var(--sp-1); font-weight: 600; }
+.spend-receipt { display: grid; gap: var(--sp-2); justify-items: start; }
+.spend-error { color: var(--error, var(--danger)); margin: 0; }
+.spend-errors { margin: 0; padding-inline-start: var(--sp-4); max-block-size: 200px; overflow: auto; }
+.plan-spend { margin-block-start: var(--sp-4); }
+@media (max-width: 640px) {
+  .spend-group thead { display: none; }
+  .spend-group tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1) var(--sp-3); padding-block: var(--sp-2); border-block-end: 1px solid var(--border); }
+  .spend-group th, .spend-group td { border: 0; padding: 0; white-space: normal; text-align: start; }
+  .spend-group th { grid-column: 1 / -1; }
+  .spend-group td::before { content: attr(data-label); display: block; font-size: var(--fs-12, 12px); color: var(--text-2); }
+}

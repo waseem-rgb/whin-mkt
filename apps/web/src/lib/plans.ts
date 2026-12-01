@@ -11,7 +11,7 @@ export type PlanStatus = 'draft' | 'awaiting_approval' | 'approved' | 'closed' |
 export type ProgressSource = 'mkt_contacts' | 'mkt_purchases' | 'lead_stages_later' | 'no_spend_yet' | 'no_live_source';
 
 export type Goal = { id?: string; metric: Metric; label: string | null; target: string; targetDate: string; brandId: string | null; channel: Channel | null };
-export type Line = { id?: string; period: string; campaignName: string; campaignId?: string | null; channel: Channel; amount: string };
+export type Line = { id?: string; slotId?: string; period: string; campaignName: string; campaignId?: string | null; channel: Channel; amount: string };
 export type Quarter = { label: string; startsOn: string; endsOn: string };
 export type Version = {
   id: string;

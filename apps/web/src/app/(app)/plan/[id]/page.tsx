@@ -1,4 +1,5 @@
 import '../plan.css';
+import '../../budget/budget.css';
 import { notFound } from 'next/navigation';
 import { NoAccess } from '@/components/no-access';
 import { PlanDetail, type PlanTab } from '@/components/plans/plan-detail';
