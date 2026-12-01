@@ -2,12 +2,13 @@
 // lists which types apply to which sends, with its own parameters (windows, prefixes, registries…).
 // A new country is a new JSON file that reuses these types: no code change (R-PACK-1).
 import { HH_MM, isValidTimeZone, type Reader } from './data-checks.js';
-import { localTime, minutesOf, nextOpening } from './local-time.js';
+import { isOpen, localTime, minutesOf, nextOpening, SEARCH_DAYS } from './local-time.js';
 import type { CheckResult, LoadedPack, LoadedRule, Outcome, Reason, Send } from './pack-types.js';
-import { CATEGORIES } from './pack-types.js';
+import { CATEGORIES, RECIPIENT_ZONE_MODES } from './pack-types.js';
 import type { ReasonCode } from './reason-messages.js';
 
-type Failure = { code: ReasonCode; params?: Record<string, string | number> };
+/** A failed check; `outcome` here (set from pack data) wins over the rule's and the type's. */
+type Failure = { code: ReasonCode; params?: Record<string, string | number>; outcome?: 'warn' | 'block' };
 type RuleContext<P> = { pack: LoadedPack; send: Send; at: Date; params: P };
 
 export type RuleType<P = unknown> = {
@@ -38,6 +39,11 @@ function lastConsent(send: Send, purpose: string) {
 
 function escapeForRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Codes of a list in the pack; empty when the list is broken (the pack check reports that). */
+function codesOf(list: unknown, key: 'code' | 'id'): string[] {
+  return Array.isArray(list) ? list.map((item) => (item as Record<string, unknown>)?.[key]).filter((c): c is string => typeof c === 'string') : [];
 }
 
 function rule<P>(type: RuleType<P>): RuleType<P> {
@@ -74,13 +80,13 @@ export const RULE_TYPES = {
     outcome: 'warn',
     codes: ['jurisdiction_rules_apply'],
     params: (reader, pack) => ({
-      jurisdictions: reader.strings('jurisdictions', { min: 1, oneOf: pack.jurisdictions.map((j) => j.code) }),
+      jurisdictions: reader.strings('jurisdictions', { min: 1, oneOf: codesOf(pack.jurisdictions, 'code') }),
     }),
     check: ({ pack, send, params }) => {
       const code = send.company.jurisdiction;
       if (send.company.country !== pack.code || !code || !params.jurisdictions.includes(code)) return [];
-      const name = pack.jurisdictions.find((j) => j.code === code)?.name ?? code;
-      return [{ code: 'jurisdiction_rules_apply', params: { jurisdiction: name } }];
+      // The code; the message shows the jurisdiction's name in the reader's language.
+      return [{ code: 'jurisdiction_rules_apply', params: { jurisdiction: code } }];
     },
   }),
 
@@ -100,14 +106,22 @@ export const RULE_TYPES = {
     },
   }),
 
-  /** Do-not-disturb registry (India NCPR, UAE DNCR): registered or not yet checked = no promotion. */
+  /**
+   * Do-not-disturb registry (India NCPR, UAE DNCR): a registered number blocks. What a number that
+   * was not checked yet does is pack data: `unknownStatus` pass, warn or block.
+   */
   'dnd-registry': rule({
     outcome: 'block',
     codes: ['dnd_registered', 'dnd_status_unknown'],
-    params: (reader, pack) => ({ registry: reader.string('registry', { oneOf: pack.dndRegistries.map((r) => r.id) }) }),
-    check: ({ send, params }) => {
+    params: (reader, pack) => ({
+      registry: reader.string('registry', { oneOf: codesOf(pack.dndRegistries, 'id') }),
+      unknownStatus: reader.string('unknownStatus', { oneOf: ['pass', 'warn', 'block'] }) as 'pass' | 'warn' | 'block',
+    }),
+    check: ({ send, params }): Failure[] => {
       if (send.recipient.dndRegistered === true) return [{ code: 'dnd_registered', params: { registry: params.registry } }];
-      if (send.recipient.dndRegistered === undefined) return [{ code: 'dnd_status_unknown', params: { registry: params.registry } }];
+      if (send.recipient.dndRegistered === undefined && params.unknownStatus !== 'pass') {
+        return [{ code: 'dnd_status_unknown', params: { registry: params.registry }, outcome: params.unknownStatus }];
+      }
       return [];
     },
   }),
@@ -154,10 +168,20 @@ export const RULE_TYPES = {
       send.company.country === pack.code || send.company.hasLocalEntity === true ? [] : [{ code: 'local_entity_required' }],
   }),
 
-  /** A daily sending window in the country's time (and the recipient's, when known). */
+  /**
+   * A daily sending window in the country's time. The recipient's own time zone, when known, is
+   * checked too as the pack says (`recipientTimeZone`: off, warn or block), with its own reason.
+   * The next allowed time is the first instant inside the window on every clock that blocks or
+   * warns, or none when there is no such instant within 7 days.
+   */
   'time-window': rule({
     outcome: 'block',
-    codes: ['outside_promotional_window'],
+    codes: [
+      'outside_promotional_window',
+      'outside_promotional_window_no_next',
+      'outside_recipient_window',
+      'outside_recipient_window_no_next',
+    ],
     params: (reader, pack) => {
       const window = reader.object('window');
       const start = window?.string('start', { pattern: HH_MM }) ?? '';
@@ -165,31 +189,60 @@ export const RULE_TYPES = {
       const timeZone = window?.string('timeZone', { optional: true }) || pack.timeZone;
       if (window && !isValidTimeZone(timeZone)) window.problem('timeZone', `unknown time zone "${timeZone}"`);
       if (start && start === end) window?.problem('end', 'must differ from start');
-      return { start, end, timeZone };
+      const recipientTimeZone = (window?.string('recipientTimeZone', { optional: true, oneOf: RECIPIENT_ZONE_MODES }) ||
+        'warn') as (typeof RECIPIENT_ZONE_MODES)[number];
+      return { start, end, timeZone, recipientTimeZone };
     },
     check: ({ send, at, params }) => {
-      const zones = [params.timeZone];
-      const recipientZone = send.recipient.timeZone;
-      if (recipientZone && recipientZone !== params.timeZone) zones.push(recipientZone);
       const start = minutesOf(params.start);
       const end = minutesOf(params.end);
-      const next = nextOpening(at, zones, start, end);
-      if (next && next.getTime() === at.getTime()) return [];
-      const local = localTime(at, params.timeZone);
-      const nextLocal = next ? localTime(next, params.timeZone) : undefined;
-      return [
-        {
-          code: 'outside_promotional_window',
+      const recipientZone =
+        params.recipientTimeZone !== 'off' && send.recipient.timeZone && send.recipient.timeZone !== params.timeZone
+          ? send.recipient.timeZone
+          : undefined;
+      const countryOpen = isOpen(at, params.timeZone, start, end);
+      const recipientOpen = !recipientZone || isOpen(at, recipientZone, start, end);
+      if (countryOpen && recipientOpen) return [];
+
+      const window = { start: params.start, end: params.end, timeZone: params.timeZone };
+      const failures: Failure[] = [];
+      // Waiting for the country's window alone is enough when the recipient's zone only warns.
+      const countryZones = recipientZone && params.recipientTimeZone === 'block' ? [params.timeZone, recipientZone] : [params.timeZone];
+      const nextFields = (zones: string[]) => {
+        const next = nextOpening(at, zones, start, end);
+        if (!next) return undefined;
+        const country = localTime(next, params.timeZone);
+        const fields: Record<string, string> = { nextAllowedAt: next.toISOString(), nextAllowedLocal: `${country.day} ${country.time}` };
+        if (recipientZone) {
+          const recipient = localTime(next, recipientZone);
+          fields.nextAllowedRecipientLocal = `${recipient.day} ${recipient.time}`;
+        }
+        return fields;
+      };
+      if (!countryOpen) {
+        const local = localTime(at, params.timeZone);
+        const next = nextFields(countryZones);
+        failures.push({
+          code: next ? 'outside_promotional_window' : 'outside_promotional_window_no_next',
+          params: { ...window, localTime: `${local.day} ${local.time}`, searchDays: SEARCH_DAYS, ...next },
+        });
+      }
+      if (recipientZone && !recipientOpen) {
+        const local = localTime(at, recipientZone);
+        const next = nextFields([params.timeZone, recipientZone]);
+        failures.push({
+          code: next ? 'outside_recipient_window' : 'outside_recipient_window_no_next',
+          outcome: params.recipientTimeZone as 'warn' | 'block',
           params: {
-            start: params.start,
-            end: params.end,
-            timeZone: params.timeZone,
-            localTime: `${local.day} ${local.time}`,
-            nextAllowedLocal: nextLocal ? `${nextLocal.day} ${nextLocal.time}` : '—',
-            ...(next && { nextAllowedAt: next.toISOString() }),
+            ...window,
+            recipientTimeZone: recipientZone,
+            recipientLocalTime: `${local.day} ${local.time}`,
+            searchDays: SEARCH_DAYS,
+            ...next,
           },
-        },
-      ];
+        });
+      }
+      return failures;
     },
   }),
 
@@ -201,11 +254,17 @@ export const RULE_TYPES = {
     check: ({ send }) => (send.sender?.hasUnsubscribeLink === true ? [] : [{ code: 'unsubscribe_link_missing' }]),
   }),
 
-  /** WhatsApp: an approved template of the same category; opt-out button where the pack asks for it. */
+  /**
+   * WhatsApp: an approved template of the same category. A missing opt-out button gives the
+   * pack's `optOutButtonOutcome` (Meta makes the button optional, so the packs warn).
+   */
   'whatsapp-template': rule({
     outcome: 'block',
     codes: ['whatsapp_template_missing', 'whatsapp_category_mismatch', 'whatsapp_opt_out_missing'],
-    params: (reader) => ({ optOutButtonFor: reader.strings('optOutButtonFor', { oneOf: CATEGORIES }) }),
+    params: (reader) => ({
+      optOutButtonFor: reader.strings('optOutButtonFor', { oneOf: CATEGORIES }),
+      optOutButtonOutcome: reader.string('optOutButtonOutcome', { oneOf: ['warn', 'block'] }) as 'warn' | 'block',
+    }),
     check: ({ send, params }) => {
       const sender = send.sender ?? {};
       if (!sender.whatsappTemplateId?.trim() || !sender.whatsappTemplateCategory) return [{ code: 'whatsapp_template_missing' }];
@@ -217,7 +276,9 @@ export const RULE_TYPES = {
         });
       }
       const needsButton = params.optOutButtonFor.includes(send.category) || params.optOutButtonFor.includes(sender.whatsappTemplateCategory);
-      if (needsButton && sender.hasOptOutButton !== true) failures.push({ code: 'whatsapp_opt_out_missing' });
+      if (needsButton && sender.hasOptOutButton !== true) {
+        failures.push({ code: 'whatsapp_opt_out_missing', outcome: params.optOutButtonOutcome });
+      }
       return failures;
     },
   }),
@@ -287,7 +348,8 @@ export function checkSend(pack: LoadedPack, send: Send, now: Date): CheckResult 
     checked.push(entry.id);
     const type = RULE_TYPES[entry.type as RuleTypeName] as RuleType<unknown>;
     for (const failure of type.check({ pack, send, at, params: entry.params })) {
-      reasons.push({ rule: entry.id, outcome: entry.outcome ?? type.outcome, code: failure.code, params: failure.params ?? {} });
+      const outcome = failure.outcome ?? entry.outcome ?? type.outcome;
+      reasons.push({ rule: entry.id, outcome, code: failure.code, params: failure.params ?? {} });
     }
   }
   const outcome = reasons.reduce<Outcome>((worst, reason) => (RANK[reason.outcome] > RANK[worst] ? reason.outcome : worst), 'pass');

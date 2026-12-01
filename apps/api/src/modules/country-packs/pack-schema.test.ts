@@ -30,14 +30,19 @@ describe('country pack data (M00-07)', () => {
     expect(india).toMatchObject({ currency: 'INR', timeZone: 'Asia/Kolkata', languages: ['en', 'hi'], numberGrouping: 'lakh', tax: { label: 'GST' } });
     expect(uae).toMatchObject({ currency: 'AED', timeZone: 'Asia/Dubai', languages: ['en', 'ar'], numberGrouping: 'international', tax: { label: 'VAT' } });
     expect(india.quietHours.promotional).toMatchObject({ start: '10:00', end: '21:00' });
-    expect(uae.quietHours.promotional).toMatchObject({ start: '07:00', end: '21:00' });
+    expect(uae.quietHours.promotional).toMatchObject({ start: '09:00', end: '18:00', recipientTimeZone: 'warn' });
     expect(uae.channels.sms?.senderId).toMatchObject({ prefix: 'AD-', maxLength: 11 });
     expect(uae.jurisdictions.map((j) => j.code)).toEqual(['mainland', 'difc', 'adgm']);
     expect(india.laws.map((law) => law.id)).toEqual(expect.arrayContaining(['dpdp', 'tccpr']));
-    expect(uae.laws.map((law) => law.id)).toEqual(expect.arrayContaining(['pdpl', 'tdra-sms', 'difc-dpl', 'adgm-dpr']));
+    expect(uae.laws.map((law) => law.id)).toEqual(expect.arrayContaining(['pdpl', 'tdra-sms', 'telemarketing', 'difc-dpl', 'adgm-dpr']));
+    expect(india.laws.find((law) => law.id === 'dpdp')?.phases?.map((phase) => phase.from)).toEqual(['2025-11-14', '2026-11-14', '2027-05-14']);
+    expect(india.channels.sms?.categories).toEqual(['promotional', 'service-explicit', 'service-implicit', 'transactional']);
     for (const pack of [india, uae]) {
       for (const law of pack.laws) expect(law.source.name, law.id).toBeTruthy();
-      for (const rule of pack.rules) expect(rule.law === undefined || pack.laws.some((law) => law.id === rule.law), rule.id).toBe(true);
+      for (const rule of pack.rules) {
+        // Each rule names exactly one basis: a law of the pack, or a policy (product or Meta).
+        expect(rule.law === undefined ? !!rule.policy : pack.laws.some((law) => law.id === rule.law) && !rule.policy, rule.id).toBe(true);
+      }
     }
   });
 
@@ -46,16 +51,20 @@ describe('country pack data (M00-07)', () => {
     expect(uae.rules.find((rule) => rule.id === 'ae.sms.ad-prefix')?.params).toEqual({ prefix: 'AD-', maxLength: 11 });
   });
 
-  it('only dates fixed by law are marked exact; every other holiday is approximate', () => {
+  it('only dates fixed by law or officially announced are exact; every other holiday is approximate', () => {
     const fixed = ['republic-day', 'independence-day', 'christmas', 'new-year', 'national-day'];
+    const exact: string[] = [];
     for (const code of ['in', 'ae'] as const) {
       for (const holiday of rawPack(code).holidays) {
         for (const date of holiday.dates) {
-          expect(date.approximate, `${code} ${holiday.id} ${date.year}`).toBe(!fixed.includes(holiday.id));
+          const known = fixed.includes(holiday.id) || !!date.confirmedBy;
+          expect(date.approximate, `${code} ${holiday.id} ${date.year}`).toBe(!known);
+          if (date.confirmedBy) exact.push(`${code} ${holiday.id} ${date.start}`);
         }
         expect(holiday.dates.map((date) => date.year)).toEqual([2026, 2027]);
       }
     }
+    expect(exact).toEqual(['ae ramadan 2026-02-18', 'ae eid-al-fitr 2026-03-20', 'ae dsf 2026-12-04']);
   });
 
   it('a WhatsApp rate card holds only its shape and source; a price is allowed only in a marked sample', () => {
@@ -76,6 +85,8 @@ describe('country pack data (M00-07)', () => {
     broken.rules[1]!.law = 'no-such-law';
     broken.rules[3]!.params = '@channels.sms.nothing';
     broken.rules.push({ ...broken.rules[2]!, id: 'in.wrong-country' });
+    broken.rules[4]!.policy = 'product-policy'; // has a law too
+    (broken.quietHours.promotional as Record<string, unknown>).channels = ['sms'];
     const problems = problemsOf(broken);
     expect(problems).toEqual(
       expect.arrayContaining([
@@ -86,10 +97,21 @@ describe('country pack data (M00-07)', () => {
         expect.stringMatching(/^rules\[0\]\.type: unknown rule type "no-such-rule"; known: consent-required, /),
         expect.stringMatching(/^rules\[1\]\.law: must be one of pdpl, /),
         'rules[3].params: link @channels.sms.nothing points to nothing in the pack',
-        expect.stringMatching(/^rules\[12\]\.id: must match/),
+        expect.stringMatching(/^rules\[13\]\.id: must match/),
+        'rules[4].law: give exactly one of law (a law id) or policy (product-policy, meta-whatsapp-policy)',
+        "quietHours.promotional.channels: remove it: a window's channels are set only by the rules that link to it",
       ]),
     );
     expect(() => validatePack(broken, 'ae.json')).toThrow(/Country pack ae\.json is not valid:\n- /);
+  });
+
+  it('missing or broken lists are named, not a crash', () => {
+    const pack = rawPack('ae') as unknown as Record<string, unknown>;
+    delete pack.jurisdictions;
+    pack.dndRegistries = 'DNCR';
+    const problems = problemsOf(pack);
+    expect(problems).toEqual(expect.arrayContaining(['jurisdictions: must be a list', 'dndRegistries: must be a list']));
+    expect(problems.join('\n')).not.toMatch(/TypeError|undefined/);
   });
 
   it('a rule with wrong parameters is refused', () => {
@@ -128,20 +150,20 @@ describe('a new country added as data only (R-PACK-1)', () => {
     numberGrouping: 'international',
     tax: { label: 'VAT', note: 'Through Finance.' },
     laws: [{ id: 'zz-privacy', name: 'Testland Privacy Act', notes: 'Consent for marketing.', source: { name: 'Testland Gazette' } }],
-    jurisdictions: [{ code: 'national', name: 'Testland', lawIds: ['zz-privacy'] }],
-    consent: { purposes: [{ purpose: 'marketing', basis: 'consent', note: 'Opt-in.' }] },
-    quietHours: { promotional: { start: '08:00', end: '20:00', channels: ['sms'] } },
-    dndRegistries: [{ id: 'TPS', name: 'Telephone Preference Service', channels: ['sms'] }],
+    jurisdictions: [{ code: 'national', name: { en: 'Testland', ar: 'أرض الاختبار', hi: 'टेस्टलैंड' }, lawIds: ['zz-privacy'] }],
+    consent: { purposes: [{ purpose: 'marketing', label: { en: 'offers', ar: 'العروض', hi: 'ऑफ़र' }, basis: 'consent', note: 'Opt-in.' }] },
+    quietHours: { promotional: { start: '08:00', end: '20:00', recipientTimeZone: 'off' } },
+    dndRegistries: [{ id: 'TPS', name: 'Telephone Preference Service' }],
     channels: { sms: { senderId: { prefix: 'PR-', maxLength: 9 } } },
     rateCards: {},
     holidays: [{ id: 'founders-day', name: { en: "Founders' Day", ar: 'يوم المؤسسين', hi: 'संस्थापक दिवस' }, kind: 'holiday', dates: [{ year: 2027, start: '2027-05-01', approximate: false }] }],
     rules: [
       { id: 'zz.privacy.consent', type: 'consent-required', law: 'zz-privacy', when: { categories: ['promotional'] }, params: { purpose: 'marketing' } },
-      { id: 'zz.sms.sender', type: 'sender-id-format', when: { channels: ['sms'], categories: ['promotional'] }, params: '@channels.sms.senderId' },
-      { id: 'zz.sms.tps', type: 'dnd-registry', when: { channels: ['sms'], categories: ['promotional'] }, params: { registry: 'TPS' } },
+      { id: 'zz.sms.sender', type: 'sender-id-format', law: 'zz-privacy', when: { channels: ['sms'], categories: ['promotional'] }, params: '@channels.sms.senderId' },
+      { id: 'zz.sms.tps', type: 'dnd-registry', law: 'zz-privacy', when: { channels: ['sms'], categories: ['promotional'] }, params: { registry: 'TPS', unknownStatus: 'warn' } },
       // Same rule type as India and the UAE, but only a warning here.
-      { id: 'zz.promo.window', type: 'time-window', outcome: 'warn', when: { channels: ['sms'] }, params: { window: '@quietHours.promotional' } },
-      { id: 'zz.content.language', type: 'language-supported' },
+      { id: 'zz.promo.window', type: 'time-window', policy: 'product-policy', outcome: 'warn', when: { channels: ['sms'] }, params: { window: '@quietHours.promotional' } },
+      { id: 'zz.content.language', type: 'language-supported', policy: 'product-policy' },
     ],
   };
   copyFileSync(new URL('in.json', PACKS_DIRECTORY), join(directory, 'in.json'));

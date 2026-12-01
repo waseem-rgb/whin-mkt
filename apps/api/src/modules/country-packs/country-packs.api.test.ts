@@ -70,19 +70,20 @@ describe('country-pack API (M00-07)', () => {
     expect(response.body.reasons).toEqual([
       { rule: 'ae.sms.ad-prefix', outcome: 'block', code: 'sender_prefix_missing', params: { prefix: 'AD-' }, message: 'Promotional SMS sender names must start with "AD-".' },
       {
-        rule: 'ae.promo.window',
+        rule: 'ae.sms.promo-window',
         outcome: 'block',
         code: 'outside_promotional_window',
         params: {
-          start: '07:00',
-          end: '21:00',
+          start: '09:00',
+          end: '18:00',
           timeZone: 'Asia/Dubai',
           localTime: '2026-12-01 22:30',
-          nextAllowedLocal: '2026-12-02 07:00',
-          nextAllowedAt: '2026-12-02T03:00:00.000Z',
+          searchDays: 7,
+          nextAllowedLocal: '2026-12-02 09:00',
+          nextAllowedAt: '2026-12-02T05:00:00.000Z',
         },
         message:
-          'Promotional messages may only go out between 07:00 and 21:00 (Asia/Dubai); this one is set for 2026-12-01 22:30. Next allowed time: 2026-12-02 07:00.',
+          'Promotional messages may only go out between 09:00 and 18:00 (Asia/Dubai); this one is set for 2026-12-01 22:30. Next allowed time: 2026-12-02 09:00.',
       },
     ]);
   });
@@ -91,7 +92,65 @@ describe('country-pack API (M00-07)', () => {
     const response = await http().post('/v1/country-packs/check').set('Accept-Language', 'ar-AE,ar;q=0.9').send({ send: lateSale }).expect(200);
     expect(response.headers['content-language']).toBe('ar');
     expect(response.body.reasons[0].message).toBe('يجب أن يبدأ اسم مرسل الرسائل النصية الترويجية بـ "AD-".');
-    expect(response.body.reasons[1].message).toContain('لا يُسمح بإرسال الرسائل الترويجية إلا بين 07:00 و21:00');
+    expect(response.body.reasons[1].message).toContain('لا يُسمح بإرسال الرسائل الترويجية إلا بين 09:00 و18:00');
+  });
+
+  it('check: words in reasons are translated too (purpose, jurisdiction)', async () => {
+    const send = {
+      ...lateSale,
+      scheduledAt: '2026-12-01T10:00:00+04:00',
+      sender: { smsSenderId: 'AD-WHIN' },
+      recipient: { ...lateSale.recipient, consents: [{ purpose: 'marketing', status: 'withdrawn' }] },
+      company: { country: 'AE', jurisdiction: 'difc' },
+    };
+    const ar = await http().post('/v1/country-packs/check').set('Accept-Language', 'ar').send({ send }).expect(200);
+    expect(ar.body.reasons.map((reason: { message: string }) => reason.message)).toEqual([
+      'سحب هذا الشخص موافقته على الرسائل التسويقية.',
+      'شركتك مسجّلة في مركز دبي المالي العالمي (DIFC): ينطبق أيضًا قانون حماية البيانات الخاص بها. راجع مستشارك.',
+    ]);
+    const hi = await http().post('/v1/country-packs/check').set('Accept-Language', 'hi').send({ send }).expect(200);
+    expect(hi.body.reasons[0].message).toBe('इस व्यक्ति ने मार्केटिंग संदेशों के लिए अपनी सहमति वापस ले ली है।');
+    expect(ar.body.reasons[0].params).toEqual({ purpose: 'marketing' });
+  });
+
+  it("check: a recipient whose own clock is outside the window gets a warning naming their zone", async () => {
+    const send = { ...lateSale, scheduledAt: '2026-12-01T09:30:00+04:00', sender: { smsSenderId: 'AD-WHIN' }, recipient: { ...lateSale.recipient, timeZone: 'Europe/London' } };
+    const response = await http().post('/v1/country-packs/check').send({ send }).expect(200);
+    expect(response.body.outcome).toBe('warn');
+    expect(response.body.reasons).toEqual([
+      expect.objectContaining({
+        rule: 'ae.sms.promo-window',
+        code: 'outside_recipient_window',
+        message:
+          'For the recipient it will be 2026-12-01 05:30 (Europe/London), outside 09:00–18:00 in their own time zone. Next time inside the window both in Asia/Dubai and for the recipient: 2026-12-01 13:00 (Asia/Dubai), which is 2026-12-01 09:00 for the recipient.',
+      }),
+    ]);
+  });
+
+  it('check: India SMS uses the TRAI DLT categories', async () => {
+    const send = {
+      channel: 'sms',
+      category: 'service-explicit',
+      scheduledAt: '2026-12-01T23:00:00+05:30',
+      recipient: { country: 'IN', consents: [{ purpose: 'marketing', status: 'given' }], dndRegistered: true },
+      sender: { dltEntityId: '1101000000001', dltHeaderId: '1105000000002', dltTemplateId: '1107000000003' },
+      company: { country: 'IN' },
+    };
+    const explicit = await http().post('/v1/country-packs/check').send({ send }).expect(200);
+    expect(explicit.body.reasons.map((reason: { rule: string }) => reason.rule)).toEqual(['in.sms.dnd', 'in.sms.promo-window']);
+    const implicit = await http().post('/v1/country-packs/check').send({ send: { ...send, category: 'service-implicit' } }).expect(200);
+    expect(implicit.body.outcome).toBe('pass');
+    // Plain "service" is not a DLT category; the UAE pack (no list of its own) still takes it.
+    const plain = await http().post('/v1/country-packs/check').send({ send: { ...send, category: 'service' } }).expect(400);
+    expect(plain.body.error.fields).toEqual([{ field: 'send.category', code: 'field_invalid', message: 'This value is not valid.' }]);
+    await http().post('/v1/country-packs/check').send({ send: { ...lateSale, category: 'service' } }).expect(200);
+    await http().post('/v1/country-packs/check').send({ send: { ...lateSale, category: 'service-explicit' } }).expect(400);
+  });
+
+  it('check: language tags are read without regard to case', async () => {
+    const send = { ...lateSale, content: { ...lateSale.content, language: 'EN' } };
+    const response = await http().post('/v1/country-packs/check').send({ send }).expect(200);
+    expect(response.body.reasons.map((reason: { code: string }) => reason.code)).not.toContain('language_not_in_pack');
   });
 
   it('check: and in Hindi', async () => {

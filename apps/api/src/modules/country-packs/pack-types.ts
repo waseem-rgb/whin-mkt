@@ -4,14 +4,27 @@
 export const CHANNELS = ['email', 'sms', 'whatsapp', 'push'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-/** Email, SMS and push use the first three; WhatsApp uses Meta's categories. */
-export const CATEGORIES_BY_CHANNEL: Record<Channel, readonly string[]> = {
+/**
+ * Default categories per channel: email, SMS and push use the first three; WhatsApp uses Meta's
+ * categories. A pack may list its own for a channel in `channels.<channel>.categories` (India's
+ * SMS uses the TRAI DLT categories).
+ */
+export const CATEGORIES_BY_CHANNEL: Record<Channel, readonly Category[]> = {
   email: ['promotional', 'transactional', 'service'],
   sms: ['promotional', 'transactional', 'service'],
   push: ['promotional', 'transactional', 'service'],
   whatsapp: ['marketing', 'utility', 'authentication', 'service'],
 };
-export const CATEGORIES = ['promotional', 'transactional', 'service', 'marketing', 'utility', 'authentication'] as const;
+export const CATEGORIES = [
+  'promotional',
+  'transactional',
+  'service',
+  'service-explicit',
+  'service-implicit',
+  'marketing',
+  'utility',
+  'authentication',
+] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CONSENT_STATUSES = ['given', 'withdrawn', 'objected'] as const;
@@ -29,13 +42,16 @@ export type Law = {
   notes: string;
   /** Official source by name (and a link where we have one). */
   source: { name: string; url?: string };
+  /** Further sources (e.g. law-firm summaries of a resolution). */
+  moreSources?: Array<{ name: string; url?: string }>;
   inForceFrom?: string;
   phases?: Array<{ from: string; description: string }>;
   /** True while parts are still pending (e.g. executive regulations). */
   pending?: boolean;
 };
 
-export type HolidayDate = { year: number; start: string; end?: string; approximate: boolean };
+/** `approximate: false` only for dates fixed by law or officially announced (`confirmedBy`). */
+export type HolidayDate = { year: number; start: string; end?: string; approximate: boolean; confirmedBy?: string };
 export type Holiday = {
   id: string;
   name: LocalText;
@@ -49,8 +65,10 @@ export type RuleEntry = {
   id: string;
   /** A rule type from the registry in rules.ts (generic, reused by every pack). */
   type: string;
-  /** Law id from `laws` this rule comes from. */
+  /** Law id from `laws` this rule comes from… */
   law?: string;
+  /** …or, when it is not law, the policy it comes from (exactly one of `law` / `policy`). */
+  policy?: (typeof POLICIES)[number];
   /** Which sends the rule looks at. Missing = every channel / category. */
   when?: { channels?: Channel[]; categories?: Category[] };
   /** Overrides the rule type's usual outcome when it fails (e.g. `warn` instead of `block`). */
@@ -58,6 +76,12 @@ export type RuleEntry = {
   /** Parameters; a string starting with `@` points into the pack (e.g. `@quietHours.promotional`). */
   params?: Record<string, unknown> | string;
 };
+
+/** Rules that are not law: WHIN-MKT's own product policy, or the platform's (Meta) rules. */
+export const POLICIES = ['product-policy', 'meta-whatsapp-policy'] as const;
+
+/** What to do when the recipient's own time zone is outside a window: nothing, warn or block. */
+export const RECIPIENT_ZONE_MODES = ['off', 'warn', 'block'] as const;
 
 /** A pack as stored in its JSON file. Sections other than `rules` describe the country; rules read them via `@` links. */
 export type CountryPack = {
@@ -70,10 +94,14 @@ export type CountryPack = {
   numberGrouping: 'lakh' | 'international';
   tax: { label: string; note: string };
   laws: Law[];
-  jurisdictions: Array<{ code: string; name: string; lawIds: string[] }>;
-  consent: { purposes: Array<{ purpose: string; basis: string; note: string }> };
-  quietHours: Record<string, { start: string; end: string; timeZone?: string; channels: Channel[]; note?: string }>;
-  dndRegistries: Array<{ id: string; name: string; channels: Channel[] }>;
+  jurisdictions: Array<{ code: string; name: LocalText; lawIds: string[] }>;
+  consent: { purposes: Array<{ purpose: string; label: LocalText; basis: string; note: string }> };
+  /** Daily windows. Which channels and categories a window covers is set only by the rules that link to it. */
+  quietHours: Record<
+    string,
+    { start: string; end: string; timeZone?: string; recipientTimeZone?: (typeof RECIPIENT_ZONE_MODES)[number]; note?: string }
+  >;
+  dndRegistries: Array<{ id: string; name: string }>;
   channels: Partial<Record<Channel, Record<string, unknown>>>;
   rateCards: Record<string, unknown>;
   holidays: Holiday[];

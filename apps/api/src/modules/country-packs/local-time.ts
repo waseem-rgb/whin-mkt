@@ -1,4 +1,5 @@
-// M00-07: wall-clock time in a time zone, and the next moment a daily window opens.
+// M00-07: wall-clock time in a time zone, and the exact next moment a daily window opens
+// (daylight-saving changes included: local wall times are converted to real instants).
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -12,6 +13,7 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      second: '2-digit',
       hourCycle: 'h23',
     });
     formatters.set(timeZone, found);
@@ -19,16 +21,23 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
   return found;
 }
 
+function wallParts(at: Date, timeZone: string) {
+  const parts = Object.fromEntries(formatter(timeZone).formatToParts(at).map((part) => [part.type, part.value]));
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour) % 24,
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
 /** Local day, `HH:MM` and minutes since midnight of `at` in `timeZone`. */
 export function localTime(at: Date, timeZone: string): { day: string; time: string; minutes: number } {
-  const parts = Object.fromEntries(formatter(timeZone).formatToParts(at).map((part) => [part.type, part.value]));
-  const hour = Number(parts.hour) % 24;
-  const minute = Number(parts.minute);
-  return {
-    day: `${parts.year}-${parts.month}-${parts.day}`,
-    time: `${String(hour).padStart(2, '0')}:${parts.minute}`,
-    minutes: hour * 60 + minute,
-  };
+  const p = wallParts(at, timeZone);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return { day: `${p.year}-${two(p.month)}-${two(p.day)}`, time: `${two(p.hour)}:${two(p.minute)}`, minutes: p.hour * 60 + p.minute };
 }
 
 export function minutesOf(hhmm: string): number {
@@ -36,28 +45,59 @@ export function minutesOf(hhmm: string): number {
   return hours * 60 + minutes;
 }
 
-/**
- * Minutes to wait until the window [start, end) is open, 0 when open now.
- * Start is inside, end is outside (07:00 is allowed, 21:00 is not). A window may run past
- * midnight (start after end).
- */
-export function minutesUntilOpen(minutes: number, start: number, end: number): number {
-  const open = start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
-  if (open) return 0;
-  return minutes < start ? start - minutes : 24 * 60 - minutes + start;
+/** How far the zone's wall clock is ahead of UTC at `at`, in milliseconds. */
+function offsetAt(at: Date, timeZone: string): number {
+  const p = wallParts(at, timeZone);
+  const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return wall - Math.floor(at.getTime() / 1000) * 1000;
 }
 
+/** The instant when the wall clock in `timeZone` shows `day` (YYYY-MM-DD) at `minutes` past midnight. */
+export function instantOf(day: string, minutes: number, timeZone: string): Date {
+  const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
+  const wall = Date.UTC(year, month - 1, date, 0, minutes);
+  // Two rounds settle the offset, also next to a daylight-saving change.
+  let guess = wall - offsetAt(new Date(wall), timeZone);
+  guess = wall - offsetAt(new Date(guess), timeZone);
+  return new Date(guess);
+}
+
+/** Inside the window [start, end): start is allowed, end is not; a window may run past midnight. */
+export function isOpen(at: Date, timeZone: string, start: number, end: number): boolean {
+  const minutes = localTime(at, timeZone).minutes;
+  return start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
+}
+
+/** The first instant at or after `at` when the window is open in `timeZone`. */
+function nextOpeningIn(at: Date, timeZone: string, start: number, end: number): Date {
+  if (isOpen(at, timeZone, start, end)) return at;
+  const local = localTime(at, timeZone);
+  let day = local.day;
+  if (local.minutes >= start) {
+    const next = new Date(`${day}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    day = next.toISOString().slice(0, 10);
+  }
+  const opening = instantOf(day, start, timeZone);
+  // A start time that does not exist on that day (skipped by a clock change) lands in the gap; step on.
+  return opening.getTime() > at.getTime() ? opening : new Date(at.getTime() + 60_000);
+}
+
+export const SEARCH_DAYS = 7;
+
 /**
- * The first moment from `at` (to the minute) when the window is open in every one of `zones`,
- * or undefined when the zones never share an open minute.
+ * The first instant from `at` when the window is open in every one of `zones` (each read on its
+ * own clock), or undefined when there is none within SEARCH_DAYS days.
  */
 export function nextOpening(at: Date, zones: string[], start: number, end: number): Date | undefined {
-  let candidate = new Date(at);
-  // A few rounds are enough: each jump opens the window in at least one zone.
-  for (let round = 0; round < 8; round += 1) {
-    const wait = Math.max(...zones.map((zone) => minutesUntilOpen(localTime(candidate, zone).minutes, start, end)));
-    if (wait === 0) return candidate;
-    candidate = new Date(Math.floor(candidate.getTime() / 60_000) * 60_000 + wait * 60_000);
+  const limit = at.getTime() + SEARCH_DAYS * 24 * 60 * 60_000;
+  let candidate = at;
+  for (let round = 0; round < 200; round += 1) {
+    const openings = zones.map((zone) => nextOpeningIn(candidate, zone, start, end));
+    const latest = openings.reduce((a, b) => (b.getTime() > a.getTime() ? b : a));
+    if (latest.getTime() === candidate.getTime()) return candidate;
+    if (latest.getTime() > limit) return undefined;
+    candidate = latest;
   }
   return undefined;
 }

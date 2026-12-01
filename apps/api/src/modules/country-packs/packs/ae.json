@@ -1,9 +1,16 @@
 {
   "code": "AE",
-  "name": { "en": "United Arab Emirates", "ar": "الإمارات العربية المتحدة", "hi": "संयुक्त अरब अमीरात" },
+  "name": {
+    "en": "United Arab Emirates",
+    "ar": "الإمارات العربية المتحدة",
+    "hi": "संयुक्त अरब अमीरात"
+  },
   "currency": "AED",
   "timeZone": "Asia/Dubai",
-  "languages": ["en", "ar"],
+  "languages": [
+    "en",
+    "ar"
+  ],
   "defaultLanguage": "en",
   "numberGrouping": "international",
   "tax": {
@@ -15,7 +22,10 @@
       "id": "pdpl",
       "name": "Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data (PDPL)",
       "notes": "Consent is the default basis for direct marketing, and people may object to it at any time. Executive regulations are still pending: retention, response times and transfer rules stay configurable. Working decision: consent required for every marketing message; an objection blocks.",
-      "source": { "name": "UAE Federal Decree-Law No. 45 of 2021 (UAE Data Office)", "url": "https://u.ae/" },
+      "source": {
+        "name": "UAE Federal Decree-Law No. 45 of 2021 (UAE Data Office)",
+        "url": "https://u.ae/"
+      },
       "inForceFrom": "2022-01-02",
       "pending": true
     },
@@ -23,129 +33,591 @@
       "id": "difc-dpl",
       "name": "DIFC Data Protection Law, DIFC Law No. 5 of 2020",
       "notes": "Applies instead of the PDPL to companies registered in the DIFC free zone.",
-      "source": { "name": "DIFC Commissioner of Data Protection", "url": "https://www.difc.ae/" },
-      "inForceFrom": "2020-07-01"
+      "source": {
+        "name": "DIFC Commissioner of Data Protection",
+        "url": "https://www.difc.ae/"
+      },
+      "inForceFrom": "2020-07-01",
+      "phases": [
+        {
+          "from": "2020-07-01",
+          "description": "Law in force."
+        },
+        {
+          "from": "2020-10-01",
+          "description": "Enforcement starts (after the grace period)."
+        }
+      ]
     },
     {
       "id": "adgm-dpr",
       "name": "ADGM Data Protection Regulations 2021",
-      "notes": "Applies instead of the PDPL to companies registered in the ADGM free zone.",
-      "source": { "name": "ADGM Office of Data Protection", "url": "https://www.adgm.com/" },
-      "inForceFrom": "2021-02-14"
+      "notes": "Applies instead of the PDPL to companies registered in the ADGM free zone. In force 11 Feb 2021 (14 Feb 2021 was a transition cut-off).",
+      "source": {
+        "name": "ADGM Office of Data Protection",
+        "url": "https://www.adgm.com/"
+      },
+      "inForceFrom": "2021-02-11"
     },
     {
       "id": "tdra-sms",
       "name": "TDRA rules on marketing SMS and unsolicited electronic communications",
-      "notes": "Promotional SMS: sender name starts with AD- (counted within 11 characters), sent only 07:00–21:00 UAE time, with opt-out text, never to DNCR-registered numbers, and only by a locally licensed company.",
-      "source": { "name": "Telecommunications and Digital Government Regulatory Authority (TDRA) – SMS marketing regulations and Do Not Call Registry", "url": "https://tdra.gov.ae/" }
+      "notes": "Promotional SMS: sender name starts with AD- (counted within 11 characters), opt-out text, never to DNCR-registered numbers, and only by a locally licensed company. TDRA and vendor guidance give a 07:00–21:00 window; WHIN-MKT applies the stricter 09:00–18:00 of Cabinet Resolution 56/2024 (WD-15).",
+      "source": {
+        "name": "Telecommunications and Digital Government Regulatory Authority (TDRA) – SMS marketing regulations and Do Not Call Registry",
+        "url": "https://tdra.gov.ae/"
+      }
+    },
+    {
+      "id": "telemarketing",
+      "name": "Cabinet Resolution No. 56 of 2024 on regulating telemarketing (penalties: Cabinet Resolution No. 57 of 2024)",
+      "notes": "Telemarketing includes marketing SMS and messages on social media, not only calls. Marketing calls only 09:00–18:00 UAE time; the DNCR must be respected; consent and records. Working decision WD-15: the 09:00–18:00 window is applied to promotional SMS too, as the conservative reading.",
+      "source": {
+        "name": "Morgan Lewis: Telemarketing in an evolving legal landscape – UAE adopts regulations (Jul 2024)",
+        "url": "https://www.morganlewis.com/pubs/2024/07/telemarketing-in-an-evolving-legal-landscape-uae-adopts-regulations-on-telemarketing-activities"
+      },
+      "moreSources": [
+        {
+          "name": "Clyde & Co: UAE tightens telemarketing regulations (Jul 2024)",
+          "url": "https://www.clydeco.com/en/insights/2024/07/uae-tightens-telemarketing-regulations-what-you-ne"
+        }
+      ],
+      "inForceFrom": "2024-08-27"
     },
     {
       "id": "consumer-protection",
       "name": "Federal Law No. 15 of 2020 on Consumer Protection",
-      "notes": "Offers must be truthful and show the full price in dirhams.",
-      "source": { "name": "UAE Ministry of Economy – Federal Law No. 15 of 2020", "url": "https://www.moec.gov.ae/" },
-      "inForceFrom": "2020-12-12"
+      "notes": "Offers must be truthful and show the full price in dirhams. Amended by Federal Decree-Law No. 5 of 2023; executive regulations in Cabinet Resolution No. 66 of 2023.",
+      "source": {
+        "name": "CMS: The UAE's new consumer protection landscape (Federal Law 15/2020, Decree-Law 5/2023, Cabinet Resolution 66/2023)",
+        "url": "https://cms.law/en/are/legal-updates/the-uae-s-new-consumer-protection-landscape-implications-and-key-provisions"
+      },
+      "inForceFrom": "2020-11-16",
+      "phases": [
+        {
+          "from": "2020-11-16",
+          "description": "Federal Law No. 15 of 2020 in force."
+        },
+        {
+          "from": "2023-10-14",
+          "description": "Executive regulations (Cabinet Resolution No. 66 of 2023) in force, after the amendment by Federal Decree-Law No. 5 of 2023."
+        }
+      ]
     }
   ],
   "jurisdictions": [
-    { "code": "mainland", "name": "UAE mainland", "lawIds": ["pdpl", "tdra-sms", "consumer-protection"] },
-    { "code": "difc", "name": "DIFC (Dubai International Financial Centre)", "lawIds": ["difc-dpl", "tdra-sms", "consumer-protection"] },
-    { "code": "adgm", "name": "ADGM (Abu Dhabi Global Market)", "lawIds": ["adgm-dpr", "tdra-sms", "consumer-protection"] }
+    {
+      "code": "mainland",
+      "name": {
+        "en": "UAE mainland",
+        "ar": "البر الرئيسي لدولة الإمارات",
+        "hi": "यूएई मेनलैंड"
+      },
+      "lawIds": [
+        "pdpl",
+        "tdra-sms",
+        "telemarketing",
+        "consumer-protection"
+      ]
+    },
+    {
+      "code": "difc",
+      "name": {
+        "en": "DIFC (Dubai International Financial Centre)",
+        "ar": "مركز دبي المالي العالمي (DIFC)",
+        "hi": "DIFC (दुबई इंटरनेशनल फ़ाइनेंशियल सेंटर)"
+      },
+      "lawIds": [
+        "difc-dpl",
+        "tdra-sms",
+        "telemarketing",
+        "consumer-protection"
+      ]
+    },
+    {
+      "code": "adgm",
+      "name": {
+        "en": "ADGM (Abu Dhabi Global Market)",
+        "ar": "سوق أبوظبي العالمي (ADGM)",
+        "hi": "ADGM (अबू धाबी ग्लोबल मार्केट)"
+      },
+      "lawIds": [
+        "adgm-dpr",
+        "tdra-sms",
+        "telemarketing",
+        "consumer-protection"
+      ]
+    }
   ],
   "consent": {
     "purposes": [
-      { "purpose": "marketing", "basis": "consent", "note": "Consent is the default basis for marketing; an objection to direct marketing stops it." },
-      { "purpose": "service", "basis": "contract", "note": "Messages needed for a purchase or account (order updates, OTPs) do not need marketing consent." }
+      {
+        "purpose": "marketing",
+        "label": {
+          "en": "marketing messages",
+          "ar": "الرسائل التسويقية",
+          "hi": "मार्केटिंग संदेशों"
+        },
+        "basis": "consent",
+        "note": "Consent is the default basis for marketing; an objection to direct marketing stops it."
+      },
+      {
+        "purpose": "service",
+        "label": {
+          "en": "service messages",
+          "ar": "رسائل الخدمة",
+          "hi": "सेवा संदेशों"
+        },
+        "basis": "contract",
+        "note": "Messages needed for a purchase or account (order updates, OTPs) do not need marketing consent."
+      }
     ]
   },
   "quietHours": {
     "promotional": {
-      "start": "07:00",
-      "end": "21:00",
+      "start": "09:00",
+      "end": "18:00",
       "timeZone": "Asia/Dubai",
-      "channels": ["sms", "whatsapp", "push"],
-      "note": "Promotional messages only 07:00–21:00 UAE time. 07:00 is allowed, 21:00 is not."
+      "recipientTimeZone": "warn",
+      "note": "Promotional messages only 09:00–18:00 UAE time (Cabinet Resolution 56/2024, applied to SMS as the conservative reading; TDRA guidance says 07:00–21:00). 09:00 is allowed, 18:00 is not."
     }
   },
-  "dndRegistries": [{ "id": "DNCR", "name": "UAE Do Not Call Registry (DNCR)", "channels": ["sms"] }],
+  "dndRegistries": [
+    {
+      "id": "DNCR",
+      "name": "UAE Do Not Call Registry (DNCR)"
+    }
+  ],
   "channels": {
     "email": {
-      "promotional": { "unsubscribeLink": true },
+      "promotional": {
+        "unsubscribeLink": true
+      },
       "note": "Promotional email carries an unsubscribe link."
     },
     "sms": {
-      "senderId": { "prefix": "AD-", "maxLength": 11, "note": "Promotional sender names start with AD- and are at most 11 characters including AD-." },
+      "senderId": {
+        "prefix": "AD-",
+        "maxLength": 11,
+        "note": "Promotional sender names start with AD- and are at most 11 characters including AD-."
+      },
       "optOut": {
-        "phrases": ["opt out", "opt-out", "optout", "unsubscribe", "reply stop", "send stop", "stop to", "إلغاء الاشتراك", "الغاء الاشتراك"],
-        "examples": "\"Reply STOP to opt out\" / \"أرسل STOP لإلغاء الاشتراك\""
+        "phrases": [
+          "opt out",
+          "opt-out",
+          "optout",
+          "unsubscribe",
+          "reply stop",
+          "send stop",
+          "stop to",
+          "send b to",
+          "7726",
+          "إلغاء الاشتراك",
+          "الغاء الاشتراك",
+          "لإلغاء الاشتراك",
+          "للإلغاء",
+          "أرسل b"
+        ],
+        "examples": "\"To stop, send B to 7726\" / \"للإلغاء أرسل B إلى 7726\""
       },
       "note": "Promotional SMS also needs a locally licensed company and consent records that can be uploaded on request."
     },
     "whatsapp": {
-      "templates": { "optOutButtonFor": ["marketing"] },
-      "note": "Template category (marketing, utility, authentication) must match the message; marketing templates carry an opt-out button."
+      "templates": {
+        "optOutButtonFor": [
+          "marketing"
+        ],
+        "optOutButtonOutcome": "warn"
+      },
+      "note": "Template category (marketing, utility, authentication) must match the message (Meta's rules). Meta's opt-out button on marketing templates is optional; a missing button gives a warning."
     },
-    "push": { "note": "Promotional push follows the promotional window." }
+    "push": {
+      "note": "Promotional push follows the promotional window (product policy)."
+    }
   },
   "consumerProtection": {
     "prices": {
       "currency": "AED",
-      "currencyWords": ["aed", "dhs", "dirham", "درهم", "د.إ"],
-      "priceWords": ["price", "only", "just", "now", "سعر", "بسعر", "السعر", "فقط"]
+      "currencyWords": [
+        "aed",
+        "dhs",
+        "dirham",
+        "درهم",
+        "د.إ"
+      ],
+      "priceWords": [
+        "price",
+        "only",
+        "just",
+        "now",
+        "سعر",
+        "بسعر",
+        "السعر",
+        "فقط"
+      ]
     }
   },
   "rateCards": {
     "whatsapp": {
       "source": "Meta WhatsApp Business Platform pricing (per message, by category and recipient country)",
       "syncedBy": "M07-03 rate-card sync; prices are never hard-coded or read from this pack",
-      "dimensions": ["category", "recipientCountry", "effectiveFrom", "currency", "pricePerMessage"]
+      "dimensions": [
+        "category",
+        "recipientCountry",
+        "effectiveFrom",
+        "currency",
+        "pricePerMessage"
+      ]
     }
   },
   "holidays": [
-    { "id": "new-year", "name": { "en": "New Year", "ar": "رأس السنة الميلادية", "hi": "नया साल" }, "kind": "holiday",
-      "dates": [ { "year": 2026, "start": "2026-01-01", "approximate": false }, { "year": 2027, "start": "2027-01-01", "approximate": false } ] },
-    { "id": "ramadan", "name": { "en": "Ramadan", "ar": "رمضان", "hi": "रमज़ान" }, "kind": "season",
-      "dates": [ { "year": 2026, "start": "2026-02-18", "end": "2026-03-19", "approximate": true }, { "year": 2027, "start": "2027-02-08", "end": "2027-03-09", "approximate": true } ],
-      "note": "Depends on moon sighting; may move by a day." },
-    { "id": "eid-al-fitr", "name": { "en": "Eid al-Fitr", "ar": "عيد الفطر", "hi": "ईद-उल-फ़ित्र" }, "kind": "holiday",
-      "dates": [ { "year": 2026, "start": "2026-03-20", "end": "2026-03-22", "approximate": true }, { "year": 2027, "start": "2027-03-10", "end": "2027-03-12", "approximate": true } ],
-      "note": "Depends on moon sighting; public holiday days are announced by the government." },
-    { "id": "eid-al-adha", "name": { "en": "Eid al-Adha", "ar": "عيد الأضحى", "hi": "ईद-उल-अज़हा" }, "kind": "holiday",
-      "dates": [ { "year": 2026, "start": "2026-05-27", "end": "2026-05-29", "approximate": true }, { "year": 2027, "start": "2027-05-16", "end": "2027-05-18", "approximate": true } ],
-      "note": "Depends on moon sighting; Arafat Day is the day before." },
-    { "id": "white-friday", "name": { "en": "White Friday", "ar": "الجمعة البيضاء", "hi": "व्हाइट फ़्राइडे" }, "kind": "shopping",
-      "dates": [ { "year": 2026, "start": "2026-11-27", "approximate": true }, { "year": 2027, "start": "2027-11-26", "approximate": true } ],
-      "note": "Retailers' sale on the last Friday of November; sale weeks vary by retailer." },
-    { "id": "national-day", "name": { "en": "UAE National Day", "ar": "اليوم الوطني لدولة الإمارات", "hi": "यूएई राष्ट्रीय दिवस" }, "kind": "holiday",
-      "dates": [ { "year": 2026, "start": "2026-12-02", "approximate": false }, { "year": 2027, "start": "2027-12-02", "approximate": false } ],
-      "note": "2 December is fixed; the public holiday usually also covers 3 December (announced each year)." },
-    { "id": "dsf", "name": { "en": "Dubai Shopping Festival", "ar": "مهرجان دبي للتسوق", "hi": "दुबई शॉपिंग फ़ेस्टिवल" }, "kind": "shopping",
-      "dates": [ { "year": 2026, "start": "2026-12-04", "end": "2027-01-17", "approximate": true }, { "year": 2027, "start": "2027-12-03", "end": "2028-01-16", "approximate": true } ],
-      "note": "The edition starting in December of that year; dates are announced by Dubai Festivals and Retail Establishment." }
+    {
+      "id": "new-year",
+      "name": {
+        "en": "New Year",
+        "ar": "رأس السنة الميلادية",
+        "hi": "नया साल"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-01-01",
+          "approximate": false
+        },
+        {
+          "year": 2027,
+          "start": "2027-01-01",
+          "approximate": false
+        }
+      ]
+    },
+    {
+      "id": "ramadan",
+      "name": {
+        "en": "Ramadan",
+        "ar": "رمضان",
+        "hi": "रमज़ान"
+      },
+      "kind": "season",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-02-18",
+          "end": "2026-03-19",
+          "approximate": false,
+          "confirmedBy": "UAE moon-sighting announcements, 2026"
+        },
+        {
+          "year": 2027,
+          "start": "2027-02-08",
+          "end": "2027-03-09",
+          "approximate": true
+        }
+      ],
+      "note": "Depends on moon sighting; may move by a day."
+    },
+    {
+      "id": "eid-al-fitr",
+      "name": {
+        "en": "Eid al-Fitr",
+        "ar": "عيد الفطر",
+        "hi": "ईद-उल-फ़ित्र"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-03-20",
+          "approximate": false,
+          "confirmedBy": "UAE moon-sighting announcement, 2026 (federal holiday 19–22 Mar 2026)"
+        },
+        {
+          "year": 2027,
+          "start": "2027-03-10",
+          "end": "2027-03-12",
+          "approximate": true
+        }
+      ],
+      "note": "Depends on moon sighting; public holiday days are announced by the government. 2026: Eid on 20 Mar, federal holiday 19–22 Mar."
+    },
+    {
+      "id": "eid-al-adha",
+      "name": {
+        "en": "Eid al-Adha",
+        "ar": "عيد الأضحى",
+        "hi": "ईद-उल-अज़हा"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-05-27",
+          "end": "2026-05-29",
+          "approximate": true
+        },
+        {
+          "year": 2027,
+          "start": "2027-05-16",
+          "end": "2027-05-18",
+          "approximate": true
+        }
+      ],
+      "note": "Depends on moon sighting; Arafat Day is the day before."
+    },
+    {
+      "id": "white-friday",
+      "name": {
+        "en": "White Friday",
+        "ar": "الجمعة البيضاء",
+        "hi": "व्हाइट फ़्राइडे"
+      },
+      "kind": "shopping",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-11-27",
+          "approximate": true
+        },
+        {
+          "year": 2027,
+          "start": "2027-11-26",
+          "approximate": true
+        }
+      ],
+      "note": "Retailers' sale on the last Friday of November; sale weeks vary by retailer."
+    },
+    {
+      "id": "national-day",
+      "name": {
+        "en": "UAE National Day",
+        "ar": "اليوم الوطني لدولة الإمارات",
+        "hi": "यूएई राष्ट्रीय दिवस"
+      },
+      "kind": "holiday",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-12-02",
+          "approximate": false
+        },
+        {
+          "year": 2027,
+          "start": "2027-12-02",
+          "approximate": false
+        }
+      ],
+      "note": "2 December is fixed; the public holiday usually also covers 3 December (announced each year)."
+    },
+    {
+      "id": "dsf",
+      "name": {
+        "en": "Dubai Shopping Festival",
+        "ar": "مهرجان دبي للتسوق",
+        "hi": "दुबई शॉपिंग फ़ेस्टिवल"
+      },
+      "kind": "shopping",
+      "dates": [
+        {
+          "year": 2026,
+          "start": "2026-12-04",
+          "end": "2027-01-17",
+          "approximate": false,
+          "confirmedBy": "WAM: Dubai Shopping Festival 32nd edition, 4 Dec 2026 – 17 Jan 2027 (https://www.wam.ae/en/article/c36ot7t-dubai-shopping-festival-launch-32nd-edition-4th)"
+        },
+        {
+          "year": 2027,
+          "start": "2027-12-03",
+          "end": "2028-01-16",
+          "approximate": true
+        }
+      ],
+      "note": "The edition starting in December of that year; dates are announced by Dubai Festivals and Retail Establishment."
+    }
   ],
   "rules": [
-    { "id": "ae.privacy.pdpl-consent", "type": "consent-required", "law": "pdpl",
-      "when": { "categories": ["promotional", "marketing"] }, "params": { "purpose": "marketing" } },
-    { "id": "ae.privacy.right-to-object", "type": "objection-blocks", "law": "pdpl",
-      "when": { "categories": ["promotional", "marketing"] }, "params": { "purpose": "marketing" } },
-    { "id": "ae.privacy.free-zone", "type": "jurisdiction-notice", "law": "pdpl",
-      "when": { "categories": ["promotional", "marketing"] }, "params": { "jurisdictions": ["difc", "adgm"] } },
-    { "id": "ae.sms.ad-prefix", "type": "sender-id-format", "law": "tdra-sms",
-      "when": { "channels": ["sms"], "categories": ["promotional"] }, "params": "@channels.sms.senderId" },
-    { "id": "ae.sms.opt-out-text", "type": "opt-out-text", "law": "tdra-sms",
-      "when": { "channels": ["sms"], "categories": ["promotional"] }, "params": "@channels.sms.optOut" },
-    { "id": "ae.sms.dncr", "type": "dnd-registry", "law": "tdra-sms",
-      "when": { "channels": ["sms"], "categories": ["promotional"] }, "params": { "registry": "DNCR" } },
-    { "id": "ae.sms.local-entity", "type": "local-entity-required", "law": "tdra-sms",
-      "when": { "channels": ["sms"], "categories": ["promotional"] } },
-    { "id": "ae.promo.window", "type": "time-window", "law": "tdra-sms",
-      "when": { "channels": ["sms", "whatsapp", "push"], "categories": ["promotional", "marketing"] }, "params": { "window": "@quietHours.promotional" } },
-    { "id": "ae.email.unsubscribe", "type": "unsubscribe-link", "law": "pdpl",
-      "when": { "channels": ["email"], "categories": ["promotional"] } },
-    { "id": "ae.whatsapp.template", "type": "whatsapp-template", "law": "pdpl",
-      "when": { "channels": ["whatsapp"], "categories": ["marketing", "utility", "authentication"] }, "params": "@channels.whatsapp.templates" },
-    { "id": "ae.consumer.total-price", "type": "price-with-currency", "law": "consumer-protection",
-      "when": { "categories": ["promotional", "marketing"] }, "params": "@consumerProtection.prices" },
-    { "id": "ae.content.language", "type": "language-supported" }
+    {
+      "id": "ae.privacy.pdpl-consent",
+      "type": "consent-required",
+      "law": "pdpl",
+      "when": {
+        "categories": [
+          "promotional",
+          "marketing"
+        ]
+      },
+      "params": {
+        "purpose": "marketing"
+      }
+    },
+    {
+      "id": "ae.privacy.right-to-object",
+      "type": "objection-blocks",
+      "law": "pdpl",
+      "when": {
+        "categories": [
+          "promotional",
+          "marketing"
+        ]
+      },
+      "params": {
+        "purpose": "marketing"
+      }
+    },
+    {
+      "id": "ae.privacy.free-zone",
+      "type": "jurisdiction-notice",
+      "law": "pdpl",
+      "when": {
+        "categories": [
+          "promotional",
+          "marketing"
+        ]
+      },
+      "params": {
+        "jurisdictions": [
+          "difc",
+          "adgm"
+        ]
+      }
+    },
+    {
+      "id": "ae.sms.ad-prefix",
+      "type": "sender-id-format",
+      "law": "tdra-sms",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": "@channels.sms.senderId"
+    },
+    {
+      "id": "ae.sms.opt-out-text",
+      "type": "opt-out-text",
+      "law": "tdra-sms",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": "@channels.sms.optOut"
+    },
+    {
+      "id": "ae.sms.dncr",
+      "type": "dnd-registry",
+      "law": "telemarketing",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": {
+        "registry": "DNCR",
+        "unknownStatus": "block"
+      }
+    },
+    {
+      "id": "ae.sms.local-entity",
+      "type": "local-entity-required",
+      "law": "tdra-sms",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      }
+    },
+    {
+      "id": "ae.sms.promo-window",
+      "type": "time-window",
+      "law": "telemarketing",
+      "when": {
+        "channels": [
+          "sms"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "ae.app.promo-window",
+      "type": "time-window",
+      "policy": "product-policy",
+      "when": {
+        "channels": [
+          "whatsapp",
+          "push"
+        ],
+        "categories": [
+          "promotional",
+          "marketing"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "ae.email.unsubscribe",
+      "type": "unsubscribe-link",
+      "policy": "product-policy",
+      "when": {
+        "channels": [
+          "email"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      }
+    },
+    {
+      "id": "ae.whatsapp.template",
+      "type": "whatsapp-template",
+      "policy": "meta-whatsapp-policy",
+      "when": {
+        "channels": [
+          "whatsapp"
+        ],
+        "categories": [
+          "marketing",
+          "utility",
+          "authentication"
+        ]
+      },
+      "params": "@channels.whatsapp.templates"
+    },
+    {
+      "id": "ae.consumer.total-price",
+      "type": "price-with-currency",
+      "law": "consumer-protection",
+      "when": {
+        "categories": [
+          "promotional",
+          "marketing"
+        ]
+      },
+      "params": "@consumerProtection.prices"
+    },
+    {
+      "id": "ae.content.language",
+      "type": "language-supported",
+      "policy": "product-policy"
+    }
   ]
 }

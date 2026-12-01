@@ -3,7 +3,7 @@
 // engine only ever runs on a valid pack.
 import { readdirSync, readFileSync } from 'node:fs';
 import { HH_MM, isObject, isValidTimeZone, Reader } from './data-checks.js';
-import { CATEGORIES, CHANNELS, type LoadedPack, type LoadedRule } from './pack-types.js';
+import { CATEGORIES, CHANNELS, type LoadedPack, type LoadedRule, POLICIES, RECIPIENT_ZONE_MODES } from './pack-types.js';
 import { isRuleType, RULE_TYPES, type RuleType } from './rules.js';
 
 export class PackError extends Error {
@@ -72,6 +72,7 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     law.string('name');
     law.string('notes');
     law.object('source')?.string('name');
+    if (law.value.moreSources !== undefined) for (const source of law.list('moreSources')) source.string('name');
     if (law.value.inForceFrom !== undefined) law.string('inForceFrom', { day: true });
     if (law.value.phases !== undefined) {
       for (const phase of law.list('phases')) {
@@ -84,12 +85,13 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
 
   for (const jurisdiction of pack.list('jurisdictions', { min: 1 })) {
     jurisdiction.string('code', { pattern: /^[a-z][a-z0-9-]*$/ });
-    jurisdiction.string('name');
+    checkLocalText(jurisdiction.object('name'));
     jurisdiction.strings('lawIds', { oneOf: [...lawIds] });
   }
 
   for (const purpose of pack.object('consent')?.list('purposes', { min: 1 }) ?? []) {
     purpose.string('purpose');
+    checkLocalText(purpose.object('label'));
     purpose.string('basis');
     purpose.string('note');
   }
@@ -99,7 +101,10 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     const window = quietHours?.object(key);
     window?.string('start', { pattern: HH_MM });
     window?.string('end', { pattern: HH_MM });
-    window?.strings('channels', { oneOf: CHANNELS });
+    if (window?.value.channels !== undefined) {
+      window.problem('channels', "remove it: a window's channels are set only by the rules that link to it");
+    }
+    if (window?.value.recipientTimeZone !== undefined) window.string('recipientTimeZone', { oneOf: RECIPIENT_ZONE_MODES });
     if (window?.value.timeZone !== undefined) {
       const zone = window.string('timeZone');
       if (zone && !isValidTimeZone(zone)) window.problem('timeZone', `unknown time zone "${zone}"`);
@@ -109,13 +114,15 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
   for (const registry of pack.list('dndRegistries')) {
     registry.string('id');
     registry.string('name');
-    registry.strings('channels', { oneOf: CHANNELS });
   }
 
   const channels = pack.object('channels');
   for (const key of Object.keys(channels?.value ?? {})) {
     if (!(CHANNELS as readonly string[]).includes(key)) channels?.problem(key, `unknown channel; allowed: ${CHANNELS.join(', ')}`);
-    else channels?.object(key);
+    else {
+      const channel = channels?.object(key);
+      if (channel?.value.categories !== undefined) channel.strings('categories', { oneOf: CATEGORIES, min: 1 });
+    }
   }
 
   // Rate cards: only their shape and source. A price may appear only in a sample marked as such;
@@ -145,6 +152,7 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
         if (start && end && end < start) date.problem('end', 'is before start');
       }
       date.boolean('approximate');
+      if (date.value.confirmedBy !== undefined) date.string('confirmedBy');
     }
   }
 
@@ -160,6 +168,10 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
       entry.problem('type', `unknown rule type "${typeName}"; known: ${Object.keys(RULE_TYPES).join(', ')}`);
     }
     if (entry.value.law !== undefined) entry.string('law', { oneOf: [...lawIds] });
+    if (entry.value.policy !== undefined) entry.string('policy', { oneOf: POLICIES });
+    if ((entry.value.law === undefined) === (entry.value.policy === undefined)) {
+      entry.problem('law', 'give exactly one of law (a law id) or policy (product-policy, meta-whatsapp-policy)');
+    }
     if (entry.value.outcome !== undefined) entry.string('outcome', { oneOf: ['warn', 'block'] });
     const when = entry.object('when', { optional: true });
     if (when?.value.channels !== undefined) when.strings('channels', { oneOf: CHANNELS, min: 1 });

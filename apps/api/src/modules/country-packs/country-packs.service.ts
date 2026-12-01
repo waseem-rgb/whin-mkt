@@ -3,7 +3,7 @@ import { ApiError } from '../../errors/api-error.js';
 import type { Language } from '../../errors/messages.js';
 import { loadPacks, PACKS_DIRECTORY } from './pack-schema.js';
 import type { CheckResult, LoadedPack, Send } from './pack-types.js';
-import { type ReasonCode, reasonMessage } from './reason-messages.js';
+import { type Localise, localiseCategory, type ReasonCode, reasonMessage } from './reason-messages.js';
 import { checkSend } from './rules.js';
 
 export type PackSummary = Pick<LoadedPack, 'code' | 'name' | 'languages' | 'currency' | 'timeZone'>;
@@ -46,11 +46,17 @@ export class CountryPacksService {
   /** The engine's answer with each reason's sentence in `language`. */
   check(pack: LoadedPack, send: Send, language: Language, now = new Date()): LocalisedResult {
     const result = checkSend(pack, send, now);
+    // Purposes and jurisdictions are named in the pack, in each language.
+    const localise: Localise = (name, value, lang) => {
+      if (name === 'purpose') return pack.consent.purposes.find((p) => p.purpose === value)?.label[lang];
+      if (name === 'jurisdiction') return pack.jurisdictions.find((j) => j.code === value)?.name[lang];
+      return localiseCategory(name, value, lang);
+    };
     return {
       ...result,
       reasons: result.reasons.map((reason) => ({
         ...reason,
-        message: reasonMessage(reason.code as ReasonCode, reason.params, language),
+        message: reasonMessage(reason.code as ReasonCode, reason.params, language, localise),
       })),
     };
   }

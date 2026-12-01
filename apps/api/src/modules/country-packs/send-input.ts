@@ -6,6 +6,7 @@ import {
   CATEGORIES_BY_CHANNEL,
   CHANNELS,
   CATEGORIES,
+  type Category,
   CONSENT_STATUSES,
   type LoadedPack,
   type Send,
@@ -54,10 +55,6 @@ export function parseCheckRequest(body: unknown, packs: ReadonlyMap<string, Load
 
   const channel = oneOf(raw.channel, CHANNELS, 'send.channel');
   let category = oneOf(raw.category, CATEGORIES, 'send.category');
-  if (channel && category && !CATEGORIES_BY_CHANNEL[channel].includes(category)) {
-    invalid('send.category');
-    category = undefined;
-  }
 
   let scheduledAt: string | undefined;
   if (raw.scheduledAt !== undefined && raw.scheduledAt !== null) {
@@ -103,13 +100,22 @@ export function parseCheckRequest(body: unknown, packs: ReadonlyMap<string, Load
     }
   }
 
+  // Categories allowed for the channel: the pack's own list (India SMS: DLT categories) or the default.
+  if (channel && category) {
+    const packCategories = pack?.channels[channel]?.categories as Category[] | undefined;
+    if (!(packCategories ?? CATEGORIES_BY_CHANNEL[channel]).includes(category)) {
+      invalid('send.category');
+      category = undefined;
+    }
+  }
+
   const sender: NonNullable<Send['sender']> = {};
   if (raw.sender !== undefined && raw.sender !== null) {
     if (!isObject(raw.sender)) invalid('send.sender');
     else {
       for (const field of SENDER_TEXT_FIELDS) {
         const value = text(raw.sender[field], `send.sender.${field}`);
-        if (value !== undefined) sender[field] = value;
+        if (value !== undefined) sender[field] = field === 'whatsappTemplateLanguage' ? value.toLowerCase() : value;
       }
       for (const field of SENDER_FLAGS) {
         const value = flag(raw.sender[field], `send.sender.${field}`);
@@ -132,8 +138,9 @@ export function parseCheckRequest(body: unknown, packs: ReadonlyMap<string, Load
       const body = text(raw.content.text, 'send.content.text', MAX_TEXT);
       if (body !== undefined) content.text = body;
       const language = text(raw.content.language, 'send.content.language', 16);
-      if (language !== undefined && !/^[a-z]{2}(-[A-Za-z0-9]+)*$/.test(language)) invalid('send.content.language');
-      else if (language) content.language = language;
+      // Language tags are case-insensitive ("EN", "en-IN"); kept in lower case.
+      if (language !== undefined && !/^[A-Za-z]{2}(-[A-Za-z0-9]+)*$/.test(language)) invalid('send.content.language');
+      else if (language) content.language = language.toLowerCase();
     }
   }
 
