@@ -1,4 +1,5 @@
 import './contacts.css';
+import './segments.css';
 import { ErrorState } from '@whinora/whin-ui';
 import { ContactsList } from '@/components/contacts/contacts-list';
 import { NoAccess } from '@/components/no-access';
@@ -22,6 +23,10 @@ export default async function AudiencePage(props: { searchParams: Promise<Record
     loadFormContext(session),
     serverGet<ContactPage>('/v1/contacts?limit=200&sort=updated'),
   ]);
+  // M01-06: "View members" names the list or segment.
+  const segment = query.segment
+    ? ((await serverGet<{ name: string }>(`/v1/segments/${query.segment}`)) ?? (await serverGet<{ name: string }>(`/v1/lists/${query.segment}`)))
+    : null;
   const tags = [...new Set((tagSource?.items ?? []).flatMap((contact) => contact.tags))].sort();
   return (
     <ContactsList
@@ -33,6 +38,7 @@ export default async function AudiencePage(props: { searchParams: Promise<Record
       companyCountry={session.company?.country ?? 'IN'}
       timeZone={session.company?.timeZone ?? 'UTC'}
       canEdit={can(session, 'contacts:edit')}
+      segmentName={segment?.name ?? null}
     />
   );
 }

@@ -82,7 +82,7 @@
   "roles.permission.countryPacksCheck": "Check a send against the country rules",
   "roles.permission.integrationsView": "See integrations and their sync status",
   "roles.permission.integrationsManage": "Connect Finance, CRM and channels",
-  "roles.permission.contactsView": "See contacts and segments",
+  "roles.permission.contactsView": "See contacts",
   "roles.permission.contactsEdit": "Change contacts, consent and segments",
   "roles.permission.contactsExport": "Export contacts",
   "roles.permission.planView": "See the plan and goals",
@@ -109,5 +109,9 @@
   "roles.permission.noticesManage": "Write and publish privacy notices",
   "roles.area.notices": "Privacy notices",
   "roles.permission.privacyManage": "Record and answer privacy rights requests: export a person’s data, erase it",
-  "roles.area.privacy": "Privacy requests"
+  "roles.area.privacy": "Privacy requests",
+  "roles.area.segments": "Lists and segments",
+  "roles.permission.segmentsView": "See lists and segments",
+  "roles.permission.segmentsEdit": "Create and change lists and segments",
+  "roles.permission.segmentsIncludeNonConsented": "Include people without consent (service messages)"
 }

@@ -82,7 +82,7 @@
   "roles.permission.countryPacksCheck": "فحص إرسال وفق قواعد الدولة",
   "roles.permission.integrationsView": "عرض التكاملات وحالة مزامنتها",
   "roles.permission.integrationsManage": "ربط المالية وإدارة علاقات العملاء والقنوات",
-  "roles.permission.contactsView": "عرض جهات الاتصال والشرائح",
+  "roles.permission.contactsView": "عرض جهات الاتصال",
   "roles.permission.contactsEdit": "تغيير جهات الاتصال والموافقات والشرائح",
   "roles.permission.contactsExport": "تصدير جهات الاتصال",
   "roles.permission.planView": "عرض الخطة والأهداف",
@@ -109,5 +109,9 @@
   "roles.permission.noticesManage": "كتابة إشعارات الخصوصية ونشرها",
   "roles.area.notices": "إشعارات الخصوصية",
   "roles.permission.privacyManage": "تسجيل طلبات حقوق الخصوصية والرد عليها: تصدير بيانات الشخص ومحوها",
-  "roles.area.privacy": "طلبات الخصوصية"
+  "roles.area.privacy": "طلبات الخصوصية",
+  "roles.area.segments": "القوائم والشرائح",
+  "roles.permission.segmentsView": "عرض القوائم والشرائح",
+  "roles.permission.segmentsEdit": "إنشاء القوائم والشرائح وتعديلها",
+  "roles.permission.segmentsIncludeNonConsented": "تضمين أشخاص دون موافقة (رسائل خدمية)"
 }

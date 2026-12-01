@@ -1,0 +1,44 @@
+/* M01-06: lists and segments. Logical properties only (RTL), tokens only. */
+.audience-tabs { margin-block-end: var(--sp-4); }
+.segment-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-4); align-items: start; }
+.segment-main { display: grid; gap: var(--sp-4); min-width: 0; }
+.segment-side { position: sticky; inset-block-start: var(--sp-4); }
+.segment-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.segment-details .wide { grid-column: 1 / -1; }
+.rule-group { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--surface); }
+.rule-group.depth-2 { background: var(--surface-2); }
+.rule-group.depth-3 { background: var(--surface); }
+.rule-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.rule-group-head > :last-child:is(button) { margin-inline-start: auto; }
+.rule-item { display: grid; gap: var(--sp-1); }
+.rule-joiner { font-size: var(--fs-12, 12px); font-weight: 600; color: var(--text-2); text-transform: uppercase; padding-inline-start: var(--sp-2); }
+.rule-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--radius-md, 8px); background: var(--surface-2); }
+.rule-row .field { margin: 0; min-width: 0; }
+.rule-row .field:not(.inline) label { font-size: var(--fs-12, 12px); }
+.rule-row .rule-number input { width: 9ch; }
+.rule-row > button:last-child { margin-inline-start: auto; }
+.rule-group-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.segment-purposes { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-block: var(--sp-2); }
+.segment-include-all { border-block-start: 1px solid var(--border); padding-block-start: var(--sp-3); margin-block-start: var(--sp-3); }
+.segment-warning { color: var(--warning-text, var(--warning)); background: var(--warning-bg, var(--surface-2)); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md, 8px); margin: 0; }
+.segment-count { display: grid; gap: var(--sp-1); }
+.segment-count.loading { opacity: 0.6; }
+.segment-count-number { font-size: var(--fs-32, 32px); line-height: 1.1; color: var(--brand); }
+.segment-left-out { margin: 0; color: var(--text-2); }
+.segment-sample-title { font-size: var(--fs-14, 14px); margin-block: var(--sp-4) var(--sp-2); }
+.segment-sample, .list-found, .membership-chips { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.segment-sample li, .list-found li { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); min-height: 40px; border-block-end: 1px solid var(--border); }
+.membership-chips { display: flex; flex-wrap: wrap; }
+.list-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); margin-block: var(--sp-3); }
+.segment-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block-end: var(--sp-3); }
+@media (max-width: 1024px) {
+  .segment-layout { grid-template-columns: minmax(0, 1fr); }
+  .segment-side { position: static; order: -1; }
+}
+@media (max-width: 600px) {
+  .segment-details { grid-template-columns: minmax(0, 1fr); }
+  .rule-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .rule-row .rule-number input { width: 100%; }
+  .rule-row > button:last-child { justify-self: end; min-height: 44px; min-width: 44px; }
+  .segment-purposes { gap: var(--sp-3); }
+}

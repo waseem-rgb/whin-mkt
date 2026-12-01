@@ -7,6 +7,7 @@ import { hashPassword } from '../src/modules/identity/password.ts';
 import { databaseUrls, loadLocalEnv, refuseInProduction } from './db-config.ts';
 import { seedContactSamples } from './seed-contacts.ts';
 import { seedPrivacySamples } from './seed-privacy.ts';
+import { seedSegmentSamples } from './seed-segments.ts';
 import { seedInboxSamples } from './seed-inbox.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
@@ -143,6 +144,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedContactSamples(client, company.country, owners.map((user) => userIds.get(user.email)!));
       // M01-05, M01-08: sample rights requests (one overdue) and preference links.
       await seedPrivacySamples(client, company.country);
+      // M01-06: three sample segments and a static list.
+      await seedSegmentSamples(client, company.country);
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

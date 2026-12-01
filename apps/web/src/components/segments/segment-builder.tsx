@@ -1,0 +1,536 @@
+'use client';
+
+import { Button, Card, CheckboxField, ConfirmDialog, FilterSelect, IconButton, PageHeader, SegmentedControl, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { formatNumber, type Grouping } from '@/i18n/format';
+import { useI18n } from '@/i18n/i18n-provider';
+import { LANGUAGE_NAMES } from '@/i18n/locale-basics';
+import { api } from '@/lib/api-client';
+import { consentKey, type CustomField, fieldLabel, PURPOSES, type Purpose, purposeKey } from '@/lib/contacts';
+import {
+  type Condition,
+  CONTACT_FIELDS,
+  countConditions,
+  defaultValue,
+  emptyRules,
+  eventTypeKey,
+  fieldKey,
+  isGroup,
+  kindOfCondition,
+  MAX_CONDITIONS,
+  MAX_DEPTH,
+  newCondition,
+  OPERATORS_OF,
+  operatorKey,
+  type Preview,
+  RULE_CHANNELS,
+  RULE_EVENTS,
+  type RuleDocument,
+  type RuleGroup,
+  type RuleValue,
+  type Segment,
+  splitList,
+} from '@/lib/segments';
+
+export type BuilderContext = {
+  fields: CustomField[];
+  brands: { id: string; name: string }[];
+  owners: { id: string; name: string }[];
+  /** Lists and segments a rule may reference. */
+  references: Pick<Segment, 'id' | 'kind' | 'name'>[];
+};
+
+type Change<T> = (next: T) => void;
+
+/** One condition: what (field / event / consent / list), how (operator) and the value. */
+function ConditionRow(props: { condition: Condition; context: BuilderContext; onChange: Change<Condition>; onRemove: () => void; readOnly: boolean }) {
+  const { t, locale } = useI18n();
+  const { condition, context } = props;
+  const whatValue = condition.type === 'field' ? `field:${condition.field}` : condition.type === 'custom' ? `custom:${condition.key}` : condition.type;
+  const pickWhat = (value: string) => {
+    if (value.startsWith('field:')) {
+      const field = value.slice(6);
+      const spec = CONTACT_FIELDS.find((item) => item.id === field)!;
+      const operator = OPERATORS_OF[spec.kind][0]!;
+      return props.onChange({ type: 'field', field, operator, value: defaultValue(spec.kind, operator) });
+    }
+    if (value.startsWith('custom:')) {
+      const key = value.slice(7);
+      const kind = kindOfCondition({ type: 'custom', key, operator: '' }, context.fields);
+      const operator = OPERATORS_OF[kind][0]!;
+      return props.onChange({ type: 'custom', key, operator, value: defaultValue(kind, operator) });
+    }
+    if (value === 'event') return props.onChange({ type: 'event', event: 'purchase', did: true });
+    if (value === 'consent') return props.onChange({ type: 'consent', purpose: 'email', status: 'given' });
+    if (value === 'member' && context.references[0]) return props.onChange({ type: 'member', of: context.references[0].id, member: true });
+  };
+  const disabled = props.readOnly;
+  const activeFields = context.fields.filter((field) => field.status === 'active');
+
+  let how: React.ReactNode = null;
+  if (condition.type === 'field' || condition.type === 'custom') {
+    const kind = kindOfCondition(condition, context.fields);
+    const custom = condition.type === 'custom' ? context.fields.find((field) => field.key === condition.key) : undefined;
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.operator')}
+          value={condition.operator}
+          disabled={disabled}
+          options={OPERATORS_OF[kind].map((operator) => ({ value: operator, label: t(operatorKey(operator)) }))}
+          onChange={(e) => props.onChange({ ...condition, operator: e.target.value, value: defaultValue(kind, e.target.value) })}
+        />
+        <ValueInput kind={kind} operator={condition.operator} value={condition.value} options={custom?.options ?? []} context={context} disabled={disabled} onChange={(value) => props.onChange({ ...condition, value })} />
+      </>
+    );
+  } else if (condition.type === 'event') {
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.didOrNot')}
+          value={condition.did ? 'did' : 'not'}
+          disabled={disabled}
+          options={[
+            { value: 'did', label: t('segments.did') },
+            { value: 'not', label: t('segments.didNot') },
+          ]}
+          onChange={(e) => props.onChange({ ...condition, did: e.target.value === 'did' })}
+        />
+        <FilterSelect
+          label={t('segments.eventType')}
+          value={condition.event}
+          disabled={disabled}
+          options={RULE_EVENTS.map((event) => ({ value: event, label: t(eventTypeKey(event)) }))}
+          onChange={(e) => props.onChange({ ...condition, event: e.target.value, amountAtLeast: e.target.value === 'purchase' ? condition.amountAtLeast : undefined })}
+        />
+        <FilterSelect
+          label={t('segments.channel')}
+          value={condition.channel ?? ''}
+          placeholder={t('segments.anyChannel')}
+          disabled={disabled}
+          options={RULE_CHANNELS.map((channel) => ({ value: channel, label: t(purposeKey(channel)) }))}
+          onChange={(e) => props.onChange({ ...condition, channel: e.target.value || undefined })}
+        />
+        <TextField
+          className="rule-number"
+          label={t('segments.atLeastTimes')}
+          type="number"
+          min={1}
+          inputMode="numeric"
+          value={condition.atLeast ?? 1}
+          disabled={disabled}
+          onChange={(e) => props.onChange({ ...condition, atLeast: Math.max(1, Number(e.target.value) || 1) })}
+        />
+        <TextField
+          className="rule-number"
+          label={t('segments.inLastDays')}
+          type="number"
+          min={1}
+          inputMode="numeric"
+          placeholder={t('segments.ever')}
+          value={condition.lastDays ?? ''}
+          disabled={disabled}
+          onChange={(e) => props.onChange({ ...condition, lastDays: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
+        />
+        {condition.event === 'purchase' && (
+          <TextField
+            className="rule-number"
+            label={t('segments.amountAtLeast')}
+            inputMode="decimal"
+            dir="ltr"
+            value={condition.amountAtLeast ?? ''}
+            disabled={disabled}
+            onChange={(e) => props.onChange({ ...condition, amountAtLeast: e.target.value.trim() || undefined })}
+          />
+        )}
+      </>
+    );
+  } else if (condition.type === 'consent') {
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.purpose')}
+          value={condition.purpose}
+          disabled={disabled}
+          options={PURPOSES.map((purpose) => ({ value: purpose, label: t(purposeKey(purpose)) }))}
+          onChange={(e) => props.onChange({ ...condition, purpose: e.target.value as Purpose })}
+        />
+        <FilterSelect
+          label={t('segments.consentStatus')}
+          value={condition.status}
+          disabled={disabled}
+          options={(['given', 'withdrawn', 'objected', 'none'] as const).map((status) => ({ value: status, label: t(consentKey(status === 'none' ? null : status)) }))}
+          onChange={(e) => props.onChange({ ...condition, status: e.target.value as typeof condition.status })}
+        />
+      </>
+    );
+  } else {
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.memberOrNot')}
+          value={condition.member ? 'in' : 'out'}
+          disabled={disabled}
+          options={[
+            { value: 'in', label: t('segments.isMember') },
+            { value: 'out', label: t('segments.isNotMember') },
+          ]}
+          onChange={(e) => props.onChange({ ...condition, member: e.target.value === 'in' })}
+        />
+        <FilterSelect
+          label={t('segments.listOrSegment')}
+          value={condition.of}
+          disabled={disabled}
+          options={context.references.map((item) => ({ value: item.id, label: `${item.name} · ${t(item.kind === 'list' ? 'segments.kindList' : 'segments.kindSegment')}` }))}
+          onChange={(e) => props.onChange({ ...condition, of: e.target.value })}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="rule-row" role="group" aria-label={t('segments.condition')}>
+      <FilterSelect
+        label={t('segments.what')}
+        value={whatValue}
+        disabled={disabled}
+        options={[]}
+        groups={[
+          { label: t('segments.group.contact'), options: CONTACT_FIELDS.map((field) => ({ value: `field:${field.id}`, label: t(fieldKey(field.id)) })) },
+          ...(activeFields.length ? [{ label: t('segments.group.custom'), options: activeFields.map((field) => ({ value: `custom:${field.key}`, label: fieldLabel(field, locale) })) }] : []),
+          {
+            label: t('segments.group.other'),
+            options: [
+              { value: 'event', label: t('segments.what.event') },
+              { value: 'consent', label: t('segments.what.consent') },
+              { value: 'member', label: t('segments.what.member'), disabled: !context.references.length },
+            ],
+          },
+        ]}
+        onChange={(e) => pickWhat(e.target.value)}
+      />
+      {how}
+      {!props.readOnly && <IconButton icon="close" label={t('segments.removeCondition')} onClick={props.onRemove} />}
+    </div>
+  );
+}
+
+function ValueInput(props: { kind: keyof typeof OPERATORS_OF; operator: string; value: RuleValue | undefined; options: string[]; context: BuilderContext; disabled: boolean; onChange: Change<RuleValue> }) {
+  const { t } = useI18n();
+  const { kind, operator, value } = props;
+  if (operator === 'is_empty' || operator === 'is_not_empty') return null;
+  if (operator === 'within_last_days' || operator === 'more_than_days_ago') {
+    return <TextField className="rule-number" label={t('segments.days')} type="number" min={1} inputMode="numeric" value={typeof value === 'number' ? value : ''} disabled={props.disabled} onChange={(e) => props.onChange(Math.max(1, Number(e.target.value) || 1))} />;
+  }
+  if (operator === 'between') {
+    const range = (value as { from: string; to: string }) ?? { from: '', to: '' };
+    return (
+      <>
+        <TextField label={t('segments.from')} type="date" value={range.from} disabled={props.disabled} onChange={(e) => props.onChange({ ...range, from: e.target.value })} />
+        <TextField label={t('segments.to')} type="date" value={range.to} disabled={props.disabled} onChange={(e) => props.onChange({ ...range, to: e.target.value })} />
+      </>
+    );
+  }
+  if (operator === 'before' || operator === 'after') return <TextField label={t('segments.date')} type="date" value={String(value ?? '')} disabled={props.disabled} onChange={(e) => props.onChange(e.target.value)} />;
+  const list = Array.isArray(value) ? value : [];
+  const pick = (options: { value: string; label: string }[]) => (
+    <FilterSelect label={t('segments.value')} value={list[0] ?? ''} placeholder={t('segments.choose')} disabled={props.disabled} options={options} onChange={(e) => props.onChange(e.target.value ? [e.target.value] : [])} />
+  );
+  if (kind === 'language') return pick((['en', 'ar', 'hi'] as const).map((code) => ({ value: code, label: LANGUAGE_NAMES[code] })));
+  if (kind === 'brand') return pick(props.context.brands.map((brand) => ({ value: brand.id, label: brand.name })));
+  if (kind === 'owner') return pick(props.context.owners.map((owner) => ({ value: owner.id, label: owner.name })));
+  if (kind === 'custom_select') return pick(props.options.map((option) => ({ value: option, label: option })));
+  if (Array.isArray(value)) {
+    return (
+      <TextField
+        label={kind === 'codes' ? t('segments.countryCodes') : t('segments.listValues')}
+        dir={kind === 'codes' ? 'ltr' : undefined}
+        value={list.join(', ')}
+        disabled={props.disabled}
+        onChange={(e) => props.onChange(splitList(kind === 'codes' ? e.target.value.toUpperCase() : e.target.value))}
+      />
+    );
+  }
+  return (
+    <TextField
+      label={t('segments.value')}
+      type={kind === 'custom_number' ? 'number' : 'text'}
+      value={value === undefined ? '' : String(value)}
+      disabled={props.disabled}
+      onChange={(e) => props.onChange(kind === 'custom_number' ? Number(e.target.value) : e.target.value)}
+    />
+  );
+}
+
+/** An AND / OR group: its rows, nested groups (up to 3 levels), add and remove. */
+function GroupEditor(props: { group: RuleGroup; depth: number; context: BuilderContext; total: number; onChange: Change<RuleGroup>; onRemove?: () => void; readOnly: boolean }) {
+  const { t } = useI18n();
+  const { group } = props;
+  const set = (index: number, rule: RuleGroup | Condition) => props.onChange({ ...group, rules: group.rules.map((item, at) => (at === index ? rule : item)) });
+  const remove = (index: number) => props.onChange({ ...group, rules: group.rules.filter((_item, at) => at !== index) });
+  const full = props.total >= MAX_CONDITIONS;
+  return (
+    <div className={`rule-group depth-${props.depth}`}>
+      <div className="rule-group-head">
+        <SegmentedControl
+          label={t('segments.match')}
+          value={group.op}
+          options={[
+            { value: 'and', label: t('segments.and') },
+            { value: 'or', label: t('segments.or') },
+          ]}
+          onChange={(op) => !props.readOnly && props.onChange({ ...group, op })}
+        />
+        <span className="muted small">{t(group.op === 'and' ? 'segments.matchAll' : 'segments.matchAny')}</span>
+        {props.onRemove && !props.readOnly && (
+          <Button size="sm" variant="tertiary" icon="close" onClick={props.onRemove}>
+            {t('segments.removeGroup')}
+          </Button>
+        )}
+      </div>
+      {group.rules.map((rule, index) => (
+        <div key={index} className="rule-item">
+          {index > 0 && <span className="rule-joiner">{t(group.op === 'and' ? 'segments.and' : 'segments.or')}</span>}
+          {isGroup(rule) ? (
+            <GroupEditor group={rule} depth={props.depth + 1} context={props.context} total={props.total} readOnly={props.readOnly} onChange={(next) => set(index, next)} onRemove={() => remove(index)} />
+          ) : (
+            <ConditionRow condition={rule} context={props.context} readOnly={props.readOnly} onChange={(next) => set(index, next)} onRemove={() => remove(index)} />
+          )}
+        </div>
+      ))}
+      {!props.readOnly && (
+        <div className="rule-group-actions">
+          <Button size="sm" icon="add" disabled={full} onClick={() => props.onChange({ ...group, rules: [...group.rules, newCondition()] })}>
+            {t('segments.addCondition')}
+          </Button>
+          {props.depth < MAX_DEPTH && (
+            <Button size="sm" icon="add" disabled={full} onClick={() => props.onChange({ ...group, rules: [...group.rules, { op: group.op === 'and' ? 'or' : 'and', rules: [newCondition()] }] })}>
+              {t('segments.addGroup')}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The segment builder (M01-06): readable rule rows, AND / OR groups, the live count with the
+ * "left out" line and a sample, the consent filter, save / rename / duplicate / archive.
+ */
+export function SegmentBuilder(props: {
+  segment: Segment | null;
+  context: BuilderContext;
+  canEdit: boolean;
+  canIncludeNonConsented: boolean;
+  canViewContacts: boolean;
+  /** Agency: segments belong to one of their brands. */
+  brandRequired: boolean;
+  grouping: Grouping;
+}) {
+  const { t } = useI18n();
+  const count = (value: number) => formatNumber(value, props.grouping);
+  const router = useRouter();
+  const toast = useToast();
+  const existing = props.segment;
+  const [name, setName] = useState(existing?.name ?? '');
+  const [description, setDescription] = useState(existing?.description ?? '');
+  const [brandId, setBrandId] = useState(existing?.brandId ?? (props.brandRequired ? (props.context.brands[0]?.id ?? '') : ''));
+  const [rules, setRules] = useState<RuleDocument>(existing?.rules ?? emptyRules());
+  const [marketableFor, setMarketableFor] = useState<Purpose[]>(existing?.marketableFor ?? ['email']);
+  const [includeAll, setIncludeAll] = useState(existing?.includeNonConsented ?? false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [previewState, setPreviewState] = useState<'loading' | 'ready' | 'incomplete' | 'failed'>('loading');
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [saving, setSaving] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const sequence = useRef(0);
+  const readOnly = !props.canEdit || existing?.status === 'archived';
+  const total = countConditions(rules.root);
+
+  useEffect(() => {
+    const ticket = ++sequence.current;
+    setPreviewState('loading');
+    const timer = window.setTimeout(async () => {
+      const result = await api<Preview>('/v1/segments/preview', {
+        method: 'POST',
+        body: { rules, marketableFor, includeNonConsented: includeAll, brandId: brandId || null, ...(existing ? { segmentId: existing.id } : {}) },
+      });
+      if (ticket !== sequence.current) return;
+      if (result.ok) {
+        setPreview(result.data);
+        setPreviewState('ready');
+      } else setPreviewState(result.problem.status === 400 ? 'incomplete' : 'failed');
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [rules, marketableFor, includeAll, brandId, existing]);
+
+  const purposesText = marketableFor.map((purpose) => t(purposeKey(purpose))).join(t('segments.listSeparator'));
+
+  async function save() {
+    if (!name.trim()) {
+      setNameError(t('segments.nameRequired'));
+      return;
+    }
+    setSaving(true);
+    const body = { name: name.trim(), description: description.trim() || null, rules, marketableFor, includeNonConsented: includeAll, ...(existing ? {} : { brandId: brandId || null }) };
+    const result = existing ? await api<Segment>(`/v1/segments/${existing.id}`, { method: 'PATCH', body }) : await api<Segment>('/v1/segments', { method: 'POST', body });
+    setSaving(false);
+    if (!result.ok) {
+      const nameProblem = result.problem.fields.find((field) => field.field === 'name');
+      if (nameProblem) setNameError(nameProblem.message);
+      toast.show({ tone: 'error', message: result.problem.message });
+      return;
+    }
+    toast.show({ tone: 'success', message: t('segments.savedToast', { name: result.data.name }) });
+    if (!existing) router.push(`/audience/segments/${result.data.id}`);
+    else router.refresh();
+  }
+
+  async function duplicate() {
+    if (!existing) return;
+    const result = await api<Segment>(`/v1/segments/${existing.id}/duplicate`, { method: 'POST', body: { name: t('segments.copyName', { name: existing.name }).slice(0, 120) } });
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
+    toast.show({ tone: 'success', message: t('segments.duplicatedToast') });
+    router.push(`/audience/segments/${result.data.id}`);
+  }
+
+  async function setStatus(status: 'active' | 'archived') {
+    if (!existing) return;
+    setConfirmArchive(false);
+    const result = await api<Segment>(`/v1/segments/${existing.id}/status`, { method: 'POST', body: { status } });
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
+    toast.show({ tone: 'success', message: t(status === 'archived' ? 'segments.archivedToast' : 'segments.restoredToast') });
+    router.refresh();
+  }
+
+  return (
+    <>
+      <PageHeader
+        linkAs={Link}
+        breadcrumbs={[{ label: t('segments.tab.segments'), href: '/audience/segments' }]}
+        title={existing ? existing.name : t('segments.newTitle')}
+        subtitle={existing?.status === 'archived' ? <StatusChip tone="neutral">{t('segments.archived')}</StatusChip> : t('segments.builderSubtitle')}
+        actions={
+          <>
+            {existing && props.canViewContacts && (
+              <Link className="btn btn-outline" href={`/audience?segment=${existing.id}`}>
+                {t('segments.viewMembers')}
+              </Link>
+            )}
+            {existing && props.canEdit && existing.status === 'active' && (
+              <Button icon="copy" onClick={() => void duplicate()}>
+                {t('segments.duplicate')}
+              </Button>
+            )}
+            {existing && props.canEdit && (
+              <Button onClick={() => (existing.status === 'active' ? setConfirmArchive(true) : void setStatus('active'))}>{t(existing.status === 'active' ? 'segments.archive' : 'segments.restore')}</Button>
+            )}
+            {!readOnly && (
+              <Button variant="primary" loading={saving} onClick={() => void save()}>
+                {t('segments.save')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="segment-layout">
+        <div className="segment-main">
+          <Card title={t('segments.details')}>
+            <div className="segment-details">
+              <TextField label={t('segments.name')} required value={name} maxLength={120} readOnly={readOnly} error={nameError} onChange={(e) => (setName(e.target.value), setNameError(undefined))} />
+              {(props.context.brands.length > 1 || props.brandRequired) && (
+                <div className="field">
+                  <span className="label-text">{t('segments.brand')}</span>
+                  <FilterSelect
+                    label={t('segments.brand')}
+                    value={brandId}
+                    disabled={Boolean(existing) || readOnly}
+                    placeholder={props.brandRequired ? undefined : t('segments.allBrands')}
+                    options={props.context.brands.map((brand) => ({ value: brand.id, label: brand.name }))}
+                    onChange={(e) => setBrandId(e.target.value)}
+                  />
+                </div>
+              )}
+              <TextAreaField label={t('segments.description')} wide value={description} maxLength={500} rows={2} readOnly={readOnly} onChange={(e) => setDescription(e.target.value)} />
+            </div>
+          </Card>
+          <Card title={t('segments.rules')} actions={<span className="muted small">{t('segments.conditionCount', { count: total, max: MAX_CONDITIONS })}</span>}>
+            <GroupEditor group={rules.root} depth={1} context={props.context} total={total} readOnly={readOnly} onChange={(root) => setRules({ version: 1, root })} />
+          </Card>
+          <Card title={t('segments.consentTitle')}>
+            <p className="muted">{t('segments.consentText')}</p>
+            <div className="segment-purposes" role="group" aria-label={t('segments.marketableFor')}>
+              {PURPOSES.filter((purpose) => purpose !== 'profiling').map((purpose) => (
+                <CheckboxField
+                  key={purpose}
+                  label={t(purposeKey(purpose))}
+                  checked={marketableFor.includes(purpose)}
+                  disabled={readOnly || (marketableFor.length === 1 && marketableFor[0] === purpose)}
+                  onChange={(e) => setMarketableFor(e.target.checked ? [...marketableFor, purpose] : marketableFor.filter((item) => item !== purpose))}
+                />
+              ))}
+            </div>
+            {(props.canIncludeNonConsented || includeAll) && (
+              <div className="segment-include-all">
+                <CheckboxField label={t('segments.includeAll')} checked={includeAll} disabled={readOnly || !props.canIncludeNonConsented} onChange={(e) => setIncludeAll(e.target.checked)} />
+                {includeAll && (
+                  <p className="segment-warning" role="alert">
+                    {t('segments.includeAllWarning')}
+                  </p>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
+        <aside className="segment-side">
+          <Card title={t('segments.preview')} aria-live="polite">
+            {previewState === 'incomplete' ? (
+              <p className="muted">{t('segments.previewIncomplete')}</p>
+            ) : previewState === 'failed' ? (
+              <p className="muted">{t('segments.previewFailed')}</p>
+            ) : (
+              <div className={previewState === 'loading' ? 'segment-count loading' : 'segment-count'}>
+                <strong className="segment-count-number">{preview ? count(preview.count) : '…'}</strong>
+                <span>{t('segments.contactsIn')}</span>
+                {preview && preview.excluded > 0 && !includeAll && <p className="segment-left-out">{t('segments.leftOut', { count: count(preview.excluded), purposes: purposesText })}</p>}
+                {preview && includeAll && <p className="segment-left-out">{t('segments.noneLeftOut')}</p>}
+              </div>
+            )}
+            {preview && previewState !== 'incomplete' && preview.sample.length > 0 && (
+              <>
+                <h3 className="segment-sample-title">{t('segments.sample')}</h3>
+                <ul className="segment-sample">
+                  {preview.sample.map((row, index) => (
+                    <li key={row.id ?? index}>
+                      {row.id && props.canViewContacts ? (
+                        <Link href={`/audience/${row.id}`}>
+                          <bdi>{row.displayName}</bdi>
+                        </Link>
+                      ) : (
+                        <bdi>{row.displayName}</bdi>
+                      )}
+                      <span className="muted small" dir="ltr">
+                        {row.email ?? row.city ?? ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+        </aside>
+      </div>
+      <ConfirmDialog
+        open={confirmArchive}
+        title={t('segments.archiveTitle')}
+        description={t('segments.archiveText')}
+        confirmLabel={t('segments.archive')}
+        onCancel={() => setConfirmArchive(false)}
+        onConfirm={() => void setStatus('archived')}
+      />
+    </>
+  );
+}

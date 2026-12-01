@@ -124,7 +124,7 @@ export function fieldLabel(field: Pick<CustomField, 'labels'>, locale: Locale): 
 }
 
 /** The list's query, as the page address holds it. */
-export type ContactQuery = { q: string; tag: string; brand: string; source: string; consentPurpose: Purpose; consentState: string; sort: string };
+export type ContactQuery = { q: string; tag: string; brand: string; source: string; consentPurpose: Purpose; consentState: string; sort: string; /** M01-06: in a list or segment. */ segment: string };
 
 export function contactQueryOf(params: Record<string, string | string[] | undefined>): ContactQuery {
   const one = (key: string) => (typeof params[key] === 'string' ? (params[key] as string) : '');
@@ -137,6 +137,7 @@ export function contactQueryOf(params: Record<string, string | string[] | undefi
     consentPurpose: (PURPOSES as readonly string[]).includes(purpose) ? (purpose as Purpose) : 'email',
     consentState: [...CONSENT_STATES, 'none'].includes(one('consent')) ? one('consent') : '',
     sort: ['name', 'created', 'updated'].includes(one('sort')) ? one('sort') : 'name',
+    segment: /^[0-9a-f-]{36}$/i.test(one('segment')) ? one('segment') : '',
   };
 }
 
@@ -148,6 +149,7 @@ export function contactsApiPath(query: ContactQuery, cursor?: string | null): st
   if (query.brand) params.set('brand', query.brand);
   if (query.source) params.set('source', query.source);
   if (query.consentState) params.set(`consent.${query.consentPurpose}`, query.consentState);
+  if (query.segment) params.set('segment', query.segment);
   params.set('sort', query.sort);
   params.set('limit', '50');
   if (cursor) params.set('cursor', cursor);
@@ -166,6 +168,7 @@ export function contactsHref(query: ContactQuery): string {
     params.set('consent', query.consentState);
   }
   if (query.sort !== 'name') params.set('sort', query.sort);
+  if (query.segment) params.set('segment', query.segment);
   const text = params.toString();
   return text ? `/audience?${text}` : '/audience';
 }

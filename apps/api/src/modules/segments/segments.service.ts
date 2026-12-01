@@ -137,7 +137,8 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
     if (!background) return;
     const queue = setInterval(() => this.kick(), 2_000);
     const safety = setInterval(() => void this.recomputeEverything().catch((error: Error) => this.logger.warn(`Safety recompute failed: ${error.message.split('\n')[0]}`)), 24 * 60 * 60_000);
-    const first = setTimeout(() => void this.recomputeEverything().catch(() => {}), 5 * 60_000);
+    // Segments never built (e.g. seeded) are built soon after start, without "joined" events.
+    const first = setTimeout(() => void this.buildNew().catch((error: Error) => this.logger.warn(`Segment build failed: ${error.message.split('\n')[0]}`)), 3_000);
     this.timers = [queue, safety, first];
     for (const timer of this.timers) timer.unref();
   }
@@ -696,6 +697,20 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
       const order = await this.database.inTenant(tenantId, (client) => this.ordered(client));
       for (const segment of order) {
         await this.recompute(tenantId, segment.id, { events: true });
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  /** Builds segments that were never built (seeded or restored from a backup), without events. */
+  async buildNew(): Promise<number> {
+    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_segments() AS id'));
+    let count = 0;
+    for (const { id: tenantId } of rows) {
+      const order = await this.database.inTenant(tenantId, (client) => this.ordered(client));
+      for (const segment of order.filter((item) => !item.refreshed_at)) {
+        await this.recompute(tenantId, segment.id, { events: false });
         count += 1;
       }
     }

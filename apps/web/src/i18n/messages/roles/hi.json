@@ -82,7 +82,7 @@
   "roles.permission.countryPacksCheck": "भेजने से पहले देश के नियमों से जाँचना",
   "roles.permission.integrationsView": "इंटीग्रेशन और उनकी सिंक स्थिति देखें",
   "roles.permission.integrationsManage": "फ़ाइनेंस, CRM और चैनल जोड़ना",
-  "roles.permission.contactsView": "संपर्क और सेगमेंट देखना",
+  "roles.permission.contactsView": "संपर्क देखना",
   "roles.permission.contactsEdit": "संपर्क, सहमति और सेगमेंट बदलना",
   "roles.permission.contactsExport": "संपर्क एक्सपोर्ट करना",
   "roles.permission.planView": "योजना और लक्ष्य देखना",
@@ -109,5 +109,9 @@
   "roles.permission.noticesManage": "गोपनीयता सूचनाएँ लिखना और प्रकाशित करना",
   "roles.area.notices": "गोपनीयता सूचनाएँ",
   "roles.permission.privacyManage": "गोपनीयता अधिकार अनुरोध दर्ज करना और उनका जवाब देना: व्यक्ति का डेटा निर्यात करना, मिटाना",
-  "roles.area.privacy": "गोपनीयता अनुरोध"
+  "roles.area.privacy": "गोपनीयता अनुरोध",
+  "roles.area.segments": "सूचियाँ और सेगमेंट",
+  "roles.permission.segmentsView": "सूचियाँ और सेगमेंट देखना",
+  "roles.permission.segmentsEdit": "सूचियाँ और सेगमेंट बनाना और बदलना",
+  "roles.permission.segmentsIncludeNonConsented": "बिना सहमति वाले लोगों को शामिल करना (सेवा संदेश)"
 }

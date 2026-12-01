@@ -1,4 +1,7 @@
 import '../contacts.css';
+import '../segments.css';
+import { ContactMemberships } from '@/components/segments/list-detail';
+import type { Segment } from '@/lib/segments';
 import { notFound } from 'next/navigation';
 import { ContactProfile } from '@/components/contacts/contact-profile';
 import { NoAccess } from '@/components/no-access';
@@ -25,8 +28,14 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     can(session, 'integrations:view') ? serverGet<{ status: string }>('/v1/integrations/crm') : Promise.resolve(null),
   ]);
   if (!contact) notFound();
+  // M01-06: the lists and segments the person is in.
+  const [memberships, lists] = await Promise.all([
+    serverGet<{ items: { id: string; kind: 'list' | 'segment'; name: string }[] }>(`/v1/segments/of-contact/${contact.id}`),
+    can(session, 'segments:edit') ? serverGet<{ items: Segment[] }>('/v1/lists') : Promise.resolve(null),
+  ]);
   const company = session.company;
   return (
+    <>
     <ContactProfile
       key={contact.id}
       contact={contact}
@@ -38,5 +47,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
       canEdit={can(session, 'contacts:edit')}
       crmLinked={crm?.status === 'connected'}
     />
+    <ContactMemberships contactId={contact.id} items={memberships?.items ?? []} lists={lists?.items ?? []} canEdit={can(session, 'segments:edit') && contact.status === 'active'} />
+    </>
   );
 }

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",
-    "db:reset": "node scripts/db-reset.ts"
+    "db:reset": "node scripts/db-reset.ts",
+    "perf:segments": "node scripts/perf-segments.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.2",

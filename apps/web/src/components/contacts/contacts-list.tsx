@@ -9,6 +9,7 @@ import { LANGUAGE_NAMES } from '@/i18n/locale-basics';
 import { formatDate } from '@/i18n/dates';
 import { api } from '@/lib/api-client';
 import { CONSENT_STATES, CONSENT_TONES, type Contact, type ContactPage, type ContactQuery, consentKey, contactsApiPath, contactsHref, PURPOSES, purposeKey } from '@/lib/contacts';
+import { AudienceTabs } from '../segments/segments-list';
 import { AddContactSheet, type FormContext } from './contact-form';
 
 /** The column set a person picked, kept on this device. */
@@ -55,6 +56,8 @@ export function ContactsList(props: {
   companyCountry: string;
   timeZone: string;
   canEdit: boolean;
+  /** M01-06: "View members" of this list or segment. */
+  segmentName?: string | null;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -68,7 +71,7 @@ export function ContactsList(props: {
   useEffect(() => setHidden(readHidden()), []);
   const { query } = props;
   const go = (next: Partial<ContactQuery>) => router.push(contactsHref({ ...query, ...next }));
-  const filtered = Boolean(query.q || query.tag || query.brand || query.source || query.consentState);
+  const filtered = Boolean(query.q || query.tag || query.brand || query.source || query.consentState || query.segment);
 
   useEffect(() => {
     if (search === query.q) return;
@@ -167,6 +170,13 @@ export function ContactsList(props: {
           </>
         }
       />
+      <AudienceTabs selected="contacts" />
+      {query.segment && (
+        <div className="segment-filter">
+          <StatusChip tone="info">{t('segments.filteredBy', { name: props.segmentName ?? '' })}</StatusChip>
+          <Link href={contactsHref({ ...query, segment: '' })}>{t('segments.clearSegment')}</Link>
+        </div>
+      )}
       <Card className="contacts-card">
         {props.page === null ? (
           <ErrorState title={t('contacts.loadFailed')} />
