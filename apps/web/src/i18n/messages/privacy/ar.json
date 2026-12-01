@@ -7,7 +7,7 @@
   "privacy.addIntro": "لطلب وصل بالبريد الإلكتروني أو الهاتف أو الرسالة أو شخصيًا. تاريخ الاستحقاق بعد {days} يومًا من استلامه.",
   "privacy.save": "سجّل الطلب",
   "privacy.recorded": "سُجّل الطلب رقم {number}.",
-  "privacy.overdueBanner": "{count} طلبات متأخرة. وهي موجودة أيضًا في صندوق الوارد.",
+  "privacy.overdueBanner": "طلبات متأخرة: {count}. وهي موجودة أيضًا في صندوق الوارد.",
   "privacy.filter": "عرض",
   "privacy.filter.open": "الطلبات المفتوحة",
   "privacy.filter.all": "كل الطلبات",

@@ -16,7 +16,7 @@
   "imports.upload.privacy": "फ़ाइल ख़ुद नहीं रखी जाती: केवल उसकी पंक्तियाँ, और वह भी इंपोर्ट पूरा होने तक।",
   "imports.upload.tooLarge": "फ़ाइल 10 MB से बड़ी है। इसे छोटी फ़ाइलों में बाँटें।",
   "imports.map.intro": "{file}: {rows} पंक्तियाँ। देखें कि हर कॉलम कहाँ जाएगा। \"इंपोर्ट न करें\" वाले कॉलम छोड़ दिए जाते हैं।",
-  "imports.map.field": "\"{column}\" के लिए फ़ील्ड",
+  "imports.map.field": "इस रूप में इंपोर्ट करें",
   "imports.map.brand": "जिन पंक्तियों में ब्रांड नहीं है, उनके लिए ब्रांड",
   "imports.map.needIdentifier": "कम से कम एक कॉलम को ईमेल, फ़ोन या WhatsApp से जोड़ें।",
   "imports.target.ignore": "इंपोर्ट न करें",
@@ -97,5 +97,7 @@
   "imports.history.emptyText": "पूरे हुए इंपोर्ट यहाँ फ़ाइल के नाम, चलाने वाले और गिनती के साथ दिखते हैं।",
   "imports.status.draft": "अधूरा",
   "imports.status.completed": "इंपोर्ट हुआ",
-  "imports.status.discarded": "रद्द"
+  "imports.status.discarded": "रद्द",
+  "imports.history.created": "नए संपर्क",
+  "imports.history.consent": "सहमति रिकॉर्ड"
 }

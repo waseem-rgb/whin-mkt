@@ -190,8 +190,8 @@ export function ImportWizard(props: Props) {
     { id: 'when', header: t('imports.history.when'), value: (row) => formatDateTime(t, row.completedAt ?? row.createdAt, props.timeZone), mobile: true },
     { id: 'status', header: t('imports.history.status'), value: (row) => t(`imports.status.${row.status}` as MessageKey), render: (row) => <StatusChip tone={row.status === 'completed' ? 'success' : 'neutral'}>{t(`imports.status.${row.status}` as MessageKey)}</StatusChip>, mobile: true },
     { id: 'rows', header: t('imports.history.rows'), value: (row) => row.rowCount, align: 'end' },
-    { id: 'created', header: t('imports.count.create'), value: (row) => row.counts.create ?? 0, align: 'end' },
-    { id: 'consent', header: t('imports.count.consentRecords'), value: (row) => row.counts.consentRecords ?? 0, align: 'end' },
+    { id: 'created', header: t('imports.history.created'), value: (row) => row.counts.create ?? 0, align: 'end' },
+    { id: 'consent', header: t('imports.history.consent'), value: (row) => row.counts.consentRecords ?? 0, align: 'end' },
   ];
 
   return (
@@ -241,7 +241,7 @@ export function ImportWizard(props: Props) {
                       <bdi>{draft.sampleRows.map((row) => row[index]).filter(Boolean).slice(0, 2).join(' · ') || '—'}</bdi>
                     </span>
                   </div>
-                  <SelectField label={t('imports.map.field', { column: heading })} value={mapping[heading] ?? 'ignore'} options={targetOptions} onChange={(event) => setMapping({ ...mapping, [heading]: event.target.value })} />
+                  <SelectField label={t('imports.map.field')} value={mapping[heading] ?? 'ignore'} options={targetOptions} onChange={(event) => setMapping({ ...mapping, [heading]: event.target.value })} />
                 </div>
               ))}
             </div>

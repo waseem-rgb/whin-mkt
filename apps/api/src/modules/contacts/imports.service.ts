@@ -224,7 +224,7 @@ export class ImportsService {
       const { rows } = await client.query<ImportRow>(
         `SELECT id, file_name, format, status, row_count, headings, NULL AS rows, mapping, consent, duplicate_policy, brand_id, counts,
                 created_by_name, created_at, completed_at
-           FROM contacts.imports WHERE ${this.mine(company)} AND status <> 'discarded' ORDER BY created_at DESC LIMIT 100`,
+           FROM contacts.imports WHERE ${this.mine(company)} AND status = 'completed' ORDER BY created_at DESC LIMIT 100`,
         company.brandIds === null ? [] : [company.userId],
       );
       return { items: rows.map(summaryOf) };

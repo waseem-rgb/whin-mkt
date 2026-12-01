@@ -16,7 +16,7 @@
   "imports.upload.privacy": "The file itself is not kept: only its rows, and only until the import is finished.",
   "imports.upload.tooLarge": "The file is larger than 10 MB. Split it into smaller files.",
   "imports.map.intro": "{file}: {rows} rows. Check where each column goes. Columns set to \"Do not import\" are left out.",
-  "imports.map.field": "Field for \"{column}\"",
+  "imports.map.field": "Import as",
   "imports.map.brand": "Brand for rows without one",
   "imports.map.needIdentifier": "Map at least one column to email, phone or WhatsApp.",
   "imports.target.ignore": "Do not import",
@@ -97,5 +97,7 @@
   "imports.history.emptyText": "Finished imports appear here with the file name, who ran them and the counts.",
   "imports.status.draft": "Not finished",
   "imports.status.completed": "Imported",
-  "imports.status.discarded": "Discarded"
+  "imports.status.discarded": "Discarded",
+  "imports.history.created": "New contacts",
+  "imports.history.consent": "Consent records"
 }

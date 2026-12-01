@@ -153,9 +153,11 @@ export function PrivacyRequests(props: {
             <TextField label={t('privacy.test.from')} dir="ltr" value={test.from} onChange={(event) => setTest({ ...test, from: event.target.value })} />
             <TextField label={t('privacy.test.text')} value={test.text} onChange={(event) => setTest({ ...test, text: event.target.value })} />
           </div>
-          <Button onClick={runTest} disabled={!test.from.trim() || !test.text.trim()}>
-            {t('privacy.test.send')}
-          </Button>
+          <div className="import-actions">
+            <Button onClick={runTest} disabled={!test.from.trim() || !test.text.trim()}>
+              {t('privacy.test.send')}
+            </Button>
+          </div>
           {testResult && (
             <div className="privacy-test-result" role="status">
               <StatusChip tone={testResult.result === 'opted_out' || testResult.result === 'opted_in' ? 'success' : 'neutral'}>{t(`privacy.test.result.${part(testResult.result)}` as MessageKey)}</StatusChip>

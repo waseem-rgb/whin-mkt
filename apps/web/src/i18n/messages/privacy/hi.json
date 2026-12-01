@@ -7,7 +7,7 @@
   "privacy.addIntro": "ईमेल, फ़ोन, पत्र या आमने-सामने मिले अनुरोध के लिए। नियत तारीख़ मिलने के {days} दिन बाद है।",
   "privacy.save": "अनुरोध दर्ज करें",
   "privacy.recorded": "अनुरोध #{number} दर्ज हुआ।",
-  "privacy.overdueBanner": "{count} अनुरोधों की समय-सीमा निकल चुकी है। वे इनबॉक्स में भी हैं।",
+  "privacy.overdueBanner": "समय-सीमा पार अनुरोध: {count}। ये इनबॉक्स में भी हैं।",
   "privacy.filter": "दिखाएँ",
   "privacy.filter.open": "खुले अनुरोध",
   "privacy.filter.all": "सभी अनुरोध",

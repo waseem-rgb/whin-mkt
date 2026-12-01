@@ -11,7 +11,7 @@
 .import-drop-title { font-weight: 600; }
 .import-drop input { min-block-size: 44px; max-inline-size: 100%; }
 .import-map { display: grid; gap: var(--sp-3); }
-.import-map-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: end; padding-block-end: var(--sp-3); border-block-end: 1px solid var(--border); }
+.import-map-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: center; padding-block-end: var(--sp-3); border-block-end: 1px solid var(--border); }
 .import-map-row > div:first-child { display: grid; gap: var(--sp-1); min-inline-size: 0; overflow-wrap: anywhere; }
 .import-purposes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
 .import-proof { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); padding: var(--sp-4); margin: 0; }

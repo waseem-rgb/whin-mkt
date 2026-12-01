@@ -16,7 +16,7 @@
   "imports.upload.privacy": "لا يُحفظ الملف نفسه: تُحفظ صفوفه فقط، وحتى انتهاء الاستيراد.",
   "imports.upload.tooLarge": "حجم الملف أكبر من 10 ميغابايت. قسّمه إلى ملفات أصغر.",
   "imports.map.intro": "{file}: ‏{rows} صفًا. تحقّق من وجهة كل عمود. الأعمدة المضبوطة على \"لا تستورد\" تُترك.",
-  "imports.map.field": "الحقل لـ \"{column}\"",
+  "imports.map.field": "استيراد كـ",
   "imports.map.brand": "العلامة التجارية للصفوف التي لا تذكرها",
   "imports.map.needIdentifier": "اربط عمودًا واحدًا على الأقل بالبريد الإلكتروني أو الهاتف أو واتساب.",
   "imports.target.ignore": "لا تستورد",
@@ -97,5 +97,7 @@
   "imports.history.emptyText": "تظهر هنا عمليات الاستيراد المكتملة مع اسم الملف ومن نفّذها والأعداد.",
   "imports.status.draft": "غير مكتمل",
   "imports.status.completed": "مستورد",
-  "imports.status.discarded": "مُلغى"
+  "imports.status.discarded": "مُلغى",
+  "imports.history.created": "جهات اتصال جديدة",
+  "imports.history.consent": "سجلات الموافقة"
 }

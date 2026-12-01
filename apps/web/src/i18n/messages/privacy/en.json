@@ -7,7 +7,7 @@
   "privacy.addIntro": "For a request received by email, phone, letter or in person. The due date is {days} days from when it was received.",
   "privacy.save": "Record request",
   "privacy.recorded": "Request #{number} recorded.",
-  "privacy.overdueBanner": "{count} requests are overdue. They are also in the Inbox.",
+  "privacy.overdueBanner": "Overdue requests: {count}. They are also in the Inbox.",
   "privacy.filter": "Show",
   "privacy.filter.open": "Open requests",
   "privacy.filter.all": "All requests",
