@@ -54,6 +54,7 @@ export class ApiErrorFilter implements ExceptionFilter {
               message: messageIn(field.code, language),
             })),
           }),
+          ...(error.details && { details: error.details }),
           requestId,
         },
       });

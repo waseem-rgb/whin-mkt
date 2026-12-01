@@ -20,6 +20,9 @@ export const PERMISSION_INFO = {
   'contacts:view': 'See contacts, lists and segments',
   'contacts:edit': 'Create and change contacts, consent records, lists and segments',
   'contacts:export': 'Export contacts to a file',
+  // M01-01, M01-04: the company's contact fields and privacy notices.
+  'contacts:fields': 'Define the company’s own contact fields',
+  'notices:manage': 'Write and publish privacy notices',
   'plan:view': 'See the marketing plan and goals',
   'plan:edit': 'Create and change the marketing plan and goals',
   'budget:view': 'See budgets and spend',

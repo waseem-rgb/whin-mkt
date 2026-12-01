@@ -15,6 +15,7 @@ import {
   type Page,
   type ReasonCode,
   SYNC_TYPES,
+  type SyncType,
   type System,
   type TestOutcome,
 } from './link-types.js';
@@ -149,6 +150,16 @@ export class IntegrationsService {
   };
 
   // ------------------------------------------------------------ links for later stories
+
+  private readonly syncHandlers = new Map<string, (tenantId: string, items: unknown[]) => Promise<void>>();
+
+  /**
+   * M01-01: a module stores what "Sync now" pulls of one data type (e.g. CRM contacts). The
+   * handler runs for each page, after the page is fetched.
+   */
+  onSynced(system: System, type: SyncType, handler: (tenantId: string, items: unknown[]) => Promise<void>): void {
+    this.syncHandlers.set(`${system}:${type}`, handler);
+  }
 
   /** The company's Finance link: the mock in mock mode (also before anything is saved), else live. */
   async finance(tenantId: string): Promise<FinanceLink> {
@@ -320,6 +331,7 @@ export class IntegrationsService {
         while (more) {
           const page: Page<unknown> = await listOf(link, type)(cursors[type] ?? null, 200);
           counts[type] += page.items.length;
+          await this.syncHandlers.get(`${system}:${type}`)?.(tenantId, page.items);
           if (page.nextCursor) cursors[type] = page.nextCursor;
           more = page.hasMore;
         }

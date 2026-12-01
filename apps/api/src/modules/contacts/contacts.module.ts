@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { CountryPacksModule } from '../country-packs/country-packs.module.js';
+import { IntegrationsModule } from '../integrations/integrations.module.js';
+import { ContactEventsService } from './contact-events.service.js';
+import { ConsentService } from './consent.service.js';
+import { ContactsController, NoticesController, PublicNoticesController } from './contacts.controller.js';
+import { ContactsService } from './contacts.service.js';
+import { NoticesService } from './notices.service.js';
+
+/**
+ * M01-01, M01-03, M01-04: contacts, consent ledger, privacy notices. Later modules import it for
+ * ContactEventsService.record() (timeline), ConsentService.status() / forCompliance() (the
+ * Compliance guard, segments) and NoticesService.currentNotice() (forms and pages).
+ */
+@Module({
+  imports: [IntegrationsModule, CountryPacksModule],
+  controllers: [ContactsController, NoticesController, PublicNoticesController],
+  providers: [ContactsService, ContactEventsService, ConsentService, NoticesService],
+  exports: [ContactsService, ContactEventsService, ConsentService, NoticesService],
+})
+export class ContactsModule {}
