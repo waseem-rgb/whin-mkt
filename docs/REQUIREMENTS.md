@@ -42,7 +42,7 @@ Requirements: R-ROLE-1 permissions are checked by the API, not only hidden in th
 2. **Agents propose, people approve.** Anything that contacts customers or spends money above the set limits waits in the Inbox.
 3. **Compliance by default.** The Compliance guard checks every send; it can block, and it cannot be switched off.
 4. **Same look as WHIN-Finance.** The WHINERP UI/UX Handbook v1.0 applies verbatim (see `design/`).
-5. **Real money.** Budgets, spend and revenue come from WHIN-Finance; ROI is never an estimate when Finance is linked.
+5. **Standalone first, integrated when linked** ([ADR-0002](adr/0002-standalone-first.md)). Every feature works with WHIN-MKT alone (built-in contacts, lead pipeline, budgets, spend and revenue records). WHIN-Finance, WHIN-CRM and WHIN-HR are optional links; when linked they become the source of truth for their data. Reports say where each figure comes from; ROI is never an estimate when revenue comes from recorded payments or Finance.
 6. **Three modes, one data set.** Autopilot, Guided (default), Expert change how much is shown, never the data.
 
 ## 4. Information hierarchy (core data model)
@@ -208,6 +208,8 @@ Agents: Strategist, Content, Audience, Journey, Compliance guard, Ads, Lead, Ana
 R-PACK-1 a new country pack must be addable as data (rules, templates, holidays, languages) within 6 weeks, without code changes to modules. (`M00-07`)
 
 ## 9. Integrations
+
+Every integration is **optional** (ADR-0002): WHIN-MKT works without any of them, and each one replaces a built-in source only when the customer links it.
 
 | System | Direction | Data |
 | --- | --- | --- |

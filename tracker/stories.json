@@ -482,7 +482,7 @@
     "Fields: name, email, phone (E.164), WhatsApp, language, city, country, company, source, owner, tags, custom fields",
     "Duplicates detected on email/phone",
     "Timeline of messages, visits, forms, purchases",
-    "Synced two-way with WHIN-CRM"
+    "Works on its own; two-way sync with WHIN-CRM (or another CRM) only when linked"
    ],
    "priority": "Must",
    "size": "M",
@@ -493,7 +493,7 @@
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
   },
   {
    "id": "M01-02",
@@ -850,12 +850,12 @@
   {
    "id": "M03-03",
    "module": "M03",
-   "title": "Sync budgets with WHIN-Finance",
+   "title": "Budgets in WHIN-MKT, synced to WHIN-Finance when linked",
    "story": "As a finance user, I want marketing budgets to exist as Finance cost-centre budgets so that there is one truth.",
    "acceptance": [
-    "Approved budget creates/updates Finance budget lines",
-    "Campaign = cost centre/tag in Finance",
-    "Errors shown with retry",
+    "Budget lines are kept in WHIN-MKT and work with no other app",
+    "When WHIN-Finance is linked, an approved budget creates/updates Finance budget lines (campaign = cost centre/tag)",
+    "Errors shown with retry; switching the link on/off never duplicates budgets",
     "Mock Finance works locally"
    ],
    "priority": "Must",
@@ -867,18 +867,18 @@
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
   },
   {
    "id": "M03-04",
    "module": "M03",
-   "title": "Actuals from Finance",
+   "title": "Spend actuals (entered, imported or from Finance)",
    "story": "As a marketing manager, I want POs, bills and card spend tagged to campaigns to show as committed and actual so that I see real spend.",
    "acceptance": [
-    "Committed (POs) and actual (posted bills) per campaign/channel",
-    "Untagged spend listed for tagging",
-    "Refresh every 15 min and on demand",
-    "Amounts match Finance to the paisa/fils"
+    "Standalone: spend entered by hand or imported (CSV) per campaign/channel, with receipts",
+    "Linked: committed (POs) and actual (posted bills, card spend) from WHIN-Finance replace entered spend for that company",
+    "Untagged spend listed for tagging; the source of each figure is shown",
+    "Refresh every 15 min and on demand; amounts match the source to the paisa/fils"
    ],
    "priority": "Must",
    "size": "M",
@@ -889,7 +889,7 @@
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
   },
   {
    "id": "M03-05",
@@ -1362,7 +1362,7 @@
     "Assign, note, tag, close",
     "24-hour service window shown",
     "AI reply drafts",
-    "Create lead/task in CRM from chat"
+    "Create lead/task in the built-in pipeline (or in the CRM when linked) from chat"
    ],
    "priority": "Should",
    "size": "M",
@@ -1554,12 +1554,12 @@
   {
    "id": "M08-05",
    "module": "M08",
-   "title": "MQL → SQL hand-off to WHIN-CRM",
+   "title": "MQL → SQL hand-off (built-in pipeline, CRM when linked)",
    "story": "As a sales manager, I want qualified leads in CRM with a summary so that we call them fast.",
    "acceptance": [
-    "At threshold: create/update lead in CRM with owner rules",
+    "Built-in lead pipeline: at threshold a lead becomes MQL → SQL with owner rules, statuses accepted/rejected/won/lost; works with no CRM",
+    "When a CRM is linked: create/update the lead there and take status back from it",
     "AI summary of interest and activity",
-    "Status back from CRM (accepted, rejected, won, lost)",
     "SLA alert if not contacted in set hours"
    ],
    "priority": "Must",
@@ -1571,7 +1571,7 @@
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
   },
   {
    "id": "M09-01",
@@ -1601,7 +1601,7 @@
    "title": "Triggers",
    "story": "As a marketer, I want journeys to start on form fill, page visit, purchase, date or segment entry so that messages are timely.",
    "acceptance": [
-    "Triggers: form, page, purchase (Finance invoice), date/anniversary, segment join, CRM stage",
+    "Triggers: form, page, purchase (recorded in WHIN-MKT, or a Finance invoice when linked), date/anniversary, segment join, lead stage (built-in pipeline or CRM)",
     "Re-entry rules",
     "Test with a contact",
     "Trigger events logged"
@@ -1625,7 +1625,7 @@
    "acceptance": [
     "Send email/WhatsApp/SMS/push (through Compliance guard)",
     "Change score, add tag, update field",
-    "Create CRM task/lead",
+    "Create task/lead (built-in pipeline, or CRM when linked)",
     "Add/remove ad audience"
    ],
    "priority": "Must",
@@ -1735,7 +1735,7 @@
    "acceptance": [
     "Counts and conversion per stage",
     "By campaign, channel, brand, period",
-    "Data from Marketing, CRM, Finance",
+    "Data from WHIN-MKT; CRM and Finance stages added when linked",
     "Export"
    ],
    "priority": "Must",
@@ -1752,13 +1752,13 @@
   {
    "id": "M10-03",
    "module": "M10",
-   "title": "Campaign ROI from Finance invoices",
+   "title": "Campaign ROI (built-in records, Finance when linked)",
    "story": "As an owner, I want ROI on real revenue so that I know what pays back.",
    "acceptance": [
-    "Spend = Finance actuals; revenue = paid invoices linked to contacts/deals",
-    "ROI per campaign and channel",
+    "Spend = WHIN-MKT spend records, or Finance actuals when linked; revenue = won deals/orders recorded in WHIN-MKT, or paid invoices from Finance when linked",
+    "ROI per campaign and channel, with the source of each figure shown",
     "Currency per company",
-    "Matches Finance totals"
+    "Matches the source totals"
    ],
    "priority": "Must",
    "size": "L",
@@ -1769,7 +1769,7 @@
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
   },
   {
    "id": "M10-04",
@@ -1977,7 +1977,7 @@
    "acceptance": [
     "Comments, DMs, mentions",
     "Assign, tag, AI reply draft",
-    "Create lead in CRM",
+    "Create lead (built-in pipeline, or CRM when linked)",
     "Sentiment flag"
    ],
    "priority": "Should",
@@ -2130,9 +2130,9 @@
    "story": "As a marketer, I want free and paid tickets so that we can run paid events.",
    "acceptance": [
     "Ticket types, promo codes",
-    "Payment via WHIN-Finance payment links",
-    "Invoices created in Finance",
-    "Refunds"
+    "Standalone: payment through a payment-gateway connector with a receipt; linked: WHIN-Finance payment links and invoices",
+    "Refunds through the same provider",
+    "Mock gateway works locally"
    ],
    "priority": "Should",
    "size": "M",
@@ -2143,7 +2143,7 @@
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
   },
   {
    "id": "M14-03",
@@ -2196,7 +2196,7 @@
    "story": "As a marketer, I want points from paid invoices so that loyal customers are rewarded.",
    "acceptance": [
     "Earn rules per amount/product",
-    "Points from Finance invoices (no double entry)",
+    "Points from purchases recorded in WHIN-MKT, or from Finance invoices when linked (never both)",
     "Expiry rules",
     "Balance on contact"
    ],
@@ -2218,7 +2218,7 @@
    "story": "As a marketer, I want rewards and tiers so that members have goals.",
    "acceptance": [
     "Reward catalogue",
-    "Redemption creates credit note/discount in Finance",
+    "Redemption creates a discount code in WHIN-MKT (a credit note in Finance when linked)",
     "Tiers with benefits",
     "Member messages"
    ],
@@ -2240,7 +2240,7 @@
    "story": "As a marketer, I want referral codes so that customers bring friends.",
    "acceptance": [
     "Unique code/link per contact",
-    "Reward both sides on first paid invoice",
+    "Reward both sides on the first paid purchase (WHIN-MKT or Finance)",
     "Fraud checks",
     "Referral report"
    ],
@@ -2306,7 +2306,7 @@
    "story": "As a manager, I want detractors and promoters acted on so that feedback leads to action.",
    "acceptance": [
     "Promoter/passive/detractor segments",
-    "CRM task for detractors",
+    "Task for detractors (built-in pipeline, or CRM when linked)",
     "Referral invite for promoters",
     "AI theme summary of comments"
    ],
@@ -2371,7 +2371,7 @@
    "title": "Predictive lead and churn scores",
    "story": "As a manager, I want predicted conversion and churn so that we focus effort.",
    "acceptance": [
-    "Trained on won deals and paid invoices per tenant",
+    "Trained on won deals and purchases per tenant (from WHIN-MKT or linked apps)",
     "Score with top reasons",
     "Segments by score",
     "Monthly retrain and drift check"

@@ -13,7 +13,7 @@ Design principles
 2. **Agents propose, people approve.** AI agents draft plans, content, segments, journeys and reports; anything that spends money or contacts customers waits in the Inbox for one-tap approval (configurable per mode).
 3. **Compliance built in, not bolted on.** Consent ledger, quiet hours, sender rules and template rules per country are checked automatically before every send.
 4. **Same look as WHIN-Finance.** WHINERP UI/UX Handbook v1.0 verbatim: navy header, Menu drawer, Home hero + Top apps, AI suggestion chips, EN / العربية / हिन्दी, light/dark, 1440/834/390.
-5. **Money ties to Finance.** Budgets, POs, bills and revenue come from WHIN-Finance, so ROI is real ROI, not "estimated".
+5. **Standalone first, integrated when linked** ([ADR-0002](adr/0002-standalone-first.md)). WHIN-MKT works completely on its own — its own sign-in, contacts, lead pipeline, budgets, spend and revenue records. When the customer also has WHIN-Finance, WHIN-CRM or WHIN-HR, WHIN-MKT links to them and uses them as the source of truth (budgets and actuals from Finance, revenue from paid invoices, leads to CRM), so ROI is then real ROI.
 
 ---
 

@@ -81,8 +81,8 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | --- | --- | --- | --- | --- | --- | --- |
 | M03-01 | Marketing plan and goals | Must | M | To do |  |  |
 | M03-02 | Budget split | Must | M | To do |  |  |
-| M03-03 | Sync budgets with WHIN-Finance | Must | L | To do |  |  |
-| M03-04 | Actuals from Finance | Must | M | To do |  |  |
+| M03-03 | Budgets in WHIN-MKT, synced to WHIN-Finance when linked | Must | L | To do |  |  |
+| M03-04 | Spend actuals (entered, imported or from Finance) | Must | M | To do |  |  |
 | M03-05 | Strategist agent plan draft | Should | M | To do |  |  |
 | M03-06 | Pacing alerts | Should | S | To do |  |  |
 
@@ -148,7 +148,7 @@ Forms, landing pages, pop-ups, lead scoring, MQL to SQL hand-off to WHIN-CRM.
 | M08-02 | Landing page builder | Must | L | To do |  |  |
 | M08-03 | Pop-ups | Could | S | To do |  |  |
 | M08-04 | Lead scoring model | Must | M | To do |  |  |
-| M08-05 | MQL → SQL hand-off to WHIN-CRM | Must | M | To do |  |  |
+| M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | To do |  |  |
 
 ## M09 · Journeys and automation — Not started
 
@@ -171,7 +171,7 @@ Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Anal
 | --- | --- | --- | --- | --- | --- | --- |
 | M10-01 | Home figures and dashboards | Must | M | To do |  |  |
 | M10-02 | Funnel report | Must | M | To do |  |  |
-| M10-03 | Campaign ROI from Finance invoices | Must | L | To do |  |  |
+| M10-03 | Campaign ROI (built-in records, Finance when linked) | Must | L | To do |  |  |
 | M10-04 | Attribution models | Should | L | To do |  |  |
 | M10-05 | Analyst agent weekly report | Should | M | To do |  |  |
 
