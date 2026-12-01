@@ -47,3 +47,27 @@
   .rule-row > button:last-child { justify-self: end; min-height: 44px; min-width: 44px; }
   .segment-purposes { gap: var(--sp-3); }
 }
+
+/* M01-07: "Describe your audience" (Audience agent draft) */
+.segment-ai-draft-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  margin-block-start: var(--sp-3);
+}
+.segment-ai-draft-ask > .field {
+  flex: 1 1 320px;
+  min-inline-size: 0;
+}
+.segment-ai-draft .mkt-ai-chip {
+  margin-block-start: var(--sp-4);
+}
+.segment-ai-draft-explanation {
+  margin: 0 0 var(--sp-2);
+  font-weight: 600;
+}
+.segment-ai-draft-rules,
+.segment-ai-draft-count {
+  margin: 0 0 var(--sp-2);
+}

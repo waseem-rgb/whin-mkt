@@ -25,6 +25,7 @@ export default async function SegmentPage(props: { params: Promise<{ id: string 
       segment={segment}
       context={context}
       canEdit={can(session, 'segments:edit')}
+      canDraft={can(session, 'agents:use')}
       canIncludeNonConsented={can(session, 'segments:include-non-consented')}
       canViewContacts={can(session, 'contacts:view')}
       brandRequired={session.brandIds !== null}

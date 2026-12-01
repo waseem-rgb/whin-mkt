@@ -20,6 +20,7 @@ import {
   SEGMENT_PURPOSES,
   type SegmentPurpose,
 } from './segment-rules.js';
+import type { DraftContext } from './segment-rules-guide.js';
 
 export type SegmentKind = 'list' | 'segment';
 
@@ -265,6 +266,38 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
 
   schema() {
     return RULES_SCHEMA;
+  }
+
+  /**
+   * M01-07: what an AI draft may use: the company's active custom fields and the active lists and
+   * segments this person may see (Agency: their brands' only).
+   */
+  async draftContext(company: CompanyContext): Promise<DraftContext> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const fields = await client.query<{ key: string; label_en: string; type: CustomFieldType; options: string[] }>(
+        `SELECT key, label_en, type, options FROM contacts.custom_fields WHERE status = 'active' ORDER BY position, key`,
+      );
+      const params = new Params();
+      const refs = await client.query<{ id: string; kind: SegmentKind; name: string }>(
+        `SELECT s.id, s.kind, s.name FROM segments.segments s WHERE s.status = 'active' AND ${this.visible(company, params)} ORDER BY s.kind, lower(s.name) LIMIT 60`,
+        params.values,
+      );
+      return {
+        customFields: fields.rows.map((row) => ({ key: row.key, label: row.label_en, type: row.type, options: row.options })),
+        references: refs.rows.map((row) => ({ id: row.id, kind: row.kind, name: row.name })),
+      };
+    });
+  }
+
+  /** M01-07: the cities the company's visible contacts are in (lower case), to check AI drafts. */
+  async knownCities(company: CompanyContext, cities: string[]): Promise<Set<string>> {
+    if (!cities.length) return new Set();
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const params = new Params([cities.map((city) => city.toLowerCase())]);
+      const scope = company.brandIds === null ? 'TRUE' : `c.brand_ids && ${params.p(company.brandIds, '::uuid[]')}`;
+      const { rows } = await client.query<{ city: string }>(`SELECT DISTINCT lower(c.city) AS city FROM contacts.contacts c WHERE lower(c.city) = ANY($1::text[]) AND ${scope}`, params.values);
+      return new Set(rows.map((row) => row.city));
+    });
   }
 
   // ------------------------------------------------------------ rules: context, checks, SQL

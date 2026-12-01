@@ -218,7 +218,7 @@ export function checkRules(rules: unknown, context: RulesContext): FieldProblem[
 
 type ConditionProblem = 'value' | 'invalid_choice' | 'field_invalid';
 
-function checkValue(operator: string, value: unknown, kind: 'text' | 'code' | 'language' | 'uuid' | 'tags' | 'date' | 'number' | 'select', options: string[] = []): boolean {
+export function checkValue(operator: string, value: unknown, kind: 'text' | 'code' | 'language' | 'uuid' | 'tags' | 'date' | 'number' | 'select', options: string[] = []): boolean {
   if (operator === 'is_empty' || operator === 'is_not_empty') return value === undefined;
   if (kind === 'date') {
     if (operator === 'between') return typeof value === 'object' && value !== null && !Array.isArray(value) && isDate((value as { from: string }).from) && isDate((value as { to: string }).to) && (value as { from: string }).from <= (value as { to: string }).to;

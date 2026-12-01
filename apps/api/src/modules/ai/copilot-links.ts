@@ -68,6 +68,9 @@ export function appLink(company: CompanyContext, input: Record<string, unknown>)
       if (rules) query.set('rules', rules);
       const name = text(input.name, 120);
       if (name) query.set('name', name);
+      // M01-07: "Make a segment of…": the builder opens with the description filled in.
+      const describe = text(input.describe, 500);
+      if (describe) query.set('describe', describe);
       const rest = query.toString();
       return { page, href: rest ? `/audience/segments/new?${rest}` : '/audience/segments/new' };
     }

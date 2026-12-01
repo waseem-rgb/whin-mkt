@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
+import { SegmentAiDraft } from './segment-ai-draft';
 import { LANGUAGE_NAMES } from '@/i18n/locale-basics';
 import { api } from '@/lib/api-client';
 import { consentKey, type CustomField, fieldLabel, PURPOSES, type Purpose, purposeKey } from '@/lib/contacts';
@@ -331,7 +332,9 @@ export function SegmentBuilder(props: {
   brandRequired: boolean;
   grouping: Grouping;
   /** M02-02: values filled in by a WHIN AI button (a new segment only); the person saves. */
-  prefill?: { rules?: RuleDocument; name?: string };
+  prefill?: { rules?: RuleDocument; name?: string; describe?: string };
+  /** M01-07: may ask the Audience agent for a draft (agents:use). */
+  canDraft?: boolean;
 }) {
   const { t, locale } = useI18n();
   const count = (value: number) => formatNumber(value, props.grouping);
@@ -460,7 +463,24 @@ export function SegmentBuilder(props: {
               <TextAreaField label={t('segments.description')} wide value={description} maxLength={500} rows={2} readOnly={readOnly} onChange={(e) => setDescription(e.target.value)} />
             </div>
           </Card>
-          <Card title={t('segments.rules')} actions={<span className="muted small">{t('segments.conditionCount', { count: total, max: MAX_CONDITIONS })}</span>}>
+          {props.canDraft && !readOnly && (
+            <SegmentAiDraft
+              brandId={brandId}
+              grouping={props.grouping}
+              initialPrompt={props.prefill?.describe}
+              onLoad={(next, purposes) => {
+                const before = { rules, marketableFor };
+                setRules(next);
+                setMarketableFor(purposes.length ? purposes : ['email']);
+                return before;
+              }}
+              onRestore={(before) => {
+                setRules(before.rules);
+                setMarketableFor(before.marketableFor);
+              }}
+            />
+          )}
+          <Card className="segment-rules-card" title={t('segments.rules')} actions={<span className="muted small">{t('segments.conditionCount', { count: total, max: MAX_CONDITIONS })}</span>}>
             <GroupEditor group={rules.root} depth={1} context={props.context} total={total} readOnly={readOnly} onChange={(root) => setRules({ version: 1, root })} />
           </Card>
           <Card title={t('segments.consentTitle')}>

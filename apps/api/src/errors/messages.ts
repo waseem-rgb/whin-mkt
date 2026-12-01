@@ -629,6 +629,12 @@ const MESSAGES = {
     ar: 'لا يملك الذكاء الاصطناعي وسومًا جديدة يقترحها لجهة الاتصال هذه.',
     hi: 'AI के पास इस संपर्क के लिए सुझाने को कोई नया टैग नहीं है।',
   },
+  // M01-07: segment from plain words
+  segment_draft_failed: {
+    en: 'The AI could not turn this into a segment. Try describing the audience differently, or build the rules by hand.',
+    ar: 'لم يتمكن الذكاء الاصطناعي من تحويل هذا إلى شريحة. جرّب وصف الجمهور بطريقة أخرى، أو أنشئ القواعد يدويًا.',
+    hi: 'AI इसे सेगमेंट में नहीं बदल सका। ऑडियंस को दूसरे शब्दों में बताकर देखें, या नियम ख़ुद बनाएँ।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

@@ -23,7 +23,7 @@ import { type AgentKey, AGENTS, isAgentKey } from './agents.js';
 import { frame } from './injection.js';
 import type { AiMessage } from './providers.js';
 import { maskPersonalData, namesIn } from './redaction.js';
-import { type AgentTool, schemaProblems, ToolRegistry, type ToolUsage } from './tool-registry.js';
+import { type AgentTool, schemaIssues, ToolRegistry, type ToolUsage } from './tool-registry.js';
 
 export const MAX_STEPS = 6;
 export const MAX_RUN_TOKENS = 30_000;
@@ -62,6 +62,10 @@ export type RunInput = {
   input: string;
   dryRun: boolean;
   language?: Language;
+  /** M01-07: only these of the agent's tools (e.g. the Audience agent's draft: segments.draft). */
+  tools?: string[];
+  /** M01-07: instructions for this kind of run, after the agent's own (e.g. the final answer's shape). */
+  instructions?: string;
 };
 
 export type RunStepView = {
@@ -135,12 +139,15 @@ export class AgentsService implements OnModuleInit {
       return rows[0]!.id;
     });
 
-    const tools = this.registry.forAgent(agent);
+    const tools = this.registry.forAgent(agent).filter((tool) => !input.tools || input.tools.includes(tool.name));
+    const toolContext = { company, agent, language, runId };
+    const details = await Promise.all(tools.map((tool) => (tool.describe ? tool.describe(toolContext) : Promise.resolve(''))));
     const system = [
       profile.system.replace('{language}', LANGUAGE_NAMES[language]),
+      input.instructions ?? '',
       'You work in steps. On each turn answer with one JSON object: either {"action":"tool","tool":"<name>","input":{...}} to call one tool, or {"action":"final","answer":{"summary":"..."}} when you are done.',
       'Tools you may call (nothing else can change anything):',
-      ...tools.map((tool) => `- ${tool.name} (${tool.kind}): ${tool.description} Input JSON Schema: ${JSON.stringify(tool.inputSchema)}`),
+      ...tools.map((tool, index) => `- ${tool.name} (${tool.kind}): ${tool.description} Input JSON Schema: ${JSON.stringify(tool.inputSchema)}${details[index] ? `\n${details[index]}` : ''}`),
       input.dryRun ? 'This is a dry run: tools that change things only report what they would do.' : '',
     ]
       .filter(Boolean)
@@ -182,7 +189,7 @@ export class AgentsService implements OnModuleInit {
         });
         if (decided.action === 'final') return await this.finish(company.tenantId, runId, 'done', null, decided.answer ?? {});
         messages.push({ role: 'assistant', content: JSON.stringify(decided) });
-        const result = await this.callTool({ runId, seq: ++seq, agent, company, language, dryRun: input.dryRun, name: decided.tool, input: decided.input ?? {} });
+        const result = await this.callTool({ runId, seq: ++seq, agent, company, language, dryRun: input.dryRun, name: decided.tool, input: decided.input ?? {}, only: input.tools });
         namesIn(result.output, knownNames);
         messages.push({
           role: 'user',
@@ -199,7 +206,7 @@ export class AgentsService implements OnModuleInit {
 
   // ------------------------------------------------------------ one tool call, checked in code
 
-  async callTool(call: { runId: string; seq: number; agent: AgentKey; company: CompanyContext; language: Language; dryRun: boolean; name: string; input: Record<string, unknown> }): Promise<ToolResult> {
+  async callTool(call: { runId: string; seq: number; agent: AgentKey; company: CompanyContext; language: Language; dryRun: boolean; name: string; input: Record<string, unknown>; only?: string[] }): Promise<ToolResult> {
     const started = performance.now();
     const tool = this.registry.get(call.name);
     const log = (result: ToolResult, usage: ToolUsage = {}, client?: pg.PoolClient) =>
@@ -226,11 +233,12 @@ export class AgentsService implements OnModuleInit {
     const refuse = (code: ErrorCode, output?: unknown) => log({ outcome: 'refused', code, output });
 
     if (!tool) return refuse('tool_not_registered');
-    if (!tool.agentScope.includes(call.agent)) return refuse('tool_not_allowed');
+    if (!tool.agentScope.includes(call.agent) || (call.only && !call.only.includes(tool.name))) return refuse('tool_not_allowed');
     // The person's own permission AND the AI agent role (R-ROLE-1, AI-1).
     if (!call.company.permissions.includes(tool.permission) || !roleHas(AGENT_ROLE, tool.permission)) return refuse('tool_forbidden');
-    const problems = schemaProblems(tool.inputSchema, call.input);
-    if (problems.length) return refuse('tool_input_invalid', { fields: problems.slice(0, 10) });
+    // M01-07: the model gets each problem's path, what was expected and what it sent, to correct itself.
+    const problems = schemaIssues(tool.inputSchema, call.input);
+    if (problems.length) return refuse('tool_input_invalid', { fields: problems.slice(0, 10).map((problem) => problem.path), problems: problems.slice(0, 10) });
     const usage = tool.usage?.(call.input) ?? {};
     if (!usageWithin(usage, tool.limits)) return refuse('tool_limit_exceeded', { asked: usage, limit: tool.limits });
 
@@ -305,7 +313,9 @@ export class AgentsService implements OnModuleInit {
     } catch (error) {
       if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 403) {
         const fields = error.fields.slice(0, 10).map((field) => ({ field: field.field, code: field.code }));
-        return { refused: { code: 'tool_input_invalid', output: { code: error.code, ...(fields.length > 0 && { fields }) } } };
+        // M01-07: a tool may explain its refusal in detail (path, expected, received, hint).
+        const problems = Array.isArray(error.details?.problems) ? (error.details.problems as unknown[]).slice(0, 10) : null;
+        return { refused: { code: 'tool_input_invalid', output: { code: error.code, ...(fields.length > 0 && { fields }), ...(problems && { problems }) } } };
       }
       throw error;
     }

@@ -188,9 +188,30 @@ _If you ran other sections out of order, run `pnpm db:reset` first (then the sec
 | 6.13 | Sign in as **Rohan** (Viewer): open `/audience/segments` and a segment. | Counts and rules are shown read-only (no Save, no Add); the names in the sample are shortened like "A••• S•••". | | |
 | 6.14 | Sign in as **Sam Agency**: Segments. **New segment**. | Only Lotus Home segments are listed (none of the company-wide samples); the Brand box offers only Lotus Home; the sample shows only Lotus Home contacts. Switch to Arabic and Hindi: rows, operators and the left-out line are translated, Arabic rows run right to left; at 390 px each row stacks its boxes. | | |
 
+## M01-07 · Segment from plain words
+
+_Steps marked **(real model)** need `AI_PROVIDER=cerebras` (or anthropic) with a key in `.env`; all others work with the test AI (`AI_PROVIDER=fake`), which knows a few example requests and shows "Test draft (no real AI)" for anything else._
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | As **Priya**: Contacts & segments → **Segments** → **New segment**. | Above the rules, a card **Describe your audience** with a text box (example in grey), a line of examples and **Draft with AI**. | | |
+| 7.2 | Click **Draft with AI** with the box empty. | "Describe the audience first." under the box; nothing else happens. | | |
+| 7.3 | Type `Dubai customers who bought twice but not in 90 days`, click **Draft with AI**. | After a moment a card **Draft rules · Audience agent** with a confidence chip (e.g. "High confidence 88%"), one sentence about who is in it, "Rules: City is “Dubai” and bought at least 2 times and not bought in the last 90 days", how many contacts would be in it and how many are left out for missing consent; **Accept · Change · Dismiss**. The rule rows below are still the empty starting row. | | |
+| 7.4 | Click **Why?** on the card. | The reasons appear (e.g. "City is Dubai."). If no contact lives in Dubai, also "No contacts are in “Dubai” yet: check the spelling." and the confidence is at most 60% (Medium). | | |
+| 7.5 | Click **Accept**. | The three rows appear in the builder (City is Dubai; did buy at least 2; did not buy in the last 90 days) and the count on the right follows. The card says "Loaded into the rules below: not saved yet" with **Undo (30 s)** counting down. The Segments list has no new segment. | | |
+| 7.6 | Click **Undo** within 30 seconds. | The rows go back to how they were before the draft; "Undone: the rules are back as they were." | | |
+| 7.7 | Click **Change** this time. Remove the "did not buy" row, name the segment `Dubai repeat buyers`, **Save**. | The rows load, the first box is focused, "Change what is wrong, then save"; after Save: "Dubai repeat buyers saved." with two rows. | | |
+| 7.8 | New segment again; type `Hindi speakers with WhatsApp consent` → **Draft with AI** → **Dismiss**. | The card closes with "Draft dismissed. Your rules were not changed."; the builder is unchanged. Draft again and **Accept**: rows Language is Hindi + WhatsApp consent Given, and under Consent **WhatsApp** is ticked. | | |
+| 7.9 | Switch the language to **العربية**, new segment, type `عملاء دبي الذين اشتروا مرتين` → **صياغة بالذكاء الاصطناعي**. Then **हिन्दी** with `दुबई के ग्राहक जिन्होंने दो बार ख़रीदा`. | The card, the sentence and "القواعد: المدينة هي «Dubai» …" are in Arabic, right to left; in Hindi the same in Hindi. Accept loads City + bought at least 2 times. | | |
+| 7.10 | Open **WHIN AI** (copilot) and ask `Make a segment of Dubai customers who bought twice`. | The answer has a button that opens **New segment** with the words already in **Describe your audience**; click **Draft with AI** there. | | |
+| 7.11 | Sign in as **Rohan** (Viewer) and open a segment. As **Sam Agency**, open **New segment** and draft `Dubai customers who bought twice`. | Rohan sees no **Describe your audience** card. Sam's draft works; the count covers only Lotus Home contacts. | | |
+| 7.12 | As **Priya**: Settings → AI & agents → set **Audience agent** to **Suggest only**, draft again. Then set the monthly AI budget to 0.01 and draft. | With "Suggest only" the draft still works (it changes nothing). With the budget used up the card shows the budget message instead. Put the budget back. | | |
+| 7.13 | **(real model)** Draft `Everyone with email consent`, then Settings → AI & agents → **Recent runs** → open the run. | A valid draft (Email consent Given). If the model's first try was wrong, the run shows a refused `segments.draft` step whose details name the exact problem (e.g. "for consent use {"type":"consent",…}") followed by a corrected, executed step; at most 6 steps. | | |
+| 7.14 | **(real model)** Try your own wording in English, Arabic and Hindi (e.g. `people in Abu Dhabi or Sharjah who opened an email in the last 60 days`). | Rules you can check and edit before saving; parts it could not express are listed under "Not covered by the rules" and the confidence is lower. | | |
+
 ## Later M01 stories
 
-_M01-07 (segments from plain words with the Audience agent) comes after M02 (the agent platform); its section is added when it is built._
+_All M01 stories have their sections above._
 
 ---
 
