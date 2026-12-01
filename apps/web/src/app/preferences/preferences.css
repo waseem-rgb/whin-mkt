@@ -1,0 +1,12 @@
+/* M01-08: the hosted preference centre and unsubscribe page. */
+.preference-card { display: grid; gap: var(--sp-4); }
+.preference-card h1 { margin: 0; }
+.preference-list { display: grid; gap: var(--sp-2); border: 0; padding: 0; margin: 0; }
+.preference-list legend { font-weight: 600; margin-block-end: var(--sp-2); }
+.preference-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-block-size: 44px; border-block-end: 1px solid var(--border); }
+.preference-rights { display: grid; gap: var(--sp-2); }
+.preference-rights h2 { margin: 0; font-size: var(--fs-h3, 1.125rem); }
+.preference-ok { color: var(--success, var(--text)); margin: 0; }
+.preference-error { color: var(--error, var(--text)); margin: 0; }
+.import-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.import-actions > * { min-block-size: 44px; }

@@ -1,0 +1,34 @@
+/* M01-02 import, M01-05 privacy requests: page parts (tokens and logical properties only). */
+.import-card { display: grid; gap: var(--sp-4); }
+.import-step { display: grid; gap: var(--sp-4); }
+.import-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.import-actions > * { min-block-size: 40px; }
+.import-subtitle { font-size: var(--fs-h3, 1.125rem); margin-block: var(--sp-5) var(--sp-3); }
+.import-drop {
+  display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-5);
+  border: 2px dashed var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface-2); cursor: pointer;
+}
+.import-drop-title { font-weight: 600; }
+.import-drop input { min-block-size: 44px; max-inline-size: 100%; }
+.import-map { display: grid; gap: var(--sp-3); }
+.import-map-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: end; padding-block-end: var(--sp-3); border-block-end: 1px solid var(--border); }
+.import-map-row > div:first-child { display: grid; gap: var(--sp-1); min-inline-size: 0; overflow-wrap: anywhere; }
+.import-purposes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
+.import-proof { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); padding: var(--sp-4); margin: 0; }
+.import-proof legend { font-weight: 600; padding-inline: var(--sp-1); }
+.import-note { padding: var(--sp-3); border-radius: var(--radius-md, 8px); background: var(--warning-soft, var(--surface-2)); margin: 0; }
+.import-problem { padding: var(--sp-3); border-radius: var(--radius-md, 8px); background: var(--error-soft, var(--surface-2)); color: var(--text); margin: 0; }
+.import-problem p { margin: var(--sp-1) 0 0; }
+.import-counts { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); list-style: none; padding: 0; margin: 0; }
+.privacy-alert { padding: var(--sp-3); border-radius: var(--radius-md, 8px); background: var(--error-soft, var(--surface-2)); margin-block: 0 var(--sp-4); }
+.privacy-due, .privacy-chips { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.privacy-detail { display: grid; gap: var(--sp-4); }
+.privacy-actions, .privacy-test { display: grid; gap: var(--sp-3); }
+.privacy-test { margin-block-start: var(--sp-5); }
+.privacy-actions h2, .privacy-test h2, .privacy-detail h2 { margin: 0; font-size: var(--fs-h3, 1.125rem); }
+.privacy-test-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
+.privacy-test-result { display: grid; gap: var(--sp-2); }
+@media (max-width: 599px) {
+  .import-map-row { grid-template-columns: minmax(0, 1fr); }
+  .import-actions > * { min-block-size: 44px; }
+}

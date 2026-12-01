@@ -206,5 +206,7 @@
   "contacts.fields.editTitle": "Edit {name}",
   "contacts.fields.savedToast": "{name} saved.",
   "contacts.fields.emptyTitle": "No contact fields yet",
-  "contacts.fields.emptyText": "Add a field to keep more about your contacts."
+  "contacts.fields.emptyText": "Add a field to keep more about your contacts.",
+  "contacts.event.imported": "Imported",
+  "contacts.event.privacy-request": "Privacy request"
 }

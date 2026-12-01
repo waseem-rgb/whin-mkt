@@ -107,5 +107,7 @@
   "roles.permission.approvalsDecide": "البتّ في الطلبات في صندوق الوارد",
   "roles.permission.contactsFields": "تحديد حقول جهات الاتصال",
   "roles.permission.noticesManage": "كتابة إشعارات الخصوصية ونشرها",
-  "roles.area.notices": "إشعارات الخصوصية"
+  "roles.area.notices": "إشعارات الخصوصية",
+  "roles.permission.privacyManage": "تسجيل طلبات حقوق الخصوصية والرد عليها: تصدير بيانات الشخص ومحوها",
+  "roles.area.privacy": "طلبات الخصوصية"
 }

@@ -107,5 +107,7 @@
   "roles.permission.approvalsDecide": "इनबॉक्स में अनुरोधों पर फ़ैसला करना",
   "roles.permission.contactsFields": "संपर्क फ़ील्ड तय करना",
   "roles.permission.noticesManage": "गोपनीयता सूचनाएँ लिखना और प्रकाशित करना",
-  "roles.area.notices": "गोपनीयता सूचनाएँ"
+  "roles.area.notices": "गोपनीयता सूचनाएँ",
+  "roles.permission.privacyManage": "गोपनीयता अधिकार अनुरोध दर्ज करना और उनका जवाब देना: व्यक्ति का डेटा निर्यात करना, मिटाना",
+  "roles.area.privacy": "गोपनीयता अनुरोध"
 }

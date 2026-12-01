@@ -23,6 +23,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     // M01-01, M01-04: the company's contact fields and privacy notices.
     { id: 'contact-fields', label: t('contacts.fields.nav'), href: '/settings/contact-fields', permission: 'contacts:view' },
     { id: 'privacy-notices', label: t('notices.nav'), href: '/settings/privacy-notices', permission: 'contacts:view' },
+    // M01-05: data-subject rights requests.
+    { id: 'privacy-requests', label: t('privacy.nav'), href: '/settings/privacy-requests', permission: 'privacy:manage' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

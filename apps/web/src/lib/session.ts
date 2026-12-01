@@ -71,7 +71,7 @@ export const PATH_HEADER = 'x-whin-path';
 
 /** Pages anyone can open. Every other page needs a session. */
 /** M00-11: sign-up and password reset pages are public too. */
-export const PUBLIC_PAGES = ['/sign-in', '/accept-invite', '/sign-up', '/forgot-password', '/reset-password', '/privacy'];
+export const PUBLIC_PAGES = ['/sign-in', '/accept-invite', '/sign-up', '/forgot-password', '/reset-password', '/privacy', '/preferences', '/unsubscribe', '/u'];
 
 export function isPublicPage(pathname: string): boolean {
   return PUBLIC_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`));

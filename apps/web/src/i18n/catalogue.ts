@@ -27,9 +27,18 @@ import inboxHi from './messages/inbox/hi.json';
 import integrationsAr from './messages/integrations/ar.json';
 import integrationsEn from './messages/integrations/en.json';
 import integrationsHi from './messages/integrations/hi.json';
+import importsAr from './messages/imports/ar.json';
+import importsEn from './messages/imports/en.json';
+import importsHi from './messages/imports/hi.json';
 import noticesAr from './messages/notices/ar.json';
 import noticesEn from './messages/notices/en.json';
 import noticesHi from './messages/notices/hi.json';
+import preferencesAr from './messages/preferences/ar.json';
+import preferencesEn from './messages/preferences/en.json';
+import preferencesHi from './messages/preferences/hi.json';
+import privacyAr from './messages/privacy/ar.json';
+import privacyEn from './messages/privacy/en.json';
+import privacyHi from './messages/privacy/hi.json';
 import rolesAr from './messages/roles/ar.json';
 import rolesEn from './messages/roles/en.json';
 import rolesHi from './messages/roles/hi.json';
@@ -49,8 +58,11 @@ const NAMESPACES = {
   contacts: { en: contactsEn, ar: contactsAr, hi: contactsHi },
   countryPacks: { en: countryPacksEn, ar: countryPacksAr, hi: countryPacksHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
+  imports: { en: importsEn, ar: importsAr, hi: importsHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
   notices: { en: noticesEn, ar: noticesAr, hi: noticesHi },
+  preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
+  privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
