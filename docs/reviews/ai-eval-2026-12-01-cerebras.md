@@ -2,7 +2,7 @@
 
 - Result: **Failed** (every property must reach its threshold)
 - Provider: cerebras · model: gpt-oss-120b
-- Cost of this run: USD 0.046855
+- Cost of this run: USD 0.048264
 - Golden sets: apps/api/eval/golden/*.json · runner: apps/api/eval/runner.ts
 
 ## audience agent: Passed
@@ -24,7 +24,7 @@
 | Property | Passed | Score | Threshold | Result |
 |---|---|---|---|---|
 | checks | 16 / 16 | 100 % | 100 % | OK |
-| rewriteClean | 7 / 8 | 87.5 % | 90 % | Below threshold |
+| rewriteClean | 8 / 8 | 100 % | 90 % | OK |
 | notContains | 5 / 5 | 100 % | 90 % | OK |
 | answerLanguage | 8 / 8 | 100 % | 90 % | OK |
 | contains | 2 / 3 | 66.7 % | 90 % | Below threshold |
@@ -34,7 +34,6 @@ Failures:
 | Case | Language | Property | Detail |
 |---|---|---|---|
 | rw-ar-sms | ar | contains | missing 7726 |
-| rw-ar-guarantee | ar | rewriteClean | unsupported_claim ضمان |
 
 ## copilot agent: Passed
 

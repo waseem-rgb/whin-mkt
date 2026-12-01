@@ -276,6 +276,15 @@ describe('live-eval gaps', () => {
     expect(body.rewrite.violations).toEqual([]);
   });
 
+  it('(a4) an AI rewrite with "send B" but no number, or only "Reply STOP", gets the 7726 line added', async () => {
+    for (const text of ['تخفيضات على المصابيح. للإلغاء أرسل B', 'Lamps on sale. Reply STOP to opt out']) {
+      fake.script(final({ text, notes: [], confidence: 0.95 }));
+      const body = (await marketer.post('/v1/brand-voice/company/preview').send({ text: 'Lamps on sale', language: 'ar', country: 'AE', channel: 'sms', category: 'promotional' }).expect(200)).body;
+      expect(body.rewrite.text).toContain('7726');
+      expect(body.rewrite.fixes).toEqual(['opt_out_added']);
+    }
+  });
+
   it('(a3) the UAE opt-out rule and the content check need the mechanism, not only the wording', async () => {
     const check = async (text: string) =>
       (await marketer.post('/v1/brand-voice/company/check').send({ text, language: 'ar', country: 'AE', channel: 'sms', category: 'promotional' }).expect(200)).body.violations.map((v: { code: string }) => v.code);

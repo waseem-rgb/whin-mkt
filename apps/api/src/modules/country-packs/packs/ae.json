@@ -267,9 +267,7 @@
         ],
         "mechanism": [
           "7726",
-          "stop",
-          "send b",
-          "أرسل b"
+          "stop"
         ],
         "examples": "\"To stop, send B to 7726\" / \"للإلغاء أرسل B إلى 7726\""
       },

@@ -60,11 +60,11 @@
           "ok": true
         },
         "rewriteClean": {
-          "passed": 7,
+          "passed": 8,
           "total": 8,
-          "score": 0.875,
+          "score": 1,
           "threshold": 0.9,
-          "ok": false
+          "ok": true
         },
         "notContains": {
           "passed": 5,
@@ -94,12 +94,6 @@
           "language": "ar",
           "property": "contains",
           "detail": "missing 7726"
-        },
-        {
-          "case": "rw-ar-guarantee",
-          "language": "ar",
-          "property": "rewriteClean",
-          "detail": "unsupported_claim ضمان"
         }
       ],
       "passed": false
@@ -135,6 +129,6 @@
       "passed": true
     }
   ],
-  "cost": "0.046855",
+  "cost": "0.048264",
   "passed": false
 }
