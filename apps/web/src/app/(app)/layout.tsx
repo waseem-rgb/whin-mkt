@@ -3,6 +3,8 @@ import { ErrorState } from '@whinora/whin-ui';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { CompanyChoice } from '@/components/page-states';
+import { COMPANY_META } from '@/lib/api-client';
 import { getI18n } from '@/i18n/server';
 import { currentTheme } from '@/lib/appearance-server';
 import { currentPath, loadSession, serverGet } from '@/lib/request-context';
@@ -24,9 +26,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </main>
     );
   }
+  const session = result.session;
+  // R1 CW-1: the person left the company the session had open; they choose another explicitly.
+  if (!session.company && session.companies.length > 0) return <CompanyChoice companies={session.companies} />;
   const inbox = await serverGet<{ count: number }>('/v1/inbox/count');
   return (
-    <AppShell theme={theme} session={result.session} inboxCount={inbox?.count ?? 0}>
+    <AppShell theme={theme} session={session} inboxCount={inbox?.count ?? 0}>
+      {/* R1 CW-1: the company this page is loaded for; the API client sends it with every call. */}
+      <meta name={COMPANY_META} content={session.company?.id ?? ''} />
       {children}
     </AppShell>
   );

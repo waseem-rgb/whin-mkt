@@ -15,6 +15,8 @@ export const REQUEST_HEADERS = [
   'sec-fetch-site',
   'user-agent',
   'x-request-id',
+  // R1 CW-1: the company the page was loaded for (the API refuses a change for another one).
+  'x-company-id',
 ];
 
 /** Response headers that describe this hop only. */

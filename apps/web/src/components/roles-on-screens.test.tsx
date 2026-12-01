@@ -165,13 +165,13 @@ describe('settings pages per role', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('the settings tabs: Agency sees Company and Brands only; a Viewer also Users and Roles & limits', () => {
+  it('the settings tabs: Agency sees Company, Brands and Country packs; a Viewer also Users and Roles & limits', () => {
     const { unmount } = renderIn('en', <SettingsNav permissions={AGENCY} />);
     const nav = () => screen.getByRole('navigation', { name: 'Settings pages' });
-    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands']);
+    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Country packs']);
     unmount();
     renderIn('hi', <SettingsNav permissions={VIEWER} />);
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ']);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ', 'देश पैक']);
   });
 
   const members = [
@@ -186,7 +186,7 @@ describe('settings pages per role', () => {
   it('Users: an owner changes others (never their own row); Agency shows its brands', async () => {
     renderIn(
       'en',
-      <UsersSettings members={members} invitations={[]} access={{ canInvite: true, canManage: true, canInviteOwner: true }} brands={brands} companyName="Lotus Retail" currentUserId="u1" />,
+      <UsersSettings timeZone="Asia/Kolkata" members={members} invitations={[]} access={{ canInvite: true, canManage: true, canInviteOwner: true }} brands={brands} companyName="Lotus Retail" currentUserId="u1" />,
     );
     expect(screen.getAllByText('Lotus Home').length).toBeGreaterThan(0);
     expect(screen.getAllByText('All brands').length).toBeGreaterThan(0);
@@ -203,7 +203,7 @@ describe('settings pages per role', () => {
   });
 
   it('Users: someone who may only read sees no actions and no invitations', () => {
-    renderIn('en', <UsersSettings members={members} invitations={null} access={{ canInvite: false, canManage: false, canInviteOwner: false }} brands={brands} companyName="Lotus Retail" currentUserId="u9" />);
+    renderIn('en', <UsersSettings timeZone="Asia/Kolkata" members={members} invitations={null} access={{ canInvite: false, canManage: false, canInviteOwner: false }} brands={brands} companyName="Lotus Retail" currentUserId="u9" />);
     expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
     expect(screen.queryByText('Invitations')).toBeNull();
     expect(screen.queryAllByRole('button', { name: /Actions for/ })).toHaveLength(0);
@@ -224,7 +224,7 @@ describe('settings pages per role', () => {
   });
 
   it('Invite: a marketing manager is not offered the Owner role', () => {
-    renderIn('en', <UsersSettings members={members} invitations={[]} access={{ canInvite: true, canManage: false, canInviteOwner: false }} brands={brands} companyName="Lotus Retail" currentUserId="u9" />);
+    renderIn('en', <UsersSettings timeZone="Asia/Kolkata" members={members} invitations={[]} access={{ canInvite: true, canManage: false, canInviteOwner: false }} brands={brands} companyName="Lotus Retail" currentUserId="u9" />);
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
     const options = within(screen.getByLabelText(/Role/)).getAllByRole('option').map((option) => option.textContent);
     expect(options).not.toContain('Owner');

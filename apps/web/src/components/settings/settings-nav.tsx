@@ -18,6 +18,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'audit', label: t('audit.nav'), href: '/settings/audit', permission: 'audit:view' },
     // M00-10: links to WHIN-Finance and WHIN-CRM.
     { id: 'integrations', label: t('integrations.nav'), href: '/settings/integrations', permission: 'integrations:view' },
+    // M00 system test (R3 #7): the country packs and "Check a message".
+    { id: 'country-packs', label: t('countryPacks.nav'), href: '/settings/country-packs', permission: 'country-packs:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

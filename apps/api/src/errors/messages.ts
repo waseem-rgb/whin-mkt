@@ -126,6 +126,17 @@ const MESSAGES = {
     ar: 'أرسل هذا الطلب بصيغة JSON.',
     hi: 'यह अनुरोध JSON में भेजें।',
   },
+  // M00 system test (R1 CW-1): one company per tab.
+  company_changed: {
+    en: 'This page was opened for another company. It will reload with the company you have open now.',
+    ar: 'فُتحت هذه الصفحة لشركة أخرى. ستُعاد تحميلها بالشركة المفتوحة لديك الآن.',
+    hi: 'यह पेज किसी दूसरी कंपनी के लिए खोला गया था। यह अभी खुली कंपनी के साथ फिर से लोड होगा।',
+  },
+  company_left: {
+    en: 'You no longer belong to the company you had open. Choose another company.',
+    ar: 'لم تعد عضوًا في الشركة التي كانت مفتوحة لديك. اختر شركة أخرى.',
+    hi: 'अब आप उस कंपनी के सदस्य नहीं हैं जो खुली थी। कोई दूसरी कंपनी चुनें।',
+  },
   no_company: {
     en: 'You are not a member of any company yet.',
     ar: 'لست عضوًا في أي شركة بعد.',

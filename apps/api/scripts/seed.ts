@@ -4,7 +4,7 @@
 import pg from 'pg';
 import { insertLocalUser } from '../src/modules/identity/local-users.ts';
 import { hashPassword } from '../src/modules/identity/password.ts';
-import { databaseUrls, loadLocalEnv } from './db-config.ts';
+import { databaseUrls, loadLocalEnv, refuseInProduction } from './db-config.ts';
 import { seedInboxSamples } from './seed-inbox.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
@@ -79,6 +79,8 @@ export const SAMPLE_USERS: { email: string; name: string; language: 'en' | 'ar' 
 
 /** Creates whatever of the sample data is missing. Runs each company's rows inside that company. */
 export async function seed(adminUrl: string, password: string, log = console.log): Promise<void> {
+  // R1 CW-6: never sample people with a known password in a production database.
+  refuseInProduction('db:seed');
   const client = new pg.Client({ connectionString: adminUrl });
   await client.connect();
   try {

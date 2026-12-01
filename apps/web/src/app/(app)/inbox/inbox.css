@@ -193,3 +193,14 @@
     display: none;
   }
 }
+
+/* R3 #6: on phones the row's tick area is at least 44 × 44 px (the label around the box). */
+.inbox-pick {
+  cursor: pointer;
+}
+@media (max-width: 599px) {
+  .inbox-pick {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

@@ -37,3 +37,27 @@ function withDatabase(url: string, databaseName: string): string {
   parsed.pathname = `/${databaseName}`;
   return parsed.toString();
 }
+
+/**
+ * R1 CW-6: sample data (known passwords) never goes into a production database. The seed and
+ * `pnpm db:reset` call this first.
+ */
+export function refuseInProduction(what: string, env: Record<string, string | undefined> = process.env): void {
+  if (env.NODE_ENV === 'production') throw new Error(`${what} refused: NODE_ENV is production. Sample data is for local databases only.`);
+}
+
+/**
+ * `pnpm db:reset` may only drop this copy's own local development database: NODE_ENV unset or
+ * development, a database whose name starts with "whinmkt", never a test database ("…_test").
+ * Returns the database name from DATABASE_URL.
+ */
+export function resetTarget(env: Record<string, string | undefined> = process.env): string {
+  refuseInProduction('db:reset', env);
+  if (env.NODE_ENV && env.NODE_ENV !== 'development') throw new Error(`db:reset refused: NODE_ENV is "${env.NODE_ENV}"; only development (or unset) is allowed.`);
+  const url = env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL is not set. Copy .env.example to .env (see README).');
+  const name = decodeURIComponent(new URL(url).pathname.slice(1));
+  if (!/^whinmkt[a-z0-9_]*$/.test(name)) throw new Error(`db:reset refused: "${name}" is not a WHIN-MKT local database (its name must start with whinmkt).`);
+  if (/_test$/.test(name)) throw new Error(`db:reset refused: "${name}" is the test database; tests manage it themselves.`);
+  return name;
+}

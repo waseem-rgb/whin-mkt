@@ -74,7 +74,8 @@ export class IntegrationsController {
   @Get(':system/events')
   @RequirePermission('integrations:view')
   async events(@CurrentCompany() company: CompanyContext, @Param('system') system: string): Promise<{ items: InboxEvent[] }> {
-    return { items: await this.integrations.events(company.tenantId, systemOf(system)) };
+    // R1 CW-5: payloads only for those who may manage the connection.
+    return { items: await this.integrations.events(company.tenantId, systemOf(system), company.permissions.includes('integrations:manage')) };
   }
 
   /**

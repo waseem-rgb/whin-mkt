@@ -149,7 +149,8 @@ export function InboxList(props: { query: InboxQuery; page: InboxPage | null; fo
                 return (
                   <li key={row.id} className={`inbox-row${checked ? ' is-selected' : ''}`}>
                     {anyPickable && (
-                      <span className="inbox-pick">
+                      // R3 #6: the whole 44 px cell ticks the box (a label), not only the 20 px box.
+                      <label className="inbox-pick">
                         {pickable(row) && (
                           <input
                             type="checkbox"
@@ -158,7 +159,7 @@ export function InboxList(props: { query: InboxQuery; page: InboxPage | null; fo
                             onChange={() => setSelected((before) => (checked ? before.filter((id) => id !== row.id) : [...before, row.id]))}
                           />
                         )}
-                      </span>
+                      </label>
                     )}
                     <Link className="inbox-open" href={`/inbox/${row.id}`}>
                       {row.requestedBy.type === 'agent' ? (

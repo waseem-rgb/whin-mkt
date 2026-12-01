@@ -15,5 +15,5 @@ export default async function IntegrationsSettingsPage() {
   if (!can(session, 'integrations:view')) return <NoAccess session={session} titleAs="h2" />;
   const connections = await serverGet<{ items: Connection[] }>('/v1/integrations');
   if (!connections) return <ErrorState title={t('settings.error.loadFailed')} />;
-  return <IntegrationsSettings connections={connections.items} canEdit={can(session, 'integrations:manage')} />;
+  return <IntegrationsSettings connections={connections.items} canEdit={can(session, 'integrations:manage')} timeZone={session.company?.timeZone ?? 'UTC'} />;
 }

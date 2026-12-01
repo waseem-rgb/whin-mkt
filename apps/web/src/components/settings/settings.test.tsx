@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
@@ -71,6 +72,23 @@ describe('settings pages (M00-04)', () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toMatchObject({ legalName: 'Lotus Retail Private Limited' });
   });
 
+  it('Company (R3 #2): currency and month names come from the catalogue, so the server and the browser write the same Hindi', () => {
+    const tree = (
+      <I18nProvider locale="hi" messages={MESSAGES.hi}>
+        <WhinUiProviders>
+          <CompanySettings company={lotus} canEdit />
+        </WhinUiProviders>
+      </I18nProvider>
+    );
+    const server = renderToString(tree);
+    expect(server).toContain(`INR · ${MESSAGES.hi['currency.INR']}`);
+    expect(server).toContain(`AED · ${MESSAGES.hi['currency.AED']}`);
+    expect(server).toContain(MESSAGES.hi['date.month.4']);
+    const { container } = render(tree);
+    const serverText = Object.assign(document.createElement('div'), { innerHTML: server }).textContent;
+    expect(container.textContent).toBe(serverText);
+  });
+
   it('Company: a UAE company shows its jurisdiction; a non-owner only reads', () => {
     renderIn('en', <CompanySettings company={{ ...lotus, country: 'AE', currency: 'AED', jurisdiction: 'difc', numberFormat: 'international' }} canEdit={false} />);
     expect(screen.getByText('Your role can read these settings but not change them.')).toBeInTheDocument();
@@ -106,7 +124,7 @@ describe('settings pages (M00-04)', () => {
   it('Users: members with their role; owners see pending invitations', async () => {
     renderIn(
       'en',
-      <UsersSettings
+      <UsersSettings timeZone="Asia/Kolkata"
         currentUserId="u1"
         access={{ canInvite: true, canManage: true, canInviteOwner: true }}
         brands={[]}

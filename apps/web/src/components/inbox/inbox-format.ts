@@ -2,6 +2,7 @@
 // (lakh or international, Latin digits) and time zone.
 import { useMemo } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
+import { formatDateTime } from '@/i18n/dates';
 import { amountDigits, formatNumber, type NumberFormat } from '@/i18n/format';
 import type { Translate } from '@/i18n/translate';
 import type { InboxItem, RequesterView } from '@/lib/inbox';
@@ -14,9 +15,8 @@ export function requesterText(t: Translate, who: RequesterView): string {
 }
 
 export function useInboxFormat(format: InboxFormat) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   return useMemo(() => {
-    const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: format.timeZone, numberingSystem: 'latn' });
     const people = (count: number) => t('inbox.people', { count: formatNumber(count, format.numberFormat) });
     const money = (spend: { amount: string; currency: string }) => {
       try {
@@ -27,12 +27,12 @@ export function useInboxFormat(format: InboxFormat) {
       }
     };
     return {
-      when: (iso: string) => time.format(new Date(iso)),
+      when: (iso: string) => formatDateTime(t, iso, format.timeZone),
       people,
       money,
       /** "12,000 people · INR 1,50,000.00": what the approver's limits must cover. */
       reach: (item: Pick<InboxItem, 'audienceSize' | 'spend'>) =>
         [item.audienceSize !== null ? people(item.audienceSize) : null, item.spend ? money(item.spend) : null].filter(Boolean).join(' · '),
     };
-  }, [t, locale, format.numberFormat, format.timeZone]);
+  }, [t, format.numberFormat, format.timeZone]);
 }
