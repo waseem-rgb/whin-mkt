@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 14 of 106 stories done (13%) · To do: 89 · In progress: 3 · Built: 0 · In review: 0 · Fixing: 0 · Done: 14
+**Progress:** 14 of 106 stories done (13%) · To do: 89 · In progress: 2 · Built: 1 · In review: 0 · Fixing: 0 · Done: 14
 
 ## Modules
 
@@ -52,7 +52,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M01-01 | Contact record | Must | M | Done | `story/M01-01-contact-record` | 2026-12-01 |
-| M01-02 | Import contacts with consent proof | Must | M | In progress | `story/M01-02-import-contacts-with-consent-proof` |  |
+| M01-02 | Import contacts with consent proof | Must | M | Built | `story/M01-02-import-contacts-with-consent-proof` |  |
 | M01-03 | Consent ledger | Must | L | Done | `story/M01-03-consent-ledger` | 2026-12-01 |
 | M01-04 | Privacy notices | Must | S | Done | `story/M01-04-privacy-notices` | 2026-12-01 |
 | M01-05 | Data-subject rights requests | Must | M | In progress | `story/M01-05-data-subject-rights-requests` |  |
