@@ -7,12 +7,23 @@ import { type Language, LANGUAGES } from '../../errors/messages.js';
 import { Database } from '../../database/database.js';
 import { AUTH, type Auth, SESSION_MAX_DAYS } from './auth.js';
 import { MembershipsService } from './memberships.service.js';
-import { PUBLIC_METADATA, type RequestWithAuth } from './session-context.js';
+import { BRAND_SCOPED_ROLES, type Permission } from './permissions.js';
+import {
+  companyOf,
+  PERMISSION_METADATA,
+  PUBLIC_METADATA,
+  type RequestWithAuth,
+  SIGNED_IN_ONLY_METADATA,
+} from './session-context.js';
 
 /**
  * Runs before every /v1 endpoint. Without a valid session cookie the answer is 401, except for
  * endpoints marked @Public(). The company comes from the session and is checked against the
  * person's memberships on every request, so leaving a company takes effect at once.
+ *
+ * M00-05 (R-ROLE-1): then the endpoint's @RequirePermission is checked against the role in that
+ * company (403 forbidden without it). An endpoint with neither @RequirePermission, @SignedInOnly
+ * nor @Public is refused, so a forgotten check fails closed.
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -27,6 +38,9 @@ export class SessionGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC_METADATA, [context.getHandler(), context.getClass()])) {
       return true;
     }
+    const targets = [context.getHandler(), context.getClass()];
+    const permission = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION_METADATA, targets);
+    const signedInOnly = this.reflector.getAllAndOverride<boolean | undefined>(SIGNED_IN_ONLY_METADATA, targets);
     const http = context.switchToHttp();
     const request = http.getRequest<RequestWithAuth>();
     const { headers, response: found } = await this.auth.api.getSession({
@@ -57,7 +71,14 @@ export class SessionGuard implements CanActivate {
       sessionId: found.session.id,
       tenantId: membership?.tenantId ?? null,
       role: membership?.role ?? null,
+      brandIds: membership && BRAND_SCOPED_ROLES.includes(membership.role) ? await this.memberships.brandsOf(found.user.id, membership.tenantId) : null,
     };
+    if (permission) {
+      // No company: 403 no_company. A role without the permission: 403 forbidden.
+      if (!companyOf(request.auth).permissions.includes(permission)) throw ApiError.forbidden();
+    } else if (!signedInOnly) {
+      throw ApiError.forbidden();
+    }
     return true;
   }
 

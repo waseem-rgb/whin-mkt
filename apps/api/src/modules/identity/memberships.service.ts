@@ -19,4 +19,15 @@ export class MembershipsService {
       return rows.map((row) => ({ tenantId: row.tenant_id, role: row.role }));
     });
   }
+
+  /** M00-05: the brands assigned to a member (Agency), read inside their company. */
+  brandsOf(userId: string, tenantId: string): Promise<string[]> {
+    return this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<{ brand_id: string }>(
+        'SELECT brand_id FROM identity.membership_brands WHERE user_id = $1 ORDER BY brand_id',
+        [userId],
+      );
+      return rows.map((row) => row.brand_id);
+    });
+  }
 }

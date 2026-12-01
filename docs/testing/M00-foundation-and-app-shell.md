@@ -18,7 +18,9 @@ Result: Pending
    - `owner@lotusretail.test` — Owner of Lotus Retail Pvt Ltd (India, INR, brands Lotus Home and Lotus Kids)
    - `marketer@lotusretail.test` — Marketer at Lotus Retail (can read settings, cannot change them)
    - `owner@desertbloom.test` — Owner of Desert Bloom Trading LLC (UAE mainland, AED, brand Desert Bloom)
-   - `agency@example.test` — Agency in both companies
+   - `agency@example.test` — Agency in both companies (from M00-05: brand Desert Bloom, and Lotus Home only at Lotus Retail)
+   - `manager@lotusretail.test` — Marketing manager at Lotus Retail (from M00-05)
+   - `viewer@lotusretail.test` — Viewer at Lotus Retail (from M00-05)
 5. **The sign-in code.** After the password, WHIN-MKT emails a 6-digit code. Open the test mailbox at http://localhost:8026, click the newest message to the address you used: the code is in the subject ("Your WHIN-MKT sign-in code: 123456"). It works once, for 10 minutes.
 
 ---
@@ -162,10 +164,32 @@ Use a wide window unless a step says otherwise. Codes: see "Before you start" (t
 | 4.10 | Row menu (⋯) of Lotus Garden → **Rename** to `Lotus Outdoor`; then ⋯ → **Archive** → confirm | Renamed; then the chip shows **Archived** and ⋯ offers **Restore** | | |
 | 4.11 | Sign out; sign in as `owner@desertbloom.test` (UAE) → Settings | Company shows Country **United Arab Emirates**, **AED**, **January**, **Asia/Dubai**, **Jurisdiction: Mainland** (choices Mainland, DIFC, ADGM). Brands: **Desert Bloom** only, and its ⋯ **Archive** is greyed with "The last active brand cannot be archived." | | |
 | 4.12 | Sign in again as `owner@lotusretail.test` → **Users** tab → **Invite**: email `neha@lotusretail.test`, role **Marketer**, **Send invitation** | "Invitation sent to neha@lotusretail.test."; it shows under **Invitations** as **Pending** with a date 7 days ahead; ⋯ offers **Resend** and **Cancel invitation**. The test mailbox has "Priya Sharma invited you to Lotus Retail on WHIN-MKT" | | |
-| 4.13 | Copy the email's **Accept invitation** link into a new private window | "Join your team — You are invited to Lotus Retail as Marketer", the email locked. Enter name `Neha Rao`, a 10+ character password twice, **Join** → the sign-in page says "You have joined Lotus Retail. Sign in to continue." with the email filled in. Sign in (with the emailed code): Settings → Users lists **Neha Rao (you)**, **Marketer**, and shows "Only an owner can change these settings." with no Invite button; on **Company** every field is read-only with no Save button. Opening the same link again says "This invitation has already been used." | | |
+| 4.13 | Copy the email's **Accept invitation** link into a new private window | "Join your team — You are invited to Lotus Retail as Marketer", the email locked. Enter name `Neha Rao`, a 10+ character password twice, **Join** → the sign-in page says "You have joined Lotus Retail. Sign in to continue." with the email filled in. Sign in (with the emailed code): Settings → Users lists **Neha Rao (you)**, **Marketer**, and shows "Your role can read these settings but not change them." with no Invite button; on **Company** every field is read-only with no Save button. Opening the same link again says "This invitation has already been used." | | |
 | 4.14 | Sign in as `agency@example.test`, open the avatar menu | **Agency · Desert Bloom** and a **Switch company** list: Desert Bloom (Current) and Lotus Retail. Click **Lotus Retail**: Home reloads and the menu now says **Agency · Lotus Retail**; Settings → Brands shows only Lotus brands | | |
 | 4.15 | Avatar → **Sign out**, then open http://localhost:3200/settings | Back on the sign-in page; the settings are not shown | | |
 | 4.16 | Phone width (390 px), in English and Arabic: sign-in, code, Settings → Company, Brands and Users | The blue panel is hidden, the logo sits above the card; tables become cards; buttons are full width; nothing cut off, Arabic mirrored | | |
+
+## M00-05 · Roles and permissions
+
+What each role may do is in `docs/permissions.md`. Use a wide window unless a step says otherwise; codes come from the test mailbox. (A database made before M00-05 gave the agency every brand it could already see; a fresh `pnpm start:all` gives it Lotus Home only at Lotus Retail.)
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | Sign in as `owner@lotusretail.test` → Menu → **Settings** | Four tabs: **Company · Brands · Users · Roles & limits** | | |
+| 5.2 | Open **Roles & limits** | **Approval limits**: Owner "No limit" / "No limit", **Fixed**; Marketing manager **50,000** and **INR 1,00,000.00**; Marketer **5,000** and **INR 10,000.00**; Viewer, Agency and AI agent **0** and **INR 0.00**, each "Default". Below, **What each role may do**: rows grouped (Company, Brands, People, … Approvals) with a ✓ or – for Owner, Marketing manager, Marketer, Viewer, Agency, AI agent; e.g. "Export contacts" ✓ only for Owner and Marketing manager. No codes like `contacts:export` on screen | | |
+| 5.3 | ⋯ on **Marketer** → **Edit limits**; type `5k` in Max audience and `12.345` in Max spend, **Save** | "Enter a whole number, 0 or more." and "Enter an amount, e.g. 10000 or 2500.50."; nothing saved | | |
+| 5.4 | Enter `8000` and `25000.50`, **Save** | "Limits for Marketer saved."; the row shows **8,000**, **INR 25,000.50**, "Changed by an owner". Set it back to `5000` / `10000`. The Owner row has no ⋯ | | |
+| 5.5 | **Users** tab | Each member shows a **Brands** column ("All brands"; Sam Agency: "Lotus Home"). Your own row (Priya Sharma (you)) has no ⋯; the others have ⋯ with **Change role** and **Remove from company** | | |
+| 5.6 | ⋯ on **Sam Agency** → **Change role**: untick every brand, **Save**; then tick **Lotus Kids** too, **Save** | First "Choose at least one brand."; then "Sam Agency is now Agency." and Brands shows both | | |
+| 5.7 | **Invite**: email `studio@example.test`, role **Agency** | A **Brands they work on** list appears; **Send invitation** without a brand says "Choose at least one brand."; tick **Lotus Home** and send: "Invitation sent to studio@example.test." Cancel the invitation afterwards | | |
+| 5.8 | Sign out; sign in as `agency@example.test` (opens Desert Bloom), avatar → switch to **Lotus Retail** | The Menu has no **Plan** or **Budget** apps and no **Users** in Settings: the tabs are **Company · Brands** only. **Brands** lists only the brands assigned in 5.6 (Lotus Home, Lotus Kids) | | |
+| 5.9 | As the agency, open http://localhost:3200/settings/users and http://localhost:3200/settings/roles | A lock and "You don't have access to this page — Your role (Agency) at Lotus Retail does not include it. Ask an owner of the company if you need it." with **Back to Home** | | |
+| 5.10 | As the agency, open http://localhost:3200/api/v1/members | `{"error":{"code":"forbidden","message":"You don't have permission to do this.", …}}` — the API refuses it too | | |
+| 5.11 | Sign in as `viewer@lotusretail.test` → Menu | No **Contacts & segments**, **Lead capture**, **Loyalty** or **AI agents**; **Analytics & ROI** is there. Settings → Company is read-only with "Your role can read these settings but not change them."; **Roles & limits** shows the limits with "Only an owner can change approval limits." and no ⋯ | | |
+| 5.12 | Sign in as `manager@lotusretail.test` → Settings → Users → **Invite** | The role list has no **Owner**, and the sheet says "Only an owner can invite another owner."; members have no ⋯ (only owners change roles) | | |
+| 5.13 | As the owner: ⋯ on **Kavya Nair** → **Change role** → **Owner**, **Save**. Sign in as `manager@lotusretail.test` (Kavya) → Settings → Users | "Kavya Nair is now Owner." For Kavya, her own row has no ⋯ (nobody changes their own role); Priya's row has ⋯. As Kavya, change Priya to **Marketing manager** and back to **Owner** (both work: two owners). Then sign in as Priya and set Kavya back to **Marketing manager**. A company never loses its last owner (the API refuses it) | | |
+| 5.14 | As the owner, ⋯ on **Neha Rao** (joined in 4.13) → **Remove from company** → confirm | "Remove Neha Rao? They lose access to Lotus Retail at once. Their past work stays." → "Neha Rao removed."; she is gone from the list after a reload | | |
+| 5.15 | Phone width (390 px), English and Arabic: Settings → Roles & limits and Users | Limits become cards; the matrix shows a **Show for role** choice with ✓ / – per permission; Arabic is mirrored; nothing cut off | | |
 
 ## M00-10 · Links to WHIN-Finance and WHIN-CRM
 
@@ -190,7 +214,7 @@ Sign in as **owner@lotusretail.test** (password from `.env`, `SEED_USER_PASSWORD
 | 10.15 | Phone width (390 px) in Arabic | Cards stack; buttons wrap and are easy to tap; the webhook address wraps; nothing cut off | | |
 | 10.16 | Sign out; sign in as **marketer@lotusretail.test**; open Settings → Integrations | The same cards and status (Connected, counts) with "Only an owner can change these settings." and **no** buttons. Sign in as **owner@desertbloom.test**: both cards **Not connected** (Lotus Retail's links are not visible); set up Finance in mock mode and Sync now: the sample invoices are in **AED** (see `/api/v1/integrations/finance/events` after Send test event: `"currency":"AED"`) | | |
 
-_Sections for M00-05, M00-08 and M00-09 are added when each story starts._
+_Sections for M00-08 and M00-09 are added when each story starts._
 
 ## Sign-off
 

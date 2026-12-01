@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiError } from '../../errors/api-error.js';
-import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestAuth, requireOwner } from '../identity/session-context.js';
+import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { isSystem, type System } from './link-types.js';
 import { type ConnectionView, type InboxEvent, IntegrationsService, type SyncResult, type TestResult } from './integrations.service.js';
 import { SIGNATURE_HEADER } from './webhook-signature.js';
@@ -12,63 +12,66 @@ function systemOf(value: string): System {
 }
 
 /**
- * M00-10: Settings → Integrations. Every member may see the links and their sync status (keys are
- * shown as their last 4 characters only); only an owner may change, test or sync them.
+ * M00-10: Settings → Integrations. integrations:view sees the links and their sync status (keys
+ * only as their last 4 characters); integrations:manage changes, tests and syncs them (M00-05).
  */
 @Controller('integrations')
 export class IntegrationsController {
   constructor(@Inject(IntegrationsService) private readonly integrations: IntegrationsService) {}
 
   @Get()
+  @RequirePermission('integrations:view')
   async list(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth): Promise<{ items: ConnectionView[] }> {
     return { items: await this.integrations.list(company.tenantId, auth.user.language) };
   }
 
   @Get(':system')
+  @RequirePermission('integrations:view')
   get(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('system') system: string): Promise<ConnectionView> {
     return this.integrations.get(company.tenantId, systemOf(system), auth.user.language);
   }
 
   @Put(':system')
+  @RequirePermission('integrations:manage')
   save(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('system') system: string, @Body() body: unknown): Promise<ConnectionView> {
     const target = systemOf(system);
-    requireOwner(company); // M00-05: permission integrations:manage
     return this.integrations.save(company.tenantId, company.userId, target, this.integrations.connectionInput(body), auth.user.language);
   }
 
   @Post(':system/test')
+  @RequirePermission('integrations:manage')
   @HttpCode(200)
   test(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('system') system: string): Promise<TestResult> {
     const target = systemOf(system);
-    requireOwner(company); // M00-05: permission integrations:manage
     return this.integrations.test(company.tenantId, company.userId, target, auth.user.language);
   }
 
   @Post(':system/sync')
+  @RequirePermission('integrations:manage')
   @HttpCode(200)
   sync(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('system') system: string): Promise<SyncResult> {
     const target = systemOf(system);
-    requireOwner(company); // M00-05: permission integrations:manage
     return this.integrations.sync(company.tenantId, company.userId, target, auth.user.language);
   }
 
   @Post(':system/webhook-secret')
+  @RequirePermission('integrations:manage')
   @HttpCode(200)
   rollSecret(@CurrentCompany() company: CompanyContext, @Param('system') system: string): Promise<{ secret: string }> {
     const target = systemOf(system);
-    requireOwner(company); // M00-05: permission integrations:manage
     return this.integrations.rollWebhookSecret(company.tenantId, company.userId, target);
   }
 
   @Post(':system/mock-event')
+  @RequirePermission('integrations:manage')
   @HttpCode(200)
   mockEvent(@CurrentCompany() company: CompanyContext, @Param('system') system: string) {
     const target = systemOf(system);
-    requireOwner(company); // M00-05: permission integrations:manage
     return this.integrations.sendMockEvent(company.tenantId, target);
   }
 
   @Get(':system/events')
+  @RequirePermission('integrations:view')
   async events(@CurrentCompany() company: CompanyContext, @Param('system') system: string): Promise<{ items: InboxEvent[] }> {
     return { items: await this.integrations.events(company.tenantId, systemOf(system)) };
   }

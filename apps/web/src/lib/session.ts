@@ -2,6 +2,7 @@
 import type { MessageKey } from '@/i18n/catalogue';
 import type { Locale } from '@/i18n/locale-basics';
 import type { Theme } from './appearance';
+import type { Permission } from './permissions';
 
 export const ROLE_KEYS = ['owner', 'marketing_manager', 'marketer', 'viewer', 'agency'] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
@@ -30,6 +31,10 @@ export type SessionInfo = {
   user: { id: string; name: string; email: string; language: Locale; theme: Theme; favourites: string[] | null };
   company: Company | null;
   role: RoleKey | null;
+  /** M00-05: what the role may do in the open company. */
+  permissions: Permission[];
+  /** M00-05: an Agency member's assigned brands; null = every brand. */
+  brandIds: string[] | null;
   companies: { id: string; displayName: string; role: RoleKey }[];
 };
 

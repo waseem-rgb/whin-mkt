@@ -12,6 +12,9 @@ import commonHi from './messages/common/hi.json';
 import integrationsAr from './messages/integrations/ar.json';
 import integrationsEn from './messages/integrations/en.json';
 import integrationsHi from './messages/integrations/hi.json';
+import rolesAr from './messages/roles/ar.json';
+import rolesEn from './messages/roles/en.json';
+import rolesHi from './messages/roles/hi.json';
 import settingsAr from './messages/settings/ar.json';
 import settingsEn from './messages/settings/en.json';
 import settingsHi from './messages/settings/hi.json';
@@ -24,6 +27,7 @@ const NAMESPACES = {
   auth: { en: authEn, ar: authAr, hi: authHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
+  roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
 } as const;

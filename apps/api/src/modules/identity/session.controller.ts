@@ -6,7 +6,8 @@ import { bodyOf, Checker } from '../tenant/company-input.js';
 import { type Company, CompanyService } from '../tenant/company.service.js';
 import { MembershipsService } from './memberships.service.js';
 import type { RoleKey } from './roles.js';
-import { CurrentAuth, type RequestAuth } from './session-context.js';
+import { type Permission, permissionsOf } from './permissions.js';
+import { CurrentAuth, type RequestAuth, SignedInOnly } from './session-context.js';
 
 export const THEMES = ['light', 'dark', 'system'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -18,6 +19,10 @@ export type SessionInfo = {
   /** The open company, or null for someone with no membership. */
   company: Company | null;
   role: RoleKey | null;
+  /** M00-05: what the role may do in the open company (the web hides what is not allowed). */
+  permissions: Permission[];
+  /** M00-05: an Agency member's assigned brands; null = every brand. */
+  brandIds: string[] | null;
   /** Every company the person belongs to (for the company switch). */
   companies: { id: string; displayName: string; role: RoleKey }[];
 };
@@ -38,12 +43,14 @@ export class SessionController {
   ) {}
 
   @Get('session')
+  @SignedInOnly()
   session(@CurrentAuth() auth: RequestAuth): Promise<SessionInfo> {
     return this.sessionInfo(auth);
   }
 
   /** Work in another of your companies. A company you don't belong to is "not found". */
   @Put('session/company')
+  @SignedInOnly()
   async switchCompany(@CurrentAuth() auth: RequestAuth, @Body() body: unknown): Promise<SessionInfo> {
     const companyId = bodyOf(body).companyId;
     const membership = (await this.memberships.of(auth.user.id)).find((item) => item.tenantId === companyId);
@@ -52,15 +59,18 @@ export class SessionController {
       membership.tenantId,
       auth.sessionId,
     ]);
-    return this.sessionInfo({ ...auth, tenantId: membership.tenantId, role: membership.role });
+    const brandIds = membership.role === 'agency' ? await this.memberships.brandsOf(auth.user.id, membership.tenantId) : null;
+    return this.sessionInfo({ ...auth, tenantId: membership.tenantId, role: membership.role, brandIds });
   }
 
   @Get('me/preferences')
+  @SignedInOnly()
   preferences(@CurrentAuth() auth: RequestAuth): Promise<Preferences> {
     return this.preferencesOf(auth.user.id);
   }
 
   @Put('me/preferences')
+  @SignedInOnly()
   async savePreferences(@CurrentAuth() auth: RequestAuth, @Body() body: unknown): Promise<Preferences> {
     const input = bodyOf(body);
     const check = new Checker();
@@ -113,6 +123,8 @@ export class SessionController {
       user: { id: auth.user.id, name: auth.user.name, email: auth.user.email, ...(await this.preferencesOf(auth.user.id)) },
       company: companies.find((item) => item.company.id === auth.tenantId)?.company ?? null,
       role: auth.role,
+      permissions: auth.role ? permissionsOf(auth.role) : [],
+      brandIds: auth.role === 'agency' ? (auth.brandIds ?? []) : null,
       companies: companies.map(({ company, role }) => ({ id: company.id, displayName: company.displayName, role })),
     };
   }

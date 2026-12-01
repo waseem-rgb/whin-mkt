@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { LanguageSwitch } from '@/components/language-switch';
+import { NoAccess } from '@/components/no-access';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, savePreferences } from '@/lib/api-client';
 import { applyTheme, type Theme, THEME_COOKIE, THEMES } from '@/lib/appearance';
@@ -34,11 +35,13 @@ import {
   APPS,
   appById,
   appOfPath,
+  appsFor,
   favouritesFrom,
   matches,
   type MktApp,
   tabBarApps,
 } from '@/lib/apps';
+import { can } from '@/lib/permissions';
 import { readFavourites, readOpenGroup, saveFavourites, saveOpenGroup } from '@/lib/device-storage';
 
 const MENU_ID = 'app-menu';
@@ -87,7 +90,9 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
   useEffect(() => {
     if (personal === null) setSaved(readFavourites());
   }, [personal]);
-  const favourites = useMemo(() => favouritesFrom(saved), [saved]);
+  // M00-05: only apps the person may open (the API refuses the rest anyway).
+  const session = props.session;
+  const favourites = useMemo(() => favouritesFrom(saved, session), [saved, session]);
   const inboxCount = props.inboxCount ?? 0;
 
   // The device's language and theme cookies follow the person's saved choices, so the first page
@@ -101,13 +106,14 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
 
   const toggleFavourite = useCallback(
     (id: string) => {
-      const ids = favourites.map((app) => app.id);
+      // From the whole saved list, so a Favourite hidden by the current role is not lost.
+      const ids = favouritesFrom(saved).map((app) => app.id);
       const next = ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
       setSaved(next);
       saveFavourites(next);
       if (signedIn) void savePreferences({ favourites: next });
     },
-    [favourites, signedIn],
+    [saved, signedIn],
   );
 
   const state: ShellState = { favourites, toggleFavourite, openMenu: () => setMenuOpen(true), inboxCount };
@@ -165,11 +171,13 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
           }
         />
         <main className="page" id="main">
-          {props.children}
+          {/* M00-05: an app the role may not open (e.g. a shared link) shows the no-permission state. */}
+          {session && !can(session, pageApp?.permission) ? <NoAccess session={session} /> : props.children}
         </main>
         <BottomTabBar linkAs={Link} label={t('shell.tabBar')} items={tabs} />
       </div>
       <AppMenu
+        apps={session ? appsFor(session) : APPS}
         open={menuOpen}
         query={query}
         onQuery={setQuery}
@@ -182,8 +190,11 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
   );
 }
 
-/** The Menu drawer: Favourites first, then the app groups (one open at a time); search finds apps. */
-function AppMenu(props: { open: boolean; query: string; onQuery: (query: string) => void; onClose: () => void }) {
+/**
+ * The Menu drawer: Favourites first, then the app groups (one open at a time); search finds apps.
+ * M00-05: only the apps the person may open; a group with none is left out.
+ */
+function AppMenu(props: { apps: readonly MktApp[]; open: boolean; query: string; onQuery: (query: string) => void; onClose: () => void }) {
   const { t } = useI18n();
   const shell = useShell();
   const pathname = usePathname() ?? '/';
@@ -213,15 +224,15 @@ function AppMenu(props: { open: boolean; query: string; onQuery: (query: string)
 
   const text = props.query.trim();
   const sections: LauncherSection[] = text
-    ? [{ id: 'apps', label: t('shell.apps'), entries: APPS.map(entry).filter((e) => matches(e, text)), alwaysOpen: true }]
+    ? [{ id: 'apps', label: t('shell.apps'), entries: props.apps.map(entry).filter((e) => matches(e, text)), alwaysOpen: true }]
     : [
         { id: 'favourites', label: t('shell.favourites'), entries: shell.favourites.map(entry), alwaysOpen: true, icon: 'star', hue: 'amber' },
         ...APP_GROUPS.map((group) => ({
           id: group,
           label: t(appGroupKey(group)),
           ...GROUP_LOOK[group],
-          entries: APPS.filter((app) => app.group === group).map(entry),
-        })),
+          entries: props.apps.filter((app) => app.group === group).map(entry),
+        })).filter((section) => section.entries.length > 0),
       ];
 
   return (
