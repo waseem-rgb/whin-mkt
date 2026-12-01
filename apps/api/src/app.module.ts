@@ -6,6 +6,7 @@ import { ApiErrorFilter } from './errors/api-error.filter.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { CountryPacksModule } from './modules/country-packs/country-packs.module.js';
+import { IntegrationsModule } from './modules/integrations/integrations.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -18,6 +19,8 @@ import { CountryPacksModule } from './modules/country-packs/country-packs.module
     IdentityModule,
     // M00-07: country packs and the rules engine.
     CountryPacksModule,
+    // M00-10: links to WHIN-Finance and WHIN-CRM (mock and live), webhooks inbox.
+    IntegrationsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

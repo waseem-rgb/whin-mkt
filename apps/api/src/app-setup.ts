@@ -7,6 +7,7 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
+import { WEBHOOK_ROUTE } from './security/same-origin.js';
 
 /**
  * Shared set-up for the real server and the tests: request ids first (so every answer has one),
@@ -26,6 +27,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   // Before the JSON parser: the library reads the body itself.
   const auth = optional<Auth>(app, AUTH);
   if (auth) server.all(`${AUTH_BASE_PATH}/{*path}`, toNodeHandler(auth));
+  // M00-10: inbound webhooks are signed over their exact bytes, so their body is kept raw.
+  server.post(WEBHOOK_ROUTE, express.raw({ type: () => true, limit: '256kb' }));
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   app.setGlobalPrefix('v1', { exclude: ['health', 'health/{*path}'] });

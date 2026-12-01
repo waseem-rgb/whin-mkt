@@ -19,10 +19,15 @@ export type AppConfig = {
   authSecret: string;
   /** Start of the sign-in cookie names, so copies on one Mac don't share a sign-in. */
   sessionCookiePrefix: string;
+  /** M00-10: encrypts the Finance/CRM API keys and webhook secrets at rest (AES-256-GCM). */
+  integrationsKey: string;
 };
 
 /** The secret in .env.example: fine on this Mac, refused in production. */
 export const LOCAL_EXAMPLE_SECRET = 'local-only-whin-mkt-secret-change-me-0001';
+
+/** M00-10: the INTEGRATIONS_KEY in .env.example: fine on this Mac, refused in production. */
+export const LOCAL_EXAMPLE_INTEGRATIONS_KEY = 'local-only-whin-mkt-integrations-key-change-me-0001';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -55,6 +60,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push('BETTER_AUTH_SECRET is the local example value: set a real random secret in production');
   }
 
+  // M00-10: the key that encrypts integration credentials. Like the sign-in secret, production
+  // never runs with the example value.
+  const integrationsKey = env.INTEGRATIONS_KEY ?? '';
+  if (integrationsKey.length < 32) problems.push('INTEGRATIONS_KEY must be at least 32 characters (copy it from .env.example)');
+  if (nodeEnv === 'production' && (integrationsKey === LOCAL_EXAMPLE_INTEGRATIONS_KEY || /change-me/i.test(integrationsKey))) {
+    problems.push('INTEGRATIONS_KEY is the local example value: set a real random key in production');
+  }
+
   const webOrigin = (env.WEB_ORIGIN ?? `http://localhost:${env.WEB_PORT ?? 3200}`).replace(/\/+$/, '');
   if (!/^https?:\/\/[^/]+$/.test(webOrigin)) problems.push('WEB_ORIGIN must look like http://localhost:3200');
   else if (nodeEnv === 'production' && !webOrigin.startsWith('https://')) {
@@ -73,5 +86,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mailFrom: env.MAIL_FROM ?? 'WHIN-MKT <no-reply@whin-mkt.test>',
     authSecret,
     sessionCookiePrefix: env.SESSION_COOKIE_PREFIX || 'whinmkt',
+    integrationsKey,
   };
 }

@@ -142,6 +142,47 @@ const MESSAGES = {
     ar: 'هذه القيمة غير صالحة.',
     hi: 'यह मान मान्य नहीं है।',
   },
+  // M00-10: links to WHIN-Finance and WHIN-CRM
+  integration_not_saved: {
+    en: 'Save this connection first.',
+    ar: 'احفظ هذا الاتصال أولًا.',
+    hi: 'पहले यह कनेक्शन सहेजें।',
+  },
+  integration_live_not_ready: {
+    en: 'The live link does not do this yet. Use mock mode for now.',
+    ar: 'الربط المباشر لا يدعم هذا بعد. استخدم وضع المحاكاة حاليًا.',
+    hi: 'लाइव लिंक अभी यह नहीं करता। फ़िलहाल मॉक मोड इस्तेमाल करें।',
+  },
+  integration_mock_only: {
+    en: 'This works only in mock mode.',
+    ar: 'هذا يعمل في وضع المحاكاة فقط.',
+    hi: 'यह केवल मॉक मोड में काम करता है।',
+  },
+  integration_url_invalid: {
+    en: 'Enter a web address such as https://finance.example.com (no user name, password or query).',
+    ar: 'أدخل عنوان ويب مثل https://finance.example.com (بدون اسم مستخدم أو كلمة مرور أو استعلام).',
+    hi: 'https://finance.example.com जैसा वेब पता दर्ज करें (उपयोगकर्ता नाम, पासवर्ड या क्वेरी के बिना)।',
+  },
+  integration_key_invalid: {
+    en: 'An API key has at least 8 characters and no spaces.',
+    ar: 'يتكوّن مفتاح API من 8 أحرف على الأقل ولا يحتوي على مسافات.',
+    hi: 'API कुंजी में कम से कम 8 अक्षर होते हैं और कोई स्पेस नहीं।',
+  },
+  webhook_signature_invalid: {
+    en: 'The webhook signature is missing or not valid.',
+    ar: 'توقيع الـ webhook مفقود أو غير صالح.',
+    hi: 'वेबहुक हस्ताक्षर नहीं है या मान्य नहीं है।',
+  },
+  webhook_signature_expired: {
+    en: 'The webhook signature is more than 5 minutes old.',
+    ar: 'توقيع الـ webhook أقدم من 5 دقائق.',
+    hi: 'वेबहुक हस्ताक्षर 5 मिनट से ज़्यादा पुराना है।',
+  },
+  webhook_body_invalid: {
+    en: 'The webhook body is not a valid event.',
+    ar: 'محتوى الـ webhook ليس حدثًا صالحًا.',
+    hi: 'वेबहुक का मुख्य भाग मान्य इवेंट नहीं है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
