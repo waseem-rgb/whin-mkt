@@ -27,7 +27,7 @@ export function AiProposalChip(props: {
       labels={{ level: props.levelLabels, why: props.reasonsLabel }}
       reasons={props.reasons}
       reasonsOpen
-      className={props.className ? `mkt-ai-proposal ${props.className}` : 'mkt-ai-proposal'}
+      className={props.className}
     >
       {props.children}
     </AiChip>
