@@ -6,6 +6,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 export const PERMISSIONS = [
   'company:edit',
   'brands:manage',
+  'brand:voice',
   'users:view',
   'users:invite',
   'users:manage',

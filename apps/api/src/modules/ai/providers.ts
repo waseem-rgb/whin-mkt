@@ -3,6 +3,7 @@
 // never sees the database, and its errors carry only a short reason: never the prompt, the answer
 // or a key.
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
+import { normaliseText } from './content-checks.js';
 
 export type AiMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -292,15 +293,21 @@ function fakeAudienceDraft(request: ProviderRequest, step: number): Record<strin
 
 // ------------------------------------------------------------ M02-06: the Content agent's rewrite
 
-const FAKE_CLAIMS = /\b(the best|best|guaranteed|guarantee|cheapest|number one)\b|100\s?%|#1|ال?أفضل|مضمون[ةه]?|١٠٠٪|सबसे अच्छा|सबसे सस्ता|गारंटी/giu;
+const FAKE_CLAIM_WORDS = new Set(['best', 'guaranteed', 'guarantee', 'cheapest', '100%', '#1', 'افضل', 'مضمون', 'مضمونه', 'ضمان', 'ارخص', 'सबसे', 'सर्वश्रेष्ठ', 'गारंटी', 'बेस्ट']);
 
-/** A deterministic "rewrite": banned words and absolute claims taken out, marked as a test. */
+/** A deterministic "rewrite": banned words and absolute claims taken out word by word, marked as a test. */
 export function fakeRewrite(system: string, text: string, language: 'en' | 'ar' | 'hi'): string {
-  const banned = /Never use these words or phrases: ([^\n]*)\./.exec(system)?.[1]?.split(', ').map((word) => word.replace(/ \(\* = any letters\)$/, '').replace(/\*/g, '')) ?? [];
-  let out = text.replace(FAKE_CLAIMS, '');
-  for (const word of banned.filter((item) => item.trim().length > 1)) out = out.split(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')).join('');
+  const banned = (/Never use these words or phrases: ([^\n]*)\./.exec(system)?.[1]?.split(', ') ?? []).map((word) => normaliseText(word.replace(/ \(\* = any letters\)$/, '')));
+  const stems = banned.filter((word) => word.endsWith('*')).map((word) => word.slice(0, -1).split(' ')[0]!);
+  const plain = new Set(banned.filter((word) => !word.endsWith('*')));
+  const drop = (word: string) => {
+    const bare = normaliseText(word).replace(/[^\p{L}\p{N}\p{M}%#]/gu, '');
+    const core = bare.replace(/^(و|ف|ب|ل|ك)?(ال)/u, '');
+    return FAKE_CLAIM_WORDS.has(bare) || FAKE_CLAIM_WORDS.has(core) || plain.has(bare) || plain.has(core) || stems.some((stem) => stem && bare.startsWith(stem));
+  };
+  const out = text.split(/\s+/).filter((word) => word && !drop(word)).join(' ');
   const mark = { en: '(Test rewrite, no real AI)', ar: '(إعادة صياغة تجريبية، بدون ذكاء اصطناعي حقيقي)', hi: '(टेस्ट रीराइट, असली AI नहीं)' }[language];
-  return `${mark} ${out.replace(/\s{2,}/g, ' ').trim()}`;
+  return `${mark} ${out}`;
 }
 
 function fakeContentRewrite(request: ProviderRequest, step: number): Record<string, unknown> {

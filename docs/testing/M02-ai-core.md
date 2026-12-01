@@ -120,3 +120,38 @@ _Decision: the first real target is **contact tags**. The Audience agent suggest
 | 3.10 | As Priya open **Settings → Audit log**. | Entries for Arjun: **Accepted**, **Undone**, **Changed suggestion**, **Dismissed** on `ai_suggestion`, each with "suggestedBy: Audience agent", and **Changed** on the contacts (tags before/after). | | |
 | 3.11 | Open an Inbox request from an agent (e.g. the AI budget notice). | Its proposal uses the same AI chip look; the decision stays with **Approve / Send back / Reject**. | | |
 | 3.12 | Switch to **العربية** and repeat 3.2–3.3. | Chip, confidence words, reasons and buttons in Arabic, right to left. | | |
+
+## M02-06 · Brand voice and knowledge
+
+_Each brand (and the company as a whole) has a voice: guide, tone per language, banned words, claim rules and a product catalogue. The Content agent follows it; the checks (banned words, claims, prices, opt-out text) never use AI. Steps marked **(real AI)** only make sense with `AI_PROVIDER=cerebras`; with the test provider the rewrite starts with "(Test rewrite, no real AI)" and simply drops banned words and claims._
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | As Priya open **Settings → Brand voice**. | Tabs **Company default**, **Lotus Home**, **Lotus Kids**; cards Voice guide, Tone per language, Banned words, Claims and prices, Product catalogue (0), Preview the voice. | | |
+| 6.2 | On **Company default** write "Warm, plain and honest." under *How the brand sounds*; under Arabic choose **Gulf Arabic**; **Add a word** `cheap` (All languages) and `رخيص` (Arabic); **Save brand voice**. | "Brand voice saved." After reloading the page everything is still there. | | |
+| 6.3 | Open the **Lotus Home** tab. | Every section has **Use the company default** ticked and shows the company's values greyed; the banned words note says "The company's apply too: cheap, رخيص". | | |
+| 6.4 | On Lotus Home untick *Use the company default* under **Claims and prices**, add "Delivery guaranteed in 2 days" under *Claims you can prove*, add the banned word `crazy deal*`, **Save**. | Saved. Company default is unchanged. | | |
+| 6.5 | Make a file `products.csv` with the lines `Name,Price,Currency,Category,URL,Languages` / `Oak sofa,45999,INR,Living,https://lotus.test/sofa,"en,hi"` / `Desk lamp,1299,INR,Lighting,,`. On Lotus Home **Choose a CSV or Excel file** and pick it. | "2 products imported."; the table shows Oak sofa INR 45999.00 (English, Hindi) and Desk lamp INR 1299.00 (All); the card says Product catalogue (2). | | |
+| 6.6 | Add a line `Rug,12.999,` to the file and upload it again. | Red "Nothing was imported" with "Row 4: Price is not valid" and "Row 4: Currency is missing"; the table still shows the 2 earlier products. | | |
+| 6.7 | In **Preview the voice** paste `The best cheap sofas, guaranteed! Only 45999. Crazy deals all week`, choose English, India, SMS, Promotional, press **Check**. | Under *Your text*: Must fix — Banned word "cheap", Banned word "crazy deal*", Claim without proof "best" and "guaranteed", Promotional SMS must say how to opt out; Check — A price without its currency (INR). | | |
+| 6.8 | Press **Rewrite with AI**. **(real AI)** for a real rewrite. | An AI chip "Rewrite · Content agent" with a confidence and **Why?**; below it the checks of the rewrite. With real AI the rewrite has no banned words or claims, shows ₹ or INR and ends with opt-out text such as "Reply STOP to opt out". | | |
+| 6.9 | Change *Write in* to Arabic, paste `أفضل أثاث رَخيص في دبي! بسعر 999 فقط`, choose UAE and Email, **Check**. | Banned word "رخيص" is found even with the diacritic; Claim without proof "افضل"; A price without its currency (AED). | | |
+| 6.10 | Sign in as Arjun (Marketer) and open **Settings → Brand voice**. | He sees everything read only (no Save, no upload) and can still use Check and Rewrite with AI. | | |
+| 6.11 | As Priya open **Settings → Audit log**. | **Created** / **Changed** entries on *Brand voice* (Company default, Lotus Home) with before/after, and **Imported** on *Product catalogue* (products.csv, 2 items). | | |
+| 6.12 | Switch to **العربية** and to a phone width (390 px). | The page is right to left, all words in Arabic, nothing overflows sideways. | | |
+
+## M02-07 · AI evaluation suite
+
+_Golden test cases per agent (Audience, Content, WHIN AI copilot) in English, Arabic and Hindi live in `apps/api/eval/golden/`. `pnpm test` runs them with the test provider scripted to the right answers and fails when a check or a threshold breaks. `eval:live` runs the same cases against the real model and writes a report. No GitHub: "CI" is `pnpm test` on this Mac._
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | In Terminal in `whin-mkt`: `pnpm test`. | Ends with "✓ All tests passed."; the API part lists `eval/eval.test.ts` with 5 tests passed. | | |
+| 7.2 | Open `docs/reviews/ai-eval-2026-12-01-fake.md`. | Result **Passed**; tables for the audience, content and copilot agents; *checks* 16 / 16, 100 %. | | |
+| 7.3 | Open `apps/api/eval/golden/content.json` and change one `"flags": []` (e.g. of `chk-en-clean`) to `"flags": ["banned_word"]`, then `pnpm test api`. | The API tests fail on "every agent passes every threshold" naming `chk-en-clean`. Undo the change; `pnpm test api` passes again. | | |
+| 7.4 | `pnpm --filter @whin-mkt/api eval:live` (no `--yes`). | Prints the provider and model (e.g. cerebras, gpt-oss-120b), "28 model cases" and an estimated cost in USD, then "Not run … run again with --yes". No AI is called. | | |
+| 7.5 | **(real AI)** Make sure `.env` has `AI_PROVIDER=cerebras`, its key, and `AI_RESIDENCY_DEV_ALLOW=on`, the app's database is seeded (`pnpm db:reset` once), then run `pnpm --filter @whin-mkt/api eval:live --yes`. | Takes a few minutes. Prints each property's score (e.g. `audience.validRules: 11/11 (threshold 90 %)`), the real cost, and "report: …/docs/reviews/ai-eval-<today>-cerebras.md". | | |
+| 7.6 | **(real AI)** Open that report. | Provider cerebras and the model; a table per agent with score and threshold; a **Failures** table naming each failed case, its language and why (e.g. "contains best"). | | |
+| 7.7 | **(real AI)** If the result is **Failed**: note which agent and property fell below the threshold. | The run exits with an error ("an agent scored below its threshold"); nothing in the app changed. Tell the developer the report's name. | | |
+| 7.8 | To try one agent only: `pnpm --filter @whin-mkt/api eval:live --agents content --yes`. **(real AI)** | Only the content cases run (8 model cases, 16 checks); cheaper. | | |
+| 7.9 | As Priya open **Settings → AI & agents**. | This month's usage includes the evaluation's calls (Audience, Content, copilot) and its cost; the copilot panel history has no eval conversations. | | |
