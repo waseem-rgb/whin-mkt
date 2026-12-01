@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 18 of 106 stories done (17%) · To do: 85 · In progress: 1 · Built: 2 · In review: 0 · Fixing: 0 · Done: 18
+**Progress:** 18 of 106 stories done (17%) · To do: 85 · In progress: 0 · Built: 3 · In review: 0 · Fixing: 0 · Done: 18
 
 ## Modules
 
@@ -70,7 +70,7 @@ AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI aud
 | M02-02 | WHIN AI copilot panel | Must | M | To do |  |  |
 | M02-03 | AI suggestion chip | Must | S | To do |  |  |
 | M02-04 | Agent runtime and tools | Must | L | Built | `story/M02-04-agent-runtime-and-tools` |  |
-| M02-05 | Guardrails and autonomy settings | Must | M | In progress | `story/M02-05-guardrails-and-autonomy-settings` |  |
+| M02-05 | Guardrails and autonomy settings | Must | M | Built | `story/M02-05-guardrails-and-autonomy-settings` |  |
 | M02-06 | Brand voice and knowledge | Should | M | To do |  |  |
 | M02-07 | AI evaluation suite | Should | M | To do |  |  |
 
