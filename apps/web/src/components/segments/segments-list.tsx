@@ -9,7 +9,7 @@ import { formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { purposeKey } from '@/lib/contacts';
-import type { Segment, SegmentKind } from '@/lib/segments';
+import { gridColumn, listOf, type Segment, type SegmentKind } from '@/lib/segments';
 
 /** Contacts & segments: Contacts · Lists · Segments (each its own page). */
 export function AudienceTabs(props: { selected: 'contacts' | 'lists' | 'segments'; showContacts?: boolean }) {
@@ -36,7 +36,7 @@ export function SegmentsList(props: {
   timeZone: string;
   grouping: Grouping;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [creating, setCreating] = useState(false);
@@ -74,19 +74,19 @@ export function SegmentsList(props: {
       mobile: 'title',
       pinned: true,
     },
-    { id: 'members', header: t('segments.col.members'), value: (row) => row.memberCount, render: (row) => formatNumber(row.memberCount, props.grouping), mobile: 'subtitle', align: 'end' } as GridColumn<Segment>,
+    gridColumn({ id: 'members', header: t('segments.col.members'), value: (row) => row.memberCount, render: (row) => formatNumber(row.memberCount, props.grouping), mobile: 'subtitle', align: 'end' }),
     ...(segment
       ? [
-          { id: 'excluded', header: t('segments.col.leftOut'), value: (row: Segment) => row.excludedCount, render: (row: Segment) => formatNumber(row.excludedCount, props.grouping), mobile: true, align: 'end' } as GridColumn<Segment>,
-          {
+          gridColumn({ id: 'excluded', header: t('segments.col.leftOut'), value: (row: Segment) => row.excludedCount, render: (row: Segment) => formatNumber(row.excludedCount, props.grouping), mobile: true, align: 'end' }),
+          gridColumn({
             id: 'consent',
             header: t('segments.col.marketableFor'),
-            value: (row: Segment) => (row.includeNonConsented ? t('segments.everyone') : row.marketableFor.map((purpose) => t(purposeKey(purpose))).join(t('segments.listSeparator'))),
+            value: (row: Segment) => (row.includeNonConsented ? t('segments.everyone') : listOf(locale, row.marketableFor.map((purpose) => t(purposeKey(purpose))))),
             mobile: true,
-          } as GridColumn<Segment>,
+          }),
         ]
       : []),
-    ...(props.brands.length > 1 ? [{ id: 'brand', header: t('segments.brand'), value: (row: Segment) => brandName(row.brandId), desktopOnly: true } as GridColumn<Segment>] : []),
+    ...(props.brands.length > 1 ? [gridColumn({ id: 'brand', header: t('segments.brand'), value: (row: Segment) => brandName(row.brandId), desktopOnly: true })] : []),
     { id: 'updated', header: t('segments.col.updated'), value: (row) => formatDate(t, row.updatedAt, props.timeZone), desktopOnly: true },
   ];
 

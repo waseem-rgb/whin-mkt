@@ -114,3 +114,5 @@ Answers to the sender: `200` received (or duplicate), `400 webhook_body_invalid`
 Settings → Integrations, as an owner: **Set up** (mode Mock), **Test**, **Sync now**, **Send test
 event**. A key containing the word `invalid` is refused by the mock, so the failure path can be
 seen too. Hand-test steps: `docs/testing/M00-foundation-and-app-shell.md`, section M00-10.
+
+- Lists and segments (M01-06): rule format v1, `SegmentsService.members()` / `count()` / `onJoin()` for campaigns, sends, journeys and ads — [segments.md](segments.md).

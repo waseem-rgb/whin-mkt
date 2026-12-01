@@ -25,6 +25,7 @@ import {
   OPERATORS_OF,
   operatorKey,
   type Preview,
+  listOf,
   RULE_CHANNELS,
   RULE_EVENTS,
   type RuleDocument,
@@ -330,7 +331,7 @@ export function SegmentBuilder(props: {
   brandRequired: boolean;
   grouping: Grouping;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const count = (value: number) => formatNumber(value, props.grouping);
   const router = useRouter();
   const toast = useToast();
@@ -367,7 +368,7 @@ export function SegmentBuilder(props: {
     return () => window.clearTimeout(timer);
   }, [rules, marketableFor, includeAll, brandId, existing]);
 
-  const purposesText = marketableFor.map((purpose) => t(purposeKey(purpose))).join(t('segments.listSeparator'));
+  const purposesText = listOf(locale, marketableFor.map((purpose) => t(purposeKey(purpose))));
 
   async function save() {
     if (!name.trim()) {

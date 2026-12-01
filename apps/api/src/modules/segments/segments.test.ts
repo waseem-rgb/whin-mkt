@@ -102,7 +102,7 @@ describe('Lists and segments over the API (M01-06)', () => {
   const consent = (id: string, purpose: string, status = 'given') => owner.post(`/v1/contacts/${id}/consent`).send({ purpose, status }).expect(201);
   const inCity = (...rules: unknown[]) => doc({ type: 'field', field: 'city', operator: 'equals', value: city }, ...rules);
   const timeline = (id: string) =>
-    asAdmin(async (admin) => (await admin.query(`SELECT type, summary FROM contacts.events WHERE contact_id = $1 AND type LIKE 'segment_%' ORDER BY seq`, [id])).rows);
+    asAdmin(async (admin) => (await admin.query(`SELECT type, summary FROM contacts.events WHERE contact_id = $1 AND type LIKE 'segment_%' AND (summary->>'segmentId')::uuid NOT IN (SELECT id FROM segments.segments WHERE sample) ORDER BY seq`, [id])).rows);
 
   beforeAll(async () => {
     await resetSignInLimits();

@@ -49,7 +49,14 @@ export async function seedSegmentSamples(client: pg.Client, country: 'IN' | 'AE'
   }
   if (added) {
     // Two older purchases (4 and 7 months ago) for some customers, so "repeat buyers not in 90 days" has members.
-    const older = (country === 'AE' ? [1, 4, 6, 7, 9, 12, 14, 16] : [2, 5, 8, 11, 14, 17]).map((n) => contactId(c, n));
+    // Customers (in Dubai, for Desert Bloom) with no purchase in the last 90 days.
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT c.id FROM contacts.contacts c WHERE c.sample AND c.tenant_id = current_setting('app.tenant_id')::uuid AND ($1::text IS NULL OR c.city = $1)
+          AND NOT EXISTS (SELECT 1 FROM contacts.events e WHERE e.contact_id = c.id AND e.type = 'purchase' AND e.occurred_at > now() - interval '90 days')
+        ORDER BY c.seq LIMIT 6`,
+      [country === 'AE' ? 'Dubai' : null],
+    );
+    const older = rows.map((row) => row.id);
     for (const daysAgo of [120, 210]) {
       await client.query(
         `INSERT INTO contacts.events (contact_id, type, occurred_at, summary, source, amount, currency)

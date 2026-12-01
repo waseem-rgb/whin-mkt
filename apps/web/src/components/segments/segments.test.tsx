@@ -67,7 +67,7 @@ describe('Segment builder (M01-06)', () => {
   it('shows the live count, the "left out" line and a sample', async () => {
     renderIn('en', builder());
     expect(await screen.findByText('1,240')).toBeTruthy();
-    expect(screen.getByText('312 contacts left out: no consent for WhatsApp')).toBeTruthy();
+    expect(screen.getByText('312 left out: no consent for WhatsApp')).toBeTruthy();
     expect(screen.getByText('Fatima Al Mansoori')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'View contacts' }).getAttribute('href')).toBe('/audience?segment=s1');
   });
@@ -128,12 +128,12 @@ describe('Segment builder (M01-06)', () => {
   });
 
   it.each([
-    ['ar', 'تم استبعاد', 'يساوي', 'و'],
-    ['hi', 'संपर्क छोड़े गए', 'है', 'और'],
+    ['ar', 'استُبعد', 'يساوي', 'و'],
+    ['hi', '312 छोड़े गए', 'है', 'और'],
   ] as const)('speaks %s: operators, AND / OR and the left-out line', async (locale, leftOut, operator, and) => {
     renderIn(locale, builder());
     await screen.findByText(/1,240|١٬٢٤٠/);
-    expect(document.body.textContent).toContain(leftOut === 'تم استبعاد' ? 'استُبعدت' : leftOut);
+    expect(document.body.textContent).toContain(leftOut);
     expect(screen.getAllByRole('option', { name: operator }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: and }).length).toBeGreaterThan(0);
   });

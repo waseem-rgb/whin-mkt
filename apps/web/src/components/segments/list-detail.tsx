@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { Contact, ContactPage } from '@/lib/contacts';
-import type { Segment } from '@/lib/segments';
+import { gridColumn, type Segment } from '@/lib/segments';
 import { ConsentChips } from '../contacts/contacts-list';
 
 /**
@@ -63,7 +63,7 @@ export function ListDetail(props: { list: Segment; members: ContactPage | null; 
     { id: 'consent', header: t('contacts.col.consent'), value: (row) => row.consents.email ?? '', render: (row) => <ConsentChips contact={row} />, mobile: true },
     ...(editable
       ? [
-          {
+          gridColumn({
             id: 'remove',
             header: t('segments.col.actions'),
             value: () => '',
@@ -73,7 +73,7 @@ export function ListDetail(props: { list: Segment; members: ContactPage | null; 
               </Button>
             ),
             mobile: true,
-          } as GridColumn<Contact>,
+          }),
         ]
       : []),
   ];

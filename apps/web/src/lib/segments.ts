@@ -1,6 +1,8 @@
 // M01-06: the list / segment shapes the API answers, the rule document (version 1,
 // docs/integrations/segments.md) and what the builder offers per field.
+import type { GridColumn } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
+import type { Locale } from '@/i18n/locale-basics';
 import type { CustomField, Purpose } from './contacts';
 
 export type SegmentKind = 'list' | 'segment';
@@ -126,3 +128,9 @@ export const splitList = (text: string) =>
     .filter(Boolean);
 
 export const segmentsHref = (kind: SegmentKind) => (kind === 'segment' ? '/audience/segments' : '/audience/lists');
+
+/** "Email, WhatsApp" in the reader's language. */
+export const listOf = (locale: Locale, items: string[]) => new Intl.ListFormat(locale, { style: 'short', type: 'conjunction' }).format(items);
+
+/** A typed grid column (keeps literal types inside conditional spreads). */
+export const gridColumn = <Row,>(column: GridColumn<Row>): GridColumn<Row> => column;

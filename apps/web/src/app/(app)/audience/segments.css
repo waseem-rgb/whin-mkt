@@ -15,8 +15,12 @@
 .rule-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--radius-md, 8px); background: var(--surface-2); }
 .rule-row .field { margin: 0; min-width: 0; }
 .rule-row .field:not(.inline) label { font-size: var(--fs-12, 12px); }
-.rule-row .rule-number input { width: 9ch; }
+.rule-row .rule-number input { width: 8ch; }
+.rule-row .field.inline { flex: 0 1 auto; }
+.rule-row .field.inline select { width: auto; max-width: 16rem; }
+.rule-row .field:not(.inline) input:not([type]), .rule-row .field:not(.inline) input[type='text'] { width: 12rem; }
 .rule-row > button:last-child { margin-inline-start: auto; }
+.rule-row .field.rule-number input { width: 10ch; }
 .rule-group-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .segment-purposes { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-block: var(--sp-2); }
 .segment-include-all { border-block-start: 1px solid var(--border); padding-block-start: var(--sp-3); margin-block-start: var(--sp-3); }
@@ -38,7 +42,8 @@
 @media (max-width: 600px) {
   .segment-details { grid-template-columns: minmax(0, 1fr); }
   .rule-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-  .rule-row .rule-number input { width: 100%; }
+  .rule-row .field.inline, .rule-row .field.inline .control { width: 100%; }
+  .rule-row .field.inline select, .rule-row .field input, .rule-row .field.rule-number input { width: 100%; max-width: none; }
   .rule-row > button:last-child { justify-self: end; min-height: 44px; min-width: 44px; }
   .segment-purposes { gap: var(--sp-3); }
 }

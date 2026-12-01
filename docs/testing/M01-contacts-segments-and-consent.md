@@ -150,9 +150,28 @@ Sample files: `docs/testing/samples/m01-import-contacts.csv` (3 Indian and 1 UAE
 | 5.13 | Sign in as **Arjun** (Marketer) and as **Sam Agency**: Settings. | No "Privacy requests" tab; opening `/settings/privacy-requests` says they have no access. **Kavya** (Marketing manager) can open it. | | |
 | 5.14 | Sign in as **Layla**: Settings → Privacy requests. | Only Desert Bloom's sample requests (Arabic page right-to-left when the language is Arabic); none of Lotus Retail's. | | |
 
+## M01-06 · Lists and dynamic segments
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | As **Priya**: open **Contacts & segments**. | Three tabs above the list: **Contacts · Lists · Segments**. | | |
+| 6.2 | Click **Segments**. | Three sample segments: "Hindi speakers with WhatsApp consent", "Recent sign-ups" and "Repeat buyers not in 90 days", each with a number of contacts, a "Left out" number and the consent they need (WhatsApp or Email). | | |
+| 6.3 | Open **Repeat buyers not in 90 days**. | The builder: rows read "buy · did · at least 2" and "did not · buy · in the last 90 days" joined by **And**. On the right: the number of contacts, "… left out: no consent for Email" (when some are left out) and a few names. | | |
+| 6.4 | **New segment**. Name `Mumbai VIPs`. First row: What to check = **City**, How = **is**, Value = `Mumbai`. | Within a second the count on the right changes to the people in Mumbai with email consent, with the "left out" line for those without. | | |
+| 6.5 | **Add condition**: **Tags**, **has any of**, value `vip`. Then switch the top **And / Or** to **Or**. | The count goes down with And (both must match) and up with Or (either matches). The word between the rows changes too. | | |
+| 6.6 | Switch back to **And**. **Add group**; in the new group pick **Consent**, **WhatsApp**, **Given**. Then **Remove group**. | The group appears indented with its own And/Or; the count changes; after removing it the count is back. | | |
+| 6.7 | Under **Consent**, also tick **WhatsApp**. **Save**. | "Mumbai VIPs saved." The left-out line now says "no consent for Email, WhatsApp"; the page address now ends with the segment's id. | | |
+| 6.8 | **View contacts**. | The Contacts tab opens with a chip "In: Mumbai VIPs" and only those people. **Show all contacts** clears it. | | |
+| 6.9 | Open one of those contacts, **Consent** → withdraw **WhatsApp**. Wait 5 seconds, reload. | Under **Lists and segments** the segment is gone; the timeline shows "Left segment" for Mumbai VIPs. Back on Segments the count went down by one. | | |
+| 6.10 | Click **Lists** → **Showroom VIP guests**. Search a contact name, click **Add**; then **Remove** someone. | "… added." / "… removed."; the count in the title follows. The contact's profile shows the list under **Lists and segments**; **Add to list** there adds them too. | | |
+| 6.11 | Back in **Mumbai VIPs**: **Duplicate**, then **Archive** the copy. | A copy "Mumbai VIPs (copy)" opens; after Archive it shows **Archived** and appears under Segments → Show **Archived**. | | |
+| 6.12 | Sign in as **Kavya** (Marketing manager): open a segment. | No "Include people without consent" box. As **Priya** it is there; ticking it shows the warning "Use this only for service messages … recorded in the audit log", the left-out line disappears; Save, then Settings → Audit log shows the segment change with "includeNonConsented: true". Untick and save again. | | |
+| 6.13 | Sign in as **Rohan** (Viewer): open `/audience/segments` and a segment. | Counts and rules are shown read-only (no Save, no Add); the names in the sample are shortened like "A••• S•••". | | |
+| 6.14 | Sign in as **Sam Agency**: Segments. **New segment**. | Only Lotus Home segments are listed (none of the company-wide samples); the Brand box offers only Lotus Home; the sample shows only Lotus Home contacts. Switch to Arabic and Hindi: rows, operators and the left-out line are translated, Arabic rows run right to left; at 390 px each row stacks its boxes. | | |
+
 ## Later M01 stories
 
-_Sections for the segment stories (M01-06, M01-07) are added when they are built._
+_M01-07 (segments from plain words with the Audience agent) comes after M02 (the agent platform); its section is added when it is built._
 
 ---
 
