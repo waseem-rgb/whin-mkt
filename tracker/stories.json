@@ -376,7 +376,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M00-06-review-guard-gaps-money-truncation-api-l",
    "startedAt": "2026-12-01",

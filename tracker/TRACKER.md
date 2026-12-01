@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 2 of 98 stories done (2%) · To do: 94 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 1 · Done: 2
+**Progress:** 2 of 98 stories done (2%) · To do: 94 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 2
 
 ## Modules
 
@@ -38,7 +38,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | M00-03 | WHIN app shell | Must | M | In progress | `story/M00-03-whin-app-shell` |  |
 | M00-04 | Company, brand and user sign-in | Must | L | To do |  |  |
 | M00-05 | Roles and permissions | Must | M | To do |  |  |
-| M00-06 | Languages: English, Arabic, Hindi | Must | M | Fixing | `fix/M00-06-review-guard-gaps-money-truncation-api-l` | 2026-12-01 |
+| M00-06 | Languages: English, Arabic, Hindi | Must | M | Built | `fix/M00-06-review-guard-gaps-money-truncation-api-l` | 2026-12-01 |
 | M00-07 | Country-pack engine | Must | L | To do |  |  |
 | M00-08 | Inbox and approvals | Must | M | To do |  |  |
 | M00-09 | Audit log | Must | S | To do |  |  |
