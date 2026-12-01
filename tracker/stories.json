@@ -332,7 +332,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M00-04-system-test-csrf-guard-bypass-with-v1-pa",
    "startedAt": "2026-12-01",
