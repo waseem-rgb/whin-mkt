@@ -89,6 +89,13 @@ The same `reference` again returns the same budget.
   where a person can tag it — that tag is kept in WHIN-MKT only (writing tags back to Finance is for
   later, when its API allows it). An amount with a non-zero digit beyond the currency's decimals
   stops the refresh (`amount_not_exact`): figures always equal Finance's to the paisa/fils.
+- **Decisions (M03-03/04, autopilot 2 Dec 2026).** The spend source is switched explicitly
+  (Budget & spend → "Use WHIN-Finance for spend"), by people with `integrations:manage` (Owner,
+  Marketing manager), only while the link is Connected; it is audited. If the link drops later,
+  Finance stays the source and the page shows the last refresh with a "not connected" note.
+  Budget lines keep a stable **slot id** across plan versions (`planning.budget_lines.slot_id`),
+  which spend tags and Finance budgets use. A plan line carries spend from any date (the plan's
+  period is not enforced on tags). Receipts are stored in the database (`spend.receipts`, bytea).
 - **Mock.** `updateCostCentreBudget` keeps id and reference. A budget whose name contains
   `FAIL-TEST` is refused (`finance_refused`) so "Failed → Retry" can be tried by hand. The seed tags
   some of Lotus Retail's sample documents with its plan's line codes (PO-IN-0101, BILL-IN-0201/0202,

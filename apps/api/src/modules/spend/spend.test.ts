@@ -222,7 +222,7 @@ describe('Budget & spend over the API (M03-04, M03-03)', () => {
     expect(await count()).toBe(before);
     const untagged = (await viewer.get('/v1/spend/untagged').expect(200)).body;
     expect(untagged.source).toBe('finance');
-    const card = untagged.items.find((item: { reference: string }) => item.reference.startsWith('EXP-') && item.costCentreCode === 'MKT-01');
+    const card = untagged.items.find((item: { reference: string; costCentreCode: string | null }) => item.reference.startsWith('EXP-') && item.costCentreCode === 'MKT-01');
     expect(card).toBeTruthy();
     await viewer.post('/v1/spend/tag').send({ origin: 'finance', id: card.id, planId: SEEDED_PLAN, slotId: seededLine(5) }).expect(403);
     await manager.post('/v1/spend/tag').send({ origin: 'finance', id: card.id, planId: SEEDED_PLAN, slotId: seededLine(5) }).expect(200);
