@@ -25,7 +25,7 @@
    "subModules": [],
    "phase": "MVP",
    "summary": "Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languages, audit log, country-pack engine.",
-   "status": "Building",
+   "status": "Fixing",
    "review": null,
    "handTest": "docs/testing/M00-foundation-and-app-shell.md",
    "closedAt": null
@@ -376,14 +376,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Done",
+   "status": "Fixing",
    "owner": "",
-   "branch": "story/M00-06-languages-english-arabic-hindi",
+   "branch": "fix/M00-06-review-guard-gaps-money-truncation-api-l",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
    "doneAt": "2026-12-01",
    "commit": "ef295d7",
-   "notes": "AC4 (language saved on the user) completes in M00-04: until users exist the choice is kept on the device (cookie whinmkt-locale)."
+   "notes": "AC4 (language saved on the user) completes in M00-04: until users exist the choice is kept on the device (cookie whinmkt-locale). | Fix 2026-12-01: review: guard gaps, money truncation, API language"
   },
   {
    "id": "M00-07",
