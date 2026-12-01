@@ -64,7 +64,7 @@
    ],
    "phase": "MVP",
    "summary": "Plan, goals, budget split, Finance cost centres, actuals, pacing.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M03-marketing-plan-goals-and-budget.md",
    "closedAt": null
@@ -838,14 +838,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M03-01-marketing-plan-and-goals",
+   "startedAt": "2026-12-01",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02 closed (--force)."
   },
   {
    "id": "M03-02",
