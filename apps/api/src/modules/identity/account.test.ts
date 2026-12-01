@@ -60,7 +60,7 @@ describe('company sign-up, forgot / reset / change password (M00-11)', () => {
 
       const agent = request.agent(app.getHttpServer());
       const confirmed = await post('/v1/sign-up/confirm', { signUpId, code }, agent).expect(200);
-      expect(confirmed.headers['set-cookie']?.join(';')).toMatch(/session_token=/);
+      expect(String(confirmed.headers['set-cookie'])).toMatch(/session_token=/);
       const session = await agent.get('/v1/session').expect(200);
       expect(session.body.role).toBe('owner');
       expect(session.body.company).toMatchObject({
