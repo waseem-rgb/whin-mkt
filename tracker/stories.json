@@ -882,14 +882,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M03-03-budgets-in-whin-mkt-synced-to-whin-finan",
+   "startedAt": "2026-12-01",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first). | Started before M00, M01, M02 closed (--force)."
   },
   {
    "id": "M03-04",
