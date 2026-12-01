@@ -34,12 +34,15 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `country-packs:check` | Check an intended send against the country rules | ✓ | ✓ | ✓ | – | ✓ | ✓ |
 | `integrations:view` | See the links to Finance, CRM and channel providers and their sync status (never the keys) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `integrations:manage` | Connect and configure Finance, CRM and channel providers | ✓ | ✓ | – | – | – | – |
-| `contacts:view` | See contacts, lists and segments | ✓ | ✓ | ✓ | – | ✓ | ✓ |
-| `contacts:edit` | Create and change contacts, consent records, lists and segments | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| `contacts:view` | See contacts (and who is in each list and segment) | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| `contacts:edit` | Create and change contacts and consent records | ✓ | ✓ | ✓ | – | ✓ | ✓ |
 | `contacts:export` | Export contacts to a file | ✓ | ✓ | – | – | – | – |
 | `contacts:fields` | Define the company’s own contact fields | ✓ | ✓ | – | – | – | – |
 | `notices:manage` | Write and publish privacy notices | ✓ | ✓ | – | – | – | – |
 | `privacy:manage` | Record and answer privacy rights requests: export a person’s data, erase it | ✓ | ✓ | – | – | – | – |
+| `segments:view` | See lists and segments, their rules and counts | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `segments:edit` | Create and change lists and segments, add and remove list members | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| `segments:include-non-consented` | Switch a segment’s consent filter off for service (non-marketing) messages | ✓ | – | – | – | – | – |
 | `plan:view` | See the marketing plan and goals | ✓ | ✓ | ✓ | ✓ | – | ✓ |
 | `plan:edit` | Create and change the marketing plan and goals | ✓ | ✓ | – | – | – | ✓ |
 | `budget:view` | See budgets and spend | ✓ | ✓ | ✓ | ✓ | – | ✓ |

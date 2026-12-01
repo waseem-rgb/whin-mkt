@@ -51,7 +51,7 @@ const contact: Contact = {
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-20T10:00:00.000Z',
 };
-const query: ContactQuery = { q: '', tag: '', brand: '', source: '', consentPurpose: 'email', consentState: '', sort: 'name' };
+const query: ContactQuery = { q: '', tag: '', brand: '', source: '', consentPurpose: 'email', consentState: '', sort: 'name', segment: '' };
 const context = { brands: [{ id: 'b1', name: 'Lotus Home' }], owners: [], fields: [] };
 
 describe('Contacts (M01-01, M01-03)', () => {

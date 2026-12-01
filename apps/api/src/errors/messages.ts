@@ -334,6 +334,47 @@ const MESSAGES = {
     ar: 'نظام إدارة العملاء غير متصل. اربطه من الإعدادات ← التكاملات.',
     hi: 'CRM जुड़ा नहीं है। इसे सेटिंग्स → इंटीग्रेशन में जोड़ें।',
   },
+  // M01-06: lists and segments
+  segment_cycle: {
+    en: 'A segment cannot include itself, also not through another segment.',
+    ar: 'لا يمكن أن تتضمن الشريحة نفسها، ولا عبر شريحة أخرى.',
+    hi: 'कोई सेगमेंट ख़ुद को शामिल नहीं कर सकता, किसी दूसरे सेगमेंट के ज़रिए भी नहीं।',
+  },
+  segment_too_deep: {
+    en: 'Groups can be nested at most 3 levels deep.',
+    ar: 'يمكن تداخل المجموعات حتى 3 مستويات كحد أقصى.',
+    hi: 'समूहों को ज़्यादा से ज़्यादा 3 स्तर तक एक-दूसरे के अंदर रखा जा सकता है।',
+  },
+  segment_too_many_conditions: {
+    en: 'A segment can have at most 50 conditions.',
+    ar: 'يمكن أن تحتوي الشريحة على 50 شرطًا كحد أقصى.',
+    hi: 'एक सेगमेंट में ज़्यादा से ज़्यादा 50 शर्तें हो सकती हैं।',
+  },
+  segment_name_taken: {
+    en: 'Another list or segment already has this name.',
+    ar: 'هناك قائمة أو شريحة أخرى بهذا الاسم بالفعل.',
+    hi: 'इस नाम की कोई दूसरी सूची या सेगमेंट पहले से है।',
+  },
+  segment_archived: {
+    en: 'This list or segment is archived. Restore it first.',
+    ar: 'هذه القائمة أو الشريحة مؤرشفة. استعِدها أولًا.',
+    hi: 'यह सूची या सेगमेंट आर्काइव है। पहले इसे वापस लाएँ।',
+  },
+  segment_in_use: {
+    en: 'Another segment uses this one in its rules. Change that segment first.',
+    ar: 'تستخدم شريحة أخرى هذه الشريحة في شروطها. عدّل تلك الشريحة أولًا.',
+    hi: 'कोई दूसरा सेगमेंट अपने नियमों में इसका इस्तेमाल करता है। पहले उस सेगमेंट को बदलें।',
+  },
+  segment_consent_filter_locked: {
+    en: 'Only an Owner can include people without consent, and only for service messages.',
+    ar: 'لا يمكن إلا للمالك تضمين أشخاص دون موافقتهم، وللرسائل الخدمية فقط.',
+    hi: 'बिना सहमति वाले लोगों को केवल Owner शामिल कर सकता है, और केवल सेवा संदेशों के लिए।',
+  },
+  list_too_many_contacts: {
+    en: 'Add at most 1,000 contacts at a time.',
+    ar: 'أضف 1,000 جهة اتصال كحد أقصى في كل مرة.',
+    hi: 'एक बार में ज़्यादा से ज़्यादा 1,000 संपर्क जोड़ें।',
+  },
   // M01-02, M01-08, M01-05: imports, preference centre, rights requests
   import_file_type: {
     en: 'Choose a CSV (.csv) or Excel (.xlsx) file.',

@@ -20,6 +20,9 @@ export const EVENT_TYPES = [
   // M01-02, M01-05: added or updated by an import; a rights request about the person.
   'imported',
   'privacy_request',
+  // M01-06: joined or left a dynamic segment (written by SegmentsService; journeys' "segment join").
+  'segment_joined',
+  'segment_left',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

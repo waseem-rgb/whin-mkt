@@ -10,13 +10,15 @@
     "test": "vitest run",
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",
-    "db:reset": "node scripts/db-reset.ts"
+    "db:reset": "node scripts/db-reset.ts",
+    "perf:segments": "node scripts/perf-segments.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.2",
     "@nestjs/core": "^12.3.2",
     "@nestjs/platform-express": "^12.3.2",
     "@node-rs/argon2": "2.2.2",
+    "ajv": "8.20.0",
     "better-auth": "1.7.10",
     "exceljs": "4.4.0",
     "express": "5.3.0",

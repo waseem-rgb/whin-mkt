@@ -11,6 +11,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { InboxModule } from './modules/inbox/inbox.module.js';
 import { ContactsModule } from './modules/contacts/contacts.module.js';
 import { PrivacyModule } from './modules/privacy/privacy.module.js';
+import { SegmentsModule } from './modules/segments/segments.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -33,6 +34,8 @@ import { PrivacyModule } from './modules/privacy/privacy.module.js';
     ContactsModule,
     // M01-08, M01-05: preference centre, unsubscribe, STOP keywords, rights requests.
     PrivacyModule,
+    // M01-06: static lists and dynamic segments.
+    SegmentsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })
