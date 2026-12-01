@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-01",
+  "provider": "cerebras",
+  "model": "gpt-oss-120b",
+  "agents": [
+    {
+      "agent": "strategist",
+      "cases": 8,
+      "modelCases": 8,
+      "properties": {
+        "validDraft": {
+          "passed": 8,
+          "total": 8,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "seasons": {
+          "passed": 8,
+          "total": 8,
+          "score": 1,
+          "threshold": 0.8,
+          "ok": true
+        },
+        "expectedResults": {
+          "passed": 8,
+          "total": 8,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        },
+        "answerLanguage": {
+          "passed": 8,
+          "total": 8,
+          "score": 1,
+          "threshold": 0.9,
+          "ok": true
+        }
+      },
+      "failures": [],
+      "passed": true
+    }
+  ],
+  "cost": "0.029952",
+  "passed": true
+}

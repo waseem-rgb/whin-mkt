@@ -36,7 +36,11 @@ export function reportMarkdown(report: EvalReport): string {
 /** Writes both files; returns the Markdown file's path. */
 export function writeReport(report: EvalReport, directory = REVIEWS_DIRECTORY): string {
   mkdirSync(directory, { recursive: true });
-  const base = join(directory, `ai-eval-${report.date}-${report.provider}`);
+  // A run of only some agents (--agents) gets its own name, so it never overwrites a full run.
+  const all = ['audience', 'content', 'copilot', 'strategist'];
+  const names = report.agents.map((agent) => agent.agent);
+  const subset = all.every((name) => names.includes(name as never)) ? '' : `-${names.join('-')}`;
+  const base = join(directory, `ai-eval-${report.date}-${report.provider}${subset}`);
   writeFileSync(`${base}.json`, `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(`${base}.md`, `${reportMarkdown(report)}\n`);
   return `${base}.md`;

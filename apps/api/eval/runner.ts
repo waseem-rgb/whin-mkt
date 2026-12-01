@@ -240,5 +240,11 @@ export async function runEval(options: { app: INestApplicationContext; company: 
   const cost = await options.app.get(Database).inTenant(options.company.tenantId, async (client) =>
     (await client.query<{ cost: string }>(`SELECT coalesce(sum(cost), 0)::numeric(14, 6)::text AS cost FROM ai.calls WHERE created_at >= $1`, [started])).rows[0]!.cost,
   );
-  return { date: options.date ?? new Date().toISOString().slice(0, 10), provider: primary.id, model: primary.model, agents, cost, passed: agents.every((agent) => agent.passed) };
+  return { date: options.date ?? localDay(), provider: primary.id, model: primary.model, agents, cost, passed: agents.every((agent) => agent.passed) };
+}
+
+/** Today on this machine's own calendar (the owner's day), not UTC: an evening run in India was dated tomorrow/yesterday. */
+function localDay(now = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
