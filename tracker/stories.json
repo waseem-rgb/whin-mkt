@@ -662,11 +662,11 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M01-08-preference-centre-and-unsubscribe",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00 closed (--force)."
