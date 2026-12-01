@@ -34,3 +34,4 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M01-01 | "Possible duplicates" compares exact email/phone/WhatsApp and the same letters of the name in the same city (no fuzzy spelling match) and shows at most 100 pairs | Add fuzzy matching (pg_trgm) if testers find misses |
 | M01-03 | Consent is recorded by staff on the contact page or through the API; the public preference centre and STOP keyword handling arrive with M01-06 / M06 (the sources exist already) | M01-06, M06 |
 | M01-04 | Notices are plain text (paragraphs and "- " lists), no rich text; a draft cannot be deleted (it can be left unpublished) | Ask testers |
+| M01 wave 1 | Two API tests failed once and passed on re-runs: contacts "Sync now" (CRM) and invitations "an invitation works once". Not reproduced in 2 full runs on main. Watch; if it recurs, look for shared test-database state between files | Next time it fails |
