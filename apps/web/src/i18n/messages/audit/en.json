@@ -107,5 +107,8 @@
   "audit.value.sentBack": "Sent back",
   "audit.value.withdrawn": "Withdrawn",
   "audit.value.approved": "Approved",
-  "audit.value.rejected": "Rejected"
+  "audit.value.rejected": "Rejected",
+  "audit.action.change": "Changed suggestion",
+  "audit.action.dismiss": "Dismissed",
+  "audit.action.undo": "Undone"
 }

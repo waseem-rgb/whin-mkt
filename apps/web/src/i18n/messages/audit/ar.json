@@ -107,5 +107,8 @@
   "audit.value.sentBack": "أُعيد للتعديل",
   "audit.value.withdrawn": "مسحوب",
   "audit.value.approved": "تمت الموافقة",
-  "audit.value.rejected": "مرفوض"
+  "audit.value.rejected": "مرفوض",
+  "audit.action.change": "اقتراح معدّل",
+  "audit.action.dismiss": "تم التجاهل",
+  "audit.action.undo": "تم التراجع"
 }

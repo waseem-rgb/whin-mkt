@@ -107,5 +107,8 @@
   "audit.value.sentBack": "वापस भेजा गया",
   "audit.value.withdrawn": "वापस लिया गया",
   "audit.value.approved": "मंज़ूर",
-  "audit.value.rejected": "अस्वीकृत"
+  "audit.value.rejected": "अस्वीकृत",
+  "audit.action.change": "सुझाव बदला",
+  "audit.action.dismiss": "हटाया गया",
+  "audit.action.undo": "पहले जैसा किया"
 }

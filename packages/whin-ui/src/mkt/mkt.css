@@ -6,3 +6,37 @@
   fill: var(--logo-tag-ink);
   letter-spacing: 6px;
 }
+
+/* M02-03: the AI chip's "Why?" reasons (expandable). */
+.mkt-ai-why {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.mkt-ai-why-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  justify-self: start;
+  min-block-size: 40px;
+  padding-inline: var(--sp-1);
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: var(--radius-control, 6px);
+}
+
+.mkt-ai-why-toggle:focus-visible {
+  outline: 2px solid var(--focus, var(--brand));
+  outline-offset: 2px;
+}
+
+@media (max-width: 599px) {
+  .mkt-ai-why-toggle {
+    min-block-size: 44px;
+  }
+}

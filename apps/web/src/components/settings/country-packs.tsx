@@ -50,7 +50,10 @@ const DEFAULT_CATEGORIES: Record<Channel, string[]> = {
 const ZONES = ['Asia/Dubai', 'Asia/Kolkata', 'Europe/London', 'Asia/Singapore', 'UTC'];
 const TONES: Record<Outcome, Tone> = { pass: 'success', warn: 'warning', block: 'error' };
 
-export function CountryPacks(props: { packs: Pack[]; canCheck: boolean; initialCode: string }) {
+/** M02-02: a message to check, filled in by a WHIN AI button. */
+export type CheckPrefill = { channel?: string; category?: string; text?: string };
+
+export function CountryPacks(props: { packs: Pack[]; canCheck: boolean; initialCode: string; prefill?: CheckPrefill }) {
   const { t, locale } = useI18n();
   const [code, setCode] = useState(props.initialCode);
   const pack = props.packs.find((item) => item.code === code) ?? props.packs[0]!;
@@ -148,7 +151,9 @@ export function CountryPacks(props: { packs: Pack[]; canCheck: boolean; initialC
         </ul>
       </Card>
       {props.canCheck ? (
-        <CheckMessage key={pack.code} pack={pack} packs={props.packs} />
+        <div id="check">
+          <CheckMessage key={pack.code} pack={pack} packs={props.packs} prefill={pack.code === props.initialCode ? props.prefill : undefined} />
+        </div>
       ) : (
         <p className="muted settings-note">{t('countryPacks.check.readOnly')}</p>
       )}
@@ -196,13 +201,15 @@ type Draft = {
   jurisdiction: string;
 };
 
-function CheckMessage(props: { pack: Pack; packs: Pack[] }) {
+function CheckMessage(props: { pack: Pack; packs: Pack[]; prefill?: CheckPrefill }) {
   const { t, locale } = useI18n();
   const { pack } = props;
+  const filled = props.prefill ?? {};
+  const channel: Channel = (CHANNELS as readonly string[]).includes(filled.channel ?? '') ? (filled.channel as Channel) : 'sms';
   const [draft, setDraft] = useState<Draft>({
-    channel: 'sms',
-    category: 'promotional',
-    text: '',
+    channel,
+    category: filled.category && /^[a-z_]{3,30}$/.test(filled.category) ? filled.category : channel === 'whatsapp' ? 'marketing' : 'promotional',
+    text: (filled.text ?? '').slice(0, 1000),
     language: pack.languages[0] ?? 'en',
     date: '',
     time: '',

@@ -97,5 +97,6 @@
   "ai.outcome.approvalRequested": "Awaiting approval",
   "ai.outcome.approved": "Approved",
   "ai.outcome.rejected": "Rejected",
-  "ai.outcome.refused": "Refused"
+  "ai.outcome.refused": "Refused",
+  "ai.agent.copilot": "WHIN AI copilot"
 }

@@ -1,0 +1,209 @@
+/* M02-02: the WHIN AI copilot side sheet. Logical properties only (Arabic mirrors). */
+.copilot-body {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.copilot-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.copilot-section {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.copilot-heading {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.copilot-prompts,
+.copilot-recent,
+.copilot-messages,
+.copilot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.copilot-prompt,
+.copilot-recent-open {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: var(--sp-2);
+  padding-inline: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.copilot-prompt:hover,
+.copilot-recent-open:hover {
+  border-color: var(--brand);
+}
+
+.copilot-prompt .whin-icon,
+.copilot-prompt svg {
+  color: var(--brand);
+  flex: none;
+}
+
+.copilot-recent li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.copilot-recent-open {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copilot-message {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.copilot-who {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.copilot-user .copilot-bubble {
+  justify-self: end;
+  background: var(--brand-soft, var(--surface-2));
+}
+
+.copilot-user .copilot-who {
+  justify-self: end;
+}
+
+.copilot-bubble {
+  margin: 0;
+  padding-block: var(--sp-2);
+  padding-inline: var(--sp-3);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}
+
+.copilot-answer {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.copilot-card {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.copilot-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.copilot-metric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.copilot-metric-label {
+  color: var(--ink-2);
+}
+
+.copilot-metric-value {
+  font-size: var(--fs-h3, 1.25rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.copilot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.copilot-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--warning);
+  background: var(--warning-soft, var(--surface-2));
+  color: var(--ink);
+}
+
+.copilot-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--sp-2);
+  inline-size: 100%;
+}
+
+.copilot-form textarea {
+  resize: vertical;
+}
+
+.app-header .icon-button.plain.mkt-ask-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: auto;
+  padding-inline: var(--sp-3);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  font: inherit;
+  font-weight: 600;
+}
+
+@media (max-width: 599px) {
+  .app-header .icon-button.plain.mkt-ask-button {
+    width: var(--target);
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+
+  .mkt-ask-label {
+    display: none;
+  }
+}
