@@ -310,13 +310,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "fix/M00-03-review-unstar-defaults-search-icon-centr",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
    "doneAt": "2026-12-01",
-   "commit": "b6d65f3",
+   "commit": "4e232f2",
    "notes": "Fix 2026-12-01: review: unstar defaults, search icon centre, Arabic arrow"
   },
   {

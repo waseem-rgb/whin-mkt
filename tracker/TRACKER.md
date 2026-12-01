@@ -2,13 +2,13 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 3 of 98 stories done (3%) · To do: 92 · In progress: 2 · Built: 1 · In review: 0 · Fixing: 0 · Done: 3
+**Progress:** 4 of 98 stories done (4%) · To do: 92 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 4
 
 ## Modules
 
 | Module | Name | Phase | Status | Stories done | Progress | Review | Hand test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M00 | Foundation and app shell | MVP | Fixing | 3/10 | ███░░░░░░░ 30% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
+| M00 | Foundation and app shell | MVP | Fixing | 4/10 | ████░░░░░░ 40% | — | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
 | M02 | AI core [16] | MVP | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -35,7 +35,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | --- | --- | --- | --- | --- | --- | --- |
 | M00-01 | Repository, local environment and build tracker | Must | M | Done | `main` | 2026-12-01 |
 | M00-02 | Production stack decision and project skeleton | Must | M | Done | `story/M00-02-production-stack-decision-and-project-sk` | 2026-12-01 |
-| M00-03 | WHIN app shell | Must | M | Built | `fix/M00-03-review-unstar-defaults-search-icon-centr` | 2026-12-01 |
+| M00-03 | WHIN app shell | Must | M | Done | `fix/M00-03-review-unstar-defaults-search-icon-centr` | 2026-12-01 |
 | M00-04 | Company, brand and user sign-in | Must | L | In progress | `story/M00-04-company-brand-and-user-sign-in` |  |
 | M00-05 | Roles and permissions | Must | M | To do |  |  |
 | M00-06 | Languages: English, Arabic, Hindi | Must | M | Done | `fix/M00-06-review-guard-gaps-money-truncation-api-l` | 2026-12-01 |
