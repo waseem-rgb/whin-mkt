@@ -750,11 +750,11 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M02-04-agent-runtime-and-tools",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01 closed (--force)."
