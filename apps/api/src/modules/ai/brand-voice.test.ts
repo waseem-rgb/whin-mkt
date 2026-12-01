@@ -287,7 +287,8 @@ describe('M02-06 /v1/brand-voice', () => {
     expect(run.steps.find((step: { kind: string }) => step.kind === 'tool')).toMatchObject({ tool: 'content.check', outcome: 'executed' });
 
     // A rewrite that still breaks a rule: the checks win and the confidence drops.
-    fake.script({ action: 'final', answer: { text: 'Cheap sofas!', confidence: 0.95 } });
+    // Twice: the corrective second turn (live eval) gets the same bad answer.
+    fake.script({ action: 'final', answer: { text: 'Cheap sofas!', confidence: 0.95 } }, { action: 'final', answer: { text: 'Cheap sofas!', confidence: 0.95 } });
     const flagged = (await marketer.post(`/v1/brand-voice/${home}/preview`).send({ text: 'Sofas', language: 'en', channel: 'email' }).expect(200)).body;
     expect(flagged.rewrite.violations[0].code).toBe('banned_word');
     expect(flagged.rewrite.confidence).toBe('0.30');

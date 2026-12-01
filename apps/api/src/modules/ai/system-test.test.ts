@@ -268,6 +268,29 @@ describe('CW-7, CW-8, CW-9', () => {
 });
 
 describe('live-eval gaps', () => {
+  it('(a2) "to unsubscribe" without the mechanism (7726) is not an opt-out: the line is added back (live eval, second run)', async () => {
+    fake.script(final({ text: 'تخفيضات على المصابيح هذا الأسبوع. للإلغاء', notes: [], confidence: 0.95 }));
+    const body = (await marketer.post('/v1/brand-voice/company/preview').send({ text: 'تخفيضات كبيرة على المصابيح', language: 'ar', country: 'AE', channel: 'sms', category: 'promotional' }).expect(200)).body;
+    expect(body.rewrite.text).toContain('7726');
+    expect(body.rewrite.fixes).toEqual(['opt_out_added']);
+    expect(body.rewrite.violations).toEqual([]);
+  });
+
+  it('(a3) the UAE opt-out rule and the content check need the mechanism, not only the wording', async () => {
+    const check = async (text: string) =>
+      (await marketer.post('/v1/brand-voice/company/check').send({ text, language: 'ar', country: 'AE', channel: 'sms', category: 'promotional' }).expect(200)).body.violations.map((v: { code: string }) => v.code);
+    expect(await check('تخفيضات كبيرة. للإلغاء')).toContain('opt_out_missing');
+    expect(await check('تخفيضات كبيرة. للإلغاء أرسل B إلى 7726')).not.toContain('opt_out_missing');
+  });
+
+  it('(e) a rewrite that keeps an unproven claim gets one more turn told what to remove (live eval, rw-ar-guarantee)', async () => {
+    fake.script(final({ text: 'ضمان 100% على كل المنتجات', notes: [], confidence: 0.9 }), final({ text: 'جودة نفخر بها في كل منتجاتنا', notes: [], confidence: 0.9 }));
+    const body = (await marketer.post('/v1/brand-voice/company/preview').send({ text: 'ضمان 100% على كل المنتجات', language: 'ar', country: 'AE', channel: 'email', category: 'promotional' }).expect(200)).body;
+    expect(body.rewrite.text).not.toContain('100%');
+    expect(body.rewrite.violations).toEqual([]);
+    expect(fake.requests.at(-1)!.messages.map((m: { content: string }) => m.content).join('\n')).toContain('still broke these rules');
+  });
+
   it('(a) a rewrite that drops the required opt-out gets the pack’s line back, with a lower confidence', async () => {
     fake.script(final({ text: 'تخفيضات على المصابيح هذا الأسبوع', notes: [], confidence: 0.95 }));
     const body = (await marketer.post('/v1/brand-voice/company/preview').send({ text: 'تخفيضات كبيرة على المصابيح', language: 'ar', country: 'AE', channel: 'sms', category: 'promotional' }).expect(200)).body;

@@ -146,16 +146,24 @@ export const RULE_TYPES = {
     },
   }),
 
-  /** The message text must say how to opt out (any of the pack's phrases, any case). */
+  /**
+   * The message text must say how to opt out (any of the pack's phrases, any case) AND, when the
+   * pack names one, carry the opt-out mechanism (e.g. the UAE's "7726"): "to unsubscribe" with no
+   * way to do it is not an opt-out (live AI eval, 1 Dec 2026; WD-08).
+   */
   'opt-out-text': rule({
     outcome: 'block',
     codes: ['opt_out_text_missing'],
-    params: (reader) => ({ phrases: reader.strings('phrases', { min: 1 }), examples: reader.string('examples') }),
+    params: (reader) => ({
+      phrases: reader.strings('phrases', { min: 1 }),
+      mechanism: reader.strings('mechanism', { optional: true }),
+      examples: reader.string('examples'),
+    }),
     check: ({ send, params }) => {
       const text = (send.content?.text ?? '').toLowerCase();
-      return params.phrases.some((phrase) => text.includes(phrase.toLowerCase()))
-        ? []
-        : [{ code: 'opt_out_text_missing', params: { examples: params.examples } }];
+      const phrase = params.phrases.some((item) => text.includes(item.toLowerCase()));
+      const mechanism = params.mechanism.length === 0 || params.mechanism.some((item) => text.includes(item.toLowerCase()));
+      return phrase && mechanism ? [] : [{ code: 'opt_out_text_missing', params: { examples: params.examples } }];
     },
   }),
 
