@@ -1,31 +1,52 @@
 # ADR-0001: Technology stack
 
-- Status: **Proposed** — to be accepted in story M00-02
+- Status: **Accepted** (story M00-02, 1 Dec 2026)
 - Date: 1 Dec 2026
 
 ## Context
 
-WHIN-MKT must look and behave like WHIN-Finance, share sign-in and the Inbox, and exchange data with Finance and CRM. WHIN-Finance's front end uses React and the `@whinora/whin-ui` package (`packages/whin-ui` in the Finance repository); the design kit in `design/` is the same look as plain CSS.
+WHIN-MKT must look and behave like WHIN-Finance, share sign-in and the Inbox, and exchange data with Finance and CRM. WHIN-Finance (`~/Projects/whinora-finance`, live as a pilot since 30 Nov 2026) is a pnpm monorepo: NestJS API, Next.js web app, PostgreSQL, Redis, Better Auth, vitest and Playwright. Using the same stack means one way of working, shared know-how and an almost identical deployment later.
 
-## Decision (proposed)
+## Decision
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Front end | React + TypeScript + Vite, `@whinora/whin-ui`, Lucide icons | Same components as Finance; no visual drift |
-| API | Node.js (TypeScript) — **use the same framework as WHIN-Finance** | One team, shared libraries |
-| Database | PostgreSQL (per-region clusters); row-level tenant isolation | Relational data, JSONB for flexible fields |
-| Events / journeys | Durable workflow engine (e.g. Temporal) + queue | Journeys must never lose or double-send |
-| Analytics | Columnar store (e.g. ClickHouse) fed from events | Fast funnels and attribution |
-| Files | S3-compatible object storage per region | Assets, imports, exports |
-| AI | AI gateway service in front of model providers; agent runtime with tool registry; MCP server | Control, metering, guardrails |
-| Hosting | India region and UAE region; containers | Data residency |
+| Runtime and repo | Node.js 24, pnpm workspace (`apps/*`, `packages/*`) | Same as Finance |
+| Front end | Next.js 16 (`apps/web`), React 19, TypeScript; Webpack in development | Same as Finance (Webpack avoids Safari's stale stylesheets) |
+| Design | `@whinora/whin-ui` **copied** into `packages/whin-ui` from Finance (owner decision, 1 Dec 2026), refreshed with `pnpm sync:whin-ui`; WHIN-MKT's own components in `packages/whin-ui/src/mkt/` | Same look; WHIN-MKT stays self-contained |
+| API | NestJS 12 (`apps/api`), one modular app; each WHIN-MKT module is a Nest module under `src/modules/<name>` | Same as Finance; modules can be split into services later |
+| API conventions | Routes under `/v1`, health at `/health`, `/health/live`, `/health/ready`; one error format `{ error: { code, message, fields?, requestId } }` in EN/AR/HI; `X-Request-ID` on every answer; settings checked at start-up | Same as Finance (API-06, UI-04) |
+| Browser → API | Only through the web app's `/api/...` proxy (same origin, no CORS) | Session cookies never go to another site |
+| Database | PostgreSQL 18; SQL migrations with node-pg-migrate (`apps/api/migrations`); API logs in as `whinmkt_app`; company separation by row-level security (`app.enable_tenant_isolation`) | Same as Finance (tenant isolation in the database, not only in code) |
+| Queue and events | Postgres outbox table first (as in Finance); Redis available for caches and rate limits. A durable workflow engine for journeys (e.g. Temporal) is decided in M09 with its own ADR | Start simple; journeys need "never lose, never double-send" (M09-04) |
+| Analytics | PostgreSQL first; a columnar store (e.g. ClickHouse) only when M10 volumes need it (own ADR) | Avoid a second database before it is needed |
+| Sign-in | Better Auth, as in Finance (M00-04 decides shared WHINERP sign-in details) | Same as Finance |
+| Email (local) | Mailpit test mailbox (`:8026`) | Nothing reaches a real inbox while building |
+| Tests | vitest (API, web, whin-ui), Node test runner (workflow tools); `pnpm test` runs all | Same as Finance |
+| Hosting | **Decided later**, after every module is built, reviewed and fixed locally (owner decision, 1 Dec 2026). Expected: Finance's pattern (containers, India and UAE regions) | Local first |
 
-## Local development (now)
+### Local ports (beside WHIN-Finance)
 
-Until M00-02 is done, the repo runs with **Node 22 only and no installs**: `server/` uses Node's built-in `http` and `node:sqlite`; `apps/web/public` uses the WHIN kit CSS. This keeps every story runnable on localhost from day one. M00-02 replaces this with the accepted stack and keeps `npm start` as the single entry point.
+| Part | WHIN-MKT | WHIN-Finance |
+| --- | --- | --- |
+| Web app | 3200 | 3000 |
+| API | 4200 | 4000 |
+| Build workspace (tracker, docs, prototype) | 5180 | — |
+| PostgreSQL | 5434 | 5433 |
+| Redis | 6381 | 6380 |
+| Test mailbox | 8026 (SMTP 1026) | 8025 |
 
-## To confirm with the owner
+## Consequences
 
-1. WHIN-Finance's API framework and database, so WHIN-MKT matches.
-2. Hosting provider for India and UAE.
-3. Whether `@whinora/whin-ui` can be consumed as a package from this repo.
+- `pnpm start:all` starts Docker services, runs migrations and starts API, web and workspace; `pnpm stop:all` stops them (only this repo's processes).
+- The old zero-dependency server stays only as the build workspace (`tools/workspace/`); SQLite is gone.
+- Finance UI fixes reach WHIN-MKT only when someone runs `pnpm sync:whin-ui`; `packages/whin-ui/SOURCE.md` records the Finance commit copied.
+- Integrations with real Finance and CRM come through local mocks first (M00-10).
+
+## Known gaps (from the M00-02 review)
+
+- The web app's `/api` proxy passes on the browser's own `X-Forwarded-For`, so a visitor could claim another address (Finance does the same). Must be fixed before any limit or audit entry relies on the visitor's address (M00-04 sign-in limits).
+
+## Builder copies
+
+Parallel builders work in their own copies (`git worktree add ../whin-mkt-<x>`), each with its own `.env`: different `WEB_PORT`, `API_PORT`, `WORKSPACE_PORT` and database name in `DATABASE_URL`/`DATABASE_APP_URL` (e.g. `whinmkt_a`). They share the Docker services; `pnpm db:migrate` creates the copy's database the first time. The lead records stories with `pnpm story start <id> --no-checkout`.

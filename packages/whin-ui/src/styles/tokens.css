@@ -1,0 +1,302 @@
+/* WHINERP UI/UX Handbook v1.0, Appendix A: design tokens and base, copied verbatim (from WHIN-HR
+   style.css). Do not edit by hand: change the handbook first. The company's colour is set at run
+   time as --brand-tenant / --brand-tenant-dark, only after a contrast check. */
+
+/* ---- 1. Tokens ---------------------------------------------------------- */
+:root {
+  /* colour (§2.5, light) */
+  --brand-default: #0b5fcc;
+  --brand: var(--brand-default);
+  /* the company's brand colour colours the header only (Epic 20 #219); contrast-checked in theme.ts */
+  --brand-header: var(--brand-tenant, var(--brand-default));
+  --brand-dark: #08479b;
+  --accent: #f28c28;
+  /* the WHIN FIN logo (owner artwork, 25 Nov 2026) */
+  --logo-ink: #253238;
+  --logo-accent: #f4a825;
+  --logo-tag-ink: #253238;
+  /* the same artwork on the navy header and hero (owner, 25 Nov 2026: WHIN-FIN_dark.svg) */
+  --logo-navy-ink: #fbfbf8;
+  --logo-navy-accent: #f4a825;
+  --logo-navy-tag-ink: #253238;
+  /* the navy hero and header, as WHIN HR; the gold date label (HM, owner design request 25 Nov 2026) */
+  --hero-from: #0f1b3d;
+  --hero-to: #1d3577;
+  --hero-label: #f2b33d;
+  --on-hero: #ffffff;
+  --on-hero-2: #c9d3ea;
+  --on-hero-badge: #0f1b3d;
+  --hero-overlap: 80px; /* how far the Top apps card rides up over the hero */
+  --hero-actions-max: 520px;
+  --top-apps-head-w: 220px;
+  --app-tile: 76px;
+  --app-tile-sm: 60px;
+  --radius-tile: 18px;
+  --radius-hero-card: 20px;
+  /* the header's background: the company's own colour when it set one, else the hero navy */
+  --header-bg: var(--brand-tenant, var(--hero-from));
+  --ink: #1b2533;
+  --ink-2: #566273;
+  --line: #e2e6ec;
+  --line-strong: #c9d1db;
+  --canvas: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #f7f9fb;
+  --success: #067647;
+  --success-bg: #ecfdf3;
+  --warning: #b54708;
+  --warning-bg: #fffaeb;
+  --error: #b42318;
+  --error-bg: #fef3f2;
+  --info: #175cd3;
+  --info-bg: #eff8ff;
+  --brand-soft: #e8f1fd;
+  --on-brand: #ffffff;
+  /* brand as TEXT on surfaces (links, selected tabs) and as a button background */
+  --brand-text: #0b5fcc;
+  --brand-hover: #08479b;
+  --on-brand-btn: #ffffff;
+  --focus: #3b82f6;
+  --scrim: rgb(16 24 40 / 45%);
+  --shadow: 0 12px 32px rgb(16 24 40 / 14%);
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 5%), 0 1px 3px rgb(16 24 40 / 7%);
+  --shadow-2: 0 6px 18px rgb(16 24 40 / 9%);
+
+  /* type scale (Display 30/38 · H1 22/30 · H2 17/24 · Body 14/20 · Small 12/16 · Caption 11/14) */
+  --font: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-ar: 'Noto Sans Arabic', 'IBM Plex Sans Arabic', 'Segoe UI', system-ui, sans-serif;
+  --fs-display: 30px;
+  --lh-display: 38px;
+  /* Home hero greeting and its count, as large as WHIN HR's (owner, 25 Nov 2026). */
+  --fs-hero: 48px;
+  --lh-hero: 54px;
+  --fs-hero-count: 40px;
+  --lh-hero-count: 46px;
+  --fs-h1: 22px;
+  --lh-h1: 30px;
+  --fs-h2: 17px;
+  --lh-h2: 24px;
+  --fs-body: 14px;
+  --lh-body: 20px;
+  --fs-small: 12px;
+  --lh-small: 16px;
+  --fs-caption: 11px;
+  --lh-caption: 14px;
+
+  /* spacing: 4 px base grid */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --card-pad: 16px;
+
+  --section-gap: 24px;
+  --page-margin: 24px;
+  --content-max: 1440px;
+
+  /* shape: inputs 6 · cards 10 · buttons and chips pill */
+  --radius-input: 6px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
+  /* sizing */
+  --target: 40px;
+  --target-touch: 44px;
+  --topbar-h: 64px;
+  --tabbar-h: 60px;
+
+  /* layering */
+  --z-sticky: 10;
+  --z-menu: 40;
+  --z-drawer: 55;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-floating: 58; /* picker lists: above side sheets and dialogs, below toasts */
+
+  --motion: 160ms ease;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --brand-default: #3b82f6;
+  --brand: var(--brand-default);
+  --brand-header: var(--brand-tenant-dark, var(--brand-default));
+  --brand-dark: #0b1a2e;
+  --logo-ink: #fbfbf8;
+  --hero-from: #0a1228;
+  --hero-to: #15275a;
+  --on-hero-badge: #0a1228;
+  --header-bg: var(--brand-tenant-dark, var(--hero-from));
+  --accent: #f28c28;
+  --ink: #e7ecf2;
+  --ink-2: #a7b2c1;
+  --line: #263140;
+  --line-strong: #364457;
+  --canvas: #0e131a;
+  --surface: #141b24;
+  --surface-2: #1a222d;
+  --success: #47cd89;
+  --success-bg: #11261d;
+  --warning: #fdb022;
+  --warning-bg: #2a2110;
+  --error: #f97066;
+  --error-bg: #2b1715;
+  --info: #53b1fd;
+  --info-bg: #122236;
+  --brand-soft: #16263d;
+  --on-brand: #ffffff;
+  /* #3B82F6 reaches only 3.7:1 under white text; lighter blue for text, dark ink on buttons */
+  --brand-text: #7ab3ff;
+  --brand-hover: #5a9bff;
+  --on-brand-btn: #0f141b;
+  --scrim: rgb(0 0 0 / 55%);
+  --shadow: 0 12px 32px rgb(0 0 0 / 50%);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-2: 0 6px 18px rgb(0 0 0 / 45%);
+  color-scheme: dark;
+}
+
+/* ---- 2. Base ------------------------------------------------------------ */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font);
+
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+html[lang='ar'] {
+  font-family: var(--font-ar);
+  line-height: 22px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-width: 320px;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+.display {
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: 700;
+}
+
+h1,
+.h1 {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+  font-weight: 700;
+}
+
+h2,
+.h2 {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  font-weight: 600;
+}
+
+.small {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.caption {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* identifiers, amounts and e-mail stay LTR inside Arabic text (§2.7) */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+a {
+  color: var(--brand-text);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--brand-text);
+}
+
+.skip-link:focus {
+  top: 8px;
+  box-shadow: var(--shadow); /* only while shown: off-screen, the shadow bleeds into the top edge */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Phones: the hero greeting steps down so it fits beside the gutter. */
+@media (max-width: 599px) {
+  :root {
+    --fs-hero: 34px;
+    --lh-hero: 40px;
+    --fs-hero-count: 32px;
+    --lh-hero-count: 38px;
+  }
+}

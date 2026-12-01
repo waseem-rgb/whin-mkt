@@ -4,38 +4,43 @@ The marketing platform of WHINERP — from budget to ROI, for small and mid-size
 
 ## Run it on your computer
 
-Needs **Node.js 22.13 or newer** only (no `npm install` yet).
+Needs **Node.js 24**, **pnpm 10** and **Docker Desktop** (same as WHIN-Finance).
 
 ```bash
-npm start          # http://localhost:5180
+pnpm install
+pnpm start:all     # Docker services + database update + API, web app and workspace
+pnpm test          # every automated test (needs the database running)
+pnpm stop:all
 ```
+
+`pnpm start:all` creates `.env` from `.env.example` the first time. Ports are chosen so WHIN-Finance can run at the same time.
 
 | Page | Address |
 | --- | --- |
-| Local workspace (home) | http://localhost:5180 |
+| WHIN-MKT web app | http://localhost:3200 |
+| API health check | http://localhost:4200/health (or http://localhost:3200/api/health) |
+| Build workspace (home) | http://localhost:5180 |
 | Build tracker | http://localhost:5180/tracker/ |
 | Requirements and other docs | http://localhost:5180/docs.html |
 | Clickable prototype (design reference) | http://localhost:5180/prototype/ |
-| Health check | http://localhost:5180/api/health |
-
-Change the port with `PORT=5190` in `.env` (copy `.env.example`). `npm run dev` restarts on file changes.
+| Test mailbox | http://localhost:8026 |
 
 ## How we build
 
 **Story → module → review → fix → next module.** Read [docs/WORKFLOW.md](docs/WORKFLOW.md). The short version:
 
 ```bash
-npm run tracker                 # where are we?
-npm run story -- next           # what to build next
-npm run story -- start M00-02   # branch + In progress
+pnpm tracker                    # where are we?
+pnpm story next           # what to build next
+pnpm story start M00-02   # branch + In progress
 #   …build, test, write the hand-test section…
-npm run story -- built M00-02   # runs tests → Built
+pnpm story built M00-02   # runs tests → Built
 git checkout main && git merge --no-ff story/M00-02-… -m "Merge story M00-02"
-npm run story -- done M00-02
+pnpm story done M00-02
 #   when every story in the module is done:
-npm run module -- review M00    # opens docs/reviews/M00-review.md
-npm run story -- fix M00-04 "issue"   # for each issue found, then built → done again
-npm run module -- close M00     # needs review + hand test "Result: Passed"; tags module/M00-done
+pnpm module review M00    # opens docs/reviews/M00-review.md
+pnpm story fix M00-04 "issue"   # for each issue found, then built → done again
+pnpm module close M00     # needs review + hand test "Result: Passed"; tags module/M00-done
 ```
 
 ## What is where
@@ -52,10 +57,12 @@ npm run module -- close M00     # needs review + hand test "Result: Passed"; tag
 | `tracker/stories.json` | **Source of truth**: 18 modules, 98 stories with acceptance criteria and status |
 | `tracker/TRACKER.md` | Generated tracker (readable on GitHub) |
 | `scripts/` | Tracker and workflow commands |
-| `server/` | Local server (Node built-ins, SQLite for dev) |
-| `apps/web/public/` | Local pages, WHIN design CSS, prototype |
+| `apps/web` | Web app (Next.js) |
+| `apps/api` | API (NestJS); SQL migrations in `apps/api/migrations` |
+| `packages/whin-ui` | WHIN design components, copied from WHIN-Finance (`pnpm sync:whin-ui`) |
+| `tools/workspace/` | Build workspace: tracker, docs viewer, prototype (port 5180) |
+| `docker-compose.yml` | Local PostgreSQL, Redis and test mailbox |
 | `design/` | WHINERP UI/UX Handbook, Finance UI guidelines, tokens, logos |
-| `tests/` | Automated tests (`npm test`) |
 | `CLAUDE.md` | Instructions Claude Code follows in this repo |
 
 ## Connect to GitHub

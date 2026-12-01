@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WHIN-MKT · Local</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap">
+<link rel="stylesheet" href="/css/whin-tokens.css"><link rel="stylesheet" href="/css/whin-components.css"><link rel="stylesheet" href="/css/whin-shell.css"><link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="hdr"></div>
+<main class="page" id="main"></main>
+<script type="module">
+import { loadIcons, ic, header, wireTheme, esc } from '/shared.js';
+await loadIcons();
+document.getElementById('hdr').innerHTML = header('Home'); wireTheme();
+const [health, data] = await Promise.all([fetch('/api/health').then(r => r.json()), fetch('/api/tracker').then(r => r.json())]);
+const done = data.stories.filter(s => s.status === 'Done').length, total = data.stories.length;
+const current = data.modules.find(m => m.status !== 'Done');
+const next = current && data.stories.find(s => s.module === current.id && ['Fixing','In progress','To do'].includes(s.status));
+const tiles = [
+  ['/tracker/', 'list-checks', 'Build tracker', `${done} of ${total} stories done · ${data.modules.filter(m=>m.status==='Done').length} of ${data.modules.length} modules`],
+  ['/docs.html?f=docs/REQUIREMENTS.md', 'file-text', 'Requirements', 'Scope, roles, modules, AI, country packs, integrations, NFRs'],
+  ['/docs.html?f=docs/WORKFLOW.md', 'workflow', 'Workflow', 'Story → module → review → fix → next, with commands'],
+  ['/docs.html?f=docs/testing/README.md', 'clipboard-list', 'Hand testing', 'How to hand test; one guide per module'],
+  ['/docs.html?f=docs/PRODUCT_PLAN.md', 'book-open', 'Product plan', 'Research, modes, agents, roadmap, pricing'],
+  ['/prototype/', 'layout-grid', 'Clickable prototype', 'Design reference for every module (India / UAE)']
+];
+document.getElementById('main').innerHTML = `
+<div class="page-header"><div class="page-header-text"><h1 class="page-title h1">WHIN-MKT local workspace</h1><p class="muted">Everything the build needs, running on this computer. App version ${esc(health.version)} · server ${esc(health.status)} · database ${esc(health.db)}.</p></div></div>
+<section class="card"><div class="card-title"><div class="card-title-text"><h2 class="h2">Where the build stands</h2></div><div class="card-actions"><a class="btn btn-outline btn-sm" href="/tracker/">Open tracker</a></div></div>
+<div class="spread"><div style="flex:1;min-width:200px"><div class="bar"><span style="width:${Math.round(done/total*100)}%"></span></div></div><b class="num">${Math.round(done/total*100)}%</b></div>
+${current ? `<p>Current module: <b>${esc(current.id)} · ${esc(current.name)}</b> — ${esc(current.status)}</p>` : '<p>All modules done.</p>'}
+${next ? `<p class="small muted">Next story: <b>${esc(next.id)} ${esc(next.title)}</b>. Start it with <code>pnpm story start ${esc(next.id)}</code></p>` : ''}</section>
+<div class="grid-3">${tiles.map(t => `<a class="tile" href="${t[0]}"><span class="app-icon hue-blue">${ic(t[1], 20)}</span><b>${t[2]}</b><span class="small muted">${t[3]}</span></a>`).join('')}</div>`;
+</script>
+</body>
+</html>

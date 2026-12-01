@@ -1,4 +1,4 @@
-// npm run module -- <status|review|close> <Mxx>
+// pnpm module <status|review|close> <Mxx>
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { load, save, findModule, storiesOf, today, git, inGit, commitTracker, fail, ok, ROOT } from './lib.mjs';
@@ -42,7 +42,7 @@ switch (cmd) {
     st.forEach((s) => { if (s.status === 'Built') s.status = 'In review'; });
     m.status = 'In review'; m.review = `docs/reviews/${m.id}-review.md`;
     save(data); commitTracker(`${m.id}: review opened`);
-    ok(`Review opened: docs/reviews/${m.id}-review.md — go through the checklist on localhost, log issues, then: npm run module -- close ${m.id}`);
+    ok(`Review opened: docs/reviews/${m.id}-review.md — go through the checklist on localhost, log issues, then: pnpm module close ${m.id}`);
     break;
   }
   case 'close': {
@@ -56,9 +56,9 @@ switch (cmd) {
     save(data);
     if (inGit()) { git(`add -A`); git(`commit -m "${m.id}: module closed"`, { quiet: true }); git(`tag -a module/${m.id}-done -m "${m.id} ${m.name} done"`); }
     const next = data.modules.find((x) => x.status !== 'Done');
-    ok(`${m.id} closed and tagged module/${m.id}-done.` + (next ? ` Next module: ${next.id} ${next.name} → npm run story -- next` : ''));
+    ok(`${m.id} closed and tagged module/${m.id}-done.` + (next ? ` Next module: ${next.id} ${next.name} → pnpm story next` : ''));
     break;
   }
   default:
-    console.log('Usage: npm run module -- status <Mxx> | review <Mxx> | close <Mxx>');
+    console.log('Usage: pnpm module status <Mxx> | review <Mxx> | close <Mxx>');
 }

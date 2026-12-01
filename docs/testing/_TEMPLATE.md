@@ -12,7 +12,7 @@ Result: Pending
 
 ## Before you start
 
-1. `npm start` and open http://localhost:5180
+1. `pnpm start:all` and open http://localhost:3200 (web app) and http://localhost:5180 (workspace)
 2. Fresh data: stop the server, delete `data/whin-mkt.db`, start again.
 3. Sign in as: _(role used for this module)_
 

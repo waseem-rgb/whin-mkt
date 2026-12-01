@@ -1,8 +1,8 @@
 # WHIN-MKT build tracker
 
-_Generated from `tracker/stories.json` by `npm run tracker`. Do not edit by hand — use the `npm run story` / `npm run module` commands._
+_Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 1 of 98 stories done (1%) · To do: 97 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 1
+**Progress:** 1 of 98 stories done (1%) · To do: 96 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 1
 
 ## Modules
 
@@ -34,7 +34,7 @@ Repo, local environment, tenant and company, sign-in, roles, WHIN shell, languag
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M00-01 | Repository, local environment and build tracker | Must | M | Done | `main` | 2026-12-01 |
-| M00-02 | Production stack decision and project skeleton | Must | M | To do |  |  |
+| M00-02 | Production stack decision and project skeleton | Must | M | Built | `story/M00-02-production-stack-decision-and-project-sk` |  |
 | M00-03 | WHIN app shell | Must | M | To do |  |  |
 | M00-04 | Company, brand and user sign-in | Must | L | To do |  |  |
 | M00-05 | Roles and permissions | Must | M | To do |  |  |
