@@ -400,7 +400,9 @@ describe('audit log (M00-09)', () => {
       expect(lines[1]).toContain(`"'${name.replace(/"/g, '""')}"`);
       expect(lines[1]).toContain('زهرة');
       expect(csvCell('+1')).toBe(`"'+1"`);
-      expect(csvCell('-2')).toBe(`"'-2"`);
+      expect(csvCell('-2+3')).toBe(`"'-2+3"`);
+      // A plain negative number cannot run anything and stays a number (security/csv-cell.ts).
+      expect(csvCell('-2')).toBe('"-2"');
       expect(csvCell('@x')).toBe(`"'@x"`);
       expect(csvCell('plain')).toBe('"plain"');
 

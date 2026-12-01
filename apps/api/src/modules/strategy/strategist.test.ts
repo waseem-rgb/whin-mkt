@@ -47,6 +47,20 @@ describe('M03-05 the plan draft format and its checks (unit)', () => {
     expect(at(issues, 'extra')!.expected).toContain('no "extra"');
   });
 
+  it('M03 system test (CW6): a campaign shorter than 3 days is refused with a hint to build up to its peak', () => {
+    const blast = clone();
+    blast.campaigns[0] = { ...blast.campaigns[0], startsOn: '2027-01-01', endsOn: '2027-01-01' };
+    const issue = at(explainPlanDraft(blast, context), 'campaigns[0].endsOn')!;
+    expect(issue.expected).toBe('a campaign of at least 3 days (endsOn on or after 2027-01-03)');
+    expect(issue.hint).toContain('one-day sale or holiday is the peak of a longer campaign');
+    const two = clone();
+    two.campaigns[0] = { ...two.campaigns[0], startsOn: '2027-01-01', endsOn: '2027-01-02' };
+    expect(at(explainPlanDraft(two, context), 'campaigns[0].endsOn')).toBeDefined();
+    const three = clone();
+    three.campaigns[0] = { ...three.campaigns[0], startsOn: '2027-01-01', endsOn: '2027-01-03' };
+    expect(at(explainPlanDraft(three, context), 'campaigns[0].endsOn')).toBeUndefined();
+  });
+
   it('sums are exact decimals: a line 1,000 short, or 0.01 over, is named with what to add or take away', () => {
     const short = clone();
     short.lines[1].amount = '17000';

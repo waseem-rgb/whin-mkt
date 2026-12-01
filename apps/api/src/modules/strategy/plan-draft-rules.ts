@@ -43,6 +43,10 @@ export type PlanDraftDoc = {
 export type DraftIssue = { path: string; expected: string; received: string; hint?: string };
 export type DraftContext = { request: DraftRequest; seasons: Season[] };
 
+/** M03 system test (CW6): the shortest campaign a draft may have, in days (start and end included). */
+export const MIN_CAMPAIGN_DAYS = 3;
+export const campaignDays = (startsOn: string, endsOn: string) => Math.round((Date.parse(`${endsOn}T00:00:00Z`) - Date.parse(`${startsOn}T00:00:00Z`)) / DAY) + 1;
+
 export const LIMITS = { lines: 60, campaigns: 12, calendar: 60, results: 8, mix: CHANNELS.length };
 
 const DAY = 86_400_000;
@@ -130,6 +134,16 @@ export function explainPlanDraft(input: unknown, context: DraftContext): DraftIs
     if (!startOk) add(`${at}.startsOn`, `a date "YYYY-MM-DD" from ${request.startsOn} to ${request.endsOn}`, campaign.startsOn);
     if (!endOk) add(`${at}.endsOn`, `a date "YYYY-MM-DD" from ${request.startsOn} to ${request.endsOn}`, campaign.endsOn);
     if (startOk && endOk && (campaign.endsOn as string) < (campaign.startsOn as string)) add(`${at}.endsOn`, `a date on or after startsOn (${campaign.startsOn as string})`, campaign.endsOn);
+    // M03 system test (CW6): a campaign of a day or two cannot be planned, run and measured.
+    else if (startOk && endOk && campaignDays(campaign.startsOn as string, campaign.endsOn as string) < MIN_CAMPAIGN_DAYS) {
+      const until = shiftDate(campaign.startsOn as string, MIN_CAMPAIGN_DAYS - 1);
+      add(
+        `${at}.endsOn`,
+        `a campaign of at least ${MIN_CAMPAIGN_DAYS} days (endsOn on or after ${until})`,
+        campaign.endsOn,
+        `a one-day sale or holiday is the peak of a longer campaign: start it a few days before (build-up) and end it on or after ${until}, inside the plan period`,
+      );
+    }
     if (!Array.isArray(campaign.channels) || !campaign.channels.length || campaign.channels.some((channel) => !(CHANNELS as readonly unknown[]).includes(channel))) {
       add(`${at}.channels`, `an array of channels from ${CHANNELS.join(', ')}`, campaign.channels);
     }

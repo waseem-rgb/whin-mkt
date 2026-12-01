@@ -147,5 +147,8 @@
   "spend.kind.cardSpend": "مصروف بطاقة",
   "spend.planSpend": "المُنفق مقابل هذه الميزانية",
   "spend.planSpendNone": "لا توجد بنود سارية بعد.",
-  "spend.openBudget": "فتح الميزانية والإنفاق"
+  "spend.openBudget": "فتح الميزانية والإنفاق",
+  "spend.removedLines": "إنفاق على بنود محذوفة",
+  "spend.removedLinesNote": "إنفاق على بنود محذوفة (مرتبط ببند حذفه طلب تعديل): ملتزم به {committed} · فعلي {actual}. اربطه ببند آخر من تبويب غير المُصنَّف.",
+  "spend.onRemovedLine": "على بند محذوف"
 }

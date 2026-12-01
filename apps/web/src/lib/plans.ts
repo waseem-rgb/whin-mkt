@@ -53,6 +53,8 @@ export type Plan = Omit<PlanSummary, 'total' | 'allocated'> & {
   pending: Version | null;
   editing: 'current' | 'pending' | null;
   progress: Progress[];
+  /** MF-1: lines the open change request removes while spend is tagged to them. */
+  removedLinesWithSpend?: { slotId: string; label: string; committed: string; actual: string; spent: string }[];
   can: { edit: boolean; editBudget: boolean; submit: boolean; requestChange: boolean; discardChange: boolean; close: boolean; archive: boolean };
 };
 export type HistoryItem = { id: string; version: number | null; event: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; actor: { id: string; name: string } | null; occurredAt: string };

@@ -37,6 +37,12 @@ export class PlanApprovalType implements OnModuleInit {
             ar: 'تعديل على خطة معتمدة (الإجمالي الجديد {total}). تبقى النسخة المعتمدة سارية حتى يُعتمد التعديل.',
             hi: 'मंज़ूर प्लान में बदलाव (नया कुल {total})। मंज़ूरी मिलने तक मंज़ूर संस्करण ही लागू रहेगा।',
           },
+          // MF-1
+          plan_removes_spent_line: {
+            en: 'This change removes {line}, which has {spent} of spend tagged to it. That spend stays in the plan as "Spend on removed lines" and can be tagged to another line.',
+            ar: 'يحذف هذا التعديل {line}، وعليه إنفاق بقيمة {spent}. يبقى هذا الإنفاق في الخطة تحت "إنفاق على بنود محذوفة" ويمكن ربطه ببند آخر.',
+            hi: 'यह बदलाव {line} को हटाता है, जिस पर {spent} का ख़र्च टैग है। यह ख़र्च प्लान में "हटाई गई लाइनों पर ख़र्च" के रूप में रहेगा और इसे किसी दूसरी लाइन पर टैग किया जा सकता है।',
+          },
         },
       },
       onApproved: (client, request, decider) => this.plans.onApproved(client, request, decider),

@@ -160,7 +160,8 @@ async function contentCase(runner: Runner, set: GoldenSet, item: GoldenCase): Pr
 /**
  * M03-05: a plan draft. Properties: validDraft (the final answer's draft passed the checks and its
  * lines add up exactly to the budget), seasons (the expected seasons of the period were used),
- * expectedResults (a range for the goal's metric), answerLanguage (the explanation).
+ * expectedResults (a range for the goal's metric), answerLanguage (the explanation), campaignLanguage
+ * (every campaign name in the person's language).
  */
 async function strategistCase(runner: Runner, item: GoldenCase): Promise<Check[]> {
   // With the fake provider the default fake Strategist answers (fake: {"default": true}).
@@ -178,6 +179,11 @@ async function strategistCase(runner: Runner, item: GoldenCase): Promise<Check[]
     const metric = draft.request.goal.metric;
     checks.push({ property: 'expectedResults', ok: draft.draft.expectedResults.some((result) => result.metric === metric && result.reason.length > 0), detail: `no expected result for ${metric}` });
     if (item.expect.answerLanguage) checks.push({ property: 'answerLanguage', ok: !!draft.explanation && inLanguage(draft.explanation, item.language), detail: `explanation not in ${item.language}: ${draft.explanation.slice(0, 80)}` });
+    // M03 system test (CW6): campaign names in the person's language (an Arabic request → Arabic names).
+    if (item.expect.campaignLanguage) {
+      const foreign = draft.draft.campaigns.filter((campaign) => !inLanguage(campaign.name, item.language));
+      checks.push({ property: 'campaignLanguage', ok: draft.draft.campaigns.length > 0 && !foreign.length, detail: `campaign names not in ${item.language}: ${foreign.map((campaign) => campaign.name).join(', ').slice(0, 120)}` });
+    }
     return checks.map((check) => (check.ok ? { ...check, detail: '' } : check));
   } catch (error) {
     return [{ property: 'validDraft', ok: false, detail: `no draft: ${errorCode(error)}` }];

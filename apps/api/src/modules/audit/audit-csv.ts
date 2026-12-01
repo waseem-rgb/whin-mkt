@@ -1,3 +1,4 @@
+import { csvCell as safeCell } from '../../security/csv-cell.js';
 import type { Language } from '../../errors/messages.js';
 import type { AuditEntry } from './audit.service.js';
 
@@ -53,11 +54,7 @@ export function auditCsv(entries: AuditEntry[], language: Language, timeZone: st
   return `${BYTE_ORDER_MARK}${[header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
-/**
- * One quoted cell. A value starting with =, +, -, @ (or a tab or return) could run as a formula
- * in a spreadsheet, so it gets a leading apostrophe.
- */
+/** One quoted cell, never read as a formula (the shared rule: security/csv-cell.ts). */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return safeCell(value, true);
 }

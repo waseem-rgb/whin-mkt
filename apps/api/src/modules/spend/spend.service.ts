@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -23,6 +23,9 @@ import {
   units,
   fromUnits,
 } from './spend-rules.js';
+
+/** MF-1: the key of the "Spend on removed lines" row in a plan's quarter and channel breakdowns. */
+export const REMOVED_LINES = 'removed_lines';
 
 export type CompanyInfo = { currency: string; fiscalStart: number; timeZone: string };
 
@@ -87,6 +90,8 @@ const ENTRY_FIELDS = ['date', 'amount', 'originalCurrency', 'originalAmount', 'r
  */
 @Injectable()
 export class SpendService implements OnModuleInit, SpendSource {
+  private readonly logger = new Logger('Spend');
+
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AuditService) private readonly audit: AuditService,
@@ -146,12 +151,26 @@ export class SpendService implements OnModuleInit, SpendSource {
     }));
   }
 
+  /** MF-1: "plan:slot" of every line in force of every plan (archived too). A tag to anything else is on a removed line. */
+  async slotsInForce(client: pg.PoolClient): Promise<Set<string>> {
+    const { rows } = await client.query(`SELECT p.id AS plan_id, l.slot_id FROM planning.plans p JOIN planning.budget_lines l ON l.version_id = p.current_version_id AND NOT l.removed`);
+    return new Set(rows.map((row) => `${row.plan_id}:${row.slot_id}`));
+  }
+
+  /** MF-1: committed/actual of the active source per slot of a plan (for the warning when a change removes a line with spend). */
+  async spendBySlot(client: pg.PoolClient, planId: string): Promise<Map<string, { committed: string; actual: string }>> {
+    const records = (await this.records(client)).filter((record) => record.planId === planId && record.slotId);
+    const out = new Map<string, { committed: string; actual: string }>();
+    for (const slotId of new Set(records.map((record) => record.slotId!))) out.set(slotId, totalsOf(records.filter((record) => record.slotId === slotId)));
+    return out;
+  }
+
   /** Cost centre code → slot, for every slot any version of any plan ever had. */
   private async codeMap(client: pg.PoolClient): Promise<Map<string, { planId: string; slotId: string; channel: string }>> {
     const { rows } = await client.query(
       `SELECT DISTINCT ON (l.slot_id) v.plan_id, l.slot_id, l.channel FROM planning.budget_lines l JOIN planning.plan_versions v ON v.id = l.version_id ORDER BY l.slot_id, v.number DESC`,
     );
-    return new Map(rows.map((row) => [costCentreCode(row.plan_id, row.slot_id), { planId: row.plan_id, slotId: row.slot_id, channel: row.channel }]));
+    return buildCodeMap(rows.map((row) => ({ planId: row.plan_id, slotId: row.slot_id, channel: row.channel })), (code) => this.logger.warn(`Cost centre code ${code} is used by two budget line slots; the first is kept`));
   }
 
   // ------------------------------------------------------------ records and totals
@@ -233,7 +252,12 @@ export class SpendService implements OnModuleInit, SpendSource {
    * quarter and per channel, from the active source; plus the company's untagged spend.
    */
   totalsByLine(planId: string, tenantId: string) {
-    return this.database.inTenant(tenantId, (client) => this.planTotals(client, planId));
+    if (!isUuid(planId)) throw ApiError.notFound();
+    return this.database.inTenant(tenantId, async (client) => {
+      // CW3: an unknown plan (or another company's: row level security hides it) is a 404, not zeros.
+      if (!(await client.query('SELECT 1 FROM planning.plans WHERE id = $1', [planId])).rowCount) throw ApiError.notFound();
+      return this.planTotals(client, planId);
+    });
   }
 
   async planTotals(client: pg.PoolClient, planId: string) {
@@ -258,6 +282,13 @@ export class SpendService implements OnModuleInit, SpendSource {
     const planRecords = records.filter((record) => record.planId === planId);
     const planTotals = totalsOf(planRecords);
     const budget = sum(lines.map((line) => line.amount));
+    // MF-1: spend tagged to a slot no longer in the version in force (removed by a change request)
+    // gets its own row in every breakdown, so lines, quarters and channels add up to the plan exactly.
+    const inForce = new Set(lines.map((line) => line.slotId));
+    const removedTotals = totalsOf(planRecords.filter((record) => !inForce.has(record.slotId ?? '')));
+    const removedCount = planRecords.filter((record) => !inForce.has(record.slotId ?? '')).length;
+    const removedLines = removedCount ? { key: REMOVED_LINES, removed: true, budget: '0', ...removedTotals, remaining: remaining('0', removedTotals), count: removedCount } : null;
+    const withRemoved = <T,>(rows: T[]) => (removedLines ? [...rows, removedLines] : rows);
     return {
       planId,
       currency: info.currency,
@@ -267,8 +298,9 @@ export class SpendService implements OnModuleInit, SpendSource {
       ...planTotals,
       remaining: remaining(budget, planTotals),
       byLine,
-      byQuarter: group('period'),
-      byChannel: group('channel'),
+      removedLines,
+      byQuarter: withRemoved<{ key: string; budget: string; committed: string; actual: string; remaining: string; removed?: boolean }>(group('period')),
+      byChannel: withRemoved<{ key: string; budget: string; committed: string; actual: string; remaining: string; removed?: boolean }>(group('channel')),
       untagged: totalsOf(records.filter((record) => record.planId === null)),
     };
   }
@@ -527,20 +559,44 @@ export class SpendService implements OnModuleInit, SpendSource {
 
   // ------------------------------------------------------------ untagged and tagging
 
-  /** The active source's spend with no budget line: built-in entries, or Finance items. */
+  /**
+   * The active source's spend with no budget line in force: untagged built-in entries or Finance
+   * items, and (MF-1) those tagged to a line a change request removed (`removedLine: true`), so
+   * they can be tagged again.
+   */
   untagged(company: CompanyContext) {
     return this.database.inTenant(company.tenantId, async (client) => {
       const settings = await this.settings(client);
       const info = await this.company(client);
+      const inForce = await this.slotsInForce(client);
+      const onRemoved = (planId: string | null, slotId: string | null) => planId !== null && !inForce.has(`${planId}:${slotId}`);
       if (settings.source === 'builtin') {
-        const { rows } = await client.query<EntryRow>(`${ENTRY_SELECT} WHERE NOT e.removed AND e.plan_id IS NULL ORDER BY e.entry_date DESC LIMIT 500`);
+        const { rows } = await client.query<EntryRow>(
+          `${ENTRY_SELECT} WHERE NOT e.removed AND (e.plan_id IS NULL OR NOT EXISTS (
+             SELECT 1 FROM planning.plans p JOIN planning.budget_lines l ON l.version_id = p.current_version_id AND NOT l.removed WHERE p.id = e.plan_id AND l.slot_id = e.slot_id))
+           ORDER BY e.entry_date DESC LIMIT 500`,
+        );
         return {
           source: settings.source,
-          items: rows.map((row) => ({ origin: 'entry' as const, id: row.id, date: row.entry_date, amount: shortest(row.amount), currency: row.currency.trim(), vendor: row.vendor, reference: row.description, kind: 'entry', status: row.status, financeStatus: null, costCentreCode: null })),
+          items: rows.map((row) => ({
+            origin: 'entry' as const,
+            id: row.id,
+            date: row.entry_date,
+            amount: shortest(row.amount),
+            currency: row.currency.trim(),
+            vendor: row.vendor,
+            reference: row.description,
+            kind: 'entry',
+            status: row.status,
+            financeStatus: null,
+            costCentreCode: null,
+            removedLine: onRemoved(row.plan_id, row.slot_id),
+          })),
         };
       }
       const records = await this.records(client, 'finance');
-      const untaggedAmounts = new Map(records.filter((record) => record.planId === null).map((record) => [record.id, record.amount]));
+      const removedIds = new Set(records.filter((record) => onRemoved(record.planId, record.slotId)).map((record) => record.id));
+      const untaggedAmounts = new Map(records.filter((record) => record.planId === null || removedIds.has(record.id)).map((record) => [record.id, record.amount]));
       const rows = (await this.financeRows(client)).filter((row) => untaggedAmounts.has(row.id));
       return {
         source: settings.source,
@@ -556,6 +612,7 @@ export class SpendService implements OnModuleInit, SpendSource {
           status: row.kind === 'purchase_order' ? 'committed' : 'actual',
           financeStatus: row.finance_status,
           costCentreCode: row.cost_centre_code,
+          removedLine: removedIds.has(row.id),
         })),
       };
     });
@@ -587,7 +644,7 @@ export class SpendService implements OnModuleInit, SpendSource {
 
   // ------------------------------------------------------------ the source
 
-  /** { source: builtin|finance } — Owner only (integrations:manage); Finance needs a Connected link. Audited. */
+  /** { source: builtin|finance } — integrations:manage (Owner and Marketing manager); Finance needs a Connected link. Audited. */
   setSource(company: CompanyContext, body: unknown) {
     const input = objectWithOnly(body, ['source']);
     if (input.source !== 'builtin' && input.source !== 'finance') throw ApiError.invalidFields([{ field: 'source', code: 'invalid_choice' }]);
@@ -609,6 +666,25 @@ function auditOf(values: Record<string, unknown>, currency: string): Record<stri
   for (const [key, value] of Object.entries(values)) {
     if (key === 'currency') continue;
     out[key] = key === 'amount' && typeof value === 'string' ? `${currency} ${shortest(value)}` : value;
+  }
+  return out;
+}
+
+/**
+ * CW2: cost centre code → slot. Two slots with the same code (should not happen: new slots get a
+ * unique code in the database) never overwrite each other silently: the first is kept and the
+ * clash is reported.
+ */
+export function buildCodeMap<T extends { planId: string; slotId: string }>(slots: readonly T[], onClash: (code: string) => void = () => undefined): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const slot of slots) {
+    const code = costCentreCode(slot.planId, slot.slotId);
+    const first = out.get(code);
+    if (first) {
+      if (first.slotId !== slot.slotId) onClash(code);
+      continue;
+    }
+    out.set(code, slot);
   }
   return out;
 }

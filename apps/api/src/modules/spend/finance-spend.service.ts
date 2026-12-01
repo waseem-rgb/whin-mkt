@@ -16,6 +16,8 @@ import { SpendService } from './spend.service.js';
 const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const NOBODY = '00000000-0000-0000-0000-000000000000';
 export const REFRESH_EVERY_MS = 15 * 60_000;
+/** CW1: at most this many passes per send (lines queued during a pass are sent by the next). */
+const PUSH_PASSES = 5;
 
 type Kind = 'purchase_order' | 'bill' | 'card_spend';
 const KINDS: { kind: Kind; cursor: string; list: (link: FinanceLink, since: Cursor) => Promise<Page<PurchaseOrder | Bill | CardSpend>> }[] = [
@@ -184,14 +186,35 @@ export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
     return this.spend.totalsByLine(planId, company.tenantId);
   }
 
-  /** Sends every waiting line; each line's result is stored (Synced, or Failed with a reason). */
-  pushBudgets(tenantId: string, _userId: string | null = null): Promise<{ synced: number; failed: number }> {
+  /**
+   * Sends every waiting line; each line's result is stored (Synced, or Failed with a reason).
+   * CW1: a result is stored only if the line was not queued again while it was being sent
+   * (`updated_at` as read); lines queued during a running send are picked up by further passes
+   * (at most PUSH_PASSES), and a caller that meets a running send waits for it and then sends what
+   * is still waiting.
+   */
+  async pushBudgets(tenantId: string, userId: string | null = null): Promise<{ synced: number; failed: number }> {
+    const busy = this.running.get(`budgets:${tenantId}`);
+    if (busy) await busy.catch(() => undefined);
     return this.once(`budgets:${tenantId}`, async () => {
+      const total = { synced: 0, failed: 0 };
+      for (let pass = 0; pass < PUSH_PASSES; pass++) {
+        const result = await this.pushPass(tenantId, userId);
+        total.synced += result.synced;
+        total.failed += result.failed;
+        if (!result.sent) break;
+      }
+      return { synced: total.synced, failed: total.failed };
+    });
+  }
+
+  private async pushPass(tenantId: string, _userId: string | null): Promise<{ synced: number; failed: number; sent: number }> {
+    {
       const pending = await this.database.inTenant(tenantId, async (client) => {
         if (!(await this.spend.financeConnected(client))) return [];
         const info = await this.spend.company(client);
         const { rows } = await client.query(
-          `SELECT b.id, b.plan_id, b.slot_id, b.cost_centre_code, b.finance_id, b.amount::text, p.name AS plan_name, p.starts_on::text, p.ends_on::text,
+          `SELECT b.id, b.plan_id, b.slot_id, b.cost_centre_code, b.finance_id, b.amount::text, b.updated_at::text AS read_at, p.name AS plan_name, p.starts_on::text, p.ends_on::text,
                   (SELECT l.campaign_name || ' · ' || l.channel || '|' || l.period FROM planning.budget_lines l JOIN planning.plan_versions v ON v.id = l.version_id
                     WHERE l.slot_id = b.slot_id AND NOT l.removed AND v.status IN ('approved', 'superseded') ORDER BY v.number DESC LIMIT 1) AS line
              FROM spend.finance_budgets b JOIN planning.plans p ON p.id = b.plan_id WHERE b.status = 'pending' ORDER BY b.updated_at`,
@@ -207,10 +230,10 @@ export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
             periodEnd: quarter?.endsOn ?? row.ends_on,
             amount: exactAmount(row.amount, info.currency),
           };
-          return { id: row.id as string, planId: row.plan_id as string, financeId: row.finance_id as string | null, input };
+          return { id: row.id as string, planId: row.plan_id as string, financeId: row.finance_id as string | null, readAt: row.read_at as string, input };
         });
       });
-      if (!pending.length) return { synced: 0, failed: 0 };
+      if (!pending.length) return { synced: 0, failed: 0, sent: 0 };
       const link = await this.integrations.finance(tenantId);
       let synced = 0;
       let failed = 0;
@@ -218,13 +241,22 @@ export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
         try {
           const budget = item.financeId ? await link.updateCostCentreBudget(item.financeId, item.input) : await link.createCostCentreBudget(item.input);
           await this.database.inTenant(tenantId, (client) =>
-            client.query(`UPDATE spend.finance_budgets SET finance_id = $2, status = 'synced', reason = NULL, attempts = attempts + 1, synced_at = now(), updated_at = now() WHERE id = $1`, [item.id, budget.id]),
+            client.query(
+              // Queued again meanwhile: keep it pending (sent by the next pass), only remember the Finance id.
+              `UPDATE spend.finance_budgets SET finance_id = $2, attempts = attempts + 1,
+                      status = CASE WHEN updated_at = $3::timestamptz THEN 'synced' ELSE status END, reason = CASE WHEN updated_at = $3::timestamptz THEN NULL ELSE reason END,
+                      synced_at = CASE WHEN updated_at = $3::timestamptz THEN now() ELSE synced_at END, updated_at = CASE WHEN updated_at = $3::timestamptz THEN now() ELSE updated_at END
+                WHERE id = $1`,
+              [item.id, budget.id, item.readAt],
+            ),
           );
           synced++;
         } catch (error) {
           const reason = reasonOf(error);
           this.logger.warn(`Finance budget push failed (${reason})`);
-          await this.database.inTenant(tenantId, (client) => client.query(`UPDATE spend.finance_budgets SET status = 'failed', reason = $2, attempts = attempts + 1, updated_at = now() WHERE id = $1`, [item.id, reason]));
+          await this.database.inTenant(tenantId, (client) =>
+            client.query(`UPDATE spend.finance_budgets SET status = 'failed', reason = $2, attempts = attempts + 1, updated_at = now() WHERE id = $1 AND updated_at = $3::timestamptz`, [item.id, reason, item.readAt]),
+          );
           failed++;
         }
       }
@@ -237,7 +269,7 @@ export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
           });
         }
       });
-      return { synced, failed };
-    });
+      return { synced, failed, sent: pending.length };
+    }
   }
 }

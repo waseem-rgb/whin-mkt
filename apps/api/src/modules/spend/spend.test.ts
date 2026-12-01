@@ -294,6 +294,6 @@ describe('Budget & spend over the API (M03-04, M03-03)', () => {
     expect(retried.byLine.map((line: { sync: { status: string } }) => line.sync.status)).toEqual(['synced', 'synced']);
     expect(await budgets()).toHaveLength(2);
     // The seeded Desert Bloom company sees none of it.
-    expect((await desertOwner.get(`/v1/spend/plans/${plan.id}`).expect(200)).body.byLine).toEqual([]);
+    await desertOwner.get(`/v1/spend/plans/${plan.id}`).expect(404);
   });
 });

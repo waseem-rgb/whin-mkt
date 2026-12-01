@@ -7,7 +7,8 @@ import { SpendService } from './spend.service.js';
 
 /**
  * M03-04, M03-03: Budget & spend. budget:view reads; budget:edit enters, imports and tags spend,
- * refreshes Finance and retries the budget sync; integrations:manage switches the spend source.
+ * refreshes Finance and retries the budget sync; integrations:manage (Owner and Marketing manager)
+ * switches the spend source.
  */
 @Controller('spend')
 export class SpendController {

@@ -64,5 +64,6 @@
   "bell.item": "{plan}: {line}",
   "notice.acknowledge": "Acknowledge",
   "notice.acknowledged": "Acknowledged.",
-  "notice.hint": "This is a notice: acknowledging it closes it."
+  "notice.hint": "This is a notice: acknowledging it closes it.",
+  "pacing.removedLines": "Not paced: spend on removed lines, committed {committed} · actual {actual}. It has no budget line; tag it to another line under Budget & spend → Untagged."
 }

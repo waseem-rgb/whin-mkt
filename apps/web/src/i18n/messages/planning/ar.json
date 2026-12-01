@@ -166,5 +166,6 @@
   "planning.tree.budget": "الميزانية",
   "planning.tree.campaign": "الحملة",
   "planning.tree.progress": "حاليًا {value} ({percent}٪)",
-  "planning.goal.now": "الآن"
+  "planning.goal.now": "الآن",
+  "planning.removedSpendWarning": "يحذف هذا التعديل {line}، وعليه إنفاق بقيمة {spent}. بعد الاعتماد يبقى هذا الإنفاق في الخطة تحت \"إنفاق على بنود محذوفة\"؛ اربطه ببند آخر من الميزانية والإنفاق ← غير المُصنَّف."
 }
