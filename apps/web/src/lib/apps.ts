@@ -64,7 +64,7 @@ export function appOfPath(pathname: string, apps: readonly MktApp[] = APPS): Mkt
 
 /** Saved Favourites, keeping only known apps, in the saved order; the defaults when none saved. */
 export function favouritesFrom(saved: string[] | null): MktApp[] {
-  const ids = saved ?? DEFAULT_FAVOURITES;
+  const ids = [...new Set(saved ?? DEFAULT_FAVOURITES)];
   return ids.map((id) => appById(id)).filter((app): app is MktApp => Boolean(app));
 }
 

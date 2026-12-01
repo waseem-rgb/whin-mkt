@@ -70,15 +70,18 @@ Result: Pending
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 3.1 | Open http://localhost:3200 on a wide screen (1440 px) | Dark navy header: **Menu** pill, the **whin MKT** logo (MKT on the amber box), a centred **Search apps** pill, the Inbox icon and a round avatar **G** (Guest). Below: the navy Home hero "Your marketing, from budget to ROI" and the **Top apps** card | | |
-| 3.2 | Click **Menu** | A drawer opens from the start side: search box, **Favourites**, then the groups My work · Plan · Create · Audience · Channels · Automate · Insights · Administration. Apps not built yet show **Coming soon** and cannot be opened | | |
+| 3.2 | Click **Menu** | A drawer opens from the start side: search box, **Favourites**, then the groups My work · Plan · Create · Audience · Channels · Automate · Insights · Administration. Apps not built yet say **Coming soon** in their description and cannot be opened (Tab skips them; the arrow keys reach them). Pressing Tab repeatedly stays inside the drawer | | |
 | 3.3 | In the drawer type `whats` | Only **WhatsApp, SMS & push** remains. Type `zzz`: "No apps match “zzz”" | | |
-| 3.4 | Clear the search, open **My work**, click the star next to **Inbox** | Inbox is added to Favourites (top of the drawer and on Home's Top apps). Reload: still there | | |
+| 3.4 | Clear the search; under **My work** click the star next to **Inbox** | Inbox is added to Favourites (top of the drawer and on Home's Top apps). Reload: still there | | |
+| 3.4b | In **Favourites** click the star next to **Campaigns** | Campaigns leaves Favourites and Home's Top apps; reload: still gone. Star it again to bring it back | | |
 | 3.5 | Press **Esc** | The drawer closes and focus returns to the Menu pill | | |
 | 3.6 | Click the **Search apps** pill in the header | The Menu opens with the cursor in its search box | | |
+| 3.6b | On Home click the **Campaigns** tile | The Menu opens (Campaigns is not built yet). Typing http://localhost:3200/campaigns in the address bar shows a "not found" page | | |
 | 3.7 | Click the Inbox icon | The Inbox page: "Nothing waiting for you" | | |
 | 3.8 | Click the avatar **G**, choose **Dark** | The whole app turns dark at once; reload keeps dark. Choose **System**: follows the computer's setting | | |
 | 3.9 | In the avatar menu choose **العربية** | Everything mirrors: Menu pill and logo on the right, avatar on the left; the drawer opens from the right | | |
-| 3.10 | Tablet width (834 px) | The centred search pill is replaced by a search icon next to the Inbox icon | | |
+| 3.9b | In the avatar menu choose **हिन्दी** | Menu, app names and Home are in Hindi; WHIN-MKT and app codes (CRM, SMS) stay in Latin letters | | |
+| 3.10 | Tablet width (834 px) | The centred search pill is replaced by a search icon (centred in its circle) next to the Inbox icon | | |
 | 3.11 | Phone width (390 px) | No Menu pill in the header; a bottom tab bar with **Home**, **Inbox** and **Menu**; nothing hidden under the tab bar when scrolled to the bottom | | |
 | 3.12 | On the phone, tap **Menu** in the tab bar | The Menu drawer opens | | |
 
