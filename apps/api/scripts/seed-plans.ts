@@ -18,7 +18,7 @@ export async function seedPlanSamples(client: pg.Client, country: 'IN' | 'AE', o
   const author = manager ?? owner;
   const plan = lotus
     ? { name: 'FY 2026-27 marketing plan', type: 'year', starts: '2026-04-01', ends: '2027-03-31', currency: 'INR', total: '1200000', status: 'approved' }
-    : { name: 'Q1 2027 · Dubai showroom', type: 'quarter', starts: '2027-01-01', ends: '2027-03-31', currency: 'AED', total: '60000', status: 'draft' };
+    : { name: '300 leads for the Dubai showroom', type: 'quarter', starts: '2027-01-01', ends: '2027-03-31', currency: 'AED', total: '60000', status: 'draft' };
   await client.query(
     `INSERT INTO planning.plans (id, name, period_type, starts_on, ends_on, status, currency, owner_id, owner_name, approved_at, sample, created_by, updated_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $8, $8)`,

@@ -3,7 +3,7 @@ import { type CompanyContext, CurrentCompany, RequirePermission } from '../ident
 import { PlansService } from './plans.service.js';
 
 /**
- * M03-01, M03-02: marketing plans, goals and budget split (docs/integrations/planning.md).
+ * M03-01, M03-02: marketing plans, goals and budget split.
  * plan:view reads; plan:edit changes plans and goals; budget:edit also needed to change lines.
  * Approval happens in the Inbox (type plan.approval, budget:approve within the approver's limits).
  */

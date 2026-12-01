@@ -1,0 +1,48 @@
+/* M03-01, M03-02: marketing plan pages. Logical properties only (RTL), tokens only. */
+.plan-header-card { margin-block-end: var(--sp-4); }
+.plan-tabs { margin-block-end: var(--sp-4); }
+.plan-stepper { margin-block-end: var(--sp-4); }
+.plan-muted { color: var(--text-2); margin: 0; }
+.plan-strong { font-weight: 600; }
+.plan-source { color: var(--text-2); font-size: var(--fs-12, 12px); margin: 0; }
+.plan-banner { background: var(--surface-2); border-inline-start: 4px solid var(--brand); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md, 8px); margin-block: 0 var(--sp-4); }
+.plan-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--sp-4); }
+.plan-goal { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--surface); }
+.plan-goal-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2); align-items: baseline; }
+.plan-editor { display: grid; gap: var(--sp-3); }
+.plan-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md, 8px); background: var(--surface-2); }
+.plan-row .field { margin: 0; flex: 1 1 160px; min-width: 0; }
+.plan-row-top { background: transparent; padding-inline: 0; align-items: flex-start; }
+.plan-actions-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.plan-save-row { justify-content: flex-end; margin-block-start: var(--sp-4); }
+.plan-remaining { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md, 8px); background: var(--surface-2); border-inline-start: 4px solid var(--warning); margin-block: var(--sp-3); }
+.plan-remaining strong { font-size: var(--fs-20, 20px); }
+.plan-remaining.done { border-inline-start-color: var(--success); }
+.plan-remaining.over { border-inline-start-color: var(--error, var(--danger)); }
+.plan-grid-wrap { overflow-x: auto; margin-block: var(--sp-3); }
+.plan-grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.plan-grid caption { text-align: start; font-weight: 600; padding-block-end: var(--sp-2); }
+.plan-grid th, .plan-grid td { padding: var(--sp-2) var(--sp-3); border-block-end: 1px solid var(--border); text-align: start; white-space: nowrap; }
+.plan-grid .num { text-align: end; }
+.plan-grid tfoot th, .plan-grid tfoot td { font-weight: 600; border-block-end: 0; }
+.plan-quarter-dates { display: block; font-size: var(--fs-12, 12px); font-weight: 400; }
+.plan-slot { display: block; font-size: var(--fs-12, 12px); }
+.plan-pending { margin-block-start: var(--sp-5, 24px); border-block-start: 1px solid var(--border); padding-block-start: var(--sp-4); }
+.plan-pending h3 { margin: 0; }
+.plan-tree, .plan-tree ul { list-style: none; margin: 0; padding-inline-start: var(--sp-5, 24px); }
+.plan-tree { padding-inline-start: 0; }
+.plan-tree li { position: relative; padding-block: var(--sp-1); }
+.plan-tree ul li { border-inline-start: 1px solid var(--border); padding-inline-start: var(--sp-3); }
+.plan-node { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-height: 40px; }
+.plan-kind { font-size: var(--fs-12, 12px); font-weight: 600; color: var(--text-2); text-transform: uppercase; }
+@media (max-width: 640px) {
+  .plan-quarter-dates { display: none; }
+  .plan-lines thead { display: none; }
+  .plan-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1) var(--sp-3); padding-block: var(--sp-2); border-block-end: 1px solid var(--border); }
+  .plan-lines td { border: 0; padding: 0; white-space: normal; text-align: start; }
+  .plan-lines td::before { content: attr(data-label); display: block; font-size: var(--fs-12, 12px); color: var(--text-2); }
+  .plan-row .field { flex-basis: 100%; }
+  .plan-tree, .plan-tree ul { padding-inline-start: var(--sp-2); }
+  .plan-save-row { justify-content: stretch; }
+  .plan-save-row > * { flex: 1 1 auto; }
+}
