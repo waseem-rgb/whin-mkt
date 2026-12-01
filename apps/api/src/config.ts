@@ -28,6 +28,11 @@ export type AppConfig = {
   integrationsAllowPrivateHosts: string[];
   /** M00-10: where other systems reach this API (webhook addresses); https in production. */
   apiPublicUrl: string;
+  /**
+   * M00-11: companies may sign up on their own (/sign-up). Off (SIGNUP_ENABLED=false) for installs
+   * where people come through WHINERP single sign-on: the page and the API answer "not found".
+   */
+  signUpEnabled: boolean;
 };
 
 /** The secret in .env.example: fine on this Mac, refused in production. */
@@ -113,5 +118,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     integrationsKey,
     integrationsAllowPrivateHosts,
     apiPublicUrl,
+    signUpEnabled: !/^(false|0|no|off)$/i.test((env.SIGNUP_ENABLED ?? 'true').trim()),
   };
 }

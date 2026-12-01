@@ -29,6 +29,8 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
    | Sam Agency | `agency@example.test` | Agency in both companies (Desert Bloom, and Lotus Home only at Lotus Retail) |
    | Layla Haddad | `owner@desertbloom.test` | Owner of Desert Bloom Trading LLC (UAE mainland, AED, brand Desert Bloom) |
 
+   New companies can also be created at http://localhost:3200/sign-up (M00-11); the sample people above are not changed by it.
+
    To switch person: avatar (round initials, top right) → **Sign out**, then sign in as the other person. A **private window** (⇧⌘N in Chrome) lets you be signed in as a second person at the same time.
 7. **Window widths.** "Phone width (390 px)" or "tablet (834 px)": make the browser window narrow, or in Chrome use View → Developer → Developer Tools, then the phone/tablet icon at its top left and pick a size (this is the only place the guide uses the developer tools; close them afterwards).
 8. **Reporting a problem.** In the step's **Result** column write `Fail`, and in **Notes** what you saw (the exact message), which person, language and width. A screenshot (⇧⌘4) helps: save it with the step number in its name (e.g. `4.3.png`). Then carry on with the next step. Write `Pass` when the result matches exactly.
@@ -101,6 +103,27 @@ Use a wide window unless a step says otherwise. Codes: see "Before you start" (t
 | 4.14 | Sign in as `agency@example.test`, open the avatar menu | **Agency · Desert Bloom** and a **Switch company** list: Desert Bloom (Current) and Lotus Retail. Click **Lotus Retail**: Home reloads and the menu now says **Agency · Lotus Retail**; Settings → Brands shows only Lotus brands | | |
 | 4.15 | Avatar → **Sign out**, then open http://localhost:3200/settings | Back on the sign-in page; the settings are not shown | | |
 | 4.16 | Phone width (390 px), in English and Arabic: sign-in, code, Settings → Company, Brands and Users | The blue panel is hidden, the logo sits above the card; tables become cards; buttons are full width; nothing cut off, Arabic mirrored | | |
+
+## M00-11 · Company sign-up and password reset
+
+A company can sign up on its own, and anyone can reset a forgotten password (ADR-0002, standalone first). Every email lands in the test mailbox http://localhost:8026. Use a private window (⇧⌘N) so you are not signed in. Sign-up is on by default (`SIGNUP_ENABLED=true` in `.env`).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 11.1 | Open http://localhost:3200/sign-in | Under **Continue**: a **Forgot password?** link and "New to WHIN-MKT? **Create an account**" | | |
+| 11.2 | Click **Create an account**, then **Continue** with every field empty | The **Create your company** page. "This field is required." under Company name, Country, Your name and Work email; "Use at least 10 characters." under the password | | |
+| 11.3 | Fill in Company name `Saffron Studio`, Country **India**, Your name `Meera Iyer`, Work email `meera@saffron.test`, a 10+ character password twice (write it down), click **Continue** | The **Check your email** page with a box for the 6-digit code. The test mailbox has "Your WHIN-MKT sign-up code: ……" to meera@saffron.test, naming Saffron Studio. Nothing is created yet: `owner@lotusretail.test` → Settings → Users does not list Meera | | |
+| 11.4 | Type `000000`, click **Create my company** | Red "This code is not right. Check the latest email and try again." | | |
+| 11.5 | Type the code from the email, click **Create my company** | You land on Home, signed in at once (no second code). Avatar menu: **Meera Iyer**, **Owner · Saffron Studio** | | |
+| 11.6 | Menu → **Administration → Settings** | Company: Legal and Display name **Saffron Studio**, Country **India** (locked), **INR · Indian rupee**, Fiscal year starts in **April**, **Asia/Kolkata**, **Lakh and crore**. **Brands**: one brand **Saffron Studio**. **Users**: Meera Iyer (you), **Owner**. **Roles & limits** shows the default limits. **Audit log**: "Created · Company · Saffron Studio" by Meera Iyer | | |
+| 11.7 | Avatar → **Sign out**. In a new private window sign up again: Company `Oasis Events`, Country **United Arab Emirates**, a new email `omar@oasis.test`, name `Omar Saleh`; enter the emailed code | Signed in as Omar. Settings → Company: **AED**, **Asia/Dubai**, **January**, **International**, Jurisdiction **Mainland**; one brand **Oasis Events** | | |
+| 11.8 | Sign out. Sign up once more with Work email `owner@lotusretail.test` (any company name) | The same **Check your email** page as before (it does not say the email is taken). The mailbox has "Someone tried to sign up to WHIN-MKT with your email" to owner@lotusretail.test with a **Reset your password** button, and no code. No new company appears for Priya | | |
+| 11.9 | Sign in as `owner@lotusretail.test` in a normal window and leave it open. In a private window open http://localhost:3200/sign-in → **Forgot password?**, enter `nobody@example.test`, click **Email me a link**; then do the same with `owner@lotusretail.test` | Both times the same green "If this email has an account, we sent a link to it. The link works once, for 30 minutes." Only the second one sends an email: "Reset your WHIN-MKT password" to owner@lotusretail.test | | |
+| 11.10 | Open the email's **Choose a new password** link. Enter `Whin-Mkt-Local-2026` twice (the same password, so later sections still work), click **Save new password** | The sign-in page says "Your password was changed. Sign in with the new one." The mailbox has "Your WHIN-MKT password was changed". In the normal window, reload any page: you are back on sign-in (every session was signed out) | | |
+| 11.11 | Open the same reset link again and try to save a password | Red "This reset link is not valid or has already been used." with an **Ask for a new link** link | | |
+| 11.12 | Sign in as `owner@lotusretail.test` (password and emailed code). Also sign in as the same person in a second browser. In the first: avatar → **Change password**. Enter a wrong current password and a new one twice, click **Change password**; then the right current password `Whin-Mkt-Local-2026` and new password `Whin-Mkt-Local-2026` twice | First "This password is not right." under Current password. Then green "Your password was changed. Your other devices were signed out."; this window stays signed in, the second browser goes back to sign-in on its next page. Settings → **Audit log** shows **Password reset asked for** (by System), **Password reset** and **Password changed** (by Priya Sharma); no password, code or link appears in any entry | | |
+| 11.13 | In English and Arabic, at phone width (390 px): Sign in, Create your company, Check your email, Forgot password, Choose a new password, and avatar → Change password | Everything fits, nothing cut off, Arabic right to left; the Hindi texts show when you choose **हिन्दी** | | |
+| 11.14 | (Optional) Stop `pnpm start:all` (Ctrl+C), set `SIGNUP_ENABLED=false` in `.env`, start it again; open http://localhost:3200/sign-up and http://localhost:3200/sign-in | `/sign-up` shows **Page not found**; sign-in has no **Create an account** link (Forgot password? stays). Set it back to `true` | | |
 
 ## M00-06 · Languages: English, Arabic, Hindi
 

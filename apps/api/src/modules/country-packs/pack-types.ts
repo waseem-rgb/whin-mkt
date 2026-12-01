@@ -92,6 +92,8 @@ export type CountryPack = {
   languages: string[];
   defaultLanguage: string;
   numberGrouping: 'lakh' | 'international';
+  /** M00-11: a new company's fiscal year starts in this month (1 = January … 12 = December). */
+  fiscalYearStartMonth: number;
   tax: { label: string; note: string };
   laws: Law[];
   jurisdictions: Array<{ code: string; name: LocalText; lawIds: string[] }>;

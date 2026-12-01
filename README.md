@@ -15,7 +15,7 @@ pnpm stop:all
 
 `pnpm start:all` creates `.env` from `.env.example` the first time. Ports are chosen so WHIN-Finance can run at the same time.
 
-**Sample sign-ins (local testing only).** `pnpm db:seed` (part of `pnpm start:all`; safe to run again) adds two sample companies and these people. They all sign in with the password in `SEED_USER_PASSWORD` in `.env` (in `.env.example`: `Whin-Mkt-Local-2026`). Never use them anywhere but your own machine.
+**Sample sign-ins (local testing only).** `pnpm db:seed` (part of `pnpm start:all`; safe to run again) adds two sample companies and these people. They all sign in with the password in `SEED_USER_PASSWORD` in `.env` (in `.env.example`: `Whin-Mkt-Local-2026`). Never use them anywhere but your own machine. New companies can also be created by signing up at `/sign-up` (M00-11; switched off with `SIGNUP_ENABLED=false`), and anyone can reset a forgotten password at `/forgot-password`.
 
 | Email | Member of, with role |
 | --- | --- |

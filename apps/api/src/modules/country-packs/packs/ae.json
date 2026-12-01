@@ -12,6 +12,7 @@
     "ar"
   ],
   "defaultLanguage": "en",
+  "fiscalYearStartMonth": 1,
   "numberGrouping": "international",
   "tax": {
     "label": "VAT",

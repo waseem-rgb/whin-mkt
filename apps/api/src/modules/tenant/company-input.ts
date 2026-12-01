@@ -20,17 +20,6 @@ export type CompanySettings = {
   numberFormat: NumberFormat;
 };
 
-/**
- * What a new company starts with, by country: India — INR, Asia/Kolkata, fiscal year from April,
- * lakh grouping; UAE — AED, Asia/Dubai, January, international grouping, mainland. The country pack
- * engine (M00-07) will own these defaults; until then they live here.
- */
-export function countryDefaults(country: Country): Omit<CompanySettings, 'legalName' | 'displayName' | 'country'> {
-  return country === 'IN'
-    ? { currency: 'INR', timeZone: 'Asia/Kolkata', fiscalYearStartMonth: 4, jurisdiction: null, numberFormat: 'lakh' }
-    : { currency: 'AED', timeZone: 'Asia/Dubai', fiscalYearStartMonth: 1, jurisdiction: 'mainland', numberFormat: 'international' };
-}
-
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 /** Any IANA time zone the runtime knows, by any of its names (Asia/Kolkata and Asia/Calcutta). */
 export function isTimeZone(value: unknown): value is string {

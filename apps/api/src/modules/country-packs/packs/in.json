@@ -12,6 +12,7 @@
     "hi"
   ],
   "defaultLanguage": "en",
+  "fiscalYearStartMonth": 4,
   "numberGrouping": "lakh",
   "tax": {
     "label": "GST",

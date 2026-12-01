@@ -6,6 +6,16 @@ import type { CheckResult, LoadedPack, Send } from './pack-types.js';
 import { type Localise, localiseCategory, type ReasonCode, reasonMessage } from './reason-messages.js';
 import { checkSend } from './rules.js';
 
+/** Jurisdictions a company can be in (tenant.companies); India's single "national" one is none. */
+const COMPANY_JURISDICTIONS = ['mainland', 'difc', 'adgm'] as const;
+export type CompanyDefaults = {
+  currency: string;
+  timeZone: string;
+  fiscalYearStartMonth: number;
+  numberFormat: 'lakh' | 'international';
+  jurisdiction: (typeof COMPANY_JURISDICTIONS)[number] | null;
+};
+
 export type PackSummary = Pick<LoadedPack, 'code' | 'name' | 'languages' | 'currency' | 'timeZone'>;
 export type LocalisedResult = Omit<CheckResult, 'reasons'> & {
   reasons: Array<CheckResult['reasons'][number] & { message: string }>;
@@ -41,6 +51,23 @@ export class CountryPacksService {
     const pack = this.packs.get(code.toUpperCase());
     if (!pack) throw ApiError.notFound();
     return pack;
+  }
+
+  /**
+   * M00-11: what a new company in this country starts with — currency, time zone, fiscal year
+   * (India April, UAE January), number grouping and, where the country has them, the first
+   * jurisdiction (UAE: mainland). The packs are the only source of these defaults.
+   */
+  companyDefaults(code: string): CompanyDefaults {
+    const pack = this.get(code);
+    const jurisdiction = pack.jurisdictions[0]?.code;
+    return {
+      currency: pack.currency,
+      timeZone: pack.timeZone,
+      fiscalYearStartMonth: pack.fiscalYearStartMonth,
+      numberFormat: pack.numberGrouping,
+      jurisdiction: jurisdiction && (COMPANY_JURISDICTIONS as readonly string[]).includes(jurisdiction) ? (jurisdiction as CompanyDefaults['jurisdiction']) : null,
+    };
   }
 
   /** The engine's answer with each reason's sentence in `language`. */

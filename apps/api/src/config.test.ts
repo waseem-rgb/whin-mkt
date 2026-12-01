@@ -22,7 +22,13 @@ describe('settings (M00-02)', () => {
       integrationsKey: good.INTEGRATIONS_KEY,
       integrationsAllowPrivateHosts: [],
       apiPublicUrl: 'http://localhost:4200',
+      signUpEnabled: true,
     });
+  });
+
+  it('M00-11: SIGNUP_ENABLED=false switches company sign-up off (on by default)', () => {
+    expect(loadConfig({ ...good, SIGNUP_ENABLED: 'false' }).signUpEnabled).toBe(false);
+    expect(loadConfig({ ...good, SIGNUP_ENABLED: 'true' }).signUpEnabled).toBe(true);
   });
 
   it('names every problem at once', () => {

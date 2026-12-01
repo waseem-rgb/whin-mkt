@@ -33,6 +33,10 @@ export const AUDIT_ACTIONS = [
   'sync',
   'rotate',
   'receive',
+  // M00-11: password reset asked for (by someone: the system records it), done, and changed.
+  'password_reset_requested',
+  'password_reset',
+  'password_changed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
 import { twoFactor } from 'better-auth/plugins';
 import type pg from 'pg';
 import type { Language } from '../../errors/messages.js';
@@ -65,7 +66,7 @@ export function emailOf(body: unknown): string | null {
  * Local-mode sign-in (M00-04) on the Better Auth library, as in WHIN-Finance: email + password
  * (Argon2id), then a 6-digit code sent by email (the two-step add-on, always on for every local
  * user). Sessions live in the database behind an httpOnly cookie; repeated attempts are limited per
- * address, per email and per code. No public sign-up: people join by invitation (or the seed).
+ * address, per email and per code. Better Auth's own sign-up stays closed: companies sign up through /v1/sign-up (M00-11).
  * WHINERP's shared sign-in plugs in later (docs/integrations/whinerp-sso.md).
  */
 export function createAuth(settings: AuthSettings) {
@@ -197,6 +198,7 @@ export function createAuth(settings: AuthSettings) {
     ],
 
     plugins: [
+      signedUpSession(),
       twoFactor({
         issuer: 'WHIN-MKT',
         totpOptions: { disable: true },
@@ -293,6 +295,32 @@ export function createAuth(settings: AuthSettings) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
   });
+}
+
+/**
+ * M00-11: right after a new company's owner confirmed their email with the emailed code, they are
+ * signed in without a second code (the code they just entered proved the mailbox). Only the API
+ * itself can call this (SERVER_ONLY: it has no web address); account.controller.ts calls it after
+ * the company was created, and copies the session cookie onto its answer.
+ */
+function signedUpSession() {
+  return {
+    id: 'whin-signed-up-session',
+    endpoints: {
+      startSignedUpSession: createAuthEndpoint(
+        '/whin/signed-up-session',
+        { method: 'POST', metadata: { SERVER_ONLY: true } },
+        async (ctx) => {
+          const { userId, tenantId } = (ctx.body ?? {}) as { userId?: string; tenantId?: string };
+          const user = userId ? await ctx.context.internalAdapter.findUserById(userId) : null;
+          if (!user || !tenantId) throw new APIError('NOT_FOUND');
+          const session = await ctx.context.internalAdapter.createSession(user.id, false, { activeTenantId: tenantId });
+          await setSessionCookie(ctx, { session, user });
+          return ctx.json({ ok: true });
+        },
+      ),
+    },
+  } as const;
 }
 
 export type Auth = ReturnType<typeof createAuth>;

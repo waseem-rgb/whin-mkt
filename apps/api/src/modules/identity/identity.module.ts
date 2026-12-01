@@ -4,7 +4,10 @@ import pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { asUser, AuditService, SYSTEM } from '../audit/audit.service.js';
+import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { TenantModule } from '../tenant/tenant.module.js';
+import { AccountController } from './account.controller.js';
+import { AccountService } from './account.service.js';
 import { ApprovalLimitsService } from './approval-limits.service.js';
 import { AUTH, createAuth, type SecurityEvent } from './auth.js';
 import { CompanyUsersController } from './company-users.controller.js';
@@ -22,9 +25,12 @@ const AUTH_POOL = Symbol('AuthPool');
  * endpoint of the app; endpoints that work signed out are marked @Public().
  */
 @Module({
-  imports: [TenantModule],
-  controllers: [SessionController, CompanyUsersController, RolesController],
+  // M00-11: CountryPacksModule gives a new company its defaults.
+  imports: [TenantModule, CountryPacksModule],
+  controllers: [SessionController, CompanyUsersController, RolesController, AccountController],
   providers: [
+    // M00-11: company sign-up, forgot / reset / change password.
+    AccountService,
     MembershipsService,
     InvitationsService,
     // M00-05: approval limits; other modules ask limits.needsApproval(user, { audienceSize, spend }).

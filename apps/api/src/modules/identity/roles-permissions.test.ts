@@ -101,7 +101,13 @@ describe('roles and permissions (M00-05)', () => {
         // M00-10: signed by the sending system (HMAC), not a session.
         'POST /v1/integrations/:system/webhooks',
         'POST /v1/invitation/accept',
-      ]);
+        // M00-11: sign-up and password reset happen before anyone can sign in.
+        'POST /v1/password/forgot',
+        'POST /v1/password/reset',
+        'GET /v1/sign-up',
+        'POST /v1/sign-up',
+        'POST /v1/sign-up/confirm',
+      ].sort());
     });
 
     it('every protected endpoint refuses each role without its permission (403), and lets the others through', async () => {

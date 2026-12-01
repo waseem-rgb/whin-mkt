@@ -272,6 +272,32 @@ const MESSAGES = {
     ar: 'لا يمكن الموافقة معًا إلا على الطلبات منخفضة المخاطر. افتح هذا الطلب لتقرّر فيه.',
     hi: 'केवल कम जोखिम वाले अनुरोध एक साथ मंज़ूर किए जा सकते हैं। इस पर फ़ैसला करने के लिए इसे खोलें।',
   },
+  // M00-11: company sign-up and password reset
+  sign_up_code_wrong: {
+    en: 'This code is not right. Check the latest email and try again.',
+    ar: 'هذا الرمز غير صحيح. تحقّق من أحدث رسالة بريد إلكتروني وحاول مرة أخرى.',
+    hi: 'यह कोड सही नहीं है। सबसे नया ईमेल देखें और फिर से कोशिश करें।',
+  },
+  sign_up_code_expired: {
+    en: 'This code has expired. Fill in the sign-up form again to get a new code.',
+    ar: 'انتهت صلاحية هذا الرمز. املأ نموذج التسجيل مرة أخرى لتحصل على رمز جديد.',
+    hi: 'इस कोड की समय-सीमा ख़त्म हो गई है। नया कोड पाने के लिए साइन-अप फ़ॉर्म फिर से भरें।',
+  },
+  sign_up_code_used_up: {
+    en: 'Too many wrong codes. Fill in the sign-up form again to get a new code.',
+    ar: 'أُدخلت رموز خاطئة كثيرة. املأ نموذج التسجيل مرة أخرى لتحصل على رمز جديد.',
+    hi: 'बहुत सारे ग़लत कोड। नया कोड पाने के लिए साइन-अप फ़ॉर्म फिर से भरें।',
+  },
+  reset_link_invalid: {
+    en: 'This reset link is not valid or has already been used. Ask for a new link.',
+    ar: 'رابط إعادة التعيين هذا غير صالح أو استُخدم من قبل. اطلب رابطًا جديدًا.',
+    hi: 'यह रीसेट लिंक मान्य नहीं है या पहले ही इस्तेमाल हो चुका है। नया लिंक माँगें।',
+  },
+  reset_link_expired: {
+    en: 'This reset link has expired. Ask for a new link.',
+    ar: 'انتهت صلاحية رابط إعادة التعيين هذا. اطلب رابطًا جديدًا.',
+    hi: 'इस रीसेट लिंक की समय-सीमा ख़त्म हो गई है। नया लिंक माँगें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

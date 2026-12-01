@@ -72,7 +72,7 @@ function problemKey(problem: ApiProblem): MessageKey {
 }
 
 /** Step 1: email and password. A right password sends a code by email and opens step 2. */
-export function SignInForm(props: { next?: string; email?: string; accepted?: string }) {
+export function SignInForm(props: { next?: string; email?: string; accepted?: string; reset?: boolean; signUp?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState(props.email ?? '');
@@ -116,6 +116,7 @@ export function SignInForm(props: { next?: string; email?: string; accepted?: st
       <h1>{t('auth.signIn.title')}</h1>
       <p className="signin-sub">{t('auth.signIn.subtitle')}</p>
       {props.accepted && <AuthMessage tone="success">{t('auth.signIn.accepted', { company: props.accepted })}</AuthMessage>}
+      {props.reset && <AuthMessage tone="success">{t('account.signIn.passwordReset')}</AuthMessage>}
       {problem && <AuthMessage tone="error">{t(problem)}</AuthMessage>}
       <TextField
         label={t('auth.field.email')}
@@ -138,6 +139,15 @@ export function SignInForm(props: { next?: string; email?: string; accepted?: st
       <Button type="submit" variant="primary" block loading={busy}>
         {t('auth.signIn.submit')}
       </Button>
+      {/* M00-11: forgot password, and sign-up when it is switched on. */}
+      <p className="signin-switch">
+        <Link href="/forgot-password">{t('account.signIn.forgot')}</Link>
+      </p>
+      {props.signUp && (
+        <p className="signin-switch">
+          {t('account.signIn.noAccount')} <Link href="/sign-up">{t('account.signIn.create')}</Link>
+        </p>
+      )}
       <p className="signin-help">{t('auth.signIn.sso')}</p>
     </form>
   );

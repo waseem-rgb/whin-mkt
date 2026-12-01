@@ -6,6 +6,7 @@ import {
   BadgeIconLink,
   Button,
   BottomTabBar,
+  buttonClass,
   Icon,
   type LauncherEntry,
   type LauncherSection,
@@ -361,6 +362,11 @@ function AvatarMenu(props: { theme: Theme; session?: SessionInfo }) {
           </div>
           {session && (
             <div className="avatar-section">
+              {/* M00-11: the person's own password. */}
+              <Link className={buttonClass('outline', 'md', 'btn-block')} href="/account/password">
+                <Icon name="lock" size={18} />
+                {t('account.menu.changePassword')}
+              </Link>
               <Button icon="signout" block loading={busy} onClick={() => void signOut()}>
                 {t('shell.signOut')}
               </Button>
