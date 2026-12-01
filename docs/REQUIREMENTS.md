@@ -139,7 +139,7 @@ Build order follows the module numbers. MVP = M00–M10, Phase 2 = M11–M14, Ph
 - FR-07.3 Broadcast with cost estimate from the current Meta rate card. `M07-03`
 - FR-07.4 Shared inbox with AI reply drafts. `M07-04`
 - FR-07.5 India SMS through DLT headers/templates, DND respected. `M07-05`
-- FR-07.6 UAE SMS: `AD-` sender, 07:00–21:00, opt-out, DNCR. `M07-06`
+- FR-07.6 UAE SMS: `AD-` sender, promotional window from the country pack (working decision 09:00–18:00 under Cabinet Resolution 56/2024, see docs/compliance/working-decisions.md WD-15), opt-out, DNCR. `M07-06`
 - FR-07.7 Web and app push. `M07-07`
 - FR-07.8 Compliance guard on every send, re-checked at send time. `M07-08`
 
@@ -192,7 +192,7 @@ Agents: Strategist, Content, Audience, Journey, Compliance guard, Ads, Lead, Ana
 ## 8. Country packs
 
 ### India (IN)
-- **DPDP Act 2023 and DPDP Rules 2025** (notified 13–14 Nov 2025). Consent Manager rules apply from 13 Nov 2026; notice, consent, rights and breach duties from 13 May 2027. Needs: itemised notice in English and on request in scheduled languages, purpose-wise consent, withdrawal as easy as giving, rights requests, breach log, retention rules, Consent Manager integration.
+- **DPDP Act 2023 and DPDP Rules 2025** (notified 14 Nov 2025; gazette dated 13 Nov). Consent Manager rules apply from 14 Nov 2026; notice, consent, rights and breach duties from 14 May 2027. Needs: itemised notice in English and on request in scheduled languages, purpose-wise consent, withdrawal as easy as giving, rights requests, breach log, retention rules, Consent Manager integration.
 - **TRAI TCCCPR 2018 / DLT**: registered entity, headers and content templates for SMS; DND preferences; TRAI–RBI Digital Consent Acquisition registry adapter when it opens.
 - WhatsApp marketing rate approx. ₹0.86 per message (Meta rate card from Jan 2026) — always read from the synced rate card, never hard-coded.
 - Promotional window: configurable (default 10:00–21:00 IST).
@@ -200,7 +200,8 @@ Agents: Strategist, Content, Audience, Journey, Compliance guard, Ads, Lead, Ana
 
 ### United Arab Emirates (AE)
 - **Federal PDPL (Decree-Law 45/2021)**: consent is the default basis for marketing; right to object to direct marketing. Executive regulations pending — keep retention, response times and transfer rules configurable. DIFC and ADGM selectable per company.
-- **TDRA**: promotional SMS sender must begin with `AD-` (within 11 characters); promotional messages only 07:00–21:00 UAE time; opt-out text; consent upload; DNCR; local entity required for promotional SMS.
+- **TDRA**: promotional SMS sender must begin with `AD-` (within 11 characters); opt-out text (e.g. "send B to 7726"); consent upload; DNCR; local entity required for promotional SMS. Providers cite 07:00–21:00 UAE time for promotional SMS.
+- **Cabinet Resolution 56/2024 (telemarketing, in force 27 Aug 2024; penalties Res. 57/2024)**: counts marketing SMS and social messages as telemarketing; marketing only 09:00–18:00; DNCR duties. Working decision: promotional window 09:00–18:00 UAE time until an advisor confirms (see docs/compliance/working-decisions.md WD-15).
 - Consumer protection: truthful offers and total prices.
 - Languages EN, AR (RTL); VAT on invoices via Finance.
 
