@@ -512,6 +512,92 @@ const MESSAGES = {
     ar: 'تعذّر إنشاء ملف PDF الآن. نزّل ملف JSON أو حاول لاحقًا.',
     hi: 'अभी PDF नहीं बन सकी। JSON फ़ाइल डाउनलोड करें या बाद में कोशिश करें।',
   },
+  // M02-01, M02-04, M02-05: AI gateway, agent runtime, AI & agents settings
+  ai_off: {
+    en: 'AI is switched off on this server.',
+    ar: 'الذكاء الاصطناعي متوقف على هذا الخادم.',
+    hi: 'इस सर्वर पर AI बंद है।',
+  },
+  ai_region_not_allowed: {
+    en: "The AI provider processes data outside your company's region, and your AI settings allow in-region processing only.",
+    ar: 'مزوّد الذكاء الاصطناعي يعالج البيانات خارج منطقة شركتك، وإعداداتك تسمح بالمعالجة داخل المنطقة فقط.',
+    hi: 'AI प्रदाता आपकी कंपनी के क्षेत्र के बाहर डेटा प्रोसेस करता है, और आपकी AI सेटिंग केवल क्षेत्र के अंदर प्रोसेसिंग की अनुमति देती है।',
+  },
+  ai_budget_reached: {
+    en: "This month's AI budget is used up. An Owner can raise it in Settings → AI & agents.",
+    ar: 'استُنفدت ميزانية الذكاء الاصطناعي لهذا الشهر. يمكن للمالك رفعها من الإعدادات ← الذكاء الاصطناعي والوكلاء.',
+    hi: 'इस महीने का AI बजट ख़त्म हो गया है। कोई Owner इसे सेटिंग्स → AI और एजेंट में बढ़ा सकता है।',
+  },
+  ai_unavailable: {
+    en: 'The AI service is not answering right now. Please try again in a few minutes.',
+    ar: 'خدمة الذكاء الاصطناعي لا تستجيب الآن. يرجى المحاولة بعد دقائق.',
+    hi: 'AI सेवा अभी जवाब नहीं दे रही है। कृपया कुछ मिनट बाद फिर कोशिश करें।',
+  },
+  ai_invalid_output: {
+    en: 'The AI answer could not be used. Please try again.',
+    ar: 'تعذّر استخدام إجابة الذكاء الاصطناعي. يرجى المحاولة مرة أخرى.',
+    hi: 'AI का जवाब इस्तेमाल नहीं किया जा सका। कृपया फिर कोशिश करें।',
+  },
+  agent_off: {
+    en: 'This agent is switched off. An Owner can switch it on in Settings → AI & agents.',
+    ar: 'هذا الوكيل متوقف. يمكن للمالك تشغيله من الإعدادات ← الذكاء الاصطناعي والوكلاء.',
+    hi: 'यह एजेंट बंद है। कोई Owner इसे सेटिंग्स → AI और एजेंट में चालू कर सकता है।',
+  },
+  agent_not_runnable: {
+    en: 'The Compliance guard checks every send by itself; it is not run as an agent.',
+    ar: 'حارس الامتثال يفحص كل إرسال تلقائيًا؛ ولا يُشغَّل كوكيل.',
+    hi: 'कंप्लायंस गार्ड हर भेजे जाने वाले संदेश को ख़ुद जाँचता है; इसे एजेंट की तरह नहीं चलाया जाता।',
+  },
+  compliance_guard_locked: {
+    en: 'The Compliance guard is always on and cannot be changed.',
+    ar: 'حارس الامتثال يعمل دائمًا ولا يمكن تغييره.',
+    hi: 'कंप्लायंस गार्ड हमेशा चालू रहता है और इसे बदला नहीं जा सकता।',
+  },
+  agent_action_gone: {
+    en: 'This agent action can no longer be run (the tool or the person it was for has changed).',
+    ar: 'لم يعد بالإمكان تنفيذ إجراء الوكيل هذا (تغيّرت الأداة أو الشخص الذي طُلب لأجله).',
+    hi: 'एजेंट की यह कार्रवाई अब नहीं चलाई जा सकती (टूल या वह व्यक्ति बदल गया है जिसके लिए यह थी)।',
+  },
+  tool_not_registered: {
+    en: 'The agent asked for a tool that does not exist. Nothing was done.',
+    ar: 'طلب الوكيل أداة غير موجودة. لم يُنفَّذ شيء.',
+    hi: 'एजेंट ने ऐसा टूल माँगा जो मौजूद नहीं है। कुछ नहीं किया गया।',
+  },
+  tool_not_allowed: {
+    en: 'This agent may not use that tool. Nothing was done.',
+    ar: 'لا يُسمح لهذا الوكيل باستخدام تلك الأداة. لم يُنفَّذ شيء.',
+    hi: 'यह एजेंट वह टूल इस्तेमाल नहीं कर सकता। कुछ नहीं किया गया।',
+  },
+  tool_forbidden: {
+    en: 'Neither you nor an agent working for you may do this. Nothing was done.',
+    ar: 'لا يُسمح لك ولا لوكيل يعمل لصالحك بهذا. لم يُنفَّذ شيء.',
+    hi: 'न आप और न आपके लिए काम करने वाला एजेंट यह कर सकता है। कुछ नहीं किया गया।',
+  },
+  tool_input_invalid: {
+    en: 'The agent gave the tool details it could not use. Nothing was done.',
+    ar: 'أعطى الوكيل الأداة تفاصيل لا يمكن استخدامها. لم يُنفَّذ شيء.',
+    hi: 'एजेंट ने टूल को ऐसे विवरण दिए जो इस्तेमाल नहीं हो सकते। कुछ नहीं किया गया।',
+  },
+  tool_limit_exceeded: {
+    en: 'The agent asked to send or spend more than this tool allows in one go. Nothing was done.',
+    ar: 'طلب الوكيل إرسال أو إنفاق أكثر مما تسمح به هذه الأداة في مرة واحدة. لم يُنفَّذ شيء.',
+    hi: 'एजेंट ने एक बार में इस टूल की सीमा से ज़्यादा भेजने या ख़र्च करने को कहा। कुछ नहीं किया गया।',
+  },
+  agent_daily_cap: {
+    en: "This agent has reached today's cap. It can act again after midnight, or an Owner can raise the cap.",
+    ar: 'بلغ هذا الوكيل الحد اليومي. يمكنه العمل مجددًا بعد منتصف الليل، أو يمكن للمالك رفع الحد.',
+    hi: 'यह एजेंट आज की सीमा तक पहुँच गया है। आधी रात के बाद यह फिर काम कर सकता है, या कोई Owner सीमा बढ़ा सकता है।',
+  },
+  agent_step_limit: {
+    en: 'The agent stopped after the most steps one run may take.',
+    ar: 'توقف الوكيل بعد بلوغ أقصى عدد من الخطوات المسموح بها في تشغيل واحد.',
+    hi: 'एक रन में अधिकतम चरण पूरे होने पर एजेंट रुक गया।',
+  },
+  agent_token_limit: {
+    en: 'The agent stopped after using the most text one run may use.',
+    ar: 'توقف الوكيل بعد استخدام أقصى قدر من النص المسموح به في تشغيل واحد.',
+    hi: 'एक रन में इस्तेमाल हो सकने वाले अधिकतम टेक्स्ट तक पहुँचने पर एजेंट रुक गया।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
