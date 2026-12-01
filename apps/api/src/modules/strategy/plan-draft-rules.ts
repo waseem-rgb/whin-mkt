@@ -3,6 +3,7 @@
 // every problem is handed back with its path, what was expected, what was received and a hint, so
 // the model can correct itself. Money is a decimal string (never a float) and the lines must add
 // up EXACTLY to the budget; dates stay inside the period; seasons only from the period.
+import { inLanguage } from '../ai/content-checks.js';
 import { toUnits } from '../identity/decimal-amount.js';
 import { CHANNELS, COUNT_METRICS, fromUnits, type GoalMetric, isDate, isMoney, METRICS, type Quarter } from '../planning/plan-rules.js';
 
@@ -41,7 +42,8 @@ export type PlanDraftDoc = {
 };
 
 export type DraftIssue = { path: string; expected: string; received: string; hint?: string };
-export type DraftContext = { request: DraftRequest; seasons: Season[] };
+/** `language`: the person's language — campaign names must be written in it (live eval, 2 Dec 2026). */
+export type DraftContext = { request: DraftRequest; seasons: Season[]; language?: 'en' | 'ar' | 'hi' };
 
 /** M03 system test (CW6): the shortest campaign a draft may have, in days (start and end included). */
 export const MIN_CAMPAIGN_DAYS = 3;
@@ -129,6 +131,8 @@ export function explainPlanDraft(input: unknown, context: DraftContext): DraftIs
     const name = typeof campaign.name === 'string' ? campaign.name.trim() : '';
     if (!name || name.length > 120) add(`${at}.name`, 'a campaign name of 1 to 120 characters', campaign.name);
     else if (campaignNames.has(name)) add(`${at}.name`, 'a name not used by another campaign', campaign.name);
+    else if (context.language && !inLanguage(name, context.language))
+      add(`${at}.name`, `a campaign name written in the person's language (${({ en: 'English', ar: 'Arabic', hi: 'Hindi' })[context.language]})`, campaign.name, 'write every campaign name in the person\'s language, not the country\'s');
     const startOk = isDate(campaign.startsOn) && inPeriod(campaign.startsOn);
     const endOk = isDate(campaign.endsOn) && inPeriod(campaign.endsOn);
     if (!startOk) add(`${at}.startsOn`, `a date "YYYY-MM-DD" from ${request.startsOn} to ${request.endsOn}`, campaign.startsOn);

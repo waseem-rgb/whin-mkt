@@ -211,7 +211,7 @@ export class StrategistService implements OnModuleInit {
     );
     if (run.status !== 'done') throw new ApiError(422, 'plan_draft_failed', [], {}, { runId: run.id, reason: run.outcomeCode });
 
-    const context = { request, seasons };
+    const context = { request, seasons, language };
     const answer = record(run.answer) ?? {};
     const warnings: DraftWarning[] = [];
     let chosen: Record<string, unknown> | null = record(answer.draft) ?? (answer.lines ? answer : null);
