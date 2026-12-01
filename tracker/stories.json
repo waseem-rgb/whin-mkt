@@ -310,14 +310,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Done",
+   "status": "Built",
    "owner": "",
-   "branch": "story/M00-03-whin-app-shell",
+   "branch": "fix/M00-03-review-unstar-defaults-search-icon-centr",
    "startedAt": "2026-12-01",
    "builtAt": "2026-12-01",
    "doneAt": "2026-12-01",
    "commit": "b6d65f3",
-   "notes": ""
+   "notes": "Fix 2026-12-01: review: unstar defaults, search icon centre, Arabic arrow"
   },
   {
    "id": "M00-04",

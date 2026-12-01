@@ -53,7 +53,7 @@ describe('WHIN app shell (M00-03)', () => {
     for (const group of ['My work', 'Plan', 'Create', 'Audience', 'Channels', 'Automate', 'Insights', 'Administration']) {
       expect(text).toContain(group);
     }
-    expect(within(drawer).getAllByText('Coming soon').length).toBeGreaterThan(0);
+    expect(within(drawer).getAllByText(/Coming soon/).length).toBeGreaterThan(0);
   });
 
   it('search in the Menu finds apps by name and hint', () => {
@@ -77,6 +77,19 @@ describe('WHIN app shell (M00-03)', () => {
     fireEvent.click(star!);
     expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).toContain('inbox');
     expect(screen.getAllByText('Inbox').length).toBeGreaterThan(1);
+  });
+
+  it('a default Favourite that is not built yet can be unstarred, and still cannot be opened', () => {
+    renderShell();
+    fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
+    const drawer = screen.getByRole('dialog', { name: 'Menu' });
+    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'campaigns' } });
+    expect(drawer.textContent).toContain('Coming soon');
+    expect(within(drawer).queryByRole('link', { name: /Campaigns/ })).toBeNull();
+    const star = within(drawer).getByRole('button', { name: 'Favourite: Campaigns' });
+    expect(star).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(star);
+    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('campaigns');
   });
 
   it('the avatar menu switches the theme: light, dark or system', () => {

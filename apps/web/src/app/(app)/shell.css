@@ -55,7 +55,7 @@
 
 @media (max-width: 1199px) {
   .mkt-search-compact {
-    display: inline-flex;
+    display: inline-grid;
   }
 }
 
@@ -70,6 +70,19 @@
   border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
+}
+
+.avatar-button .avatar {
+  background: var(--brand);
+  color: var(--on-brand-btn);
+}
+
+/* Phones: touch targets of at least 44 px (handbook). */
+@media (max-width: 599px) {
+  .avatar-button {
+    width: var(--target-touch);
+    height: var(--target-touch);
+  }
 }
 
 .avatar-panel {
