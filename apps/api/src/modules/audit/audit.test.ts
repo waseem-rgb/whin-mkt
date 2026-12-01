@@ -58,6 +58,8 @@ describe('audit log (M00-09)', () => {
   });
   afterAll(async () => {
     await app.close();
+    // Brands can't be deleted in the app; other test files expect only the sample brands.
+    await asAdmin((admin) => admin.query(`DELETE FROM tenant.brands WHERE name ~ '^(Audit Brand|Taken|Other|=HYPERLINK)'`));
   });
   beforeEach(resetSignInLimits);
 

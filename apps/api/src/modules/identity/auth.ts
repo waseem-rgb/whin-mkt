@@ -222,7 +222,6 @@ export function createAuth(settings: AuthSettings) {
     hooks: {
       // Too many wrong passwords for this email: refuse before even checking the password.
       before: createAuthMiddleware(async (ctx) => {
-        // No "trust this device": every sign-in asks for a code.
         if (ctx.path === '/sign-out') {
           // M00-09: who is signing out, read before the session is gone.
           const found = await getSessionFromCtx(ctx).catch(() => null);
@@ -238,6 +237,7 @@ export function createAuth(settings: AuthSettings) {
             const { rows } = await pool.query<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = $1', [verification.value]);
             currentRequestContext().signingIn = rows[0] ?? null;
           }
+          // No "trust this device": every sign-in asks for a code.
           const body = (ctx.body ?? {}) as Record<string, unknown>;
           return { context: { body: { ...body, trustDevice: false } } };
         }
