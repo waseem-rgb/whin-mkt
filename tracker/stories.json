@@ -354,13 +354,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "In progress",
+   "status": "Done",
    "owner": "",
    "branch": "story/M00-05-roles-and-permissions",
    "startedAt": "2026-12-01",
-   "builtAt": null,
-   "doneAt": null,
-   "commit": "",
+   "builtAt": "2026-12-01",
+   "doneAt": "2026-12-01",
+   "commit": "734a1c6",
    "notes": ""
   },
   {

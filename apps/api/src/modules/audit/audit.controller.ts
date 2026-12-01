@@ -2,7 +2,7 @@ import { Controller, Get, Headers, Inject, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { languageFrom } from '../../errors/messages.js';
-import { type CompanyContext, CurrentCompany, requireOwner } from '../identity/session-context.js';
+import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
 import { auditCsv } from './audit-csv.js';
 import { type AuditFilter, type AuditPage, AuditService, MAX_PAGE } from './audit.service.js';
 
@@ -19,8 +19,8 @@ export class AuditController {
 
   /** GET /v1/audit?actorId=…&recordType=brand&recordId=…&action=update&from=2026-12-01&to=2026-12-31&cursor=…&limit=50 */
   @Get()
+  @RequirePermission('audit:view')
   list(@CurrentCompany() company: CompanyContext, @Query() query: FilterQuery): Promise<AuditPage> {
-    requireOwner(company); // M00-05: permission audit:view
     const limit = query.limit === undefined ? undefined : Number(query.limit);
     if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1 && limit <= MAX_PAGE)) {
       throw ApiError.invalidFields([{ field: 'limit', code: 'field_invalid' }]);
@@ -30,20 +30,20 @@ export class AuditController {
 
   /** The people who appear in the log, for the "Who" filter. */
   @Get('actors')
+  @RequirePermission('audit:view')
   async actors(@CurrentCompany() company: CompanyContext): Promise<{ items: { id: string; name: string }[] }> {
-    requireOwner(company); // M00-05: permission audit:view
     return { items: await this.audit.actors(company.tenantId) };
   }
 
   /** GET /v1/audit/export.csv?…the same filters…: UTF-8 with a byte order mark. The export is logged. */
   @Get('export.csv')
+  @RequirePermission('audit:view')
   async export(
     @CurrentCompany() company: CompanyContext,
     @Query() query: FilterQuery,
     @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<string> {
-    requireOwner(company); // M00-05: permission audit:view
     const { entries, timeZone, today } = await this.audit.export(company.tenantId, parseFilter(query));
     response.setHeader('Content-Type', 'text/csv; charset=utf-8');
     response.setHeader('Content-Disposition', `attachment; filename="audit-log-${today}.csv"`);

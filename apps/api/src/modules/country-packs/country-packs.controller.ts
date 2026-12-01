@@ -4,20 +4,21 @@ import { languageFrom } from '../../errors/messages.js';
 import { CountryPacksService, type LocalisedResult, type PackSummary } from './country-packs.service.js';
 import type { LoadedPack } from './pack-types.js';
 import { parseCheckRequest } from './send-input.js';
+import { RequirePermission } from '../identity/session-context.js';
 
 /** M00-07: read the country packs and check an intended send against the rules engine. */
 @Controller('country-packs')
 export class CountryPacksController {
   constructor(@Inject(CountryPacksService) private readonly service: CountryPacksService) {}
 
-  // M00-05: permission country-packs.read once roles exist
   @Get()
+  @RequirePermission('country-packs:view')
   list(): { items: PackSummary[] } {
     return { items: this.service.list() };
   }
 
-  // M00-05: permission country-packs.check once roles exist
   @Post('check')
+  @RequirePermission('country-packs:check')
   @HttpCode(200)
   check(
     @Body() body: unknown,
@@ -30,8 +31,8 @@ export class CountryPacksController {
     return this.service.check(pack, send, language);
   }
 
-  // M00-05: permission country-packs.read once roles exist
   @Get(':code')
+  @RequirePermission('country-packs:view')
   get(@Param('code') code: string): LoadedPack {
     return this.service.get(code);
   }

@@ -4,16 +4,21 @@ import { NavStrip } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useI18n } from '@/i18n/i18n-provider';
+import { can, type Permission } from '@/lib/permissions';
 
-/** Company · Brands · Users (M00-04) · Audit log (M00-09, for those who may read it): the settings pages. */
-export function SettingsNav(props: { showAudit?: boolean }) {
+/** Company · Brands · Users · Roles & limits: the settings pages (M00-04, M00-05), per permission. */
+export function SettingsNav(props: { permissions: readonly string[] }) {
   const { t } = useI18n();
   const pathname = usePathname() ?? '';
-  const items = [
+  const pages: { id: string; label: string; href: string; permission?: Permission }[] = [
     { id: 'company', label: t('settings.nav.company'), href: '/settings/company' },
     { id: 'brands', label: t('settings.nav.brands'), href: '/settings/brands' },
-    { id: 'users', label: t('settings.nav.users'), href: '/settings/users' },
-    ...(props.showAudit ? [{ id: 'audit', label: t('audit.nav'), href: '/settings/audit' }] : []),
-  ].map((item) => ({ ...item, current: pathname.startsWith(item.href) }));
+    { id: 'users', label: t('settings.nav.users'), href: '/settings/users', permission: 'users:view' },
+    { id: 'roles', label: t('roles.nav.roles'), href: '/settings/roles', permission: 'users:view' },
+    { id: 'audit', label: t('audit.nav'), href: '/settings/audit', permission: 'audit:view' },
+  ];
+  const items = pages
+    .filter((page) => can(props, page.permission))
+    .map(({ permission: _permission, ...item }) => ({ ...item, current: pathname.startsWith(item.href) }));
   return <NavStrip linkAs={Link} label={t('settings.nav.label')} items={items} />;
 }
