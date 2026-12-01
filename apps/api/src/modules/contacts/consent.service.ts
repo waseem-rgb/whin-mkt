@@ -97,7 +97,7 @@ export class ConsentService {
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at, notice_version_id, language, ip,
          user_agent, proof, recorded_by, recorded_by_name, copied_from)
-       VALUES ($1, $2, $3, $4, coalesce($5::timestamptz, now()), $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+       VALUES ($1, $2, $3, $4, least(coalesce($5::timestamptz, now()), now()), $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
       [
         input.contactId,
         input.purpose,
@@ -240,7 +240,8 @@ export function checkConsentBody(body: unknown, allowedSources: readonly Consent
     // Never in the future (a little clock difference is allowed).
     // A little clock difference is forgiven by recording "now"; never a time in the future (MF-2).
     if (!ok || Date.parse(value as string) > Date.now() + 5 * 60_000) problems.push({ field: 'occurredAt', code: 'field_invalid' });
-    else occurredAt = Date.parse(value as string) > Date.now() ? new Date().toISOString() : (value as string);
+    // Clamped to the database's "now" when saved (one clock: the app server's may differ from it).
+    else occurredAt = value as string;
   }
   if (input.noticeVersionId !== undefined && input.noticeVersionId !== null && !isUuid(input.noticeVersionId)) {
     problems.push({ field: 'noticeVersionId', code: 'invalid_choice' });
