@@ -1,6 +1,7 @@
 // All translations, server side. Each area of the app has its own folder in messages/ with
 // en.json, ar.json and hi.json (so parallel builders never edit the same file); add the folder
-// to NAMESPACES below. Keys are "<area>.<name>" and must exist in all three languages
+// to NAMESPACES below — one import line per language and one NAMESPACES line per area, kept in
+// alphabetical order of the area, so parallel branches add lines in different places. Keys are "<area>.<name>" and must exist in all three languages
 // (catalogue.test.ts checks it). The browser only receives the one language a page needs.
 import commonAr from './messages/common/ar.json';
 import commonEn from './messages/common/en.json';

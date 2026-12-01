@@ -1,3 +1,5 @@
+import { isLocale } from '@/i18n/locale-basics';
+
 // The browser reaches the API only through this web app (/api/... → API_URL/...), so pages and API
 // share one origin and session cookies never go to another site (same rule as WHIN-Finance).
 
@@ -15,6 +17,14 @@ export const REQUEST_HEADERS = [
 /** Response headers that describe this hop only. */
 export const HOP_HEADERS = ['connection', 'keep-alive', 'transfer-encoding', 'content-encoding', 'content-length'];
 
+/**
+ * The language the API should answer in: the one picked in the app's switch (cookie) wins over the
+ * browser's own setting. M00-04 replaces the cookie with the person's saved language here.
+ */
+export function apiLanguage(cookieLocale: string | undefined, browser: string | null): string | null {
+  return isLocale(cookieLocale) ? cookieLocale : browser;
+}
+
 /** Only these first path parts are passed on; anything else is a 404 here. */
 const ALLOWED_ROOTS = new Set(['v1', 'health']);
 
@@ -27,11 +37,14 @@ export function apiTarget(path: string[], search: string, apiUrl = process.env.A
 }
 
 /** An error in the API's own format, for problems on this hop. */
-export function proxyProblem(code: 'not_found' | 'internal_error', status: number, incomingId: string | null): Response {
+export function proxyProblem(
+  code: 'not_found' | 'internal_error',
+  status: number,
+  incomingId: string | null,
+  message: string,
+): Response {
   // Like the API: always a request id, the caller's when it is valid.
   const requestId = incomingId && /^[A-Za-z0-9._:-]{8,64}$/.test(incomingId) ? incomingId : crypto.randomUUID();
-  const message =
-    code === 'not_found' ? 'We could not find what you asked for.' : 'Something went wrong on our side. Please try again.';
   return Response.json(
     { error: { code, message, requestId } },
     { status, headers: { 'X-Request-ID': requestId } },

@@ -27,14 +27,24 @@ export function amountDigits(amount: string, currency: string, country: Country)
   if (!match) throw new Error(`Not a decimal amount: "${amount}"`);
   const [, minus = '', whole = '0', fraction = ''] = match;
   const decimals = currencyDecimals(currency);
+  // A display helper never changes a money value: only zeros may be added or dropped.
+  if (/[1-9]/.test(fraction.slice(decimals))) {
+    throw new Error(`${amount} has more decimals than ${currency} allows (${decimals}); round it where it is calculated`);
+  }
   const grouped = new Intl.NumberFormat(grouping(country), { useGrouping: true, numberingSystem: 'latn' }).format(
     BigInt(whole),
   );
   const cents = decimals ? `.${fraction.padEnd(decimals, '0').slice(0, decimals)}` : '';
-  return `${minus}${grouped}${cents}`;
+  // "-0.00" is zero: no minus sign (it would be painted as a negative).
+  const isZero = !/[1-9]/.test(whole + fraction);
+  return `${isZero ? '' : minus}${grouped}${cents}`;
 }
 
-/** "INR 12,34,567.50" — the code is always visible, also in Arabic and Hindi. */
+/**
+ * "INR 12,34,567.50" — the code is always visible, also in Arabic and Hindi. For plain text only
+ * (CSV, emails): screens use whin-ui <Amount value={amountDigits(…)} currency=…>, which keeps the
+ * amount left to right inside Arabic text.
+ */
 export function formatMoney(amount: string, currency: string, country: Country): string {
   return `${currency} ${amountDigits(amount, currency, country)}`;
 }

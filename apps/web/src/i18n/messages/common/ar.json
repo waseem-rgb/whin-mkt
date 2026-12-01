@@ -41,5 +41,7 @@
   "system.database": "قاعدة البيانات",
   "system.sampleFigures": "أرقام نموذجية",
   "system.sampleIndia": "شركة في الهند",
-  "system.sampleUae": "شركة في الإمارات"
+  "system.sampleUae": "شركة في الإمارات",
+  "proxy.notFound": "لم نعثر على ما طلبته.",
+  "proxy.internalError": "حدث خطأ من جهتنا. يرجى المحاولة مرة أخرى."
 }

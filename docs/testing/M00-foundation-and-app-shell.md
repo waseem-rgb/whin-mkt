@@ -74,8 +74,9 @@ Result: Pending
 | 6.4 | Click **हिन्दी** | Page in Hindi in the Devanagari font; "WHIN-MKT", "API" and currency codes stay in Latin letters | | |
 | 6.5 | Look at **Sample figures** in each language | India company: **INR 12,34,567.50** (lakh grouping); UAE company: **AED 1,234,567.50**; the currency code is always shown; digits are 0–9 in every language | | |
 | 6.6 | Phone width (390 px) in Arabic and in Hindi | Nothing cut off; the switch wraps under the title | | |
-| 6.7 | Open http://localhost:3200/api/v1/nothing-here in a browser set to Arabic (or send `Accept-Language: ar`) | The error message is in Arabic | | |
+| 6.7 | With **العربية** chosen in the switch (browser still in English), open http://localhost:3200/api/v1/nothing-here | The error message is in Arabic: "لم نعثر على ما طلبته."; choose **हिन्दी** and reload: the message is in Hindi | | |
 | 6.8 | Click **English** | Back to English, left to right | | |
+| 6.9 | In the browser's developer tools set the cookie `whinmkt-locale` to `xx` and reload | The page shows in English (unknown languages fall back safely) | | |
 
 Note: "language choice saved on the user" is finished in M00-04 (when users exist); until then it is saved on the device.
 
