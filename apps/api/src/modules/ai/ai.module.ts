@@ -18,6 +18,7 @@ import { CopilotController, SuggestionsController } from './copilot.controller.j
 import { CopilotService } from './copilot.service.js';
 import { SuggestionTargets } from './suggestion-targets.js';
 import { SuggestionsService } from './suggestions.service.js';
+import { BrandVoiceController, BrandVoiceService } from './brand-voice.service.js';
 
 /**
  * M02-01 AI gateway, M02-04 agent runtime and tools, M02-05 guardrails and autonomy settings.
@@ -27,8 +28,8 @@ import { SuggestionsService } from './suggestions.service.js';
 @Module({
   imports: [AuditModule, InboxModule, ContactsModule, SegmentsModule, CountryPacksModule],
   // M02-02 copilot, M02-03 AI suggestions (chips).
-  controllers: [AiController, CopilotController, SuggestionsController, SegmentDraftController],
-  providers: [{ provide: AI_CONFIG, useFactory: () => aiConfigFromEnv() }, AiProviderHolder, AiSettingsService, AiGateway, ToolRegistry, AgentsService, BuiltinTools, CopilotService, SuggestionTargets, SuggestionsService, ContactTagSuggestions, SegmentDraftService],
-  exports: [AiGateway, AgentsService, ToolRegistry, AiSettingsService, SuggestionTargets, SuggestionsService],
+  controllers: [AiController, CopilotController, SuggestionsController, SegmentDraftController, /* M02-06 */ BrandVoiceController],
+  providers: [{ provide: AI_CONFIG, useFactory: () => aiConfigFromEnv() }, AiProviderHolder, AiSettingsService, AiGateway, ToolRegistry, AgentsService, BuiltinTools, CopilotService, SuggestionTargets, SuggestionsService, ContactTagSuggestions, SegmentDraftService, BrandVoiceService],
+  exports: [AiGateway, AgentsService, ToolRegistry, AiSettingsService, SuggestionTargets, SuggestionsService, BrandVoiceService],
 })
 export class AiModule {}

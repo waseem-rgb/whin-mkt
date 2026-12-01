@@ -8,6 +8,8 @@ import { ROLE_KEYS, type RoleKey } from './roles.js';
 export const PERMISSION_INFO = {
   'company:edit': 'Change company settings (names, currency, time zone, number format)',
   'brands:manage': 'Add, rename, archive and restore brands',
+  // M02-06: the brand voice, banned words, claim rules and product catalogue.
+  'brand:voice': 'Change the brand voice, banned words, claim rules and product catalogue',
   'users:view': 'See the company’s members and the Roles & limits page',
   'users:invite': 'Invite people and manage open invitations (inviting an Owner: Owners only)',
   'users:manage': 'Change a member’s role and brands, remove members',

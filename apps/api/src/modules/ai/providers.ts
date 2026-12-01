@@ -141,6 +141,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     const step = Number(request.meta?.step ?? 1);
     // M01-07: the draft run (only segments.draft offered).
     if (request.meta?.agent === 'audience' && tools.length === 1 && tools[0] === 'segments.draft') return fakeAudienceDraft(request, step);
+    // M02-06: the brand voice preview (content.check offered).
+    if (request.meta?.agent === 'content' && tools.includes('content.check')) return fakeContentRewrite(request, step);
     if (step === 1 && tools.includes('segments.preview')) {
       return {
         action: 'tool',
@@ -286,6 +288,30 @@ function fakeAudienceDraft(request: ProviderRequest, step: number): Record<strin
       notCovered: (draft.notCovered ?? []).map((item) => item[language]),
     },
   };
+}
+
+// ------------------------------------------------------------ M02-06: the Content agent's rewrite
+
+const FAKE_CLAIMS = /\b(the best|best|guaranteed|guarantee|cheapest|number one)\b|100\s?%|#1|ال?أفضل|مضمون[ةه]?|١٠٠٪|सबसे अच्छा|सबसे सस्ता|गारंटी/giu;
+
+/** A deterministic "rewrite": banned words and absolute claims taken out, marked as a test. */
+export function fakeRewrite(system: string, text: string, language: 'en' | 'ar' | 'hi'): string {
+  const banned = /Never use these words or phrases: ([^\n]*)\./.exec(system)?.[1]?.split(', ').map((word) => word.replace(/ \(\* = any letters\)$/, '').replace(/\*/g, '')) ?? [];
+  let out = text.replace(FAKE_CLAIMS, '');
+  for (const word of banned.filter((item) => item.trim().length > 1)) out = out.split(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')).join('');
+  const mark = { en: '(Test rewrite, no real AI)', ar: '(إعادة صياغة تجريبية، بدون ذكاء اصطناعي حقيقي)', hi: '(टेस्ट रीराइट, असली AI नहीं)' }[language];
+  return `${mark} ${out.replace(/\s{2,}/g, ' ').trim()}`;
+}
+
+function fakeContentRewrite(request: ProviderRequest, step: number): Record<string, unknown> {
+  const language = languageOf(request);
+  const sample = /Sample text \([^)]*\):\n([\s\S]*?)\n<\/data>/.exec(request.messages[0]?.content ?? '')?.[1] ?? '';
+  const text = fakeRewrite(request.system, sample.replace(/&lt;/g, '<'), language);
+  const target = /For content\.check use ([^\n]*)\./.exec(request.system)?.[1] ?? '';
+  const brandId = /"brandId":"([^"]+)"/.exec(target)?.[1] ?? 'company';
+  if (step === 1) return { action: 'tool', tool: 'content.check', input: { text, language, brandId } };
+  const notes = { en: ['Took out words and claims the brand does not use.'], ar: ['حذفنا الكلمات والادعاءات التي لا تستخدمها العلامة.'], hi: ['ब्रांड जिन शब्दों और दावों का उपयोग नहीं करता, उन्हें हटाया।'] }[language];
+  return { action: 'final', answer: { text, notes, confidence: 0.8 } };
 }
 
 /** M02-03: tags from the contact's activity counts (no personal data), with a confidence that varies. */

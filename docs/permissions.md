@@ -25,6 +25,7 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `company:edit` | Change company settings (names, currency, time zone, number format) | ✓ | ✓ | – | – | – | – |
 | `brands:manage` | Add, rename, archive and restore brands | ✓ | ✓ | – | – | – | – |
+| `brand:voice` | Change the brand voice, banned words, claim rules and product catalogue | ✓ | ✓ | – | – | – | – |
 | `users:view` | See the company’s members and the Roles & limits page | ✓ | ✓ | ✓ | ✓ | – | – |
 | `users:invite` | Invite people and manage open invitations (inviting an Owner: Owners only) | ✓ | ✓ | – | – | – | – |
 | `users:manage` | Change a member’s role and brands, remove members | ✓ | – | – | – | – | – |

@@ -45,7 +45,15 @@ const profile = (key: AgentKey, name: string, job: string, runnable = true): Age
 
 export const AGENTS: Record<AgentKey, AgentProfile> = {
   strategist: profile('strategist', 'Strategist agent', 'You turn a goal and a budget into a marketing plan, a channel mix and a calendar, using past results and seasons (Diwali, Ramadan, Eid, DSF, White Friday, year end).'),
-  content: profile('content', 'Content agent', 'You write copy, email and WhatsApp templates, landing pages and social posts in the brand voice, and check claims and brand rules.'),
+  // M02-06: the brand voice block (BrandVoiceService.promptFor) comes with each run's instructions;
+  // content.rewrite gives the voice, content.check runs the deterministic checks.
+  content: profile(
+    'content',
+    'Content agent',
+    'You write copy, email and WhatsApp templates, landing pages and social posts in the brand voice, and check claims and brand rules. ' +
+      'Follow the brand voice you are given exactly: its tone for the language, its do and don\'t lists, its banned words and claim rules. ' +
+      'Never invent products, prices, discounts or claims; use only the product list. Check every draft with content.check and fix what it reports before proposing it.',
+  ),
   // M01-07: the segment builder's "Describe your audience" (segment-draft.service.ts adds the
   // draft's final-answer shape; segments.draft carries the full rule format).
   audience: profile(
