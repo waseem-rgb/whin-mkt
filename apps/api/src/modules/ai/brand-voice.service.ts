@@ -347,9 +347,12 @@ export class BrandVoiceService implements OnModuleInit {
     // M02 live eval: required compliance text is never left to the model. When the pack needs an
     // opt-out line (or the original had one) and the rewrite dropped it, the pack's standard line
     // is added back here and the confidence lowered, with a note saying so.
+    // AI rewrites are held to the pack's PREFERRED mechanism (the first one, e.g. the UAE's 7726):
+    // an extra standard line is harmless, a missing usable opt-out is not (third live eval).
+    const preferred = options.optOutMechanism?.[0];
     const hasOptOut = (value: string) =>
       (options.optOutPhrases ?? []).some((phrase) => normaliseText(phrase) && normaliseText(value).includes(normaliseText(phrase))) &&
-      (!options.optOutMechanism?.length || options.optOutMechanism.some((token) => normaliseText(value).includes(normaliseText(token))));
+      (!preferred || normaliseText(value).includes(normaliseText(preferred)));
     const standard = this.standardOptOut(target);
     const fixes: string[] = [];
     if (options.optOutPhrases && standard && !hasOptOut(rewrite)) {

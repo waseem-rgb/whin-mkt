@@ -84,7 +84,9 @@ describe('M02-06 content checks (unit)', () => {
     const ae = service.checkOptions(voice, { language: 'en', country: 'AE', channel: 'sms', category: 'promotional' });
     expect(codes('New sofas in store', ae)).toEqual(['opt_out_missing:']);
     expect(codes('New sofas in store. Reply STOP to opt out', ae)).toEqual([]);
-    expect(codes('أرائك جديدة. لإلغاء الاشتراك أرسل B', ae)).toEqual([]);
+    // "send B" without where to send it is not usable: the number 7726 (or STOP) must be there.
+    expect(codes('أرائك جديدة. لإلغاء الاشتراك أرسل B', ae)).toEqual(['opt_out_missing:']);
+    expect(codes('أرائك جديدة. لإلغاء الاشتراك أرسل B إلى 7726', ae)).toEqual([]);
     const india = service.checkOptions(voice, { language: 'hi', country: 'IN', channel: 'sms', category: 'promotional' });
     expect(codes('नए सोफ़े आ गए', india)).toEqual(['opt_out_missing:']);
     expect(codes('नए सोफ़े आ गए। बंद करने के लिए STOP भेजें', india)).toEqual([]);
@@ -274,7 +276,10 @@ describe('M02-06 /v1/brand-voice', () => {
     expect(answer.rewrite.text).toContain('إعادة صياغة تجريبية');
     expect(answer.rewrite.text).not.toMatch(/cheap|best|guaranteed/i);
     expect(answer.rewrite.violations).toEqual([]);
-    expect(answer.rewrite.confidence).toBe('0.80');
+    // The rewrite kept only "Reply STOP": UAE AI rewrites must carry 7726, so the standard line is added (third live eval).
+    expect(answer.rewrite.text).toContain('7726');
+    expect(answer.rewrite.fixes).toEqual(['opt_out_added']);
+    expect(answer.rewrite.confidence).toBe('0.60');
     // CW-5: the voice is data in the first message (framed), never in the instructions.
     const system = fake.requests[0]!.system;
     expect(system).not.toContain('Brand voice of Lotus Home');
