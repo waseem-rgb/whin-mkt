@@ -552,11 +552,11 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M01-03-consent-ledger",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00 closed (--force)."
