@@ -596,11 +596,11 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M01-05-data-subject-rights-requests",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00 closed (--force)."
