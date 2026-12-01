@@ -17,8 +17,27 @@ describe('numbers and money (M00-06)', () => {
 
   it('money always shows its currency code and the decimals of that currency', () => {
     expect(formatMoney('99', 'INR', 'IN')).toBe('INR 99.00');
-    expect(formatMoney('-1500.125', 'AED', 'AE')).toBe('AED -1,500.12');
+    expect(formatMoney('-1500.1', 'AED', 'AE')).toBe('AED -1,500.10');
     expect(formatMoney('1000', 'JPY', 'AE')).toBe('JPY 1,000');
+    expect(formatMoney('1000.00', 'JPY', 'AE')).toBe('JPY 1,000');
+  });
+
+  it('Gulf currencies with three decimals (KWD, BHD, OMR) keep all three', () => {
+    expect(amountDigits('12', 'KWD', 'AE')).toBe('12.000');
+    expect(amountDigits('-1234567.891', 'BHD', 'AE')).toBe('-1,234,567.891');
+    expect(amountDigits('5.5', 'OMR', 'AE')).toBe('5.500');
+  });
+
+  it('never cuts digits off a money value', () => {
+    expect(() => amountDigits('-1500.125', 'AED', 'AE')).toThrow(/more decimals/);
+    expect(() => amountDigits('1.999', 'INR', 'IN')).toThrow(/more decimals/);
+    expect(() => amountDigits('1000.5', 'JPY', 'AE')).toThrow(/more decimals/);
+    expect(amountDigits('1.5000', 'INR', 'IN')).toBe('1.50');
+  });
+
+  it('zero is never negative', () => {
+    expect(amountDigits('-0', 'AED', 'AE')).toBe('0.00');
+    expect(amountDigits('-0.000', 'INR', 'IN')).toBe('0.00');
   });
 
   it('keeps exact digits of large amounts (no floating point)', () => {
