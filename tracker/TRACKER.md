@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 22 of 106 stories done (21%) · To do: 83 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 22
+**Progress:** 23 of 106 stories done (22%) · To do: 83 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 23
 
 ## Modules
 
@@ -10,7 +10,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | Building | 7/8 | █████████░ 88% | — | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
-| M02 | AI core [16] | MVP | Building | 4/7 | ██████░░░░ 57% | — | [guide](../docs/testing/M02-ai-core.md) |
+| M02 | AI core [16] | MVP | Building | 5/7 | ███████░░░ 71% | — | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -68,7 +68,7 @@ AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI aud
 | --- | --- | --- | --- | --- | --- | --- |
 | M02-01 | AI gateway | Must | M | Done | `story/M02-01-ai-gateway` | 2026-12-01 |
 | M02-02 | WHIN AI copilot panel | Must | M | Done | `story/M02-02-whin-ai-copilot-panel` | 2026-12-01 |
-| M02-03 | AI suggestion chip | Must | S | Built | `story/M02-03-ai-suggestion-chip` |  |
+| M02-03 | AI suggestion chip | Must | S | Done | `story/M02-03-ai-suggestion-chip` | 2026-12-01 |
 | M02-04 | Agent runtime and tools | Must | L | Done | `story/M02-04-agent-runtime-and-tools` | 2026-12-01 |
 | M02-05 | Guardrails and autonomy settings | Must | M | Done | `story/M02-05-guardrails-and-autonomy-settings` | 2026-12-01 |
 | M02-06 | Brand voice and knowledge | Should | M | To do |  |  |
