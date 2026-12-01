@@ -76,6 +76,28 @@ describe('approval limits maths (M00-05)', () => {
     expect(needsApprovalWithin(limit, { spend: '10000.01' }).reasons).toEqual(['spend_over_limit']);
     expect(needsApprovalWithin({ maxAudience: null, maxSpend: null, currency: 'INR' }, { audienceSize: 10 ** 9, spend: '99999999' }).needed).toBe(false);
     expect(needsApprovalWithin({ maxAudience: 0, maxSpend: '0', currency: 'INR' }, { audienceSize: 1 }).needed).toBe(true);
-    expect(() => needsApprovalWithin(limit, { spend: 12.5 as unknown as string })).toThrow();
+  });
+
+  it('bad input is the caller’s mistake (400 validation_failed), and amounts are never converted', () => {
+    const limit = { maxAudience: 5000, maxSpend: '10000', currency: 'INR' };
+    const problem = (check: Parameters<typeof needsApprovalWithin>[1]) => {
+      try {
+        needsApprovalWithin(limit, check);
+      } catch (error) {
+        return error;
+      }
+      return null;
+    };
+    expect(problem({ spend: 12.5 as unknown as string, audienceSize: -1 })).toMatchObject({
+      status: 400,
+      code: 'validation_failed',
+      fields: [
+        { field: 'audienceSize', code: 'field_invalid' },
+        { field: 'spend', code: 'field_invalid' },
+      ],
+    });
+    expect(problem({ audienceSize: 1.5 })).toMatchObject({ status: 400 });
+    expect(problem({ spend: '100', currency: 'AED' })).toMatchObject({ status: 400, fields: [{ field: 'currency', code: 'currency_mismatch' }] });
+    expect(needsApprovalWithin(limit, { spend: '100', currency: 'INR' }).needed).toBe(false);
   });
 });

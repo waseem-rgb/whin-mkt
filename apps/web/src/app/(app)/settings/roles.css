@@ -61,3 +61,16 @@
     display: block;
   }
 }
+
+/*
+ * M00-05 review: four settings tabs on a phone. A smaller gap lets them fit at 390 px in every
+ * language (Arabic was 16 px too wide, so the first tab was cut off when Roles & limits was open);
+ * the inline padding and scroll padding keep a tab off the very edge when a narrower phone scrolls.
+ */
+@media (max-width: 599px) {
+  .settings-head .nav-strip {
+    gap: var(--sp-3);
+    padding-inline: 2px;
+    scroll-padding-inline: var(--sp-4);
+  }
+}

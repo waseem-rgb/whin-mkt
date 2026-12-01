@@ -159,9 +159,14 @@ const MESSAGES = {
     hi: 'आप खुद को नहीं हटा सकते। किसी दूसरे मालिक से कहें।',
   },
   owner_invite_only: {
-    en: 'Only an owner can invite another owner.',
-    ar: 'لا يمكن دعوة مالك جديد إلا من قِبل مالك.',
-    hi: 'केवल मालिक ही किसी दूसरे मालिक को आमंत्रित कर सकता है।',
+    en: 'Only an owner can invite another owner or manage that invitation.',
+    ar: 'لا يمكن دعوة مالك جديد أو إدارة دعوته إلا من قِبل مالك.',
+    hi: 'केवल मालिक ही किसी दूसरे मालिक को आमंत्रित कर सकता है या उस आमंत्रण को संभाल सकता है।',
+  },
+  currency_mismatch: {
+    en: 'Use the company’s currency for this amount.',
+    ar: 'استخدم عملة الشركة لهذا المبلغ.',
+    hi: 'इस राशि के लिए कंपनी की मुद्रा का उपयोग करें।',
   },
   brands_required: {
     en: 'Choose at least one brand for an agency member.',

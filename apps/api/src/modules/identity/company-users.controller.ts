@@ -76,7 +76,7 @@ export class CompanyUsersController {
   @RequirePermission('users:invite')
   @HttpCode(204)
   cancel(@CurrentCompany() company: CompanyContext, @Param('id') id: string): Promise<void> {
-    return this.invitations.cancel(company.tenantId, id);
+    return this.invitations.cancel(company, id);
   }
 
   /** Opened from the emailed link, before signing in. */

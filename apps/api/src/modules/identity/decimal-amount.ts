@@ -1,5 +1,5 @@
 // M00-05: money amounts as decimal strings ("1500", "1500.50"), compared exactly in ten-thousandths
-// (BigInt), never as floats. Up to 15 whole digits and 4 decimals, as numeric(18,4) in the database.
+// (BigInt), never as floats. Up to 14 whole digits and 4 decimals, as numeric(18,4) in the database.
 
 const AMOUNT = /^\d{1,14}(\.\d{1,4})?$/;
 const SCALE = 4;

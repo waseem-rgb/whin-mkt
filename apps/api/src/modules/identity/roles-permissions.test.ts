@@ -171,6 +171,23 @@ describe('roles and permissions (M00-05)', () => {
       expect((await as.agency.get('/v1/brands').expect(200)).body.items).toHaveLength(1);
     });
 
+    it('the database itself refuses assigning another company’s brand', async () => {
+      const refused = await asAdmin(async (admin) => {
+        await admin.query('BEGIN');
+        try {
+          await admin.query(`SELECT set_config('app.tenant_id', $1, true)`, [LOTUS_ID]);
+          await admin.query('INSERT INTO identity.membership_brands (user_id, brand_id) VALUES ($1, $2)', [ids[AGENCY], brands['Desert Bloom']]);
+          return null;
+        } catch (error) {
+          return (error as { code?: string }).code;
+        } finally {
+          await admin.query('ROLLBACK');
+        }
+      });
+      // 23503: foreign key violation (the brand is not one of Lotus Retail's).
+      expect(refused).toBe('23503');
+    });
+
     it('an Agency invitation names the brands; accepting assigns them', async () => {
       const email = 'new.agency@example.test';
       const missing = await as.owner.post('/v1/invitations').send({ email, role: 'agency' }).expect(400);
@@ -253,6 +270,9 @@ describe('roles and permissions (M00-05)', () => {
       // Resending an owner invitation hands out the role again: owners only.
       const resend = await as.marketing_manager.post(`/v1/invitations/${owner.body.id}/resend`).expect(403);
       expect(resend.body.error.code).toBe('owner_invite_only');
+      // …and cancelling it too.
+      const cancel = await as.marketing_manager.delete(`/v1/invitations/${owner.body.id}`).expect(403);
+      expect(cancel.body.error.code).toBe('owner_invite_only');
       await as.owner.delete(`/v1/invitations/${owner.body.id}`).expect(204);
     });
   });
@@ -291,6 +311,11 @@ describe('roles and permissions (M00-05)', () => {
       expect((await limits.needsApproval({ tenantId: LOTUS_ID, role: 'owner' }, { audienceSize: 10 ** 7, spend: '99999999' })).needed).toBe(false);
       expect((await limits.needsApproval({ tenantId: LOTUS_ID, role: 'agency' }, { audienceSize: 1 })).needed).toBe(true);
       expect((await limits.needsApproval({ tenantId: LOTUS_ID, role: 'ai_agent' }, { spend: '0.01' })).needed).toBe(true);
+      // Spend in another currency than the company's is refused, never converted.
+      await expect(limits.needsApproval({ tenantId: LOTUS_ID, role: 'marketer' }, { spend: '1', currency: 'AED' })).rejects.toMatchObject({
+        status: 400,
+        fields: [{ field: 'currency', code: 'currency_mismatch' }],
+      });
 
       // "No limit" is empty.
       const unlimited = await as.owner.put('/v1/roles/marketing_manager/limits').send({ maxAudience: null, maxSpend: null }).expect(200);

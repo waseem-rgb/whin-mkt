@@ -221,9 +221,12 @@ export class InvitationsService {
     return toInvitation(result.invitation);
   }
 
-  cancel(tenantId: string, id: string): Promise<void> {
+  cancel(company: CompanyContext, id: string): Promise<void> {
     checkId(id);
-    return this.database.inTenant(tenantId, async (client) => {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      // M00-05: an Owner invitation is handled by Owners only (invite, resend and cancel).
+      const { rows: found } = await client.query<{ role: RoleKey }>('SELECT role FROM identity.invitations WHERE id = $1', [id]);
+      if (found[0]?.role === 'owner' && company.role !== 'owner') throw new ApiError(403, 'owner_invite_only');
       const { rowCount } = await client.query(
         `UPDATE identity.invitations SET cancelled_at = now(), updated_at = now()
           WHERE id = $1 AND accepted_at IS NULL AND cancelled_at IS NULL`,

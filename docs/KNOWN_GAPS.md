@@ -13,3 +13,4 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-05 | Approval limits are numbers in the company's currency; changing the company's currency does not convert or flag them (an Owner should review Settings → Roles & limits) | When currency changes become real (Finance link, M00-10 / M03) |
 | M00-05 | Roles are fixed sets: no custom roles, and per-agent limits (AI-3) are not there yet (only the shared AI agent role) | Custom roles: ask the owner; per-agent limits: M02-05 |
 | M00-05 | Changing roles, brands, limits and removing members are not in the audit log yet (`// M00-09: audit` marks each place) | M00-09 |
+| M00-05 review | Accepted: a request already running when a member's role is changed or they are removed finishes with the old role (every new request re-reads the membership) | Accepted as is (no change planned) |

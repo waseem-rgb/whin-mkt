@@ -74,10 +74,11 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 
 ## People and roles (Settings → Users)
 
+- **Product decision (M00-05, can be changed later):** Marketers and Viewers have `users:view`, so they see the members' names, emails and roles and the Roles & limits page (read only). Agency members and agents do not. To change it, edit `ROLE_PERMISSIONS` in `permissions.ts` and regenerate the matrix above.
 - `PATCH /v1/members/:userId { role, brandIds? }` (`users:manage`, Owners): change a member's role; for Agency, `brandIds` (at least one active brand of the company) are required. Other roles have no brand list (all brands).
 - `DELETE /v1/members/:userId` (`users:manage`): remove a member. Their open sessions lose the company on their next request.
 - Nobody changes their own role (409 `own_role`) or removes themselves (409 `own_membership`); a company always keeps at least one Owner (409 `last_owner`).
-- Inviting (`users:invite`): Owners and Marketing managers. **Inviting an Owner, or resending an Owner invitation, is for Owners only** (403 `owner_invite_only`). An Agency invitation names the brands; accepting assigns them.
+- Inviting (`users:invite`): Owners and Marketing managers. **Inviting an Owner, or resending or cancelling an Owner invitation, is for Owners only** (403 `owner_invite_only`). An Agency invitation names the brands; accepting assigns them.
 
 ## Approval limits (R-ROLE-2)
 
@@ -113,4 +114,4 @@ const answer = await this.limits.needsApproval(company, { audienceSize: 12_000, 
 if (answer.needed) { /* create an approval request in the Inbox (M00-08) instead of acting */ }
 ```
 
-`company` is the `CurrentCompany` (anything with `tenantId` and `role`; agents pass `role: 'ai_agent'`). `spend` is a decimal string in the company's currency. M00-08 (Inbox) and M07 (sends) use it; per-agent caps (M02-05) come on top of the AI agent row.
+`company` is the `CurrentCompany` (anything with `tenantId` and `role`; agents pass `role: 'ai_agent'`). `spend` is a decimal string in the company's currency; pass `currency` too when the amount comes with one: a currency other than the company's is refused (400 `validation_failed`, field `currency`, code `currency_mismatch`) — amounts are never converted. An `audienceSize` that is not a whole number ≥ 0, or a `spend` that is not a decimal string, is refused the same way (code `field_invalid`). M00-08 (Inbox) and M07 (sends) use it; per-agent caps (M02-05) come on top of the AI agent row.

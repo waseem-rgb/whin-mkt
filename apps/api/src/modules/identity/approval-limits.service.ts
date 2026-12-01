@@ -39,8 +39,11 @@ export function defaultLimit(role: AnyRoleKey, currency: string): ApprovalLimit 
   return { maxAudience: DEFAULT_AUDIENCE[role], maxSpend: spend, currency };
 }
 
-/** What M00-08 (Inbox) and M07 (sends) ask before acting. */
-export type ApprovalCheck = { audienceSize?: number; spend?: string };
+/**
+ * What M00-08 (Inbox) and M07 (sends) ask before acting. `spend` is a decimal string; `currency`,
+ * when given, must be the company's currency (amounts are never converted).
+ */
+export type ApprovalCheck = { audienceSize?: number; spend?: string; currency?: string };
 export type ApprovalAnswer = {
   needed: boolean;
   /** Which limit the action is over. */
@@ -48,17 +51,22 @@ export type ApprovalAnswer = {
   limit: ApprovalLimit;
 };
 
-/** Whether an action within these limits needs someone's approval first (pure; no database). */
+/**
+ * Whether an action within these limits needs someone's approval first (pure; no database). A bad
+ * input is the caller's mistake, refused as 400 validation_failed: audienceSize not a whole number
+ * ≥ 0 or spend not a decimal string (field_invalid), or spend in another currency (currency_mismatch).
+ */
 export function needsApprovalWithin(limit: ApprovalLimit, check: ApprovalCheck): ApprovalAnswer {
+  const problems: FieldProblem[] = [];
+  const audienceOk = check.audienceSize === undefined || (Number.isInteger(check.audienceSize) && check.audienceSize >= 0);
+  const spendOk = check.spend === undefined || isAmount(check.spend);
+  if (!audienceOk) problems.push({ field: 'audienceSize', code: 'field_invalid' });
+  if (!spendOk) problems.push({ field: 'spend', code: 'field_invalid' });
+  if (check.currency !== undefined && check.currency !== limit.currency) problems.push({ field: 'currency', code: 'currency_mismatch' });
+  if (problems.length) throw ApiError.invalidFields(problems);
   const reasons: ApprovalAnswer['reasons'] = [];
-  if (check.audienceSize !== undefined) {
-    if (!Number.isInteger(check.audienceSize) || check.audienceSize < 0) throw new Error('audienceSize must be a whole number ≥ 0');
-    if (limit.maxAudience !== null && check.audienceSize > limit.maxAudience) reasons.push('audience_over_limit');
-  }
-  if (check.spend !== undefined) {
-    if (!isAmount(check.spend)) throw new Error('spend must be a decimal string');
-    if (limit.maxSpend !== null && compareAmounts(check.spend, limit.maxSpend) > 0) reasons.push('spend_over_limit');
-  }
+  if (check.audienceSize !== undefined && limit.maxAudience !== null && check.audienceSize > limit.maxAudience) reasons.push('audience_over_limit');
+  if (check.spend !== undefined && limit.maxSpend !== null && compareAmounts(check.spend, limit.maxSpend) > 0) reasons.push('spend_over_limit');
   return { needed: reasons.length > 0, reasons, limit };
 }
 
