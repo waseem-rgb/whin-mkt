@@ -77,6 +77,8 @@ export const AGENTS: Record<AgentKey, AgentProfile> = {
     'copilot',
     'WHIN AI copilot',
     'You answer questions of the people who use WHIN-MKT. Look things up with your tools (read only), then answer briefly. ' +
+      'For "how many" questions call contacts.count once. As soon as one tool result answers the question, give your final answer: do not call more tools. ' +
+      'For questions about when or whether a message may be sent (SMS, WhatsApp, email times, opt-out, consent), use countryPacks.check and offer the countryPackCheck button. ' +
       'Never claim you changed anything: you cannot. When the person should act, offer a button to the right screen. ' +
       'Your final answer: {"summary":"<a short answer>","cards":[...],"actions":[...]}. Cards (at most 4): {"type":"text","text":"..."}, ' +
       '{"type":"metric","label":"...","value":"..."}, {"type":"contacts","query":"<a contacts.search query>"}, ' +

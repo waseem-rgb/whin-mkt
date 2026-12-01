@@ -13,7 +13,8 @@ import type { Condition, RuleDocument, RuleGroup } from '../segments/segment-rul
 import { describeRules } from '../segments/segment-rules-describe.js';
 import { type DraftContext, explainDraft } from '../segments/segment-rules-guide.js';
 import { SegmentsService } from '../segments/segments.service.js';
-import { AgentsService, type RunView } from './agents.service.js';
+import { AgentsService } from './agents.service.js';
+import { inLanguage } from './content-checks.js';
 
 export const DRAFT_TOOL = 'segments.draft';
 export const MAX_PROMPT = 500;
@@ -26,7 +27,8 @@ export const DRAFT_INSTRUCTIONS =
   'Never ask the person anything back: propose your best reading of the request. ' +
   'When the draft checks out, finish with {"action":"final","answer":{"rules":<the rule document you checked>,"marketableFor":[...],' +
   '"explanation":"<one or two plain sentences in the person\'s language: who is in it and why>","confidence":<0 to 1: how sure you are this matches the request>,' +
-  '"reasons":["<up to 3 short reasons, in the person\'s language>"],"notCovered":["<parts of the request the rules cannot express, in the person\'s language; [] when none>"]}}.';
+  '"reasons":["<up to 3 short reasons, in the person\'s language>"],"notCovered":["<parts of the request the rules cannot express, in the person\'s language; [] when none>"]}}. ' +
+  'The person\'s language is the one named in your instructions (their screen), even when the request is about people who speak another language: an English request about Hindi speakers is answered in English.';
 
 export type DraftWarning = { code: 'no_matches' | 'unknown_city' | 'not_covered' | 'used_checked_draft'; params: Record<string, string | number> };
 
@@ -96,7 +98,22 @@ export class SegmentDraftService {
     if (!prompt || prompt.length > MAX_PROMPT) throw ApiError.invalidFields([{ field: 'prompt', code: prompt ? 'field_too_long' : 'field_required' }]);
     const brandId = typeof input.brandId === 'string' && input.brandId ? input.brandId : null;
 
-    const run = await this.agents.run({ agent: 'audience', company, input: prompt, dryRun: false, language, tools: [DRAFT_TOOL], instructions: DRAFT_INSTRUCTIONS });
+    // MF-2: the Audience agent must be on, and the person within the draft's limit.
+    await this.agents.ensureFeature(company, 'audience', 'segments.draft');
+    // CW-9: the drafts segments.draft accepted, exactly as sent (the run log keeps them masked).
+    const checked: Record<string, unknown>[] = [];
+    const run = await this.agents.run({
+      agent: 'audience',
+      company,
+      input: prompt,
+      dryRun: false,
+      language,
+      tools: [DRAFT_TOOL],
+      instructions: DRAFT_INSTRUCTIONS,
+      onToolResult: (name, toolInput, result) => {
+        if (name === DRAFT_TOOL && result.outcome === 'executed') checked.push(toolInput);
+      },
+    });
     if (run.status !== 'done') throw new ApiError(422, 'segment_draft_failed', [], {}, { runId: run.id, reason: run.outcomeCode });
 
     const context = await this.segments.draftContext(company);
@@ -105,7 +122,7 @@ export class SegmentDraftService {
     let draft = draftOf(answer);
     if (!draft || explainDraft(draft, context).length) {
       // The final answer's rules are missing or wrong: fall back to the last draft the tool accepted.
-      draft = lastCheckedDraft(run, context);
+      draft = lastCheckedDraft(checked, context);
       if (!draft) throw new ApiError(422, 'segment_draft_failed', [], {}, { runId: run.id, reason: 'no_valid_rules' });
       warnings.push({ code: 'used_checked_draft', params: {} });
     }
@@ -126,7 +143,10 @@ export class SegmentDraftService {
     for (const warning of warnings) confidence = Math.min(confidence, CONFIDENCE_CAPS[warning.code]);
 
     const description = describeRules(rules, language, context);
-    const explanation = typeof answer.explanation === 'string' && answer.explanation.trim() ? answer.explanation.trim().slice(0, 600) : description;
+    // M02 live eval: the explanation is in the person's language, or it is our own plain-words
+    // description of the rules (never a text in another language).
+    const given = typeof answer.explanation === 'string' ? answer.explanation.trim().slice(0, 600) : '';
+    const explanation = given && inLanguage(given, language) ? given : description;
     return {
       runId: run.id,
       rules,
@@ -134,7 +154,7 @@ export class SegmentDraftService {
       explanation,
       description,
       confidence: (Math.round(confidence * 100) / 100).toFixed(2),
-      reasons: texts(answer.reasons, 300, 5),
+      reasons: texts(answer.reasons, 300, 5).filter((reason) => inLanguage(reason, language)),
       notCovered,
       warnings,
       preview: { count: preview.count, matched: preview.matched, excluded: preview.excluded },
@@ -142,10 +162,9 @@ export class SegmentDraftService {
   }
 }
 
-function lastCheckedDraft(run: RunView, context: DraftContext): Record<string, unknown> | null {
-  const steps = run.steps.filter((step) => step.kind === 'tool' && step.tool === DRAFT_TOOL && step.outcome === 'executed').reverse();
-  for (const step of steps) {
-    const draft = draftOf(step.input);
+function lastCheckedDraft(inputs: Record<string, unknown>[], context: DraftContext): Record<string, unknown> | null {
+  for (const input of [...inputs].reverse()) {
+    const draft = draftOf(input);
     if (draft && !explainDraft(draft, context).length) return draft;
   }
   return null;

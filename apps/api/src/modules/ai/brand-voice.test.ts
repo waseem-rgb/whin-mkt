@@ -275,10 +275,13 @@ describe('M02-06 /v1/brand-voice', () => {
     expect(answer.rewrite.text).not.toMatch(/cheap|best|guaranteed/i);
     expect(answer.rewrite.violations).toEqual([]);
     expect(answer.rewrite.confidence).toBe('0.80');
+    // CW-5: the voice is data in the first message (framed), never in the instructions.
     const system = fake.requests[0]!.system;
-    expect(system).toContain('Brand voice of Lotus Home');
-    expect(system).toContain('Gulf Arabic');
-    expect(system).toContain('Never use these words or phrases: cheap, رخيص.');
+    expect(system).not.toContain('Brand voice of Lotus Home');
+    const voiceBlock = /<data label="brand_voice">[\s\S]*?<\/data>/.exec(fake.requests[0]!.messages[0]!.content)?.[0] ?? '';
+    expect(voiceBlock).toContain('Brand voice of Lotus Home');
+    expect(voiceBlock).toContain('Gulf Arabic');
+    expect(voiceBlock).toContain('Never use these words or phrases: cheap, رخيص.');
     expect(fake.requests[0]!.meta?.tools).toEqual(['content.check', 'content.rewrite']);
     const run = (await owner.get(`/v1/ai/runs/${answer.runId}`).expect(200)).body;
     expect(run.steps.find((step: { kind: string }) => step.kind === 'tool')).toMatchObject({ tool: 'content.check', outcome: 'executed' });

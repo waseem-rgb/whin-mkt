@@ -126,7 +126,7 @@ describe('M01-07 POST /v1/segments/draft', () => {
     fake = new FakeAiProvider();
     holder.use(fake);
     app.get(AiGateway).resetBreakers();
-    app.get(CopilotService).resetRateLimits();
+    await app.get(CopilotService).resetRateLimits();
     await asAdmin((client) => client.query(`DELETE FROM ai.company_settings; DELETE FROM ai.agent_settings;`));
   });
 

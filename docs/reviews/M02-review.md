@@ -65,7 +65,22 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M02-02/04 | Blocker | MF-1 Run log showed others' copilot runs and other brands' runs; answers stored unmasked | fix/M02-system-test | Fixed |
+| 2 | M02-03/05 | Blocker | MF-2 Tag chip ignored Audience agent off; every AI feature now goes through AgentsService.ensureFeature (on/off + per-person limit) | fix/M02-system-test | Fixed |
+| 3 | M02-04 | Minor | CW-1 Instruction-like flag never stored (now ai.run_steps.flags) | fix/M02-system-test | Fixed |
+| 4 | M02-04 | Major | CW-2 Daily caps overrun by parallel runs (agent row locked, step reserved in the same transaction) | fix/M02-system-test | Fixed |
+| 5 | M02-01 | Major | CW-3 Budget overshoot (reservation), no limits on preview/draft/chip, failed attempts metered at 0 | fix/M02-system-test | Fixed |
+| 6 | M02-01 | Major | CW-4 Redaction gaps (Arabic-Indic/Devanagari digits, 971/00971/0091, brackets, dots, (0), IDN emails, typed names, staff name) | fix/M02-system-test | Fixed |
+| 7 | M02-06 | Minor | CW-5 Brand voice/catalogue outside the data frame and unredacted | fix/M02-system-test | Fixed |
+| 8 | M02-04 | Major | CW-6 Approval did not re-check agent on/off and caps (now re-checked; audit + step + decision in one transaction; tool write documented in KNOWN_GAPS) | fix/M02-system-test | Fixed |
+| 9 | M02-03 | Major | CW-7 GET /ai/suggestions ignored the contact's brand scope | fix/M02-system-test | Fixed |
+| 10 | M02-07 | Minor | CW-8 eval:live spends the sample company's budget (documented; runs tagged eval, left out of the usage card) | fix/M02-system-test | Fixed |
+| 11 | M01-07 | Minor | CW-9 lastCheckedDraft rebuilt from the masked log copy | fix/M02-system-test | Fixed |
+| 12 | M02-02 | Minor | CW-10 Copilot rate-limit map never pruned (moved to identity.rate_limits) | fix/M02-system-test | Fixed |
+| 13 | M02-06 | Major | Eval rw-ar-sms: rewrite dropped the 7726 opt-out (pack line re-added deterministically, confidence ≤ 0.60) | fix/M02-system-test | Fixed |
+| 14 | M02-02 | Major | Eval cop-en-count: count question hit the step limit (contacts.count tool, answer-after-one-result instruction, last-turn nudge) | fix/M02-system-test | Fixed |
+| 15 | M02-02 | Major | Eval cop-en-sms-night / cop-ar-sms: no Country packs button (added by the server) | fix/M02-system-test | Fixed |
+| 16 | M01-07 | Minor | Eval aud-en-hindi-wa: explanation in Hindi on an English screen (instruction + script check, falls back to our own words) | fix/M02-system-test | Fixed |
 
 ## Decision
 

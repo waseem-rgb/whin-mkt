@@ -1,0 +1,51 @@
+// M02 system test (CW-8, CW-3, CW-10): two small helpers shared by the AI features.
+//  - Evaluation scope: eval:live wraps its cases in `asEvaluation`; the runs and calls made inside
+//    are tagged purpose "eval" (they still count against the company's monthly budget, but the
+//    usage card leaves them out).
+//  - Per-person limits on AI features, kept in identity.rate_limits (keys start with "ai:"), so
+//    they hold across API processes and never grow in memory.
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type pg from 'pg';
+import { ApiError } from '../../errors/api-error.js';
+import type { ErrorCode } from '../../errors/messages.js';
+import type { CompanyContext } from '../identity/session-context.js';
+
+export type PurposeTag = 'app' | 'eval';
+const scope = new AsyncLocalStorage<PurposeTag>();
+
+export function asEvaluation<T>(work: () => Promise<T>): Promise<T> {
+  return scope.run('eval', work);
+}
+
+export function purposeTag(): PurposeTag {
+  return scope.getStore() ?? 'app';
+}
+
+/** Requests per person per window. Tests may change them. */
+export const AI_LIMITS = {
+  windowMs: 60_000,
+  copilot: 10,
+  'voice.preview': 10,
+  'segments.draft': 10,
+  'suggest.contact_tags': 30,
+};
+export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
+
+/** Counts one use of `feature` by this person; over the limit: 429. */
+export async function countUse(db: Pick<pg.Pool, 'query'>, company: CompanyContext, feature: AiFeature, code: ErrorCode = 'ai_rate_limited'): Promise<void> {
+  const now = Date.now();
+  const { rows } = await db.query<{ count: number }>(
+    `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, 1, $2)
+     ON CONFLICT (key) DO UPDATE SET
+       count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN 1 ELSE rate_limits.count + 1 END,
+       last_request = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $2 ELSE rate_limits.last_request END
+     RETURNING count`,
+    [`ai:${feature}:${company.tenantId}:${company.userId}`, now, AI_LIMITS.windowMs],
+  );
+  if (rows[0]!.count > AI_LIMITS[feature]) throw new ApiError(429, code);
+}
+
+/** Tests and the evaluation only: forget every AI feature count. */
+export async function resetAiLimits(db: Pick<pg.Pool, 'query'>): Promise<void> {
+  await db.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'ai:%'`);
+}

@@ -13,12 +13,11 @@ import { objectWithOnly } from '../contacts/contact-input.js';
 import { ContactsService } from '../contacts/contacts.service.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { SegmentsService } from '../segments/segments.service.js';
-import { AgentsService } from './agents.service.js';
+import { resetAiLimits, countUse } from './ai-scope.js';
+import { AgentsService, type RunView } from './agents.service.js';
 import { type AppLink, appLink, encodeRules } from './copilot-links.js';
 
 export const COPILOT_PAGES = ['home', 'contacts', 'segments', 'inbox', 'settings', 'other'] as const;
-/** Questions per person per window (in memory, per API process). */
-export const COPILOT_RATE = { limit: 10, windowMs: 60_000 };
 
 export type CopilotCard =
   | { type: 'text'; text: string }
@@ -43,8 +42,6 @@ const record = (value: unknown): Record<string, unknown> | null => (typeof value
 
 @Injectable()
 export class CopilotService {
-  private readonly asked = new Map<string, number[]>();
-
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AgentsService) private readonly agents: AgentsService,
@@ -53,18 +50,9 @@ export class CopilotService {
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
-  /** Tests only. */
-  resetRateLimits(): void {
-    this.asked.clear();
-  }
-
-  private rateLimit(company: CompanyContext): void {
-    const key = `${company.tenantId}:${company.userId}`;
-    const now = Date.now();
-    const recent = (this.asked.get(key) ?? []).filter((at) => now - at < COPILOT_RATE.windowMs);
-    if (recent.length >= COPILOT_RATE.limit) throw new ApiError(429, 'copilot_rate_limited');
-    recent.push(now);
-    this.asked.set(key, recent);
+  /** Tests and the evaluation only. */
+  async resetRateLimits(): Promise<void> {
+    await resetAiLimits(this.database.pool);
   }
 
   async ask(company: CompanyContext, language: Language, body: unknown): Promise<{ conversation: { id: string; title: string }; messages: CopilotMessage[] }> {
@@ -73,7 +61,8 @@ export class CopilotService {
     if (!question || question.length > 1000) throw ApiError.invalidFields([{ field: 'question', code: 'field_invalid' }]);
     const page = (COPILOT_PAGES as readonly string[]).includes(input.page as string) ? (input.page as string) : 'other';
     if (input.conversationId !== undefined && (typeof input.conversationId !== 'string' || !UUID.test(input.conversationId))) throw ApiError.notFound();
-    this.rateLimit(company);
+    // CW-10: questions per person per minute, in identity.rate_limits (AI_LIMITS.copilot).
+    await countUse(this.database.pool, company, 'copilot', 'copilot_rate_limited');
 
     const { conversation, history, userMessage } = await this.database.inTenant(company.tenantId, async (client) => {
       let found: { id: string; title: string };
@@ -101,7 +90,10 @@ export class CopilotService {
     try {
       const run = await this.agents.run({ agent: 'copilot', company, input: request, dryRun: false, language });
       if (run.status !== 'done') answer = { text: '', cards: [], actions: [], errorCode: run.outcomeCode ?? 'ai_invalid_output', runId: run.id };
-      else answer = { ...(await this.cardsOf(company, run.answer)), errorCode: null, runId: run.id };
+      else {
+        const cards = await this.cardsOf(company, run.answer);
+        answer = { ...cards, actions: withCountryPackCheck(company, question, run, cards.actions), errorCode: null, runId: run.id };
+      }
     } catch (error) {
       // The gateway's friendly refusals (budget, region, off, unavailable…) become the answer.
       if (!(error instanceof ApiError) || !/^(ai_|agent_)/.test(error.code)) throw error;
@@ -193,6 +185,29 @@ export class CopilotService {
       await this.audit.record(client, { action: 'delete', record: { type: 'ai_conversation', id } });
     });
   }
+}
+
+const SEND_CHANNEL = /\b(sms|text messages?|whats ?app)\b|رسال[ةه] نصي|رسائل نصي|إس إم إس|واتس ?اب|واتساب|एसएमएस|मैसेज|संदेश|व्हाट्स ?ऐप|व्हाट्सएप/i;
+const SEND_TIMING = /\b(send|sending|sent|when|time|times|now|tonight|night|morning|evening|hours?|[ap]\.?m\.?|allowed|rules?|dnd|opt[ -]?out|consent|complian\w*)\b|إرسال|أرسل|ارسل|وقت|الآن|ليل|مساء|صباح|مسموح|قواعد|भेज|समय|अभी|रात|सुबह|शाम|नियम|अनुमति/i;
+const PACK_WORDS: [string, RegExp][] = [
+  ['AE', /\b(uae|emirates|dubai|abu dhabi|sharjah)\b|الإمارات|الامارات|دبي|أبوظبي|ابوظبي|الشارقة|यूएई|दुबई|अमीरात/i],
+  ['IN', /\b(india|indian|mumbai|delhi|bengaluru|bangalore)\b|الهند|भारत|इंडिया|मुंबई|दिल्ली/i],
+];
+
+/**
+ * M02 live eval: an answer about when or whether a message may be sent offers "Check this message
+ * in Country packs", added here (not left to the model) when the agent used countryPacks.check or
+ * the question is about SMS / WhatsApp sending. Only for people who may open that screen.
+ */
+export function withCountryPackCheck(company: CompanyContext, question: string, run: Pick<RunView, 'steps'>, actions: AppLink[]): AppLink[] {
+  if (actions.some((action) => action.page === 'countryPackCheck')) return actions;
+  const usedCheck = run.steps.some((step) => step.kind === 'tool' && step.tool === 'countryPacks.check');
+  if (!usedCheck && !(SEND_CHANNEL.test(question) && SEND_TIMING.test(question))) return actions;
+  const pack = PACK_WORDS.find(([, words]) => words.test(question))?.[0];
+  const channel = /whats ?app|واتس ?اب|واتساب|व्हाट्स/i.test(question) ? 'whatsapp' : /\bsms\b|text message|نصي|إس إم إس|एसएमएस/i.test(question) ? 'sms' : undefined;
+  const link = appLink(company, { page: 'countryPackCheck', ...(pack && { pack }), ...(channel && { channel }) });
+  if (!link) return actions;
+  return [link, ...actions].slice(0, 3);
 }
 
 type MessageRow = { id: string; role: 'user' | 'assistant'; text: string; cards: CopilotCard[]; actions: AppLink[]; error_code: string | null; created_at: Date };

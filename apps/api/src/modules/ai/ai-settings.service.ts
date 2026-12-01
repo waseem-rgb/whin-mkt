@@ -105,12 +105,15 @@ export class AiSettingsService {
     return (await this.agents(client)).find((item) => item.agent === agent)!;
   }
 
-  /** This month's calls, tokens and cost (USD), per agent, in the company's time zone. */
+  /**
+   * This month's calls, tokens and cost (USD), per agent, in the company's time zone. CW-8: the
+   * evaluation's calls (eval:live) are left out here, though they count against the budget.
+   */
   async usage(client: pg.PoolClient, timeZone: string): Promise<Usage> {
     const { rows } = await client.query<{ agent: string; calls: number; input_tokens: string; output_tokens: string; cost: string; month: string }>(
       `SELECT agent, count(*)::int AS calls, sum(input_tokens)::text AS input_tokens, sum(output_tokens)::text AS output_tokens, sum(cost)::text AS cost,
               to_char(now() AT TIME ZONE $1, 'YYYY-MM') AS month
-         FROM ai.calls WHERE created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)
+         FROM ai.calls WHERE purpose_tag = 'app' AND created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)
         GROUP BY agent ORDER BY agent`,
       [timeZone],
     );
@@ -118,7 +121,7 @@ export class AiSettingsService {
     const byAgent = rows.map((row) => ({ agent: row.agent, calls: row.calls, inputTokens: Number(row.input_tokens), outputTokens: Number(row.output_tokens), cost: row.cost }));
     const total = await client.query<{ cost: string; calls: number; input_tokens: string; output_tokens: string }>(
       `SELECT coalesce(sum(cost), 0)::text AS cost, count(*)::int AS calls, coalesce(sum(input_tokens), 0)::text AS input_tokens, coalesce(sum(output_tokens), 0)::text AS output_tokens
-         FROM ai.calls WHERE created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)`,
+         FROM ai.calls WHERE purpose_tag = 'app' AND created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)`,
       [timeZone],
     );
     const sum = total.rows[0]!;

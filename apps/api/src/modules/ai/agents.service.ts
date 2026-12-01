@@ -14,15 +14,16 @@ import { asAgent, AuditService } from '../audit/audit.service.js';
 import { compareAmounts, isAmount } from '../identity/decimal-amount.js';
 import { AGENT_ROLE, BRAND_SCOPED_ROLES, permissionsOf, roleHas } from '../identity/permissions.js';
 import type { RoleKey } from '../identity/roles.js';
-import type { CompanyContext } from '../identity/session-context.js';
+import { can, type CompanyContext } from '../identity/session-context.js';
 import type { Decider, RequestForType, RequestTypeDefinition } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { AiGateway } from './ai-gateway.js';
-import { AiSettingsService } from './ai-settings.service.js';
+import { type AgentSettings, AiSettingsService } from './ai-settings.service.js';
 import { type AgentKey, AGENTS, isAgentKey } from './agents.js';
 import { frame } from './injection.js';
 import type { AiMessage } from './providers.js';
-import { maskPersonalData, namesIn } from './redaction.js';
+import { type AiFeature, countUse, purposeTag } from './ai-scope.js';
+import { maskNames, maskPersonalData, namesIn } from './redaction.js';
 import { type AgentTool, schemaIssues, ToolRegistry, type ToolUsage } from './tool-registry.js';
 
 export const MAX_STEPS = 6;
@@ -66,6 +67,13 @@ export type RunInput = {
   tools?: string[];
   /** M01-07: instructions for this kind of run, after the agent's own (e.g. the final answer's shape). */
   instructions?: string;
+  /**
+   * M02 system test (CW-5): reference text for this run (brand voice, product list). Framed as data
+   * in the first message (never in the instructions) and redacted like any message.
+   */
+  context?: { label: string; text: string }[];
+  /** CW-9: each tool call's exact (unmasked) input and result, in memory only, for the caller. */
+  onToolResult?: (name: string, input: Record<string, unknown>, result: ToolResult) => void;
 };
 
 export type RunStepView = {
@@ -74,6 +82,8 @@ export type RunStepView = {
   tool: string | null;
   toolKind: 'read' | 'write' | null;
   summary: string | null;
+  /** CW-1: "instruction_like" when the data the model saw looked like it talks to the model. */
+  flags: string[];
   input: unknown;
   output: unknown;
   outcome: string;
@@ -129,12 +139,15 @@ export class AgentsService implements OnModuleInit {
     const language = input.language ?? 'en';
     const { company } = input;
 
+    // CW-4: the staff member's own name and the contact names typed in the request are redacted
+    // from the first step on (later steps add the names tools return).
+    const knownNames: string[] = [company.userName];
     const runId = await this.database.inTenant(company.tenantId, async (client) => {
-      const settings = await this.settings.agent(client, agent);
-      if (!settings.enabled) throw new ApiError(409, 'agent_off');
+      await this.ensureUsable(client, agent);
+      knownNames.push(...(await contactNamesIn(client, [text, ...(input.context ?? []).map((block) => block.text)].join('\n'))));
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO ai.runs (agent, on_behalf_of, on_behalf_of_name, dry_run, input) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [agent, company.userId, company.userName, input.dryRun, maskPersonalData(text) as string],
+        `INSERT INTO ai.runs (agent, on_behalf_of, on_behalf_of_name, dry_run, input, purpose) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [agent, company.userId, company.userName, input.dryRun, maskNames(maskPersonalData(text) as string, knownNames), purposeTag()],
       );
       return rows[0]!.id;
     });
@@ -152,8 +165,8 @@ export class AgentsService implements OnModuleInit {
     ]
       .filter(Boolean)
       .join('\n');
-    const messages: AiMessage[] = [{ role: 'user', content: `The request of ${company.userName}:\n${frame('request', text)}` }];
-    const knownNames: string[] = [];
+    const context = (input.context ?? []).map((block) => `\n\n${frame(block.label, block.text)}`).join('');
+    const messages: AiMessage[] = [{ role: 'user', content: `The request of ${company.userName}:\n${frame('request', text)}${context}` }];
     let seq = 0;
     let tokens = 0;
 
@@ -161,6 +174,9 @@ export class AgentsService implements OnModuleInit {
       for (let step = 1; step <= MAX_STEPS; step += 1) {
         if (tokens >= MAX_RUN_TOKENS) return await this.finish(company.tenantId, runId, 'stopped', 'agent_token_limit', null);
         const started = performance.now();
+        // M02 live eval: on the last turn the model is told to answer (no more tool calls).
+        const last = messages.at(-1)!;
+        if (step === MAX_STEPS && step > 1 && last.role === 'user') last.content += '\n\nThis is your last turn: no more tool calls. Answer now with {"action":"final","answer":{...}} from what you found.';
         const answer = await this.gateway.complete({
           tenantId: company.tenantId,
           agent,
@@ -188,8 +204,10 @@ export class AgentsService implements OnModuleInit {
           flags: answer.flags,
         });
         if (decided.action === 'final') return await this.finish(company.tenantId, runId, 'done', null, decided.answer ?? {});
+        if (step === MAX_STEPS) break;
         messages.push({ role: 'assistant', content: JSON.stringify(decided) });
         const result = await this.callTool({ runId, seq: ++seq, agent, company, language, dryRun: input.dryRun, name: decided.tool, input: decided.input ?? {}, only: input.tools });
+        input.onToolResult?.(decided.tool, decided.input ?? {}, result);
         namesIn(result.output, knownNames);
         messages.push({
           role: 'user',
@@ -248,9 +266,12 @@ export class AgentsService implements OnModuleInit {
       return log({ outcome: 'executed', output: output.value });
     }
 
-    // Write tools: daily caps, then autonomy.
+    // Write tools: daily caps, then autonomy. CW-2: the agent's settings row is locked for the
+    // check, and a step that runs now is reserved (counted) in the same transaction, so parallel
+    // runs cannot both fit under a cap.
     return this.database.inTenant(call.company.tenantId, async (client) => {
-      const settings = await this.settings.agent(client, call.agent);
+      const settings = await this.lockAgent(client, call.agent);
+      if (!settings.enabled) return log({ outcome: 'refused', code: 'agent_off' }, usage, client);
       const facts = await this.settings.companyFacts(client, call.company.tenantId);
       const today = await todayUsage(client, call.agent, facts.timeZone);
       const capped =
@@ -287,14 +308,61 @@ export class AgentsService implements OnModuleInit {
         });
         return { outcome: 'approval_requested' as const, inboxRequestId: requestId, output: proposal };
       }
+      // "Act within limits": reserve the step (it counts against today's caps from now on).
+      await this.addStep(call.company.tenantId, call.runId, call.agent, call.seq, { kind: 'tool', tool: tool.name, toolKind: tool.kind, input: maskPersonalData(call.input), outcome: 'running', sends: usage.sends ?? 0, spend: usage.spend ?? '0', durationMs: 0 }, client);
       return null;
     }).then(async (result) => {
       if (result) return result;
-      // "Act within limits": run it now.
-      const output = await this.executeOrRefuse(tool, call, call.company);
-      if (output.refused) return refuse(output.refused.code, output.refused.output);
-      return log({ outcome: 'executed', output: output.value }, usage);
+      // "Act within limits": run it now, then settle the reserved step.
+      const output = await this.executeOrRefuse(tool, call, call.company).catch(async (error: unknown) => {
+        await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: 'refused', code: 'internal_error', output: null, usage: {}, started });
+        throw error;
+      });
+      const settled: ToolResult = output.refused ? { outcome: 'refused', code: output.refused.code, output: output.refused.output } : { outcome: 'executed', output: output.value };
+      await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: settled.outcome, code: settled.code ?? null, output: settled.output ?? null, usage: settled.outcome === 'executed' ? usage : {}, started });
+      return settled;
     });
+  }
+
+  private async settleStep(tenantId: string, runId: string, seq: number, step: { outcome: ToolOutcome; code?: string | null; output: unknown; usage: ToolUsage; started: number }): Promise<void> {
+    await this.database.inTenant(tenantId, (client) =>
+      client.query(`UPDATE ai.run_steps SET outcome = $3, outcome_code = $4, output = $5, sends = $6, spend = $7, duration_ms = $8 WHERE run_id = $1 AND seq = $2`, [
+        runId,
+        seq,
+        step.outcome,
+        step.code ?? null,
+        JSON.stringify(maskPersonalData(step.output ?? null)),
+        step.usage.sends ?? 0,
+        step.usage.spend ?? '0',
+        Math.round(performance.now() - step.started),
+      ]),
+    );
+  }
+
+  /** The agent's settings, with its row (and, when it has none yet, the agent itself) locked until commit. */
+  private async lockAgent(client: pg.PoolClient, agent: AgentKey): Promise<AgentSettings> {
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':agent:' || $1))`, [agent]);
+    await client.query('SELECT 1 FROM ai.agent_settings WHERE agent = $1 FOR UPDATE', [agent]);
+    return this.settings.agent(client, agent);
+  }
+
+  /** The agent must be switched on (409 agent_off). Every AI feature checks this before any model call. */
+  async ensureUsable(client: pg.PoolClient, agent: AgentKey): Promise<AgentSettings> {
+    const settings = await this.settings.agent(client, agent);
+    if (!settings.enabled) throw new ApiError(409, 'agent_off');
+    return settings;
+  }
+
+  /**
+   * MF-2: the one gate for every AI feature that calls the gateway for an agent (tag chip, segment
+   * draft, brand voice preview, copilot): the agent is switched on, and the person is within the
+   * feature's per-person limit. Autonomy and the daily caps govern write tools only; these features
+   * only read and suggest, which every autonomy allows. The monthly budget is checked (and
+   * reserved) by the gateway on each call.
+   */
+  async ensureFeature(company: CompanyContext, agent: AgentKey, feature: AiFeature): Promise<void> {
+    await this.database.inTenant(company.tenantId, (client) => this.ensureUsable(client, agent));
+    await countUse(this.database.pool, company, feature, feature === 'copilot' ? 'copilot_rate_limited' : 'ai_rate_limited');
   }
 
   /**
@@ -322,18 +390,19 @@ export class AgentsService implements OnModuleInit {
   }
 
   /** Runs the tool (never in a dry run for write tools) and writes the audit entry as the agent. */
-  private async execute(tool: AgentTool, call: { runId: string | null; agent: AgentKey; language: Language; dryRun: boolean; input: Record<string, unknown> }, company: CompanyContext): Promise<unknown> {
+  private async execute(tool: AgentTool, call: { runId: string | null; agent: AgentKey; language: Language; dryRun: boolean; input: Record<string, unknown> }, company: CompanyContext, tx?: pg.PoolClient): Promise<unknown> {
     if (tool.kind === 'write' && call.dryRun) return tool.preview?.(call.input) ?? null;
     const output = await tool.handler({ company, agent: call.agent, language: call.language, runId: call.runId }, call.input);
     if (!call.dryRun) {
-      await this.database.inTenant(company.tenantId, (client) =>
+      const write = (client: pg.PoolClient) =>
         this.audit.record(client, {
           action: 'run_tool',
           record: { type: 'agent_run', id: call.runId, label: tool.name },
           after: { tool: tool.name, kind: tool.kind, input: JSON.stringify(maskPersonalData(call.input)).slice(0, 2000) },
           actor: asAgent(AGENTS[call.agent].name, { id: company.userId, name: company.userName }),
-        }),
-      );
+        });
+      if (tx) await write(tx);
+      else await this.database.inTenant(company.tenantId, write);
     }
     return output;
   }
@@ -382,6 +451,15 @@ export class AgentsService implements OnModuleInit {
     const { rows } = await client.query<{ role: RoleKey }>('SELECT role FROM identity.memberships WHERE user_id = $1', [step.on_behalf_of]);
     const role = rows[0]?.role;
     if (!role || !permissionsOf(role).includes(tool.permission) || !roleHas(AGENT_ROLE, tool.permission)) throw new ApiError(409, 'agent_action_gone');
+    // CW-6: the agent must still be on, and today's sends and spend must still fit the caps (the
+    // action itself was counted when it was requested). The settings row stays locked until the
+    // decision commits.
+    const settings = await this.lockAgent(client, step.agent);
+    if (!settings.enabled) throw new ApiError(409, 'agent_off');
+    const usage = tool.usage?.(step.raw_input) ?? {};
+    const facts = await this.settings.companyFacts(client, decider.tenantId);
+    const today = await todayUsage(client, step.agent, facts.timeZone);
+    if (today.sends + (usage.sends ?? 0) > settings.dailySends || compareAmounts(addAmounts(today.spend, usage.spend ?? '0'), settings.dailySpend) > 0) throw new ApiError(409, 'agent_daily_cap');
     const company: CompanyContext = {
       tenantId: decider.tenantId,
       role,
@@ -392,8 +470,15 @@ export class AgentsService implements OnModuleInit {
         ? (await client.query<{ brand_id: string }>('SELECT brand_id FROM identity.membership_brands WHERE user_id = $1', [step.on_behalf_of])).rows.map((row) => row.brand_id)
         : null,
     };
-    const output = await this.execute(tool, { runId: step.run_id, agent: step.agent, language: step.language, dryRun: false, input: step.raw_input }, company);
-    await client.query(`UPDATE ai.run_steps SET outcome = 'approved', output = $2, raw_input = NULL WHERE id = $1`, [step.id, JSON.stringify(maskPersonalData(output ?? null))]);
+    // The tool's own service writes in its own transaction (tools take the person's context, not a
+    // client); the audit entry, the step and the Inbox decision commit together (KNOWN_GAPS).
+    const output = await this.execute(tool, { runId: step.run_id, agent: step.agent, language: step.language, dryRun: false, input: step.raw_input }, company, client);
+    await client.query(`UPDATE ai.run_steps SET outcome = 'approved', output = $2, raw_input = NULL, sends = $3, spend = $4 WHERE id = $1`, [
+      step.id,
+      JSON.stringify(maskPersonalData(output ?? null)),
+      usage.sends ?? 0,
+      usage.spend ?? '0',
+    ]);
     await client.query('UPDATE inbox.requests SET applied_at = now() WHERE id = $1', [request.id]);
   }
 
@@ -441,8 +526,8 @@ export class AgentsService implements OnModuleInit {
   ): Promise<void> {
     const write = async (tx: pg.PoolClient) => {
       await tx.query(
-        `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, summary, input, output, outcome, outcome_code, sends, spend, input_tokens, output_tokens, cost, duration_ms, inbox_request_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+        `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, summary, input, output, outcome, outcome_code, sends, spend, input_tokens, output_tokens, cost, duration_ms, inbox_request_id, flags)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
         [
           runId,
           agent,
@@ -450,7 +535,7 @@ export class AgentsService implements OnModuleInit {
           step.kind,
           step.tool ?? null,
           step.toolKind ?? null,
-          step.summary ?? (step.flags?.length ? `flags: ${step.flags.join(', ')}` : null),
+          step.summary ?? null,
           step.input === undefined ? null : JSON.stringify(step.input),
           step.output === undefined ? null : JSON.stringify(step.output),
           step.outcome,
@@ -462,6 +547,7 @@ export class AgentsService implements OnModuleInit {
           step.cost ?? '0',
           step.durationMs,
           step.inboxRequestId ?? null,
+          step.flags ?? [],
         ],
       );
       if (step.kind === 'model') {
@@ -477,17 +563,30 @@ export class AgentsService implements OnModuleInit {
     else await this.database.inTenant(tenantId, write);
   }
 
+  /** MF-1: the answer is stored with personal data masked; the caller gets it as the model gave it. */
   private async finish(tenantId: string, runId: string, status: RunView['status'], code: string | null, answer: unknown): Promise<RunView> {
     await this.database.inTenant(tenantId, (client) =>
-      client.query(`UPDATE ai.runs SET status = $2, outcome_code = $3, answer = $4, finished_at = now() WHERE id = $1`, [runId, status, code, answer === null ? null : JSON.stringify(answer)]),
+      client.query(`UPDATE ai.runs SET status = $2, outcome_code = $3, answer = $4, finished_at = now() WHERE id = $1`, [runId, status, code, answer === null ? null : JSON.stringify(maskPersonalData(answer))]),
     );
-    return this.get(tenantId, runId);
+    return { ...(await this.load(tenantId, runId, null)), answer };
   }
 
-  async get(tenantId: string, runId: string): Promise<RunView> {
+  /**
+   * MF-1: which runs a person may see. Copilot runs are private to their person; other runs to
+   * their person and to those who configure agents (agents:configure), except brand-scoped roles
+   * (Agency), who only ever see their own runs.
+   */
+  private visible(company: CompanyContext | null, first: number): { sql: string; params: unknown[] } {
+    if (!company) return { sql: 'true', params: [] };
+    const seesOthers = can(company, 'agents:configure') && company.brandIds === null;
+    return { sql: `(on_behalf_of = $${first} OR ($${first + 1}::boolean AND agent <> 'copilot'))`, params: [company.userId, seesOthers] };
+  }
+
+  private async load(tenantId: string, runId: string, company: CompanyContext | null): Promise<RunView> {
     if (!/^[0-9a-f-]{36}$/i.test(runId)) throw ApiError.notFound();
+    const filter = this.visible(company, 2);
     return this.database.inTenant(tenantId, async (client) => {
-      const { rows } = await client.query(`SELECT * FROM ai.runs WHERE id = $1`, [runId]);
+      const { rows } = await client.query(`SELECT * FROM ai.runs WHERE id = $1 AND ${filter.sql}`, [runId, ...filter.params]);
       const run = rows[0];
       if (!run) throw ApiError.notFound();
       const steps = await client.query(`SELECT * FROM ai.run_steps WHERE run_id = $1 ORDER BY seq`, [runId]);
@@ -495,9 +594,14 @@ export class AgentsService implements OnModuleInit {
     });
   }
 
-  async recent(tenantId: string): Promise<{ items: Omit<RunView, 'steps'>[] }> {
-    return this.database.inTenant(tenantId, async (client) => {
-      const { rows } = await client.query(`SELECT * FROM ai.runs ORDER BY started_at DESC LIMIT 20`);
+  async get(company: CompanyContext, runId: string): Promise<RunView> {
+    return this.load(company.tenantId, runId, company);
+  }
+
+  async recent(company: CompanyContext): Promise<{ items: Omit<RunView, 'steps'>[] }> {
+    const filter = this.visible(company, 1);
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const { rows } = await client.query(`SELECT * FROM ai.runs WHERE ${filter.sql} ORDER BY started_at DESC LIMIT 20`, filter.params);
       return { items: rows.map((row) => { const { steps: _steps, ...rest } = runView(row, []); return rest; }) };
     });
   }
@@ -522,12 +626,27 @@ function addAmounts(a: string, b: string): string {
   return `${total / 10_000n}.${String(total % 10_000n).padStart(4, '0')}`;
 }
 
+/**
+ * CW-4: the contact names (display, first or last name, 3+ letters) that appear in a text the
+ * person typed, so they are redacted before the first call. Company data only (RLS).
+ */
+async function contactNamesIn(client: pg.PoolClient, text: string): Promise<string[]> {
+  if (text.trim().length < 3) return [];
+  const { rows } = await client.query<{ name: string }>(
+    `SELECT DISTINCT name FROM (SELECT unnest(ARRAY[display_name, first_name, last_name]) AS name FROM contacts.contacts) names
+      WHERE name IS NOT NULL AND length(name) >= 3 AND strpos(lower($1), lower(name)) > 0
+      LIMIT 50`,
+    [text],
+  );
+  return rows.map((row) => row.name);
+}
+
 /** Today's write actions, sends and spend of one agent, from midnight in the company's time zone. */
 async function todayUsage(client: pg.PoolClient, agent: string, timeZone: string): Promise<{ actions: number; sends: number; spend: string }> {
   const { rows } = await client.query<{ actions: number; sends: number; spend: string }>(
-    `SELECT count(*) FILTER (WHERE outcome IN ('executed', 'approval_requested', 'approved'))::int AS actions,
-            coalesce(sum(sends) FILTER (WHERE outcome IN ('executed', 'approved')), 0)::int AS sends,
-            coalesce(sum(spend) FILTER (WHERE outcome IN ('executed', 'approved')), 0)::numeric(14, 2)::text AS spend
+    `SELECT count(*) FILTER (WHERE outcome IN ('running', 'executed', 'approval_requested', 'approved'))::int AS actions,
+            coalesce(sum(sends) FILTER (WHERE outcome IN ('running', 'executed', 'approved')), 0)::int AS sends,
+            coalesce(sum(spend) FILTER (WHERE outcome IN ('running', 'executed', 'approved')), 0)::numeric(14, 2)::text AS spend
        FROM ai.run_steps
       WHERE kind = 'tool' AND tool_kind = 'write' AND agent = $1
         AND created_at >= (date_trunc('day', now() AT TIME ZONE $2) AT TIME ZONE $2)`,
@@ -558,6 +677,7 @@ function runView(run: any, steps: any[]): RunView {
       tool: step.tool,
       toolKind: step.tool_kind,
       summary: step.summary,
+      flags: step.flags ?? [],
       input: step.input,
       output: step.output,
       outcome: step.outcome,

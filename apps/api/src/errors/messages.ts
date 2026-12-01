@@ -598,6 +598,12 @@ const MESSAGES = {
     ar: 'توقف الوكيل بعد استخدام أقصى قدر من النص المسموح به في تشغيل واحد.',
     hi: 'एक रन में इस्तेमाल हो सकने वाले अधिकतम टेक्स्ट तक पहुँचने पर एजेंट रुक गया।',
   },
+  // M02 system test: per-person limits on AI features (preview, draft, tag chip)
+  ai_rate_limited: {
+    en: 'You used this AI feature many times in a short time. Please wait a minute and try again.',
+    ar: 'استخدمت ميزة الذكاء الاصطناعي هذه مرات كثيرة في وقت قصير. يرجى الانتظار دقيقة ثم المحاولة مجددًا.',
+    hi: 'आपने कम समय में यह AI सुविधा कई बार इस्तेमाल की। कृपया एक मिनट रुककर फिर कोशिश करें।',
+  },
   // M02-02, M02-03: WHIN AI copilot and AI suggestions
   copilot_rate_limited: {
     en: 'You asked a lot of questions in a short time. Please wait a minute and ask again.',

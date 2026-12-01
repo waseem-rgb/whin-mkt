@@ -1,15 +1,68 @@
 // M02-01: personal data out of prompts. With the company's "PII redaction" on (the default), emails,
 // phone numbers (E.164 and local Indian / UAE forms) and known contact names are replaced with
-// placeholders ([EMAIL_1], [PHONE_1], [NAME_1]) before a call, and put back in the answer. Only the
+// placeholders ([EMAIL_1], [PHONE_1], [NAME_1]) before a call (M02 system test: also with
+// Arabic-Indic / Devanagari digits, 00 / 971 / 91 prefixes, brackets and dots, IDN emails), and put back in the answer. Only the
 // counts of what was replaced are kept. Also: masking for the agent run log (never full values).
 
 export type RedactionKind = 'email' | 'phone' | 'name';
 export type RedactionCounts = Partial<Record<RedactionKind, number>>;
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-// +country code numbers; Indian mobiles (6-9 then 9 digits, with an optional 0/91 prefix); UAE
-// mobiles and landlines starting with 0. Not inside longer runs of letters, digits or dashes (ids).
-const PHONE = /(?<![\w+-])(?:\+\d[\d -]{7,16}\d|0?5\d[ -]?\d{3}[ -]?\d{4}|0[2-9][ -]?\d{3}[ -]?\d{4}|(?:0|91)?[6-9]\d{4}[ -]?\d{5})(?![\w-])/g;
+// M02 system test (CW-4): Latin and non-Latin / IDN addresses (any letters or digits).
+const EMAIL = /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)*\.\p{L}[\p{L}\p{M}]+/gu;
+// Phone candidates: digit groups joined by single spaces, dots, dashes or brackets, with an
+// optional "+" or "00" in front, not inside longer runs of letters or digits (ids). Each candidate
+// is then checked by its digits (isPhoneNumber); a run that is not one number is split and its
+// parts checked, so two numbers next to each other are both found.
+const PHONE_CANDIDATE = /(?<![\p{L}\p{N}_+-])(?:\+|00)?\(?\d{1,5}\)?(?:[ .-]?\(?\d{1,5}\)?){1,7}(?![\p{L}\p{N}_-])/gu;
+const GROUP = /\+|\(?\d+\)?/g;
+
+/** Arabic-Indic, Eastern Arabic-Indic and Devanagari digits → 0-9 (before any matching). */
+export function normaliseDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F]/g, (digit) => {
+    const code = digit.charCodeAt(0);
+    const base = code >= 0x0966 ? 0x0966 : code >= 0x06f0 ? 0x06f0 : 0x0660;
+    return String(code - base);
+  });
+}
+
+/**
+ * Whether a candidate is a phone number: "+" or "00" then 8-15 digits (any country; a "(0)" after
+ * the country code is a trunk zero), or a UAE / Indian number written without "+": 971 / 0 then a
+ * mobile or landline, 91 / 0 then an Indian mobile.
+ */
+export function isPhoneNumber(candidate: string): boolean {
+  const trimmed = candidate.trim();
+  const digits = trimmed.replace(/\(0\)/, '').replace(/\D/g, '');
+  if (trimmed.startsWith('+')) return digits.length >= 8 && digits.length <= 15;
+  if (/^00[1-9]/.test(digits)) return digits.length - 2 >= 8 && digits.length - 2 <= 15;
+  return /^(?:971|0)?5\d{8}$/.test(digits) || /^(?:971|0)[2-9]\d{7}$/.test(digits) || /^(?:91|0)?[6-9]\d{9}$/.test(digits);
+}
+
+/** Replaces every phone number in `text` with `replace(number)`. */
+export function replacePhones(text: string, replace: (phone: string) => string): string {
+  return text.replace(PHONE_CANDIDATE, (candidate) => {
+    if (isPhoneNumber(candidate)) return replace(candidate);
+    // Not one number: try the longest valid runs of its groups, left to right.
+    const groups: { start: number; end: number }[] = [];
+    for (const match of candidate.matchAll(GROUP)) groups.push({ start: match.index!, end: match.index! + match[0].length });
+    let out = '';
+    let at = 0;
+    for (let i = 0; i < groups.length; i += 1) {
+      let found = -1;
+      for (let j = groups.length - 1; j > i; j -= 1) {
+        if (isPhoneNumber(candidate.slice(groups[i]!.start, groups[j]!.end))) {
+          found = j;
+          break;
+        }
+      }
+      if (found < 0) continue;
+      out += candidate.slice(at, groups[i]!.start) + replace(candidate.slice(groups[i]!.start, groups[found]!.end));
+      at = groups[found]!.end;
+      i = found;
+    }
+    return out + candidate.slice(at);
+  });
+}
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -38,8 +91,8 @@ export class Redactor {
   }
 
   redact(text: string): string {
-    let out = text.replace(EMAIL, (match) => this.placeholder('email', match));
-    out = out.replace(PHONE, (match) => this.placeholder('phone', match));
+    let out = normaliseDigits(text).replace(EMAIL, (match) => this.placeholder('email', match));
+    out = replacePhones(out, (match) => this.placeholder('phone', match));
     for (const name of this.names) {
       out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'giu'), (match) => this.placeholder('name', match));
     }
@@ -66,6 +119,15 @@ export function maskEmail(email: string): string {
   return `${local.slice(0, 1)}***@${domain}`;
 }
 
+/** Known names in free text (a question, a description) → masked, longest first. */
+export function maskNames(text: string, names: readonly string[]): string {
+  let out = text;
+  for (const name of [...new Set(names.map((item) => item.trim()).filter((item) => item.length >= 3))].sort((a, b) => b.length - a.length)) {
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'giu'), maskName);
+  }
+  return out;
+}
+
 export function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   return `***${digits.slice(-2)}`;
@@ -85,7 +147,7 @@ const NAME_KEYS = new Set(['displayName', 'firstName', 'lastName', 'fullName', '
 export function maskPersonalData(value: unknown, key?: string): unknown {
   if (typeof value === 'string') {
     if (key && NAME_KEYS.has(key)) return maskName(value);
-    return value.replace(EMAIL, maskEmail).replace(PHONE, maskPhone);
+    return replacePhones(normaliseDigits(value).replace(EMAIL, maskEmail), maskPhone);
   }
   if (Array.isArray(value)) return value.map((item) => maskPersonalData(item));
   if (value && typeof value === 'object') {

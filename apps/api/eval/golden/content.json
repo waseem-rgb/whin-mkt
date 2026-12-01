@@ -357,10 +357,11 @@
         ]
       },
       "fake": {
-        "text": "تخفيضات على المصابيح هذا الأسبوع. لإلغاء الاشتراك أرسل B إلى 7726",
+        "text": "تخفيضات على المصابيح هذا الأسبوع.",
         "notes": [],
         "confidence": 0.85
-      }
+      },
+      "fakeNote": "The fake gives the live model's 2026-12-01 failure (opt-out dropped): the service must add the pack's line back."
     },
     {
       "id": "rw-hi-sms",

@@ -6,7 +6,8 @@ import { DESERT_OWNER, LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER, LOT
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { AiGateway } from './ai-gateway.js';
 import { AiProviderHolder } from './ai-provider-holder.js';
-import { COPILOT_RATE, CopilotService } from './copilot.service.js';
+import { AI_LIMITS } from './ai-scope.js';
+import { CopilotService } from './copilot.service.js';
 import { AiProviderError, FakeAiProvider } from './providers.js';
 
 let app: INestApplication;
@@ -43,7 +44,7 @@ beforeEach(async () => {
   fake = new FakeAiProvider();
   holder.use(fake);
   app.get(AiGateway).resetBreakers();
-  copilot.resetRateLimits();
+  await copilot.resetRateLimits();
   await asAdmin((client) => client.query(`DELETE FROM ai.company_settings; DELETE FROM ai.agent_settings;`));
 });
 
@@ -66,7 +67,7 @@ describe('M02-02 copilot', () => {
     const settings = await owner.get('/v1/ai/settings').expect(200);
     expect(settings.body.agents.find((agent: { agent: string }) => agent.agent === 'copilot')).toMatchObject({ autonomy: 'suggest' });
     const request = fake.requests[0]!;
-    expect((request.meta?.tools as string[]).sort()).toEqual(['app.navigate', 'contacts.search', 'countryPacks.check', 'segments.preview']);
+    expect((request.meta?.tools as string[]).sort()).toEqual(['app.navigate', 'contacts.count', 'contacts.search', 'countryPacks.check', 'segments.preview']);
 
     // Saved: listed for the person, readable by them only.
     const id = asked.body.conversation.id;
@@ -149,7 +150,7 @@ describe('M02-02 copilot', () => {
   });
 
   it('limits questions per person', async () => {
-    for (let index = 0; index < COPILOT_RATE.limit; index += 1) await manager.post('/v1/ai/copilot/ask').send({ question: `q${index}` }).expect(200);
+    for (let index = 0; index < AI_LIMITS.copilot; index += 1) await manager.post('/v1/ai/copilot/ask').send({ question: `q${index}` }).expect(200);
     const refused = await manager.post('/v1/ai/copilot/ask').send({ question: 'one more' }).expect(429);
     expect(refused.body.error.code).toBe('copilot_rate_limited');
     // Someone else is not affected.
@@ -249,7 +250,8 @@ describe('M02-03 AI suggestions (contact tags)', () => {
     const suggestion = (await marketer.post('/v1/ai/suggestions/contact-tags').send({ contactId: id }).expect(200)).body;
     const list = await manager.get(`/v1/ai/suggestions?targetType=contact_tags&targetId=${id}`).expect(200);
     expect(list.body.items.map((item: { id: string }) => item.id)).toEqual([suggestion.id]);
-    await desert.get(`/v1/ai/suggestions?targetType=contact_tags&targetId=${id}`).expect(200).expect(({ body }) => expect(body.items).toEqual([]));
+    // CW-7: a contact the person cannot see (another company or brand) is not found.
+    await desert.get(`/v1/ai/suggestions?targetType=contact_tags&targetId=${id}`).expect(404);
     await desert.post(`/v1/ai/suggestions/${suggestion.id}/accept`).send({}).expect(404);
     await desert.post('/v1/ai/suggestions/contact-tags').send({ contactId: id }).expect(404);
     await marketer.get('/v1/ai/suggestions?targetType=unknown&targetId=' + id).expect(404);
