@@ -140,6 +140,8 @@ describe('M03-05 POST /v1/plans/draft → review → use or dismiss', () => {
     ]);
     expect(fake.requests[0]!.system).toContain('Example for');
     expect(fake.requests[0]!.meta?.tools).toEqual(['planning.history', 'countryPacks.seasons', 'planning.draft']);
+    // Live eval (2 Dec 2026): plan drafts were cut off at 1,500 tokens; the Strategist's steps may answer up to 6,000.
+    expect(fake.requests.every((request) => request.maxTokens === 6000)).toBe(true);
     expect(await plans(DESERT_BLOOM_ID)).toBe(before);
   });
 

@@ -17,6 +17,11 @@ export type AgentProfile = {
   system: string;
   /** Can be run through the runtime (the Compliance guard cannot). */
   runnable: boolean;
+  /**
+   * Most tokens one model step may answer with. Plan drafts are large JSON documents: the live
+   * eval (2 Dec 2026) saw Strategist answers cut off at the old shared 1,500 → invalid JSON.
+   */
+  maxStepTokens?: number;
 };
 
 export type AgentDefaults = { enabled: boolean; autonomy: Autonomy; dailyActions: number; dailySends: number; dailySpend: string };
@@ -44,7 +49,7 @@ const profile = (key: AgentKey, name: string, job: string, runnable = true): Age
 });
 
 export const AGENTS: Record<AgentKey, AgentProfile> = {
-  strategist: profile('strategist', 'Strategist agent', 'You turn a goal and a budget into a marketing plan, a channel mix and a calendar, using past results and seasons (Diwali, Ramadan, Eid, DSF, White Friday, year end).'),
+  strategist: { ...profile('strategist', 'Strategist agent', 'You turn a goal and a budget into a marketing plan, a channel mix and a calendar, using past results and seasons (Diwali, Ramadan, Eid, DSF, White Friday, year end).'), maxStepTokens: 6000 },
   // M02-06: the brand voice block (BrandVoiceService.promptFor) comes with each run's instructions;
   // content.rewrite gives the voice, content.check runs the deterministic checks.
   content: profile(
