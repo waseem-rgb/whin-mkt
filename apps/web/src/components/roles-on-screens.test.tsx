@@ -168,7 +168,7 @@ describe('settings pages per role', () => {
   it('the settings tabs: Agency sees Company, Brands and Country packs; a Viewer also Users and Roles & limits', () => {
     const { unmount } = renderIn('en', <SettingsNav permissions={AGENCY} />);
     const nav = () => screen.getByRole('navigation', { name: 'Settings pages' });
-    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Country packs']);
+    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Country packs', 'Contact fields', 'Privacy notices']);
     unmount();
     renderIn('hi', <SettingsNav permissions={VIEWER} />);
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ', 'देश पैक']);

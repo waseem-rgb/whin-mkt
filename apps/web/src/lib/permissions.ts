@@ -18,6 +18,8 @@ export const PERMISSIONS = [
   'contacts:view',
   'contacts:edit',
   'contacts:export',
+  'contacts:fields',
+  'notices:manage',
   'plan:view',
   'plan:edit',
   'budget:view',

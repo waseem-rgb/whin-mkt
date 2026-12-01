@@ -104,5 +104,8 @@
   "roles.permission.analyticsView": "See reports and ROI",
   "roles.permission.agentsUse": "Ask AI agents for drafts",
   "roles.permission.agentsConfigure": "Set AI agents' autonomy and limits",
-  "roles.permission.approvalsDecide": "Decide on requests in the Inbox"
+  "roles.permission.approvalsDecide": "Decide on requests in the Inbox",
+  "roles.permission.contactsFields": "Define contact fields",
+  "roles.permission.noticesManage": "Write and publish privacy notices",
+  "roles.area.notices": "Privacy notices"
 }

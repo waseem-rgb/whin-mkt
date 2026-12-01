@@ -104,5 +104,8 @@
   "roles.permission.analyticsView": "عرض التقارير والعائد على الاستثمار",
   "roles.permission.agentsUse": "طلب مسودات من وكلاء الذكاء الاصطناعي",
   "roles.permission.agentsConfigure": "ضبط استقلالية وكلاء الذكاء الاصطناعي وحدودهم",
-  "roles.permission.approvalsDecide": "البتّ في الطلبات في صندوق الوارد"
+  "roles.permission.approvalsDecide": "البتّ في الطلبات في صندوق الوارد",
+  "roles.permission.contactsFields": "تحديد حقول جهات الاتصال",
+  "roles.permission.noticesManage": "كتابة إشعارات الخصوصية ونشرها",
+  "roles.area.notices": "إشعارات الخصوصية"
 }
