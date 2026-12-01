@@ -15,6 +15,7 @@ export const PERMISSION_INFO = {
   'audit:view': 'Read the audit log',
   'country-packs:view': 'Read the country packs (rules, holidays, laws)',
   'country-packs:check': 'Check an intended send against the country rules',
+  'integrations:view': 'See the links to Finance, CRM and channel providers and their sync status (never the keys)',
   'integrations:manage': 'Connect and configure Finance, CRM and channel providers',
   'contacts:view': 'See contacts, lists and segments',
   'contacts:edit': 'Create and change contacts, consent records, lists and segments',
@@ -70,6 +71,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'users:view',
     'country-packs:view',
     'country-packs:check',
+    'integrations:view',
     'contacts:view',
     'contacts:edit',
     'plan:view',
@@ -86,7 +88,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'agents:use',
   ],
   // Reads reports and calendars. No contacts (personal data).
-  viewer: ['users:view', 'country-packs:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view'],
+  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view'],
   // Works on assigned brands only; cannot export contacts; does not see the company's people.
   agency: [
     'country-packs:view',

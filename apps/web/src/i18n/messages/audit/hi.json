@@ -89,5 +89,10 @@
   "audit.field.maxAudience": "हर भेजने में अधिकतम ऑडियंस",
   "audit.field.maxSpend": "हर आइटम पर अधिकतम खर्च",
   "audit.field.truncated": "सीमा पर काटा गया",
-  "audit.value.brandCount": "{count} ब्रांड"
+  "audit.value.brandCount": "{count} ब्रांड",
+  "audit.action.test": "टेस्ट किया",
+  "audit.action.sync": "सिंक किया",
+  "audit.action.rotate": "नया सीक्रेट बनाया",
+  "audit.action.receive": "प्राप्त हुआ",
+  "audit.type.integration": "इंटीग्रेशन"
 }

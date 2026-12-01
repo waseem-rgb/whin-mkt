@@ -32,6 +32,7 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `audit:view` | Read the audit log | ✓ | ✓ | – | – | – | – |
 | `country-packs:view` | Read the country packs (rules, holidays, laws) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `country-packs:check` | Check an intended send against the country rules | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| `integrations:view` | See the links to Finance, CRM and channel providers and their sync status (never the keys) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `integrations:manage` | Connect and configure Finance, CRM and channel providers | ✓ | ✓ | – | – | – | – |
 | `contacts:view` | See contacts, lists and segments | ✓ | ✓ | ✓ | – | ✓ | ✓ |
 | `contacts:edit` | Create and change contacts, consent records, lists and segments | ✓ | ✓ | ✓ | – | ✓ | ✓ |

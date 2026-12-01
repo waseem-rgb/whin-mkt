@@ -80,6 +80,7 @@
   "roles.permission.auditView": "ऑडिट लॉग पढ़ना",
   "roles.permission.countryPacksView": "देश के नियम पढ़ना",
   "roles.permission.countryPacksCheck": "भेजने से पहले देश के नियमों से जाँचना",
+  "roles.permission.integrationsView": "इंटीग्रेशन और उनकी सिंक स्थिति देखें",
   "roles.permission.integrationsManage": "फ़ाइनेंस, CRM और चैनल जोड़ना",
   "roles.permission.contactsView": "संपर्क और सेगमेंट देखना",
   "roles.permission.contactsEdit": "संपर्क, सहमति और सेगमेंट बदलना",

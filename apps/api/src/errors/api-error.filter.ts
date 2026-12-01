@@ -39,6 +39,7 @@ export class ApiErrorFilter implements ExceptionFilter {
       response.end();
       return;
     }
+    for (const [name, value] of Object.entries(error.headers)) response.setHeader(name, value);
     response
       .status(error.status)
       .setHeader('Content-Language', language)

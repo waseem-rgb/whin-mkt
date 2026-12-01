@@ -16,6 +16,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'users', label: t('settings.nav.users'), href: '/settings/users', permission: 'users:view' },
     { id: 'roles', label: t('roles.nav.roles'), href: '/settings/roles', permission: 'users:view' },
     { id: 'audit', label: t('audit.nav'), href: '/settings/audit', permission: 'audit:view' },
+    // M00-10: links to WHIN-Finance and WHIN-CRM.
+    { id: 'integrations', label: t('integrations.nav'), href: '/settings/integrations', permission: 'integrations:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

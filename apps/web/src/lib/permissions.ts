@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   'audit:view',
   'country-packs:view',
   'country-packs:check',
+  'integrations:view',
   'integrations:manage',
   'contacts:view',
   'contacts:edit',

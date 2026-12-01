@@ -10,6 +10,22 @@ import { requestIdOf } from '../errors/request-id.js';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const GUARDED = /^\/(v1|auth)(\/|$)/;
 
+/**
+ * M00-10: inbound webhooks from WHIN-Finance / WHIN-CRM come from another server, never a
+ * browser: they carry an HMAC signature instead (checked by the integrations module). Only POST to
+ * exactly this address is exempt; nothing else is.
+ */
+export const WEBHOOK_ROUTE = '/v1/integrations/:system/webhooks';
+/** The largest webhook body accepted; more is 413 payload_too_large. */
+export const WEBHOOK_BODY_LIMIT = '256kb';
+
+/** After the webhook's raw-body reader: a body over the limit gets the API's own 413 answer. */
+export function webhookBodyTooLarge(error: unknown, request: Request, response: Response, next: NextFunction): void {
+  if ((error as { type?: string } | null)?.type === 'entity.too.large') return refuse(request, response, 413, 'payload_too_large');
+  next(error);
+}
+const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
+
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
   const language = languageFrom(request.headers['accept-language']);
@@ -28,6 +44,7 @@ function hasBody(request: Request): boolean {
 export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
+    if (request.method === 'POST' && WEBHOOK_PATH.test(request.path)) return next();
     const origin = request.headers.origin;
     const fetchSite = request.headers['sec-fetch-site'];
     const sameOrigin = origin === webOrigin || (origin === undefined && fetchSite === 'same-origin');

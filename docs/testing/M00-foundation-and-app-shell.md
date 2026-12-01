@@ -214,7 +214,33 @@ Use a wide window unless a step says otherwise. Sign-in codes: see "Before you s
 | 9.15 | As the Lotus owner, avatar menu → **العربية** → Settings → **سجل التدقيق** | Everything in Arabic and mirrored: columns الوقت، من، الإجراء، السجل; open a row: "ما الذي تغيّر" with قبل / بعد. Switch back to **English** | | |
 | 9.16 | Phone width (390 px), English and Arabic: the audit log and a row's panel | Rows become cards (action as title, time under it); filters fold under **More filters**; the panel fills the screen and the before/after table wraps without being cut off | | |
 
-_Sections for M00-08 and M00-10 are added when each story starts._
+## M00-10 · Links to WHIN-Finance and WHIN-CRM
+
+Sign in as **owner@lotusretail.test** (password from `.env`, `SEED_USER_PASSWORD`; code from Mailpit http://localhost:8026). Nothing here calls the real WHIN-Finance: mock mode uses built-in sample data. Contracts: [docs/integrations/](../integrations/README.md).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 10.1 | Open Settings and click **Integrations** | Two cards, **WHIN-Finance** and **WHIN-CRM**, each with the grey chip **Not connected**, Mode "Mock (sample data)", API key "Not set", Last test / Last sync "Never", Events received "None yet", and one button **Set up** | | |
+| 10.2 | On WHIN-Finance click **Set up**. Keep **Mock**, Address `http://localhost:4000`, API key `whk_test_demo_key_WXYZ`, **Save** | Toast "WHIN-Finance connection saved. Test it to connect." The card shows API key **•••• WXYZ** (never the whole key), a Webhook address `http://localhost:4200/v1/integrations/finance/webhooks?connection=…` with a copy button (click it: toast "Copied.") and the buttons Send test event, New webhook secret, Edit, Sync now, Test | | |
+| 10.3 | Click **Edit** again | The API key box is empty; under it "The saved key ends in WXYZ. Leave this empty to keep it." Click Cancel | | |
+| 10.4 | Click **Test** | Chip turns green **Connected**; Last test shows today's date and time | | |
+| 10.5 | Click **Sync now** | Green line "Sync finished…"; "Last sync: new records (all so far)": Purchase orders 3 (3), Bills 4 (4), Card spend 5 (5), Invoices 6 (6), Payments 4 (4); Last sync shows now | | |
+| 10.6 | Click **Sync now** again | Every count is **0** with the totals unchanged (3), (4), (5), (6), (4): nothing new since the last sync | | |
+| 10.7 | Click **Send test event** | Toast "The sample service sent a signed invoice.posted event. It was received."; Events received shows **1** with the time. Click it again: **2** | | |
+| 10.8 | Open http://localhost:3200/api/v1/integrations/finance/events | Your events, newest first, type `invoice.posted`, status `received`. Sample amounts are INR (open http://localhost:3200/api/v1/integrations — the key appears nowhere, only `"apiKeyLast4":"WXYZ"`) | | |
+| 10.9 | On WHIN-CRM click **Set up**, API key `crm-invalid-key-1234`, Save, then **Test** | Red chip **Failed** and the red line "The API key was refused. Check it, or make a new key in the other system." (the mock refuses keys containing "invalid") | | |
+| 10.10 | On WHIN-CRM click **Edit**, API key `crm-good-key-5678`, Save | Chip back to grey **Not connected** (a changed key must be tested again). **Test**: **Connected**. **Sync now**: Contacts 5, Companies 3, Deal stage changes 5 | | |
+| 10.11 | On WHIN-Finance click **Edit**, choose **Live** and **Save** without typing a key | The form stops: "Enter the API key again: a saved key is never sent to a new address or mode." Now set Address `http://169.254.169.254`, API key `whk_test_demo_key_WXYZ`, **Save** | | |
+| 10.11b | (continues 10.11) | Under Address: "This address is not allowed. Use the public https address of the other system." The same for `http://127.0.0.1:4001`, `http://2130706433` and `http://10.0.0.5`. Click **Cancel** (discard): the card is unchanged, still Mock and Connected | | |
+| 10.12 | On WHIN-Finance click **New webhook secret** | A dialog asks first ("The old secret stops working at once…"). Confirm: a secret starting `whsec_` is shown once; "I have copied it" closes it. Reload the page: the secret is not shown anywhere | | |
+| 10.13 | In a terminal run `curl -s -X POST 'http://localhost:4200/v1/integrations/finance/webhooks?connection=00000000-0000-4000-8000-000000000000' -H 'Content-Type: application/json' -H 'Whinora-Signature: t=1,v1=00' -d '{"id":"evt_x","type":"ping"}'` | `401` with code `webhook_signature_invalid` "The webhook signature is missing or not valid." (no session needed, and a wrong signature is never stored) | | |
+| 10.14 | Click **العربية**, then **हिन्दी** | Whole page translated and, in Arabic, mirrored: chip on the left, labels on the right; status words متصل / فشل / غير متصل and कनेक्टेड / विफल / कनेक्ट नहीं | | |
+| 10.14b | With WHIN-CRM showing **Failed** (10.9), switch the language to العربية without reloading | The red line changes to Arabic at once: "تم رفض مفتاح API…" | | |
+| 10.15 | Phone width (390 px) in Arabic | Cards stack; buttons wrap and are easy to tap; the webhook address wraps; nothing cut off | | |
+| 10.16 | Sign out; sign in as **marketer@lotusretail.test**; open Settings → Integrations | The same cards and status (Connected, counts) with "Only an owner can change these settings." and **no** buttons (Marketers may see integrations, not change them). Sign in as **owner@desertbloom.test**: both cards **Not connected** (Lotus Retail's links are not visible); set up Finance in mock mode, Send test event, open `/api/v1/integrations/finance/events`: `"currency":"AED"` | | |
+| 10.17 | As the Lotus owner open Settings → **Audit log**, Record type **Integration** | Rows for your steps: Created / Changed (mode, address, key ending, never the whole key), Tested (result), Synced (counts), New secret made, Sent (mock event) and Received (by the system, event type only). No row shows a key or a `whsec_` secret | | |
+
+_Sections for M00-08 are added when the story starts._
 
 ## Sign-off
 
