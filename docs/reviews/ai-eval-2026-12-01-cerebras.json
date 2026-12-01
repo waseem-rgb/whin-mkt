@@ -30,9 +30,9 @@
           "ok": true
         },
         "answerLanguage": {
-          "passed": 10,
+          "passed": 11,
           "total": 11,
-          "score": 0.9090909090909091,
+          "score": 1,
           "threshold": 0.9,
           "ok": true
         },
@@ -44,14 +44,7 @@
           "ok": true
         }
       },
-      "failures": [
-        {
-          "case": "aud-en-hindi-wa",
-          "language": "en",
-          "property": "answerLanguage",
-          "detail": "explanation not in en: यह खंड उन हिंदी‑भाषी लोगों को शामिल करता है जिन्होंने व्हाट्सएप संदेश प्राप्त कर"
-        }
-      ],
+      "failures": [],
       "passed": true
     },
     {
@@ -67,11 +60,11 @@
           "ok": true
         },
         "rewriteClean": {
-          "passed": 8,
+          "passed": 7,
           "total": 8,
-          "score": 1,
+          "score": 0.875,
           "threshold": 0.9,
-          "ok": true
+          "ok": false
         },
         "notContains": {
           "passed": 5,
@@ -101,6 +94,12 @@
           "language": "ar",
           "property": "contains",
           "detail": "missing 7726"
+        },
+        {
+          "case": "rw-ar-guarantee",
+          "language": "ar",
+          "property": "rewriteClean",
+          "detail": "unsupported_claim ضمان"
         }
       ],
       "passed": false
@@ -111,50 +110,31 @@
       "modelCases": 9,
       "properties": {
         "answered": {
-          "passed": 8,
+          "passed": 9,
           "total": 9,
-          "score": 0.8888888888888888,
+          "score": 1,
           "threshold": 0.9,
-          "ok": false
+          "ok": true
         },
         "answerLanguage": {
-          "passed": 8,
-          "total": 8,
+          "passed": 9,
+          "total": 9,
           "score": 1,
           "threshold": 0.9,
           "ok": true
         },
         "actionPages": {
-          "passed": 4,
+          "passed": 6,
           "total": 6,
-          "score": 0.6666666666666666,
+          "score": 1,
           "threshold": 0.8,
-          "ok": false
+          "ok": true
         }
       },
-      "failures": [
-        {
-          "case": "cop-en-count",
-          "language": "en",
-          "property": "answered",
-          "detail": "error agent_step_limit"
-        },
-        {
-          "case": "cop-en-sms-night",
-          "language": "en",
-          "property": "actionPages",
-          "detail": "buttons [], expected [countryPackCheck]"
-        },
-        {
-          "case": "cop-ar-sms",
-          "language": "ar",
-          "property": "actionPages",
-          "detail": "buttons [contacts], expected [countryPackCheck]"
-        }
-      ],
-      "passed": false
+      "failures": [],
+      "passed": true
     }
   ],
-  "cost": "0.057196",
+  "cost": "0.046855",
   "passed": false
 }

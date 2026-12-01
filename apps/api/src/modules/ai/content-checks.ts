@@ -24,6 +24,8 @@ export type CheckOptions = {
   pricing: Pricing | null;
   /** Phrases that count as opt-out text; null when the send does not need one. */
   optOutPhrases: string[] | null;
+  /** When the pack names one: the opt-out mechanism that must also appear (e.g. "7726"). */
+  optOutMechanism?: string[];
 };
 
 const ZERO_WIDTH = /[​-‏⁠﻿­]/g;
@@ -132,7 +134,8 @@ export function runContentChecks(text: string, options: CheckOptions): Violation
     }
   }
 
-  if (options.optOutPhrases && !options.optOutPhrases.some((phrase) => normaliseText(phrase) && normal.includes(normaliseText(phrase)))) {
+  const mechanismOk = !options.optOutMechanism?.length || options.optOutMechanism.some((token) => normal.includes(normaliseText(token)));
+  if (options.optOutPhrases && (!mechanismOk || !options.optOutPhrases.some((phrase) => normaliseText(phrase) && normal.includes(normaliseText(phrase))))) {
     out.push({ code: 'opt_out_missing', severity: 'block', term: '' });
   }
 

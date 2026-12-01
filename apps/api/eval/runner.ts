@@ -133,7 +133,11 @@ async function contentCase(runner: Runner, set: GoldenSet, item: GoldenCase): Pr
     const ok = JSON.stringify(got) === JSON.stringify(want);
     return [{ property: 'checks', ok, detail: ok ? '' : `flagged [${got.join(', ')}], expected [${want.join(', ')}]` }];
   }
-  if (runner.fake && item.fake) runner.fake.script({ action: 'tool', tool: 'content.check', input: { text: item.fake.text, language: item.language, brandId: 'company' } }, { action: 'final', answer: item.fake });
+  if (runner.fake && item.fake) {
+    // `fakeRetry`: what the fake answers on the corrective second turn (a rewrite that broke a rule).
+    const retry = (item as { fakeRetry?: Record<string, unknown> }).fakeRetry;
+    runner.fake.script({ action: 'tool', tool: 'content.check', input: { text: item.fake.text, language: item.language, brandId: 'company' } }, { action: 'final', answer: item.fake }, ...(retry ? [{ action: 'final', answer: retry }] : []));
+  }
   try {
     const answer = await service.rewrite(runner.company, { label: 'Eval brand', brandRef: 'company', voice, catalogue: [] }, item.input, target);
     const text = answer.rewrite.text;

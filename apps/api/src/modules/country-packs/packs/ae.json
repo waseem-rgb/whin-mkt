@@ -265,6 +265,12 @@
           "للإلغاء",
           "أرسل b"
         ],
+        "mechanism": [
+          "7726",
+          "stop",
+          "send b",
+          "أرسل b"
+        ],
         "examples": "\"To stop, send B to 7726\" / \"للإلغاء أرسل B إلى 7726\""
       },
       "note": "Promotional SMS also needs a locally licensed company and consent records that can be uploaded on request."

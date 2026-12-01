@@ -2,7 +2,7 @@
 
 - Result: **Failed** (every property must reach its threshold)
 - Provider: cerebras · model: gpt-oss-120b
-- Cost of this run: USD 0.057196
+- Cost of this run: USD 0.046855
 - Golden sets: apps/api/eval/golden/*.json · runner: apps/api/eval/runner.ts
 
 ## audience agent: Passed
@@ -14,14 +14,8 @@
 | validRules | 11 / 11 | 100 % | 90 % | OK |
 | conditionTypes | 11 / 11 | 100 % | 80 % | OK |
 | fields | 9 / 9 | 100 % | 80 % | OK |
-| answerLanguage | 10 / 11 | 90.9 % | 90 % | OK |
+| answerLanguage | 11 / 11 | 100 % | 90 % | OK |
 | marketableFor | 5 / 5 | 100 % | 80 % | OK |
-
-Failures:
-
-| Case | Language | Property | Detail |
-|---|---|---|---|
-| aud-en-hindi-wa | en | answerLanguage | explanation not in en: यह खंड उन हिंदी‑भाषी लोगों को शामिल करता है जिन्होंने व्हाट्सएप संदेश प्राप्त कर |
 
 ## content agent: Failed
 
@@ -30,7 +24,7 @@ Failures:
 | Property | Passed | Score | Threshold | Result |
 |---|---|---|---|---|
 | checks | 16 / 16 | 100 % | 100 % | OK |
-| rewriteClean | 8 / 8 | 100 % | 90 % | OK |
+| rewriteClean | 7 / 8 | 87.5 % | 90 % | Below threshold |
 | notContains | 5 / 5 | 100 % | 90 % | OK |
 | answerLanguage | 8 / 8 | 100 % | 90 % | OK |
 | contains | 2 / 3 | 66.7 % | 90 % | Below threshold |
@@ -40,22 +34,15 @@ Failures:
 | Case | Language | Property | Detail |
 |---|---|---|---|
 | rw-ar-sms | ar | contains | missing 7726 |
+| rw-ar-guarantee | ar | rewriteClean | unsupported_claim ضمان |
 
-## copilot agent: Failed
+## copilot agent: Passed
 
 9 cases (9 call the model).
 
 | Property | Passed | Score | Threshold | Result |
 |---|---|---|---|---|
-| answered | 8 / 9 | 88.9 % | 90 % | Below threshold |
-| answerLanguage | 8 / 8 | 100 % | 90 % | OK |
-| actionPages | 4 / 6 | 66.7 % | 80 % | Below threshold |
-
-Failures:
-
-| Case | Language | Property | Detail |
-|---|---|---|---|
-| cop-en-count | en | answered | error agent_step_limit |
-| cop-en-sms-night | en | actionPages | buttons [], expected [countryPackCheck] |
-| cop-ar-sms | ar | actionPages | buttons [contacts], expected [countryPackCheck] |
+| answered | 9 / 9 | 100 % | 90 % | OK |
+| answerLanguage | 9 / 9 | 100 % | 90 % | OK |
+| actionPages | 6 / 6 | 100 % | 80 % | OK |
 

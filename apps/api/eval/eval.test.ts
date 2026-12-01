@@ -94,7 +94,7 @@ describe('M02-07 the runner through the real runtime (fake provider)', () => {
 
   it('below the threshold the run fails, naming the cases (a wrong check, a bad model answer)', async () => {
     const content = loadGolden('content');
-    const wrong = { ...content, cases: content.cases.map((item) => (item.id === 'chk-en-clean' ? { ...item, expect: { flags: ['banned_word'] } } : item.id === 'rw-en-claims' ? { ...item, fake: { text: 'The best cheap sofas!' } } : item)) };
+    const wrong = { ...content, cases: content.cases.map((item) => (item.id === 'chk-en-clean' ? { ...item, expect: { flags: ['banned_word'] } } : item.id === 'rw-en-claims' ? { ...item, fake: { text: 'The best cheap sofas!' }, fakeRetry: { text: 'The best cheap sofas!' } } : item)) };
     const audience = loadGolden('audience');
     const bad = { ...audience, cases: audience.cases.map((item) => ({ ...item, fake: { ...item.fake, explanation: 'English only', rules: { field: 'city' } } })) };
     const report = await runEval({ app, company, scriptFake: true, agents: ['content', 'audience'], sets: { content: wrong, audience: bad } });
