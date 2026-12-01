@@ -405,6 +405,10 @@ export class ImportsService {
         },
       });
       return summaryOf(done[0]!);
+    }).catch((error: unknown) => {
+      // Someone saved a contact with the same email or phone while this import ran: nothing was saved.
+      if ((error as { code?: string }).code === '23505') throw new ApiError(409, 'contact_duplicate');
+      throw error;
     });
   }
 
