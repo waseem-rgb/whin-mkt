@@ -3,6 +3,7 @@ import '../segments.css';
 import { ContactMemberships } from '@/components/segments/list-detail';
 import type { Segment } from '@/lib/segments';
 import { notFound } from 'next/navigation';
+import { ContactTagSuggestion } from '@/components/ai/contact-tag-suggestion';
 import { ContactProfile } from '@/components/contacts/contact-profile';
 import { NoAccess } from '@/components/no-access';
 import type { ConsentRecord, ConsentSummary, Contact, ContactEvent } from '@/lib/contacts';
@@ -47,6 +48,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
       canEdit={can(session, 'contacts:edit')}
       crmLinked={crm?.status === 'connected'}
     />
+    {/* M02-03: AI-suggested tags (the AI chip). */}
+    {can(session, 'contacts:edit') && can(session, 'agents:use') && contact.status === 'active' && <ContactTagSuggestion contactId={contact.id} />}
     <ContactMemberships contactId={contact.id} items={memberships?.items ?? []} lists={lists?.items ?? []} canEdit={can(session, 'segments:edit') && contact.status === 'active'} />
     </>
   );

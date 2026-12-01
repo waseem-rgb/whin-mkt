@@ -10,7 +10,7 @@ import { objectWithOnly } from '../contacts/contact-input.js';
 import type { CompanyContext } from '../identity/session-context.js';
 import { AI_CONFIG, type AiConfig } from './ai-config.js';
 import { AiProviderHolder } from './ai-provider-holder.js';
-import { AGENT_DEFAULTS, AGENT_KEYS, AGENTS, type AgentKey, AUTONOMY, type Autonomy, COMPLIANCE_GUARD, isAgentKey } from './agents.js';
+import { AGENT_KEYS, defaultsOf, AGENTS, type AgentKey, AUTONOMY, type Autonomy, COMPLIANCE_GUARD, isAgentKey } from './agents.js';
 
 export type AiProcessing = 'in-region-only' | 'allow-outside-region';
 
@@ -86,14 +86,15 @@ export class AiSettingsService {
     return AGENT_KEYS.map((agent) => {
       const row = saved.get(agent);
       const locked = agent === COMPLIANCE_GUARD;
+      const defaults = defaultsOf(agent);
       return {
         agent,
         name: AGENTS[agent].name,
-        enabled: locked ? true : (row?.enabled ?? AGENT_DEFAULTS.enabled),
-        autonomy: row?.autonomy ?? AGENT_DEFAULTS.autonomy,
-        dailyActions: row?.daily_actions ?? AGENT_DEFAULTS.dailyActions,
-        dailySends: row?.daily_sends ?? AGENT_DEFAULTS.dailySends,
-        dailySpend: twoDecimals(row?.daily_spend ?? AGENT_DEFAULTS.dailySpend),
+        enabled: locked ? true : (row?.enabled ?? defaults.enabled),
+        autonomy: row?.autonomy ?? defaults.autonomy,
+        dailyActions: row?.daily_actions ?? defaults.dailyActions,
+        dailySends: row?.daily_sends ?? defaults.dailySends,
+        dailySpend: twoDecimals(row?.daily_spend ?? defaults.dailySpend),
         locked,
         isDefault: !row,
       };

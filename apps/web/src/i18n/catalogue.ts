@@ -21,6 +21,9 @@ import commonHi from './messages/common/hi.json';
 import contactsAr from './messages/contacts/ar.json';
 import contactsEn from './messages/contacts/en.json';
 import contactsHi from './messages/contacts/hi.json';
+import copilotAr from './messages/copilot/ar.json';
+import copilotEn from './messages/copilot/en.json';
+import copilotHi from './messages/copilot/hi.json';
 import countryPacksAr from './messages/countryPacks/ar.json';
 import countryPacksEn from './messages/countryPacks/en.json';
 import countryPacksHi from './messages/countryPacks/hi.json';
@@ -63,6 +66,7 @@ const NAMESPACES = {
   auth: { en: authEn, ar: authAr, hi: authHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
   contacts: { en: contactsEn, ar: contactsAr, hi: contactsHi },
+  copilot: { en: copilotEn, ar: copilotAr, hi: copilotHi },
   countryPacks: { en: countryPacksEn, ar: countryPacksAr, hi: countryPacksHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
   imports: { en: importsEn, ar: importsAr, hi: importsHi },

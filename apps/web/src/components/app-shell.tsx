@@ -20,6 +20,7 @@ import { MktLogo } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { CopilotProvider, useCopilot } from '@/components/copilot/copilot';
 import { LanguageSwitch } from '@/components/language-switch';
 import { NoAccess } from '@/components/no-access';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -146,8 +147,12 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
     { id: 'menu', label: t('shell.menu'), icon: 'menu', onClick: () => setMenuOpen(true), expanded: menuOpen },
   ];
 
+  // M02-02: WHIN AI for people who may ask agents (agents:use).
+  const copilot = Boolean(session && can(session, 'agents:use'));
+
   return (
     <ShellContext.Provider value={state}>
+      <CopilotProvider enabled={copilot}>
       <a className="skip-link" href="#main">
         {t('shell.skip')}
       </a>
@@ -178,6 +183,7 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
                 <span className="sr-only">{t('shell.search')}</span>
                 <Icon name="search" size={18} />
               </button>
+ {copilot && <AskButton />}
               <BadgeIconLink linkAs={Link} icon="inbox" label={t('app.inbox')} href="/inbox" count={inboxCount} current={onInbox} />
               <AvatarMenu theme={props.theme} session={props.session} />
             </>
@@ -199,6 +205,7 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
           setMenuOpen(false);
         }}
       />
+      </CopilotProvider>
     </ShellContext.Provider>
   );
 }
@@ -210,6 +217,7 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
 function AppMenu(props: { apps: readonly MktApp[]; open: boolean; query: string; onQuery: (query: string) => void; onClose: () => void }) {
   const { t } = useI18n();
   const shell = useShell();
+  const copilot = useCopilot();
   const pathname = usePathname() ?? '/';
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
@@ -269,7 +277,32 @@ function AppMenu(props: { apps: readonly MktApp[]; open: boolean; query: string;
       starLabel={(item) => t('shell.starLabel', { app: item.label })}
       onToggleStar={(item) => appById(item.id) && shell.toggleFavourite(item.id)}
       onPick={() => props.onClose()}
+      footer={copilot.enabled && text ? (
+        <Button
+          variant="outline"
+          icon="assistant"
+          block
+          onClick={() => {
+            props.onClose();
+            copilot.open(text);
+          }}
+        >
+          {t('copilot.searchAsk', { query: text })}
+        </Button>
+      ) : undefined}
     />
+  );
+}
+
+/** M02-02: the header's Ask button (WHIN AI). */
+function AskButton() {
+  const { t } = useI18n();
+  const copilot = useCopilot();
+  return (
+    <button type="button" className="icon-button plain mkt-ask-button" aria-label={t('copilot.askTitle')} title={`${t('copilot.askTitle')} · ${t('copilot.keyHint')}`} onClick={() => copilot.open()}>
+      <Icon name="assistant" size={18} />
+      <span className="mkt-ask-label" aria-hidden="true">{t('copilot.ask')}</span>
+    </button>
   );
 }
 

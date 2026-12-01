@@ -330,16 +330,18 @@ export function SegmentBuilder(props: {
   /** Agency: segments belong to one of their brands. */
   brandRequired: boolean;
   grouping: Grouping;
+  /** M02-02: values filled in by a WHIN AI button (a new segment only); the person saves. */
+  prefill?: { rules?: RuleDocument; name?: string };
 }) {
   const { t, locale } = useI18n();
   const count = (value: number) => formatNumber(value, props.grouping);
   const router = useRouter();
   const toast = useToast();
   const existing = props.segment;
-  const [name, setName] = useState(existing?.name ?? '');
+  const [name, setName] = useState(existing?.name ?? props.prefill?.name ?? '');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [brandId, setBrandId] = useState(existing?.brandId ?? (props.brandRequired ? (props.context.brands[0]?.id ?? '') : ''));
-  const [rules, setRules] = useState<RuleDocument>(existing?.rules ?? emptyRules());
+  const [rules, setRules] = useState<RuleDocument>(existing?.rules ?? props.prefill?.rules ?? emptyRules());
   const [marketableFor, setMarketableFor] = useState<Purpose[]>(existing?.marketableFor ?? ['email']);
   const [includeAll, setIncludeAll] = useState(existing?.includeNonConsented ?? false);
   const [preview, setPreview] = useState<Preview | null>(null);

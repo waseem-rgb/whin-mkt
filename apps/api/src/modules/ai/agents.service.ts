@@ -166,7 +166,7 @@ export class AgentsService implements OnModuleInit {
           validate: isStepAnswer,
           maxTokens: 1500,
           runId,
-          meta: { tools: tools.map((tool) => tool.name), step },
+          meta: { tools: tools.map((tool) => tool.name), step, agent },
         });
         tokens += answer.usage.inputTokens + answer.usage.outputTokens;
         const decided = answer.json as StepAnswer;

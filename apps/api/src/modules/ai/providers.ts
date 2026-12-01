@@ -146,9 +146,44 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
         input: { rules: { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN', 'AE'] }] } } },
       };
     }
+    if (request.meta?.agent === 'copilot') return fakeCopilotAnswer(request);
     return { action: 'final', answer: { summary: 'Fake provider: the run finished. No real model was called.' } };
   }
+  if (request.purpose === 'suggest.contact_tags') return fakeTagSuggestion(request.meta?.signals as Record<string, number> | undefined);
   return { answer: 'Fake provider answer' };
+}
+
+const FAKE_RULES = { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN', 'AE'] }] } };
+
+/** M02-02: the copilot's fixed answer, in the language the instructions name, with cards and a button. */
+function fakeCopilotAnswer(request: ProviderRequest): Record<string, unknown> {
+  const language = /\(Arabic\)/.test(request.system) ? 'ar' : /\(Hindi\)/.test(request.system) ? 'hi' : 'en';
+  const words = {
+    en: { summary: 'Test answer (no real AI): here are your customers in India and the UAE who may receive email.', label: 'Customers you can email', title: 'Suggested segment', text: 'Save these customers as a segment called "India and UAE customers".', reason1: 'They are in India or the UAE.', reason2: 'They agreed to receive email.', name: 'India and UAE customers' },
+    ar: { summary: 'إجابة تجريبية (بدون ذكاء اصطناعي حقيقي): هؤلاء عملاؤك في الهند والإمارات الذين يمكن مراسلتهم بالبريد.', label: 'عملاء يمكنك مراسلتهم بالبريد', title: 'شريحة مقترحة', text: 'احفظ هؤلاء العملاء كشريحة باسم «عملاء الهند والإمارات».', reason1: 'هم في الهند أو الإمارات.', reason2: 'وافقوا على تلقي البريد.', name: 'عملاء الهند والإمارات' },
+    hi: { summary: 'टेस्ट जवाब (असली AI नहीं): भारत और UAE के आपके ये ग्राहक ईमेल पा सकते हैं।', label: 'ग्राहक जिन्हें आप ईमेल कर सकते हैं', title: 'सुझाया गया सेगमेंट', text: 'इन ग्राहकों को "भारत और UAE के ग्राहक" नाम के सेगमेंट के रूप में सेव करें।', reason1: 'ये भारत या UAE में हैं।', reason2: 'इन्होंने ईमेल पाने की सहमति दी है।', name: 'भारत और UAE के ग्राहक' },
+  }[language];
+  return {
+    action: 'final',
+    answer: {
+      summary: words.summary,
+      cards: [
+        { type: 'segment', rules: FAKE_RULES, marketableFor: ['email'] },
+        { type: 'suggestion', title: words.title, text: words.text, confidence: 0.86, reasons: [words.reason1, words.reason2] },
+      ],
+      actions: [{ page: 'newSegment', rules: FAKE_RULES, name: words.name }, { page: 'countryPackCheck', pack: 'IN', channel: 'email', category: 'promotional' }],
+    },
+  };
+}
+
+/** M02-03: tags from the contact's activity counts (no personal data), with a confidence that varies. */
+function fakeTagSuggestion(signals: Record<string, number> = {}): Record<string, unknown> {
+  const purchases = signals.purchases ?? 0;
+  const engaged = (signals.opens ?? 0) + (signals.clicks ?? 0) + (signals.visits ?? 0);
+  if (purchases >= 2) return { tags: ['repeat-buyer', 'loyal'], confidence: 0.91, reasons: [{ code: 'purchases', params: { count: purchases } }] };
+  if (purchases === 1 || engaged > 0)
+    return { tags: [purchases ? 'customer' : 'engaged'], confidence: 0.72, reasons: [purchases ? { code: 'purchases', params: { count: 1 } } : { code: 'engagement', params: { count: engaged } }] };
+  return { tags: ['new-lead'], confidence: 0.52, reasons: [{ code: 'little_activity', params: { count: signals.events ?? 0 } }] };
 }
 
 /** AI is off: there is no model to call. */

@@ -97,5 +97,6 @@
   "ai.outcome.approvalRequested": "بانتظار الموافقة",
   "ai.outcome.approved": "تمت الموافقة",
   "ai.outcome.rejected": "مرفوض",
-  "ai.outcome.refused": "مرفوض من النظام"
+  "ai.outcome.refused": "مرفوض من النظام",
+  "ai.agent.copilot": "مساعد WHIN AI"
 }
