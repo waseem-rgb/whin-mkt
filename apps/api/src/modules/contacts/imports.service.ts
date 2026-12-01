@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -185,11 +185,35 @@ const BATCH = 500;
  * scraped list can never carry marketing consent (CHANGE-001, WD-22).
  */
 @Injectable()
-export class ImportsService {
+export class ImportsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('Imports');
+  private timer: NodeJS.Timeout | null = null;
+
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
+
+  onModuleInit(): void {
+    // Hourly (and once shortly after start): drafts older than 7 days are discarded and their rows
+    // (personal data) cleared (M01 system test CAN-WAIT 5). Not in tests: they call purgeOldDrafts.
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      const run = () => void this.purgeOldDrafts().catch((error: Error) => this.logger.warn(`Draft clean-up failed: ${error.message.split('\n')[0]}`));
+      setTimeout(run, 15_000).unref();
+      this.timer = setInterval(run, 60 * 60_000);
+      this.timer.unref();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Discards every company's drafts older than 7 days (only a count comes back). */
+  async purgeOldDrafts(): Promise<number> {
+    const { rows } = await this.database.pool.query<{ n: number }>('SELECT contacts.purge_old_import_drafts() AS n');
+    return rows[0]!.n;
+  }
 
   /** { fileName, content: base64 } → a draft with headings, a few rows and the suggested mapping. */
   async upload(company: CompanyContext, body: unknown): Promise<ImportSummary & { sampleRows: string[][]; suggested: Record<string, string> }> {
@@ -306,7 +330,16 @@ export class ImportsService {
       const proofText = proof
         ? [`Import "${row.file_name}" (${row.id})`, proof.source, `collected ${proof.collectedOn}`, proof.reference ? `ref ${proof.reference}` : ''].filter(Boolean).join('; ').slice(0, 1000)
         : null;
-      const occurredAt = proof ? `${proof.collectedOn}T12:00:00Z` : null;
+      // The start of the collection day in the company's time zone, never later than now (MF-2):
+      // an imported "given" can never be dated after a withdrawal the person makes today.
+      const occurredAt = proof
+        ? (
+            await client.query<{ at: Date }>(
+              `SELECT LEAST(($1::date)::timestamp AT TIME ZONE c.time_zone, now()) AS at FROM tenant.companies c WHERE c.id = current_setting('app.tenant_id')::uuid`,
+              [proof.collectedOn],
+            )
+          ).rows[0]!.at.toISOString()
+        : null;
       const creates = plan.rows.filter((item) => item.action === 'create').map((item) => ({ ...item, contactId: randomUUID() }));
       for (let start = 0; start < creates.length; start += BATCH) {
         const batch = creates.slice(start, start + BATCH);

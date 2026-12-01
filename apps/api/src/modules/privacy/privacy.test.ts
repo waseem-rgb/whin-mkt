@@ -5,7 +5,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENCY, DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
-import { suggestMapping } from '../contacts/imports.service.js';
+import { ContactsService } from '../contacts/contacts.service.js';
+import { ImportsService, suggestMapping } from '../contacts/imports.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { InboundKeywordsService, keywordOf } from './inbound-keywords.service.js';
 import { PreferencesService } from './preferences.service.js';
@@ -90,7 +91,7 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       const [contact] = await sql<{ id: string; source: string; import_id: string }>('SELECT id, source, import_id FROM contacts.contacts WHERE email = $1', [email]);
       expect(contact).toMatchObject({ source: 'import', import_id: draft.id });
       const ledger = (await owner.get(`/v1/contacts/${contact!.id}/consent`).expect(200)).body.items;
-      expect(ledger[0]).toMatchObject({ purpose: 'email', status: 'given', source: 'import', occurredAt: '2026-10-20T12:00:00.000Z' });
+      expect(ledger[0]).toMatchObject({ purpose: 'email', status: 'given', source: 'import', occurredAt: '2026-10-19T18:30:00.000Z' }); // 20 Oct, 00:00 in India (MF-2)
       expect(ledger[0].proof).toContain('Diwali store event');
       const events = (await owner.get(`/v1/contacts/${contact!.id}/events`).expect(200)).body.items.map((event: { type: string }) => event.type);
       expect(events).toEqual(expect.arrayContaining(['imported', 'consent_changed']));
@@ -359,7 +360,9 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
 
     it('erasure removes personal data, keeps consent records and a tombstone, and blocks re-import and restore', async () => {
       const contact = await newContact();
-      await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'given', ip: '203.0.113.9' }).expect(201);
+      await asAdmin((admin) =>
+        admin.query(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at, ip) VALUES ($1, $2, 'email', 'given', 'form', now(), '203.0.113.9')`, [LOTUS_ID, contact.id]),
+      );
       const created = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email', details: `Please delete ${contact.email}` }).expect(201)).body;
       expect((await owner.post(`/v1/privacy/requests/${created.id}/erase`).send({ confirm: 'erase' }).expect(400)).body.error.code).toBe('privacy_confirm_mismatch');
       const done = (await owner.post(`/v1/privacy/requests/${created.id}/erase`).send({ confirm: 'ERASE' }).expect(200)).body;
@@ -386,7 +389,7 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       expect(await app.get(InboundKeywordsService).handle({ tenantId: LOTUS_ID, channel: 'sms', from: contact.phone, text: 'STOP' })).toMatchObject({ result: 'already', contacts: 0 });
     });
 
-    it('objection and withdrawal record a status for every purpose; preference-page requests are verified by the link', async () => {
+    it('objection and withdrawal record a status for every purpose; preference-page requests wait for confirmation', async () => {
       const contact = await newContact();
       const objection = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'objection', receivedVia: 'letter' }).expect(201)).body;
       expect((await owner.post(`/v1/privacy/requests/${objection.id}/erase`).send({ confirm: 'ERASE' }).expect(409)).body.error.code).toBe('privacy_wrong_type');
@@ -395,8 +398,167 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       const token = (await owner.get(`/v1/contacts/${contact.id}/preference-link`).expect(200)).body.preferencesUrl.split('/preferences/')[1];
       await owner.post(`/v1/public/preferences/${token}/requests`).send({ type: 'erasure' }).expect(201);
       const list = (await owner.get(`/v1/privacy/requests?contactId=${contact.id}`).expect(200)).body.items;
-      expect(list.find((item: { receivedVia: string }) => item.receivedVia === 'preference_page')).toMatchObject({ type: 'erasure', status: 'new' });
+      expect(list.find((item: { receivedVia: string }) => item.receivedVia === 'preference_page')).toMatchObject({ type: 'erasure', status: 'awaiting_confirmation', dueOn: null, due: 'not_started' });
       await owner.post('/v1/public/preferences/bad.token.x/requests').send({ type: 'erasure' }).expect(404);
+    });
+  });
+
+  // ------------------------------------------------------------ M01 system test fixes
+
+  describe('M01 system test fixes', () => {
+    const anon = () => request(app.getHttpServer());
+    async function personWithLink(values: Record<string, unknown> = {}) {
+      const contact = (await owner.post('/v1/contacts').send({ firstName: 'Fix', lastName: unique(), email: `fix.${unique()}@example.in`, phone: indianMobile(), ...values }).expect(201)).body;
+      const link = (await owner.get(`/v1/contacts/${contact.id}/preference-link`).expect(200)).body;
+      return { contact, token: link.preferencesUrl.split('/preferences/')[1] as string };
+    }
+    const confirmTokenFor = (email: string) => {
+      const message = mailer.sent.filter((item) => item.to === email).at(-1);
+      return message?.text.match(/\/preferences\/confirm\/([A-Za-z0-9_.-]+)\?lang=/)?.[1];
+    };
+
+    it('MF-4: "Delete my data" waits for the emailed confirmation; erase and export refused until then; no repeats', async () => {
+      const { contact, token } = await personWithLink({ language: 'hi' });
+      const first = (await owner.post(`/v1/public/preferences/${token}/requests`).send({ type: 'erasure' }).expect(201)).body;
+      expect(first).toEqual({ received: true, status: 'awaiting_confirmation' });
+      const email = mailer.sent.filter((item) => item.to === contact.email).at(-1)!;
+      expect(email.subject).toBe('अपना डेटा मिटाने के अनुरोध की पुष्टि करें');
+      const link = confirmTokenFor(contact.email)!;
+      expect(link).toBeTruthy();
+      // Only a keyed hash of the link is stored.
+      const [stored] = await sql<{ confirm_hash: string }>(`SELECT confirm_hash FROM privacy.requests WHERE contact_id = $1`, [contact.id]);
+      expect(stored!.confirm_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(stored!.confirm_hash).not.toContain(link.split('.')[2]);
+      // Clicking again does not make a second request.
+      expect((await owner.post(`/v1/public/preferences/${token}/requests`).send({ type: 'erasure' }).expect(201)).body.status).toBe('already_open');
+      const items = (await owner.get(`/v1/privacy/requests?contactId=${contact.id}`).expect(200)).body.items;
+      expect(items).toHaveLength(1);
+      const id = items[0].id;
+      expect((await owner.post(`/v1/privacy/requests/${id}/erase`).send({ confirm: 'ERASE' }).expect(409)).body.error.code).toBe('privacy_not_confirmed');
+      expect((await owner.get(`/v1/privacy/requests/${id}/export?format=json`).expect(409)).body.error.code).toBe('privacy_not_confirmed');
+      await owner.post(`/v1/privacy/requests/${id}/status`).send({ status: 'in_progress' }).expect(409);
+      // The repeat sent a fresh link: the first one no longer works; a tampered one never does.
+      const fresh = confirmTokenFor(contact.email)!;
+      expect(fresh).not.toBe(link);
+      await owner.post(`/v1/public/privacy-confirm/${link}`).expect(404);
+      await owner.post(`/v1/public/privacy-confirm/${fresh.slice(0, -1)}${fresh.endsWith('A') ? 'B' : 'A'}`).expect(404);
+      await anon().post(`/v1/public/privacy-confirm/${fresh}`).expect(403);
+      expect((await owner.post(`/v1/public/privacy-confirm/${fresh}`).expect(200)).body).toEqual({ confirmed: true, type: 'erasure' });
+      expect((await owner.post(`/v1/public/privacy-confirm/${fresh}`).expect(404)).body.error.code).toBe('privacy_confirm_invalid');
+      const detail = (await owner.get(`/v1/privacy/requests/${id}`).expect(200)).body;
+      const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+      expect(detail.request).toMatchObject({ status: 'new', due: 'on_time', confirmedAt: expect.any(String) });
+      expect(detail.request.dueOn).toBe(new Date(Date.parse(today) + 30 * 86_400_000).toISOString().slice(0, 10));
+      expect(detail.history.map((item: { event: string }) => item.event)).toEqual(['received', 'confirmation_sent', 'confirmation_sent', 'confirmed']);
+      await owner.post(`/v1/privacy/requests/${id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+    });
+
+    it('MF-4: an expired link does not work; no email on file needs an identity check by staff', async () => {
+      const { contact, token } = await personWithLink();
+      await owner.post(`/v1/public/preferences/${token}/requests`).send({ type: 'access' }).expect(201);
+      const link = confirmTokenFor(contact.email)!;
+      await sql(`UPDATE privacy.requests SET confirm_expires_at = now() - interval '1 minute' WHERE contact_id = $1`, [contact.id]);
+      await owner.post(`/v1/public/privacy-confirm/${link}`).expect(404);
+
+      const phoneOnly = await personWithLink({ email: null });
+      expect((await owner.post(`/v1/public/preferences/${phoneOnly.token}/requests`).send({ type: 'erasure' }).expect(201)).body.status).toBe('needs_identity_check');
+      const [item] = (await owner.get(`/v1/privacy/requests?contactId=${phoneOnly.contact.id}`).expect(200)).body.items;
+      expect(item).toMatchObject({ status: 'needs_identity_check', dueOn: null });
+      await owner.post(`/v1/privacy/requests/${item.id}/erase`).send({ confirm: 'ERASE' }).expect(409);
+      await owner.post(`/v1/privacy/requests/${item.id}/verify-identity`).send({}).expect(400);
+      await marketer.post(`/v1/privacy/requests/${item.id}/verify-identity`).send({ note: 'x' }).expect(403);
+      const checked = (await owner.post(`/v1/privacy/requests/${item.id}/verify-identity`).send({ note: 'Called the number on file; they confirmed.' }).expect(200)).body;
+      expect(checked.request).toMatchObject({ status: 'new', due: 'on_time' });
+      expect(checked.history.at(-1)).toMatchObject({ event: 'identity_checked', note: 'Called the number on file; they confirmed.' });
+      await owner.post(`/v1/privacy/requests/${item.id}/verify-identity`).send({ note: 'again' }).expect(409);
+    });
+
+    it('MF-4: public preference POSTs are rate-limited per link', async () => {
+      await resetSignInLimits();
+      const { token } = await personWithLink();
+      for (let i = 0; i < 5; i += 1) await owner.post(`/v1/public/preferences/${token}/requests`).send({ type: 'access' }).expect(201);
+      expect((await owner.post(`/v1/public/preferences/${token}/requests`).send({ type: 'access' }).expect(429)).body.error.code).toBe('too_many_requests');
+      await resetSignInLimits();
+    });
+
+    it('MF-2: an import dated today never outranks a withdrawal made later today; the database refuses future consent', async () => {
+      const email = `today.${unique()}@example.in`;
+      const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+      const draft = (await upload(owner, [['Email'], [email]]).expect(201)).body;
+      const consent = { ...OWN_CONSENT({ email: 'file' }), proof: { source: 'Store sign-up sheet', collectedOn: today } };
+      await owner.post(`/v1/contacts/imports/${draft.id}/commit`).send({ mapping: draft.suggested, consent }).expect(200);
+      const [contact] = await sql<{ id: string }>('SELECT id FROM contacts.contacts WHERE email = $1', [email]);
+      const [imported] = await sql<{ ok: boolean; start: boolean }>(
+        `SELECT occurred_at <= recorded_at AS ok, occurred_at = LEAST(($2::date)::timestamp AT TIME ZONE 'Asia/Kolkata', recorded_at) AS start FROM contacts.consent_records WHERE contact_id = $1`,
+        [contact!.id, today],
+      );
+      expect(imported).toEqual({ ok: true, start: true });
+      const token = (await owner.get(`/v1/contacts/${contact!.id}/preference-link`).expect(200)).body.preferencesUrl.split('/preferences/')[1];
+      await owner.post(`/v1/public/preferences/${token}`).send({ purposes: { email: false } }).expect(200);
+      expect((await owner.get(`/v1/contacts/${contact!.id}`).expect(200)).body.consents.email).toBe('withdrawn');
+      await expect(
+        sql(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at) VALUES ($1, $2, 'email', 'given', 'import', now() + interval '2 hours')`, [LOTUS_ID, contact!.id]),
+      ).rejects.toThrow(/consent_records_not_in_future/);
+    });
+
+    it('MF-3: an erased person is not re-added by hand (unless privacy:manage confirms, audited) or by a CRM pull', async () => {
+      const { contact } = await personWithLink();
+      const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
+      await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+      const again = { firstName: 'Back', email: contact.email };
+      const refused = (await owner.post('/v1/contacts').send(again).expect(409)).body.error;
+      expect(refused).toMatchObject({ code: 'contact_previously_erased', fields: [{ field: 'email', code: 'contact_previously_erased' }] });
+      // A marketer cannot confirm; nor can a changed phone on an existing contact slip through.
+      await marketer.post('/v1/contacts').send({ ...again, confirmErased: true }).expect(409);
+      const other = (await owner.post('/v1/contacts').send({ firstName: 'Other', email: `other.${unique()}@example.in` }).expect(201)).body;
+      await owner.patch(`/v1/contacts/${other.id}`).send({ phone: contact.phone }).expect(409);
+      const back = (await owner.post('/v1/contacts').send({ ...again, confirmErased: true }).expect(201)).body;
+      const [entry] = await sql<{ after: Record<string, unknown> }>(`SELECT after FROM audit.entries WHERE record_id = $1 AND action = 'create'`, [back.id]);
+      expect(entry!.after.reAddedAfterErasure).toEqual(['email']);
+
+      // CRM "Sync now": the erased phone is skipped and counted.
+      const service = app.get(ContactsService);
+      const result = await service.pullFromCrm(LOTUS_ID, [
+        { id: `crm-${unique()}`, marketingContactId: '', firstName: 'Crm', lastName: 'Erased', email: null, phone: contact.phone, companyId: null, country: 'IN', ownerName: null, updatedAt: new Date().toISOString() },
+      ]);
+      expect(result).toEqual({ skippedErased: 1 });
+      expect(await sql('SELECT 1 FROM contacts.contacts WHERE phone = $1 AND erased_at IS NULL', [contact.phone])).toHaveLength(0);
+    });
+
+    it('MF-1: the database refuses another company’s brand; seeded contacts carry their own; replies fall back to the company name', async () => {
+      const [desertBrand] = await sql<{ id: string }>('SELECT id FROM tenant.brands WHERE tenant_id = $1 LIMIT 1', [DESERT_BLOOM_ID]);
+      await expect(
+        sql(`INSERT INTO contacts.contacts (tenant_id, display_name, email, language, brand_ids) VALUES ($1, 'Wrong brand', $2, 'en', ARRAY[$3]::uuid[])`, [LOTUS_ID, `wrong.${unique()}@example.in`, desertBrand!.id]),
+      ).rejects.toThrow(/brand of another company/);
+      await expect(sql(`INSERT INTO segments.segments (tenant_id, kind, name, brand_id) VALUES ($1, 'list', $2, $3)`, [LOTUS_ID, `Wrong ${unique()}`, desertBrand!.id])).rejects.toThrow(/brand of another company/);
+      const [foreign] = await sql<{ n: number }>(
+        `SELECT count(*)::int AS n FROM contacts.contacts c, unnest(c.brand_ids) b JOIN tenant.brands tb ON tb.id = b WHERE tb.tenant_id <> c.tenant_id`,
+      );
+      expect(foreign!.n).toBe(0);
+      const stranger = await app.get(InboundKeywordsService).handle({ tenantId: LOTUS_ID, channel: 'sms', from: `+91${indianMobile()}`, text: 'STOP' });
+      expect(stranger.reply).toContain('Lotus Retail');
+      const { token } = await personWithLink();
+      expect((await anon().get(`/v1/public/preferences/${token}`).expect(200)).body.brand.name).toMatch(/^Lotus /);
+    });
+
+    it('Copy preference link: contacts:edit, written to the audit log without the link', async () => {
+      const { contact } = await personWithLink();
+      const copied = (await owner.post(`/v1/contacts/${contact.id}/preference-link/copy`).send({}).expect(200)).body;
+      expect(copied.preferencesUrl).toMatch(/\/preferences\//);
+      const entries = await sql<{ after: Record<string, unknown> }>(`SELECT after FROM audit.entries WHERE record_id = $1 AND action = 'export'`, [contact.id]);
+      expect(entries.some((entry) => entry.after.preferenceLink === 'copied')).toBe(true);
+      expect(JSON.stringify(entries)).not.toContain(copied.preferencesUrl.split('/preferences/')[1]);
+      await desertOwner.post(`/v1/contacts/${contact.id}/preference-link/copy`).send({}).expect(404);
+    });
+
+    it('CAN-WAIT 5: draft imports older than 7 days are discarded and their rows cleared', async () => {
+      const draft = (await upload(owner, [['Email'], [`old.${unique()}@example.in`]]).expect(201)).body;
+      const recent = (await upload(owner, [['Email'], [`new.${unique()}@example.in`]]).expect(201)).body;
+      await sql(`UPDATE contacts.imports SET created_at = now() - interval '8 days' WHERE id = $1`, [draft.id]);
+      expect(await app.get(ImportsService).purgeOldDrafts()).toBeGreaterThanOrEqual(1);
+      const rows = await sql<{ id: string; status: string; rows: unknown }>('SELECT id, status, rows FROM contacts.imports WHERE id = ANY($1::uuid[])', [[draft.id, recent.id]]);
+      expect(rows.find((row) => row.id === draft.id)).toMatchObject({ status: 'discarded', rows: null });
+      expect(rows.find((row) => row.id === recent.id)).toMatchObject({ status: 'draft' });
     });
   });
 });

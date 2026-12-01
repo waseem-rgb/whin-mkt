@@ -102,7 +102,11 @@ export async function seedContactSamples(client: pg.Client, country: 'IN' | 'AE'
       [noticeId, notice.language, notice.version, notice.title, notice.body, notice.effective],
     );
   }
-  const { rows: brands } = await client.query<{ id: string }>(`SELECT id FROM tenant.brands ORDER BY created_at, name`);
+  // The seed runs as the database admin (row-level security does not apply): name the company.
+  const { rows: brands } = await client.query<{ id: string }>(
+    `SELECT id FROM tenant.brands WHERE tenant_id = current_setting('app.tenant_id')::uuid ORDER BY created_at, name`,
+  );
+  if (!brands.length) throw new Error('seed-contacts: the company has no brands');
 
   for (const [index, person] of people.entries()) {
     const n = index + 1;
@@ -191,6 +195,17 @@ export async function seedContactSamples(client: pg.Client, country: 'IN' | 'AE'
       await event('purchase', 10 - (n % 8), null, { order: `${country === 'IN' ? 'LR' : 'DB'}-${2026}${pad(n)}` }, amount);
     }
   }
+  await checkContactBrands(client);
+}
+
+/** Seed self-check (M01 system test MF-1): fails loudly when any contact names another company's brand. */
+export async function checkContactBrands(client: pg.Client): Promise<void> {
+  const { rows } = await client.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM contacts.contacts c
+      WHERE EXISTS (SELECT 1 FROM unnest(c.brand_ids) AS b JOIN tenant.brands tb ON tb.id = b WHERE tb.tenant_id <> c.tenant_id)
+         OR EXISTS (SELECT 1 FROM unnest(c.brand_ids) AS b WHERE NOT EXISTS (SELECT 1 FROM tenant.brands tb WHERE tb.id = b))`,
+  );
+  if (rows[0]!.n > 0) throw new Error(`Seed check failed: ${rows[0]!.n} contacts carry a brand of another company`);
 }
 
 const LOTUS_EN_V1 = `Lotus Retail Pvt Ltd ("we") collects your name, email address and phone number when you sign up in our stores or on our website.

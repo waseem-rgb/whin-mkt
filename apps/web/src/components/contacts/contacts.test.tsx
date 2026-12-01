@@ -89,6 +89,22 @@ describe('Contacts (M01-01, M01-03)', () => {
     expect(String(fetchMock.mock.calls[0]![0])).toContain('/api/v1/contacts/check?email=Ananya.Iyer%40example.in');
   });
 
+  it('MF-3: an erased person’s email shows the warning; a privacy manager may tick and save anyway', async () => {
+    fetchMock.mockResolvedValue(answer(200, { matches: [] }));
+    fetchMock.mockResolvedValueOnce(answer(200, { matches: [] }));
+    fetchMock.mockResolvedValueOnce(answer(409, { error: { code: 'contact_previously_erased', message: 'erased', fields: [], details: { canConfirm: true } } }));
+    renderIn('en', <ContactsList query={query} page={{ items: [contact], total: 1, nextCursor: null }} tags={[]} context={context} companyCountry="IN" timeZone="UTC" canEdit />);
+    fireEvent.click(screen.getByRole('button', { name: /Add contact/ }));
+    const email = screen.getByLabelText('Email');
+    fireEvent.change(email, { target: { value: 'gone@example.in' } });
+    fireEvent.blur(email);
+    fireEvent.click(screen.getByRole('button', { name: MESSAGES.en['contacts.save'] }));
+    await waitFor(() => expect(screen.getByText(MESSAGES.en['contacts.erasedWarning'])).toBeTruthy());
+    fireEvent.click(screen.getByLabelText(MESSAGES.en['contacts.erasedConfirm']));
+    fireEvent.click(screen.getByRole('button', { name: MESSAGES.en['contacts.save'] }));
+    await waitFor(() => expect(fetchMock.mock.calls.some((call) => String((call[1] as RequestInit | undefined)?.body ?? '').includes('"confirmErased":true'))).toBe(true));
+  });
+
   it('hides Add contact without contacts:edit', () => {
     renderIn('en', <ContactsList query={query} page={{ items: [contact], total: 1, nextCursor: null }} tags={[]} context={context} companyCountry="IN" timeZone="UTC" canEdit={false} />);
     expect(screen.queryByRole('button', { name: /Add contact/ })).toBeNull();

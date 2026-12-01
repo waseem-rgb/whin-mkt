@@ -1,5 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { createHash } from 'node:crypto';
+import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { Database } from '../../database/database.js';
+import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
+import { checkLimits } from '../identity/request-limits.js';
 import { ApiError } from '../../errors/api-error.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
@@ -49,6 +53,14 @@ export class PrivacyController {
     return this.requests.applyConsent(company, id);
   }
 
+  /** MF-4: staff checked the identity of a person who asked from the preference page: { note }. */
+  @Post('requests/:id/verify-identity')
+  @HttpCode(200)
+  @RequirePermission('privacy:manage')
+  verifyIdentity(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.requests.verifyIdentity(company, id, body);
+  }
+
   /** { confirm: "ERASE" } */
   @Post('requests/:id/erase')
   @HttpCode(200)
@@ -87,6 +99,15 @@ export class PreferenceLinkController {
     return this.preferences.linkFor(company, id, brand || undefined);
   }
 
+  /** "Copy preference link" on the contact page (audited, like every link handed out). */
+  @Post('copy')
+  @HttpCode(200)
+  @RequirePermission('contacts:edit')
+  copy(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    const { brandId } = objectWithOnly(body ?? {}, ['brandId']);
+    return this.preferences.linkFor(company, id, typeof brandId === 'string' && brandId ? brandId : undefined);
+  }
+
   @Post('revoke')
   @HttpCode(200)
   @RequirePermission('contacts:edit')
@@ -101,7 +122,21 @@ export class PublicPreferencesController {
   constructor(
     @Inject(PreferencesService) private readonly preferences: PreferencesService,
     @Inject(RightsRequestsService) private readonly requests: RightsRequestsService,
+    @Inject(Database) private readonly database: Database,
   ) {}
+
+  /**
+   * MF-4: every POST under /v1/public/preferences/* is limited per link and per address
+   * (request-limits.ts). The link is never stored: its hash names the counter.
+   */
+  private async limit(request: Request, token: string, name: string, perToken: number, perAddress: number, seconds: number): Promise<void> {
+    const address = request.headers[CLIENT_IP_HEADER];
+    const tokenKey = createHash('sha256').update(String(token)).digest('hex').slice(0, 32);
+    await checkLimits(this.database.pool, [
+      { key: `${name}:token:${tokenKey}`, max: perToken, seconds },
+      { key: `${name}:ip:${typeof address === 'string' ? address : 'unknown'}`, max: perAddress, seconds },
+    ]);
+  }
 
   @Get('preferences/:token')
   @Public()
@@ -113,23 +148,35 @@ export class PublicPreferencesController {
   @Post('preferences/:token')
   @HttpCode(200)
   @Public()
-  save(@Param('token') token: string, @Body() body: unknown, @Headers('user-agent') userAgent?: string) {
+  async save(@Req() request: Request, @Param('token') token: string, @Body() body: unknown, @Headers('user-agent') userAgent?: string) {
+    await this.limit(request, token, 'pref-save', 30, 300, 15 * 60);
     return this.preferences.save(token, body, userAgent);
   }
 
-  /** "Request my data" / "Delete my data": { type: access | erasure } → a rights request (verified by the link). */
+  /**
+   * "Request my data" / "Delete my data": { type: access | erasure } → a rights request that waits
+   * for the person to confirm by the link emailed to the address on file (WD-25). Answers
+   * { received, status: awaiting_confirmation | needs_identity_check | already_open }.
+   */
   @Post('preferences/:token/requests')
   @HttpCode(201)
   @Public()
-  async request(@Param('token') token: string, @Body() body: unknown) {
+  async request(@Req() request: Request, @Param('token') token: string, @Body() body: unknown) {
+    await this.limit(request, token, 'pref-request', 5, 60, 60 * 60);
     const { type } = objectWithOnly(body, ['type']);
     if (type !== 'access' && type !== 'erasure') throw ApiError.invalidFields([{ field: 'type', code: 'invalid_choice' }]);
-    const tenantId = await this.preferences.withToken(token, async (client, found) => {
-      await this.requests.createIn(client, { contactId: found.contactId, type, receivedVia: 'preference_page', details: null, recordedBy: null });
-      return found.tenantId;
-    });
-    await this.requests.raiseDue(tenantId);
-    return { received: true };
+    const outcome = await this.preferences.withToken(token, (client, found) => this.requests.fromPreferencePage(found.tenantId, client, found.contactId, type));
+    await this.requests.sendConfirmation(outcome.email);
+    return { received: true, status: outcome.result };
+  }
+
+  /** The person pressed "Confirm my request" on the page the emailed link opens. */
+  @Post('privacy-confirm/:token')
+  @HttpCode(200)
+  @Public()
+  async confirm(@Req() request: Request, @Param('token') token: string) {
+    await this.limit(request, token, 'privacy-confirm', 10, 60, 15 * 60);
+    return this.requests.confirmByLink(token);
   }
 
   /** RFC 8058 one-click (List-Unsubscribe-Post): no same-origin check, any body; withdraws email consent. */

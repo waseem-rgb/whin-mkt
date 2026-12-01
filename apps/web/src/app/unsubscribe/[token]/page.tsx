@@ -20,6 +20,8 @@ export default async function UnsubscribePage(props: { params: Promise<{ token: 
   const page = await loadPreferences(token);
   const shown = page?.language ?? 'en';
   const t = translator(MESSAGES[shown]);
+  // The sender's name: the brand, or the company when the brand has none.
+  const sender = page ? page.brand.name || page.companyName : '';
   return (
     <main className="notice-page" lang={shown} dir={directionOf(shown)}>
       <div className="notice-sheet">
@@ -27,9 +29,9 @@ export default async function UnsubscribePage(props: { params: Promise<{ token: 
         <Card className="preference-card">
           {page ? (
             <I18nProvider locale={shown} messages={MESSAGES[shown]}>
-              <p className="muted">{page.brand.name}</p>
+              <p className="muted">{sender}</p>
               <h1>{t('preferences.unsubscribeTitle')}</h1>
-              <p>{t('preferences.unsubscribeText', { brand: page.brand.name })}</p>
+              <p>{t('preferences.unsubscribeText', { brand: sender })}</p>
               <UnsubscribeButton token={token} />
               <p>
                 <Link href={`/preferences/${token}`}>{t('preferences.manageAll')}</Link>

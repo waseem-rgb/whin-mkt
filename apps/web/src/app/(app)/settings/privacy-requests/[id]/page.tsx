@@ -1,7 +1,6 @@
 import '../../../audience/contacts.css';
 import '../../../audience/import.css';
-import { Breadcrumbs, ErrorState } from '@whinora/whin-ui';
-import Link from 'next/link';
+import { ErrorState } from '@whinora/whin-ui';
 import { NoAccess } from '@/components/no-access';
 import { PrivacyRequestDetail } from '@/components/privacy/privacy-requests';
 import { getI18n } from '@/i18n/server';
@@ -20,9 +19,6 @@ export default async function PrivacyRequestPage(props: { params: Promise<{ id: 
   const detail = await serverGet<RequestDetail>(`/v1/privacy/requests/${encodeURIComponent(id)}`);
   if (!detail) return <ErrorState title={t('privacy.loadFailed')} />;
   return (
-    <>
-      <Breadcrumbs linkAs={Link} items={[{ label: t('privacy.title'), href: '/settings/privacy-requests' }, { label: `#${detail.request.number}` }]} />
-      <PrivacyRequestDetail key={detail.request.id} detail={detail} timeZone={result.session.company?.timeZone ?? 'UTC'} />
-    </>
+    <PrivacyRequestDetail key={detail.request.id} detail={detail} timeZone={result.session.company?.timeZone ?? 'UTC'} />
   );
 }

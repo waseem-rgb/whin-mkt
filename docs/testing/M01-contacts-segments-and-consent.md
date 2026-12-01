@@ -16,7 +16,7 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 
 1. **Docker Desktop** is running (whale icon in the menu bar). Open **Terminal** and go to the repo: `cd ~/Projects/whinora-marketing/whin-mkt`.
 2. Run `pnpm db:reset` → it ends with "Database whinmkt is fresh: …". This puts back the sample data the steps count on: 25 sample contacts in each company, their consent records and timelines, and the sample privacy notices (Lotus Retail: English and Hindi version 2, with version 1 older; Desert Bloom: English and Arabic version 1). No CRM is connected.
-3. Run `pnpm start:all` and leave the window open until it says "WHIN-MKT workspace running on http://localhost:5180".
+3. Run `pnpm start:all` and leave the window open until it says "WHIN-MKT workspace running on http://localhost:5180". Then open **http://localhost:3200** in the browser (the app; 5180 is only the project workspace, not the app).
 4. **Signing in.** All sample people use the password `Whin-Mkt-Local-2026`. After the password, open the test mailbox http://localhost:8026, click the newest message to that address and type the 6-digit code from its subject.
 
    | Name used in the steps | Sign in with | Role |
@@ -34,6 +34,8 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 ---
 
 ## M01-01 · Contact record
+
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
 
 Everything here works with **no CRM connected** (WHIN-MKT on its own). Steps 1.12–1.13 then connect the mock CRM.
 
@@ -56,6 +58,8 @@ Everything here works with **no CRM connected** (WHIN-MKT on its own). Steps 1.1
 
 ## M01-03 · Consent ledger
 
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
+
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 3.1 | As **Priya**, open **Meena Krishnan** → **Consent** tab. | Five rows: Email, WhatsApp, SMS, Calls, Profiling — each "Not asked" with **Record consent** and **Object**. "History" says "No consent recorded yet." | | |
@@ -69,11 +73,13 @@ Everything here works with **no CRM connected** (WHIN-MKT on its own). Steps 1.1
 | 3.9 | Settings → **Audit log**. Look at the newest entries. | Entries "create · consent" for Meena's three changes (purpose, status, source — no IP or device), and "create/update · contact" entries where the email shows masked like `m***@example.in` and phones like `+91******2345`. | | |
 | 3.10 | Sign in as **Arjun** (Marketer). Open any contact → Consent. | Arjun can also record, withdraw and object (contacts:edit). | | |
 | 3.11 | Sign in as **Rohan** (Viewer). Menu → Contacts & segments. | A "no access" page instead of the list (viewers never see personal data). | | |
-| 3.12 | Sign in as **Sam Agency** at Lotus Retail. Open Contacts. | Only contacts of **Lotus Home** are listed (fewer than Priya sees). Add contact offers only the Lotus Home brand. | | |
+| 3.12 | Sign in as **Sam Agency** at Lotus Retail. Open Contacts. | Only contacts of **Lotus Home** are listed: right after a fresh `pnpm db:reset` the badge says **19** (Priya sees 25); after M01-01 it also counts Meena, the Test contact and the CRM contacts (all Lotus Home), and Aarav S. is gone (merged). No Lotus Kids-only contact (e.g. Diya Reddy, Meera Joshi) is listed. Add contact offers only the Lotus Home brand. | | |
 | 3.13 | As **Layla** (Desert Bloom), open Contacts. | Only Desert Bloom's 25 contacts with Gulf names and `+971` numbers; none of Lotus Retail's. Some show "WhatsApp: Objected" (red). | | |
 | 3.14 | Switch the language to **العربية**, open a contact → Consent. Then to **हिन्दी**. | The page is right-to-left in Arabic; purposes, statuses and buttons are in Arabic, then in Hindi. Emails and phones stay left-to-right. | | |
 
 ## M01-04 · Privacy notices
+
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
@@ -93,6 +99,8 @@ Everything here works with **no CRM connected** (WHIN-MKT on its own). Steps 1.1
 
 ## M01-02 · Import contacts with consent proof
 
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
+
 Sample files: `docs/testing/samples/m01-import-contacts.csv` (3 Indian and 1 UAE contact, and **one bad row**) and `docs/testing/samples/m01-import-contacts.xlsx` (Arabic column names; Indian and UAE rows).
 
 | # | Steps | Expected result | Result | Notes |
@@ -105,33 +113,37 @@ Sample files: `docs/testing/samples/m01-import-contacts.csv` (3 Indian and 1 UAE
 | 2.6 | Leave every purpose on "No consent". | A note says the contacts will be imported as **not marketable** (no consent recorded). | | |
 | 2.7 | Set **Email** to "From a column in the file" and **WhatsApp** to "From a column in the file". | A "Proof of consent" box appears; **Check every row** is greyed out until "How was consent collected?" and "Date collected" are filled. Type `Diwali store sign-up sheets`, pick 20 Oct 2026, notice = the English v2, reference `Box 4`. **Check every row**. | | |
 | 2.8 | Review step. | "3 problems found", all on row 6: Email (not a valid email), Mobile (not a valid phone number) and Email consent ("Use yes or no…"). "Nothing will be imported until every row is right." | | |
-| 2.9 | Click the grid's **Export / CSV** button. | A CSV downloads with Row, Column, Problem. Then click **Fix and upload again**. Open the CSV file in a text editor, delete the last line (Layla Haddad), save. | | |
+| 2.9 | Click the grid's **Export / CSV** button. | A CSV downloads with Row, Column, Problem. Then click **Fix and upload again**. In Finder, copy `docs/testing/samples/m01-import-contacts.csv` to the Desktop and open the copy with **TextEdit**. Menu **Format → Make Plain Text** (if offered), delete the last line (Layla Haddad), then **File → Save** keeping the name ending `.csv` and the encoding **Unicode (UTF-8)**. | | |
 | 2.10 | Upload the fixed file, accept the mapping, same consent choices and proof, **Check every row**. | No problems. Counts: 4 new contacts, 3 marketable, 1 not marketable, consent records. The preview shows each row with "New" and its consent chips (Kavya Nair: "Not marketable"). Indian mobiles show as +91…, Omar's as +971…. | | |
 | 2.11 | **Import 4 contacts**. | "Import finished" with the counts; the history lists the file, Priya Sharma, the time, **Imported**. | | |
 | 2.12 | Contacts → search `priya.sharma.sample` → open her → Consent tab and Timeline. | Consent: Email **given** and WhatsApp **given**, source Import, date 20 Oct 2026, proof mentions the file and "Diwali store sign-up sheets". Timeline: "Imported" and consent events. | | |
-| 2.13 | Import the same fixed CSV again, choose **Update their details**, consent Email "Everyone in the file agreed", proof filled. | 4 updated, 0 new. Kavya Nair (who had no email consent… she had "no" = withdrawn) **keeps** her withdrawn email consent: consent is never overwritten. | | |
+| 2.13 | First open **Kavya Nair** (imported in 2.11) → Consent. Then import the same fixed CSV again, choose **Update their details**, consent Email "Everyone in the file agreed", proof filled. | Before: Kavya's row in the file says `no` for email, so her Email shows **Withdrawn** (source Import). The import: 4 updated, 0 new. Afterwards Kavya's Email is **still Withdrawn**: an imported "given" is dated the collection day, never later than her withdrawal, so it does not override it. | | |
 | 2.14 | Import `m01-import-contacts.xlsx`. Then Settings → **Audit log**. | The Arabic headings are matched automatically (الاسم الأول → First name, البريد الإلكتروني → Email…). After importing, the audit log has an **import** entry by Priya with the file name and counts, and **no** email addresses. | | |
 
 ## M01-08 · Preference centre and unsubscribe
 
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
+
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 8.1 | As **Priya**, open a sample contact that has email consent **given** (e.g. Aditya …). In the browser address bar replace the page with `http://localhost:3200/api/v1/contacts/<the contact's id from the address>/preference-link`. | A short text answer with `preferencesUrl` and `unsubscribeUrl`. Copy the `preferencesUrl`. | | |
-| 8.2 | Open the preferences link in a **private window** (not signed in). | "Your message preferences" for the contact's brand, in the contact's language, greeting by first name, the email shown masked (a***@…), one tick box per purpose (Email ticked), links to the privacy notice and the other languages. | | |
+| 8.1 | As **Priya**, open the contact **Arjun Nair** (Lotus Home, email consent given). Header **Actions** (`…`) → **Copy preference link**. | A green message: "Preference link copied. Send it only to this person: it opens their preferences without a password." Settings → Audit log shows a new entry **Exported · contact · Arjun Nair** (the link itself is not in the log). | | |
+| 8.2 | Paste the link in a **private window** (not signed in). | "Your message preferences" with **Lotus Home** above the title (never empty or "null"), in English, "Hello Arjun…", "For a***@example.in", one tick box per purpose (Email ticked), links to the privacy notice and the other languages. | | |
 | 8.3 | Switch to **العربية**. | The page turns right-to-left and Arabic. | | |
 | 8.4 | Untick **Email**, tick **SMS**, **Save my choices**. | "Saved. Your choices apply to the very next message." | | |
 | 8.5 | As Priya, the contact → Consent tab. | Two new records: Email **withdrawn** and SMS **given**, source **Preference centre**, with the address and browser as proof. | | |
 | 8.6 | Back in the private window: **Unsubscribe from all marketing**. | Saved; every box is unticked. The contact's consent shows every purpose withdrawn. | | |
 | 8.7 | Change one letter in the middle of the link and open it. | "This link is not valid any more" (no other details). | | |
-| 8.8 | Open the `unsubscribeUrl` (…/u/…) in the private window. | It moves to an "Unsubscribe from emails" page naming the brand with one **Unsubscribe** button; nothing changes until you press it. Press it → "Done. You will get no more marketing emails from us." | | |
-| 8.9 | One-click (what Gmail does): in Terminal run `curl -i -X POST -d "List-Unsubscribe=One-Click" "<the unsubscribeUrl>"`. | `HTTP/1.1 200`. The contact's email consent is withdrawn (already withdrawn: no new record). | | |
+| 8.8 | In the private window change `/preferences/` in the address to `/u/` and open it. | It moves to an "Unsubscribe from emails" page: **Lotus Home** on top and "You will stop getting marketing emails from Lotus Home." with one **Unsubscribe** button; nothing changes until you press it. Press it → "Done. You will get no more marketing emails from us." | | |
+| 8.9 | One-click (what Gmail does): in Terminal run `curl -i -X POST -d "List-Unsubscribe=One-Click" "<the /u/ address from 8.8>"`. | `HTTP/1.1 200`. The contact's email consent is withdrawn (already withdrawn: no new record). | | |
 | 8.10 | In the private window open `http://localhost:3200/preferences/abc.def.ghi`. | "This link is not valid any more". Links cannot be guessed; an erased contact's links stop working too (M01-05 step 5.9). | | |
-| 8.11 | Settings → **Privacy requests** → **Try a STOP message**: Channel SMS, From number = the phone of a contact with SMS consent given (e.g. from step 8.4), Message `stop`. **Receive this message**. | "Opted out: consent withdrawn" and the reply "You will no longer get marketing messages from Lotus Home on this channel. Reply START to join again." (in the contact's language). The contact's SMS consent is **withdrawn**, source **STOP keyword**, and the timeline shows it. | | |
-| 8.12 | Same number, Message `START`. | "Opted in again" and the opt-in reply. Then send `START` on **WhatsApp** for the same number: "START not allowed…" or "Nothing to change" (re-opt-in only on the channel that was stopped). | | |
+| 8.11 | Settings → **Privacy requests** → **Try a STOP message**: Channel SMS, From number `+919820031676` (**Diya Reddy**, Lotus Kids, SMS consent given), Message `stop`. **Receive this message**. | "Opted out: consent withdrawn" and the reply "You will no longer get marketing messages from Lotus Kids on this channel. Reply START to join again." Diya's SMS consent is **Withdrawn**, source **STOP keyword**, and her timeline shows it. | | |
+| 8.12 | Same number, Message `START`. Then Channel **WhatsApp**, same number, `START`. | SMS: "Opted in again" and the reply "You will get marketing messages from Lotus Kids on this channel again. Reply STOP to stop." WhatsApp: "START not allowed: no earlier consent on this channel" (re-opt-in only on the channel that was stopped). | | |
 | 8.13 | Message `रोकें` on SMS. Then `please stop calling` . | First: opted out (Hindi keyword). Second: "Not a keyword: an ordinary message". | | |
 | 8.14 | Sign in as **Layla** (Desert Bloom) → Settings → Privacy requests → test form: SMS, a Desert Bloom contact's phone (with SMS consent), Message `B`. | Opted out; the reply is in the contact's language (Arabic for Arabic contacts). | | |
 
 ## M01-05 · Data-subject rights requests
+
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
@@ -144,13 +156,20 @@ Sample files: `docs/testing/samples/m01-import-contacts.csv` (3 Indian and 1 UAE
 | 5.7 | Record an **Object to marketing** request for another contact; open it → **Record objection for all purposes**. | Completed; the contact's consent shows **objected** for Email, WhatsApp, SMS, Calls and Profiling. | | |
 | 5.8 | Record an **Erase their data** request for `kavya.nair.sample@example.in` (imported in M01-02). Open it → **Erase personal data**. Type `erase` (lower case). | The confirm button stays disabled until you type `ERASE` exactly. Type `ERASE` → confirm. | | |
 | 5.9 | After erasing. | "The person's data was erased." Status Completed; the person shows as "Erased person". Contacts list → filter Archived: the contact has no name/email/phone. Its consent records are still listed. **Restore** is refused: "This person's data was erased…". | | |
+| 5.9a | As Priya: Contacts → **Add contact**, Email `kavya.nair.sample@example.in`, **Save**. | Saving is refused with a yellow box: "This email or phone number belonged to a person whose data was erased at their request…" and a tick box "The person asked to be added again: save anyway" (only Owners and Marketing managers see it; Arjun sees "Only someone who manages privacy requests can add this person again."). **Cancel** (do not add her). | | |
 | 5.10 | Import `m01-import-contacts.csv` (fixed) again with **Update their details**. | The review counts "1 erased people, not re-added": Kavya is not re-imported. | | |
 | 5.11 | Settings → Audit log, filter the erased contact. | An **erase** entry naming the request, the fields erased and "tombstones: 1"; it contains no name, email or phone. | | |
-| 5.12 | From the preference page of another contact (M01-08 step 8.2): **Delete my data**. | "Thank you. We received your request to delete your data." As Priya: a new request "Erase their data", received by **Preference page**. | | |
+| 5.12 | Open Arjun Nair's preference link again (M01-08 step 8.1) in the private window → **Delete my data**. | A dialog "Ask us to delete your data?" says a confirmation link will be emailed to a***@example.in and that deleting cannot be undone. Nothing is sent until you press **Send the request** → "Almost done: open the link we emailed to a***@example.in within 24 hours to confirm your request." | | |
+| 5.12a | As Priya: Settings → Privacy requests → open the new request (Arjun Nair, "Erase their data", received by **Preference page**). | Status **Awaiting confirmation**, Due "Starts when confirmed". A yellow box: "The person has not confirmed this request yet." with **Record identity check** and **Reject**; there is **no** Download or Erase button. History: Received, "Confirmation email sent to the person". | | |
+| 5.12b | Back in the private window press **Delete my data** → **Send the request** again. | "You already have an open request of this kind. If it is waiting for your confirmation, we have emailed the link again." Priya still sees **one** request. | | |
+| 5.12c | Open the test mailbox http://localhost:8026: the newest message to `arjun.nair@example.in`, "Confirm your request to delete your data". Click **Confirm my request** (use the newest email: asking again made the older link stop working). | A page "Confirm your request" with a **Confirm my request** button; opening it changed nothing yet. Press it → "Thank you. Your request to delete your data is confirmed. We act on it within the time the law sets." Reload and press again → "This confirmation link is not valid any more…". | | |
+| 5.12d | As Priya, reload the request. | Status **New**, due date = today + 30 days; History adds "Confirmed by the person"; **Erase personal data** and the downloads are now there. (A contact with **no email** gets "Needs identity check" instead: staff call them and use **Record identity check** with a note.) | | |
 | 5.13 | Sign in as **Arjun** (Marketer) and as **Sam Agency**: Settings. | No "Privacy requests" tab; opening `/settings/privacy-requests` says they have no access. **Kavya** (Marketing manager) can open it. | | |
 | 5.14 | Sign in as **Layla**: Settings → Privacy requests. | Only Desert Bloom's sample requests (Arabic page right-to-left when the language is Arabic); none of Lotus Retail's. | | |
 
 ## M01-06 · Lists and dynamic segments
+
+_If you ran other sections out of order, run `pnpm db:reset` first (then the sections this one counts on)._
 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |

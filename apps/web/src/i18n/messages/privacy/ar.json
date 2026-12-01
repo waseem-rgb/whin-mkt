@@ -85,5 +85,18 @@
   "privacy.test.result.already": "لا شيء لتغييره",
   "privacy.test.result.refused": "START غير مسموح: لا موافقة سابقة على هذه القناة",
   "privacy.test.result.unknown-sender": "لا توجد جهة اتصال بهذا الرقم",
-  "privacy.test.result.none": "ليست كلمة مفتاحية: رسالة عادية"
+  "privacy.test.result.none": "ليست كلمة مفتاحية: رسالة عادية",
+  "privacy.status.awaiting-confirmation": "بانتظار التأكيد",
+  "privacy.status.needs-identity-check": "يحتاج تحققًا من الهوية",
+  "privacy.dueNotStarted": "يبدأ عند التأكيد",
+  "privacy.notConfirmed": "لم يؤكّد الشخص هذا الطلب بعد.",
+  "privacy.awaitingHelp": "أرسلنا رابط تأكيد إلى البريد الإلكتروني المسجَّل. يبقى تنزيل البيانات والمحو معطّلين حتى يؤكّد الشخص، أو حتى تتحقق من هويته بطريقة أخرى وتسجّل ذلك.",
+  "privacy.identityHelp": "لا يوجد بريد إلكتروني مسجَّل، لذا لم يُرسَل رابط تأكيد. تحقّق من أن الطلب صادر فعلًا عن هذا الشخص (مثلًا اتصل بالرقم المسجَّل)، ثم سجّل التحقق. يبقى تنزيل البيانات والمحو معطّلين حتى ذلك.",
+  "privacy.verifyIdentity": "تسجيل التحقق من الهوية",
+  "privacy.verifyIdentityText": "سجّل هذا فقط عندما تتأكد أن الطلب صادر عن الشخص نفسه. يُحسب تاريخ الاستحقاق من اليوم.",
+  "privacy.verifyIdentityNote": "كيف تحققت",
+  "privacy.identityChecked": "تم تسجيل التحقق من الهوية. بدأ الطلب.",
+  "privacy.event.confirmation-sent": "أُرسل بريد التأكيد إلى الشخص",
+  "privacy.event.confirmed": "أكّده الشخص",
+  "privacy.event.identity-checked": "تحقّق الموظف من الهوية"
 }

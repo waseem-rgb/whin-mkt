@@ -98,6 +98,9 @@ export function ContactForm(props: {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
+  // M01 system test MF-3: the email or phone belonged to an erased person.
+  const [erased, setErased] = useState<{ canConfirm: boolean } | null>(null);
+  const [confirmErased, setConfirmErased] = useState(false);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const { onDirty } = props;
   useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
@@ -117,7 +120,7 @@ export function ContactForm(props: {
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     props.onBusy?.(true);
-    const body = bodyOf(values, props.contact ? initial : null);
+    const body = { ...bodyOf(values, props.contact ? initial : null), ...(erased?.canConfirm && confirmErased ? { confirmErased: true } : {}) };
     const result = props.contact
       ? await api<Contact>(`/v1/contacts/${props.contact.id}`, { method: 'PATCH', body })
       : await api<Contact>('/v1/contacts', { method: 'POST', body });
@@ -126,8 +129,13 @@ export function ContactForm(props: {
       setErrors(fieldErrors(result.problem));
       setProblem(result.problem.fields.length ? null : result.problem.message || t('contacts.saveFailed'));
       if (result.problem.code === 'contact_duplicate') void checkDuplicates();
+      if (result.problem.code === 'contact_previously_erased') {
+        setErased({ canConfirm: result.problem.details?.canConfirm === true });
+        setProblem(null);
+      }
       return;
     }
+    setErased(null);
     setErrors({});
     setProblem(null);
     props.onSaved(result.data);
@@ -141,6 +149,16 @@ export function ContactForm(props: {
         <p className="settings-problem" role="alert">
           {problem}
         </p>
+      )}
+      {erased && (
+        <div className="contact-duplicate" role="alert">
+          <p>{t('contacts.erasedWarning')}</p>
+          {erased.canConfirm ? (
+            <CheckboxField label={t('contacts.erasedConfirm')} checked={confirmErased} onChange={(event) => setConfirmErased(event.target.checked)} />
+          ) : (
+            <p>{t('contacts.erasedNoPermission')}</p>
+          )}
+        </div>
       )}
       {matches.length > 0 && (
         <div className="contact-duplicate" role="status">

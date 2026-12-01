@@ -65,5 +65,6 @@
   "integrations.apiKeyAgain": "أدخل مفتاح API مرة أخرى: لا يُرسل المفتاح المحفوظ أبدًا إلى عنوان أو وضع جديد.",
   "integrations.copyAddress": "نسخ عنوان الـ webhook",
   "integrations.copied": "تم النسخ.",
-  "integrations.copyFailed": "تعذّر النسخ. حدّد العنوان وانسخه بنفسك."
+  "integrations.copyFailed": "تعذّر النسخ. حدّد العنوان وانسخه بنفسك.",
+  "integrations.skippedErased": "تم تخطّي (محوٌ سابق): {count}. لا يُعاد إضافة من مُحيت بياناتهم."
 }

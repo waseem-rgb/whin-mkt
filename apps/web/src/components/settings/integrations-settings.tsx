@@ -43,7 +43,7 @@ export type Connection = {
   updatedAt: string | null;
 };
 
-type Outcome = { ok: boolean; reason: string; message: string; connection: Connection };
+type Outcome = { ok: boolean; reason: string; message: string; connection: Connection; skipped?: Record<string, Record<string, number>> };
 
 /** The data types each link pulls, in the order the card lists them. */
 const SYNC_TYPES: Record<System, string[]> = {
@@ -119,7 +119,9 @@ function ConnectionCard(props: { connection: Connection; canEdit: boolean; timeZ
       return;
     }
     props.onChange(answer.data.connection);
-    setResult({ ok: answer.data.ok, message: kind === 'sync' && answer.data.ok ? t('integrations.syncDone') : reasonText(answer.data.reason) });
+    const erased = answer.data.skipped?.contacts?.erased ?? 0;
+    const syncText = erased ? `${t('integrations.syncDone')} ${t('integrations.skippedErased', { count: erased })}` : t('integrations.syncDone');
+    setResult({ ok: answer.data.ok, message: kind === 'sync' && answer.data.ok ? syncText : reasonText(answer.data.reason) });
   }
 
   async function sendEvent() {

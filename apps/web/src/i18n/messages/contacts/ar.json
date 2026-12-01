@@ -208,5 +208,11 @@
   "contacts.fields.emptyTitle": "لا توجد حقول بعد",
   "contacts.fields.emptyText": "أضف حقلًا لتحفظ المزيد عن جهات اتصالك.",
   "contacts.event.imported": "استيراد",
-  "contacts.event.privacy-request": "طلب خصوصية"
+  "contacts.event.privacy-request": "طلب خصوصية",
+  "contacts.erasedWarning": "هذا البريد الإلكتروني أو رقم الهاتف لشخص مُحيت بياناته بناءً على طلبه. لا تُعِد إضافته إلا إذا طلب ذلك.",
+  "contacts.erasedConfirm": "طلب الشخص إعادة إضافته: احفظ على أي حال",
+  "contacts.erasedNoPermission": "لا يمكن إعادة إضافة هذا الشخص إلا لمن يدير طلبات الخصوصية.",
+  "contacts.copyLink": "نسخ رابط التفضيلات",
+  "contacts.linkCopied": "تم نسخ رابط التفضيلات. أرسله إلى هذا الشخص فقط: فهو يفتح تفضيلاته دون كلمة مرور.",
+  "contacts.linkFailed": "تعذّر نسخ الرابط."
 }

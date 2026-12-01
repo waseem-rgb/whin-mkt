@@ -23,7 +23,7 @@ export async function seedPrivacySamples(client: pg.Client, country: 'IN' | 'AE'
   const days = 30;
   for (const request of REQUESTS) {
     const id = contactId(request.n);
-    const found = await client.query('SELECT 1 FROM contacts.contacts WHERE id = $1', [id]);
+    const found = await client.query(`SELECT 1 FROM contacts.contacts WHERE id = $1 AND tenant_id = current_setting('app.tenant_id')::uuid`, [id]);
     if (!found.rowCount) continue;
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO privacy.requests (contact_id, type, received_via, details, status, received_at, due_on, recorded_by_name, sample)

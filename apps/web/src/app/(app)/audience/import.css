@@ -25,6 +25,9 @@
 .privacy-detail { display: grid; gap: var(--sp-4); }
 .privacy-actions, .privacy-test { display: grid; gap: var(--sp-3); }
 .privacy-test { margin-block-start: var(--sp-5); }
+/* M01 system test MF-4: a preference-page request the person has not confirmed yet. */
+.privacy-unconfirmed { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-input); background: var(--warning-bg); border-inline-start: 4px solid var(--warning); }
+.privacy-unconfirmed p { margin: 0; }
 .privacy-actions h2, .privacy-test h2, .privacy-detail h2 { margin: 0; font-size: var(--fs-h3, 1.125rem); }
 .privacy-test-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
 .privacy-test-result { display: grid; gap: var(--sp-2); }

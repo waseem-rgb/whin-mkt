@@ -85,5 +85,18 @@
   "privacy.test.result.already": "Nothing to change",
   "privacy.test.result.refused": "START not allowed: no earlier consent on this channel",
   "privacy.test.result.unknown-sender": "No contact with this number",
-  "privacy.test.result.none": "Not a keyword: an ordinary message"
+  "privacy.test.result.none": "Not a keyword: an ordinary message",
+  "privacy.status.awaiting-confirmation": "Awaiting confirmation",
+  "privacy.status.needs-identity-check": "Needs identity check",
+  "privacy.dueNotStarted": "Starts when confirmed",
+  "privacy.notConfirmed": "The person has not confirmed this request yet.",
+  "privacy.awaitingHelp": "We emailed a confirmation link to the address on file. Data export and erasure stay off until the person confirms, or until you check their identity another way and record it.",
+  "privacy.identityHelp": "There is no email address on file, so no confirmation link could be sent. Check that the request really comes from this person (for example, call the number on file), then record the check. Data export and erasure stay off until then.",
+  "privacy.verifyIdentity": "Record identity check",
+  "privacy.verifyIdentityText": "Only record this when you are sure the request comes from the person. The due date is counted from today.",
+  "privacy.verifyIdentityNote": "How you checked",
+  "privacy.identityChecked": "Identity check recorded. The request has started.",
+  "privacy.event.confirmation-sent": "Confirmation email sent to the person",
+  "privacy.event.confirmed": "Confirmed by the person",
+  "privacy.event.identity-checked": "Identity checked by staff"
 }

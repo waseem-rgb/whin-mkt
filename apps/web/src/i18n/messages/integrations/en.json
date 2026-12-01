@@ -65,5 +65,6 @@
   "integrations.apiKeyAgain": "Enter the API key again: a saved key is never sent to a new address or mode.",
   "integrations.copyAddress": "Copy the webhook address",
   "integrations.copied": "Copied.",
-  "integrations.copyFailed": "Could not copy. Select the address and copy it yourself."
+  "integrations.copyFailed": "Could not copy. Select the address and copy it yourself.",
+  "integrations.skippedErased": "Skipped (erased): {count}. People whose data was erased are not added again."
 }

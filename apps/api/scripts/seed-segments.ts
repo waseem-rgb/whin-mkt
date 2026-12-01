@@ -1,6 +1,7 @@
 // M01-06: sample segments and a static list per company (`pnpm db:seed`). Fixed ids: seeding again
 // adds nothing and changes nothing a person changed. Runs inside the company's tenant setting
-// (seed.ts). Membership is built by the API shortly after it starts (segments never built yet are
+// (seed.ts), but as the database admin (no row-level security): every query names the company.
+// Membership is built by the API shortly after it starts (segments never built yet are
 // built without "joined" timeline events).
 import type pg from 'pg';
 
@@ -43,7 +44,8 @@ export async function seedSegmentSamples(client: pg.Client, country: 'IN' | 'AE'
   );
   if (list.rowCount) {
     await client.query(
-      `INSERT INTO segments.list_members (list_id, contact_id) SELECT $1, c.id FROM contacts.contacts c WHERE c.id = ANY($2::uuid[]) ON CONFLICT DO NOTHING`,
+      `INSERT INTO segments.list_members (list_id, contact_id) SELECT $1, c.id FROM contacts.contacts c
+        WHERE c.id = ANY($2::uuid[]) AND c.tenant_id = current_setting('app.tenant_id')::uuid ON CONFLICT DO NOTHING`,
       [id(c, 10), [1, 4, 6, 9, 12, 15].map((n) => contactId(c, n))],
     );
   }
@@ -60,11 +62,12 @@ export async function seedSegmentSamples(client: pg.Client, country: 'IN' | 'AE'
     for (const daysAgo of [120, 210]) {
       await client.query(
         `INSERT INTO contacts.events (contact_id, type, occurred_at, summary, source, amount, currency)
-         SELECT c.id, 'purchase', now() - ($2 || ' days')::interval, '{}', 'store', $3, $4 FROM contacts.contacts c WHERE c.id = ANY($1::uuid[])`,
+         SELECT c.id, 'purchase', now() - ($2 || ' days')::interval, '{}', 'store', $3, $4 FROM contacts.contacts c
+          WHERE c.id = ANY($1::uuid[]) AND c.tenant_id = current_setting('app.tenant_id')::uuid`,
         [older, String(daysAgo), country === 'IN' ? '2499.00' : '349.00', country === 'IN' ? 'INR' : 'AED'],
       );
     }
   }
   // Seeding queues every sample contact for a refresh; the first build covers them instead (no "joined" events).
-  await client.query('DELETE FROM segments.changes');
+  await client.query(`DELETE FROM segments.changes WHERE tenant_id = current_setting('app.tenant_id')::uuid`);
 }

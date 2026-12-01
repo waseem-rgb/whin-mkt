@@ -4,7 +4,7 @@ import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { maskEmail } from '../audit/audit-values.js';
 import { AuditService } from '../audit/audit.service.js';
-import type { CompanyContext } from '../identity/session-context.js';
+import { can, type CompanyContext } from '../identity/session-context.js';
 import { IntegrationsService } from '../integrations/integrations.service.js';
 import type { CrmContact } from '../integrations/link-types.js';
 import { ContactEventsService, EVENT_TYPES, type EventType } from './contact-events.service.js';
@@ -25,6 +25,7 @@ import {
 } from './contact-input.js';
 import { checkConsentBody, type ConsentRecord, ConsentService, type ConsentSummary } from './consent.service.js';
 import { NoticesService } from './notices.service.js';
+import { erasedValues } from './tombstones.js';
 
 export type CustomField = {
   id: string;
@@ -420,12 +421,42 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async create(company: CompanyContext, body: unknown): Promise<Contact> {
+  /**
+   * MF-3 (WD-24): an email or phone of an erased person is not added again by mistake. 409
+   * contact_previously_erased, unless the body carries `confirmErased: true` from a person with
+   * privacy:manage (e.g. the person came back and asked to be added); that is written to the audit log.
+   */
+  private async checkErased(client: pg.PoolClient, company: CompanyContext, values: ContactValues, confirmed: boolean, before?: ContactValues): Promise<string[]> {
+    const wanted = [
+      ...(values.email && values.email !== before?.email ? [{ kind: 'email' as const, value: values.email }] : []),
+      ...[values.phone, values.whatsapp]
+        .filter((phone): phone is string => !!phone && phone !== before?.phone && phone !== before?.whatsapp)
+        .map((value) => ({ kind: 'phone' as const, value })),
+    ];
+    const erased = await erasedValues(client, wanted);
+    if (!erased.size) return [];
+    const fields = [...new Set([...erased].map((item) => (item.startsWith('email:') ? 'email' : values.phone && item === `phone:${values.phone}` ? 'phone' : 'whatsapp')))];
+    if (!confirmed || !can(company, 'privacy:manage')) {
+      throw new ApiError(409, 'contact_previously_erased', fields.map((field) => ({ field, code: 'contact_previously_erased' })), {}, { canConfirm: can(company, 'privacy:manage') });
+    }
+    return fields;
+  }
+
+  /** `confirmErased` is not a contact field: taken off the body before the fields are checked. */
+  private static confirmFlag(body: unknown): { body: unknown; confirmed: boolean } {
+    if (typeof body !== 'object' || body === null || Array.isArray(body) || !('confirmErased' in body)) return { body, confirmed: false };
+    const { confirmErased, ...rest } = body as Record<string, unknown>;
+    return { body: rest, confirmed: confirmErased === true };
+  }
+
+  async create(company: CompanyContext, rawBody: unknown): Promise<Contact> {
+    const { body, confirmed } = ContactsService.confirmFlag(rawBody);
     const id = await this.database.inTenant(company.tenantId, async (client) => {
       const values = checkContact(body, { companyCountry: await this.companyCountry(client), definitions: await this.definitions(client) });
       await this.checkBrands(client, company, values);
       await this.checkOwner(client, values.ownerId);
       await this.refuseDuplicate(client, values);
+      const reAdded = await this.checkErased(client, company, values, confirmed);
       const linked = await this.crmLinked(client);
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO contacts.contacts (first_name, last_name, display_name, email, phone, whatsapp, language, city, country,
@@ -435,14 +466,19 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       );
       const created = rows[0]!.id;
       await this.events.record(client, { contactId: created, type: 'created', source: values.source, actorId: company.userId, summary: {} });
-      await this.audit.record(client, { action: 'create', record: { type: 'contact', id: created, label: values.displayName }, after: auditValues(values) });
+      await this.audit.record(client, {
+        action: 'create',
+        record: { type: 'contact', id: created, label: values.displayName },
+        after: { ...auditValues(values), ...(reAdded.length && { reAddedAfterErasure: reAdded }) },
+      });
       return created;
     }).catch(duplicateFromIndex);
     this.pushLater(company.tenantId, id);
     return this.get(company, id);
   }
 
-  async update(company: CompanyContext, id: string, body: unknown): Promise<Contact> {
+  async update(company: CompanyContext, id: string, rawBody: unknown): Promise<Contact> {
+    const { body, confirmed } = ContactsService.confirmFlag(rawBody);
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
       if (row.status !== 'active') throw new ApiError(409, 'contact_archived');
@@ -451,6 +487,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       if (values.brandIds.join() !== before.brandIds.join()) await this.checkBrands(client, company, values, before.brandIds);
       if (values.ownerId !== before.ownerId) await this.checkOwner(client, values.ownerId);
       await this.refuseDuplicate(client, values, id);
+      const reAdded = await this.checkErased(client, company, values, confirmed, before);
       const linked = await this.crmLinked(client);
       await client.query(
         `UPDATE contacts.contacts SET first_name = $1, last_name = $2, display_name = $3, email = $4, phone = $5, whatsapp = $6,
@@ -459,7 +496,12 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
          WHERE id = $18`,
         [...this.columns(values), linked, company.userId, id],
       );
-      await this.audit.record(client, { action: 'update', record: { type: 'contact', id, label: values.displayName }, before: auditValues(before), after: auditValues(values) });
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'contact', id, label: values.displayName },
+        before: auditValues(before),
+        after: { ...auditValues(values), ...(reAdded.length && { reAddedAfterErasure: reAdded }) },
+      });
     }).catch(duplicateFromIndex);
     this.pushLater(company.tenantId, id);
     return this.get(company, id);
@@ -571,6 +613,8 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
         [...this.columns(values), company.userId, survivorId],
       );
       const moved = await client.query('UPDATE contacts.events SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
+      // Each side's current choice per purpose, before the merged contact's records are copied.
+      const beforeCopy = await this.consent.summaries(client, [survivorId, mergedId]);
       const copied = await client.query(
         `INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at, notice_version_id, language, ip,
            user_agent, proof, recorded_by, recorded_by_name, copied_from, sample)
@@ -578,6 +622,22 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
            FROM contacts.consent_records WHERE contact_id = $2 ORDER BY seq`,
         [survivorId, mergedId, company.userId, company.userName],
       );
+      // A copied older "given" must never undo either side's withdrawal or objection (M01 system
+      // test CAN-WAIT 4): when the survivor's current status would now be "given", the stricter
+      // choice is recorded again on the survivor, as of now.
+      const afterCopy = (await this.consent.summaries(client, [survivorId])).get(survivorId)!;
+      let reapplied = 0;
+      for (const purpose of PURPOSES) {
+        const sides = [beforeCopy.get(survivorId)![purpose], beforeCopy.get(mergedId)![purpose]];
+        const stricter = sides.includes('objected') ? 'objected' : sides.includes('withdrawn') ? 'withdrawn' : null;
+        if (!stricter || afterCopy[purpose] === 'withdrawn' || afterCopy[purpose] === 'objected') continue;
+        await this.consent.record(
+          client,
+          { contactId: survivorId, purpose, status: stricter, source: 'manual', proof: `Merge: one of the merged contacts had ${stricter} this consent`, recordedBy: { id: company.userId, name: company.userName } },
+          survivor.display_name,
+        );
+        reapplied += 1;
+      }
       await this.events.record(client, {
         contactId: survivorId,
         type: 'merged',
@@ -588,7 +648,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
         action: 'merge',
         record: { type: 'contact', id: survivorId, label: survivor.display_name },
         before: { ...auditValues(before), mergedContactId: null },
-        after: { ...auditValues(values), mergedContactId: mergedId, eventsMoved: moved.rowCount ?? 0, consentRecordsCopied: copied.rowCount ?? 0 },
+        after: { ...auditValues(values), mergedContactId: mergedId, eventsMoved: moved.rowCount ?? 0, consentRecordsCopied: copied.rowCount ?? 0, withdrawalsReapplied: reapplied },
       });
     });
     this.pushLater(company.tenantId, survivorId);
@@ -727,8 +787,9 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
    * CRM id and its empty fields filled; a new one is created (source crm, the first brand). No
    * consent is taken from the CRM (it sends none).
    */
-  async pullFromCrm(tenantId: string, items: CrmContact[]): Promise<void> {
-    if (!items.length) return;
+  async pullFromCrm(tenantId: string, items: CrmContact[]): Promise<{ skippedErased: number }> {
+    let skippedErased = 0;
+    if (!items.length) return { skippedErased };
     await this.database.inTenant(tenantId, async (client) => {
       const country = await this.companyCountry(client);
       const brand = (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE status = 'active' ORDER BY created_at LIMIT 1`)).rows[0]?.id;
@@ -751,6 +812,12 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
         if (!brand) continue;
+        // MF-3 (WD-24): an erased person is never brought back by a CRM pull.
+        const erased = await erasedValues(client, [...(email ? [{ kind: 'email' as const, value: email }] : []), ...(phone ? [{ kind: 'phone' as const, value: phone }] : [])]);
+        if (erased.size) {
+          skippedErased += 1;
+          continue;
+        }
         const displayName = [item.firstName, item.lastName].filter(Boolean).join(' ') || email || phone!;
         const created = await client.query<{ id: string }>(
           `INSERT INTO contacts.contacts (first_name, last_name, display_name, email, phone, country, source, brand_ids, crm_id, crm_status, crm_synced_at, language)
@@ -766,6 +833,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
         });
       }
     });
+    return { skippedErased };
   }
 }
 

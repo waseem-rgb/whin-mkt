@@ -131,7 +131,7 @@ export async function seed(adminUrl: string, password: string, log = console.log
           if (rowCount && brands) {
             await client.query(
               `INSERT INTO identity.membership_brands (user_id, brand_id)
-               SELECT $1, id FROM tenant.brands WHERE name = ANY($2::text[])`,
+               SELECT $1, id FROM tenant.brands WHERE name = ANY($2::text[]) AND tenant_id = current_setting('app.tenant_id')::uuid`,
               [userIds.get(user.email), brands],
             );
           }
