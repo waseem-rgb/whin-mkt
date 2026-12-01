@@ -64,7 +64,22 @@ Result: Pending
 | 2.10 | Run `pnpm stop:all` in the WHIN-MKT folder | WHIN-MKT stops; WHIN-Finance (if running) keeps running | | |
 | 2.11 | Open `docs/adr/0001-stack.md` in the docs viewer (http://localhost:5180/docs.html) | Status says **Accepted**, with the stack table and the ports table | | |
 
-_Sections for M00-03 to M00-10 are added when each story starts._
+## M00-06 · Languages: English, Arabic, Hindi
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | Open http://localhost:3200 | Top right: a language switch **English · العربية · हिन्दी**, with English pressed | | |
+| 6.2 | Click **العربية** | Whole page in Arabic and mirrored: title on the right, switch on the left, status chips on the left of each row; Arabic font | | |
+| 6.3 | Reload the page | Still Arabic (the choice is remembered on this device) | | |
+| 6.4 | Click **हिन्दी** | Page in Hindi in the Devanagari font; "WHIN-MKT", "API" and currency codes stay in Latin letters | | |
+| 6.5 | Look at **Sample figures** in each language | India company: **INR 12,34,567.50** (lakh grouping); UAE company: **AED 1,234,567.50**; the currency code is always shown; digits are 0–9 in every language | | |
+| 6.6 | Phone width (390 px) in Arabic and in Hindi | Nothing cut off; the switch wraps under the title | | |
+| 6.7 | Open http://localhost:3200/api/v1/nothing-here in a browser set to Arabic (or send `Accept-Language: ar`) | The error message is in Arabic | | |
+| 6.8 | Click **English** | Back to English, left to right | | |
+
+Note: "language choice saved on the user" is finished in M00-04 (when users exist); until then it is saved on the device.
+
+_Sections for M00-03, M00-04, M00-05 and M00-07 to M00-10 are added when each story starts._
 
 ## Sign-off
 

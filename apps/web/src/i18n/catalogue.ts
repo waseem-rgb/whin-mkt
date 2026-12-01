@@ -1,0 +1,32 @@
+// All translations, server side. Each area of the app has its own folder in messages/ with
+// en.json, ar.json and hi.json (so parallel builders never edit the same file); add the folder
+// to NAMESPACES below. Keys are "<area>.<name>" and must exist in all three languages
+// (catalogue.test.ts checks it). The browser only receives the one language a page needs.
+import commonAr from './messages/common/ar.json';
+import commonEn from './messages/common/en.json';
+import commonHi from './messages/common/hi.json';
+import type { Locale } from './locale-basics';
+
+const NAMESPACES = {
+  common: { en: commonEn, ar: commonAr, hi: commonHi },
+} as const;
+
+type EnglishOf<N> = N extends { en: infer E } ? E : never;
+type Union<T> = (T extends unknown ? (x: T) => void : never) extends (x: infer I) => void ? I : never;
+
+/** Every text of one language, by key. */
+export type Messages = Union<EnglishOf<(typeof NAMESPACES)[keyof typeof NAMESPACES]>>;
+export type MessageKey = keyof Messages & string;
+
+function merged(locale: Locale): Record<string, string> {
+  return Object.assign({}, ...Object.values(NAMESPACES).map((namespace) => namespace[locale]));
+}
+
+export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
+  en: merged('en') as Record<MessageKey, string>,
+  ar: merged('ar') as Record<MessageKey, string>,
+  hi: merged('hi') as Record<MessageKey, string>,
+};
+
+/** For the completeness test: each area's three catalogues. */
+export const CATALOGUES = NAMESPACES as unknown as Record<string, Record<Locale, Record<string, string>>>;
