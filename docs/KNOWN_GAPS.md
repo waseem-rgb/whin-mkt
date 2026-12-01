@@ -10,3 +10,4 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M00-04 | Roles are stored but only "owner or not" is checked; Agency is not yet limited to assigned brands; members cannot be removed or have their role changed | M00-05 |
 | M00-04 | A new company's defaults (currency, time zone, fiscal year, number format) come from `company-input.ts`, not the country pack | M00-07 (country-pack engine) |
 | M00-04 | No "forgot password" or "change password" yet, and no way to create a new company outside `pnpm db:seed` (local mode has no public sign-up) | Ask the owner which story (not in M00) |
+| M00-07 build | The country-pack API (`GET /v1/country-packs`, `GET /v1/country-packs/:code`, `POST /v1/country-packs/check`) now needs a session (M00-04) but has no permission check yet (marked `// M00-05` in the controller) | M00-05 |

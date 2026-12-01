@@ -126,6 +126,17 @@ const MESSAGES = {
     ar: 'لست عضوًا في أي شركة بعد.',
     hi: 'आप अभी किसी कंपनी के सदस्य नहीं हैं।',
   },
+  // M00-07
+  country_pack_unknown: {
+    en: 'There is no country pack for this country yet.',
+    ar: 'لا توجد حزمة دولة لهذا البلد بعد.',
+    hi: 'इस देश के लिए अभी कोई कंट्री पैक नहीं है।',
+  },
+  field_invalid: {
+    en: 'This value is not valid.',
+    ar: 'هذه القيمة غير صالحة.',
+    hi: 'यह मान मान्य नहीं है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

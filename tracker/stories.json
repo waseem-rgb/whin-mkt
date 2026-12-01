@@ -398,13 +398,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "In progress",
+   "status": "Done",
    "owner": "",
    "branch": "story/M00-07-country-pack-engine",
    "startedAt": "2026-12-01",
-   "builtAt": null,
-   "doneAt": null,
-   "commit": "",
+   "builtAt": "2026-12-01",
+   "doneAt": "2026-12-01",
+   "commit": "9840a30",
    "notes": ""
   },
   {
@@ -1404,7 +1404,7 @@
    "story": "As a UAE marketer, I want promotional SMS to follow TDRA rules so that messages deliver and we stay legal.",
    "acceptance": [
     "Promotional sender must start with AD- (≤ 11 chars)",
-    "Only 07:00–21:00 UAE time; later sends move to 07:00",
+    "Only inside the UAE promotional window from the country pack (working decision 09:00–18:00, WD-15); later sends move to the next opening",
     "Opt-out text added; DNCR scrubbed",
     "Local-entity check in setup"
    ],
