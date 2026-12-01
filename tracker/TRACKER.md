@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 17 of 106 stories done (16%) · To do: 89 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 17
+**Progress:** 17 of 106 stories done (16%) · To do: 88 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 17
 
 ## Modules
 
@@ -56,7 +56,7 @@ Contact store, import, lists, dynamic segments, consent ledger, DPDP / UAE PDPL 
 | M01-03 | Consent ledger | Must | L | Done | `story/M01-03-consent-ledger` | 2026-12-01 |
 | M01-04 | Privacy notices | Must | S | Done | `story/M01-04-privacy-notices` | 2026-12-01 |
 | M01-05 | Data-subject rights requests | Must | M | Done | `story/M01-05-data-subject-rights-requests` | 2026-12-01 |
-| M01-06 | Lists and dynamic segments | Must | L | To do |  |  |
+| M01-06 | Lists and dynamic segments | Must | L | In progress | `story/M01-06-lists-and-dynamic-segments` |  |
 | M01-07 | Segment from plain words (Audience agent) | Should | M | To do |  |  |
 | M01-08 | Preference centre and unsubscribe | Must | M | Done | `story/M01-08-preference-centre-and-unsubscribe` | 2026-12-01 |
 
