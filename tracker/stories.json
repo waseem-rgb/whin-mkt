@@ -288,11 +288,11 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M00-02-production-stack-decision-and-project-sk",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": ""
