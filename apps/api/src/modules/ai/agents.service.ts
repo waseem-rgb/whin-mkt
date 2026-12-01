@@ -187,7 +187,7 @@ export class AgentsService implements OnModuleInit {
           json: true,
           schema: STEP_SCHEMA,
           validate: isStepAnswer,
-          maxTokens: 1500,
+          maxTokens: AGENTS[agent].maxStepTokens ?? 1500,
           runId,
           meta: { tools: tools.map((tool) => tool.name), step, agent },
         });
