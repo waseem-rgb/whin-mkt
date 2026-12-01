@@ -376,11 +376,11 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M00-06-languages-english-arabic-hindi",
    "startedAt": "2026-12-01",
-   "builtAt": null,
+   "builtAt": "2026-12-01",
    "doneAt": null,
    "commit": "",
    "notes": "AC4 (language saved on the user) completes in M00-04: until users exist the choice is kept on the device (cookie whinmkt-locale)."
