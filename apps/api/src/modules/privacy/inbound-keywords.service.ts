@@ -76,8 +76,11 @@ export class InboundKeywordsService {
       );
       const brandName = async (brandId: string | undefined) =>
         brandId ? ((await client.query<{ name: string }>('SELECT name FROM tenant.brands WHERE id = $1', [brandId])).rows[0]?.name ?? '') : '';
+      // No brand (an unknown number) or a nameless one: the company's name, never an empty sender.
+      const companyName = async () =>
+        (await client.query<{ display_name: string }>(`SELECT display_name FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]?.display_name ?? '';
       const replyOf = async (kind: 'optOut' | 'optIn', language: ContactLanguage, brandId: string | undefined) =>
-        privacyOf(pack).keywordReplies[kind][language].replaceAll('{brand}', (await brandName(brandId)) || (await brandName(undefined)));
+        privacyOf(pack).keywordReplies[kind][language].replaceAll('{brand}', (await brandName(brandId)) || (await companyName()));
       if (!contacts.length) {
         // An erased person or a stranger: nothing to change; the opt-out is still confirmed.
         const erased = (await erasedValues(client, [{ kind: 'phone', value: from }])).size > 0;

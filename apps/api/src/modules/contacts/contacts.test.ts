@@ -199,7 +199,10 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
 
     const survivor = (await create(owner, { firstName: 'Merge', lastName: 'Keeper', whatsapp: null })).body;
     const merged = (await create(owner, { firstName: 'Merge', lastName: 'Keeper', city: 'Pune', tags: ['webinar'] })).body;
-    await owner.post(`/v1/contacts/${merged.id}/consent`).send({ purpose: 'email', status: 'given', source: 'form', ip: '49.36.1.2' }).expect(201);
+    // A sign-up form's record (with the person's address as proof); staff cannot type an address.
+    await asAdmin((admin) =>
+      admin.query(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at, ip) VALUES ($1, $2, 'email', 'given', 'form', now() - interval '1 day', '49.36.1.2')`, [LOTUS_ID, merged.id]),
+    );
     await owner.post(`/v1/contacts/${merged.id}/events`).send({ type: 'page_visit', summary: { page: '/sale' } }).expect(201);
     const originals = await asAdmin(async (admin) => (await admin.query('SELECT * FROM contacts.consent_records WHERE contact_id = $1', [merged.id])).rows);
 
@@ -210,7 +213,7 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
     const gone = (await owner.get(`/v1/contacts/${merged.id}`).expect(200)).body;
     expect(gone).toMatchObject({ status: 'archived', mergedInto: survivor.id });
     const events = (await owner.get(`/v1/contacts/${survivor.id}/events`).expect(200)).body.items.map((event: { type: string }) => event.type);
-    expect(events).toEqual(expect.arrayContaining(['merged', 'page_visit', 'consent_changed']));
+    expect(events).toEqual(expect.arrayContaining(['merged', 'page_visit']));
     const after = await asAdmin(async (admin) => (await admin.query('SELECT * FROM contacts.consent_records WHERE contact_id = $1', [merged.id])).rows);
     expect(after).toEqual(originals);
     const copies = (await owner.get(`/v1/contacts/${survivor.id}/consent`).expect(200)).body.items;
@@ -218,6 +221,25 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
     expect((await auditOf(survivor.id)).at(-1)).toMatchObject({ action: 'merge' });
     // Archived contacts free their email: a new contact may use it, restoring the merged one may not.
     await owner.post(`/v1/contacts/${merged.id}/status`).send({ status: 'active' }).expect(409);
+  });
+
+  it('CAN-WAIT 4: a merge never turns either side’s withdrawal or objection back into "given"', async () => {
+    const survivor = (await create(owner, { firstName: 'Merge', lastName: `Strict ${unique()}` })).body;
+    const merged = (await create(owner, { firstName: 'Merge', lastName: `Strict ${unique()}` })).body;
+    const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    // The survivor withdrew email 10 days ago; the other record says "given" 2 days ago (an older copy of the person).
+    await owner.post(`/v1/contacts/${survivor.id}/consent`).send({ purpose: 'email', status: 'given', occurredAt: at(20) }).expect(201);
+    await owner.post(`/v1/contacts/${survivor.id}/consent`).send({ purpose: 'email', status: 'withdrawn', occurredAt: at(10) }).expect(201);
+    await owner.post(`/v1/contacts/${merged.id}/consent`).send({ purpose: 'email', status: 'given', occurredAt: at(2) }).expect(201);
+    // The other record objected to WhatsApp long ago; the survivor said yes later.
+    await owner.post(`/v1/contacts/${merged.id}/consent`).send({ purpose: 'whatsapp', status: 'objected', occurredAt: at(30) }).expect(201);
+    await owner.post(`/v1/contacts/${survivor.id}/consent`).send({ purpose: 'whatsapp', status: 'given', occurredAt: at(5) }).expect(201);
+    await owner.post(`/v1/contacts/${survivor.id}/consent`).send({ purpose: 'sms', status: 'given', occurredAt: at(5) }).expect(201);
+    const result = (await owner.post('/v1/contacts/merge').send({ survivorId: survivor.id, mergedId: merged.id }).expect(200)).body;
+    expect(result.consents).toMatchObject({ email: 'withdrawn', whatsapp: 'objected', sms: 'given' });
+    const latest = (await owner.get(`/v1/contacts/${survivor.id}/consent`).expect(200)).body.items[0];
+    expect(latest).toMatchObject({ source: 'manual', copiedFrom: null, proof: expect.stringContaining('Merge') });
+    expect((await auditOf(survivor.id)).find((entry: { action: string }) => entry.action === 'merge')).toBeTruthy();
   });
 
   // ------------------------------------------------------------ M01-03
@@ -241,14 +263,23 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
   it('takes the latest record per purpose as the status, by when it happened', async () => {
     const contact = (await create(owner, {})).body;
     const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-    await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'given', source: 'form', occurredAt: at(10) }).expect(201);
-    await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'withdrawn', source: 'preference_centre', occurredAt: at(2) }).expect(201);
-    // An import of an older "given" recorded later does not undo the newer withdrawal.
-    const later = await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'given', source: 'import', occurredAt: at(30) }).expect(201);
+    await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'given', occurredAt: at(10) }).expect(201);
+    await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'withdrawn', occurredAt: at(2) }).expect(201);
+    // An older "given" recorded later does not undo the newer withdrawal.
+    const later = await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'given', source: 'manual', occurredAt: at(30) }).expect(201);
     expect(later.body.current.email).toBe('withdrawn');
     expect(later.body.items).toHaveLength(3);
     await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'email', status: 'given', occurredAt: new Date(Date.now() + 86_400_000).toISOString() }).expect(400);
     await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'fax', status: 'given' }).expect(400);
+    // CAN-WAIT 3: staff record "manual" only and never type an address or device; MF-2: never later than now.
+    for (const body of [{ source: 'form' }, { source: 'import' }, { source: 'stop_keyword' }]) {
+      expect((await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'sms', status: 'given', ...body }).expect(400)).body.error.fields[0]).toMatchObject({ field: 'source', code: 'invalid_choice' });
+    }
+    for (const body of [{ ip: '49.36.1.2' }, { userAgent: 'Safari' }]) {
+      expect((await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'sms', status: 'given', ...body }).expect(400)).body.error.fields[0].code).toBe('consent_device_not_allowed');
+    }
+    const soon = (await owner.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'sms', status: 'given', occurredAt: new Date(Date.now() + 2 * 60_000).toISOString() }).expect(201)).body;
+    expect(Date.parse(soon.items[0].occurredAt)).toBeLessThanOrEqual(Date.parse(soon.items[0].recordedAt) + 1000);
     const statuses = await app.get(ConsentService).status(LOTUS_ID, [contact.id], 'email');
     expect(statuses.get(contact.id)).toBe('withdrawn');
   });
@@ -256,10 +287,10 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
   it('shows a withdrawal to the Compliance guard at once (forCompliance and the country-pack check)', async () => {
     const contact = (await create(manager, {})).body;
     const consent = app.get(ConsentService);
-    await manager.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'whatsapp', status: 'given', source: 'form' }).expect(201);
+    await manager.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'whatsapp', status: 'given' }).expect(201);
     let recipient = await consent.forCompliance(LOTUS_ID, contact.id, 'whatsapp');
     expect(recipient.consents).toEqual(expect.arrayContaining([{ purpose: 'whatsapp', status: 'given' }, { purpose: 'marketing', status: 'given' }]));
-    await manager.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'whatsapp', status: 'withdrawn', source: 'stop_keyword' }).expect(201);
+    await manager.post(`/v1/contacts/${contact.id}/consent`).send({ purpose: 'whatsapp', status: 'withdrawn' }).expect(201);
     recipient = await consent.forCompliance(LOTUS_ID, contact.id, 'whatsapp');
     expect(recipient).toEqual({ country: 'IN', consents: [{ purpose: 'whatsapp', status: 'withdrawn' }, { purpose: 'marketing', status: 'withdrawn' }] });
     const check = await manager

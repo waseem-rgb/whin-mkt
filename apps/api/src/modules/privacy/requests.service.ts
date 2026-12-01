@@ -1,6 +1,11 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
+import type { Language } from '../../errors/messages.js';
+import { buildEmail, type EmailMessage, MAILER, type Mailer } from '../identity/mailer.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ConsentService } from '../contacts/consent.service.js';
@@ -14,11 +19,17 @@ import type { RequestTypeDefinition } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { renderExportHtml } from './export-html.js';
 import { PdfRenderer } from './pdf-renderer.js';
+import { b64ToUuid, uuidToB64 } from './preferences.service.js';
 
 export const REQUEST_TYPES = ['access', 'correction', 'erasure', 'objection', 'withdrawal'] as const;
 export type RightsRequestType = (typeof REQUEST_TYPES)[number];
 export const RECEIVED_VIA = ['email', 'phone', 'in_person', 'letter', 'preference_page', 'other'] as const;
-export const REQUEST_STATES = ['new', 'in_progress', 'completed', 'rejected'] as const;
+export const REQUEST_STATES = ['awaiting_confirmation', 'needs_identity_check', 'new', 'in_progress', 'completed', 'rejected'] as const;
+/** MF-4 (WD-25): a request from a preference link is acted on only once the person confirmed it (or staff checked who they are). */
+export const UNCONFIRMED_STATES = ['awaiting_confirmation', 'needs_identity_check'] as const;
+const OPEN_STATES = `('awaiting_confirmation', 'needs_identity_check', 'new', 'in_progress')`;
+/** How long the confirmation link emailed to the person works. */
+export const CONFIRM_HOURS = 24;
 export type RequestState = (typeof REQUEST_STATES)[number];
 
 /** Days before the due date when a request is "due soon" (and gets an Inbox item). */
@@ -37,8 +48,10 @@ export type RightsRequest = {
   status: RequestState;
   outcome: string | null;
   receivedAt: string;
-  dueOn: string;
-  due: 'overdue' | 'due_soon' | 'on_time' | 'closed';
+  /** Empty until the person confirmed the request (the clock starts then). */
+  dueOn: string | null;
+  due: 'not_started' | 'overdue' | 'due_soon' | 'on_time' | 'closed';
+  confirmedAt: string | null;
   completedAt: string | null;
   acknowledgedAt: string | null;
   inboxRequestId: string | null;
@@ -59,8 +72,9 @@ type Row = {
   status: RequestState;
   outcome: string | null;
   received_at: Date;
-  due_on: string;
+  due_on: string | null;
   due: RightsRequest['due'];
+  confirmed_at: Date | null;
   completed_at: Date | null;
   acknowledged_at: Date | null;
   inbox_request_id: string | null;
@@ -71,9 +85,9 @@ type Row = {
 const TODAY = `(now() AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid))::date`;
 const SELECT = `SELECT r.id, r.seq, r.contact_id, c.display_name, c.erased_at, r.type, r.received_via, r.details, r.status, r.outcome,
     r.received_at, to_char(r.due_on, 'YYYY-MM-DD') AS due_on,
-    CASE WHEN r.status IN ('completed', 'rejected') THEN 'closed' WHEN r.due_on < ${TODAY} THEN 'overdue'
+    CASE WHEN r.status IN ('completed', 'rejected') THEN 'closed' WHEN r.due_on IS NULL THEN 'not_started' WHEN r.due_on < ${TODAY} THEN 'overdue'
          WHEN r.due_on <= ${TODAY} + ${DUE_SOON_DAYS} THEN 'due_soon' ELSE 'on_time' END AS due,
-    r.completed_at, r.acknowledged_at, r.inbox_request_id, r.recorded_by_name, r.sample
+    r.completed_at, r.acknowledged_at, r.inbox_request_id, r.recorded_by_name, r.confirmed_at, r.sample
   FROM privacy.requests r JOIN contacts.contacts c ON c.id = r.contact_id`;
 
 const view = (row: Row): RightsRequest => ({
@@ -89,6 +103,7 @@ const view = (row: Row): RightsRequest => ({
   dueOn: row.due_on,
   due: row.due,
   completedAt: row.completed_at?.toISOString() ?? null,
+  confirmedAt: row.confirmed_at?.toISOString() ?? null,
   acknowledgedAt: row.acknowledged_at?.toISOString() ?? null,
   inboxRequestId: row.inbox_request_id,
   recordedBy: row.recorded_by_name,
@@ -139,6 +154,8 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
     @Inject(InboxService) private readonly inbox: InboxService,
     @Inject(PdfRenderer) private readonly pdf: PdfRenderer,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(MAILER) private readonly mailer: Mailer,
   ) {}
 
   onModuleInit(): void {
@@ -194,7 +211,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
           record: { type: 'privacy_request', id: row.id, label: `#${row.seq}` },
           requestedBy: { type: 'agent', agentName: 'Privacy due dates', onBehalfOf: { id: person.id, name: person.name } },
           after: { type: row.type, dueOn: row.due_on, status: row.status },
-          reasons: [{ code: row.due === 'overdue' ? 'privacy_overdue' : 'privacy_due_soon', params: { dueOn: row.due_on } }],
+          reasons: [{ code: row.due === 'overdue' ? 'privacy_overdue' : 'privacy_due_soon', params: { dueOn: row.due_on ?? '' } }],
           risk: row.due === 'overdue' ? 'high' : 'normal',
           // Not sample data itself (the Inbox's seeded samples stay countable), even for a sample request.
           sample: false,
@@ -226,21 +243,151 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
   /** Inside a company transaction (also used by the preference page). */
   async createIn(
     client: pg.PoolClient,
-    input: { contactId: string; type: RightsRequestType; receivedVia: RightsRequest['receivedVia']; details: string | null; receivedAt?: string | null; recordedBy: { id: string; name: string } | null },
+    input: {
+      contactId: string;
+      type: RightsRequestType;
+      receivedVia: RightsRequest['receivedVia'];
+      details: string | null;
+      receivedAt?: string | null;
+      recordedBy: { id: string; name: string } | null;
+      /** MF-4: a preference-page request waits for the person's confirmation (no due date yet). */
+      unconfirmed?: (typeof UNCONFIRMED_STATES)[number];
+    },
   ): Promise<string> {
     const days = await this.responseDays(client);
     const { rows } = await client.query<{ id: string; seq: string }>(
-      `INSERT INTO privacy.requests (contact_id, type, received_via, details, received_at, due_on, recorded_by, recorded_by_name)
+      `INSERT INTO privacy.requests (contact_id, type, received_via, details, received_at, due_on, recorded_by, recorded_by_name, status)
        VALUES ($1, $2, $3, $4, coalesce($5::timestamptz, now()),
-               (coalesce($5::timestamptz, now()) AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid))::date + $6::int,
-               $7, $8) RETURNING id, seq`,
-      [input.contactId, input.type, input.receivedVia, input.details, input.receivedAt ?? null, days, input.recordedBy?.id ?? null, input.recordedBy?.name.slice(0, 200) ?? null],
+               CASE WHEN $9::text IS NULL THEN
+                 (coalesce($5::timestamptz, now()) AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid))::date + $6::int
+               END,
+               $7, $8, coalesce($9::text, 'new')) RETURNING id, seq`,
+      [input.contactId, input.type, input.receivedVia, input.details, input.receivedAt ?? null, days, input.recordedBy?.id ?? null, input.recordedBy?.name.slice(0, 200) ?? null, input.unconfirmed ?? null],
     );
     const id = rows[0]!.id;
     await this.history(client, id, 'received', null, input.recordedBy?.name ?? null);
     await this.events.record(client, { contactId: input.contactId, type: 'privacy_request', summary: { request: Number(rows[0]!.seq), type: input.type }, source: input.receivedVia === 'preference_page' ? 'preference_centre' : 'manual', actorId: input.recordedBy?.id ?? null });
-    await this.audit.record(client, { action: 'create', record: { type: 'privacy_request', id, label: `#${rows[0]!.seq}` }, after: { type: input.type, receivedVia: input.receivedVia, contactId: input.contactId } });
+    await this.audit.record(client, { action: 'create', record: { type: 'privacy_request', id, label: `#${rows[0]!.seq}` }, after: { type: input.type, receivedVia: input.receivedVia, contactId: input.contactId, ...(input.unconfirmed && { status: input.unconfirmed }) } });
     return id;
+  }
+
+  // ------------------------------------------------------------ MF-4: preference-page requests are confirmed first
+
+  private confirmHash(requestId: string, secret: string): string {
+    return createHmac('sha256', this.config.authSecret).update(`privacy-confirm:${requestId}:${secret}`).digest('hex');
+  }
+
+  /**
+   * "Request my data" / "Delete my data" from a preference link (WD-25). An open request of the same
+   * type is not repeated. With an email on file the request waits for the person to confirm by a
+   * single-use link sent there (24 hours, only a keyed hash stored); without one, staff must check
+   * the person's identity. Nothing can be exported or erased before that.
+   */
+  async fromPreferencePage(tenantId: string, client: pg.PoolClient, contactId: string, type: 'access' | 'erasure'): Promise<{ result: 'awaiting_confirmation' | 'needs_identity_check' | 'already_open'; email: EmailMessage | null }> {
+    const open = await client.query<{ id: string; status: RequestState }>(
+      `SELECT id, status FROM privacy.requests WHERE contact_id = $1 AND type = $2 AND status IN ${OPEN_STATES} ORDER BY seq LIMIT 1 FOR UPDATE`,
+      [contactId, type],
+    );
+    const { rows } = await client.query<{ email: string | null; first_name: string | null; language: Language; brand: string | null; company: string }>(
+      `SELECT c.email, c.first_name, c.language, (SELECT display_name FROM tenant.companies WHERE id = c.tenant_id) AS company,
+              (SELECT b.name FROM tenant.brands b WHERE b.id = c.brand_ids[1]) AS brand
+         FROM contacts.contacts c WHERE c.id = $1`,
+      [contactId],
+    );
+    const contact = rows[0]!;
+    let requestId: string;
+    if (open.rows[0]) {
+      // Already open: a fresh confirmation link is sent only while it still waits for one.
+      if (open.rows[0].status !== 'awaiting_confirmation' || !contact.email) return { result: 'already_open', email: null };
+      requestId = open.rows[0].id;
+    } else {
+      requestId = await this.createIn(client, {
+        contactId,
+        type,
+        receivedVia: 'preference_page',
+        details: null,
+        recordedBy: null,
+        unconfirmed: contact.email ? 'awaiting_confirmation' : 'needs_identity_check',
+      });
+      if (!contact.email) return { result: 'needs_identity_check', email: null };
+    }
+    const secret = randomBytes(24).toString('base64url');
+    await client.query(`UPDATE privacy.requests SET confirm_hash = $2, confirm_expires_at = now() + make_interval(hours => $3), updated_at = now() WHERE id = $1`, [
+      requestId,
+      this.confirmHash(requestId, secret),
+      CONFIRM_HOURS,
+    ]);
+    await this.history(client, requestId, 'confirmation_sent', null, null);
+    const token = `${uuidToB64(tenantId)}.${uuidToB64(requestId)}.${secret}`;
+    const url = `${this.config.webOrigin.replace(/\/+$/, '')}/preferences/confirm/${token}?lang=${contact.language}`;
+    const email = buildEmail(type === 'access' ? 'privacy_confirm_access' : 'privacy_confirm_erasure', contact.email, contact.language, { brand: contact.brand?.trim() || contact.company }, url);
+    return { result: open.rows[0] ? 'already_open' : 'awaiting_confirmation', email };
+  }
+
+  /** Sends a confirmation email made inside a transaction, after it committed. A failure is logged, never shown (the person can ask again). */
+  async sendConfirmation(email: EmailMessage | null): Promise<void> {
+    if (!email) return;
+    await this.mailer.send(email).catch((error: Error) => this.logger.warn(`Confirmation email failed: ${error.message.split('\n')[0]}`));
+  }
+
+  /** The person opened the emailed link and pressed "Confirm": the request starts, its due date counted from now. */
+  async confirmByLink(token: string): Promise<{ confirmed: true; type: RightsRequestType }> {
+    const invalid = () => new ApiError(404, 'privacy_confirm_invalid');
+    if (typeof token !== 'string' || token.length > 120) throw invalid();
+    const [tenant, request, secret, extra] = token.split('.');
+    const tenantId = tenant ? b64ToUuid(tenant) : null;
+    const requestId = request ? b64ToUuid(request) : null;
+    if (extra !== undefined || !tenantId || !requestId || !secret || !/^[A-Za-z0-9_-]{32}$/.test(secret)) throw invalid();
+    const type = await this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<{ type: RightsRequestType; status: RequestState; confirm_hash: string | null; live: boolean }>(
+        `SELECT type, status, confirm_hash, confirm_expires_at > now() AS live FROM privacy.requests WHERE id = $1 FOR UPDATE`,
+        [requestId],
+      );
+      const row = rows[0];
+      const given = Buffer.from(this.confirmHash(requestId, secret));
+      if (!row || row.status !== 'awaiting_confirmation' || !row.confirm_hash || !row.live || !timingSafeEqual(Buffer.from(row.confirm_hash), given)) throw invalid();
+      await this.start(client, requestId, 'confirmed', null, null);
+      return row.type;
+    });
+    await this.raiseDue(tenantId);
+    return { confirmed: true, type };
+  }
+
+  /** Confirmed (by the person or by staff): the link is spent, the status is "new" and the due date runs from today. */
+  private async start(client: pg.PoolClient, requestId: string, event: 'confirmed' | 'identity_checked', note: string | null, actor: string | null): Promise<void> {
+    const days = await this.responseDays(client);
+    await client.query(
+      `UPDATE privacy.requests SET status = 'new', confirmed_at = now(), confirm_hash = NULL, confirm_expires_at = NULL,
+         due_on = (now() AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid))::date + $2::int,
+         updated_at = now() WHERE id = $1`,
+      [requestId, days],
+    );
+    await this.history(client, requestId, event, note, actor);
+  }
+
+  /** Staff checked the person's identity another way (e.g. a call to the number on file): { note }. */
+  async verifyIdentity(company: CompanyContext, id: string, body: unknown): Promise<{ request: RightsRequest; history: RequestHistory[] }> {
+    const { note } = objectWithOnly(body, ['note']);
+    if (typeof note !== 'string' || !note.trim()) throw ApiError.invalidFields([{ field: 'note', code: 'field_required' }]);
+    if (note.length > 2000) throw ApiError.invalidFields([{ field: 'note', code: 'field_too_long' }]);
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, id, true);
+      if (!(UNCONFIRMED_STATES as readonly string[]).includes(row.status)) throw new ApiError(409, 'privacy_already_confirmed');
+      await this.start(client, row.id, 'identity_checked', note.trim(), company.userName);
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'privacy_request', id: row.id, label: `#${row.seq}` },
+        before: { status: row.status },
+        after: { status: 'new', identityChecked: true, note: '[note]' },
+      });
+    });
+    await this.raiseDue(company.tenantId);
+    return this.get(company, id);
+  }
+
+  /** 409 privacy_not_confirmed while the person has not confirmed (and staff have not checked who they are). */
+  private refuseUnconfirmed(row: Row): void {
+    if ((UNCONFIRMED_STATES as readonly string[]).includes(row.status)) throw new ApiError(409, 'privacy_not_confirmed');
   }
 
   /** { contactId, type, receivedVia, details?, receivedAt? } */
@@ -274,7 +421,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
     return this.database.inTenant(company.tenantId, async (client) => {
       const params: unknown[] = [];
       const where: string[] = [];
-      if (query.status === 'open') where.push(`r.status IN ('new', 'in_progress')`);
+      if (query.status === 'open') where.push(`r.status IN ${OPEN_STATES}`);
       else if (query.status && (REQUEST_STATES as readonly string[]).includes(query.status)) {
         params.push(query.status);
         where.push(`r.status = $${params.length}`);
@@ -285,7 +432,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       }
       const { rows } = await client.query<Row>(
         `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-         ORDER BY (r.status IN ('completed', 'rejected')), r.due_on, r.seq LIMIT 500`,
+         ORDER BY (r.status IN ('completed', 'rejected')), r.due_on NULLS FIRST, r.seq LIMIT 500`,
         params,
       );
       return { items: rows.map(view), responseDays: await this.responseDays(client) };
@@ -314,6 +461,8 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, id, true);
       if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
+      // An unconfirmed request may only be rejected (e.g. never confirmed).
+      if (status !== 'rejected') this.refuseUnconfirmed(row);
       await this.close(client, company, row, status, outcome);
     });
     return this.get(company, id);
@@ -339,6 +488,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       const row = await this.row(client, id, true);
       if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
       if (row.type !== 'objection' && row.type !== 'withdrawal') throw new ApiError(409, 'privacy_wrong_type');
+      this.refuseUnconfirmed(row);
       if (row.erased_at) throw new ApiError(409, 'contact_erased');
       const status = row.type === 'objection' ? 'objected' : 'withdrawn';
       for (const purpose of PURPOSES) {
@@ -439,6 +589,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
     if (format !== 'json' && format !== 'pdf') throw ApiError.invalidFields([{ field: 'format', code: 'invalid_choice' }]);
     const { data, seq } = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, id, true);
+      this.refuseUnconfirmed(row);
       const data = await this.bundle(client, row.contact_id);
       await this.history(client, row.id, 'exported', format.toUpperCase(), company.userName);
       await this.audit.record(client, { action: 'export', record: { type: 'privacy_request', id: row.id, label: `#${row.seq}` }, after: { format, contactId: row.contact_id } });
@@ -463,6 +614,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       const row = await this.row(client, id, true);
       if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
       if (row.type !== 'erasure') throw new ApiError(409, 'privacy_wrong_type');
+      this.refuseUnconfirmed(row);
       const { rows } = await client.query<{ email: string | null; phone: string | null; whatsapp: string | null; erased_at: Date | null }>(
         'SELECT email, phone, whatsapp, erased_at FROM contacts.contacts WHERE id = $1 FOR UPDATE',
         [row.contact_id],

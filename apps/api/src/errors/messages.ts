@@ -481,6 +481,32 @@ const MESSAGES = {
     ar: 'مُحيت بيانات هذا الشخص. لا يمكن تغيير سجله.',
     hi: 'इस व्यक्ति का डेटा मिटा दिया गया है। उसका रिकॉर्ड बदला नहीं जा सकता।',
   },
+  // M01 system test fixes (MF-3, MF-4, CAN-WAIT 3)
+  contact_previously_erased: {
+    en: 'This email or phone number belonged to a person whose data was erased at their request. They are not added again unless someone who manages privacy requests confirms that the person asked to be added.',
+    ar: 'هذا البريد الإلكتروني أو رقم الهاتف لشخص مُحيت بياناته بناءً على طلبه. لا تُعاد إضافته إلا إذا أكّد مسؤول طلبات الخصوصية أن الشخص طلب إضافته.',
+    hi: 'यह ईमेल या फ़ोन नंबर ऐसे व्यक्ति का था जिसका डेटा उसके अनुरोध पर मिटाया गया। उसे दोबारा तभी जोड़ा जाता है जब गोपनीयता अनुरोध संभालने वाला व्यक्ति पुष्टि करे कि उसने ख़ुद जोड़ने को कहा है।',
+  },
+  consent_device_not_allowed: {
+    en: 'The IP address and device are recorded only when the person acts themselves (a form or the preference page). Write what happened in the proof instead.',
+    ar: 'يُسجَّل عنوان IP والجهاز فقط عندما يتصرّف الشخص بنفسه (نموذج أو صفحة التفضيلات). اكتب ما حدث في الإثبات بدلًا من ذلك.',
+    hi: 'IP पता और डिवाइस तभी दर्ज होते हैं जब व्यक्ति ख़ुद कुछ करे (फ़ॉर्म या प्राथमिकता पेज)। इसके बजाय जो हुआ वह प्रमाण में लिखें।',
+  },
+  privacy_confirm_invalid: {
+    en: 'This confirmation link is not valid any more. It works once, for 24 hours. Ask again from the link in our latest message.',
+    ar: 'رابط التأكيد هذا لم يعد صالحًا. يصلح لمرة واحدة ولمدة 24 ساعة. اطلب مجددًا من الرابط في أحدث رسالة منا.',
+    hi: 'यह पुष्टि लिंक अब मान्य नहीं है। यह एक बार, 24 घंटे तक काम करता है। हमारे सबसे नए संदेश के लिंक से फिर से अनुरोध करें।',
+  },
+  privacy_not_confirmed: {
+    en: 'The person has not confirmed this request yet. Wait for their confirmation, or check their identity and record it first.',
+    ar: 'لم يؤكّد الشخص هذا الطلب بعد. انتظر تأكيده، أو تحقّق من هويته وسجّل ذلك أولًا.',
+    hi: 'व्यक्ति ने अभी इस अनुरोध की पुष्टि नहीं की है। उसकी पुष्टि का इंतज़ार करें, या पहले उसकी पहचान जाँचकर दर्ज करें।',
+  },
+  privacy_already_confirmed: {
+    en: 'This request is already confirmed.',
+    ar: 'هذا الطلب مؤكَّد بالفعل.',
+    hi: 'इस अनुरोध की पुष्टि पहले ही हो चुकी है।',
+  },
   pdf_unavailable: {
     en: 'The PDF could not be made right now. Download the JSON file, or try again later.',
     ar: 'تعذّر إنشاء ملف PDF الآن. نزّل ملف JSON أو حاول لاحقًا.',

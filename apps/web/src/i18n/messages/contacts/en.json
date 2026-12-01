@@ -208,5 +208,11 @@
   "contacts.fields.emptyTitle": "No contact fields yet",
   "contacts.fields.emptyText": "Add a field to keep more about your contacts.",
   "contacts.event.imported": "Imported",
-  "contacts.event.privacy-request": "Privacy request"
+  "contacts.event.privacy-request": "Privacy request",
+  "contacts.erasedWarning": "This email or phone number belonged to a person whose data was erased at their request. Add them again only if they asked to be added.",
+  "contacts.erasedConfirm": "The person asked to be added again: save anyway",
+  "contacts.erasedNoPermission": "Only someone who manages privacy requests can add this person again.",
+  "contacts.copyLink": "Copy preference link",
+  "contacts.linkCopied": "Preference link copied. Send it only to this person: it opens their preferences without a password.",
+  "contacts.linkFailed": "The link could not be copied."
 }

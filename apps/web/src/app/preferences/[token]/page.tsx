@@ -4,6 +4,7 @@ import { Card, EmptyState } from '@whinora/whin-ui';
 import { MktLogo } from '@whinora/whin-ui/mkt';
 import type { Metadata } from 'next';
 import { PreferenceForm } from '@/components/privacy/preference-form';
+import { WhinUiProviders } from '@/components/whin-ui-providers';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import { directionOf, isLocale, type Locale } from '@/i18n/locale-basics';
@@ -25,7 +26,9 @@ export default async function PreferencesPage(props: { params: Promise<{ token: 
         <MktLogo brand />
         {page ? (
           <I18nProvider locale={shown} messages={MESSAGES[shown]}>
-            <PreferenceForm token={token} page={page} />
+            <WhinUiProviders>
+              <PreferenceForm token={token} page={page} />
+            </WhinUiProviders>
           </I18nProvider>
         ) : (
           <Card>

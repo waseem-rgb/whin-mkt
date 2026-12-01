@@ -208,5 +208,11 @@
   "contacts.fields.emptyTitle": "अभी कोई संपर्क फ़ील्ड नहीं",
   "contacts.fields.emptyText": "अपने संपर्कों के बारे में और रखने के लिए फ़ील्ड जोड़ें।",
   "contacts.event.imported": "इंपोर्ट",
-  "contacts.event.privacy-request": "गोपनीयता अनुरोध"
+  "contacts.event.privacy-request": "गोपनीयता अनुरोध",
+  "contacts.erasedWarning": "यह ईमेल या फ़ोन नंबर ऐसे व्यक्ति का था जिसका डेटा उसके अनुरोध पर मिटाया गया। उसे दोबारा तभी जोड़ें जब उसने ख़ुद कहा हो।",
+  "contacts.erasedConfirm": "व्यक्ति ने दोबारा जोड़ने को कहा है: फिर भी सेव करें",
+  "contacts.erasedNoPermission": "इस व्यक्ति को दोबारा सिर्फ़ गोपनीयता अनुरोध संभालने वाला व्यक्ति जोड़ सकता है।",
+  "contacts.copyLink": "प्राथमिकता लिंक कॉपी करें",
+  "contacts.linkCopied": "प्राथमिकता लिंक कॉपी हो गया। इसे सिर्फ़ इसी व्यक्ति को भेजें: यह बिना पासवर्ड के उसकी प्राथमिकताएँ खोलता है।",
+  "contacts.linkFailed": "लिंक कॉपी नहीं हो सका।"
 }

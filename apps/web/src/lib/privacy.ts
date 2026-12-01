@@ -58,11 +58,14 @@ export type RightsRequest = {
   type: RightsRequestType;
   receivedVia: string;
   details: string | null;
-  status: 'new' | 'in_progress' | 'completed' | 'rejected';
+  /** M01 system test MF-4: a preference-page request waits for the person's confirmation (or a staff identity check). */
+  status: 'awaiting_confirmation' | 'needs_identity_check' | 'new' | 'in_progress' | 'completed' | 'rejected';
   outcome: string | null;
   receivedAt: string;
-  dueOn: string;
-  due: 'overdue' | 'due_soon' | 'on_time' | 'closed';
+  /** Empty until the request is confirmed (the clock starts then). */
+  dueOn: string | null;
+  due: 'not_started' | 'overdue' | 'due_soon' | 'on_time' | 'closed';
+  confirmedAt: string | null;
   completedAt: string | null;
   acknowledgedAt: string | null;
   inboxRequestId: string | null;
@@ -71,6 +74,8 @@ export type RightsRequest = {
 };
 export type RequestDetail = { request: RightsRequest; history: { event: string; note: string | null; actor: string | null; at: string }[] };
 
-export const STATUS_TONES: Record<RightsRequest['status'], Tone> = { new: 'info', in_progress: 'warning', completed: 'success', rejected: 'neutral' };
-export const DUE_TONES: Record<RightsRequest['due'], Tone> = { overdue: 'error', due_soon: 'warning', on_time: 'neutral', closed: 'neutral' };
+export const STATUS_TONES: Record<RightsRequest['status'], Tone> = { awaiting_confirmation: 'warning', needs_identity_check: 'warning', new: 'info', in_progress: 'warning', completed: 'success', rejected: 'neutral' };
+export const DUE_TONES: Record<RightsRequest['due'], Tone> = { not_started: 'neutral', overdue: 'error', due_soon: 'warning', on_time: 'neutral', closed: 'neutral' };
+/** The person has not confirmed yet: nothing may be exported or erased. */
+export const unconfirmed = (request: Pick<RightsRequest, 'status'>) => request.status === 'awaiting_confirmation' || request.status === 'needs_identity_check';
 export const part = (code: string) => code.replaceAll('_', '-');

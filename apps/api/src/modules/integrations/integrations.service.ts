@@ -57,7 +57,17 @@ export type ConnectionView = {
 };
 
 export type TestResult = { ok: boolean; reason: ReasonCode; message: string; testedAt: string; connection: ConnectionView };
-export type SyncResult = { ok: boolean; reason: ReasonCode; message: string; counts: Record<string, number>; connection: ConnectionView };
+export type SyncResult = {
+  ok: boolean;
+  reason: ReasonCode;
+  message: string;
+  counts: Record<string, number>;
+  /** M01 system test MF-3: items a module did not store, per data type and reason (e.g. { contacts: { erased: 2 } }). */
+  skipped: Record<string, Record<string, number>>;
+  connection: ConnectionView;
+};
+/** What a sync handler may report back: items it skipped, per reason. */
+export type SyncHandlerResult = void | { skippedErased?: number };
 /** A received event: its thin data (ids, numbers, amounts) as the sender sent it. */
 export type InboxEvent = { eventId: string; type: string; status: string; occurredAt: string | null; receivedAt: string; data?: object };
 
@@ -151,13 +161,13 @@ export class IntegrationsService {
 
   // ------------------------------------------------------------ links for later stories
 
-  private readonly syncHandlers = new Map<string, (tenantId: string, items: unknown[]) => Promise<void>>();
+  private readonly syncHandlers = new Map<string, (tenantId: string, items: unknown[]) => Promise<SyncHandlerResult>>();
 
   /**
    * M01-01: a module stores what "Sync now" pulls of one data type (e.g. CRM contacts). The
    * handler runs for each page, after the page is fetched.
    */
-  onSynced(system: System, type: SyncType, handler: (tenantId: string, items: unknown[]) => Promise<void>): void {
+  onSynced(system: System, type: SyncType, handler: (tenantId: string, items: unknown[]) => Promise<SyncHandlerResult>): void {
     this.syncHandlers.set(`${system}:${type}`, handler);
   }
 
@@ -322,6 +332,7 @@ export class IntegrationsService {
     if (row.mode !== 'mock') throw new ApiError(501, 'integration_live_not_ready');
     const outcome = await this.runTest(tenantId, row);
     const counts: Record<string, number> = {};
+    const skipped: Record<string, Record<string, number>> = {};
     const cursors = { ...row.sync_cursors };
     if (outcome.ok) {
       const link = await this.link(tenantId, system);
@@ -331,7 +342,11 @@ export class IntegrationsService {
         while (more) {
           const page: Page<unknown> = await listOf(link, type)(cursors[type] ?? null, 200);
           counts[type] += page.items.length;
-          await this.syncHandlers.get(`${system}:${type}`)?.(tenantId, page.items);
+          const handled = await this.syncHandlers.get(`${system}:${type}`)?.(tenantId, page.items);
+          if (handled?.skippedErased) {
+            skipped[type] ??= {};
+            skipped[type].erased = (skipped[type].erased ?? 0) + handled.skippedErased;
+          }
           if (page.nextCursor) cursors[type] = page.nextCursor;
           more = page.hasMore;
         }
@@ -357,10 +372,10 @@ export class IntegrationsService {
       await this.audit.record(client, {
         action: 'sync',
         record: { type: 'integration', id: row.id, label: SYSTEM_NAMES[system] },
-        after: { result: outcome.reason, ...counts },
+        after: { result: outcome.reason, ...counts, ...(skipped.contacts?.erased && { contactsSkippedErased: skipped.contacts.erased }) },
       });
     });
-    return { ok: outcome.ok, reason: outcome.reason, message: reasonMessage(outcome.reason, language, row.mode), counts, connection: await this.get(tenantId, system, language) };
+    return { ok: outcome.ok, reason: outcome.reason, message: reasonMessage(outcome.reason, language, row.mode), counts, skipped, connection: await this.get(tenantId, system, language) };
   }
 
   // ------------------------------------------------------------ inbound webhooks

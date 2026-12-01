@@ -125,6 +125,18 @@ export function ContactProfile(props: {
     void refreshEvents();
   }
 
+  /** "Copy preference link" (M01 system test): the person's own preference page, to send or try by hand (audited). */
+  async function copyLink() {
+    const result = await api<{ preferencesUrl: string }>(`/v1/contacts/${contact.id}/preference-link/copy`, { method: 'POST', body: {} });
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message || t('contacts.linkFailed') });
+    try {
+      await navigator.clipboard.writeText(result.data.preferencesUrl);
+      toast.show({ tone: 'success', message: t('contacts.linkCopied') });
+    } catch {
+      toast.show({ tone: 'error', message: t('contacts.linkFailed') });
+    }
+  }
+
   async function addNote() {
     if (!note.trim()) return;
     setBusy(true);
@@ -159,6 +171,7 @@ export function ContactProfile(props: {
     ? contact.status === 'active'
       ? [
           { id: 'edit', label: t('contacts.edit'), icon: 'edit', onSelect: () => (setTab('details'), setEditing(true)) },
+          { id: 'copy-link', label: t('contacts.copyLink'), icon: 'copy', onSelect: () => void copyLink() },
           { id: 'archive', label: t('contacts.archive'), icon: 'folder', danger: true, onSelect: () => setArchiving(true) },
         ]
       : contact.mergedInto

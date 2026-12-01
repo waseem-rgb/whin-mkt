@@ -65,5 +65,6 @@
   "integrations.apiKeyAgain": "API कुंजी फिर से दर्ज करें: सहेजी गई कुंजी कभी किसी नए पते या मोड पर नहीं भेजी जाती।",
   "integrations.copyAddress": "वेबहुक पता कॉपी करें",
   "integrations.copied": "कॉपी हो गया।",
-  "integrations.copyFailed": "कॉपी नहीं हो सका। पता चुनकर खुद कॉपी करें।"
+  "integrations.copyFailed": "कॉपी नहीं हो सका। पता चुनकर खुद कॉपी करें।",
+  "integrations.skippedErased": "छोड़े गए (मिटाए गए): {count}। जिनका डेटा मिटाया गया, उन्हें दोबारा नहीं जोड़ा जाता।"
 }

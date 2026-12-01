@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Breadcrumbs,
   Button,
   Card,
   ConfirmDialog,
@@ -24,13 +25,13 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDate, formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { DUE_TONES, part, RECEIVED_VIA, REQUEST_TYPES, type RequestDetail, type RightsRequest, STATUS_TONES } from '@/lib/privacy';
+import { DUE_TONES, part, RECEIVED_VIA, REQUEST_TYPES, type RequestDetail, type RightsRequest, STATUS_TONES, unconfirmed } from '@/lib/privacy';
 
 const day = (value: string) => `${value}T12:00:00Z`;
 
 function DueChip(props: { request: RightsRequest }) {
   const { t } = useI18n();
-  if (props.request.due === 'on_time' || props.request.due === 'closed') return null;
+  if (props.request.due === 'on_time' || props.request.due === 'closed' || props.request.due === 'not_started') return null;
   return <StatusChip tone={DUE_TONES[props.request.due]}>{t(`privacy.due.${part(props.request.due)}` as MessageKey)}</StatusChip>;
 }
 
@@ -80,10 +81,10 @@ export function PrivacyRequests(props: {
     {
       id: 'due',
       header: t('privacy.col.due'),
-      value: (row) => row.dueOn,
+      value: (row) => row.dueOn ?? '',
       render: (row) => (
         <span className="privacy-due">
-          {formatDate(t, day(row.dueOn), 'UTC')} <DueChip request={row} />
+          {row.dueOn ? formatDate(t, day(row.dueOn), 'UTC') : t('privacy.dueNotStarted')} <DueChip request={row} />
         </span>
       ),
       mobile: true,
@@ -214,6 +215,9 @@ export function PrivacyRequestDetail(props: { detail: RequestDetail; timeZone: s
   const [busy, setBusy] = useState(false);
   const request = detail.request;
   const open = request.status === 'new' || request.status === 'in_progress';
+  const waiting = unconfirmed(request);
+  const [checking, setChecking] = useState(false);
+  const [note, setNote] = useState('');
 
   async function act(path: string, body?: unknown) {
     setBusy(true);
@@ -230,6 +234,8 @@ export function PrivacyRequestDetail(props: { detail: RequestDetail; timeZone: s
 
   return (
     <>
+      {/* In this client component: Next.js cannot hand the Link component across from a server page. */}
+      <Breadcrumbs linkAs={Link} items={[{ label: t('privacy.title'), href: '/settings/privacy-requests' }, { label: `#${request.number}` }]} />
       <PageHeader
         title={t('privacy.detailTitle', { number: request.number })}
         subtitle={t(`privacy.type.${request.type}` as MessageKey)}
@@ -252,7 +258,7 @@ export function PrivacyRequestDetail(props: { detail: RequestDetail; timeZone: s
               { id: 'type', label: t('privacy.col.type'), value: t(`privacy.type.${request.type}` as MessageKey) },
               { id: 'via', label: t('privacy.field.via'), value: t(`privacy.via.${part(request.receivedVia)}` as MessageKey) },
               { id: 'received', label: t('privacy.col.received'), value: formatDateTime(t, request.receivedAt, props.timeZone) },
-              { id: 'due', label: t('privacy.col.due'), value: formatDate(t, day(request.dueOn), 'UTC') },
+              { id: 'due', label: t('privacy.col.due'), value: request.dueOn ? formatDate(t, day(request.dueOn), 'UTC') : t('privacy.dueNotStarted') },
               { id: 'by', label: t('privacy.recordedBy'), value: request.recordedBy },
               { id: 'details', label: t('privacy.field.details'), value: request.details },
               { id: 'outcome', label: t('privacy.outcome'), value: request.outcome },
@@ -262,7 +268,23 @@ export function PrivacyRequestDetail(props: { detail: RequestDetail; timeZone: s
         <Card className="privacy-actions">
           <h2>{t('privacy.actions')}</h2>
           <p className="muted small">{t(`privacy.help.${request.type}` as MessageKey)}</p>
-          {!request.contact.erased && (
+          {waiting && (
+            <div className="privacy-unconfirmed" role="status">
+              <p>
+                <strong>{t('privacy.notConfirmed')}</strong>
+              </p>
+              <p className="muted small">{t(request.status === 'awaiting_confirmation' ? 'privacy.awaitingHelp' : 'privacy.identityHelp')}</p>
+              <div className="import-actions">
+                <Button disabled={busy} onClick={() => setChecking(true)}>
+                  {t('privacy.verifyIdentity')}
+                </Button>
+                <Button disabled={busy} onClick={() => setClosing('rejected')}>
+                  {t('privacy.reject')}
+                </Button>
+              </div>
+            </div>
+          )}
+          {!request.contact.erased && !waiting && (
             <div className="import-actions">
               <a className="btn btn-outline" href={`/api/v1/privacy/requests/${request.id}/export?format=json`} download>
                 {t('privacy.exportJson')}
@@ -272,7 +294,7 @@ export function PrivacyRequestDetail(props: { detail: RequestDetail; timeZone: s
               </a>
             </div>
           )}
-          {open && (
+          {open && !waiting && (
             <div className="import-actions">
               {request.status === 'new' && (
                 <Button disabled={busy} onClick={() => act('status', { status: 'in_progress' })}>
@@ -327,6 +349,31 @@ export function PrivacyRequestDetail(props: { detail: RequestDetail; timeZone: s
         typeToConfirm="ERASE"
         busy={busy}
       />
+      <Modal
+        open={checking}
+        onClose={() => setChecking(false)}
+        title={t('privacy.verifyIdentity')}
+        footer={
+          <>
+            <Button onClick={() => setChecking(false)}>{t('contacts.cancel')}</Button>
+            <Button
+              variant="primary"
+              disabled={busy || !note.trim()}
+              onClick={async () => {
+                if (await act('verify-identity', { note: note.trim() })) {
+                  setChecking(false);
+                  toast.show({ tone: 'success', message: t('privacy.identityChecked') });
+                }
+              }}
+            >
+              {t('privacy.verifyIdentity')}
+            </Button>
+          </>
+        }
+      >
+        <p className="muted small">{t('privacy.verifyIdentityText')}</p>
+        <TextAreaField label={t('privacy.verifyIdentityNote')} required value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
+      </Modal>
       <Modal
         open={closing !== null}
         onClose={() => setClosing(null)}

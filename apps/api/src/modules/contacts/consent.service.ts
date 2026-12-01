@@ -216,24 +216,31 @@ export class ConsentService {
   }
 }
 
+/** Sources a person signed in to WHIN-MKT may record (M01 system test CAN-WAIT 3); `api` is for API keys (later). */
+export const STAFF_CONSENT_SOURCES = ['manual'] as const satisfies readonly ConsentSource[];
+
 /**
  * The body of POST /v1/contacts/:id/consent: { purpose, status, source?, occurredAt?,
- * noticeVersionId?, language?, ip?, userAgent?, proof? }. Source defaults to manual.
+ * noticeVersionId?, language?, proof? }. Staff record what they were told: the source is always
+ * `manual` (`allowedSources` widens it for API keys later) and the IP address and device are never
+ * typed in (they are proof only when the person acted themselves: form, preference page). The time
+ * is never later than now.
  */
-export function checkConsentBody(body: unknown): Omit<ConsentInput, 'contactId' | 'recordedBy'> {
+export function checkConsentBody(body: unknown, allowedSources: readonly ConsentSource[] = STAFF_CONSENT_SOURCES): Omit<ConsentInput, 'contactId' | 'recordedBy'> {
   const input = objectWithOnly(body, ['purpose', 'status', 'source', 'occurredAt', 'noticeVersionId', 'language', 'ip', 'userAgent', 'proof']);
   const problems: FieldProblem[] = [];
   if (!(PURPOSES as readonly unknown[]).includes(input.purpose)) problems.push({ field: 'purpose', code: 'invalid_choice' });
   if (!(CONSENT_STATES as readonly unknown[]).includes(input.status)) problems.push({ field: 'status', code: 'invalid_choice' });
   const source = input.source ?? 'manual';
-  if (!(CONSENT_SOURCES as readonly unknown[]).includes(source)) problems.push({ field: 'source', code: 'invalid_choice' });
+  if (!(CONSENT_SOURCES as readonly unknown[]).includes(source) || !(allowedSources as readonly unknown[]).includes(source)) problems.push({ field: 'source', code: 'invalid_choice' });
   let occurredAt: string | undefined;
   if (input.occurredAt !== undefined && input.occurredAt !== null) {
     const value = input.occurredAt;
     const ok = typeof value === 'string' && /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
     // Never in the future (a little clock difference is allowed).
+    // A little clock difference is forgiven by recording "now"; never a time in the future (MF-2).
     if (!ok || Date.parse(value as string) > Date.now() + 5 * 60_000) problems.push({ field: 'occurredAt', code: 'field_invalid' });
-    else occurredAt = value as string;
+    else occurredAt = Date.parse(value as string) > Date.now() ? new Date().toISOString() : (value as string);
   }
   if (input.noticeVersionId !== undefined && input.noticeVersionId !== null && !isUuid(input.noticeVersionId)) {
     problems.push({ field: 'noticeVersionId', code: 'invalid_choice' });
@@ -249,8 +256,9 @@ export function checkConsentBody(body: unknown): Omit<ConsentInput, 'contactId' 
     else return value.trim();
     return null;
   };
-  const ip = text('ip', 100);
-  const userAgent = text('userAgent', 500);
+  for (const field of ['ip', 'userAgent'] as const) {
+    if (input[field] !== undefined && input[field] !== null && input[field] !== '') problems.push({ field, code: 'consent_device_not_allowed' });
+  }
   const proof = text('proof', 1000);
   if (problems.length) throw ApiError.invalidFields(problems);
   return {
@@ -260,8 +268,8 @@ export function checkConsentBody(body: unknown): Omit<ConsentInput, 'contactId' 
     occurredAt,
     noticeVersionId: (input.noticeVersionId as string | undefined) ?? null,
     language: (input.language as ContactLanguage | undefined) ?? null,
-    ip,
-    userAgent,
+    ip: null,
+    userAgent: null,
     proof,
   };
 }

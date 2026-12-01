@@ -85,5 +85,18 @@
   "privacy.test.result.already": "बदलने को कुछ नहीं",
   "privacy.test.result.refused": "START की अनुमति नहीं: इस चैनल पर पहले कोई सहमति नहीं",
   "privacy.test.result.unknown-sender": "इस नंबर का कोई संपर्क नहीं",
-  "privacy.test.result.none": "कीवर्ड नहीं: सामान्य संदेश"
+  "privacy.test.result.none": "कीवर्ड नहीं: सामान्य संदेश",
+  "privacy.status.awaiting-confirmation": "पुष्टि का इंतज़ार",
+  "privacy.status.needs-identity-check": "पहचान जाँच ज़रूरी",
+  "privacy.dueNotStarted": "पुष्टि होने पर शुरू",
+  "privacy.notConfirmed": "व्यक्ति ने अभी इस अनुरोध की पुष्टि नहीं की है।",
+  "privacy.awaitingHelp": "हमने दर्ज ईमेल पते पर पुष्टि का लिंक भेजा है। जब तक व्यक्ति पुष्टि न करे, या आप किसी और तरीके से उसकी पहचान जाँचकर दर्ज न करें, तब तक डेटा डाउनलोड और मिटाना बंद रहेंगे।",
+  "privacy.identityHelp": "कोई ईमेल पता दर्ज नहीं है, इसलिए पुष्टि का लिंक नहीं भेजा जा सका। जाँचें कि अनुरोध सच में इसी व्यक्ति का है (जैसे दर्ज नंबर पर फ़ोन करें), फिर जाँच दर्ज करें। तब तक डेटा डाउनलोड और मिटाना बंद रहेंगे।",
+  "privacy.verifyIdentity": "पहचान जाँच दर्ज करें",
+  "privacy.verifyIdentityText": "इसे तभी दर्ज करें जब आपको पक्का हो कि अनुरोध उसी व्यक्ति का है। नियत तारीख़ आज से गिनी जाएगी।",
+  "privacy.verifyIdentityNote": "आपने कैसे जाँचा",
+  "privacy.identityChecked": "पहचान जाँच दर्ज हो गई। अनुरोध शुरू हो गया।",
+  "privacy.event.confirmation-sent": "व्यक्ति को पुष्टि ईमेल भेजा गया",
+  "privacy.event.confirmed": "व्यक्ति ने पुष्टि की",
+  "privacy.event.identity-checked": "स्टाफ़ ने पहचान जाँची"
 }

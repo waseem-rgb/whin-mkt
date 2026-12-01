@@ -29,7 +29,7 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed';
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure';
 
 const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
@@ -160,6 +160,53 @@ const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
       greeting: 'नमस्ते {name},',
       body: 'आपके WHIN-MKT खाते का पासवर्ड अभी बदला गया, और आपके दूसरे सेशन से साइन आउट कर दिया गया।',
       footer: 'अगर यह आप नहीं थे, तो तुरंत अपना पासवर्ड रीसेट करें और अपनी कंपनी के मालिक को बताएँ।',
+    },
+  },
+  // M01 system test MF-4 (WD-25): a request made from a preference link is confirmed by the person.
+  privacy_confirm_access: {
+    en: {
+      subject: 'Confirm your request for a copy of your data',
+      greeting: 'Hello,',
+      body: 'Someone used the link in a message from {brand} to ask for a copy of the personal data {brand} holds about you. If it was you, confirm the request with the button. The link works once, for 24 hours.',
+      button: 'Confirm my request',
+      footer: 'If it was not you, ignore this email: nothing will happen.',
+    },
+    ar: {
+      subject: 'أكّد طلبك للحصول على نسخة من بياناتك',
+      greeting: 'مرحبًا،',
+      body: 'استخدم أحدهم الرابط الموجود في رسالة من {brand} لطلب نسخة من البيانات الشخصية التي تحتفظ بها {brand} عنك. إذا كنت أنت، فأكّد الطلب بالزر. يصلح الرابط لمرة واحدة ولمدة 24 ساعة.',
+      button: 'تأكيد طلبي',
+      footer: 'إذا لم تكن أنت، فتجاهل هذه الرسالة ولن يحدث شيء.',
+    },
+    hi: {
+      subject: 'अपने डेटा की कॉपी के अनुरोध की पुष्टि करें',
+      greeting: 'नमस्ते,',
+      body: 'किसी ने {brand} के संदेश में दिए लिंक से, {brand} के पास आपके बारे में रखे व्यक्तिगत डेटा की कॉपी माँगी है। अगर यह आप थे, तो बटन से अनुरोध की पुष्टि करें। लिंक एक बार, 24 घंटे तक काम करता है।',
+      button: 'मेरे अनुरोध की पुष्टि करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कुछ नहीं होगा।',
+    },
+  },
+  privacy_confirm_erasure: {
+    en: {
+      subject: 'Confirm your request to delete your data',
+      greeting: 'Hello,',
+      body: 'Someone used the link in a message from {brand} to ask {brand} to delete the personal data it holds about you. If it was you, confirm the request with the button. The link works once, for 24 hours.',
+      button: 'Confirm my request',
+      footer: 'If it was not you, ignore this email: nothing will be deleted.',
+    },
+    ar: {
+      subject: 'أكّد طلبك لحذف بياناتك',
+      greeting: 'مرحبًا،',
+      body: 'استخدم أحدهم الرابط الموجود في رسالة من {brand} ليطلب من {brand} حذف البيانات الشخصية التي تحتفظ بها عنك. إذا كنت أنت، فأكّد الطلب بالزر. يصلح الرابط لمرة واحدة ولمدة 24 ساعة.',
+      button: 'تأكيد طلبي',
+      footer: 'إذا لم تكن أنت، فتجاهل هذه الرسالة ولن يُحذف شيء.',
+    },
+    hi: {
+      subject: 'अपना डेटा मिटाने के अनुरोध की पुष्टि करें',
+      greeting: 'नमस्ते,',
+      body: 'किसी ने {brand} के संदेश में दिए लिंक से {brand} से कहा है कि वह आपके बारे में रखा व्यक्तिगत डेटा मिटा दे। अगर यह आप थे, तो बटन से अनुरोध की पुष्टि करें। लिंक एक बार, 24 घंटे तक काम करता है।',
+      button: 'मेरे अनुरोध की पुष्टि करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कुछ नहीं मिटाया जाएगा।',
     },
   },
 };

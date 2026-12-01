@@ -2,14 +2,14 @@
 // cookie goes along by itself). Errors come back in the API's one format, in the person's language.
 
 export type FieldProblem = { field: string; code: string; message: string };
-export type ApiProblem = { status: number; code: string; message: string; fields: FieldProblem[]; requestId?: string };
+export type ApiProblem = { status: number; code: string; message: string; fields: FieldProblem[]; requestId?: string; details?: Record<string, unknown> };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; problem: ApiProblem };
 
 /** Better Auth's own answers carry { code, message } at the top level; ours { error: { … } }. */
 function problemOf(status: number, body: unknown): ApiProblem {
   const error = (body as { error?: Partial<ApiProblem> } | null)?.error;
   if (error && typeof error === 'object') {
-    return { status, code: error.code ?? 'internal_error', message: error.message ?? '', fields: error.fields ?? [], requestId: error.requestId };
+    return { status, code: error.code ?? 'internal_error', message: error.message ?? '', fields: error.fields ?? [], requestId: error.requestId, details: error.details };
   }
   const flat = body as { code?: string; message?: string } | null;
   return { status, code: flat?.code ?? (status === 429 ? 'too_many_requests' : 'internal_error'), message: flat?.message ?? '', fields: [] };

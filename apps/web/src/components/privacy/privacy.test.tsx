@@ -10,7 +10,7 @@ import type { PreferencePage, RightsRequest } from '@/lib/privacy';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { ImportWizard } from './import-wizard';
 import { PreferenceForm, UnsubscribeButton } from './preference-form';
-import { PrivacyRequests } from './privacy-requests';
+import { PrivacyRequestDetail, PrivacyRequests } from './privacy-requests';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => '/settings/privacy-requests' }));
@@ -59,12 +59,17 @@ describe('Preference centre (M01-08)', () => {
     expect((screen.getByLabelText(MESSAGES.hi['contacts.purpose.email']) as HTMLInputElement).checked).toBe(false);
   });
 
-  it('asks for the person’s data and unsubscribes from email with one button (Arabic)', async () => {
-    const fetch = vi.fn(() => reply({ received: true }, 201));
+  it('asks to delete the data only after a confirm step, then says to check the email; unsubscribes with one button (Arabic)', async () => {
+    const fetch = vi.fn(() => reply({ received: true, status: 'awaiting_confirmation' }, 201));
     vi.stubGlobal('fetch', fetch);
     renderIn('ar', <PreferenceForm token="t.o.k" page={{ ...page, language: 'ar' }} />);
     fireEvent.click(screen.getByText(MESSAGES.ar['preferences.requestErasure']));
-    await waitFor(() => expect(screen.getByText(MESSAGES.ar['preferences.requestedErasure'])).toBeTruthy());
+    // Nothing is sent before the person confirms in the dialog.
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText(MESSAGES.ar['preferences.askErasureTitle'])).toBeTruthy();
+    fireEvent.click(screen.getByText(MESSAGES.ar['preferences.askSend']));
+    await waitFor(() => expect(screen.getByText(MESSAGES.ar['preferences.awaitingConfirmation'].replace('{email}', 'a***@example.in'))).toBeTruthy());
+    expect(fetch).toHaveBeenCalledWith('/api/v1/public/preferences/t.o.k/requests', expect.objectContaining({ body: JSON.stringify({ type: 'erasure' }) }));
     renderIn('ar', <UnsubscribeButton token="t.o.k" />);
     fireEvent.click(screen.getByText(MESSAGES.ar['preferences.unsubscribeEmail']));
     await waitFor(() => expect(screen.getByText(MESSAGES.ar['preferences.unsubscribed'])).toBeTruthy());
@@ -104,6 +109,7 @@ describe('Privacy requests (M01-05)', () => {
     acknowledgedAt: null,
     inboxRequestId: 'x',
     recordedBy: 'Priya',
+    confirmedAt: null,
     sample: false,
   };
 
@@ -112,5 +118,16 @@ describe('Privacy requests (M01-05)', () => {
     expect(screen.getAllByText(MESSAGES.ar['privacy.due.overdue']).length).toBeGreaterThan(0);
     expect(screen.getAllByText(MESSAGES.ar['privacy.type.access']).length).toBeGreaterThan(0);
     expect(screen.queryByText(MESSAGES.ar['privacy.test.title'])).toBeNull();
+  });
+
+  it('an unconfirmed preference-page erasure: no download or erase, the reason and the identity check instead', () => {
+    const waiting: RightsRequest = { ...request, type: 'erasure', receivedVia: 'preference_page', status: 'awaiting_confirmation', dueOn: null, due: 'not_started', inboxRequestId: null };
+    renderIn('en', <PrivacyRequestDetail detail={{ request: waiting, history: [{ event: 'confirmation_sent', note: null, actor: null, at: '2026-12-01T10:00:00Z' }] }} timeZone="Asia/Kolkata" />);
+    expect(screen.getByText(MESSAGES.en['privacy.notConfirmed'])).toBeTruthy();
+    expect(screen.getAllByText(MESSAGES.en['privacy.status.awaiting-confirmation']).length).toBeGreaterThan(0);
+    expect(screen.getByText(MESSAGES.en['privacy.dueNotStarted'])).toBeTruthy();
+    expect(screen.queryByText(MESSAGES.en['privacy.exportJson'])).toBeNull();
+    expect(screen.queryByText(MESSAGES.en['privacy.erase'])).toBeNull();
+    expect(screen.getByText(MESSAGES.en['privacy.verifyIdentity'])).toBeTruthy();
   });
 });

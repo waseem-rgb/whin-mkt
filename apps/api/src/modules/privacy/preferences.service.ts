@@ -6,6 +6,7 @@ import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import { maskEmail } from '../audit/audit-values.js';
+import { AuditService } from '../audit/audit.service.js';
 import { currentRequestContext } from '../audit/request-context.js';
 import { ConsentService } from '../contacts/consent.service.js';
 import { CONTACT_LANGUAGES, type ContactLanguage, isUuid, objectWithOnly, PURPOSES, type Purpose } from '../contacts/contact-input.js';
@@ -15,8 +16,8 @@ import type { CompanyContext } from '../identity/session-context.js';
 /** A preference link's parts: the company and the token row, plus an HMAC so ids cannot be guessed or swapped. */
 type TokenParts = { tenantId: string; tokenId: string };
 
-const uuidToB64 = (id: string) => Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url');
-const b64ToUuid = (text: string): string | null => {
+export const uuidToB64 = (id: string) => Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url');
+export const b64ToUuid = (text: string): string | null => {
   if (!/^[A-Za-z0-9_-]{22}$/.test(text)) return null;
   const hex = Buffer.from(text, 'base64url').toString('hex');
   if (hex.length !== 32) return null;
@@ -47,6 +48,7 @@ export class PreferencesService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(ConsentService) private readonly consent: ConsentService,
     @Inject(NoticesService) private readonly notices: NoticesService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   private mac(parts: TokenParts): string {
@@ -107,7 +109,11 @@ export class PreferencesService {
     });
   }
 
-  /** Staff: the contact's preference link for a brand (contacts:edit), to send or test by hand. */
+  /**
+   * Staff: the contact's preference link for a brand (contacts:edit), to send or test by hand.
+   * "Copy preference link" on the contact page: the link is a key to the person's choices, so every
+   * copy is written to the audit log (never the link itself).
+   */
   async linkFor(company: CompanyContext, contactId: string, brandId: string | undefined): Promise<{ preferencesUrl: string; unsubscribeUrl: string; brandId: string }> {
     if (!isUuid(contactId)) throw ApiError.notFound();
     return this.database.inTenant(company.tenantId, async (client) => {
@@ -121,6 +127,8 @@ export class PreferencesService {
         throw ApiError.invalidFields([{ field: 'brandId', code: 'invalid_choice' }]);
       }
       const urls = this.urls(await this.linkToken(client, company.tenantId, contactId, brand));
+      const { rows: named } = await client.query<{ display_name: string }>('SELECT display_name FROM contacts.contacts WHERE id = $1', [contactId]);
+      await this.audit.record(client, { action: 'export', record: { type: 'contact', id: contactId, label: named[0]?.display_name ?? null }, after: { preferenceLink: 'copied', brandId: brand } });
       return { preferencesUrl: urls.preferences, unsubscribeUrl: urls.unsubscribe, brandId: brand };
     });
   }
@@ -153,7 +161,7 @@ export class PreferencesService {
   }
 
   private async page(client: pg.PoolClient, found: { tenantId: string; contactId: string; brandId: string }, language?: string): Promise<PreferencePage> {
-    const { rows } = await client.query<{ first_name: string | null; email: string | null; language: ContactLanguage; company: string; brand: string }>(
+    const { rows } = await client.query<{ first_name: string | null; email: string | null; language: ContactLanguage; company: string; brand: string | null }>(
       `SELECT c.first_name, c.email, c.language, (SELECT display_name FROM tenant.companies WHERE id = c.tenant_id) AS company,
               (SELECT name FROM tenant.brands WHERE id = $2) AS brand
          FROM contacts.contacts c WHERE c.id = $1`,
@@ -166,7 +174,8 @@ export class PreferencesService {
     return {
       companyId: found.tenantId,
       companyName: contact.company,
-      brand: { id: found.brandId, name: contact.brand },
+      // A brand without a name (or a missing one) shows the company's name, never an empty or "null" sender.
+      brand: { id: found.brandId, name: contact.brand?.trim() || contact.company },
       language: shown,
       greetingName: contact.first_name,
       maskedEmail: contact.email ? maskEmail(contact.email) : null,
