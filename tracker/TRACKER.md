@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 24 of 106 stories done (23%) · To do: 80 · In progress: 0 · Built: 2 · In review: 0 · Fixing: 0 · Done: 24
+**Progress:** 25 of 106 stories done (24%) · To do: 80 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 25
 
 ## Modules
 
@@ -10,7 +10,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M00 | Foundation and app shell | MVP | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M00-review.md) | [guide](../docs/testing/M00-foundation-and-app-shell.md) |
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
-| M02 | AI core [16] | MVP | Building | 5/7 | ███████░░░ 71% | — | [guide](../docs/testing/M02-ai-core.md) |
+| M02 | AI core [16] | MVP | Building | 6/7 | █████████░ 86% | — | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M04 | Campaigns and calendar [1] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -71,7 +71,7 @@ AI gateway, WHIN AI copilot, suggestion chips, agent runtime, guardrails, AI aud
 | M02-03 | AI suggestion chip | Must | S | Done | `story/M02-03-ai-suggestion-chip` | 2026-12-01 |
 | M02-04 | Agent runtime and tools | Must | L | Done | `story/M02-04-agent-runtime-and-tools` | 2026-12-01 |
 | M02-05 | Guardrails and autonomy settings | Must | M | Done | `story/M02-05-guardrails-and-autonomy-settings` | 2026-12-01 |
-| M02-06 | Brand voice and knowledge | Should | M | Built | `story/M02-06-brand-voice-and-knowledge` |  |
+| M02-06 | Brand voice and knowledge | Should | M | Done | `story/M02-06-brand-voice-and-knowledge` | 2026-12-01 |
 | M02-07 | AI evaluation suite | Should | M | Built | `story/M02-07-ai-evaluation-suite` |  |
 
 ## M03 · Marketing plan, goals and budget — Not started
