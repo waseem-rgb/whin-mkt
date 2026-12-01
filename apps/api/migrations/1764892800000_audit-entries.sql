@@ -10,11 +10,13 @@ GRANT USAGE ON SCHEMA audit TO whinmkt_app;
 
 -- Field names that must never carry a real value in the log (passwords, tokens, codes, keys).
 -- The API hides them before saving ("[hidden]"); this is the second lock, on the top level.
+-- JSON null (no value, e.g. a key that was cleared) is not a secret.
 CREATE FUNCTION audit.has_unhidden_secret(changes jsonb) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$
   SELECT coalesce(bool_or(
            key ~* '(password|token|secret|otp|backup|code_?hash|api_?key)'
            AND value IS DISTINCT FROM to_jsonb('[hidden]'::text)
+           AND value IS DISTINCT FROM 'null'::jsonb
          ), false)
     FROM jsonb_each(CASE WHEN jsonb_typeof(changes) = 'object' THEN changes ELSE '{}' END)
 $$;

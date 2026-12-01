@@ -89,4 +89,39 @@ describe('Settings → Audit log (M00-09)', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'سجل هذا العنصر' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/audit?recordType=brand&recordId=b1', expect.anything()));
   });
+
+  it('a failed sign-in shows an unknown visitor, not the person whose account was tried', () => {
+    const failed: AuditEntry = {
+      ...brandChange,
+      id: 'e3',
+      actor: { type: 'system', id: null, name: null, agentName: null },
+      action: 'sign_in_failed',
+      record: { type: 'user', id: PRIYA, label: 'Priya Sharma' },
+      before: null,
+      after: { step: 'password' },
+    };
+    renderIn('hi', <AuditLog initial={{ ...page, items: [failed] }} actors={[]} />);
+    const table = screen.getAllByRole('table')[0]!;
+    expect(within(table).getByText('अज्ञात विज़िटर')).toBeInTheDocument();
+    expect(within(table).getByText('साइन-इन नहीं हो सका')).toBeInTheDocument();
+  });
+
+  it('Export CSV downloads the file with the filters, and warns when it was cut at the limit', async () => {
+    const created = vi.fn(() => 'blob:audit');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    fetchMock.mockResolvedValue(
+      new Response('\uFEFF"Time (UTC)"\r\n', {
+        status: 200,
+        headers: { 'Content-Disposition': 'attachment; filename="audit-log-2026-12-01.csv"', 'X-Audit-Truncated': 'true' },
+      }),
+    );
+    renderIn('en', <AuditLog initial={page} actors={[]} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Export CSV' })[0]!);
+    await waitFor(() => expect(clicked).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/audit/export.csv', expect.anything());
+    expect(created).toHaveBeenCalled();
+    expect(await screen.findByText('Only the first 50,000 entries were exported. Narrow the dates to get the rest.')).toBeInTheDocument();
+    clicked.mockRestore();
+  });
 });

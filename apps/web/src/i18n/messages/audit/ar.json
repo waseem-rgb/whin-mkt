@@ -35,8 +35,6 @@
   "audit.field": "الحقل",
   "audit.before": "قبل",
   "audit.after": "بعد",
-  "audit.noPermissionTitle": "سجل التدقيق متاح للمالك فقط",
-  "audit.noPermissionText": "اسأل أحد مالكي هذه الشركة إذا احتجت إلى معرفة من غيّر شيئًا.",
   "audit.action.create": "تم الإنشاء",
   "audit.action.update": "تم التعديل",
   "audit.action.delete": "تم الحذف",
@@ -82,5 +80,14 @@
   "audit.value.password": "كلمة المرور",
   "audit.value.code": "الرمز المرسل بالبريد",
   "audit.value.locked": "مقفل بعد محاولات كثيرة",
-  "audit.sheetTitle": "القيد: {action} · {type}"
+  "audit.sheetTitle": "القيد: {action} · {type}",
+  "audit.unknownVisitor": "زائر غير معروف",
+  "audit.exportFailed": "تعذّر تصدير سجل التدقيق. يرجى المحاولة مرة أخرى.",
+  "audit.exportTruncated": "تم تصدير أول 50,000 قيد فقط. ضيّق نطاق التواريخ للحصول على الباقي.",
+  "audit.type.approvalLimit": "حد الموافقة",
+  "audit.field.brandIds": "العلامات التجارية",
+  "audit.field.maxAudience": "أقصى جمهور لكل إرسال",
+  "audit.field.maxSpend": "أقصى إنفاق لكل بند",
+  "audit.field.truncated": "تم القطع عند الحد",
+  "audit.value.brandCount": "عدد العلامات التجارية: {count}"
 }

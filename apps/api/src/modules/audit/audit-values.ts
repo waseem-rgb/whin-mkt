@@ -16,7 +16,9 @@ const SECRET_FIELD = /(password|token|secret|otp|backup|code_?hash|api_?key)/i;
 export function hideSecrets<T>(values: T, sensitive: readonly string[] = []): T {
   const marked = new Set(sensitive);
   const hide = (value: unknown, key: string | null): unknown => {
-    if (key !== null && (SECRET_FIELD.test(key) || marked.has(key)) && value !== null && value !== undefined) return HIDDEN;
+    // Null is hidden too: "was set" vs "was cleared" can say something; the change itself is kept
+    // (changedFields runs before hiding, so setting or clearing a key still makes an entry).
+    if (key !== null && (SECRET_FIELD.test(key) || marked.has(key)) && value !== undefined) return HIDDEN;
     if (Array.isArray(value)) return value.map((item) => hide(item, null));
     if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
       return Object.fromEntries(Object.entries(value).map(([field, item]) => [field, hide(item, field)]));

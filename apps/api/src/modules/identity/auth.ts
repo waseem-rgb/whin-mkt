@@ -18,14 +18,17 @@ export type AuthSettings = {
   /** Signs the sign-in cookies. */
   secret: string;
   cookiePrefix: string;
-  /** M00-09: sign-ins, failed sign-ins and sign-outs, for the audit log (never a password or code). */
-  onSecurityEvent?: (event: SecurityEvent) => Promise<void>;
+  /**
+   * M00-09: sign-ins, failed sign-ins and sign-outs, for the audit log (never a password or code).
+   * Called without waiting: the answer to the visitor never depends on it (no timing difference
+   * between known and unknown emails). `person` finds who it is about (null: nobody known).
+   */
+  onSecurityEvent?: (event: SecurityEvent, person: () => Promise<RequestPerson | null>) => void;
 };
 
 /** Which step failed: the password, the emailed code, or the email was locked after too many tries. */
 export type SecurityEvent = {
   kind: 'sign_in' | 'sign_in_failed' | 'sign_out';
-  person: RequestPerson;
   step?: 'password' | 'code' | 'locked';
 };
 
@@ -69,8 +72,8 @@ export function createAuth(settings: AuthSettings) {
   const { pool, mailer, webOrigin } = settings;
   const secure = webOrigin.startsWith('https://');
   const failures = passwordFailures(pool);
-  const report = async (event: Omit<SecurityEvent, 'person'>, person: RequestPerson | null | undefined) => {
-    if (person && settings.onSecurityEvent) await settings.onSecurityEvent({ ...event, person });
+  const report = (event: SecurityEvent, person: RequestPerson | null | undefined | (() => Promise<RequestPerson | null>)) => {
+    settings.onSecurityEvent?.(event, typeof person === 'function' ? person : async () => person ?? null);
   };
 
   /** The person with this email, if there is one (failed sign-ins are recorded for them). */
@@ -244,7 +247,7 @@ export function createAuth(settings: AuthSettings) {
         if (ctx.path !== '/sign-in/email') return;
         const email = emailOf(ctx.body);
         if (email && (await failures.isLocked(email))) {
-          await report({ kind: 'sign_in_failed', step: 'locked' }, await personByEmail(email));
+          report({ kind: 'sign_in_failed', step: 'locked' }, () => personByEmail(email));
           throw new APIError('TOO_MANY_REQUESTS', {
             code: 'TOO_MANY_ATTEMPTS',
             message: 'Too many attempts. Please try again later.',
@@ -257,20 +260,20 @@ export function createAuth(settings: AuthSettings) {
           const email = emailOf(ctx.body);
           if (email && returned instanceof APIError && returned.statusCode === 401) {
             await failures.record(email);
-            await report({ kind: 'sign_in_failed', step: 'password' }, await personByEmail(email));
+            report({ kind: 'sign_in_failed', step: 'password' }, () => personByEmail(email));
           } else if (email && !(returned instanceof APIError)) await failures.clear(email);
           // A right password is not a sign-in yet: that is the code step below.
         }
         if (ctx.path === '/two-factor/verify-otp') {
           const signingIn = currentRequestContext().signingIn;
-          if (returned instanceof APIError) await report({ kind: 'sign_in_failed', step: 'code' }, signingIn);
+          if (returned instanceof APIError) report({ kind: 'sign_in_failed', step: 'code' }, signingIn);
           else {
             const user = ctx.context.newSession?.user;
-            await report({ kind: 'sign_in' }, user ? { id: user.id, name: user.name } : signingIn);
+            report({ kind: 'sign_in' }, user ? { id: user.id, name: user.name } : signingIn);
           }
         }
         if (ctx.path === '/sign-out' && !(returned instanceof APIError)) {
-          await report({ kind: 'sign_out' }, currentRequestContext().signingIn);
+          report({ kind: 'sign_out' }, currentRequestContext().signingIn);
         }
         // The session lives only in the httpOnly cookie: the token the library also puts in the
         // answer is removed, so page scripts can never read it.

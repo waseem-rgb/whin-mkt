@@ -35,8 +35,6 @@
   "audit.field": "Field",
   "audit.before": "Before",
   "audit.after": "After",
-  "audit.noPermissionTitle": "Only an owner can see the audit log",
-  "audit.noPermissionText": "Ask an owner of this company if you need to know who changed something.",
   "audit.action.create": "Created",
   "audit.action.update": "Changed",
   "audit.action.delete": "Deleted",
@@ -82,5 +80,14 @@
   "audit.value.password": "Password",
   "audit.value.code": "Emailed code",
   "audit.value.locked": "Locked after too many tries",
-  "audit.sheetTitle": "Entry: {action} · {type}"
+  "audit.sheetTitle": "Entry: {action} · {type}",
+  "audit.unknownVisitor": "Unknown visitor",
+  "audit.exportFailed": "We could not export the audit log. Please try again.",
+  "audit.exportTruncated": "Only the first 50,000 entries were exported. Narrow the dates to get the rest.",
+  "audit.type.approvalLimit": "Approval limit",
+  "audit.field.brandIds": "Brands",
+  "audit.field.maxAudience": "Max audience per send",
+  "audit.field.maxSpend": "Max spend per item",
+  "audit.field.truncated": "Cut at the limit",
+  "audit.value.brandCount": "{count} brand(s)"
 }

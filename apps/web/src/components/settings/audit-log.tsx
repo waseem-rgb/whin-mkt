@@ -41,7 +41,7 @@ const NO_FILTERS: AuditFilters = { actorId: '', action: '', recordType: '', reco
 
 /** The codes the log uses so far, with their names (a code without one shows as itself). */
 const ACTIONS = ['create', 'update', 'delete', 'send', 'archive', 'restore', 'cancel', 'accept', 'approve', 'export', 'sign_in', 'sign_in_failed', 'sign_out'];
-const RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'audit_log'];
+const RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'approval_limit', 'audit_log'];
 
 function camel(code: string): string {
   return code.replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase());
@@ -65,8 +65,9 @@ export function auditQuery(filters: AuditFilters, extra: Record<string, string> 
  * A field's value for the before/after table: a known code in words (statuses, roles), other text
  * as it is, anything else as JSON.
  */
-function shown(t: (key: MessageKey) => string, field: string, value: unknown): string {
+function shown(t: (key: MessageKey, values?: Record<string, string | number>) => string, field: string, value: unknown): string {
   if (value === undefined || value === null) return '';
+  if (field === 'brandIds' && Array.isArray(value)) return t('audit.value.brandCount', { count: value.length });
   if (typeof value !== 'string') return JSON.stringify(value);
   if (field === 'role' && (ROLE_KEYS as readonly string[]).includes(value)) return t(roleLabelKey(value as RoleKey));
   return textOr(t, `audit.value.${camel(value)}`, value);
@@ -113,12 +114,38 @@ export function AuditLog(props: { initial: AuditPage; actors: AuditActor[] }) {
     void load(next);
   }
 
-  function exportCsv() {
-    window.location.assign(`/api/v1/audit/export.csv${auditQuery(filters)}`);
+  /**
+   * Downloads the CSV (headers in the person's own app language, chosen by the API). Fetched
+   * rather than followed as a link, so a file cut at the row limit can say so.
+   */
+  async function exportCsv() {
+    try {
+      const response = await fetch(`/api/v1/audit/export.csv${auditQuery(filters)}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(String(response.status));
+      const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'audit-log.csv';
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (response.headers.get('x-audit-truncated') === 'true') toast.show({ tone: 'warning', message: t('audit.exportTruncated') });
+    } catch {
+      toast.show({ tone: 'error', message: t('audit.exportFailed') });
+    }
   }
 
+  /** A failed sign-in is by someone unknown (the person whose account was tried is the record). */
   const who = (entry: AuditEntry) =>
-    entry.actor.type === 'system' ? t('audit.system') : (entry.actor.name ?? '');
+    entry.actor.type !== 'system' ? (entry.actor.name ?? '') : entry.action === 'sign_in_failed' ? t('audit.unknownVisitor') : t('audit.system');
+
+  /** The record's name; an approval limit's is its role key, shown as the role's name. */
+  const recordLabel = (entry: AuditEntry) =>
+    entry.record.type === 'approval_limit' && entry.record.label && (ROLE_KEYS as readonly string[]).includes(entry.record.label)
+      ? t(roleLabelKey(entry.record.label as RoleKey))
+      : (entry.record.label ?? '');
 
   const columns: GridColumn<AuditEntry>[] = [
     {
@@ -148,10 +175,10 @@ export function AuditLog(props: { initial: AuditPage; actors: AuditActor[] }) {
     {
       id: 'record',
       header: t('audit.record'),
-      value: (entry) => entry.record.label ?? '',
+      value: recordLabel,
       render: (entry) => (
         <span className="audit-record">
-          <span className="muted">{label('type', entry.record.type)}</span> <bdi>{entry.record.label ?? ''}</bdi>
+          <span className="muted">{label('type', entry.record.type)}</span> <bdi>{recordLabel(entry)}</bdi>
         </span>
       ),
       mobile: true,
@@ -181,7 +208,7 @@ export function AuditLog(props: { initial: AuditPage; actors: AuditActor[] }) {
         rowLabel={(entry) => `${label('action', entry.action)} ${entry.record.label ?? ''}`}
         onRowOpen={setOpen}
         loading={loading}
-        exportCsv={exportCsv}
+        exportCsv={() => void exportCsv()}
         filters={
           <>
             <FilterSelect
@@ -236,6 +263,7 @@ export function AuditLog(props: { initial: AuditPage; actors: AuditActor[] }) {
           who={who(open)}
           actionLabel={label('action', open.action)}
           typeLabel={label('type', open.record.type)}
+          recordLabel={recordLabel(open)}
           onClose={() => setOpen(null)}
           onRecordHistory={() => {
             setOpen(null);
@@ -254,6 +282,7 @@ function EntrySheet(props: {
   who: string;
   actionLabel: string;
   typeLabel: string;
+  recordLabel: string;
   onClose: () => void;
   onRecordHistory: () => void;
 }) {
@@ -265,7 +294,7 @@ function EntrySheet(props: {
       open
       onClose={props.onClose}
       title={t('audit.sheetTitle', { action: props.actionLabel, type: props.typeLabel })}
-      description={entry.record.label ?? undefined}
+      description={props.recordLabel || undefined}
       footer={
         <>
           <Button onClick={props.onClose}>{t('audit.close')}</Button>

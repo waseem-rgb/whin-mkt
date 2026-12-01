@@ -1,8 +1,7 @@
-import { Controller, Get, Headers, Inject, Query, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
-import { languageFrom } from '../../errors/messages.js';
-import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { auditCsv } from './audit-csv.js';
 import { type AuditFilter, type AuditPage, AuditService, MAX_PAGE } from './audit.service.js';
 
@@ -35,21 +34,33 @@ export class AuditController {
     return { items: await this.audit.actors(company.tenantId) };
   }
 
-  /** GET /v1/audit/export.csv?…the same filters…: UTF-8 with a byte order mark. The export is logged. */
+  /**
+   * GET /v1/audit/export.csv?…the same filters…: UTF-8 with a byte order mark, headers in the
+   * person's own app language. At most MAX_EXPORT_ROWS rows: when there were more, the answer
+   * carries `X-Audit-Truncated: true`. The export is logged.
+   */
   @Get('export.csv')
   @RequirePermission('audit:view')
   async export(
     @CurrentCompany() company: CompanyContext,
+    @CurrentAuth() auth: RequestAuth,
     @Query() query: FilterQuery,
-    @Headers('accept-language') acceptLanguage: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<string> {
-    const { entries, timeZone, today } = await this.audit.export(company.tenantId, parseFilter(query));
+    const { entries, timeZone, today, truncated } = await this.audit.export(company.tenantId, parseFilter(query));
     response.setHeader('Content-Type', 'text/csv; charset=utf-8');
     response.setHeader('Content-Disposition', `attachment; filename="audit-log-${today}.csv"`);
     response.setHeader('Cache-Control', 'no-store');
-    return auditCsv(entries, languageFrom(acceptLanguage), timeZone);
+    response.setHeader('X-Audit-Truncated', String(truncated));
+    return auditCsv(entries, auth.user.language, timeZone);
   }
+}
+
+/** A real day: "2026-02-30" is refused (it must come back from the calendar unchanged). */
+function isCalendarDate(value: string): boolean {
+  if (!DATE.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
 export function parseFilter(query: FilterQuery): AuditFilter {
@@ -58,7 +69,7 @@ export function parseFilter(query: FilterQuery): AuditFilter {
   for (const field of ['from', 'to'] as const) {
     const value = query[field];
     if (!value) continue;
-    if (!DATE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) problems.push({ field, code: 'field_invalid' });
+    if (!isCalendarDate(value)) problems.push({ field, code: 'field_invalid' });
     else filter[field] = value;
   }
   if (filter.from && filter.to && filter.from > filter.to) problems.push({ field: 'to', code: 'date_range_reversed' });

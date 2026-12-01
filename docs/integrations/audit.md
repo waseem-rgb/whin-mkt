@@ -43,18 +43,20 @@ The entry keeps the agent's name (`agent_name`) and the person (`actor_id`, `act
 
 ## What never goes into the log (NFR-05/06)
 
-- Passwords, tokens, codes, secrets and keys: any field named like `password|token|secret|otp|backup|code_hash|api_key` is replaced by `"[hidden]"` (also nested), and the database refuses an unhidden one at the top level.
+- Passwords, tokens, codes, secrets and keys: any field named like `password|token|secret|otp|backup|code_hash|api_key` is replaced by `"[hidden]"` (also nested, and also when its value is null, so setting and clearing a key both log without showing it); the database refuses an unhidden value at the top level.
 - Personal data not needed to understand the change: **log counts, not addresses** (`recipients: 1200`, not the list); emails are masked (`maskEmail` → `p***@lotus.test`). Mark other personal fields with `sensitive`.
 
 ## Security events
 
-Sign-in (after the code), failed sign-in (`step`: `password`, `code` or `locked`) and sign-out are recorded by the sign-in hooks (`identity/auth.ts` → `AuditService.recordForPerson`) in **each company the person belongs to**, with the person as actor. An unknown email leaves no entry (there is no company log to hold it).
+Sign-in (after the code), failed sign-in (`step`: `password`, `code` or `locked`) and sign-out are recorded by the sign-in hooks (`identity/auth.ts` → `AuditService.recordForPerson`) in **each company the person belongs to** (an Agency person's in every client company). Sign-in and sign-out name the person as actor; a **failed** attempt is by someone unknown, so the actor is the system (shown as "Unknown visitor") and the person whose account was tried is the **record** — the "Who" filter never counts a stranger's attempts as theirs. An unknown email leaves no entry (there is no company log to hold it).
+
+These entries are written **just after the answer** (`AuditService.later`), so a known and an unknown email take the same time to refuse (no account-guessing by timing). A failed write is logged without personal data and swallowed; shutdown and tests wait with `AuditService.idle()`. Use `later` only for events outside a data change — a change's entry always goes in its own transaction.
 
 Not recorded (decision, M00-09): a person's own **preferences** (language, theme, Favourites) and **switching company** — they are the person's own settings, not company data.
 
 ## Reading
 
-`GET /v1/audit` (filters `actorId`, `recordType`, `recordId`, `action`, `from`, `to` — dates are days in the company's time zone — paging with `cursor`, `limit` ≤ 200), `GET /v1/audit/actors`, `GET /v1/audit/export.csv` (same filters; UTF-8 with BOM; cells starting with `= + - @` get a leading `'`; at most 50,000 rows; the export is itself logged). Owners only until M00-05 (`// M00-05: permission audit:view` in `audit.controller.ts`).
+`GET /v1/audit` (filters `actorId`, `recordType`, `recordId`, `action`, `from`, `to` — dates are days in the company's time zone — paging with `cursor`, `limit` ≤ 200), `GET /v1/audit/actors`, `GET /v1/audit/export.csv` (same filters; UTF-8 with BOM; cells starting with `= + - @` get a leading `'`; at most 50,000 rows; the export is itself logged). Permission `audit:view` (Owner and Marketing manager, M00-05). The CSV's headers are in the person's own app language; above 50,000 rows the answer carries `X-Audit-Truncated: true` and the screen says so.
 
 ## Append-only
 

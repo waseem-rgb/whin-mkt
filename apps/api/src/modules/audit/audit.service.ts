@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
@@ -140,8 +140,33 @@ function toEntry(row: EntryRow): AuditEntry {
  * How to use it: docs/integrations/audit.md.
  */
 @Injectable()
-export class AuditService {
+export class AuditService implements OnModuleDestroy {
+  private readonly pending = new Set<Promise<void>>();
+  private readonly logger = new Logger('AuditService');
+
   constructor(@Inject(Database) private readonly database: Database) {}
+
+  /**
+   * Runs recording work after the current answer (security events), so the answer's timing never
+   * depends on it. A failure is logged (without personal data) and swallowed; shutting down waits
+   * for what is still running (`idle`).
+   */
+  later(work: () => Promise<void>): void {
+    const running: Promise<void> = Promise.resolve()
+      .then(work)
+      .catch((error: unknown) => this.logger.error(`An audit entry could not be written: ${(error as Error).message}`))
+      .finally(() => this.pending.delete(running));
+    this.pending.add(running);
+  }
+
+  /** Waits until every `later` entry is written (tests, shutdown). */
+  async idle(): Promise<void> {
+    while (this.pending.size) await Promise.all([...this.pending]);
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.idle();
+  }
 
   /**
    * Adds one entry to the log of the company `client`'s transaction works for (Database.inTenant).
@@ -232,22 +257,24 @@ export class AuditService {
    * Every entry matching the filter, newest first, for the CSV file. The export itself is
    * recorded in the log, in the same transaction, with its filters and row count.
    */
-  export(tenantId: string, filter: AuditFilter): Promise<{ entries: AuditEntry[]; timeZone: string; today: string }> {
+  export(tenantId: string, filter: AuditFilter, maxRows = MAX_EXPORT_ROWS): Promise<{ entries: AuditEntry[]; timeZone: string; today: string; truncated: boolean }> {
     return this.database.inTenant(tenantId, async (client) => {
       const timeZone = await this.timeZone(client);
       const { where, params } = conditions(filter, timeZone);
-      params.push(MAX_EXPORT_ROWS);
-      const { rows } = await client.query<EntryRow>(
+      params.push(maxRows + 1);
+      const { rows: found } = await client.query<EntryRow>(
         `SELECT ${COLUMNS} FROM audit.entries ${whereClause(where)} ORDER BY seq DESC LIMIT $${params.length}`,
         params,
       );
+      const truncated = found.length > maxRows;
+      const rows = found.slice(0, maxRows);
       await this.record(client, {
         action: 'export',
         record: { type: 'audit_log', label: 'CSV' },
-        after: { format: 'csv', rows: rows.length, ...filter },
+        after: { format: 'csv', rows: rows.length, ...(truncated && { truncated: true }), ...filter },
       });
       const { rows: today } = await client.query<{ today: string }>(`SELECT to_char(now() AT TIME ZONE $1, 'YYYY-MM-DD') AS today`, [timeZone]);
-      return { entries: rows.map(toEntry), timeZone, today: today[0]!.today };
+      return { entries: rows.map(toEntry), timeZone, today: today[0]!.today, truncated };
     });
   }
 

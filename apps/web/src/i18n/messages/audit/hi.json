@@ -35,8 +35,6 @@
   "audit.field": "फ़ील्ड",
   "audit.before": "पहले",
   "audit.after": "बाद में",
-  "audit.noPermissionTitle": "ऑडिट लॉग सिर्फ़ मालिक देख सकते हैं",
-  "audit.noPermissionText": "अगर जानना है कि किसने क्या बदला, तो इस कंपनी के किसी मालिक से पूछें।",
   "audit.action.create": "बनाया",
   "audit.action.update": "बदला",
   "audit.action.delete": "मिटाया",
@@ -82,5 +80,14 @@
   "audit.value.password": "पासवर्ड",
   "audit.value.code": "ईमेल से भेजा गया कोड",
   "audit.value.locked": "बहुत ज़्यादा कोशिशों के बाद लॉक",
-  "audit.sheetTitle": "एंट्री: {action} · {type}"
+  "audit.sheetTitle": "एंट्री: {action} · {type}",
+  "audit.unknownVisitor": "अज्ञात विज़िटर",
+  "audit.exportFailed": "ऑडिट लॉग एक्सपोर्ट नहीं हो सका। कृपया फिर से कोशिश करें।",
+  "audit.exportTruncated": "सिर्फ़ पहली 50,000 एंट्री एक्सपोर्ट हुईं। बाकी के लिए तारीख़ें कम करें।",
+  "audit.type.approvalLimit": "मंज़ूरी सीमा",
+  "audit.field.brandIds": "ब्रांड",
+  "audit.field.maxAudience": "हर भेजने में अधिकतम ऑडियंस",
+  "audit.field.maxSpend": "हर आइटम पर अधिकतम खर्च",
+  "audit.field.truncated": "सीमा पर काटा गया",
+  "audit.value.brandCount": "{count} ब्रांड"
 }

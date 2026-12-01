@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AGENCY, DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, TEST_PASSWORD } from '../../../test/sample-data.js';
+import { AGENCY, DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER, TEST_PASSWORD } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, enterCode, ORIGIN, RecordingMailer, resetSignInLimits, sendCode, signedIn, startSignIn } from '../../../test/test-app.js';
 import { Database } from '../../database/database.js';
 import { csvCell } from './audit-csv.js';
@@ -46,7 +46,10 @@ describe('audit log (M00-09)', () => {
   let owner: request.Agent;
   let marketer: request.Agent;
   let desertOwner: request.Agent;
+  let manager: request.Agent;
   let priyaId: string;
+  /** Security events are written just after the answer: wait for them. */
+  const settled = () => app.get(AuditService).idle();
 
   beforeAll(async () => {
     await resetSignInLimits();
@@ -54,12 +57,17 @@ describe('audit log (M00-09)', () => {
     owner = await signedIn(app, mailer, LOTUS_OWNER);
     marketer = await signedIn(app, mailer, LOTUS_MARKETER);
     desertOwner = await signedIn(app, mailer, DESERT_OWNER);
+    manager = await signedIn(app, mailer, LOTUS_MANAGER);
     priyaId = await userIdOf(LOTUS_OWNER);
   });
   afterAll(async () => {
     await app.close();
     // Brands can't be deleted in the app; other test files expect only the sample brands.
-    await asAdmin((admin) => admin.query(`DELETE FROM tenant.brands WHERE name ~ '^(Audit Brand|Taken|Other|=HYPERLINK)'`));
+    await asAdmin(async (admin) => {
+      await admin.query(`DELETE FROM tenant.brands WHERE name ~ '^(Audit Brand|Taken|Other|=HYPERLINK)'`);
+      // Other test files expect the default approval limits.
+      await admin.query(`DELETE FROM identity.approval_limits WHERE role = 'viewer'`);
+    });
   });
   beforeEach(resetSignInLimits);
 
@@ -164,6 +172,31 @@ describe('audit log (M00-09)', () => {
         ['membership', 'create', { role: 'marketer' }],
       ]);
       expect(JSON.stringify(aboutPerson)).not.toContain('A-good-password-1');
+
+      // M00-05: a role and brand change, then removal (with what the membership was).
+      const brands = (await owner.get('/v1/brands').expect(200)).body.items as { id: string; name: string }[];
+      const home = brands.find((brand) => brand.name === 'Lotus Home')!.id;
+      await owner.patch(`/v1/members/${userId}`).send({ role: 'agency', brandIds: [home] }).expect(200);
+      await owner.patch(`/v1/members/${userId}`).send({ role: 'agency', brandIds: [home] }).expect(200);
+      await owner.delete(`/v1/members/${userId}`).expect(204);
+      await owner.delete(`/v1/members/${userId}`).expect(404);
+      const membership = (await entriesOf(userId)).filter((entry) => entry.record_type === 'membership');
+      expect(membership.map((entry) => [entry.action, entry.before, entry.after])).toEqual([
+        ['create', null, { role: 'marketer' }],
+        ['update', { role: 'marketer', brandIds: [] }, { role: 'agency', brandIds: [home] }],
+        ['delete', { role: 'agency', brandIds: [home] }, null],
+      ]);
+      expect(membership.slice(1).every((entry) => entry.actor_name === 'Priya Sharma' && entry.record_label === 'Kiran Audit')).toBe(true);
+    });
+
+    it('approval limits: one entry with the role and the limits before and after', async () => {
+      await owner.put('/v1/roles/viewer/limits').send({ maxAudience: 10, maxSpend: '250.50' }).expect(200);
+      await owner.put('/v1/roles/viewer/limits').send({ maxAudience: 10, maxSpend: '250.50' }).expect(200);
+      await owner.put('/v1/roles/viewer/limits').send({ maxAudience: 'x', maxSpend: null }).expect(400);
+      const entries = (await entriesOf('viewer')).filter((entry) => entry.record_type === 'approval_limit' && entry.tenant_id === LOTUS_ID);
+      expect(entries.map((entry) => [entry.action, entry.before, entry.after])).toEqual([
+        ['update', { maxAudience: 0, maxSpend: '0' }, { maxAudience: 10, maxSpend: '250.5' }],
+      ]);
     });
   });
 
@@ -180,6 +213,7 @@ describe('audit log (M00-09)', () => {
       const code = mailer.codeFor(AGENCY);
       await enterCode(agent, code).expect(200);
       await agent.post('/auth/sign-out').set('Origin', ORIGIN).send({}).expect(200);
+      await settled();
 
       const entries = (await entriesOf(agencyId)).slice(before);
       const seen = entries.map((entry) => [entry.tenant_id, entry.action, entry.after]);
@@ -191,7 +225,17 @@ describe('audit log (M00-09)', () => {
           [tenant, 'sign_out', null],
         ]);
       }
-      expect(entries.every((entry) => entry.actor_id === agencyId && entry.actor_name === 'Sam Agency' && entry.record_type === 'user')).toBe(true);
+      // A failed attempt is by someone unknown: the system is the actor, the person is the record.
+      for (const entry of entries) {
+        expect(entry).toMatchObject({ record_type: 'user', record_id: agencyId, record_label: 'Sam Agency' });
+        if (entry.action === 'sign_in_failed') expect(entry).toMatchObject({ actor_type: 'system', actor_id: null, actor_name: null });
+        else expect(entry).toMatchObject({ actor_type: 'user', actor_id: agencyId, actor_name: 'Sam Agency' });
+      }
+      // The "Who" filter does not count a stranger's attempts as the person's.
+      const asActor = await owner.get('/v1/audit').query({ actorId: agencyId, action: 'sign_in_failed' }).expect(200);
+      expect(asActor.body.items).toEqual([]);
+      const asRecord = await owner.get('/v1/audit').query({ recordType: 'user', recordId: agencyId, action: 'sign_in_failed' }).expect(200);
+      expect(asRecord.body.items.length).toBeGreaterThanOrEqual(2);
       expect(entries.every((entry) => entry.request_id && entry.client_address)).toBe(true);
       const text = JSON.stringify(entries);
       expect(text).not.toContain('Wrong-Password-1');
@@ -202,6 +246,7 @@ describe('audit log (M00-09)', () => {
     it('an unknown email leaves no entry (there is no company to hold it)', async () => {
       const before = await countAll();
       await startSignIn(request.agent(app.getHttpServer()), 'nobody@nowhere.test', 'Whatever-1').expect(401);
+      await settled();
       expect(await countAll()).toBe(before);
     });
   });
@@ -241,6 +286,27 @@ describe('audit log (M00-09)', () => {
         phone: '[hidden]',
       });
       expect(changedFields({ a: 1, b: 2 }, { a: 1, b: 3 })).toEqual({ before: { b: 2 }, after: { b: 3 } });
+      // Setting and clearing a key both make an entry; the key never shows, null included.
+      expect(hideSecrets({ apiKey: null, name: null })).toEqual({ apiKey: '[hidden]', name: null });
+      const recordId = `key-${unique()}`;
+      for (const [before, after] of [
+        [{ apiKey: null }, { apiKey: 'sk-live-123' }],
+        [{ apiKey: 'sk-live-123' }, { apiKey: null }],
+        [{}, { apiKey: 'sk-live-456' }],
+        [{ apiKey: 'sk-live-456' }, {}],
+      ] as const) {
+        await app.get(Database).inTenant(LOTUS_ID, (client) =>
+          app.get(AuditService).record(client, { action: 'update', record: { type: 'company', id: recordId }, before, after }),
+        );
+      }
+      const keyed = await entriesOf(recordId);
+      expect(keyed).toHaveLength(4);
+      expect(keyed.every((entry) => entry.before?.apiKey === '[hidden]' && entry.after?.apiKey === '[hidden]')).toBe(true);
+      expect(JSON.stringify(keyed)).not.toContain('sk-live');
+      // The database lets a null (no value) through, but never a real one.
+      await asAdmin((admin) =>
+        admin.query(`INSERT INTO audit.entries (tenant_id, actor_type, action, record_type, after) VALUES ($1, 'system', 'update', 'user', '{"token":null}')`, [LOTUS_ID]),
+      );
       // The database refuses an unhidden secret even if the API forgot it.
       await expect(
         asAdmin((admin) =>
@@ -298,6 +364,15 @@ describe('audit log (M00-09)', () => {
         ['action', 'invalid_choice'],
       ]);
       await owner.get('/v1/audit').query({ cursor: 'bm90LWEtbnVtYmVy' }).expect(400);
+      // A day that does not exist is refused, not a server error.
+      for (const path of ['/v1/audit', '/v1/audit/export.csv']) {
+        const impossible = await owner.get(path).query({ from: '2026-02-30', to: '2026-13-01' }).expect(400);
+        expect(impossible.body.error.fields).toEqual([
+          expect.objectContaining({ field: 'from', code: 'field_invalid' }),
+          expect.objectContaining({ field: 'to', code: 'field_invalid' }),
+        ]);
+      }
+      await owner.get('/v1/audit').query({ from: '2028-02-29', to: '2028-02-29' }).expect(200);
     });
 
     it('exports CSV: UTF-8 with BOM, Arabic and Hindi intact, formulas defused; the export is logged', async () => {
@@ -306,6 +381,7 @@ describe('audit log (M00-09)', () => {
       const response = await owner
         .get('/v1/audit/export.csv')
         .query({ recordType: 'brand', recordId: created.body.id })
+        // The person's own app language (Priya: English) counts, not the browser's.
         .set('Accept-Language', 'hi')
         .buffer(true)
         .parse((res, done) => {
@@ -317,7 +393,8 @@ describe('audit log (M00-09)', () => {
       expect(response.headers['content-type']).toBe('text/csv; charset=utf-8');
       expect(response.headers['content-disposition']).toMatch(/^attachment; filename="audit-log-\d{4}-\d{2}-\d{2}\.csv"$/);
       const text = response.body as string;
-      expect(text.startsWith('﻿"समय (UTC)","समय (Asia/Kolkata)"')).toBe(true);
+      expect(text.startsWith('\uFEFF"Time (UTC)","Time (Asia/Kolkata)"')).toBe(true);
+      expect(response.headers['x-audit-truncated']).toBe('false');
       const lines = text.slice(1).trim().split('\r\n');
       expect(lines).toHaveLength(2);
       expect(lines[1]).toContain(`"'${name.replace(/"/g, '""')}"`);
@@ -327,13 +404,20 @@ describe('audit log (M00-09)', () => {
       expect(csvCell('@x')).toBe(`"'@x"`);
       expect(csvCell('plain')).toBe('"plain"');
 
+      // Over the cap, the file is cut and says so.
+      const capped = await app.get(AuditService).export(LOTUS_ID, { recordType: 'brand' }, 1);
+      expect(capped).toMatchObject({ truncated: true, entries: [expect.anything()] });
+      await owner.get('/v1/audit/export.csv').query({ recordType: 'brand', recordId: created.body.id }).expect(200);
       const exports = await owner.get('/v1/audit').query({ action: 'export', limit: '1' }).expect(200);
       expect(exports.body.items[0]).toMatchObject({ record: { type: 'audit_log' }, after: { format: 'csv', rows: 1, recordType: 'brand' } });
     });
   });
 
   describe('who may read it, and nobody may change it', () => {
-    it('a marketer gets 403 on the log, its people and the export', async () => {
+    it('owners and marketing managers may read it (audit:view); a marketer gets 403 on the log, its people and the export', async () => {
+      await manager.get('/v1/audit').expect(200);
+      await manager.get('/v1/audit/actors').expect(200);
+      await manager.get('/v1/audit/export.csv').expect(200);
       await marketer.get('/v1/audit').expect(403);
       await marketer.get('/v1/audit/actors').expect(403);
       await marketer.get('/v1/audit/export.csv').expect(403);
