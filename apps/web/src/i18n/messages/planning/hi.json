@@ -166,5 +166,6 @@
   "planning.tree.budget": "बजट",
   "planning.tree.campaign": "कैंपेन",
   "planning.tree.progress": "अभी {value} ({percent} %)",
-  "planning.goal.now": "अभी"
+  "planning.goal.now": "अभी",
+  "planning.removedSpendWarning": "यह बदलाव {line} को हटाता है, जिस पर {spent} का ख़र्च टैग है। मंज़ूरी के बाद यह ख़र्च प्लान में \"हटाई गई लाइनों पर ख़र्च\" के रूप में रहेगा; इसे बजट और ख़र्च → बिना टैग में किसी दूसरी लाइन पर टैग करें।"
 }

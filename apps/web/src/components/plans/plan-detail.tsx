@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { formatDateTime } from '@/i18n/dates';
-import type { Grouping } from '@/i18n/format';
+import { formatMoney, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 import { channelKey, keyPart, sourceKey, type Goal, type Hierarchy, type HistoryItem, type Line, type Plan, STATUS_TONE, statusKey } from '@/lib/plans';
@@ -107,6 +107,11 @@ export function PlanDetail(props: { plan: Plan; tab: PlanTab; grouping: Grouping
           )}
         </p>
       )}
+      {(plan.removedLinesWithSpend ?? []).map((line) => (
+        <p key={line.slotId} className="plan-banner" role="alert">
+          {t('planning.removedSpendWarning', { line: line.label, spent: formatMoney(line.spent, plan.currency, props.grouping) })}
+        </p>
+      ))}
       {plan.status === 'awaiting_approval' && plan.version.inboxRequestId && (
         <p className="plan-banner" role="note">
           {t('planning.banner.awaiting')} <Link href={`/inbox/${plan.version.inboxRequestId}`}>{t('planning.openRequest')}</Link>

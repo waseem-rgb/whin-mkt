@@ -16,7 +16,7 @@ import type { Suggestion } from '../ai/contact-tag-suggestion';
 export type PacingLevel = 'used_80' | 'over_forecast';
 export type PacingLine = { slotId: string; period: string; campaignName: string; channel: string; budget: string; used: string; usedPercent: number; forecast: string; levels: PacingLevel[] };
 export type PacingAlert = { id: string; planId: string; planName: string; slotId: string; level: PacingLevel; period: string; campaignName: string; channel: string; budget: string; used: string; forecast: string; currency: string; status: 'open' | 'acknowledged'; inboxRequestId: string | null };
-export type Pacing = { planId: string; currency: string; asOf: string; status: string; lines: PacingLine[]; alerts: PacingAlert[]; suggestions: (Suggestion & { alertId: string })[]; pendingChange: boolean };
+export type Pacing = { planId: string; currency: string; asOf: string; status: string; lines: PacingLine[]; alerts: PacingAlert[]; suggestions: (Suggestion & { alertId: string })[]; pendingChange: boolean; removedLines?: { committed: string; actual: string } | null };
 
 /** M03-06: a plan's pacing (forecasts, alerts, suggested fixes); null while loading or without access. */
 export function usePacing(planId: string | null) {
@@ -94,6 +94,11 @@ export function PacingAlerts(props: { pacing: Pacing; grouping: Grouping; onChan
   return (
     <Card title={t('pacing.alerts')} icon="warning" className="pacing-card">
       <p className="spend-muted spend-small">{t('pacing.asOf', { date: formatDate(t, `${pacing.asOf}T12:00:00Z`, 'UTC') })}</p>
+      {pacing.removedLines && (
+        <p className="spend-muted spend-small" role="note">
+          {t('pacing.removedLines', { committed: formatMoney(pacing.removedLines.committed, pacing.currency, props.grouping), actual: formatMoney(pacing.removedLines.actual, pacing.currency, props.grouping) })}
+        </p>
+      )}
       {pacing.alerts.length === 0 ? (
         <p className="spend-muted">{t('pacing.alertsNone')}</p>
       ) : (

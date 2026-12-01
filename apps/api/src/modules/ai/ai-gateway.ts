@@ -23,7 +23,7 @@ import { AI_CONFIG, type AiConfig, costOf, fromMicros, toMicros } from './ai-con
 import { purposeTag } from './ai-scope.js';
 import { AiProviderHolder } from './ai-provider-holder.js';
 import { type AiProcessing, AiSettingsService } from './ai-settings.service.js';
-import { DATA_RULE, frame, looksLikeInstructions } from './injection.js';
+import { DATA_RULE, frame, looksLikeInstructions, withoutOwnFrames } from './injection.js';
 import { type AiMessage, type AiProvider, AiProviderError, type ProviderAnswer, type ProviderRequest, CircuitBreaker, fakeTokens } from './providers.js';
 import { type RedactionCounts, Redactor } from './redaction.js';
 
@@ -176,7 +176,7 @@ export class AiGateway implements OnModuleInit {
     // Personal data out, data framed as data.
     const redactor = gate.company.piiRedaction ? new Redactor(input.knownNames ?? []) : null;
     const clean = (text: string) => (redactor ? redactor.redact(text) : text);
-    const flags = [...(input.data ?? []).map((block) => block.text), ...input.messages.filter((message) => message.role === 'user').map((message) => message.content)].some(looksLikeInstructions)
+    const flags = [...(input.data ?? []).map((block) => block.text), ...input.messages.filter((message) => message.role === 'user').map((message) => withoutOwnFrames(message.content))].some(looksLikeInstructions)
       ? ['instruction_like']
       : [];
     const messages = input.messages.map((message) => ({ ...message, content: clean(message.content) }));

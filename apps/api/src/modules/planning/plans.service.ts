@@ -249,7 +249,8 @@ export class PlansService {
   discardChange(company: CompanyContext, id: string) {
     return this.database.inTenant(company.tenantId, async (client) => {
       const plan = await this.lockPlan(client, company, id);
-      if (!plan.pending_version_id) throw ApiError.notFound();
+      // CW7: no open change request (e.g. it was already approved) is a conflict, not a missing plan.
+      if (!plan.pending_version_id) throw new ApiError(409, 'plan_no_change_open');
       const pending = await this.readVersion(client, plan.pending_version_id);
       if (pending.status !== 'draft') throw new ApiError(409, 'plan_not_editable');
       await client.query(`UPDATE planning.plan_versions SET status = 'withdrawn', decided_at = now(), decided_by = $2 WHERE id = $1`, [pending.id, company.userId]);
@@ -326,7 +327,11 @@ export class PlansService {
         requestedBy: { type: 'user', id: company.userId, name: company.userName },
         before,
         after: summary,
-        reasons: [{ code: isChange ? 'plan_change' : 'plan_new', params: { total: { amount: content.total, currency: plan.currency } } }],
+        reasons: [
+          { code: isChange ? 'plan_change' : 'plan_new', params: { total: { amount: content.total, currency: plan.currency } } },
+          // MF-1: the approver sees that a removed line has spend tagged to it.
+          ...(isChange ? (await this.removedWithSpend(client, plan, content)).map((line) => ({ code: 'plan_removes_spent_line', params: { line: line.label.slice(0, 200), spent: { amount: line.spent, currency: plan.currency.trim() } } })) : []),
+        ],
         risk: 'normal',
         spend: content.total,
       });
@@ -490,6 +495,8 @@ export class PlansService {
       pending: pending ? hideLines(pending) : null,
       editing,
       progress,
+      // MF-1: lines of the approved version that the open change request removes while spend is tagged to them.
+      removedLinesWithSpend: pending && showBudget ? await this.removedWithSpend(client, plan, pending) : [],
       can: {
         edit: can(company, 'plan:edit') && editing !== null,
         editBudget: can(company, 'budget:edit') && editing !== null,
@@ -500,6 +507,27 @@ export class PlansService {
         archive: can(company, 'plan:edit') && (plan.status === 'draft' || plan.status === 'closed'),
       },
     };
+  }
+
+  /**
+   * MF-1: the approved version's lines that `next` no longer has, with the spend (committed +
+   * actual, active source) still tagged to them. That spend stays counted in the plan's totals as
+   * "Spend on removed lines" and is listed under Untagged to be tagged again.
+   */
+  private async removedWithSpend(client: pg.PoolClient, plan: PlanRow, next: Version) {
+    if (!plan.current_version_id || plan.status !== 'approved') return [];
+    const current = await this.readVersion(client, plan.current_version_id);
+    const kept = new Set(next.lines.map((line) => line.slotId));
+    const gone = current.lines.filter((line) => line.slotId && !kept.has(line.slotId));
+    if (!gone.length) return [];
+    const spend = await this.progress.spendBySlot(client, plan.id);
+    return gone.flatMap((line) => {
+      const totals = spend.get(line.slotId!);
+      if (!totals) return [];
+      const spent = sumAmounts([totals.committed, totals.actual]);
+      if (!/[1-9]/.test(spent)) return [];
+      return [{ slotId: line.slotId!, label: `${line.campaignName} · ${line.channel} · ${line.period}`, campaignName: line.campaignName, channel: line.channel, period: line.period, committed: totals.committed, actual: totals.actual, spent }];
+    });
   }
 
   private planOut(row: PlanRow) {

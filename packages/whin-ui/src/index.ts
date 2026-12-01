@@ -214,3 +214,5 @@ export {
   type ConfidenceLevel,
   type SuggestionChipLabels,
 } from './components/ai';
+// M03 system test (CW8): the CSV cell rule for every export.
+export { csvCell, neutraliseCell } from './csv';

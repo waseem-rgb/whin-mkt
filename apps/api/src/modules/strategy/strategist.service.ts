@@ -37,7 +37,8 @@ export const STRATEGIST_INSTRUCTIONS =
   'When planning.draft accepts the draft, finish with {"action":"final","answer":{"draft":<the draft you checked>,' +
   '"explanation":"<two or three plain sentences in the person\'s language: the idea of the plan>","confidence":<0 to 1: how likely the plan reaches the goal>,' +
   '"reasons":["<up to 4 short reasons in the person\'s language, e.g. what past results or seasons you used>"]}}. ' +
-  'Campaign names, the plan name and every reason are in the person\'s language (named in your instructions).';
+  'Campaign names, the plan name and every reason are in the person\'s language (named in your instructions): for an Arabic request write "حملة رمضان", never "Ramadan Campaign"; for Hindi "दिवाली ऑफ़र", never "Diwali Offers". ' +
+  'Every campaign runs at least 3 days: a one-day sale or holiday is the peak of a longer campaign around it.';
 
 export type DraftWarning = { code: 'used_checked_draft' | 'seasons_unused' | 'no_history' | 'goal_missing'; params: Record<string, string | number> };
 export const CONFIDENCE_CAPS = { used_checked_draft: 0.7, seasons_unused: 0.7, no_history: 0.75, goal_missing: 0.5 } as const;

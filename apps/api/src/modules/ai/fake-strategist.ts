@@ -87,7 +87,9 @@ export function fakePlanDraft(text: string, language: Lang, seasons: Season[]) {
   const unique = [...new Map(seasons.map((season) => [season.id, season])).values()].slice(0, 3);
   const campaigns = unique.map((season) => {
     const start = shift(season.startsOn, -14) < startsOn ? startsOn : shift(season.startsOn, -14);
-    const end = season.endsOn > endsOn ? endsOn : season.endsOn < start ? start : season.endsOn;
+    const seasonEnd = season.endsOn > endsOn ? endsOn : season.endsOn < start ? start : season.endsOn;
+    // At least 3 days (planning.draft refuses shorter campaigns), inside the plan period.
+    const end = seasonEnd < shift(start, 2) ? (shift(start, 2) > endsOn ? endsOn : shift(start, 2)) : seasonEnd;
     return { name: words.campaign(season.name).slice(0, 120), startsOn: start, endsOn: end, channels: ['ads', 'whatsapp', 'email'], season: season.id };
   });
   campaigns.push({ name: words.always, startsOn, endsOn, channels: ['ads', 'social'], season: null as unknown as string });

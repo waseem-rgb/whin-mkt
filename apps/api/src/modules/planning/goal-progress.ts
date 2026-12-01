@@ -36,6 +36,8 @@ export interface GoalMetricSource {
 export interface SpendSource {
   /** The spend in the scope, a decimal string in the company's currency; null = none recorded. */
   spent(client: pg.PoolClient, scope: GoalScope): Promise<string | null>;
+  /** MF-1: committed and actual per budget line slot of a plan (none recorded: an empty map). */
+  spendBySlot?(client: pg.PoolClient, planId: string): Promise<Map<string, { committed: string; actual: string }>>;
 }
 
 const PERIOD = `occurred_at >= ($1::date::timestamp AT TIME ZONE $3) AND occurred_at < (($2::date + 1)::timestamp AT TIME ZONE $3)`;
@@ -97,6 +99,11 @@ export class GoalProgressService {
   /** M03-04 / WHIN-Finance: where spend actuals come from. */
   useSpend(source: SpendSource): void {
     this.spend = source;
+  }
+
+  /** MF-1: spend per budget line slot of a plan, from the spend source. */
+  async spendBySlot(client: pg.PoolClient, planId: string): Promise<Map<string, { committed: string; actual: string }>> {
+    return (await this.spend.spendBySlot?.(client, planId)) ?? new Map();
   }
 
   async measure(client: pg.PoolClient, metric: GoalMetric, scope: GoalScope): Promise<Measured> {

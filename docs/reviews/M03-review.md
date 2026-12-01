@@ -64,7 +64,16 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| MF-1 | M03-02/04 | Blocker | Spend tagged to a line removed by a change request vanished from the line/quarter/channel breakdowns and from Untagged; pacing ignored it. Now a "Spend on removed lines" row in byQuarter/byChannel (plus `removedLines`) reconciles every breakdown to the paisa; Untagged lists such entries and Finance items (`removedLine`) to re-tag; pacing reports `removedLines`; a change that removes a line with spend warns on the plan (`removedLinesWithSpend`) and in the approval request (`plan_removes_spent_line`). | `fix/M03-system-test` | Fixed |
+| CW-1 | M03-03 | Minor | pushBudgets marked a line Synced by id only (a re-queue during a send was lost). Now `WHERE updated_at = <read>`; further passes (max 5) send lines queued meanwhile; a caller meeting a running send waits and then sends. | `fix/M03-system-test` | Fixed |
+| CW-2 | M03-03 | Minor | Cost centre code collisions: a new slot whose code is taken gets another id (DB trigger); `codeMap` keeps the first and logs a clash. | `fix/M03-system-test` | Fixed |
+| CW-3 | M03-04 | Minor | `GET /v1/spend/plans/:id` for an unknown or another company's plan → 404. | `fix/M03-system-test` | Fixed |
+| CW-4 | M03-06 | Minor | Spend source switch churned pacing alerts. Same slot+level is recomputed in place; an alert resolved only by a switch (`resolved_reason = source_switch`) comes back acknowledged, no new notice, on switching back. | `fix/M03-system-test` | Fixed |
+| CW-5 | M03-01/02 | Minor | Lock enforced in the database: triggers refuse UPDATE of approved/superseded plan_versions (only approved → superseded with nothing else changed is allowed) and of their budget_lines and goals, for every role. | `fix/M03-system-test` | Fixed |
+| CW-6 | M03-05 | Minor | Benign Arabic/Hindi notes no longer flagged instruction_like (the loop's own `<data>` frame was matched); AR/HI attack patterns added; campaign names in the person's language (instruction + eval `campaignLanguage`); campaigns < 3 days refused by planning.draft with a hint. | `fix/M03-system-test` | Fixed |
+| CW-7 | M03-01 | Minor | Discard of a change request after it was decided → 409 `plan_no_change_open`. | `fix/M03-system-test` | Fixed |
+| CW-8 | M03-04 | Minor | One CSV cell rule (prefix `'` for = + - @ tab CR at cell start; plain numbers kept) for audit, contacts/privacy and DataGrid exports, with tests. | `fix/M03-system-test` | Fixed |
+| CW-9 | M03-04 | Minor | Comment and guide wording: the spend source is switched by the Owner and the Marketing manager (integrations:manage). | `fix/M03-system-test` | Fixed |
 
 ## Decision
 

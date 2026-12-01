@@ -8,6 +8,7 @@ import { ActionsMenu, type MenuItem } from './actions-menu';
 import { Button, IconButton } from './buttons';
 import { Popover } from './shell';
 import { Skeleton } from './states';
+import { csvCell } from '../csv';
 
 export type GridColumn<Row> = {
   id: string;
@@ -133,13 +134,6 @@ export function sortRows<Row>(
     if (typeof left === 'number' && typeof right === 'number') return (left - right) * sign;
     return String(left).localeCompare(String(right), undefined, { numeric: true }) * sign;
   });
-}
-
-/** One CSV cell: quoted when needed, and never read as a formula by a spreadsheet. */
-function csvCell(value: string | number | null | undefined): string {
-  let text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+@\t\r]/.test(text) || (/^-/.test(text) && !/^-[\d.,]+$/.test(text))) text = `'${text}`;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 /** The visible columns and rows as CSV text (header row first). */

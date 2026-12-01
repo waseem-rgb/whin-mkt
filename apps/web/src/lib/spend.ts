@@ -6,7 +6,9 @@ export type SpendSourceName = 'builtin' | 'finance';
 export type SyncState = { status: 'pending' | 'synced' | 'failed'; reason: string | null; syncedAt: string | null; financeId: string | null } | null;
 export type Target = { planId: string; planName: string; planStatus: string; slotId: string; lineId: string; period: string; campaignName: string; channel: string; amount: string; code: string };
 export type LineTotals = Target & { budget: string; committed: string; actual: string; remaining: string; sync: SyncState };
-export type GroupTotals = { key: string; budget: string; committed: string; actual: string; remaining: string };
+export type GroupTotals = { key: string; budget: string; committed: string; actual: string; remaining: string; removed?: boolean };
+/** MF-1: spend tagged to lines a change request removed (null: none). */
+export type RemovedLines = { key: string; removed: true; budget: string; committed: string; actual: string; remaining: string; count: number } | null;
 export type PlanTotals = {
   planId: string;
   currency: string;
@@ -17,6 +19,7 @@ export type PlanTotals = {
   actual: string;
   remaining: string;
   byLine: LineTotals[];
+  removedLines: RemovedLines;
   byQuarter: GroupTotals[];
   byChannel: GroupTotals[];
   untagged: { committed: string; actual: string };
@@ -55,7 +58,7 @@ export type Entry = {
   createdAt: string;
   counted: boolean;
 };
-export type UntaggedItem = { origin: 'entry' | 'finance'; id: string; date: string; amount: string; currency: string; vendor: string; reference: string; kind: string; status: 'committed' | 'actual'; financeStatus: string | null; costCentreCode: string | null };
+export type UntaggedItem = { origin: 'entry' | 'finance'; id: string; date: string; amount: string; currency: string; vendor: string; reference: string; kind: string; status: 'committed' | 'actual'; financeStatus: string | null; costCentreCode: string | null; removedLine?: boolean };
 
 export const SYNC_TONE: Record<string, Tone> = { synced: 'success', pending: 'info', failed: 'error', none: 'neutral' };
 export const syncKey = (status: string) => `spend.sync.${status}` as MessageKey;

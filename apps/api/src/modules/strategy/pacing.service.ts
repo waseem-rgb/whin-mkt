@@ -158,6 +158,7 @@ export class PacingService implements OnModuleInit, OnModuleDestroy {
       const info = (await client.query(`SELECT currency, fiscal_year_start_month, (now() AT TIME ZONE time_zone)::date::text AS today FROM tenant.companies`)).rows[0];
       if (!info) return;
       const day = today ?? this.testToday ?? info.today;
+      const source = (await this.spend.settings(client)).source;
       const holding = new Set<string>();
       const { rows: plans } = await client.query<PlanRow>(`SELECT id, name, starts_on::text, ends_on::text, owner_id, owner_name, brand_id, pending_version_id FROM planning.plans WHERE status = 'approved'`);
       for (const plan of plans) {
@@ -165,16 +166,18 @@ export class PacingService implements OnModuleInit, OnModuleDestroy {
         for (const line of lines) {
           for (const level of line.levels) {
             holding.add(`${line.slotId}:${level}`);
-            await this.raise(client, plan, line, level, day, info.currency.trim());
+            await this.raise(client, plan, line, level, day, info.currency.trim(), source);
           }
         }
       }
-      const { rows: active } = await client.query<{ id: string; slot_id: string; level: PacingLevel; inbox_request_id: string | null; owner_id: string; owner_name: string }>(
-        `SELECT a.id, a.slot_id, a.level, a.inbox_request_id, p.owner_id, p.owner_name FROM planning.pacing_alerts a JOIN planning.plans p ON p.id = a.plan_id WHERE a.status <> 'resolved'`,
+      const { rows: active } = await client.query<{ id: string; slot_id: string; level: PacingLevel; inbox_request_id: string | null; owner_id: string; owner_name: string; source: string | null }>(
+        `SELECT a.id, a.slot_id, a.level, a.inbox_request_id, a.source, p.owner_id, p.owner_name FROM planning.pacing_alerts a JOIN planning.plans p ON p.id = a.plan_id WHERE a.status <> 'resolved'`,
       );
       for (const alert of active) {
         if (holding.has(`${alert.slot_id}:${alert.level}`)) continue;
-        await client.query(`UPDATE planning.pacing_alerts SET status = 'resolved', resolved_at = now(), checked_on = $2 WHERE id = $1`, [alert.id, day]);
+        // CW4: an alert that stops holding only because the spend source changed is marked so; switching back revives it (acknowledgement kept).
+        const reason = alert.source && alert.source !== source ? 'source_switch' : 'back_on_pace';
+        await client.query(`UPDATE planning.pacing_alerts SET status = 'resolved', resolved_at = now(), resolved_reason = $3, checked_on = $2 WHERE id = $1`, [alert.id, day, reason]);
         if (alert.inbox_request_id) await this.inbox.withdrawByModule(client, alert.inbox_request_id, this.requester(alert), 'Back on pace');
       }
       this.checkedOn.set(tenantId, day);
@@ -208,16 +211,25 @@ export class PacingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async raise(client: pg.PoolClient, plan: PlanRow, line: LinePacing, level: PacingLevel, day: string, currency: string): Promise<void> {
+  private async raise(client: pg.PoolClient, plan: PlanRow, line: LinePacing, level: PacingLevel, day: string, currency: string, source: string): Promise<void> {
+    // CW4: the same slot and level keeps its alert (figures recomputed in place, status and acknowledgement kept), whatever the source.
     const updated = await client.query(
-      `UPDATE planning.pacing_alerts SET budget = $3, used = $4, forecast = $5, checked_on = $6 WHERE slot_id = $1 AND level = $2 AND status <> 'resolved'`,
-      [line.slotId, level, line.budget, line.used, line.forecast, day],
+      `UPDATE planning.pacing_alerts SET budget = $3, used = $4, forecast = $5, checked_on = $6, source = $7 WHERE slot_id = $1 AND level = $2 AND status <> 'resolved'`,
+      [line.slotId, level, line.budget, line.used, line.forecast, day, source],
     );
     if (updated.rowCount) return;
+    // CW4: an acknowledged alert resolved only by a source switch comes back acknowledged (no new notice) when the level holds again.
+    const revived = await client.query(
+      `UPDATE planning.pacing_alerts SET status = 'acknowledged', resolved_at = NULL, resolved_reason = NULL, budget = $3, used = $4, forecast = $5, checked_on = $6, source = $7
+        WHERE id = (SELECT id FROM planning.pacing_alerts WHERE slot_id = $1 AND level = $2 AND status = 'resolved' ORDER BY resolved_at DESC LIMIT 1)
+          AND resolved_reason = 'source_switch' AND acknowledged_by IS NOT NULL`,
+      [line.slotId, level, line.budget, line.used, line.forecast, day, source],
+    );
+    if (revived.rowCount) return;
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO planning.pacing_alerts (plan_id, slot_id, level, period, campaign_name, channel, budget, used, forecast, raised_on, checked_on)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) ON CONFLICT DO NOTHING RETURNING id`,
-      [plan.id, line.slotId, level, line.period, line.campaignName, line.channel, line.budget, line.used, line.forecast, day],
+      `INSERT INTO planning.pacing_alerts (plan_id, slot_id, level, period, campaign_name, channel, budget, used, forecast, raised_on, checked_on, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11) ON CONFLICT DO NOTHING RETURNING id`,
+      [plan.id, line.slotId, level, line.period, line.campaignName, line.channel, line.budget, line.used, line.forecast, day, source],
     );
     if (!rows[0]) return;
     const label = `${line.campaignName} · ${line.channel} · ${line.period}`;
@@ -290,6 +302,8 @@ export class PacingService implements OnModuleInit, OnModuleDestroy {
         asOf,
         status: detail.status,
         lines: paced.map((line) => ({ slotId: line.slotId, lineId: line.lineId, period: line.period, campaignName: line.campaignName, channel: line.channel, budget: line.budget, actual: line.actual, committed: line.committed, used: line.used, usedPercent: line.usedPercent, forecast: line.forecast, levels: line.levels, startsOn: line.startsOn, endsOn: line.endsOn })),
+        // MF-1: spend on lines a change request removed has no budget to pace against: reported here, never dropped.
+        removedLines: detail.status === 'approved' ? (await this.spend.planTotals(client, planId)).removedLines : null,
         alerts,
         suggestions: [] as (SuggestionView & { alertId: string })[],
         pendingChange: plan.pending_version_id !== null,

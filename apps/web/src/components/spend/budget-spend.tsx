@@ -133,8 +133,8 @@ function OverviewBody(props: { data: Overview; plan: PlanTotals; status: string 
       {pacing && pacing.alerts.length > 0 && <PacingAlerts pacing={pacing} grouping={props.grouping} onChanged={() => void reload()} />}
       <LineTable plan={plan} grouping={props.grouping} financeConnected={data.financeConnected} canSync={data.can.edit && (status === 'approved' || status === 'closed')} onChanged={props.onChanged} pacing={pacing} />
       <div className="spend-two">
-        <GroupTable title={t('spend.byQuarter')} first={t('spend.col.quarter')} rows={plan.byQuarter} label={(key) => key} plan={plan} grouping={props.grouping} />
-        <GroupTable title={t('spend.byChannel')} first={t('spend.col.channel')} rows={plan.byChannel} label={(key) => t(channelKey(key))} plan={plan} grouping={props.grouping} />
+        <GroupTable title={t('spend.byQuarter')} first={t('spend.col.quarter')} rows={plan.byQuarter} label={(key) => (key === 'removed_lines' ? t('spend.removedLines') : key)} plan={plan} grouping={props.grouping} />
+        <GroupTable title={t('spend.byChannel')} first={t('spend.col.channel')} rows={plan.byChannel} label={(key) => (key === 'removed_lines' ? t('spend.removedLines') : t(channelKey(key)))} plan={plan} grouping={props.grouping} />
       </div>
     </div>
   );
@@ -156,6 +156,11 @@ export function PlanFigures(props: { plan: PlanTotals; grouping: Grouping }) {
         <KpiCard label={t('spend.kpi.remaining')} value={money(plan.remaining)} />
       </KpiStrip>
       </div>
+      {plan.removedLines && (
+        <p className="spend-muted spend-untagged-note" role="note">
+          {t('spend.removedLinesNote', { committed: formatMoney(plan.removedLines.committed, plan.currency, props.grouping), actual: formatMoney(plan.removedLines.actual, plan.currency, props.grouping) })}
+        </p>
+      )}
       <p className="spend-muted spend-untagged-note">{t('spend.untaggedTotal', { committed: formatMoney(plan.untagged.committed, plan.currency, props.grouping), actual: formatMoney(plan.untagged.actual, plan.currency, props.grouping) })}</p>
     </>
   );
@@ -291,7 +296,7 @@ function UntaggedPanel(props: { targets: Target[]; canEdit: boolean; grouping: G
   }
   const columns: GridColumn<UntaggedItem>[] = [
     { id: 'vendor', header: t('spend.col.vendor'), value: (row) => row.vendor, render: (row) => <bdi>{row.vendor}</bdi>, mobile: 'title', pinned: true },
-    { id: 'reference', header: t('spend.col.reference'), value: (row) => row.reference, render: (row) => <span className="spend-line-cell"><bdi>{row.reference}</bdi><span className="spend-muted spend-small">{t(`spend.kind.${row.kind.replace(/_(\w)/g, (_m, c: string) => c.toUpperCase())}` as 'spend.kind.bill')}</span></span>, mobile: 'subtitle' },
+    { id: 'reference', header: t('spend.col.reference'), value: (row) => row.reference, render: (row) => <span className="spend-line-cell"><bdi>{row.reference}</bdi><span className="spend-muted spend-small">{t(`spend.kind.${row.kind.replace(/_(\w)/g, (_m, c: string) => c.toUpperCase())}` as 'spend.kind.bill')}</span>{row.removedLine && <StatusChip tone="warning">{t('spend.onRemovedLine')}</StatusChip>}</span>, mobile: 'subtitle' },
     { id: 'date', header: t('spend.col.date'), value: (row) => row.date, render: (row) => formatDate(t, `${row.date}T12:00:00Z`, 'UTC'), mobile: true },
     { id: 'status', header: t('spend.col.status'), value: (row) => t(`spend.status.${row.status}` as const), render: (row) => <StatusChip tone={row.status === 'actual' ? 'success' : 'warning'}>{t(`spend.status.${row.status}` as const)}</StatusChip>, desktopOnly: true },
     { id: 'code', header: t('spend.col.code'), value: (row) => row.costCentreCode ?? '', render: (row) => (row.costCentreCode ? <bdi dir="ltr">{row.costCentreCode}</bdi> : '—'), desktopOnly: true },

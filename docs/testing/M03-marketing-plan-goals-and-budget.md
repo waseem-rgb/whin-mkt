@@ -28,10 +28,13 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 3. To change the language: avatar (top right) → **Language**. Phone width: make the window about 390 px wide.
 4. The sample data has two plans: Lotus **FY 2026-27 marketing plan** (INR 12,00,000, Approved) and Desert Bloom **300 leads for the Dubai showroom** (Q1 2027, AED 60,000, Draft, AED 15,000 still to allocate).
 5. Write `Pass` or `Fail` (with what you saw) for each step.
+6. **Order:** run the sections in the order they appear here (M03-01, M03-02, **M03-04 before M03-03**, M03-05, M03-06). Each section says which earlier steps it relies on; if you run one out of order, `pnpm db:reset` first.
 
 ---
 
 ## M03-01 · Marketing plan and goals
+
+_Run the sections in order; out of order (or starting here)? `pnpm db:reset` first._
 
 | # | Do this | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
@@ -52,6 +55,8 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 
 ## M03-02 · Budget split
 
+_Run the sections in order; out of order (or starting here)? `pnpm db:reset` first._
+
 | # | Do this | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 1 | Sign in as **Layla**. Open **300 leads for the Dubai showroom** → **Budget** tab. | "All amounts in AED · Amounts exclude VAT". Remaining to allocate **AED 15,000.00 — Must reach 0 before approval**. Grid: Q1 · Email 10,000 · WhatsApp 10,000 · Ads 25,000 · Total AED 45,000.00 (international grouping, no lakh). | | |
@@ -71,14 +76,16 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 
 ## M03-04 · Spend actuals (entered, imported or from WHIN-Finance)
 
+_Run this section before M03-03 (M03-03 relies on its Finance steps). Out of order? `pnpm db:reset` first; the figures below are for a fresh reset._
+
 Sample files: `docs/testing/samples/m03-spend-import.csv` (4 good rows) and `m03-spend-import-bad.csv` (2 wrong rows). Lotus' plan lines have cost centre codes `mkt-00000000-00000000` (Q3 Diwali offer · Email) … `mkt-00000000-00000005` (Q4 Republic Day sale · Ads).
 
 | # | Do this | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | As Kavya, open the launcher → **Budget & spend**. | The app opens (no longer "Coming soon"). Above the tabs: **Spend: entered in WHIN-MKT**. Plan **FY 2026-27 marketing plan** is chosen. | | |
-| 2 | Look at the four figures. | Budget **INR 12,00,000.00**, Committed **INR 95,000.00**, Actual **INR 1,96,730.50**, Remaining **INR 9,08,269.50**. Below: "Untagged spend … committed INR 60000 · actual INR 12999". | | |
+| 1 | As Kavya, open the launcher → **Budget & spend**. | The app opens (no longer "Coming soon"). Above the tabs: **Spend: entered in WHIN-MKT**. If another plan is chosen, choose **FY 2026-27 marketing plan** in **Plan** (the newest approved plan is preselected). | | |
+| 2 | Look at the four figures. | Budget **INR 12,00,000.00**, Committed **INR 1,80,020.00**, Actual **INR 3,11,730.50**, Remaining **INR 7,08,249.50**. Below: "Untagged spend … committed INR 60000 · actual INR 12999". | | |
 | 3 | Look at **By budget line**, row *Diwali offer · Q3 · Ads*. | Budget INR 2,50,000.00 · Committed INR 95,000.00 · Actual INR 1,18,000.00 · Remaining INR 37,000.00; its code `mkt-00000000-00000002` is shown. **By quarter** and **By channel** add up to the same totals. No "WHIN-Finance" column (Finance is not connected). | | |
-| 4 | Open **Spend entries**. | 6 sample entries (chip "Sample"), newest first; Google Ads shows **Open receipt**; Canva and Delhi Events Co show "Untagged". | | |
+| 4 | Open **Spend entries**. | 8 sample entries (chip "Sample"), newest first, among them Mumbai Print House committed INR 85,020.00 and Meta (WhatsApp Business) actual INR 1,15,000.00; Google Ads shows **Open receipt**; Canva and Delhi Events Co show "Untagged". | | |
 | 5 | Click **Add spend**. Date today, Amount `1000.555`, Vendor empty, **Save**. | Stays open: the amount says it cannot have more decimals than the currency (never rounded); Vendor is required. | | |
 | 6 | Amount `12,500.50`, Vendor `Test Vendor`, Status Actual, Channel Ads, Budget line *FY 2026-27 marketing plan · Q4 · Republic Day sale · Ads*; **Attach receipt** with a `.gif` or `.txt` file. | Refused: "A receipt must be a PDF, JPG or PNG file." | | |
 | 7 | Attach a small PDF instead, then **Save**. | "Spend entry saved." The row shows INR 12,500.50, tagged to Q4 · Republic Day sale · Ads, with **Open receipt** (downloads the PDF). Overview → that line's Actual is INR 12,500.50. | | |
@@ -88,20 +95,22 @@ Sample files: `docs/testing/samples/m03-spend-import.csv` (4 good rows) and `m03
 | 11 | Open **Untagged** (it lists Canva, Delhi Events Co and Mumbai Print House). On Mumbai Print House: row menu → **Tag to a line** → pick *Q3 · Diwali offer · Email* → **Tag to a line**. | "Tagged." Mumbai Print House leaves the list; Overview → Diwali offer · Email actual grows by INR 2,450.75. | | |
 | 12 | Open the plan (Plan → FY 2026-27 marketing plan) → **Budget** tab. | Under the split: **Spent against this budget** with the same figures per line and "Spend: entered in WHIN-MKT". The Goals tab: an ROI goal now shows a value from this spend (no longer "no spend yet"). | | |
 | 13 | **Switch the mock Finance link on**: as Priya, Settings → Integrations → WHIN-Finance: Mode **Mock**, address `http://localhost:4000`, key `whk_test_demo_1234`, **Save**, **Test**. | Status **Connected**. | | |
-| 14 | As Priya, Budget & spend → **Use WHIN-Finance for spend** → read the dialog → confirm. | The badge says **Spend: from WHIN-Finance · refreshed <time>**. Committed **INR 1,32,000.00**, Actual **INR 2,60,400.50**; Diwali offer · Ads: actual INR 1,63,000.00, committed INR 1,32,000.00. Spend entries shows a note that they are kept but **Not counted**. | | |
+| 14 | As Priya, Budget & spend → **Use WHIN-Finance for spend** (the Owner and the Marketing manager may switch the source; others do not see the button) → read the dialog → confirm. | The badge says **Spend: from WHIN-Finance · refreshed <time>**. Committed **INR 1,32,000.00**, Actual **INR 2,60,400.50**; Diwali offer · Ads: actual INR 1,63,000.00, committed INR 1,32,000.00. Spend entries shows a note that they are kept but **Not counted**. | | |
 | 15 | **Untagged** tab. | WHIN-Finance documents without a line code: e.g. EXP-IN-0303 (Canva, INR 12,999.00), BILL-IN-0204, PO-IN-0102 (committed INR 1,15,100.00 = PO less its bill). Tag EXP-IN-0303 to *Q4 · Republic Day sale · Email*: it leaves the list, and stays tagged after **Refresh now**. | | |
 | 16 | **Use spend entered in WHIN-MKT** → confirm. Then Settings → Audit log, filter type "spend_source". | The figures are the built-in ones again (step 2 plus your entries), never both added. The audit log shows both switches, who and when. | | |
 
 ## M03-03 · Budgets in WHIN-MKT, sent to WHIN-Finance when linked
 
+_Run this after M03-04 (step 1 refers to its Finance link). Out of order? `pnpm db:reset` first._
+
 | # | Do this | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | With WHIN-Finance **not** connected (if you did M03-04 step 13: Settings → Integrations → WHIN-Finance, change the key to `whk_test_other_5678`, **Save**; status Not connected). As Kavya, create a plan `Sync test` (year 2026-27, total `30000`, a goal, lines Q3 Email `10000.50` and Q4 Ads `19999.50`), submit. As Priya, approve it in the Inbox. | Approved and locked, exactly as before: budgets work with no other app. | | |
-| 2 | Budget & spend → choose plan **Sync test**. | Budget INR 30,000.00, nothing spent; no WHIN-Finance column, no "Send budget" button. | | |
+| 1 | With WHIN-Finance **not** connected (if you did M03-04 step 13: Settings → Integrations → WHIN-Finance, change the key to `whk_test_other_5678`, **Save**, and do **not** click **Test** (the mock accepts any key); status Not connected). As Kavya, create a plan `Sync test` (year 2026-27, total `30000`, a goal, lines Q3 Email `10000.50` and Q4 Ads `19999.50`), submit. As Priya, approve it in the Inbox. | Approved and locked, exactly as before: budgets work with no other app. | | |
+| 2 | Budget & spend → in **Plan** choose **Sync test**. | Budget INR 30,000.00, nothing spent; no WHIN-Finance column, no "Send budget" button. | | |
 | 3 | Switch the mock Finance link on (key `whk_test_demo_1234`, Save, Test → Connected). Reload Budget & spend, plan Sync test. | A **WHIN-Finance** column shows **Not synced** for both lines and a **Send budget to WHIN-Finance** button. | | |
 | 4 | Click **Send budget to WHIN-Finance**. | "Budget lines sent to WHIN-Finance." Both lines **Synced**. | | |
 | 5 | Click it again (or reload and click). | Still Synced; no second budget is made (the mock keeps one budget per line, keyed by the line). | | |
-| 6 | Switch the link off (change the key, Save → Not connected), then on again (the first key, Save, Test). Click **Send budget to WHIN-Finance**. | Synced; still one Finance budget per line (no duplicates). | | |
+| 6 | Switch the link off (change the key, **Save**, do not click Test → Not connected), then on again (the first key, Save, Test). Click **Send budget to WHIN-Finance**. | Synced; still one Finance budget per line (no duplicates). | | |
 | 7 | While the link is off, open Budget & spend for Sync test. | The figures and lines are all there; nothing nags. The send button is hidden. | | |
 | 8 | Link on. As Kavya, on the plan **Request a change**; edit the budget: rename the Q4 line to `Ads FAIL-TEST` and move `1000` from Email to it (Email `9000.50`, Ads `20999.50`); submit. As Priya, approve. | The plan shows v2. Budget & spend (wait a second, reload): Email line **Synced** with the new amount; Ads line **Failed** with "WHIN-Finance refused the budget" (the mock refuses names with FAIL-TEST). | | |
 | 9 | The button now reads **Retry**. Click it. | Still Failed with the reason (the name is still refused); the toast says some lines could not be sent. | | |
@@ -112,6 +121,8 @@ Sample files: `docs/testing/samples/m03-spend-import.csv` (4 good rows) and `m03
 | 14 | Phone width (390 px), Arabic: open Budget & spend. | Right-to-left, no sideways page scrolling; lines become cards with their figures; amounts keep "INR" and Latin digits; the source badge is in Arabic. | | |
 
 ## M03-05 · Strategist agent: draft a plan with AI
+
+_Run the sections in order; out of order (or starting here)? `pnpm db:reset` first._
 
 Steps marked **(real model)** only say something about quality with a real AI provider (`AI_PROVIDER` in `.env`); with the test provider (`fake`) the draft is a fixed test answer that still passes every check. Sign in as the Desert Bloom Owner (owner@desertbloom.test) unless a step says otherwise.
 
@@ -129,11 +140,11 @@ Steps marked **(real model)** only say something about quality with a real AI pr
 | 10 | Switch the language to **العربية**, draft again with Notes `300 عميل محتمل لمعرض دبي`. | The page is right-to-left; the explanation and reasons are in Arabic; numbers stay exact. | | |
 | 11 | As the Lotus manager (manager@lotusretail.test), Hindi, Target `500`, Budget `450000.50`, Custom period 1 Jan – 31 Mar 2027. | The review lists Republic Day, Holi and Eid al-Fitr (approximate), **not** Diwali (outside the period); lines add up to INR 4,50,000.50 exactly. | | |
 | 12 | As the Lotus Owner: Settings → AI & agents → switch the **Strategist agent** off. As the manager, draft again. | Refused: the agent is off. Switch it back on. | | |
-| 13 | Settings → AI & agents → run log. | Each draft is a Strategist run with three tool steps: planning.history, countryPacks.seasons, planning.draft (a wrong draft shows "refused" with the problems, then a passing one). | | |
+| 13 | Settings → AI & agents → run log. | Each draft is a Strategist run: model steps plus three tool steps (planning.history, countryPacks.seasons, planning.draft). A draft the checks refused shows a **refused** planning.draft step with the problems (e.g. a campaign shorter than 3 days), followed by a passing one. | | |
 
 ## M03-06 · Pacing alerts
 
-After `pnpm db:reset` the Lotus plan has a WhatsApp line clearly over pace and an Email line at 85 %. Figures below are for 2 Dec 2026; on other days the forecast changes (it is computed for "today").
+Needs the spend source **Spend: entered in WHIN-MKT** (M03-04 step 16 switches it back; or `pnpm db:reset` first, also if you run this section out of order). After `pnpm db:reset` the Lotus plan has a WhatsApp line clearly over pace and an Email line at 85 %. Figures below are for 2 Dec 2026; on other days the forecast changes (it is computed for "today").
 
 | # | Do this | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
@@ -150,5 +161,7 @@ After `pnpm db:reset` the Lotus plan has a WhatsApp line clearly over pace and a
 | 11 | Open **Budget & spend** (Overview, the FY plan). | The same Pacing alerts and the Pacing column. | | |
 | 12 | Spend entries → remove the "Diwali WhatsApp follow-up broadcast" entry (INR 1,15,000). Open the plan's Budget tab again. | The WhatsApp alert is gone (resolved); its Inbox notice is **Withdrawn** ("Back on pace"); the bell no longer lists it. | | |
 | 13 | Sign in as viewer@lotusretail.test and as agency@example.test. | The Viewer sees the bell and alerts but no suggested fix; the Agency member (no budget access) has no bell. Desert Bloom's Owner sees none of Lotus's alerts. | | |
+| 14 | **Spend on a removed line** (system test fix). As Kavya, open the FY plan → **Request a change** → **Budget** → **Edit change**: delete the line *Q3 · Diwali offer · Ads* and add its amount to *Q4 · Republic Day sale · Ads* (Remaining INR 0.00). **Save**. | A warning above the plan: "This change removes Diwali offer · ads · Q3, which has … of spend tagged to it …" (the committed + actual on that line). | | |
+| 15 | **Submit change for approval**; as Priya open the Inbox request. Then **Approve**. As Kavya open **Budget & spend** (FY plan). | The request has a second reason "This change removes … spend tagged to it …". After approval: Committed and Actual of the plan are unchanged; **By quarter** and **By channel** each end with a row **Spend on removed lines** (budget 0) and every column adds up exactly to the plan's figures; a note names that spend. **Untagged** lists those entries with the chip **On a removed line**; tag one to another line and it leaves the list, and the removed-lines row shrinks by its amount. | | |
 
 _Sections for the later M03 stories (M03-07 onwards) are added when those stories are built._

@@ -46,6 +46,7 @@ const overview = (source: 'builtin' | 'finance', sync: 'synced' | 'failed' | nul
     byQuarter: [{ key: 'Q3', budget: '250000', committed: '95000', actual: '118000.5', remaining: '36999.5' }],
     byChannel: [{ key: 'ads', budget: '250000', committed: '95000', actual: '118000.5', remaining: '36999.5' }],
     untagged: { committed: '60000', actual: '12999' },
+    removedLines: null,
   },
 });
 
@@ -70,6 +71,15 @@ describe('Budget & spend (M03-04, M03-03)', () => {
     expect(screen.getByText('WHIN-Finance refused the budget')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/spend/plans/p1/finance-sync', expect.objectContaining({ method: 'POST' })));
+  });
+
+  it('MF-1: spend on removed lines has its own row in the breakdowns and a note', () => {
+    const data = overview('builtin');
+    const removed = { key: 'removed_lines', removed: true as const, budget: '0', committed: '0', actual: '138601.6', remaining: '-138601.6', count: 4 };
+    data.plan = { ...data.plan!, removedLines: removed, byQuarter: [...data.plan!.byQuarter, removed], byChannel: [...data.plan!.byChannel, removed] };
+    renderIn('en', <BudgetSpend initial={data} tab="overview" grouping="lakh" timeZone="UTC" canSwitchSource />);
+    expect(screen.getAllByText('Spend on removed lines', { selector: 'th' })).toHaveLength(2);
+    expect(document.body.textContent).toMatch(/Spend on removed lines \(tagged.*actual [^0-9]*1,38,601.60/);
   });
 
   it('switching the source asks first and says nothing is counted twice', () => {

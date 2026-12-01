@@ -704,6 +704,12 @@ const MESSAGES = {
     ar: 'لا يمكن تعديل هذه الخطة في حالتها الحالية.',
     hi: 'इस प्लान को इसकी मौजूदा स्थिति में बदला नहीं जा सकता।',
   },
+  // M03 system test (CW7)
+  plan_no_change_open: {
+    en: 'This plan has no open change request (it may already have been decided).',
+    ar: 'لا يوجد طلب تعديل مفتوح لهذه الخطة (ربما تم البت فيه بالفعل).',
+    hi: 'इस प्लान का कोई बदलाव अनुरोध खुला नहीं है (शायद उस पर पहले ही फ़ैसला हो चुका है)।',
+  },
   plan_change_open: {
     en: 'This plan already has an open change request.',
     ar: 'لهذه الخطة طلب تعديل مفتوح بالفعل.',

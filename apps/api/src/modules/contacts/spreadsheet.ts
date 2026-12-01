@@ -4,6 +4,7 @@
 import { inflateRawSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
 import { ApiError } from '../../errors/api-error.js';
+import { csvCell } from '../../security/csv-cell.js';
 
 export type FileFormat = 'csv' | 'xlsx';
 
@@ -287,12 +288,8 @@ function plainNumber(value: number): string {
 
 /** A CSV file Excel opens correctly in any language (UTF-8 with a byte order mark). */
 export function writeCsv(rows: readonly (readonly string[])[]): Buffer {
-  const escape = (cell: string) => {
-    // A cell starting with = + - @ would run as a formula in Excel: keep it as text.
-    const safe = /^[=+\-@\t\r]/.test(cell) && !/^-?[\d.,]+$/.test(cell) ? `'${cell}` : cell;
-    return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-  };
-  const text = rows.map((row) => row.map(escape).join(',')).join('\r\n');
+  // Never read as a formula: the shared rule (security/csv-cell.ts).
+  const text = rows.map((row) => row.map((cell) => csvCell(cell)).join(',')).join('\r\n');
   return Buffer.concat([Buffer.from('﻿'), Buffer.from(`${text}\r\n`, 'utf8')]);
 }
 
