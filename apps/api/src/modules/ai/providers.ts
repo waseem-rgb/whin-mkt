@@ -139,6 +139,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   if (request.purpose === 'agent.step') {
     const tools = (request.meta?.tools as string[] | undefined) ?? [];
     const step = Number(request.meta?.step ?? 1);
+    // M01-07: the draft run (only segments.draft offered).
+    if (request.meta?.agent === 'audience' && tools.length === 1 && tools[0] === 'segments.draft') return fakeAudienceDraft(request, step);
     if (step === 1 && tools.includes('segments.preview')) {
       return {
         action: 'tool',
@@ -163,6 +165,9 @@ function fakeCopilotAnswer(request: ProviderRequest): Record<string, unknown> {
     ar: { summary: 'إجابة تجريبية (بدون ذكاء اصطناعي حقيقي): هؤلاء عملاؤك في الهند والإمارات الذين يمكن مراسلتهم بالبريد.', label: 'عملاء يمكنك مراسلتهم بالبريد', title: 'شريحة مقترحة', text: 'احفظ هؤلاء العملاء كشريحة باسم «عملاء الهند والإمارات».', reason1: 'هم في الهند أو الإمارات.', reason2: 'وافقوا على تلقي البريد.', name: 'عملاء الهند والإمارات' },
     hi: { summary: 'टेस्ट जवाब (असली AI नहीं): भारत और UAE के आपके ये ग्राहक ईमेल पा सकते हैं।', label: 'ग्राहक जिन्हें आप ईमेल कर सकते हैं', title: 'सुझाया गया सेगमेंट', text: 'इन ग्राहकों को "भारत और UAE के ग्राहक" नाम के सेगमेंट के रूप में सेव करें।', reason1: 'ये भारत या UAE में हैं।', reason2: 'इन्होंने ईमेल पाने की सहमति दी है।', name: 'भारत और UAE के ग्राहक' },
   }[language];
+  // M01-07: "Make a segment of …" → a button that opens the builder with the words filled in.
+  const question = /Question: ([^\n]*)/.exec(request.messages[0]?.content ?? '')?.[1] ?? '';
+  const makeSegment = /(make|create|build) a segment (of|with|for) (.+)|(?:اصنع|أنشئ) شريحة (?:من|لـ|ل)\s*(.+)|(.+) का सेगमेंट बनाओ/i.exec(question)?.slice(3).find(Boolean)?.trim().slice(0, 300) ?? '';
   return {
     action: 'final',
     answer: {
@@ -171,7 +176,114 @@ function fakeCopilotAnswer(request: ProviderRequest): Record<string, unknown> {
         { type: 'segment', rules: FAKE_RULES, marketableFor: ['email'] },
         { type: 'suggestion', title: words.title, text: words.text, confidence: 0.86, reasons: [words.reason1, words.reason2] },
       ],
-      actions: [{ page: 'newSegment', rules: FAKE_RULES, name: words.name }, { page: 'countryPackCheck', pack: 'IN', channel: 'email', category: 'promotional' }],
+      actions: makeSegment
+        ? [{ page: 'newSegment', describe: makeSegment }]
+        : [{ page: 'newSegment', rules: FAKE_RULES, name: words.name }, { page: 'countryPackCheck', pack: 'IN', channel: 'email', category: 'promotional' }],
+    },
+  };
+}
+
+// ------------------------------------------------------------ M01-07: the Audience agent's drafts
+
+const languageOf = (request: ProviderRequest) => (/\(Arabic\)/.test(request.system) ? 'ar' : /\(Hindi\)/.test(request.system) ? 'hi' : 'en');
+const doc = (op: 'and' | 'or', ...rules: Record<string, unknown>[]) => ({ version: 1, root: { op, rules } });
+type Words3 = { en: string; ar: string; hi: string };
+type FakeDraft = { rules: Record<string, unknown>; marketableFor?: string[]; confidence: number; explanation: Words3; reasons: Words3[]; notCovered?: Words3[] };
+
+/** Known prompts (EN, AR, HI) → a fixed draft; anything else gets a low-confidence fallback. */
+const FAKE_DRAFTS: { match: RegExp; draft: (text: string) => FakeDraft; recover?: true }[] = [
+  {
+    // The live check's failure, scripted: first the wrong shape, then the correction the feedback asks for.
+    match: /email consent|موافقة.{0,12}البريد|ईमेल.{0,12}सहमति/i,
+    recover: true,
+    draft: () => ({
+      rules: doc('and', { type: 'consent', purpose: 'email', status: 'given' }),
+      marketableFor: ['email'],
+      confidence: 0.92,
+      explanation: { en: 'Everyone who has given email consent.', ar: 'كل من منح الموافقة على البريد الإلكتروني.', hi: 'वे सभी जिन्होंने ईमेल की सहमति दी है।' },
+      reasons: [{ en: 'You asked for people with email consent.', ar: 'طلبت الأشخاص الذين وافقوا على البريد.', hi: 'आपने ईमेल सहमति वाले लोग माँगे।' }],
+    }),
+  },
+  {
+    match: /dubai|دبي|दुबई/i,
+    draft: (text) => ({
+      rules: doc(
+        'and',
+        { type: 'field', field: 'city', operator: 'equals', value: 'Dubai' },
+        { type: 'event', event: 'purchase', did: true, atLeast: 2 },
+        ...(/90|٩٠/.test(text) ? [{ type: 'event', event: 'purchase', did: false, lastDays: 90 }] : []),
+      ),
+      confidence: 0.88,
+      explanation: {
+        en: 'Customers in Dubai who bought at least twice' + (/90/.test(text) ? ', but not in the last 90 days.' : '.'),
+        ar: 'عملاء في دبي اشتروا مرتين على الأقل' + (/90|٩٠/.test(text) ? '، لكن ليس خلال آخر 90 يومًا.' : '.'),
+        hi: 'दुबई के ग्राहक जिन्होंने कम से कम दो बार ख़रीदा' + (/90|९०/.test(text) ? ', पर पिछले 90 दिनों में नहीं।' : '।'),
+      },
+      reasons: [
+        { en: 'City is Dubai.', ar: 'المدينة هي دبي.', hi: 'शहर दुबई है।' },
+        { en: '“Bought twice” is at least 2 purchases.', ar: '«اشتروا مرتين» تعني عمليتي شراء على الأقل.', hi: '“दो बार ख़रीदा” यानी कम से कम 2 ख़रीदारी।' },
+      ],
+    }),
+  },
+  {
+    match: /hindi|الهندية|हिंदी|हिन्दी/i,
+    draft: () => ({
+      rules: doc('and', { type: 'field', field: 'language', operator: 'in', value: ['hi'] }, { type: 'consent', purpose: 'whatsapp', status: 'given' }),
+      marketableFor: ['whatsapp'],
+      confidence: 0.9,
+      explanation: { en: 'Contacts whose language is Hindi and who agreed to WhatsApp messages.', ar: 'جهات اتصال لغتها الهندية ووافقت على رسائل واتساب.', hi: 'वे संपर्क जिनकी भाषा हिंदी है और जिन्होंने WhatsApp संदेशों की सहमति दी है।' },
+      reasons: [
+        { en: 'Language is Hindi.', ar: 'اللغة هي الهندية.', hi: 'भाषा हिंदी है।' },
+        { en: 'WhatsApp consent is given.', ar: 'الموافقة على واتساب ممنوحة.', hi: 'WhatsApp सहमति दी गई है।' },
+      ],
+    }),
+  },
+  {
+    match: /(sign|join|added|new).{0,30}30|30.{0,30}(sign|join)|انضموا|जुड़े/i,
+    draft: () => ({
+      rules: doc('and', { type: 'field', field: 'created_at', operator: 'within_last_days', value: 30 }),
+      confidence: 0.85,
+      explanation: { en: 'Contacts added in the last 30 days.', ar: 'جهات اتصال أضيفت خلال آخر 30 يومًا.', hi: 'पिछले 30 दिनों में जोड़े गए संपर्क।' },
+      reasons: [{ en: 'Signed up = added in the last 30 days.', ar: 'الانضمام = الإضافة خلال آخر 30 يومًا.', hi: 'जुड़े = पिछले 30 दिनों में जोड़े गए।' }],
+    }),
+  },
+];
+
+const FALLBACK_DRAFT = (): FakeDraft => ({
+  rules: doc('and', { type: 'field', field: 'country', operator: 'in', value: ['IN', 'AE'] }),
+  confidence: 0.45,
+  explanation: { en: 'Test draft (no real AI): contacts in India or the UAE.', ar: 'مسودة تجريبية (بدون ذكاء اصطناعي حقيقي): جهات اتصال في الهند أو الإمارات.', hi: 'टेस्ट ड्राफ़्ट (असली AI नहीं): भारत या UAE के संपर्क।' },
+  reasons: [{ en: 'The test AI only knows a few example requests.', ar: 'الذكاء الاصطناعي التجريبي يعرف بعض الطلبات النموذجية فقط.', hi: 'टेस्ट AI केवल कुछ उदाहरण अनुरोध जानता है।' }],
+  notCovered: [{ en: 'Most of the request', ar: 'معظم الطلب', hi: 'अनुरोध का ज़्यादातर हिस्सा' }],
+});
+
+/** The live check's two wrong shapes (Cerebras, gpt-oss-120b), kept as test fixtures. */
+export const LIVE_BAD_DRAFTS = [
+  { rules: { field: 'consent.email', value: true, operator: 'equals' }, marketableFor: ['email'] },
+  { rules: { rules: [{ field: 'consent.email', value: true, operator: 'equals' }] }, marketableFor: ['email'] },
+];
+
+function fakeAudienceDraft(request: ProviderRequest, step: number): Record<string, unknown> {
+  const language = languageOf(request);
+  const text = request.messages[0]?.content ?? '';
+  const known = FAKE_DRAFTS.find((item) => item.match.test(text));
+  const draft = known ? known.draft(text) : FALLBACK_DRAFT();
+  const input = { ...draft.rules, ...(draft.marketableFor ? { marketableFor: draft.marketableFor } : {}) };
+  const last = request.messages.at(-1)?.content ?? '';
+  if (known?.recover) {
+    // Step 1: the wrong shape. Step 2: corrected only when the feedback named the consent shape.
+    if (step === 1) return { action: 'tool', tool: 'segments.draft', input: LIVE_BAD_DRAFTS[0]! };
+    if (step === 2) return { action: 'tool', tool: 'segments.draft', input: last.includes('{\\"type\\":\\"consent\\"') || last.includes('"type":"consent"') ? input : LIVE_BAD_DRAFTS[1]! };
+  } else if (step === 1) return { action: 'tool', tool: 'segments.draft', input };
+  return {
+    action: 'final',
+    answer: {
+      rules: draft.rules,
+      marketableFor: draft.marketableFor ?? ['email'],
+      explanation: draft.explanation[language],
+      confidence: draft.confidence,
+      reasons: draft.reasons.map((reason) => reason[language]),
+      notCovered: (draft.notCovered ?? []).map((item) => item[language]),
     },
   };
 }

@@ -37,6 +37,11 @@ export type AgentTool<Input = Record<string, unknown>> = {
   name: string;
   /** One line for the model. */
   description: string;
+  /**
+   * M01-07: a longer description built per run (e.g. the rule format with this company's custom
+   * fields), added after the one line. Only for the agents listed in agentScope.
+   */
+  describe?: (context: ToolContext) => Promise<string>;
   /** The agents that may use it. */
   agentScope: readonly AgentKey[];
   permission: Permission;
@@ -79,35 +84,72 @@ export class ToolRegistry {
   }
 }
 
-/** The problems of `value` against a (small) JSON Schema; [] when it matches. */
-export function schemaProblems(schema: JsonSchema, value: unknown, path = 'input'): string[] {
-  if (schema.enum && !schema.enum.includes(value)) return [path];
+export type SchemaIssue = { path: string; expected: string; received: string };
+
+const received = (value: unknown) => {
+  if (value === undefined) return 'nothing';
+  const text = JSON.stringify(value);
+  return text.length > 80 ? `${text.slice(0, 77)}...` : text;
+};
+
+/** What a schema expects, in a few words ("an object with version, root"). */
+function expectedOf(schema: JsonSchema): string {
+  if (schema.enum) return `one of ${schema.enum.map((item) => JSON.stringify(item)).join(', ')}`;
+  switch (schema.type) {
+    case 'object':
+      return schema.required?.length ? `an object with ${schema.required.join(', ')}` : 'an object';
+    case 'array':
+      return schema.maxItems !== undefined ? `an array of at most ${schema.maxItems} items` : 'an array';
+    case 'string':
+      return schema.maxLength !== undefined ? `a string of at most ${schema.maxLength} characters` : 'a string';
+    case 'integer':
+    case 'number':
+      return `${schema.type === 'integer' ? 'a whole number' : 'a number'}${schema.minimum !== undefined ? ` ≥ ${schema.minimum}` : ''}${schema.maximum !== undefined ? ` ≤ ${schema.maximum}` : ''}`;
+    case 'boolean':
+      return 'true or false';
+    default:
+      return 'something else';
+  }
+}
+
+/**
+ * M01-07: the problems of `value` against a (small) JSON Schema, each with its path, what was
+ * expected and what was received (handed back to the model so it can correct itself); [] when it matches.
+ */
+export function schemaIssues(schema: JsonSchema, value: unknown, path = 'input'): SchemaIssue[] {
+  const issue = (expected = expectedOf(schema), got: unknown = value): SchemaIssue[] => [{ path, expected: schema.description ? `${expected} (${schema.description})` : expected, received: received(got) }];
+  if (schema.enum && !schema.enum.includes(value)) return issue();
   switch (schema.type) {
     case 'object': {
-      if (typeof value !== 'object' || value === null || Array.isArray(value)) return [path];
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) return issue();
       const record = value as Record<string, unknown>;
-      const problems: string[] = [];
-      for (const key of schema.required ?? []) if (record[key] === undefined) problems.push(`${path}.${key}`);
+      const problems: SchemaIssue[] = [];
+      for (const key of schema.required ?? []) if (record[key] === undefined) problems.push({ path: `${path}.${key}`, expected: schema.properties?.[key] ? expectedOf(schema.properties[key]) : 'a value', received: 'nothing' });
       for (const [key, item] of Object.entries(record)) {
         const inner = schema.properties?.[key];
-        if (inner) problems.push(...schemaProblems(inner, item, `${path}.${key}`));
-        else if (schema.additionalProperties === false) problems.push(`${path}.${key}`);
+        if (inner) problems.push(...schemaIssues(inner, item, `${path}.${key}`));
+        else if (schema.additionalProperties === false) problems.push({ path: `${path}.${key}`, expected: `no "${key}"; allowed: ${Object.keys(schema.properties ?? {}).join(', ')}`, received: received(item) });
       }
       return problems;
     }
     case 'array':
-      if (!Array.isArray(value) || (schema.maxItems !== undefined && value.length > schema.maxItems)) return [path];
-      return schema.items ? value.flatMap((item, index) => schemaProblems(schema.items!, item, `${path}[${index}]`)) : [];
+      if (!Array.isArray(value) || (schema.maxItems !== undefined && value.length > schema.maxItems)) return issue();
+      return schema.items ? value.flatMap((item, index) => schemaIssues(schema.items!, item, `${path}[${index}]`)) : [];
     case 'string':
-      return typeof value === 'string' && (schema.maxLength === undefined || value.length <= schema.maxLength) ? [] : [path];
+      return typeof value === 'string' && (schema.maxLength === undefined || value.length <= schema.maxLength) ? [] : issue();
     case 'integer':
     case 'number': {
       const ok = typeof value === 'number' && Number.isFinite(value) && (schema.type === 'number' || Number.isInteger(value));
-      return ok && (schema.minimum === undefined || (value as number) >= schema.minimum) && (schema.maximum === undefined || (value as number) <= schema.maximum) ? [] : [path];
+      return ok && (schema.minimum === undefined || (value as number) >= schema.minimum) && (schema.maximum === undefined || (value as number) <= schema.maximum) ? [] : issue();
     }
     case 'boolean':
-      return typeof value === 'boolean' ? [] : [path];
+      return typeof value === 'boolean' ? [] : issue();
     default:
       return [];
   }
+}
+
+/** The paths of the problems of `value` against a (small) JSON Schema; [] when it matches. */
+export function schemaProblems(schema: JsonSchema, value: unknown, path = 'input'): string[] {
+  return schemaIssues(schema, value, path).map((issue) => issue.path);
 }

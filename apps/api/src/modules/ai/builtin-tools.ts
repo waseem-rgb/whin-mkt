@@ -9,12 +9,27 @@ import { SegmentsService } from '../segments/segments.service.js';
 import { AGENT_KEYS, type AgentKey, COMPLIANCE_GUARD } from './agents.js';
 import { appLink, LINK_PAGES } from './copilot-links.js';
 import { type JsonSchema, ToolRegistry } from './tool-registry.js';
+import { ApiError } from '../../errors/api-error.js';
+import type { RuleDocument } from '../segments/segment-rules.js';
+import { describeRules } from '../segments/segment-rules-describe.js';
+import { explainDraft, rulesGuide } from '../segments/segment-rules-guide.js';
 
 const EVERY_AGENT: AgentKey[] = AGENT_KEYS.filter((agent) => agent !== COMPLIANCE_GUARD);
 /** M02-02: the copilot only reads; it never gets a write tool. */
 const WRITING_AGENTS: AgentKey[] = EVERY_AGENT.filter((agent) => agent !== 'copilot');
 const PURPOSES: JsonSchema = { type: 'array', maxItems: 5, items: { enum: ['email', 'whatsapp', 'sms', 'calls', 'profiling'] } };
-const RULES: JsonSchema = { type: 'object', description: 'A segment rule document (version 1), as GET /v1/segments/schema describes.' };
+// M01-07: the real shape of a rule document (the live check showed a loose "object" let the model
+// guess). Conditions are checked in full by the segments service; segments.draft explains them.
+const RULES: JsonSchema = {
+  type: 'object',
+  description: 'A segment rule document: {"version":1,"root":{"op":"and","rules":[{"type":"field","field":"city","operator":"equals","value":"Dubai"}]}}',
+  properties: {
+    version: { enum: [1] },
+    root: { type: 'object', properties: { op: { enum: ['and', 'or'] }, rules: { type: 'array', maxItems: 50, items: { type: 'object' } } }, required: ['op', 'rules'], additionalProperties: false },
+  },
+  required: ['version', 'root'],
+  additionalProperties: false,
+};
 
 @Injectable()
 export class BuiltinTools implements OnModuleInit {
@@ -52,6 +67,29 @@ export class BuiltinTools implements OnModuleInit {
       handler: async ({ company }, input) => {
         const preview = await this.segments.preview(company, { rules: input.rules, ...(input.marketableFor ? { marketableFor: input.marketableFor } : {}) });
         return { matched: preview.matched, count: preview.count, excluded: preview.excluded, marketableFor: preview.marketableFor, sample: preview.sample.slice(0, 5).map((item) => ({ displayName: item.displayName, city: item.city })) };
+      },
+    });
+
+    // M01-07: the Audience agent's draft tool. Its input IS the rule document; the description holds
+    // the full format (from the validator's own constants) with this company's fields, lists and
+    // segments; a wrong draft is refused with each problem's path, expectation, value and a hint.
+    this.registry.register<Record<string, unknown>>({
+      name: 'segments.draft',
+      description: 'Check a draft segment (a rule document) and count who it would include, with consent applied. Changes nothing.',
+      describe: async ({ company }) => rulesGuide(await this.segments.draftContext(company)),
+      agentScope: ['audience'],
+      permission: 'segments:view',
+      kind: 'read',
+      // Deliberately loose here: explainDraft checks everything and says exactly what is wrong.
+      inputSchema: { type: 'object', description: '{"version":1,"root":{"op":"and"|"or","rules":[conditions or groups]},"marketableFor"?:["email"]} as described below' },
+      handler: async ({ company, language }, input) => {
+        const context = await this.segments.draftContext(company);
+        const problems = explainDraft(input, context);
+        if (problems.length) throw new ApiError(400, 'validation_failed', [{ field: 'rules', code: 'field_invalid' }], {}, { problems });
+        const rules = { version: 1, root: input.root } as RuleDocument;
+        const marketableFor = (input.marketableFor as string[] | undefined) ?? ['email'];
+        const preview = await this.segments.preview(company, { rules, marketableFor });
+        return { valid: true, count: preview.count, matched: preview.matched, excluded: preview.excluded, marketableFor: preview.marketableFor, description: describeRules(rules, language, context) };
       },
     });
 
@@ -107,6 +145,7 @@ export class BuiltinTools implements OnModuleInit {
           tag: { type: 'string', maxLength: 40 },
           rules: RULES,
           name: { type: 'string', maxLength: 120 },
+          describe: { type: 'string', maxLength: 500 },
           pack: { type: 'string', maxLength: 2 },
           channel: { type: 'string', maxLength: 20 },
           category: { type: 'string', maxLength: 30 },

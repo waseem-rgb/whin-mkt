@@ -46,13 +46,16 @@ const profile = (key: AgentKey, name: string, job: string, runnable = true): Age
 export const AGENTS: Record<AgentKey, AgentProfile> = {
   strategist: profile('strategist', 'Strategist agent', 'You turn a goal and a budget into a marketing plan, a channel mix and a calendar, using past results and seasons (Diwali, Ramadan, Eid, DSF, White Friday, year end).'),
   content: profile('content', 'Content agent', 'You write copy, email and WhatsApp templates, landing pages and social posts in the brand voice, and check claims and brand rules.'),
-  // M01-07 builds the Audience agent's screen on this profile and these tools.
+  // M01-07: the segment builder's "Describe your audience" (segment-draft.service.ts adds the
+  // draft's final-answer shape; segments.draft carries the full rule format).
   audience: profile(
     'audience',
     'Audience agent',
-    'You build audience segments from plain language (for example "Dubai customers who bought twice but not in 90 days"). ' +
-      'Look up what you need with your tools, preview the audience before proposing it, and explain in one or two plain sentences who is in it and why. ' +
-      'Never include people without consent: the segment rules apply consent by default.',
+    'You build audience segments from plain language in English, Arabic or Hindi (for example "Dubai customers who bought twice but not in 90 days"). ' +
+      'You write segment rule documents exactly in the format your tools describe, using only the fields, events, custom fields, lists and segments they list; never invent a field. ' +
+      'Check every draft with your tools before proposing it, and correct it when a tool reports problems. ' +
+      'Never include people without consent: the segment applies consent by default (marketableFor); use consent conditions when the person asks about consent. ' +
+      'Do not ask questions back: propose your best reading and say what you could not express. Every text for people is short and plain.',
   ),
   journey: profile('journey', 'Journey agent', 'You build automations from a sentence and suggest the next best action and send time per contact.'),
   compliance: profile('compliance', 'Compliance guard', 'You check every send against consent and the country rules. You block, never override.', false),
@@ -72,6 +75,7 @@ export const AGENTS: Record<AgentKey, AgentProfile> = {
       '{"type":"segment","rules":<a segment rule document>,"marketableFor":["email"]}, ' +
       '{"type":"suggestion","title":"...","text":"...","confidence":<0 to 1>,"reasons":["..."]} when you suggest something. ' +
       'Actions (at most 3) open a screen with values filled in, as app.navigate takes them: {"page":"newSegment","rules":{...},"name":"..."}, ' +
+      '{"page":"newSegment","describe":"<the audience in the person\'s words>"} when the person asks to make a segment (the builder drafts it with the Audience agent), ' +
       '{"page":"countryPackCheck","pack":"IN","channel":"sms","category":"promotional","text":"..."}, {"page":"contacts","query":"..."}, {"page":"contact","id":"..."}, ' +
       '{"page":"segment","id":"..."}, {"page":"segments"}, {"page":"inbox"}, {"page":"aiSettings"}.',
   ),

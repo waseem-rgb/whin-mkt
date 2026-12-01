@@ -1,0 +1,119 @@
+// M01-07: a rule document in plain words, in English, Arabic or Hindi ("City is “Dubai” and bought
+// at least 2 times"). Used by the Audience agent's draft tool and shown on the draft card, so a
+// person can check what the AI built without reading JSON.
+import type { Language } from '../../errors/messages.js';
+import type { Condition, RuleDocument, RuleGroup } from './segment-rules.js';
+
+type Words = {
+  fields: Record<string, string>;
+  events: Record<string, string>;
+  purposes: Record<string, string>;
+  statuses: Record<string, string>;
+  ops: Record<string, string>;
+  and: string;
+  or: string;
+  did: string;
+  didNot: string;
+  times: string;
+  lastDays: string;
+  between: string;
+  ever: string;
+  amount: string;
+  channel: string;
+  consent: string;
+  inList: string;
+  notInList: string;
+  empty: string;
+};
+
+const WORDS: Record<Language, Words> = {
+  en: {
+    fields: { name: 'Name', email_domain: 'Email domain', city: 'City', company: 'Company', source: 'Source', country: 'Country', phone_country: 'Phone country', language: 'Language', owner: 'Owner', brand: 'Brand', tags: 'Tags', created_at: 'Added', updated_at: 'Last updated' },
+    events: { purchase: 'bought', message_opened: 'opened a message', message_clicked: 'clicked a message', message_sent: 'was sent a message', message_delivered: 'got a message', page_visit: 'visited a page', form_submitted: 'sent a form' },
+    purposes: { email: 'Email', whatsapp: 'WhatsApp', sms: 'SMS', calls: 'Calls', profiling: 'Profiling' },
+    statuses: { given: 'given', withdrawn: 'withdrawn', objected: 'objected', none: 'never asked' },
+    ops: {
+      equals: 'is', not_equals: 'is not', contains: 'contains', not_contains: 'does not contain', starts_with: 'starts with', in: 'is one of', not_in: 'is not one of',
+      is_empty: 'is empty', is_not_empty: 'is filled in', has_any: 'has any of', has_all: 'has all of', has_none: 'has none of', before: 'before', after: 'after', between: 'between',
+      within_last_days: 'in the last {n} days', more_than_days_ago: 'more than {n} days ago', eq: '=', neq: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤',
+    },
+    and: ' and ', or: ' or ', did: '{event} at least {n} times', didNot: 'not {event}', times: '', lastDays: ' in the last {n} days', between: ' between {from} and {to}', ever: '', amount: ', spending at least {amount}', channel: ' by {channel}',
+    consent: '{purpose} consent {status}', inList: 'in “{name}”', notInList: 'not in “{name}”', empty: 'everyone',
+  },
+  ar: {
+    fields: { name: 'الاسم', email_domain: 'نطاق البريد', city: 'المدينة', company: 'الشركة', source: 'المصدر', country: 'الدولة', phone_country: 'دولة الهاتف', language: 'اللغة', owner: 'المسؤول', brand: 'العلامة التجارية', tags: 'الوسوم', created_at: 'تاريخ الإضافة', updated_at: 'آخر تحديث' },
+    events: { purchase: 'اشترى', message_opened: 'فتح رسالة', message_clicked: 'نقر على رسالة', message_sent: 'أُرسلت إليه رسالة', message_delivered: 'وصلته رسالة', page_visit: 'زار صفحة', form_submitted: 'أرسل نموذجًا' },
+    purposes: { email: 'البريد الإلكتروني', whatsapp: 'واتساب', sms: 'الرسائل النصية', calls: 'المكالمات', profiling: 'التحليل' },
+    statuses: { given: 'ممنوحة', withdrawn: 'مسحوبة', objected: 'مرفوضة', none: 'لم تُطلب' },
+    ops: {
+      equals: 'هي', not_equals: 'ليست', contains: 'تحتوي على', not_contains: 'لا تحتوي على', starts_with: 'تبدأ بـ', in: 'إحدى', not_in: 'ليست إحدى',
+      is_empty: 'فارغة', is_not_empty: 'معبأة', has_any: 'تتضمن أيًا من', has_all: 'تتضمن كل', has_none: 'لا تتضمن أيًا من', before: 'قبل', after: 'بعد', between: 'بين',
+      within_last_days: 'خلال آخر {n} يومًا', more_than_days_ago: 'قبل أكثر من {n} يومًا', eq: '=', neq: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤',
+    },
+    and: ' و', or: ' أو ', did: '{event} {n} مرات على الأقل', didNot: 'لم {event}', times: '', lastDays: ' خلال آخر {n} يومًا', between: ' بين {from} و{to}', ever: '', amount: '، بإنفاق {amount} على الأقل', channel: ' عبر {channel}',
+    consent: 'موافقة {purpose} {status}', inList: 'ضمن «{name}»', notInList: 'ليس ضمن «{name}»', empty: 'الجميع',
+  },
+  hi: {
+    fields: { name: 'नाम', email_domain: 'ईमेल डोमेन', city: 'शहर', company: 'कंपनी', source: 'स्रोत', country: 'देश', phone_country: 'फ़ोन का देश', language: 'भाषा', owner: 'ज़िम्मेदार व्यक्ति', brand: 'ब्रांड', tags: 'टैग', created_at: 'जोड़ने की तारीख़', updated_at: 'आख़िरी बदलाव' },
+    events: { purchase: 'ख़रीदारी की', message_opened: 'संदेश खोला', message_clicked: 'संदेश पर क्लिक किया', message_sent: 'संदेश भेजा गया', message_delivered: 'संदेश मिला', page_visit: 'पेज देखा', form_submitted: 'फ़ॉर्म भेजा' },
+    purposes: { email: 'ईमेल', whatsapp: 'WhatsApp', sms: 'SMS', calls: 'कॉल', profiling: 'प्रोफ़ाइलिंग' },
+    statuses: { given: 'दी गई', withdrawn: 'वापस ली गई', objected: 'आपत्ति', none: 'कभी नहीं पूछी गई' },
+    ops: {
+      equals: 'है', not_equals: 'नहीं है', contains: 'में शामिल है', not_contains: 'में शामिल नहीं है', starts_with: 'से शुरू होता है', in: 'इनमें से एक है', not_in: 'इनमें से कोई नहीं है',
+      is_empty: 'ख़ाली है', is_not_empty: 'भरा है', has_any: 'में से कोई है', has_all: 'सभी हैं', has_none: 'में से कोई नहीं है', before: 'से पहले', after: 'के बाद', between: 'के बीच',
+      within_last_days: 'पिछले {n} दिनों में', more_than_days_ago: '{n} दिन से ज़्यादा पहले', eq: '=', neq: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤',
+    },
+    and: ' और ', or: ' या ', did: 'कम से कम {n} बार {event}', didNot: '{event} नहीं', times: '', lastDays: ' पिछले {n} दिनों में', between: ' {from} और {to} के बीच', ever: '', amount: ', कम से कम {amount} ख़र्च', channel: ' {channel} पर',
+    consent: '{purpose} सहमति {status}', inList: '“{name}” में', notInList: '“{name}” में नहीं', empty: 'सभी',
+  },
+};
+
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
+let marks = ['“', '”'];
+const quoted = (value: unknown) => (Array.isArray(value) ? value.map((item) => `${marks[0]}${String(item)}${marks[1]}`).join(', ') : typeof value === 'object' && value !== null ? '' : `${marks[0]}${String(value)}${marks[1]}`);
+
+function condition(rule: Condition, words: Words, names: Map<string, string>, customLabels: Map<string, string>): string {
+  switch (rule.type) {
+    case 'field':
+    case 'custom': {
+      const label = rule.type === 'field' ? (words.fields[rule.field] ?? rule.field) : (customLabels.get(rule.key) ?? rule.key);
+      const op = words.ops[rule.operator] ?? rule.operator;
+      if (rule.operator === 'within_last_days' || rule.operator === 'more_than_days_ago') return `${label} ${fill(op, { n: Number(rule.value) })}`;
+      if (rule.operator === 'between') {
+        const range = rule.value as { from: string; to: string };
+        return `${label} ${op} ${range.from} – ${range.to}`;
+      }
+      if (rule.operator === 'is_empty' || rule.operator === 'is_not_empty') return `${label} ${op}`;
+      return `${label} ${op} ${quoted(rule.value)}`;
+    }
+    case 'event': {
+      const event = words.events[rule.event] ?? rule.event;
+      let text = rule.did ? fill(words.did, { event, n: rule.atLeast ?? 1 }) : fill(words.didNot, { event });
+      if (rule.channel) text += fill(words.channel, { channel: words.purposes[rule.channel] ?? rule.channel });
+      if (rule.lastDays) text += fill(words.lastDays, { n: rule.lastDays });
+      else if (rule.from || rule.to) text += fill(words.between, { from: rule.from ?? '…', to: rule.to ?? '…' });
+      if (rule.amountAtLeast) text += fill(words.amount, { amount: rule.amountAtLeast });
+      return text;
+    }
+    case 'consent':
+      return fill(words.consent, { purpose: words.purposes[rule.purpose] ?? rule.purpose, status: words.statuses[rule.status] ?? rule.status });
+    case 'member':
+      return fill(rule.member ? words.inList : words.notInList, { name: names.get(rule.of.toLowerCase()) ?? rule.of });
+  }
+}
+
+function group(node: RuleGroup, words: Words, names: Map<string, string>, customLabels: Map<string, string>, nested: boolean): string {
+  const parts = node.rules.map((rule) => ('op' in rule ? group(rule, words, names, customLabels, true) : condition(rule, words, names, customLabels)));
+  const text = parts.join(node.op === 'and' ? words.and : words.or);
+  return nested && parts.length > 1 ? `(${text})` : text;
+}
+
+/** The rules in plain words (a checked document). */
+export function describeRules(rules: RuleDocument, language: Language, context: { references?: { id: string; name: string }[]; customFields?: { key: string; label: string }[] } = {}): string {
+  const words = WORDS[language];
+  // Arabic quotes with « », which read the right way round in right-to-left text.
+  marks = language === 'ar' ? ['«', '»'] : ['“', '”'];
+  const names = new Map((context.references ?? []).map((item) => [item.id.toLowerCase(), item.name]));
+  const labels = new Map((context.customFields ?? []).map((item) => [item.key, item.label]));
+  return rules.root.rules.length ? group(rules.root, words, names, labels, false) : words.empty;
+}

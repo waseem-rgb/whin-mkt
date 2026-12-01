@@ -10,6 +10,7 @@ import { AiGateway } from './ai-gateway.js';
 import { AiProviderHolder } from './ai-provider-holder.js';
 import { AiSettingsService } from './ai-settings.service.js';
 import { AgentsService } from './agents.service.js';
+import { SegmentDraftController, SegmentDraftService } from './segment-draft.service.js';
 import { BuiltinTools } from './builtin-tools.js';
 import { ToolRegistry } from './tool-registry.js';
 import { ContactTagSuggestions } from './contact-tag-suggestions.js';
@@ -26,8 +27,8 @@ import { SuggestionsService } from './suggestions.service.js';
 @Module({
   imports: [AuditModule, InboxModule, ContactsModule, SegmentsModule, CountryPacksModule],
   // M02-02 copilot, M02-03 AI suggestions (chips).
-  controllers: [AiController, CopilotController, SuggestionsController],
-  providers: [{ provide: AI_CONFIG, useFactory: () => aiConfigFromEnv() }, AiProviderHolder, AiSettingsService, AiGateway, ToolRegistry, AgentsService, BuiltinTools, CopilotService, SuggestionTargets, SuggestionsService, ContactTagSuggestions],
+  controllers: [AiController, CopilotController, SuggestionsController, SegmentDraftController],
+  providers: [{ provide: AI_CONFIG, useFactory: () => aiConfigFromEnv() }, AiProviderHolder, AiSettingsService, AiGateway, ToolRegistry, AgentsService, BuiltinTools, CopilotService, SuggestionTargets, SuggestionsService, ContactTagSuggestions, SegmentDraftService],
   exports: [AiGateway, AgentsService, ToolRegistry, AiSettingsService, SuggestionTargets, SuggestionsService],
 })
 export class AiModule {}
