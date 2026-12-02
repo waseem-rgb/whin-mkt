@@ -74,8 +74,33 @@ export function CampaignsList(props: {
     { id: 'channels', header: t('campaigns.col.channels'), value: (row) => row.channels.map((channel) => t(channelKey(channel))).join(' · '), mobile: true },
     { id: 'dates', header: t('campaigns.col.dates'), value: (row) => row.startsOn ?? '', render: (row) => <DateRange startsOn={row.startsOn} endsOn={row.endsOn} />, sortable: true, desktopOnly: true },
     { id: 'budget', header: t('campaigns.col.budget'), value: (row) => row.budget ?? '', render: (row) => money(row.budget, row.currency), align: 'end', mobile: true, sortable: true },
-    { id: 'spent', header: t('campaigns.col.spent'), value: (row) => row.spent ?? '', render: (row) => money(row.spent, row.currency), align: 'end' },
-    { id: 'leads', header: t('campaigns.col.leads'), value: (row) => row.leads ?? '', render: (row) => (row.leads === null ? <span className="campaign-muted">{t('campaigns.notTracked')}</span> : formatNumber(row.leads, props.grouping)), align: 'end' },
+    {
+      id: 'spent',
+      header: t('campaigns.col.spent'),
+      value: (row) => row.spent ?? '',
+      render: (row) => (
+        <span className="campaign-figure">
+          {money(row.spent, row.currency)}
+          {row.spentSource && <span className="campaign-source">{t(row.spentSource === 'activities' ? 'campaigns.source.activities' : 'campaigns.source.budgetLine')}</span>}
+        </span>
+      ),
+      align: 'end',
+    },
+    {
+      id: 'leads',
+      header: t('campaigns.col.leads'),
+      value: (row) => row.leads ?? '',
+      render: (row) =>
+        row.leads === null ? (
+          <span className="campaign-muted">{t('campaigns.notTracked')}</span>
+        ) : (
+          <span className="campaign-figure">
+            {formatNumber(row.leads, props.grouping)}
+            {row.leadsSource && <span className="campaign-source">{t(row.leadsSource === 'activities' ? 'campaigns.source.activities' : 'campaigns.source.leadSource')}</span>}
+          </span>
+        ),
+      align: 'end',
+    },
     { id: 'roi', header: t('campaigns.col.roi'), value: (row) => row.roi ?? '', render: (row) => (row.roi === null ? '–' : t('campaigns.percent', { value: row.roi })), align: 'end', mobile: true },
     { id: 'owner', header: t('campaigns.col.owner'), value: (row) => row.owner.name, desktopOnly: true },
     { id: 'brand', header: t('campaigns.col.brand'), value: (row) => row.brandName ?? t('campaigns.allBrands'), hidden: true },
@@ -171,11 +196,16 @@ export function CampaignsList(props: {
         count={props.items?.length}
         subtitle={t('campaigns.subtitle')}
         actions={
-          props.canEdit ? (
-            <Link className="btn btn-primary" href="/campaigns/new">
-              {t('campaigns.new')}
+          <div className="campaign-actions">
+            <Link className="btn btn-outline" href="/campaigns/calendar">
+              {t('campaigns.calendarLink')}
             </Link>
-          ) : undefined
+            {props.canEdit && (
+              <Link className="btn btn-primary" href="/campaigns/new">
+                {t('campaigns.new')}
+              </Link>
+            )}
+          </div>
         }
       />
       <Card className="contacts-card">

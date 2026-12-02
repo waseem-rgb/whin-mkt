@@ -79,11 +79,32 @@ const COLUMNS = `c.id, c.brand_id, b.name AS brand_name, c.name, c.objective, c.
   c.created_at, c.updated_at`;
 const FROM = 'campaigns.campaigns c LEFT JOIN tenant.brands b ON b.id = c.brand_id LEFT JOIN planning.plans p ON p.id = c.plan_id';
 
+function shiftDate(date: string, days: number): string {
+  const moment = new Date(`${date}T00:00:00Z`);
+  moment.setUTCDate(moment.getUTCDate() + days);
+  return moment.toISOString().slice(0, 10);
+}
+
 export type ListQuery = { q?: string; status?: string; channel?: string; brand?: string; plan?: string; owner?: string; from?: string; to?: string };
 const QUERY_KEYS = ['q', 'status', 'channel', 'brand', 'plan', 'owner', 'from', 'to'] as const;
 type Info = { currency: string; timeZone: string; today: string; numberFormat: string };
 export type Audience = { total: number; reachable: number; leftOut: number; segments: { id: string; name: string; kind: string; total: number; reachable: number }[] };
-type Figures = { spent: string | null; committed: string | null; leads: number | null; revenue: string | null; roi: string | null; roiSource: 'estimated_mkt_purchases' | 'not_tracked' | 'no_spend_yet' | 'no_revenue_yet' };
+type Figures = {
+  spent: string | null;
+  committed: string | null;
+  leads: number | null;
+  revenue: string | null;
+  roi: string | null;
+  roiSource: 'estimated_mkt_purchases' | 'not_tracked' | 'no_spend_yet' | 'no_revenue_yet';
+  // M04-02: where Spent and Leads come from, and the activities' reach and clicks.
+  spentSource: 'activities' | 'budget_line' | null;
+  leadsSource: 'activities' | 'lead_source' | null;
+  reach: number | null;
+  clicks: number | null;
+  activityCount: number;
+};
+/** M04-02: the activities' totals of one campaign (sums only over activities where the figure is filled in). */
+export type ActivityTotals = { count: number; cost: string | null; reach: number | null; clicks: number | null; leads: number | null };
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
 const CSV_HEADERS: Record<Language, string[]> = {
@@ -369,7 +390,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Changes; after approval a change to audience, budget, dates, channels or message needs approval again. */
-  async update(company: CompanyContext, id: string, body: unknown) {
+  async update(company: CompanyContext, id: string, body: unknown, shiftActivities = 0) {
     const input = objectWithOnly(body, INPUT_FIELDS);
     const problems: FieldProblem[] = [];
     const read = readInput(input, problems);
@@ -385,6 +406,10 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       if (problems.length) throw ApiError.invalidFields(problems);
       const next = { ...this.inputOf(row), ...read };
       if (next.startsOn && next.endsOn && next.endsOn < next.startsOn) throw ApiError.invalidFields([{ field: 'endsOn', code: 'field_invalid' }]);
+      // M04-03: a calendar move shifts the campaign's activities by the same number of days.
+      if (shiftActivities) await this.shiftActivities(client, company, row, shiftActivities, info);
+      // M04-02: the campaign's dates must still hold every activity, and its budget their costs.
+      await this.checkActivitiesFit(client, id, next.startsOn ?? null, next.endsOn ?? null, next.budget ?? null, info);
       const beforeAll = this.inputOf(row);
       const changed = Object.keys(read).filter((key) => JSON.stringify(beforeAll[key as keyof CampaignInput] ?? null) !== JSON.stringify(read[key as keyof CampaignInput] ?? null));
       if (!changed.length) return this.detail(client, company, id);
@@ -712,9 +737,14 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     const bySlot = new Map<string, Map<string, { committed: string; actual: string }>>();
     for (const planId of new Set(rows.map((row) => row.plan_id).filter((id): id is string => Boolean(id)))) bySlot.set(planId, await this.spend.spendBySlot(client, planId));
     const out = new Map<string, Figures>();
+    const activityTotals = await this.activityTotals(client, rows.map((row) => row.id));
     for (const row of rows) {
       const totals = row.plan_id && row.slot_id ? bySlot.get(row.plan_id)?.get(row.slot_id) : undefined;
-      const spent = row.slot_id ? normaliseAmount(totals?.actual ?? '0') : null;
+      const fromActivities = activityTotals.get(row.id);
+      // M04-02: the activities' costs when any is filled in; otherwise the budget line's spend (wave 1).
+      const slotSpent = row.slot_id ? normaliseAmount(totals?.actual ?? '0') : null;
+      const spent = fromActivities?.cost ?? slotSpent;
+      const spentSource = fromActivities?.cost != null ? 'activities' : slotSpent !== null ? 'budget_line' : null;
       let leads: number | null = null;
       let revenue: string | null = null;
       if (row.lead_source && row.starts_on) {
@@ -731,10 +761,24 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
         leads = counted.rows[0]!.leads;
         revenue = normaliseAmount(counted.rows[0]!.revenue);
       }
+      const leadsSource = fromActivities?.leads != null ? 'activities' : leads !== null ? 'lead_source' : null;
+      if (fromActivities?.leads != null) leads = fromActivities.leads;
       const noRevenue = revenue !== null && toUnits(revenue) === 0n;
       const roi = revenue !== null && spent !== null && !noRevenue ? roiPercent(revenue, spent) : null;
       const roiSource = revenue === null ? 'not_tracked' : spent === null || toUnits(spent) === 0n ? 'no_spend_yet' : noRevenue ? 'no_revenue_yet' : 'estimated_mkt_purchases';
-      out.set(row.id, { spent, committed: row.slot_id ? normaliseAmount(totals?.committed ?? '0') : null, leads, revenue, roi, roiSource });
+      out.set(row.id, {
+        spent,
+        committed: row.slot_id ? normaliseAmount(totals?.committed ?? '0') : null,
+        leads,
+        revenue,
+        roi,
+        roiSource,
+        spentSource,
+        leadsSource,
+        reach: fromActivities?.reach ?? null,
+        clicks: fromActivities?.clicks ?? null,
+        activityCount: fromActivities?.count ?? 0,
+      });
     }
     return out;
   }
@@ -832,6 +876,88 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
         problems.push({ field: 'segmentIds', code: 'field_invalid' });
       }
     }
+  }
+
+  /** M04-02: per campaign, the number of activities and the sums of cost, reach, clicks and leads (exact; null when none is filled in). */
+  async activityTotals(client: pg.PoolClient, campaignIds: string[]): Promise<Map<string, ActivityTotals>> {
+    const out = new Map<string, ActivityTotals>();
+    if (!campaignIds.length) return out;
+    const { rows } = await client.query<{ campaign_id: string; n: number; cost: string | null; reach: string | null; clicks: string | null; leads: string | null }>(
+      `SELECT campaign_id, count(*)::int AS n, sum(cost)::text AS cost, sum(reach)::text AS reach, sum(clicks)::text AS clicks, sum(leads)::text AS leads
+         FROM campaigns.activities WHERE campaign_id = ANY($1::uuid[]) AND removed_at IS NULL GROUP BY campaign_id`,
+      [campaignIds],
+    );
+    for (const row of rows) {
+      out.set(row.campaign_id, {
+        count: row.n,
+        cost: row.cost === null ? null : normaliseAmount(row.cost),
+        reach: row.reach === null ? null : Number(row.reach),
+        clicks: row.clicks === null ? null : Number(row.clicks),
+        leads: row.leads === null ? null : Number(row.leads),
+      });
+    }
+    return out;
+  }
+
+  /** M04-02: refuses campaign dates that leave an activity outside, or a budget below the activities' costs. */
+  private async checkActivitiesFit(client: pg.PoolClient, id: string, startsOn: string | null, endsOn: string | null, budget: string | null, info: Info) {
+    const { rows } = await client.query<{ first: string | null; last: string | null; cost: string | null; n: number }>(
+      `SELECT min((starts_at AT TIME ZONE $2)::date)::text AS first, max((ends_at AT TIME ZONE $2)::date)::text AS last, sum(cost)::text AS cost, count(*)::int AS n
+         FROM campaigns.activities WHERE campaign_id = $1 AND removed_at IS NULL`,
+      [id, info.timeZone],
+    );
+    const found = rows[0]!;
+    if (!found.n) return;
+    if (!startsOn || !endsOn || (found.first && found.first < startsOn) || (found.last && found.last > endsOn)) {
+      throw new ApiError(409, 'campaign_activities_outside', [], {}, { firstActivity: found.first, lastActivity: found.last });
+    }
+    if (budget !== null && found.cost !== null && toUnits(normaliseAmount(found.cost)) > toUnits(budget)) {
+      throw new ApiError(409, 'campaign_budget_below_activities', [], {}, { activitiesCost: normaliseAmount(found.cost) });
+    }
+  }
+
+  /** M04-03: moves every activity of a campaign by whole days (same wall-clock time in the company's time zone). */
+  private async shiftActivities(client: pg.PoolClient, company: CompanyContext, row: Row, days: number, info: Info) {
+    const { rows } = await client.query<{ id: string; name: string; starts_at: string; ends_at: string }>(
+      `UPDATE campaigns.activities SET starts_at = ((starts_at AT TIME ZONE $3) + make_interval(days => $2)) AT TIME ZONE $3,
+              ends_at = ((ends_at AT TIME ZONE $3) + make_interval(days => $2)) AT TIME ZONE $3, updated_by = $4, updated_at = now()
+        WHERE campaign_id = $1 AND removed_at IS NULL
+        RETURNING id, name, to_char(starts_at AT TIME ZONE $3, 'YYYY-MM-DD"T"HH24:MI') AS starts_at, to_char(ends_at AT TIME ZONE $3, 'YYYY-MM-DD"T"HH24:MI') AS ends_at`,
+      [row.id, days, info.timeZone, company.userId],
+    );
+    for (const activity of rows) {
+      await this.audit.record(client, { action: 'update', record: { type: 'campaign_activity', id: activity.id, label: activity.name }, after: { startsAt: activity.starts_at, endsAt: activity.ends_at, shiftDays: days } });
+    }
+    if (rows.length) await this.log(client, row.id, row.version, 'activities_moved', null, { days, count: rows.length }, company);
+  }
+
+  /**
+   * M04-03: the calendar moves a campaign by whole days (its activities with it). A dry run says
+   * whether the move sends an approved campaign back for approval (the wave-1 rules decide).
+   * Refused while it waits in the Inbox, and once Completed or Archived.
+   */
+  async reschedule(company: CompanyContext, id: string, body: unknown) {
+    const input = objectWithOnly(body, ['shiftDays', 'dryRun']);
+    const days = input.shiftDays;
+    if (typeof days !== 'number' || !Number.isInteger(days) || days === 0 || Math.abs(days) > 366) throw ApiError.invalidFields([{ field: 'shiftDays', code: 'field_invalid' }]);
+    const row = await this.database.inTenant(company.tenantId, (client) => this.find(client, company, id));
+    if (row.status === 'completed' || row.status === 'archived') throw new ApiError(409, 'campaign_not_editable');
+    if (row.status === 'awaiting_approval') throw new ApiError(409, 'campaign_waiting_locked');
+    if (!row.starts_on || !row.ends_on) throw new ApiError(409, 'activity_campaign_no_dates');
+    const startsOn = shiftDate(row.starts_on, days);
+    const endsOn = shiftDate(row.ends_on, days);
+    if (input.dryRun === true) {
+      let reapproval = false;
+      if (row.approved_version !== null && ['scheduled', 'running', 'paused'].includes(row.status)) {
+        if (row.approval_mode === 'inbox') reapproval = true;
+        else {
+          const audience = await this.audience(company, row.segment_ids, row.channels);
+          reapproval = await this.database.inTenant(company.tenantId, async (client) => (await this.evaluate(client, company, { ...row, starts_on: startsOn, ends_on: endsOn }, audience, await this.info(client))).reasons.length > 0);
+        }
+      }
+      return { startsOn, endsOn, reapproval };
+    }
+    return this.update(company, id, { startsOn, endsOn }, days);
   }
 
   private async find(client: pg.PoolClient, company: CompanyContext, id: string, lock = false): Promise<Row> {

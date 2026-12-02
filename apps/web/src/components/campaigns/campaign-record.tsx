@@ -11,6 +11,7 @@ import { api } from '@/lib/api-client';
 import { type Audience, type Campaign, RECORD_TABS, type RecordTab, CAMPAIGN_TONE, campaignStatusKey, EVENTS, eventKey, type Move, objectiveKey, roiSourceKey } from '@/lib/campaigns';
 import { channelKey, metricKey } from '@/lib/plans';
 import { Money } from '../plans/plan-editors';
+import { CampaignActivities } from './campaign-activities';
 import { AudienceCounts } from './campaign-wizard';
 
 
@@ -33,7 +34,7 @@ export function DateRange(props: { startsOn: string | null; endsOn: string | nul
 }
 
 /** M04-01: one campaign — header with status, budget vs spent, leads and ROI; tabs. */
-export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab }) {
+export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab; userId?: string | null }) {
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -110,12 +111,23 @@ export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab }) {
           action={
             <span className="campaign-muted">
               {c.spent !== null && c.budget
-                ? `${t('campaigns.kpi.spentOf', { spent: `${c.currency} ${amountDigits(c.spent, c.currency, grouping)}`, budget: `${c.currency} ${amountDigits(c.budget, c.currency, grouping)}` })} · ${t('campaigns.spendSource')}`
+                ? `${t('campaigns.kpi.spentOf', { spent: `${c.currency} ${amountDigits(c.spent, c.currency, grouping)}`, budget: `${c.currency} ${amountDigits(c.budget, c.currency, grouping)}` })} · ${t(c.spentSource === 'activities' ? 'campaigns.spendFromActivities' : 'campaigns.spendSource')}`
                 : t('campaigns.kpi.noSlot')}
             </span>
           }
         />
-        <KpiCard label={t('campaigns.kpi.leads')} value={c.leads === null ? t('campaigns.notTracked') : formatNumber(c.leads, grouping)} />
+        <KpiCard
+          label={t('campaigns.kpi.leads')}
+          value={c.leads === null ? t('campaigns.notTracked') : formatNumber(c.leads, grouping)}
+          action={c.leadsSource ? <span className="campaign-muted">{t(c.leadsSource === 'activities' ? 'campaigns.leadsFromActivities' : 'campaigns.leadsFromSource')}</span> : undefined}
+        />
+        {c.activityCount > 0 && (
+          <KpiCard
+            label={t('campaigns.kpi.reach')}
+            value={c.reach === null ? '–' : formatNumber(c.reach, grouping)}
+            action={<span className="campaign-muted">{t('campaigns.kpi.clicks', { clicks: c.clicks === null ? '–' : formatNumber(c.clicks, grouping), n: String(c.activityCount) })}</span>}
+          />
+        )}
         <KpiCard label={t('campaigns.kpi.roi')} value={c.roi === null ? '–' : t('campaigns.percent', { value: c.roi })} action={<span className="campaign-muted">{t(roiSourceKey(c.roiSource))}</span>} />
       </KpiStrip>
       <Card className="campaign-facts">
@@ -150,11 +162,7 @@ export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab }) {
       </Card>
       <Tabs id="campaign" className="campaign-tabs" label={t('campaigns.tabsLabel')} items={RECORD_TABS.map((id) => ({ id, label: t(`campaigns.tab.${id}` as const) }))} selected={tab} onSelect={select} />
       <div role="tabpanel" id={`campaign-panel-${tab}`} aria-labelledby={`campaign-tab-${tab}`}>
-        {tab === 'activities' && (
-          <Card>
-            <EmptyState icon="empty" title={t('campaigns.activities.emptyTitle')} text={t('campaigns.activities.emptyText')} />
-          </Card>
-        )}
+        {tab === 'activities' && <CampaignActivities campaignId={c.id} userId={props.userId ?? null} />}
         {tab === 'abTests' && (
           <Card>
             <EmptyState icon="empty" title={t('campaigns.abTests.emptyTitle')} text={t('campaigns.abTests.emptyText')} />

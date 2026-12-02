@@ -76,6 +76,11 @@ const summary: CampaignSummary = {
   revenue: null,
   roi: null,
   roiSource: 'not_tracked',
+  spentSource: 'budget_line',
+  leadsSource: null,
+  reach: null,
+  clicks: null,
+  activityCount: 0,
 };
 
 const campaign: Campaign = {
@@ -100,6 +105,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/audience-preview')) return answer(200, { total: 6, reachable: 4, leftOut: 2, segments: [{ id: 'seg1', name: 'Showroom VIP guests', kind: 'list', total: 6, reachable: 4 }] });
+    if (url.endsWith('/activities')) return answer(200, { currency: 'INR', timeZone: 'Asia/Kolkata', today: '2026-12-02', numberFormat: 'lakh', campaign: { id: 'c1', name: 'Diwali offer', status: 'running', channels: ['whatsapp'], startsOn: '2026-11-01', endsOn: '2026-12-15', budget: '180000' }, items: [], totals: { count: 0, cost: null, reach: null, clicks: null, leads: null }, owners: [], can: { edit: true, results: true } });
     if (url.endsWith('/activity')) return answer(200, { items: [{ id: 'a1', version: 1, event: 'approved', actor: { id: 'u0', name: 'Priya Sharma' }, occurredAt: '2026-10-28T06:00:00Z' }] });
     if (url.endsWith('/bulk')) return answer(200, { results: [{ id: 'c1', ok: true, status: 'paused' }, { id: 'c2', ok: false, code: 'campaign_transition_refused', message: 'This campaign’s status does not allow that step.' }] });
     if (url === '/api/v1/campaigns' && init?.method === 'POST') return answer(201, { ...campaign, id: 'new1', status: 'draft' });
@@ -151,7 +157,7 @@ describe('Campaign record (M04-01)', () => {
     renderIn(locale, <CampaignRecord campaign={campaign} tab="activities" />);
     expect(screen.getAllByText(m['campaigns.status.running']).length).toBeGreaterThan(0);
     for (const tab of ['activities', 'abTests', 'audience', 'assets', 'log'] as const) expect(screen.getByRole('tab', { name: m[`campaigns.tab.${tab}`] })).toBeInTheDocument();
-    expect(screen.getByText(m['campaigns.activities.emptyTitle'])).toBeInTheDocument();
+    expect(await screen.findByText(m['campaigns.activities.emptyTitle'])).toBeInTheDocument();
     expect(screen.getAllByText(m['campaigns.notTracked']).length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain('Priya Sharma');
     expect(screen.getByRole('button', { name: m['campaigns.move.pause'] })).toBeInTheDocument();

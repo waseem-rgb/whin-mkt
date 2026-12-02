@@ -17,5 +17,5 @@ export default async function CampaignPage(props: { params: Promise<{ id: string
   const campaign = await serverGet<Campaign>(`/v1/campaigns/${encodeURIComponent(id)}`);
   if (!campaign) notFound();
   const tab = (RECORD_TABS as readonly string[]).includes(query.tab as string) ? (query.tab as RecordTab) : 'activities';
-  return <CampaignRecord key={`${campaign.id}-${campaign.updatedAt}`} campaign={campaign} tab={tab} />;
+  return <CampaignRecord key={`${campaign.id}-${campaign.updatedAt}`} campaign={campaign} tab={tab} userId={result.session.user.id} />;
 }

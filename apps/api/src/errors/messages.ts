@@ -704,6 +704,42 @@ const MESSAGES = {
     ar: 'لديك عرض محفوظ بهذا الاسم بالفعل.',
     hi: 'इस नाम का एक व्यू आपके पास पहले से है।',
   },
+  // M04-02, M04-03: campaign activities and the marketing calendar
+  activity_outside_campaign: {
+    en: 'An activity must take place within its campaign’s dates. To go beyond them, change the campaign’s dates first (an approved campaign then goes back for approval).',
+    ar: 'يجب أن يقع النشاط ضمن تواريخ حملته. لتجاوزها غيّر تواريخ الحملة أولًا (وعندها تعود الحملة المعتمدة إلى الاعتماد).',
+    hi: 'गतिविधि अपने कैंपेन की तारीख़ों के अंदर ही होनी चाहिए। उससे आगे ले जाने के लिए पहले कैंपेन की तारीख़ें बदलें (तब मंज़ूर कैंपेन फिर से मंज़ूरी के लिए जाता है)।',
+  },
+  activity_campaign_no_dates: {
+    en: 'Give the campaign its start and end dates first.',
+    ar: 'حدّد تاريخي بداية الحملة ونهايتها أولًا.',
+    hi: 'पहले कैंपेन की शुरू और ख़त्म होने की तारीख़ें डालें।',
+  },
+  activity_channel_not_on_campaign: {
+    en: 'This campaign does not use this channel, so its audience was not checked for consent on it. Add the channel to the campaign first (an approved campaign then goes back for approval).',
+    ar: 'لا تستخدم هذه الحملة هذه القناة، لذلك لم يُتحقق من موافقة جمهورها عليها. أضف القناة إلى الحملة أولًا (وعندها تعود الحملة المعتمدة إلى الاعتماد).',
+    hi: 'यह कैंपेन इस चैनल का इस्तेमाल नहीं करता, इसलिए इसकी ऑडियंस की सहमति इस पर जाँची नहीं गई। पहले चैनल को कैंपेन में जोड़ें (तब मंज़ूर कैंपेन फिर से मंज़ूरी के लिए जाता है)।',
+  },
+  activity_over_budget: {
+    en: 'The activities’ costs would be more than the campaign’s budget. Raise the campaign’s budget first (an approved campaign then goes back for approval).',
+    ar: 'ستتجاوز تكاليف الأنشطة ميزانية الحملة. ارفع ميزانية الحملة أولًا (وعندها تعود الحملة المعتمدة إلى الاعتماد).',
+    hi: 'गतिविधियों की लागत कैंपेन के बजट से ज़्यादा हो जाएगी। पहले कैंपेन का बजट बढ़ाएँ (तब मंज़ूर कैंपेन फिर से मंज़ूरी के लिए जाता है)।',
+  },
+  campaign_activities_outside: {
+    en: 'These dates would leave some of the campaign’s activities outside. Move or remove those activities first.',
+    ar: 'هذه التواريخ ستترك بعض أنشطة الحملة خارجها. انقل تلك الأنشطة أو احذفها أولًا.',
+    hi: 'इन तारीख़ों से कैंपेन की कुछ गतिविधियाँ बाहर रह जाएँगी। पहले उन गतिविधियों को खिसकाएँ या हटाएँ।',
+  },
+  campaign_budget_below_activities: {
+    en: 'The budget would be less than what the campaign’s activities cost. Lower those costs first.',
+    ar: 'ستصبح الميزانية أقل من تكاليف أنشطة الحملة. خفّض تلك التكاليف أولًا.',
+    hi: 'बजट कैंपेन की गतिविधियों की लागत से कम हो जाएगा। पहले वे लागतें घटाएँ।',
+  },
+  campaign_waiting_locked: {
+    en: 'This campaign is waiting in the Inbox. Wait for the decision, or withdraw the request, before moving it.',
+    ar: 'هذه الحملة بانتظار القرار في صندوق الوارد. انتظر القرار أو اسحب الطلب قبل نقلها.',
+    hi: 'यह कैंपेन इनबॉक्स में फ़ैसले का इंतज़ार कर रहा है। उसे खिसकाने से पहले फ़ैसले का इंतज़ार करें या अनुरोध वापस लें।',
+  },
   // M03-01, M03-02: marketing plan, goals and budget split
   plan_period_invalid: {
     en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',
