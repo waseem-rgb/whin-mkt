@@ -77,8 +77,8 @@
    ],
    "phase": "MVP",
    "summary": "Campaign records, activities, calendar, approvals, A/B tests.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M04-review.md",
    "handTest": "docs/testing/M04-campaigns-and-calendar.md",
    "closedAt": null
   },

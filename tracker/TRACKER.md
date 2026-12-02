@@ -12,7 +12,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
-| M04 | Campaigns and calendar [1] | MVP | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
+| M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
@@ -87,7 +87,7 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | M03-05 | Strategist agent plan draft | Should | M | Done | `story/M03-05-strategist-agent-plan-draft` | 2026-12-01 |
 | M03-06 | Pacing alerts | Should | S | Done | `story/M03-06-pacing-alerts` | 2026-12-01 |
 
-## M04 · Campaigns and calendar — Building
+## M04 · Campaigns and calendar — In review
 
 Campaign records, activities, calendar, approvals, A/B tests.
 
