@@ -243,6 +243,34 @@ describe('Brand kits and the asset library over the API (M05-01, M05-02)', () =>
     await viewer.get(`/v1/brand-kits/${id}/versions/999`).expect(404);
   });
 
+  it('M05 system test: an Agency member keeps a company-wide logo the company set; restore never drops a logo', async () => {
+    const home = brand('Lotus Home');
+    const keepAll = (body: { contrast: { level: string; pair: string }[] }) => body.contrast.filter((c) => c.level === 'fail').map((c) => ({ pair: c.pair, reason: 'Kept for the test' }));
+    const original = (await owner.get(`/v1/brand-kits/${home}`).expect(200)).body;
+    const wide = (await upload(owner, await png(), `wide-${unique()}.png`).expect(201)).body;
+    const withWide = (await owner.put(`/v1/brand-kits/${home}`).send({ kit: { ...original.kit, logos: { ...original.kit.logos, dark: wide.id } }, contrastKeep: keepAll(original) }).expect(200)).body;
+    // The Agency member does not see the company-wide logo, but the kit keeps it.
+    const seen = (await agency.get(`/v1/brand-kits/${home}`).expect(200)).body;
+    expect(seen.logos.dark).toBeNull();
+    expect(seen.kit.logos.dark).toBe(wide.id);
+    const saved = (await agency.put(`/v1/brand-kits/${home}`).send({ kit: { ...seen.kit, colours: { ...seen.kit.colours } }, contrastKeep: keepAll(seen), note: 'Agency change' }).expect(200)).body;
+    expect(saved.kit.logos.dark).toBe(wide.id);
+    // Choosing it newly (another slot) is still refused for the Agency.
+    const refused = await agency.put(`/v1/brand-kits/${home}`).send({ kit: { ...seen.kit, logos: { ...seen.kit.logos, icon: wide.id } }, contrastKeep: keepAll(seen) }).expect(400);
+    expect(refused.body.error.fields).toContainEqual(expect.objectContaining({ field: 'logos.icon', code: 'brand_kit_logo_invalid' }));
+    // The Agency's restore keeps the logo.
+    const restored = (await agency.post(`/v1/brand-kits/${home}/versions/${withWide.version}/restore`).expect(200)).body;
+    expect(restored.kit.logos.dark).toBe(wide.id);
+    // A logo archived since: the restore is refused with a clear message, nothing saved.
+    await owner.post(`/v1/assets/${wide.id}/archive`).expect(200);
+    const gone = await owner.post(`/v1/brand-kits/${home}/versions/${withWide.version}/restore`).expect(409);
+    expect(gone.body.error).toMatchObject({ code: 'brand_kit_restore_logo_gone', details: { slots: ['dark'] } });
+    expect((await owner.get(`/v1/brand-kits/${home}`).expect(200)).body.version).toBe(restored.version);
+    // Put the kit back as it was.
+    await owner.post(`/v1/assets/${wide.id}/restore`).expect(200);
+    await owner.put(`/v1/brand-kits/${home}`).send({ kit: original.kit, contrastKeep: keepAll(original) }).expect(200);
+  });
+
   it('footer rules from the country pack, logos from the library, fonts from the list', async () => {
     const id = brand('Lotus Kids');
     // Lotus Kids' main language is Hindi: its footer is required.

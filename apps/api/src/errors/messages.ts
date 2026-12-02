@@ -898,6 +898,12 @@ const MESSAGES = {
     ar: 'اذكر سبب الإبقاء على زوج الألوان هذا (5 أحرف على الأقل).',
     hi: 'बताएँ कि आप यह रंग-जोड़ी क्यों रख रहे हैं (कम से कम 5 अक्षर)।',
   },
+  // M05-01 (system test): restore never drops a logo silently
+  brand_kit_restore_logo_gone: {
+    en: 'This version uses a logo that has been archived, deleted or moved to another brand since, so it was not restored. Restore the asset in the library, or change the logo in the current kit and save.',
+    ar: 'يستخدم هذا الإصدار شعارًا أُرشف أو حُذف أو نُقل إلى علامة أخرى منذ ذلك الحين، لذا لم تتم استعادته. استعد الملف في المكتبة، أو غيّر الشعار في الهوية الحالية واحفظها.',
+    hi: 'यह संस्करण ऐसा लोगो इस्तेमाल करता है जो तब से आर्काइव, डिलीट या किसी दूसरे ब्रांड में चला गया है, इसलिए इसे वापस नहीं लाया गया। लाइब्रेरी में एसेट वापस लाएँ, या मौजूदा किट में लोगो बदलकर सेव करें।',
+  },
   brand_kit_logo_invalid: {
     en: 'Pick an active image from the asset library, of this brand or for all brands.',
     ar: 'اختر صورة نشطة من مكتبة الملفات، لهذه العلامة أو لكل العلامات.',

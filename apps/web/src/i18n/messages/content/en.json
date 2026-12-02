@@ -164,6 +164,7 @@
   "content.logo.dark": "For dark backgrounds",
   "content.logo.icon": "Icon",
   "content.logo.none": "No logo",
+  "content.logo.companyWide": "A company-wide logo set by your company (kept when you save)",
   "content.logo.pick": "Pick from the library",
   "content.logo.change": "Change",
   "content.logo.remove": "Remove",

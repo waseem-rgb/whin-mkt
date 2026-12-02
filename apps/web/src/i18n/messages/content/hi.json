@@ -164,6 +164,7 @@
   "content.logo.dark": "गहरे बैकग्राउंड के लिए",
   "content.logo.icon": "आइकन",
   "content.logo.none": "कोई लोगो नहीं",
+  "content.logo.companyWide": "आपकी कंपनी का लगाया कंपनी-भर का लोगो (सेव करने पर बना रहता है)",
   "content.logo.pick": "लाइब्रेरी से चुनें",
   "content.logo.change": "बदलें",
   "content.logo.remove": "हटाएँ",
