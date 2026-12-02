@@ -71,5 +71,6 @@
   "emailReports.export.noteMasked": "In the recipients file addresses are masked (your role cannot export contacts). Every download is in the audit log.",
   "emailReports.export.noteNoRecipients": "The recipients file needs permission to see contacts. Every download is in the audit log.",
   "emailReports.link.invalidTitle": "This link is not valid",
-  "emailReports.link.invalidText": "The link in the email may have been changed or cut off. Open the email again and use the link as it is."
+  "emailReports.link.invalidText": "The link in the email may have been changed or cut off. Open the email again and use the link as it is.",
+  "emailReports.bounced": "Bounced"
 }

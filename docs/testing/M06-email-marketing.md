@@ -139,9 +139,26 @@ The seed has, for **Lotus Home**: an approved block email **Winter sale preview 
 | 12 | Bounces and complaints come from the provider's reports. **Settings → Channels → Lotus Home → Simulate an event**: choose the soft bounce event for a recipient of your send from M06-03 step 9 and send it; open the send's recipients. Repeat it twice more for the same address. Then simulate a **Hard bounce** and a **Spam complaint** for two other recipients. | After the first soft bounce the recipient shows **Waiting** with "Soft bounce: tried again later" (tried again after 15 minutes, then 60; at most 3 tries); after 3 soft bounces in 30 days the address is suppressed (**Repeated soft bounces**). A hard bounce or complaint suppresses at once and shows on the contact's timeline and in the audit log. | | |
 | 13 | Arabic and Hindi; 390 px. | Translated; Arabic right to left; the filters and table fit at 390 px. | | |
 
-## Later M06 stories
+## M06-05 · Email reports
 
-M06-05 (email reports): its section is added here when it is built.
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | Sign in as **Arjun**. **Campaigns → Email sends → Email reports**. | A list of every send that has started (not drafts or scheduled ones). The **Diwali gift guide email** row: Sent 10, Delivered 8 · 80.0%, Opened (likely real) 5 · 62.5%, Clicked 3 · 37.5%, Revenue **INR 7,148.50**. | | |
+| 2 | Tick **Count machine opens (Apple Mail Privacy Protection)**. Untick it. | With the box ticked the Diwali row shows Opened 7 · 87.5%; unticked it goes back to 5. | | |
+| 3 | Filter **Brand → Lotus Kids**, then back to all; **Campaign → Diwali offer**; **More filters → Started until** 30 Nov 2026. | The list narrows each time (the Diwali email stays for the campaign and the date). **Export CSV** downloads the rows shown. | | |
+| 4 | Open the **Diwali gift guide email** report. | Cards: Delivered 8 (80.0% of sent), Opened (likely real) 5 (62.5% of delivered), Clicked 3 (37.5% of delivered), Revenue INR 7,148.50 (3 orders). **Delivery**: sent 10, bounced 2 (hard 1, soft 1), unsubscribed 0, spam 0, each rate saying what it is "of". **Opens and clicks**: people who opened (likely real) 5, opened only by a machine (Apple) 2, all opens 11, machine opens 4, click-to-open 60.0%, all clicks 5. | | |
+| 5 | **Over time**: switch **Hour** / **Day**. | Bars for opens and clicks, by hour (first 48 hours) or by day, in India time; the legend names both. Ticking **Count machine opens** makes the opens bars higher. | | |
+| 6 | **Links** table. | Three links in email order: `…/diwali/gifts` (2 people, 3 clicks), `…/diwali/lamps` (1, 1), `…/stores` (1, 1). | | |
+| 7 | **Revenue from this email**. | Orders 3, revenue INR 7,148.50, revenue per delivered email INR 893.56, and a sentence explaining the rule (last email click within 7 days; each currency on its own). The sample shop's order from someone who never clicked (INR 3,200) is **not** counted. | | |
+| 8 | **Download → Summary (CSV)** and **Links (CSV)**; open them in a spreadsheet. | The figures match the page; the audit log (**Settings → Audit log**) shows an **export** entry for each, without email addresses. | | |
+| 9 | **Recipients (CSV)** as Arjun, then the same as **Priya**. | Arjun's file has partly hidden addresses (the note says his role cannot export contacts); Priya's has full addresses. | | |
+| 10 | Sign in as **Rohan** (Viewer) and open the same report. | He sees everything read-only; **Recipients (CSV)** is not offered; no simulate button. | | |
+| 11 | Sign in as **Sam Agency**: Email reports. | Only Lotus Home sends. Sign in as **Layla**: the Lotus reports are not there (opening a Lotus report address shows "not found"). | | |
+| 12 | Tracked links: as Arjun send a new email now (M06-03 step 9) to a small list. In Mailpit open one email and click **See the sale**. | The browser goes to `https://lotusretail.example/winter…?wmc=…` (the page itself does not exist; that is fine). In the email's HTML the button points at `http://localhost:3200/r/…`, not at the shop. Changing a letter of the `/r/…` address opens a "This link is not valid" page. | | |
+| 13 | Open that send: **Results → See the report**. | The link shows 1 person, 1 click; Clicked 1. | | |
+| 14 | As **Priya** on the same report press **Simulate opens and clicks (local)**. Press it again. | A message tells how many events, clicks and orders were simulated; the figures fill in (some opens are Apple machine opens, one sample order in INR appears under revenue). The second press adds nothing new. Arjun has no such button. | | |
+| 15 | From a campaign: **Campaigns → Diwali offer → Activities**, open the email activity. | An **Email reports** button opens the list filtered to this campaign. | | |
+| 16 | Arabic and Hindi; 390 px; dark mode. | Translated; Arabic right to left (the chart runs from the right); amounts keep `INR` and Latin digits; cards and tables fit at 390 px. | | |
 
 ---
 
@@ -154,6 +171,7 @@ M06-05 (email reports): its section is added here when it is built.
 | Campaigns → Email sends (set-up, schedule, progress) | | | | | | | | |
 | Settings → Channels → Suppression list | | | | | | | | |
 | Unsubscribe page (/unsubscribe/email/…) | | | | | | | | |
+| Campaigns → Email sends → Email reports (list and one report) | | | | | | | | |
 
 ## Sign-off
 

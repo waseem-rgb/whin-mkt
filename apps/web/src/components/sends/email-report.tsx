@@ -109,7 +109,6 @@ export function EmailReportPage(props: { first: SendReport; grouping: Grouping }
           <KpiCard label={t('emailReports.delivered')} value={n(c.delivered)} icon="mail" unit={of(r.delivery, 'sent')} />
           <KpiCard label={mpp ? t('emailReports.openedAll') : t('emailReports.opened')} value={n(c.opened)} icon="view" unit={of(r.open, 'delivered')} />
           <KpiCard label={t('emailReports.clicked')} value={n(c.clicked)} icon="external" unit={of(r.click, 'delivered')} />
-          <KpiCard label={t('emailReports.clickToOpen')} value={percent(props.grouping, r.clickToOpen)} icon="percent" unit={t('emailReports.clickToOpenOf')} />
           <KpiCard label={t('emailReports.revenue')} value={<RevenueCell totals={report.revenue.currencies} grouping={props.grouping} />} icon="invoices" unit={t('emailReports.ordersCount', { count: n(report.revenue.orders) })} />
         </KpiStrip>
 
@@ -118,8 +117,9 @@ export function EmailReportPage(props: { first: SendReport; grouping: Grouping }
             <dl className="report-facts">
               <Fact label={t('emailReports.sent')} value={n(c.sent)} />
               <Fact label={t('emailReports.delivered')} value={n(c.delivered)} note={of(r.delivery, 'sent')} />
+              <Fact label={t('emailReports.bounced')} value={n(c.bounced)} note={of(r.bounce, 'sent')} />
               <Fact label={t('emailReports.hardBounced')} value={n(c.hardBounced)} />
-              <Fact label={t('emailReports.softBounced')} value={n(c.softBounced)} note={of(r.bounce, 'sent')} />
+              <Fact label={t('emailReports.softBounced')} value={n(c.softBounced)} />
               <Fact label={t('emailReports.unsubscribed')} value={n(c.unsubscribed)} note={of(r.unsubscribe, 'delivered')} />
               <Fact label={t('emailReports.complained')} value={n(c.complained)} note={of(r.complaint, 'delivered')} />
             </dl>
@@ -130,7 +130,7 @@ export function EmailReportPage(props: { first: SendReport; grouping: Grouping }
               <Fact label={t('emailReports.opens.machineOnly')} value={n(c.openedMachineOnly)} />
               <Fact label={t('emailReports.opens.total')} value={n(c.totalOpens)} />
               <Fact label={t('emailReports.opens.machine')} value={n(c.machineOpens)} />
-              <Fact label={t('emailReports.clicked')} value={n(c.clicked)} note={of(r.clickToOpen, 'opened')} />
+              <Fact label={t('emailReports.clickToOpen')} value={percent(props.grouping, r.clickToOpen)} note={t('emailReports.clickToOpenOf')} />
               <Fact label={t('emailReports.totalClicks')} value={n(c.totalClicks)} />
             </dl>
             <p className="send-muted">{t('emailReports.opens.note')}</p>
