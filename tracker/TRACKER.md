@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 45 of 106 stories done (42%) · To do: 61 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 45
+**Progress:** 45 of 106 stories done (42%) · To do: 60 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 45
 
 ## Modules
 
@@ -119,7 +119,7 @@ Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverabilit
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M06-01 | Sending domain and deliverability setup | Must | M | Done | `story/M06-01-sending-domain-and-deliverability-setup` | 2026-12-02 |
-| M06-02 | Drag-and-drop email builder | Must | L | To do |  |  |
+| M06-02 | Drag-and-drop email builder | Must | L | In progress | `story/M06-02-drag-and-drop-email-builder` |  |
 | M06-03 | Send and schedule email | Must | M | To do |  |  |
 | M06-04 | Bounces, complaints and unsubscribes | Must | M | To do |  |  |
 | M06-05 | Email reports | Must | S | To do |  |  |
