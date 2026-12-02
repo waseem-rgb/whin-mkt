@@ -82,6 +82,8 @@
   "roles.permission.countryPacksCheck": "Check a send against the country rules",
   "roles.permission.integrationsView": "See integrations and their sync status",
   "roles.permission.integrationsManage": "Connect Finance, CRM and channels",
+  "roles.area.channels": "Channels",
+  "roles.permission.channelsView": "See email providers, sending domains and limits",
   "roles.permission.contactsView": "See contacts",
   "roles.permission.contactsEdit": "Change contacts, consent and segments",
   "roles.permission.contactsExport": "Export contacts",

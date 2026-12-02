@@ -24,6 +24,9 @@ import calendarHi from './messages/calendar/hi.json';
 import campaignsAr from './messages/campaigns/ar.json';
 import campaignsEn from './messages/campaigns/en.json';
 import campaignsHi from './messages/campaigns/hi.json';
+import channelsAr from './messages/channels/ar.json';
+import channelsEn from './messages/channels/en.json';
+import channelsHi from './messages/channels/hi.json';
 import commonAr from './messages/common/ar.json';
 import commonEn from './messages/common/en.json';
 import commonHi from './messages/common/hi.json';
@@ -94,6 +97,7 @@ const NAMESPACES = {
   brandVoice: { en: brandVoiceEn, ar: brandVoiceAr, hi: brandVoiceHi },
   calendar: { en: calendarEn, ar: calendarAr, hi: calendarHi },
   campaigns: { en: campaignsEn, ar: campaignsAr, hi: campaignsHi },
+  channels: { en: channelsEn, ar: channelsAr, hi: channelsHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
   contacts: { en: contactsEn, ar: contactsAr, hi: contactsHi },
   content: { en: contentEn, ar: contentAr, hi: contentHi },

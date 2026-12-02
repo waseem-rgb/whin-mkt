@@ -82,6 +82,8 @@
   "roles.permission.countryPacksCheck": "فحص إرسال وفق قواعد الدولة",
   "roles.permission.integrationsView": "عرض التكاملات وحالة مزامنتها",
   "roles.permission.integrationsManage": "ربط المالية وإدارة علاقات العملاء والقنوات",
+  "roles.area.channels": "القنوات",
+  "roles.permission.channelsView": "رؤية مزوّدي البريد ونطاقات الإرسال والحدود",
   "roles.permission.contactsView": "عرض جهات الاتصال",
   "roles.permission.contactsEdit": "تغيير جهات الاتصال والموافقات والشرائح",
   "roles.permission.contactsExport": "تصدير جهات الاتصال",

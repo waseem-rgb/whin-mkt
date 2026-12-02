@@ -52,6 +52,7 @@
   "contacts.consentSource.stop-keyword": "STOP reply",
   "contacts.consentSource.manual": "Entered by staff",
   "contacts.consentSource.crm": "CRM",
+  "contacts.consentSource.email-provider": "Email provider (bounce, complaint or unsubscribe)",
   "contacts.field.firstName": "First name",
   "contacts.field.lastName": "Last name",
   "contacts.field.displayName": "Display name",

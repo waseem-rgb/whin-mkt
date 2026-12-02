@@ -82,6 +82,8 @@
   "roles.permission.countryPacksCheck": "भेजने से पहले देश के नियमों से जाँचना",
   "roles.permission.integrationsView": "इंटीग्रेशन और उनकी सिंक स्थिति देखें",
   "roles.permission.integrationsManage": "फ़ाइनेंस, CRM और चैनल जोड़ना",
+  "roles.area.channels": "चैनल",
+  "roles.permission.channelsView": "ईमेल प्रोवाइडर, भेजने वाले डोमेन और सीमाएँ देखें",
   "roles.permission.contactsView": "संपर्क देखना",
   "roles.permission.contactsEdit": "संपर्क, सहमति और सेगमेंट बदलना",
   "roles.permission.contactsExport": "संपर्क एक्सपोर्ट करना",

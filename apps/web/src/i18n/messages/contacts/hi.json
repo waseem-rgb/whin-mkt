@@ -52,6 +52,7 @@
   "contacts.consentSource.stop-keyword": "STOP जवाब",
   "contacts.consentSource.manual": "स्टाफ़ ने दर्ज किया",
   "contacts.consentSource.crm": "सीआरएम",
+  "contacts.consentSource.email-provider": "ईमेल प्रोवाइडर (बाउंस, शिकायत या अनसब्सक्राइब)",
   "contacts.field.firstName": "पहला नाम",
   "contacts.field.lastName": "उपनाम",
   "contacts.field.displayName": "दिखने वाला नाम",

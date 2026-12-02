@@ -52,6 +52,7 @@
   "contacts.consentSource.stop-keyword": "رد بكلمة STOP",
   "contacts.consentSource.manual": "أدخلها موظف",
   "contacts.consentSource.crm": "نظام إدارة العملاء",
+  "contacts.consentSource.email-provider": "مزوّد البريد (ارتداد أو شكوى أو إلغاء اشتراك)",
   "contacts.field.firstName": "الاسم الأول",
   "contacts.field.lastName": "اسم العائلة",
   "contacts.field.displayName": "الاسم المعروض",

@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   'country-packs:check',
   'integrations:view',
   'integrations:manage',
+  'channels:view',
   'contacts:view',
   'contacts:edit',
   'contacts:export',

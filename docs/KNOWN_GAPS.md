@@ -121,3 +121,9 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M05-05 | The Content agent writes text only (no images; the asset library's pictures are not chosen or generated) and drafts one template per language; it does not use the product catalogue beyond what the brand voice block lists | Later |
 | M05-05 | With the fake provider drafts are canned per channel and language (the brief's words are not used); the real Content agent's quality is measured only by `eval:live` (6 template-draft cases), not yet run | Owner runs eval:live |
 | M05-05 | A dismissed AI draft is archived (templates still have no general archive or delete) | Later |
+| M06-06 | Real provider calls (SES, SendGrid, Brevo, Mailgun send and credential test, SNS certificate fetch) are built from the providers' documents and unit-tested on request shape and signatures only; none has been tried against a real account (no real credentials on this computer) | First real customer set-up, with `EMAIL_PROVIDER_LIVE_TESTS=on` |
+| M06-06 | SES: the SNS subscription confirmation is not answered automatically (the owner confirms it in the AWS console); Brevo events carry no id, so ours is derived from message id + event + time | Later |
+| M06-06 | Suppressions cannot be lifted or added by hand on screen yet, and there is no suppression list page | M06-04 |
+| M06-01 | DKIM records for SES, SendGrid, Brevo and Mailgun are placeholders shaped like the provider's: the real tokens/keys come from the provider's API when the domain is registered there (not called yet); for SMTP the owner pastes their own server's DKIM key | With the first real provider set-up |
+| M06-01 | The 6-hourly DNS re-check runs inside the API process (no job queue yet); a failed domain is shown in Settings only, no Inbox alert | Jobs/outbox story |
+| M06-01 | Warm-up only lowers the daily limit; it does not pick the most engaged contacts first | M06-03 |

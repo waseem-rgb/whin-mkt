@@ -1,0 +1,66 @@
+/* Settings › Channels (M06-06, M06-01). WHIN tokens and logical properties only (RTL). */
+.channels-settings .channels-break {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.channels-copy-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+}
+
+.channels-copy-cell code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: inherit;
+}
+
+.channels-domain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-block: var(--sp-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.channels-domain:first-of-type {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.channels-domain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.channels-add-domain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+
+.channels-add-domain > :first-child {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.channels-record-status {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.channels-reasons {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}

@@ -17,11 +17,12 @@ Every provider and source is optional (ADR-0002, standalone first): WHIN-MKT wor
 | SMS | MSG91 | IN | Candidate | DLT |
 | SMS | Karix / Tanla | IN | Candidate | DLT |
 | SMS | Unifonic | AE | Candidate | TDRA |
-| Email | Amazon SES | Global | Candidate | |
-| Email | SendGrid | Global | Candidate | |
-| Email | Brevo | Global | Candidate | |
-| Email | Mailgun | Global | Candidate | |
-| Email | SMTP (generic) | Global | Planned (M06-06) | |
+| Email | Amazon SES | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
+| Email | SendGrid | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
+| Email | Brevo | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
+| Email | Mailgun | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
+| Email | SMTP (generic) | Global | Built (M06-06) | Events via the generic signed format |
+| Email | Mock (this computer) | Local | Built (M06-06) | Default; delivers to Mailpit, simulated events |
 
 ## Lead sources (connectors)
 
