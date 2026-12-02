@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 37 of 106 stories done (35%) · To do: 69 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 37
+**Progress:** 37 of 106 stories done (35%) · To do: 68 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 37
 
 ## Modules
 
@@ -97,7 +97,7 @@ Campaign records, activities, calendar, approvals, A/B tests.
 | M04-02 | Campaign activities | Must | M | Done | `story/M04-02-campaign-activities` | 2026-12-02 |
 | M04-03 | Marketing calendar | Must | M | Done | `story/M04-03-marketing-calendar` | 2026-12-02 |
 | M04-04 | Campaign approval | Must | S | Done | `story/M04-04-campaign-approval` | 2026-12-02 |
-| M04-05 | A/B tests | Should | M | To do |  |  |
+| M04-05 | A/B tests | Should | M | In progress | `story/M04-05-a-b-tests` |  |
 | M04-06 | Campaign list and saved views | Must | S | Done | `story/M04-06-campaign-list-and-saved-views` | 2026-12-02 |
 
 ## M05 · Content and asset library — Not started
