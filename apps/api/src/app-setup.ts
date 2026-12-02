@@ -45,6 +45,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   // M03-04: spend imports and receipts (≤ 5 MB, sent as base64).
   server.post('/v1/spend/imports', express.json({ limit: '15mb' }));
   server.post('/v1/spend/receipts', express.json({ limit: '8mb' }));
+  // M05-02: asset uploads (≤ 15 MB, sent as base64).
+  server.post('/v1/assets', express.json({ limit: '21mb' }));
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   server.use(requestContextMiddleware);

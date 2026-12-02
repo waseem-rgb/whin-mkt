@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, EmptyState, ErrorState, FactList, HistoryList, KpiCard, KpiStrip, PageHeader, Skeleton, StatusChip, Tabs, useToast } from '@whinora/whin-ui';
+import { Button, Card, ErrorState, FactList, HistoryList, KpiCard, KpiStrip, PageHeader, Skeleton, StatusChip, Tabs, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import { api } from '@/lib/api-client';
 import { type Audience, type Campaign, RECORD_TABS, type RecordTab, CAMPAIGN_TONE, campaignStatusKey, EVENTS, eventKey, type Move, objectiveKey, roiSourceKey } from '@/lib/campaigns';
 import { channelKey, metricKey } from '@/lib/plans';
 import { Money } from '../plans/plan-editors';
+import { CampaignAssets } from '../content/campaign-assets';
 import { CampaignAbTests } from './campaign-ab-tests';
 import { CampaignActivities } from './campaign-activities';
 import { AudienceCounts } from './campaign-wizard';
@@ -169,11 +170,8 @@ export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab; user
         {tab === 'activities' && <CampaignActivities campaignId={c.id} userId={props.userId ?? null} />}
         {tab === 'abTests' && <CampaignAbTests campaignId={c.id} />}
         {tab === 'audience' && <AudienceTab campaign={c} />}
-        {tab === 'assets' && (
-          <Card>
-            <EmptyState icon="empty" title={t('campaigns.assets.emptyTitle')} text={t('campaigns.assets.emptyText')} />
-          </Card>
-        )}
+        {/* M05-02: the assets attached from the asset library. */}
+        {tab === 'assets' && <CampaignAssets campaignId={c.id} />}
         {tab === 'log' && <ActivityLog campaign={c} />}
       </div>
     </>

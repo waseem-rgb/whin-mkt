@@ -158,6 +158,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     return { action: 'final', answer: { summary: 'Fake provider: the run finished. No real model was called.' } };
   }
   if (request.purpose === 'suggest.contact_tags') return fakeTagSuggestion(request.meta?.signals as Record<string, number> | undefined);
+  // M05-02: alt text from the image's facts.
+  if (request.purpose === 'suggest.asset_alt_text') return fakeAltText(request.meta?.facts as { name?: string; tags?: string[] } | undefined);
   return { answer: 'Fake provider answer' };
 }
 
@@ -426,4 +428,14 @@ export class AnthropicProvider implements AiProvider {
       throw asProviderError(error);
     }
   }
+}
+
+/** M05-02: a fixed alt text built from the asset's name (the fake provider never sees a picture). */
+function fakeAltText(facts: { name?: string; tags?: string[] } | undefined): Record<string, unknown> {
+  const name = (facts?.name ?? 'image').slice(0, 60);
+  return {
+    altText: { en: `Marketing image: ${name}`, ar: `صورة تسويقية: ${name}`, hi: `मार्केटिंग इमेज: ${name}` },
+    confidence: 0.72,
+    reasons: [{ code: 'name' }, ...(facts?.tags?.length ? [{ code: 'tags' }] : []), { code: 'colours' }],
+  };
 }

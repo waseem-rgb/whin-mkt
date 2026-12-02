@@ -30,6 +30,8 @@ export const AI_LIMITS = {
   'suggest.contact_tags': 30,
   // M03-05: the Strategist agent's plan draft.
   'plans.draft': 5,
+  // M05-02: AI alt text for an asset.
+  'assets.alt_text': 20,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

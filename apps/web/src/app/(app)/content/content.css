@@ -1,0 +1,164 @@
+/* M05-01, M05-02: Content & assets. Handbook tokens only; logical properties only. The brand
+   preview card alone uses the brand's own colours and font stacks (that is what it shows). */
+.content-layout {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+}
+.content-folders .mkt-folders { margin-block-end: var(--sp-3); }
+.content-folder-actions,
+.content-actions,
+.content-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.content-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+  margin-block-end: var(--sp-4);
+}
+.content-filters > .search-pill,
+.content-filters > .field:first-child { flex: 1 1 240px; }
+.content-muted { color: var(--ink-2); font-size: var(--fs-small); }
+.content-note { margin-block: var(--sp-3) 0; }
+.content-form { display: grid; gap: var(--sp-3); margin-block-start: var(--sp-3); }
+.content-grid { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.content-drop {
+  position: relative;
+  display: grid;
+  gap: var(--sp-1);
+  min-block-size: 72px;
+  padding: var(--sp-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.content-drop:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.content-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.content-drop-title { font-weight: 600; color: var(--brand-text); overflow-wrap: anywhere; }
+.content-detail {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.content-preview img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 420px;
+  margin-inline: auto;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.content-swatches,
+.content-kit-colours {
+  list-style: none;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.content-swatches li { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-small); }
+.content-swatch {
+  display: inline-block;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.content-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.content-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  align-items: center;
+  min-block-size: 40px;
+  padding-block-end: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+}
+.content-alt-ai { display: grid; gap: var(--sp-3); margin-block: var(--sp-3); }
+.content-alt-proposed { display: grid; gap: var(--sp-1); margin: 0; }
+.content-alt-proposed div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--sp-2); }
+.content-alt-proposed dt { color: var(--ink-2); }
+.content-alt-proposed dd { margin: 0; overflow-wrap: anywhere; }
+.content-kits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.content-kit-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.content-kit-name { font-weight: 700; font-size: 1.125rem; min-block-size: 40px; display: inline-flex; align-items: center; }
+.content-kit {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+}
+.content-kit-main,
+.content-kit-side { display: grid; gap: var(--sp-4); min-inline-size: 0; }
+.content-kit-side { position: sticky; inset-block-start: var(--sp-4); }
+.content-logos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.content-logo { display: grid; gap: var(--sp-2); align-content: start; }
+.content-logo-label { font-weight: 600; }
+.content-logo-frame {
+  display: grid;
+  place-items: center;
+  min-block-size: 96px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.content-logo-dark .content-logo-frame { background: var(--ink); }
+.content-logo-frame img { max-inline-size: 100%; max-block-size: 80px; object-fit: contain; }
+.content-keep { display: grid; gap: var(--sp-2); }
+.content-brand-preview {
+  display: grid;
+  gap: var(--sp-3);
+  margin-block-start: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--kit-background);
+  color: var(--kit-text);
+  font-family: var(--kit-body-font);
+  overflow-wrap: anywhere;
+}
+.content-brand-preview-head img { max-block-size: 48px; max-inline-size: 70%; }
+.content-brand-preview-title { margin: 0; font-family: var(--kit-heading-font); font-size: 1.375rem; font-weight: 700; color: var(--kit-primary); }
+.content-brand-preview-body { margin: 0; }
+.content-brand-preview-button {
+  justify-self: start;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: 6px;
+  background: var(--kit-primary);
+  color: var(--kit-button-text);
+  font-weight: 700;
+}
+.content-brand-preview-accent { block-size: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--kit-secondary), var(--kit-accent)); }
+.content-brand-preview-footer { margin: 0; padding-block-start: var(--sp-3); border-block-start: 1px solid currentColor; font-size: var(--fs-small); opacity: 0.85; }
+.content-brand-preview-footer p { margin: 0 0 var(--sp-1); }
+@media (max-width: 1100px) {
+  .content-kit { grid-template-columns: minmax(0, 1fr); }
+  .content-kit-side { position: static; }
+}
+@media (max-width: 899px) {
+  .content-layout,
+  .content-detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599px) {
+  .content-list li { min-block-size: 44px; }
+  .content-filters > * { flex: 1 1 100%; }
+}
+.content-list.content-warnings li { justify-content: flex-start; }
+.content-alt-ai > button { justify-self: start; }
