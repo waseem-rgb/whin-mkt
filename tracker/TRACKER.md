@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 41 of 106 stories done (39%) · To do: 64 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 41
+**Progress:** 42 of 106 stories done (40%) · To do: 64 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 42
 
 ## Modules
 
@@ -13,7 +13,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
-| M05 | Content and asset library [9] | MVP | Building | 3/5 | ██████░░░░ 60% | — | [guide](../docs/testing/M05-content-and-asset-library.md) |
+| M05 | Content and asset library [9] | MVP | Building | 4/5 | ████████░░ 80% | — | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
@@ -109,7 +109,7 @@ Brand kit, assets, templates, approval workflow, Content agent.
 | M05-01 | Brand kit | Must | S | Done | `story/M05-01-brand-kit` | 2026-12-02 |
 | M05-02 | Asset library | Must | M | Done | `story/M05-02-asset-library` | 2026-12-02 |
 | M05-03 | Templates | Must | M | Done | `story/M05-03-templates` | 2026-12-02 |
-| M05-04 | Approval workflow for content | Must | S | Built | `story/M05-04-approval-workflow-for-content` |  |
+| M05-04 | Approval workflow for content | Must | S | Done | `story/M05-04-approval-workflow-for-content` | 2026-12-02 |
 | M05-05 | Content agent drafts | Should | M | To do |  |  |
 
 ## M06 · Email marketing — Not started
