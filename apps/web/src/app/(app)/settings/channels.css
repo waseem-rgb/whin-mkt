@@ -64,3 +64,53 @@
   flex-direction: column;
   gap: var(--sp-1);
 }
+
+/* M07-09: WhatsApp and SMS providers and rates. */
+.messaging-providers {
+  display: flex;
+  flex-direction: column;
+}
+
+.messaging-provider {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-block: var(--sp-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.messaging-provider:first-of-type {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.messaging-provider-title {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.messaging-rate-row {
+  display: grid;
+  grid-template-columns: minmax(4rem, 5rem) minmax(8rem, 1fr) minmax(6rem, 1fr) minmax(4rem, 5rem) auto;
+  align-items: end;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+@media (max-width: 600px) {
+  .messaging-rate-row {
+    grid-template-columns: 1fr 1fr;
+    padding-block-end: var(--sp-3);
+    border-block-end: 1px solid var(--line);
+  }
+}
+
+.messaging-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-3);
+}

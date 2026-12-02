@@ -72,6 +72,17 @@ export class MessagingSendService {
       return (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.country;
     });
     const input = parseTestSend(channel, body, country);
+    if (input.phone) {
+      // A typed number that belongs to one of the brand's contacts is checked as that contact (consent, country).
+      const column = channel === 'whatsapp' ? 'coalesce(whatsapp, phone)' : 'phone';
+      const found = await this.database.inTenant(company.tenantId, async (client) =>
+        (await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE ${column} = $1 AND $2::uuid = ANY(brand_ids) AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL LIMIT 1`, [input.phone, brandId])).rows[0]?.id,
+      );
+      if (found) {
+        input.contactId = found;
+        input.phone = null;
+      }
+    }
     if (input.contactId) {
       const visible = await this.database.inTenant(company.tenantId, async (client) =>
         (await client.query('SELECT 1 FROM contacts.contacts WHERE id = $1 AND $2::uuid = ANY(brand_ids)', [input.contactId, brandId])).rowCount,

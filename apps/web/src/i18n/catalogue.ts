@@ -57,6 +57,9 @@ import integrationsHi from './messages/integrations/hi.json';
 import importsAr from './messages/imports/ar.json';
 import importsEn from './messages/imports/en.json';
 import importsHi from './messages/imports/hi.json';
+import messagingAr from './messages/messaging/ar.json';
+import messagingEn from './messages/messaging/en.json';
+import messagingHi from './messages/messaging/hi.json';
 import noticesAr from './messages/notices/ar.json';
 import noticesEn from './messages/notices/en.json';
 import noticesHi from './messages/notices/hi.json';
@@ -117,6 +120,7 @@ const NAMESPACES = {
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
   imports: { en: importsEn, ar: importsAr, hi: importsHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
+  messaging: { en: messagingEn, ar: messagingAr, hi: messagingHi },
   notices: { en: noticesEn, ar: noticesAr, hi: noticesHi },
   planning: { en: planningEn, ar: planningAr, hi: planningHi },
   preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
