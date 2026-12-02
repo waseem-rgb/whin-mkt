@@ -9,6 +9,7 @@ import { seedContactSamples } from './seed-contacts.ts';
 import { seedPrivacySamples } from './seed-privacy.ts';
 import { seedSegmentSamples } from './seed-segments.ts';
 import { seedInboxSamples } from './seed-inbox.ts';
+import { seedCampaignSamples } from './seed-campaigns.ts';
 import { seedPlanSamples } from './seed-plans.ts';
 import { seedSpendSamples } from './seed-spend.ts';
 
@@ -152,6 +153,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       const person = (email: string) => ({ id: userIds.get(email)!, name: SAMPLE_USERS.find((user) => user.email === email)!.name });
       await seedPlanSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), company.country === 'IN' ? person('manager@lotusretail.test') : null);
       await seedSpendSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
+      // M04-01, M04-04: sample campaigns (Desert Bloom's waits in the Inbox, raised by the agency).
+      await seedCampaignSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'agency@example.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

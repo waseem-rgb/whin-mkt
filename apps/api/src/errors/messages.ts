@@ -683,6 +683,27 @@ const MESSAGES = {
     ar: 'تُرسَل ميزانية الخطة المعتمدة فقط إلى WHIN-Finance.',
     hi: 'सिर्फ़ मंज़ूर प्लान का बजट WHIN-Finance को भेजा जाता है।',
   },
+  // M04-01, M04-04, M04-06: campaigns
+  campaign_not_editable: {
+    en: 'This campaign is completed or archived and can no longer be changed.',
+    ar: 'هذه الحملة مكتملة أو مؤرشفة ولا يمكن تغييرها.',
+    hi: 'यह कैंपेन पूरा या आर्काइव हो चुका है, अब इसे बदला नहीं जा सकता।',
+  },
+  campaign_transition_refused: {
+    en: 'This campaign’s status does not allow that step.',
+    ar: 'حالة هذه الحملة لا تسمح بهذه الخطوة.',
+    hi: 'इस कैंपेन की स्थिति में यह कदम नहीं उठाया जा सकता।',
+  },
+  campaign_request_outdated: {
+    en: 'This request is out of date: the campaign changed after it was raised.',
+    ar: 'هذا الطلب قديم: تغيّرت الحملة بعد إرساله.',
+    hi: 'यह अनुरोध पुराना है: भेजे जाने के बाद कैंपेन बदल गया।',
+  },
+  campaign_view_name_taken: {
+    en: 'You already have a view with this name.',
+    ar: 'لديك عرض محفوظ بهذا الاسم بالفعل.',
+    hi: 'इस नाम का एक व्यू आपके पास पहले से है।',
+  },
   // M03-01, M03-02: marketing plan, goals and budget split
   plan_period_invalid: {
     en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',

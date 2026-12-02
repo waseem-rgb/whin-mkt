@@ -84,13 +84,13 @@ describe('WHIN app shell (M00-03)', () => {
     renderShell();
     fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
-    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'campaigns' } });
+    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'journeys' } });
     expect(drawer.textContent).toContain('Coming soon');
-    expect(within(drawer).queryByRole('link', { name: /Campaigns/ })).toBeNull();
-    const star = within(drawer).getByRole('button', { name: 'Favourite: Campaigns' });
+    expect(within(drawer).queryByRole('link', { name: /Journeys/ })).toBeNull();
+    const star = within(drawer).getByRole('button', { name: 'Favourite: Journeys' });
     expect(star).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(star);
-    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('campaigns');
+    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('journeys');
   });
 
   it('the avatar menu switches the theme: light, dark or system', () => {

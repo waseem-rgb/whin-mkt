@@ -63,7 +63,7 @@ export type Hierarchy = {
   brand: { id: string; name: string } | null;
   plan: { id: string; name: string; status: PlanStatus; startsOn: string; endsOn: string; total: string; currency: string };
   goals: (Goal & { progress: Progress | null })[];
-  budget: { total: string; allocated: string; remaining: string; quarters: (Quarter & { amount: string; lines: (Line & { campaign: { id: string; name: string } | null })[] })[] };
+  budget: { total: string; allocated: string; remaining: string; quarters: (Quarter & { amount: string; lines: (Line & { campaign: { id: string; name: string } | null; campaigns?: { id: string; name: string; status: string }[] })[] })[] };
 };
 
 export const STATUS_TONE: Record<PlanStatus, Tone> = { draft: 'neutral', awaiting_approval: 'warning', approved: 'success', closed: 'info', archived: 'neutral' };
