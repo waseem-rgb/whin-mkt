@@ -258,6 +258,13 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     await agency.post('/v1/templates/preview').send({ brandId: brand('Lotus Kids'), channel: 'push', language: 'en', body: { title: 'x', body: 'x' } }).expect(404);
   });
 
+  it('M05 system test: a Hindi template written entirely in English gets the wrong-language warning (a warning only)', async () => {
+    const saved = (await marketer.post('/v1/templates').send({ brandId: brand('Lotus Home'), name: `Hindi ${unique()}`, channel: 'push', language: 'hi', category: 'promotional', body: { title: 'New arrivals', body: 'Our new collection is in the stores now.' } }).expect(201)).body;
+    expect(saved.latest.warnings).toContainEqual(expect.objectContaining({ code: 'language_mismatch' }));
+    const hindi = (await marketer.post('/v1/templates').send({ brandId: brand('Lotus Home'), name: `Hindi ${unique()}`, channel: 'push', language: 'hi', category: 'promotional', body: { title: 'नया कलेक्शन', body: 'हमारा नया कलेक्शन अब स्टोर में है।' } }).expect(201)).body;
+    expect(hindi.latest.warnings).not.toContainEqual(expect.objectContaining({ code: 'language_mismatch' }));
+  });
+
   it('content checks and the country pack decide: blocks refuse the save, warnings are kept with the version', async () => {
     const base = { brandId: brand('Lotus Home'), name: `Checks ${unique()}`, language: 'en', category: 'promotional' };
     const noOptOut = await marketer.post('/v1/templates').send({ ...base, channel: 'sms', body: { body: 'Diwali offers at {{brand_name}} this week.' } }).expect(422);

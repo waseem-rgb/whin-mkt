@@ -120,7 +120,8 @@ export class TemplatesService {
       if (sms.segments > SMS_MAX_SEGMENTS) problems.push({ field: 'body.body', code: 'template_sms_too_long' });
       else if (sms.segments > SMS_WARN_SEGMENTS) warnings.push({ code: 'sms_segments', field: 'body.body', params: { segments: sms.segments } });
     }
-    if (text.trim() && !inLanguage(text, target.language, target.language === 'hi')) warnings.push({ code: 'language_mismatch', params: { language: target.language } });
+    // M05 system test: Hindi allows Latin script (Hinglish) only when the brand voice says so (as the agent).
+    if (text.trim() && !inLanguage(text, target.language, target.language === 'hi' && voice.tone.hi.script === 'hinglish')) warnings.push({ code: 'language_mismatch', params: { language: target.language } });
     const footerText = brand.footer ? [brand.footer.senderName, brand.footer.address, brand.footer.unsubscribeLine].filter(Boolean).join('\n') : null;
     return {
       body,
