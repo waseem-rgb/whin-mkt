@@ -135,6 +135,14 @@ export class PlansService {
 
   private readonly approvedHandlers: ((client: pg.PoolClient, planId: string) => Promise<void>)[] = [];
 
+  // M04-01: the campaigns on each budget line slot (the link is kept on the campaign side: a plan
+  // version in force is locked in the database, so budget_lines.campaign_id is never written).
+  private slotCampaigns: ((client: pg.PoolClient, planId: string) => Promise<Map<string, { id: string; name: string; status: string }[]>>) | null = null;
+
+  useSlotCampaigns(source: (client: pg.PoolClient, planId: string) => Promise<Map<string, { id: string; name: string; status: string }[]>>): void {
+    this.slotCampaigns = source;
+  }
+
   /** M03-03: runs inside the approval's transaction when a plan version (first or a change) is approved. */
   onPlanApproved(handler: (client: pg.PoolClient, planId: string) => Promise<void>): void {
     this.approvedHandlers.push(handler);
@@ -387,12 +395,16 @@ export class PlansService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const info = await this.company(client);
       const detail = await this.detail(client, company, id);
+      const bySlot = (await this.slotCampaigns?.(client, id)) ?? new Map<string, { id: string; name: string; status: string }[]>();
       const quarters = detail.quarters.map((quarter) => {
         const lines = detail.version.lines.filter((line) => line.period === quarter.label);
         return {
           ...quarter,
           amount: sumAmounts(lines.map((line) => line.amount)),
-          lines: lines.map((line) => ({ ...line, campaign: null as null | { id: string; name: string } })),
+          lines: lines.map((line) => {
+            const campaigns = bySlot.get(line.slotId ?? '') ?? [];
+            return { ...line, campaign: (campaigns[0] ?? null) as null | { id: string; name: string; status: string }, campaigns };
+          }),
         };
       });
       return {
