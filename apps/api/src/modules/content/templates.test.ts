@@ -372,6 +372,23 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     expect((await manager.get(`/v1/inbox/${await inboxRequest(created.id)}`).expect(200)).body.status).toBe('withdrawn');
   });
 
+  it('M05 system test: resubmitting a sent-back template from its page closes the old Inbox request; Inbox Resubmit uses content wording', async () => {
+    const created = await createWhatsapp(marketer);
+    await marketer.post(`/v1/templates/${created.id}/submit`).expect(200);
+    const first = await inboxRequest(created.id);
+    await manager.post(`/v1/inbox/${first}/send-back`).send({ comment: 'Shorter, please.' }).expect(200);
+    expect((await marketer.get(`/v1/inbox/${first}`).expect(200)).body.status).toBe('sent_back');
+    const resubmit = await marketer.post(`/v1/inbox/${first}/resubmit`).send({}).expect(409);
+    expect(resubmit.body.error.code).toBe('content_resubmit_from_record');
+    expect(resubmit.body.error.message).not.toMatch(/campaign/i);
+    await marketer.put(`/v1/templates/${created.id}`).send({ body: whatsapp({ body: 'Hello {{first_name|there}}, new picks are in. See you!' }) }).expect(200);
+    await marketer.post(`/v1/templates/${created.id}/submit`).expect(200);
+    expect((await marketer.get(`/v1/inbox/${first}`).expect(200)).body.status).toBe('withdrawn');
+    const second = await inboxRequest(created.id);
+    expect(second).not.toBe(first);
+    expect((await manager.get(`/v1/inbox/${second}`).expect(200)).body.status).toBe('awaiting_approval');
+  });
+
   it('the seeded flow: the Republic Day email waits for Kavya or Priya, not for Arjun who raised it', async () => {
     const requestId = await inboxRequest(SEEDED.republicEmail);
     expect((await manager.get('/v1/inbox').expect(200)).body.items.map((item: { id: string }) => item.id)).toContain(requestId);

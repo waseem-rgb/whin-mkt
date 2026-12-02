@@ -114,6 +114,7 @@ export class ContentApprovalService implements OnModuleInit {
       permission: 'content:approve',
       // A sent-back item is changed (a new version) and submitted again from the item itself.
       resubmitFromRecord: true,
+      resubmitFromRecordCode: 'content_resubmit_from_record',
       rejectNeedsComment: true,
       describe: {
         name: { en: 'Content approval', ar: 'اعتماد المحتوى', hi: 'कंटेंट की मंज़ूरी' },
@@ -184,6 +185,13 @@ export class ContentApprovalService implements OnModuleInit {
       if (item.archived_at) throw new ApiError(409, 'content_archived');
       const version = await this.latest(client, item.id, true);
       if (version.status !== 'draft') throw new ApiError(409, 'content_not_draft');
+      // M05 system test (as CW1 for campaigns): a request that was sent back is answered by
+      // submitting again from the template; the old one is closed so nothing is left "Sent back".
+      const { rows: sentBack } = await client.query<{ inbox_request_id: string }>(
+        `SELECT v.inbox_request_id FROM content.item_versions v JOIN inbox.requests r ON r.id = v.inbox_request_id WHERE v.item_id = $1 AND r.status = 'sent_back'`,
+        [item.id],
+      );
+      for (const row of sentBack) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
       const approved = await this.approvedVersion(client, item.id);
       const changes = bodyDiff(approved?.body ?? null, version.body);
       const requestId = await this.inbox.raise(client, {

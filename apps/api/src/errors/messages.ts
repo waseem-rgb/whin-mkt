@@ -867,6 +867,12 @@ const MESSAGES = {
     ar: 'هذه الحملة بانتظار القرار في صندوق الوارد، لذا لا يمكن تغيير أنشطتها الآن. انتظر القرار أو اسحب الطلب أولًا. لا يزال بإمكانك إدخال النتائج.',
     hi: 'यह कैंपेन इनबॉक्स में फ़ैसले का इंतज़ार कर रहा है, इसलिए अभी इसकी गतिविधियाँ नहीं बदल सकतीं। फ़ैसले का इंतज़ार करें या पहले अनुरोध वापस लें। नतीजे अब भी डाले जा सकते हैं।',
   },
+  // M05-04 (system test): content is resubmitted from the template
+  content_resubmit_from_record: {
+    en: 'Change the content and submit it again from its page: it is checked again there.',
+    ar: 'عدّل المحتوى وأرسله مرة أخرى من صفحته: سيُفحص هناك من جديد.',
+    hi: 'कंटेंट बदलें और उसे उसके पेज से फिर से सबमिट करें: वहाँ उसकी फिर से जाँच होती है।',
+  },
   resubmit_from_record: {
     en: 'Change the campaign and submit it again from the campaign’s page: it is checked again there.',
     ar: 'عدّل الحملة وأرسلها مرة أخرى من صفحة الحملة: ستُفحص هناك من جديد.',

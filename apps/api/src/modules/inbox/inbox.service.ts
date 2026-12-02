@@ -391,7 +391,7 @@ export class InboxService {
       if (this.alreadyDone(row, decision, company.userId)) return this.detail(client, row, company, limit, language);
       if (decision === 'resubmit' || decision === 'withdraw') {
         if (!isRequester(request, company.userId)) throw new ApiError(403, 'not_requester');
-        if (decision === 'resubmit' && type?.resubmitFromRecord) throw new ApiError(409, 'resubmit_from_record');
+        if (decision === 'resubmit' && type?.resubmitFromRecord) throw new ApiError(409, type.resubmitFromRecordCode ?? 'resubmit_from_record');
         const open = decision === 'resubmit' ? row.status === 'sent_back' : row.status === 'awaiting_approval' || row.status === 'sent_back';
         if (!open) throw new ApiError(409, 'request_not_awaiting');
       } else {

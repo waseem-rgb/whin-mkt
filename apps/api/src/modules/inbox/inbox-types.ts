@@ -2,6 +2,7 @@
 // budgets, journeys, agent proposals) registers its own type with InboxService.registerType and
 // raises requests with InboxService.raise inside its own transaction (docs/integrations/inbox.md).
 import type pg from 'pg';
+import type { ErrorCode } from '../../errors/messages.js';
 import type { Language } from '../../errors/messages.js';
 import type { AnyRoleKey, Permission } from '../identity/permissions.js';
 
@@ -107,6 +108,8 @@ export type RequestTypeDefinition = {
    * campaign's own Submit, which re-checks it and raises a new request), not by Resubmit here.
    */
   resubmitFromRecord?: boolean;
+  /** M05 system test: the message when Resubmit is pressed in the Inbox (default: the campaign wording). */
+  resubmitFromRecordCode?: ErrorCode;
   /** M05-04: Reject needs a reason (the comment), like Send back. */
   rejectNeedsComment?: boolean;
   /** The change is applied (e.g. the send is scheduled). */
