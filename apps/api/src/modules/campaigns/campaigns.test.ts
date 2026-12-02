@@ -221,7 +221,8 @@ describe('Campaigns over the API (M04-01, M04-04, M04-06)', () => {
     await draft(manager, { name: '=HYPERLINK("http://x")' });
     const all = (await manager.get('/v1/campaigns').expect(200)).body;
     const diwali = all.items.find((item: { id: string }) => item.id === DIWALI);
-    expect(diwali).toMatchObject({ status: 'running', channels: ['whatsapp'], budget: '180000', leads: 0 });
+    // M04-02: Spent and Leads now come from the seeded activities (the wave-1 figures stay the fallback).
+    expect(diwali).toMatchObject({ status: 'running', channels: ['email', 'whatsapp'], budget: '180000', leads: 247, leadsSource: 'activities', spentSource: 'activities' });
     expect(diwali.spent).not.toBeNull();
     expect((await manager.get('/v1/campaigns?q=diwali').expect(200)).body.items.map((i: { name: string }) => i.name)).toContain('Diwali offer');
     expect((await manager.get('/v1/campaigns?status=completed').expect(200)).body.items.every((i: { status: string }) => i.status === 'completed')).toBe(true);
@@ -239,7 +240,7 @@ describe('Campaigns over the API (M04-01, M04-04, M04-06)', () => {
     const csv = await manager.get('/v1/campaigns/export').expect(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.text).toContain(`"'=HYPERLINK(""http://x"")"`);
-    expect(csv.text).toContain('Diwali offer,running,whatsapp');
+    expect(csv.text).toContain('Diwali offer,running,email whatsapp');
   });
 
   it('bulk Pause / Archive gives a result per campaign', async () => {

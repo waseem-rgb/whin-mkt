@@ -6,3 +6,5 @@ export { MKT_APP_ICONS } from './icons';
 export { AiProposalChip } from './ai-proposal';
 // M02-03: the AI chip (confidence high ≥ 85 %, medium 65–84 %, low < 65 %; Why; Accept / Change / Dismiss; Undo 30 s).
 export { AiChip, type AiChipLabels, type AiConfidenceLevel, aiConfidenceLevel } from './ai-chip';
+// M04-02, M04-03: the marketing calendar grid (month / week, drag or open to move) and a copyable value.
+export { CalendarGrid, type CalendarDay, type CalendarEntry, type CalendarGridProps, CopyValue } from './calendar';

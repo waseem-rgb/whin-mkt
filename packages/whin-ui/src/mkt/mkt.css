@@ -40,3 +40,216 @@
     min-block-size: 44px;
   }
 }
+
+/* M04-03: the marketing calendar grid. Logical properties only (RTL); tokens and hue classes only. */
+.mkt-cal {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card, 12px);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.mkt-cal-head,
+.mkt-cal-days,
+.mkt-cal-spans {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.mkt-cal-weekday {
+  padding: var(--sp-2);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  text-align: center;
+  border-block-end: 1px solid var(--line);
+}
+
+.mkt-cal-row + .mkt-cal-row {
+  border-block-start: 1px solid var(--line);
+}
+
+.mkt-cal-spans {
+  gap: 2px var(--sp-1);
+  padding: var(--sp-1) var(--sp-1) 0;
+}
+
+.mkt-cal-day {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-1);
+  min-block-size: 112px;
+  padding: var(--sp-1);
+  border-inline-end: 1px solid var(--line);
+  font-size: var(--fs-small);
+  min-width: 0;
+}
+
+.mkt-cal-day:last-child {
+  border-inline-end: 0;
+}
+
+.mkt-cal.mkt-cal-week .mkt-cal-day {
+  min-block-size: 320px;
+}
+
+.mkt-cal-daynum {
+  color: var(--ink-2);
+  font-weight: 600;
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.mkt-cal-weekday-inline {
+  font-weight: 700;
+}
+
+.mkt-cal-day.is-outside {
+  background: var(--surface-2);
+}
+
+.mkt-cal-day.is-outside .mkt-cal-daynum {
+  opacity: 0.6;
+}
+
+.mkt-cal-day.is-today {
+  background: var(--brand-soft);
+}
+
+.mkt-cal-day.is-today .mkt-cal-daynum {
+  color: var(--brand-text);
+}
+
+.mkt-cal-day.is-quiet {
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, var(--surface-2) 8px 16px);
+}
+
+.mkt-cal-day.is-alert {
+  box-shadow: inset 0 0 0 2px var(--warning);
+}
+
+.mkt-cal-day.is-drop {
+  box-shadow: inset 0 0 0 2px var(--focus, var(--brand));
+}
+
+.mkt-cal-mark {
+  display: block;
+  padding: 1px var(--sp-1);
+  border-radius: var(--radius-control, 6px);
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mkt-cal-alert {
+  display: block;
+  padding: 1px var(--sp-1);
+  border-radius: var(--radius-control, 6px);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 600;
+}
+
+.mkt-cal-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-block-size: 28px;
+  min-width: 0;
+  padding: 2px var(--sp-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 6px);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-align: start;
+  cursor: pointer;
+}
+
+.mkt-cal-entry[draggable='true'] {
+  cursor: grab;
+}
+
+.mkt-cal-entry:focus-visible {
+  outline: 2px solid var(--focus, var(--brand));
+  outline-offset: 1px;
+}
+
+.mkt-cal-entry.is-flagged {
+  border-color: var(--warning);
+}
+
+.mkt-cal-span:not([class*='hue-']) {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 600;
+}
+
+.mkt-cal-span[class*='hue-'] {
+  border: 1px dashed var(--line-strong);
+}
+
+.mkt-cal-span.continues-before {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.mkt-cal-span.continues-after {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.mkt-cal-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.mkt-cal-prefix {
+  flex: none;
+  font-weight: 600;
+}
+
+.mkt-cal-more {
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+}
+
+/* M04-02: a value with a Copy button. */
+.mkt-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-2);
+  align-items: center;
+}
+
+.mkt-copy-label {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+
+.mkt-copy-value {
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-control, 6px);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 599px) {
+  .mkt-cal-entry {
+    min-block-size: 44px;
+  }
+}
