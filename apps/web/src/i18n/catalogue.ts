@@ -18,6 +18,9 @@ import authHi from './messages/auth/hi.json';
 import brandVoiceAr from './messages/brand-voice/ar.json';
 import brandVoiceEn from './messages/brand-voice/en.json';
 import brandVoiceHi from './messages/brand-voice/hi.json';
+import calendarAr from './messages/calendar/ar.json';
+import calendarEn from './messages/calendar/en.json';
+import calendarHi from './messages/calendar/hi.json';
 import campaignsAr from './messages/campaigns/ar.json';
 import campaignsEn from './messages/campaigns/en.json';
 import campaignsHi from './messages/campaigns/hi.json';
@@ -83,6 +86,7 @@ const NAMESPACES = {
   audit: { en: auditEn, ar: auditAr, hi: auditHi },
   auth: { en: authEn, ar: authAr, hi: authHi },
   brandVoice: { en: brandVoiceEn, ar: brandVoiceAr, hi: brandVoiceHi },
+  calendar: { en: calendarEn, ar: calendarAr, hi: calendarHi },
   campaigns: { en: campaignsEn, ar: campaignsAr, hi: campaignsHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
   contacts: { en: contactsEn, ar: contactsAr, hi: contactsHi },
