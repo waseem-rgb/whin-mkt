@@ -172,7 +172,9 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     // The thumbnail text uses the brand and the language's sample contact.
     expect(byId[SEEDED.diwaliWhatsapp].snippet.title).toBe('Happy Diwali from Lotus Home');
     expect(byId[SEEDED.diwaliWhatsapp].snippet.text).toContain('Hello Sam,');
-    const ids = async (query: string) => (await viewer.get(`/v1/templates?${query}`).expect(200)).body.items.map((item: { id: string }) => item.id);
+    // Other test files (AI drafts) may add templates to Lotus: look only at the seeded ones.
+    const seeded = new Set(Object.values(SEEDED));
+    const ids = async (query: string) => (await viewer.get(`/v1/templates?${query}`).expect(200)).body.items.map((item: { id: string }) => item.id).filter((id: string) => seeded.has(id));
     expect(await ids('channel=sms')).toEqual([SEEDED.diwaliSms]);
     expect(await ids('status=approved')).toContain(SEEDED.diwaliWhatsapp);
     expect(await ids('language=hi')).toEqual([SEEDED.diwaliSms]);
@@ -188,8 +190,11 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
 
   it('company isolation: another company never sees or changes these templates', async () => {
     const list = (await desert.get('/v1/templates').expect(200)).body;
-    expect(list.items.map((item: { id: string }) => item.id)).toEqual([SEEDED.ramadan]);
-    expect(list.items[0]).toMatchObject({ language: 'ar', status: 'draft', channel: 'whatsapp' });
+    // Desert Bloom sees its own templates only (other test files may add Desert Bloom drafts).
+    const lotusIds = [SEEDED.diwaliWhatsapp, SEEDED.republicEmail, SEEDED.diwaliSms, SEEDED.holiWhatsapp];
+    expect(list.items.map((item: { id: string }) => item.id)).toContain(SEEDED.ramadan);
+    expect(list.items.map((item: { id: string }) => item.id).filter((id: string) => lotusIds.includes(id))).toEqual([]);
+    expect(list.items.find((item: { id: string }) => item.id === SEEDED.ramadan)).toMatchObject({ language: 'ar', status: 'draft', channel: 'whatsapp' });
     await desert.get(`/v1/templates/${SEEDED.diwaliWhatsapp}`).expect(404);
     await desert.put(`/v1/templates/${SEEDED.holiWhatsapp}`).send({ name: 'x' }).expect(404);
     await desert.get(`/v1/templates/${SEEDED.diwaliWhatsapp}/comments`).expect(404);

@@ -186,6 +186,8 @@ describe('M02-06 /v1/brand-voice', () => {
   });
 
   it('Owner saves the company default and a brand override; both are audited; the overview merges them', async () => {
+    // Other test files (brand kits, content drafts) may already have audited brand voices: count only ours.
+    const since = await asAdmin(async (client) => (await client.query(`SELECT coalesce(max(seq), 0) AS seq FROM audit.entries`)).rows[0].seq);
     const saved = await owner.put('/v1/brand-voice/company').send(VOICE).expect(200);
     expect(saved.body.voice.tone.ar.dialect).toBe('gulf');
     await owner.put(`/v1/brand-voice/${home}`).send({ banned: [{ text: 'free', match: 'exact', language: 'en' }], claims: { noAbsoluteClaims: true, totalPrices: true, proven: ['delivery guaranteed'] } }).expect(200);
@@ -197,10 +199,10 @@ describe('M02-06 /v1/brand-voice', () => {
     expect(brand.effective.guide.description).toBe('Warm, plain and honest.');
     expect(brand.effective.banned.map((item: { text: string }) => item.text)).toEqual(['cheap', 'رخيص', 'free']);
     expect(brand.effective.claims.proven).toEqual(['delivery guaranteed']);
-    const audit = await asAdmin(async (client) => (await client.query(`SELECT action, record_label, after FROM audit.entries WHERE record_type = 'brand_voice' ORDER BY seq`)).rows);
+    const audit = await asAdmin(async (client) => (await client.query(`SELECT action, record_label, after FROM audit.entries WHERE record_type = 'brand_voice' AND seq > $1 ORDER BY seq`, [since])).rows);
     expect(audit.map((entry) => `${entry.action}:${entry.record_label}`)).toEqual(['create:Company default', 'create:Lotus Home']);
     await owner.put('/v1/brand-voice/company').send({ ...VOICE, banned: [] }).expect(200);
-    const update = await asAdmin(async (client) => (await client.query(`SELECT before, after FROM audit.entries WHERE record_type = 'brand_voice' AND action = 'update'`)).rows);
+    const update = await asAdmin(async (client) => (await client.query(`SELECT before, after FROM audit.entries WHERE record_type = 'brand_voice' AND action = 'update' AND seq > $1 ORDER BY seq`, [since])).rows);
     expect(update[0].before.banned).toHaveLength(2);
     expect(update[0].after.banned).toEqual([]);
     await owner.put('/v1/brand-voice/company').send(VOICE).expect(200);
