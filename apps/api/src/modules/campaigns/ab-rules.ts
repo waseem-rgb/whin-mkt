@@ -4,6 +4,7 @@
 import type { FieldProblem } from '../../errors/api-error.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { isLocalDateTime } from './activity-rules.js';
+import { isPlainName } from './name-rules.js';
 
 export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer'] as const;
 export type AbVariable = (typeof AB_VARIABLES)[number];
@@ -81,7 +82,7 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   const has = (key: string) => Object.hasOwn(body, key);
   if (has('name')) {
     const name = text(body.name) ?? '';
-    if (!name || name.length > LIMITS.name) problems.push({ field: 'name', code: name ? 'field_invalid' : 'field_required' });
+    if (!name || name.length > LIMITS.name || !isPlainName(name)) problems.push({ field: 'name', code: name ? 'field_invalid' : 'field_required' });
     else out.name = name;
   }
   const choice = <T extends string>(key: keyof AbInput, list: readonly T[]) => {

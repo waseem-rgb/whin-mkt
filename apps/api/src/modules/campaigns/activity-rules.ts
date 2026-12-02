@@ -5,6 +5,7 @@ import type { FieldProblem } from '../../errors/api-error.js';
 import { isAmount, normaliseAmount, toUnits } from '../identity/decimal-amount.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { isDate } from '../planning/plan-rules.js';
+import { isPlainName } from './name-rules.js';
 
 export const ACTIVITY_TYPES = ['email', 'whatsapp', 'sms', 'push', 'social', 'ad', 'landing_page', 'event'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
@@ -176,7 +177,7 @@ export function readActivityInput(body: Record<string, unknown>, currency: strin
   }
   if (has('name')) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
-    if (!name || name.length > 120) problems.push({ field: 'name', code: name ? 'field_invalid' : 'field_required' });
+    if (!name || name.length > 120 || !isPlainName(name)) problems.push({ field: 'name', code: name ? 'field_invalid' : 'field_required' });
     else out.name = name;
   }
   if (has('status')) {

@@ -265,6 +265,7 @@ function AbTestCard(props: {
           )}
         </p>
       )}
+      {test.waitsForCampaign && <p className="campaign-banner">{t('campaigns.ab.waitsForCampaign')}</p>}
       {test.winner && (
         <div className="ab-winner">
           <p className="ab-winner-line">

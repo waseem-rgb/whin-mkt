@@ -3,10 +3,11 @@
 // stable UID (one per activity or campaign) and DTSTAMP in UTC; times are UTC ("Z"), all-day
 // campaign spans are DATE values (DTEND the day after the last day, as the RFC says). Only campaign
 // and activity facts go in: never anything about a contact.
+// M04 system test (CW7): SEQUENCE (goes up when the dates, times or status change) and LAST-MODIFIED,
+// so a calendar that imports the file again replaces a moved event instead of keeping the old time.
 
-export type IcsEvent =
-  | { uid: string; kind: 'timed'; start: Date; end: Date; summary: string; description?: string; categories?: string[]; status?: 'CONFIRMED' | 'TENTATIVE' | 'CANCELLED' }
-  | { uid: string; kind: 'allDay'; startsOn: string; endsOn: string; summary: string; description?: string; categories?: string[]; status?: 'CONFIRMED' | 'TENTATIVE' | 'CANCELLED' };
+type IcsCommon = { uid: string; summary: string; description?: string; categories?: string[]; status?: 'CONFIRMED' | 'TENTATIVE' | 'CANCELLED'; sequence?: number; lastModified?: Date };
+export type IcsEvent = (IcsCommon & { kind: 'timed'; start: Date; end: Date }) | (IcsCommon & { kind: 'allDay'; startsOn: string; endsOn: string });
 
 /** TEXT value escaping (RFC 5545 3.3.11). */
 export function escapeText(value: string): string {
@@ -60,7 +61,8 @@ export function buildIcs(input: { calendarName: string; events: readonly IcsEven
   const stamp = utcStamp(input.now ?? new Date());
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WHINERP//WHIN-MKT marketing calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${escapeText(input.calendarName)}`];
   for (const event of input.events) {
-    lines.push('BEGIN:VEVENT', `UID:${event.uid}`, `DTSTAMP:${stamp}`);
+    lines.push('BEGIN:VEVENT', `UID:${event.uid}`, `DTSTAMP:${stamp}`, `SEQUENCE:${Math.max(0, Math.trunc(event.sequence ?? 0))}`);
+    if (event.lastModified) lines.push(`LAST-MODIFIED:${utcStamp(event.lastModified)}`);
     if (event.kind === 'timed') {
       lines.push(`DTSTART:${utcStamp(event.start)}`, `DTEND:${utcStamp(event.end.getTime() > event.start.getTime() ? event.end : new Date(event.start.getTime() + 60_000))}`);
     } else {

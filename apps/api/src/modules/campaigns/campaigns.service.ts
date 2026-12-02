@@ -11,6 +11,7 @@ import { normaliseAmount, toUnits } from '../identity/decimal-amount.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import type { Decider, RequestForType } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
+import { formatMoney, type NumberFormat } from '../inbox/reason-texts.js';
 import { groupAmount } from '../planning/plan-rules.js';
 import { PlansService } from '../planning/plans.service.js';
 import { SegmentsService } from '../segments/segments.service.js';
@@ -38,6 +39,7 @@ import {
   STATUSES,
   subtract,
 } from './campaign-rules.js';
+import { CAMPAIGN_CHANNEL, isCost, MESSAGING_TYPES } from './activity-rules.js';
 
 type Row = {
   id: string;
@@ -67,6 +69,7 @@ type Row = {
   inbox_request_id: string | null;
   approved_snapshot: Material | null;
   ab_digest: string | null;
+  ics_sequence: number;
   owner_id: string;
   owner_name: string;
   sample: boolean;
@@ -76,7 +79,7 @@ type Row = {
 
 const COLUMNS = `c.id, c.brand_id, b.name AS brand_name, c.name, c.objective, c.plan_id, p.name AS plan_name, c.goal_id, c.slot_id, c.segment_ids,
   c.channels, c.message, c.starts_on::text, c.ends_on::text, c.budget::text, c.currency, c.lead_source, c.status, c.version, c.approved_version,
-  c.approved_by, c.approved_by_name, c.approved_at, c.approval_mode, c.inbox_request_id, c.approved_snapshot, c.ab_digest, c.owner_id, c.owner_name, c.sample,
+  c.approved_by, c.approved_by_name, c.approved_at, c.approval_mode, c.inbox_request_id, c.approved_snapshot, c.ab_digest, c.ics_sequence, c.owner_id, c.owner_name, c.sample,
   c.created_at, c.updated_at`;
 const FROM = 'campaigns.campaigns c LEFT JOIN tenant.brands b ON b.id = c.brand_id LEFT JOIN planning.plans p ON p.id = c.plan_id';
 
@@ -106,6 +109,12 @@ type Figures = {
 };
 /** M04-02: the activities' totals of one campaign (sums only over activities where the figure is filled in). */
 export type ActivityTotals = { count: number; cost: string | null; reach: number | null; clicks: number | null; leads: number | null };
+/**
+ * M04 system test (MF3): a calendar move shifts the campaign's Draft and Scheduled A/B tests with it
+ * (AbTestsService re-checks their send times); returns the campaign's new A/B digest, or undefined
+ * when no test moved.
+ */
+export type AbTestShift = (client: pg.PoolClient, company: CompanyContext, campaignId: string, days: number) => Promise<string | null | undefined>;
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
 const CSV_HEADERS: Record<Language, string[]> = {
@@ -125,6 +134,7 @@ const CSV_HEADERS: Record<Language, string[]> = {
 export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Campaigns');
   private timer: NodeJS.Timeout | null = null;
+  private abTestShift: AbTestShift | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -157,6 +167,11 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  /** AbTestsService moves its tests with a calendar move (it owns the quiet-hours check). */
+  useAbTestShift(shift: AbTestShift): void {
+    this.abTestShift = shift;
   }
 
   // ------------------------------------------------------------ reading
@@ -260,7 +275,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   audiencePreview(company: CompanyContext, body: unknown) {
     const input = objectWithOnly(body, ['segmentIds', 'channels']);
     const problems: FieldProblem[] = [];
-    const read = readInput(input, problems);
+    // Only the lists and channels are read here (no budget), so the currency does not matter.
+    const read = readInput(input, 'INR', problems);
     if (problems.length) throw ApiError.invalidFields(problems);
     return this.audience(company, read.segmentIds ?? [], read.channels ?? []);
   }
@@ -353,12 +369,12 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
 
   create(company: CompanyContext, body: unknown) {
     const input = objectWithOnly(body, INPUT_FIELDS);
-    const problems: FieldProblem[] = [];
-    const read = readInput(input, problems);
-    if (!read.name && !problems.some((p) => p.field === 'name')) problems.push({ field: 'name', code: 'field_required' });
-    if (!read.objective && !problems.some((p) => p.field === 'objective')) problems.push({ field: 'objective', code: 'field_required' });
     return this.database.inTenant(company.tenantId, async (client) => {
       const info = await this.info(client);
+      const problems: FieldProblem[] = [];
+      const read = readInput(input, info.currency, problems);
+      if (!read.name && !problems.some((p) => p.field === 'name')) problems.push({ field: 'name', code: 'field_required' });
+      if (!read.objective && !problems.some((p) => p.field === 'objective')) problems.push({ field: 'objective', code: 'field_required' });
       await this.checkLinks(client, company, read, null, problems);
       if (problems.length) throw ApiError.invalidFields(problems);
       const { rows } = await client.query<{ id: string }>(
@@ -393,11 +409,11 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   /** Changes; after approval a change to audience, budget, dates, channels or message needs approval again. */
   async update(company: CompanyContext, id: string, body: unknown, shiftActivities = 0) {
     const input = objectWithOnly(body, INPUT_FIELDS);
-    const problems: FieldProblem[] = [];
-    const read = readInput(input, problems);
-    if (problems.length) throw ApiError.invalidFields(problems);
     // The audience is counted (outside the change's transaction) when it may be needed for re-approval.
-    const preview = await this.database.inTenant(company.tenantId, (client) => this.find(client, company, id));
+    const { preview, currency } = await this.database.inTenant(company.tenantId, async (client) => ({ preview: await this.find(client, company, id), currency: (await this.info(client)).currency }));
+    const problems: FieldProblem[] = [];
+    const read = readInput(input, currency, problems);
+    if (problems.length) throw ApiError.invalidFields(problems);
     const audience = await this.audience(company, read.segmentIds ?? preview.segment_ids, read.channels ?? preview.channels);
     return this.database.inTenant(company.tenantId, async (client) => {
       const info = await this.info(client);
@@ -407,10 +423,19 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       if (problems.length) throw ApiError.invalidFields(problems);
       const next = { ...this.inputOf(row), ...read };
       if (next.startsOn && next.endsOn && next.endsOn < next.startsOn) throw ApiError.invalidFields([{ field: 'endsOn', code: 'field_invalid' }]);
-      // M04-03: a calendar move shifts the campaign's activities by the same number of days.
-      if (shiftActivities) await this.shiftActivities(client, company, row, shiftActivities, info);
+      // M04-03: a calendar move shifts the campaign's activities by the same number of days, and
+      // (MF3) its Draft and Scheduled A/B tests, their send times checked again.
+      if (shiftActivities) {
+        await this.shiftActivities(client, company, row, shiftActivities, info);
+        const digest = this.abTestShift ? await this.abTestShift(client, company, id, shiftActivities) : undefined;
+        if (digest !== undefined && digest !== row.ab_digest) await client.query('UPDATE campaigns.campaigns SET ab_digest = $2 WHERE id = $1', [id, digest]);
+      }
       // M04-02: the campaign's dates must still hold every activity, and its budget their costs.
       await this.checkActivitiesFit(client, id, next.startsOn ?? null, next.endsOn ?? null, next.budget ?? null, info);
+      // MF3: and its dates every A/B test not yet finished; a channel stays while something uses it.
+      await this.checkAbTestsFit(client, id, next.startsOn ?? null, next.endsOn ?? null, info);
+      const removedChannels = row.channels.filter((channel) => !(next.channels ?? []).includes(channel as never));
+      if (removedChannels.length) await this.checkChannelsUnused(client, id, removedChannels);
       const beforeAll = this.inputOf(row);
       const changed = Object.keys(read).filter((key) => JSON.stringify(beforeAll[key as keyof CampaignInput] ?? null) !== JSON.stringify(read[key as keyof CampaignInput] ?? null));
       if (!changed.length) return this.detail(client, company, id);
@@ -453,6 +478,12 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       const missing = missingForSubmit({ name: row.name, segmentIds: row.segment_ids, channels: row.channels, message: row.message, startsOn: row.starts_on, endsOn: row.ends_on, budget: row.budget });
       if (missing.length) throw ApiError.invalidFields(missing);
       const evaluation = await this.evaluate(client, company, row, audience, info);
+      // CW1: a request that was sent back is answered by submitting the campaign again (not by
+      // Resubmit in the Inbox): the old request is closed so nothing is left waiting.
+      if (row.inbox_request_id) {
+        await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
+        await client.query('UPDATE campaigns.campaigns SET inbox_request_id = NULL WHERE id = $1', [id]);
+      }
       // Once approved by a person, a later version always goes back to an approver.
       if (evaluation.reasons.length || row.approval_mode === 'inbox') {
         await this.raiseApproval(client, company, row, audience, info, evaluation, row.approved_version !== null);
@@ -487,24 +518,30 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   private async raiseApproval(client: pg.PoolClient, company: CompanyContext, row: Row, audience: Audience, info: Info, evaluation: Awaited<ReturnType<CampaignsService['evaluate']>>, isChange: boolean) {
     const version = isChange ? Math.max(row.version, (row.approved_version ?? 0) + 1) : row.version;
     const material = this.materialOf(row);
-    const money = (amount: string | null) => (amount === null ? '' : `${info.currency} ${groupAmount(amount, info.numberFormat)}`);
-    const summary = (m: Partial<Material>, a: Audience | null) => ({
-      ...(a ? { audience: groupAmount(String(a.reachable), info.numberFormat), leftOut: groupAmount(String(a.leftOut), info.numberFormat) } : {}),
+    // MF1: the same exact amount as the reasons (formatMoney), never cut to fewer decimals.
+    const money = (amount: string | null) => (amount === null ? '' : formatMoney(amount, info.currency, info.numberFormat as NumberFormat));
+    const count = (value: number) => groupAmount(String(value), info.numberFormat);
+    // MF2: the budget line by name (plan · line), before and after.
+    const lineNow = await this.lineLabel(client, row.plan_id, row.slot_id);
+    const lineBefore = row.approved_snapshot ? await this.lineLabel(client, row.approved_snapshot.planId ?? null, row.approved_snapshot.slotId ?? null) : '';
+    const summary = (m: Partial<Material>, a: Audience | null, line: string) => ({
+      ...(a ? { audience: count(a.reachable), leftOut: count(a.leftOut) } : {}),
       ...('budget' in m ? { budget: money(m.budget ?? null) } : {}),
       ...('channels' in m ? { channels: (m.channels ?? []).join(', ') } : {}),
       ...('startsOn' in m || 'endsOn' in m ? { dates: `${m.startsOn ?? material.startsOn} – ${m.endsOn ?? material.endsOn}` } : {}),
       ...('message' in m ? { message: m.message } : {}),
       ...('segmentIds' in m ? { segments: audience.segments.map((s) => s.name).join(', ') } : {}),
       ...('abTests' in m && (m.abTests || isChange) ? { abTests: m.abTests ?? '' } : {}),
+      ...('planId' in m || 'slotId' in m ? { budgetLine: line } : {}),
     });
     let before: Record<string, unknown> | null = null;
     let after: Record<string, unknown>;
     if (isChange && row.approved_snapshot) {
       const diff = materialDiff(row.approved_snapshot, material);
-      before = summary(diff.before as Partial<Material>, null);
-      after = { ...summary(diff.after as Partial<Material>, audience), slotRemaining: evaluation.slotRemaining === null ? '' : money(evaluation.slotRemaining) };
+      before = summary(diff.before as Partial<Material>, null, lineBefore);
+      after = { ...summary(diff.after as Partial<Material>, audience, lineNow), budgetLine: lineNow, slotRemaining: evaluation.slotRemaining === null ? '' : money(evaluation.slotRemaining) };
     } else {
-      after = { ...summary(material, audience), slotRemaining: evaluation.slotRemaining === null ? '' : money(evaluation.slotRemaining) };
+      after = { ...summary(material, audience, lineNow), budgetLine: lineNow, slotRemaining: evaluation.slotRemaining === null ? '' : money(evaluation.slotRemaining) };
     }
     const reasons = [...(isChange ? [{ code: 'campaign_change', params: { version } }] : []), ...evaluation.reasons, { code: 'contacts_customers' }].slice(0, 10);
     const requestId = await this.inbox.raise(client, {
@@ -688,9 +725,10 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     const audience = input.maxAudience;
     if (!(audience === null || (typeof audience === 'number' && Number.isInteger(audience) && audience >= 0 && audience <= 2_000_000_000))) problems.push({ field: 'maxAudience', code: 'field_invalid' });
     const budget = input.maxBudget;
-    if (!(budget === null || (typeof budget === 'string' && /^\d{1,14}(\.\d{1,4})?$/.test(budget)))) problems.push({ field: 'maxBudget', code: 'field_invalid' });
-    if (problems.length) throw ApiError.invalidFields(problems);
     return this.database.inTenant(company.tenantId, async (client) => {
+      // MF1: no more decimals than the company's currency allows.
+      if (!(budget === null || isCost(budget, (await this.info(client)).currency))) problems.push({ field: 'maxBudget', code: 'field_invalid' });
+      if (problems.length) throw ApiError.invalidFields(problems);
       const before = await this.rulesOf(client);
       await client.query(
         `INSERT INTO campaigns.approval_rules (always, max_audience, max_budget, updated_by) VALUES ($1, $2, $3, $4)
@@ -724,6 +762,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name || name.length > 60) throw ApiError.invalidFields([{ field: 'name', code: name ? 'field_invalid' : 'field_required' }]);
     const query = this.readQuery((input.query ?? {}) as Record<string, unknown>);
+    // CW5: anyone may keep their own views; sharing one with the whole company needs campaigns:edit.
+    if (input.shared === true && !can(company, 'campaigns:edit')) throw ApiError.forbidden();
     return this.database.inTenant(company.tenantId, async (client) => {
       const taken = await client.query('SELECT 1 FROM campaigns.saved_views WHERE user_id = $1 AND lower(name) = lower($2)', [company.userId, name]);
       if (taken.rowCount) throw new ApiError(409, 'campaign_view_name_taken');
@@ -882,6 +922,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       endsOn: row.ends_on,
       budget: row.budget === null ? null : normaliseAmount(row.budget),
       abTests: row.ab_digest,
+      planId: row.plan_id,
+      slotId: row.slot_id,
     };
   }
 
@@ -932,7 +974,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     const out = new Map<string, ActivityTotals>();
     if (!campaignIds.length) return out;
     const { rows } = await client.query<{ campaign_id: string; n: number; cost: string | null; reach: string | null; clicks: string | null; leads: string | null }>(
-      `SELECT campaign_id, count(*)::int AS n, sum(cost)::text AS cost, sum(reach)::text AS reach, sum(clicks)::text AS clicks, sum(leads)::text AS leads
+      // CW6: a Cancelled activity's cost is not spent (it still counts as an activity, with its results).
+      `SELECT campaign_id, count(*)::int AS n, (sum(cost) FILTER (WHERE status <> 'cancelled'))::text AS cost, sum(reach)::text AS reach, sum(clicks)::text AS clicks, sum(leads)::text AS leads
          FROM campaigns.activities WHERE campaign_id = ANY($1::uuid[]) AND removed_at IS NULL GROUP BY campaign_id`,
       [campaignIds],
     );
@@ -951,7 +994,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   /** M04-02: refuses campaign dates that leave an activity outside, or a budget below the activities' costs. */
   private async checkActivitiesFit(client: pg.PoolClient, id: string, startsOn: string | null, endsOn: string | null, budget: string | null, info: Info) {
     const { rows } = await client.query<{ first: string | null; last: string | null; cost: string | null; n: number }>(
-      `SELECT min((starts_at AT TIME ZONE $2)::date)::text AS first, max((ends_at AT TIME ZONE $2)::date)::text AS last, sum(cost)::text AS cost, count(*)::int AS n
+      `SELECT min((starts_at AT TIME ZONE $2)::date)::text AS first, max((ends_at AT TIME ZONE $2)::date)::text AS last,
+              (sum(cost) FILTER (WHERE status <> 'cancelled'))::text AS cost, count(*)::int AS n
          FROM campaigns.activities WHERE campaign_id = $1 AND removed_at IS NULL`,
       [id, info.timeZone],
     );
@@ -963,6 +1007,58 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     if (budget !== null && found.cost !== null && toUnits(normaliseAmount(found.cost)) > toUnits(budget)) {
       throw new ApiError(409, 'campaign_budget_below_activities', [], {}, { activitiesCost: normaliseAmount(found.cost) });
     }
+  }
+
+  /**
+   * MF3: the campaign's dates must hold every A/B test that is not finished (Draft, Scheduled,
+   * Running, waiting for a decision): its first send and the moment its winner is picked.
+   */
+  private async checkAbTestsFit(client: pg.PoolClient, id: string, startsOn: string | null, endsOn: string | null, info: Info) {
+    const { rows } = await client.query<{ name: string; first: string; decide: string }>(
+      `SELECT name, (starts_at AT TIME ZONE $2)::date::text AS first, (decide_at AT TIME ZONE $2)::date::text AS decide
+         FROM campaigns.ab_tests WHERE campaign_id = $1 AND status IN ('draft', 'scheduled', 'running', 'needs_decision') ORDER BY created_at`,
+      [id, info.timeZone],
+    );
+    const outside = rows.filter((row) => !startsOn || !endsOn || row.first < startsOn || row.decide > endsOn);
+    if (outside.length) throw new ApiError(409, 'campaign_ab_tests_outside', [], {}, { tests: outside.map((row) => ({ name: row.name, startsOn: row.first, decidesOn: row.decide })) });
+  }
+
+  /**
+   * MF3 (WD-31): a channel may leave the campaign only when nothing still uses it: no messaging
+   * activity that is not Cancelled, no A/B test that is not Completed or Cancelled. Otherwise those
+   * would stay on a channel whose audience is no longer counted (and approved) with its consent.
+   */
+  private async checkChannelsUnused(client: pg.PoolClient, id: string, removed: string[]) {
+    const types = MESSAGING_TYPES.filter((type) => removed.includes(CAMPAIGN_CHANNEL[type]));
+    if (!types.length) return;
+    const activities = await client.query<{ name: string; type: string }>(
+      `SELECT name, type FROM campaigns.activities WHERE campaign_id = $1 AND removed_at IS NULL AND status <> 'cancelled' AND type = ANY($2::text[]) ORDER BY starts_at`,
+      [id, types],
+    );
+    const tests = await client.query<{ name: string; channel: string }>(
+      `SELECT name, channel FROM campaigns.ab_tests WHERE campaign_id = $1 AND status NOT IN ('completed', 'cancelled') AND channel = ANY($2::text[]) ORDER BY created_at`,
+      [id, types],
+    );
+    if (activities.rowCount || tests.rowCount) {
+      throw new ApiError(409, 'campaign_channel_in_use', [], {}, {
+        channels: [...new Set([...activities.rows.map((row) => row.type), ...tests.rows.map((row) => row.channel)])].map((type) => CAMPAIGN_CHANNEL[type as keyof typeof CAMPAIGN_CHANNEL]),
+        activities: activities.rows.map((row) => row.name),
+        abTests: tests.rows.map((row) => row.name),
+      });
+    }
+  }
+
+  /** MF2: "Plan · budget line" for the Inbox (the line's name in the plan's version in force). */
+  private async lineLabel(client: pg.PoolClient, planId: string | null, slotId: string | null): Promise<string> {
+    if (!planId) return '';
+    const { rows } = await client.query<{ plan: string; line: string | null }>(
+      `SELECT p.name AS plan, (SELECT l.campaign_name FROM planning.budget_lines l WHERE l.version_id = p.current_version_id AND l.slot_id = $2 AND NOT l.removed LIMIT 1) AS line
+         FROM planning.plans p WHERE p.id = $1`,
+      [planId, slotId],
+    );
+    const row = rows[0];
+    if (!row) return '';
+    return row.line ? `${row.plan} · ${row.line}` : row.plan;
   }
 
   /** M04-03: moves every activity of a campaign by whole days (same wall-clock time in the company's time zone). */

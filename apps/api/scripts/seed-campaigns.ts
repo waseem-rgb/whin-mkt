@@ -44,7 +44,9 @@ export async function seedCampaignSamples(client: pg.Client, country: 'IN' | 'AE
   for (const s of samples) {
     const approvedAt = s.approved ? (s.status === 'completed' ? '2026-06-25T06:00:00Z' : '2026-10-28T06:00:00Z') : null;
     const approver = s.approved === 'inbox' ? owner : s.approved ? s.by : null;
-    const snapshot = s.approved ? JSON.stringify({ segmentIds: s.segments.map((n) => segmentId(c, n)), channels: s.channels, message: s.message, startsOn: s.starts, endsOn: s.ends, budget: s.budget }) : null;
+    const snapshot = s.approved
+      ? JSON.stringify({ segmentIds: s.segments.map((n) => segmentId(c, n)), channels: s.channels, message: s.message, startsOn: s.starts, endsOn: s.ends, budget: s.budget, planId: s.slot === null ? null : planId(c), slotId: s.slot === null ? null : slotId(c, s.slot) })
+      : null;
     await client.query(
       `INSERT INTO campaigns.campaigns (id, brand_id, name, objective, plan_id, slot_id, segment_ids, channels, message, starts_on, ends_on, budget, currency, lead_source, status,
          approved_version, approved_by, approved_by_name, approved_at, approval_mode, approved_snapshot, inbox_request_id, owner_id, owner_name, sample, created_by, updated_by)

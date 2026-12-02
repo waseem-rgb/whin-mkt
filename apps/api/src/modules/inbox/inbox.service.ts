@@ -387,6 +387,7 @@ export class InboxService {
       if (this.alreadyDone(row, decision, company.userId)) return this.detail(client, row, company, limit, language);
       if (decision === 'resubmit' || decision === 'withdraw') {
         if (!isRequester(request, company.userId)) throw new ApiError(403, 'not_requester');
+        if (decision === 'resubmit' && type?.resubmitFromRecord) throw new ApiError(409, 'resubmit_from_record');
         const open = decision === 'resubmit' ? row.status === 'sent_back' : row.status === 'awaiting_approval' || row.status === 'sent_back';
         if (!open) throw new ApiError(409, 'request_not_awaiting');
       } else {
@@ -494,7 +495,7 @@ export class InboxService {
     const permission = type?.permission ?? 'approvals:decide';
     const actions = type ? actionsFor(ruleRequest(row), person, permission) : { approve: false, sendBack: false, reject: false, resubmit: false, withdraw: false };
     // M03-06: a notice is only acknowledged (Approve), never sent back, rejected or withdrawn by a person.
-    const can = type?.notice ? { ...actions, sendBack: false, reject: false, resubmit: false, withdraw: false } : actions;
+    const can = type?.notice ? { ...actions, sendBack: false, reject: false, resubmit: false, withdraw: false } : type?.resubmitFromRecord ? { ...actions, resubmit: false } : actions;
     return {
       ...this.item(row, language),
       before: row.before,
