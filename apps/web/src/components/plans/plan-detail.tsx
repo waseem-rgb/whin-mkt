@@ -336,11 +336,24 @@ function PlanHierarchy(props: { planId: string; grouping: Grouping }) {
                                       <bdi>{line.campaignName}</bdi> · {t(channelKey(line.channel))} · {money(line.amount)}
                                     </span>
                                     <ul>
-                                      <li>
-                                        <span className="plan-node plan-muted">
-                                          <span className="plan-kind">{t('planning.tree.campaign')}</span> {line.campaign ? <bdi>{line.campaign.name}</bdi> : t('planning.budget.slotEmpty')}
-                                        </span>
-                                      </li>
+                                      {(line.campaigns ?? []).length > 0 ? (
+                                        (line.campaigns ?? []).map((campaign) => (
+                                          <li key={campaign.id}>
+                                            <span className="plan-node">
+                                              <span className="plan-kind">{t('planning.tree.campaign')}</span>{' '}
+                                              <Link href={`/campaigns/${campaign.id}`}>
+                                                <bdi>{campaign.name}</bdi>
+                                              </Link>
+                                            </span>
+                                          </li>
+                                        ))
+                                      ) : (
+                                        <li>
+                                          <span className="plan-node plan-muted">
+                                            <span className="plan-kind">{t('planning.tree.campaign')}</span> {t('planning.budget.slotEmpty')}
+                                          </span>
+                                        </li>
+                                      )}
                                     </ul>
                                   </li>
                                 ))}

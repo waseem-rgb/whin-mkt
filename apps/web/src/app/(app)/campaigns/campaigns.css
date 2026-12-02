@@ -1,0 +1,18 @@
+/* M04-01, M04-06: campaign pages. Logical properties only (RTL), tokens only. */
+.campaign-stepper, .campaign-tabs, .campaign-facts { margin-block-end: var(--sp-4); }
+.campaign-muted { color: var(--text-2); margin: 0; }
+.campaign-error { color: var(--error, var(--danger)); margin: 0; }
+.campaign-banner { background: var(--surface-2); border-inline-start: 4px solid var(--warning); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md, 8px); margin-block: 0 var(--sp-4); }
+.campaign-form { display: grid; gap: var(--sp-3); }
+.campaign-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-start; }
+.campaign-row > * { flex: 1 1 200px; min-width: 0; }
+.campaign-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--sp-2); }
+.campaign-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.campaign-save-row { justify-content: flex-end; margin-block-start: var(--sp-4); }
+.campaign-slot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: var(--sp-3); margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md, 8px); background: var(--surface-2); }
+.campaign-slot dt { color: var(--text-2); font-size: var(--fs-12, 12px); }
+.campaign-slot dd { margin: 0; font-weight: 600; font-size: var(--fs-18, 18px); font-variant-numeric: tabular-nums; }
+.campaign-list { margin: var(--sp-3) 0 0; padding-inline-start: var(--sp-4); display: grid; gap: var(--sp-2); }
+.campaign-more-filters { display: grid; gap: var(--sp-3); }
+.campaign-rules { margin-block-start: var(--sp-4); }
+.kpi-strip + .campaign-facts { margin-block-start: var(--sp-4); }
