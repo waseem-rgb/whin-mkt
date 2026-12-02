@@ -10,3 +10,5 @@ export { AiChip, type AiChipLabels, type AiConfidenceLevel, aiConfidenceLevel } 
 export { CalendarGrid, type CalendarDay, type CalendarEntry, type CalendarGridProps, CopyValue } from './calendar';
 // M04-05: an A/B test's variants with their rates, the winner or leader marked in words.
 export { VariantResults, type VariantRow } from './variants';
+// M05-01, M05-02: a colour with its hex code, a contrast pair in words, asset tiles and the folder tree.
+export { AssetGrid, AssetTile, ColourField, ContrastRow, FolderTree, type FolderNode } from './content';

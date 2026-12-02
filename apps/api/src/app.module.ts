@@ -17,6 +17,7 @@ import { PlanningModule } from './modules/planning/planning.module.js';
 import { SpendModule } from './modules/spend/spend.module.js';
 import { StrategyModule } from './modules/strategy/strategy.module.js';
 import { CampaignsModule } from './modules/campaigns/campaigns.module.js';
+import { ContentModule } from './modules/content/content.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -51,6 +52,8 @@ import { CampaignsModule } from './modules/campaigns/campaigns.module.js';
     StrategyModule,
     // M04-01, M04-04, M04-06: campaigns, their approval and the campaign list.
     CampaignsModule,
+    // M05-01, M05-02: brand kits and the asset library.
+    ContentModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

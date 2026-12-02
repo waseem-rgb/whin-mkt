@@ -24,4 +24,5 @@ Automated tests prove the code works; **hand tests prove the product works for a
 | Module | Guide |
 | --- | --- |
 | M00 Foundation and app shell | [M00-foundation-and-app-shell.md](M00-foundation-and-app-shell.md) |
+| M05 Content and asset library | [M05-content-and-asset-library.md](M05-content-and-asset-library.md) |
 | M01 onwards | Created when the module's first story starts (`pnpm story start` reminds you) |

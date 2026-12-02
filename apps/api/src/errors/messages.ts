@@ -872,6 +872,118 @@ const MESSAGES = {
     ar: 'عدّل الحملة وأرسلها مرة أخرى من صفحة الحملة: ستُفحص هناك من جديد.',
     hi: 'कैंपेन बदलें और उसे कैंपेन के पेज से फिर से सबमिट करें: वहाँ उसकी फिर से जाँच होती है।',
   },
+  // M05-01: brand kits
+  brand_kit_colour_invalid: {
+    en: 'Enter a colour as a hex code, for example #1d4ed8.',
+    ar: 'أدخل اللون برمز سداسي عشري، مثل ‎#1d4ed8.',
+    hi: 'रंग हेक्स कोड में डालें, जैसे #1d4ed8।',
+  },
+  brand_kit_footer_default_language: {
+    en: 'Fill in the email footer in the brand’s main language (sender name, address and unsubscribe line).',
+    ar: 'املأ تذييل البريد بلغة العلامة الأساسية (اسم المرسل والعنوان وسطر إلغاء الاشتراك).',
+    hi: 'ब्रांड की मुख्य भाषा में ईमेल फ़ुटर भरें (भेजने वाले का नाम, पता और अनसब्सक्राइब पंक्ति)।',
+  },
+  brand_kit_footer_text: {
+    en: 'Use plain text only: no HTML, and no placeholders other than {{unsubscribe_link}} and {{preferences_link}}.',
+    ar: 'استخدم نصًا عاديًا فقط: بدون HTML، وبدون عناصر نائبة غير {{unsubscribe_link}} و{{preferences_link}}.',
+    hi: 'केवल सादा टेक्स्ट लिखें: HTML नहीं, और {{unsubscribe_link}} व {{preferences_link}} के अलावा कोई प्लेसहोल्डर नहीं।',
+  },
+  brand_kit_unsubscribe_missing: {
+    en: 'The country rules require an unsubscribe link in promotional email: keep {{unsubscribe_link}} in this line.',
+    ar: 'تتطلب قواعد الدولة رابط إلغاء اشتراك في البريد الترويجي: أبقِ {{unsubscribe_link}} في هذا السطر.',
+    hi: 'देश के नियमों के अनुसार प्रमोशनल ईमेल में अनसब्सक्राइब लिंक ज़रूरी है: इस पंक्ति में {{unsubscribe_link}} रखें।',
+  },
+  brand_kit_reason_required: {
+    en: 'Say why you keep this colour pair (at least 5 characters).',
+    ar: 'اذكر سبب الإبقاء على زوج الألوان هذا (5 أحرف على الأقل).',
+    hi: 'बताएँ कि आप यह रंग-जोड़ी क्यों रख रहे हैं (कम से कम 5 अक्षर)।',
+  },
+  brand_kit_logo_invalid: {
+    en: 'Pick an active image from the asset library, of this brand or for all brands.',
+    ar: 'اختر صورة نشطة من مكتبة الملفات، لهذه العلامة أو لكل العلامات.',
+    hi: 'एसेट लाइब्रेरी से इस ब्रांड की या सभी ब्रांड के लिए कोई सक्रिय इमेज चुनें।',
+  },
+  brand_kit_contrast_failing: {
+    en: 'Some colour pairs are hard to read (below WCAG AA). Change the colours, or keep them anyway and say why.',
+    ar: 'بعض أزواج الألوان صعبة القراءة (أقل من مستوى WCAG AA). غيّر الألوان، أو أبقِها واذكر السبب.',
+    hi: 'कुछ रंग-जोड़ियाँ पढ़ने में मुश्किल हैं (WCAG AA से कम)। रंग बदलें, या कारण बताकर उन्हें वैसे ही रखें।',
+  },
+  brand_kit_brand_archived: {
+    en: 'This brand is archived, so its brand kit cannot change. Restore the brand first.',
+    ar: 'هذه العلامة مؤرشفة، لذا لا يمكن تغيير مجموعة هويتها. استعد العلامة أولًا.',
+    hi: 'यह ब्रांड आर्काइव है, इसलिए इसका ब्रांड किट बदला नहीं जा सकता। पहले ब्रांड को वापस लाएँ।',
+  },
+  // M05-02: the asset library
+  asset_type_refused: {
+    en: 'This file type is not accepted. Upload a PNG, JPG, WebP, GIF or SVG image, a PDF or an MP4 video.',
+    ar: 'نوع الملف هذا غير مقبول. ارفع صورة PNG أو JPG أو WebP أو GIF أو SVG، أو ملف PDF، أو فيديو MP4.',
+    hi: 'यह फ़ाइल प्रकार स्वीकार नहीं है। PNG, JPG, WebP, GIF या SVG इमेज, PDF या MP4 वीडियो अपलोड करें।',
+  },
+  asset_too_large: {
+    en: 'This file is too large. Images and PDFs can be up to 10 MB, SVGs 1 MB and videos 15 MB (and images up to 40 megapixels).',
+    ar: 'هذا الملف كبير جدًا. الحد للصور وملفات PDF هو 10 ميغابايت، ولـ SVG ميغابايت واحد، وللفيديو 15 ميغابايت (والصور حتى 40 ميغابكسل).',
+    hi: 'यह फ़ाइल बहुत बड़ी है। इमेज और PDF 10 MB तक, SVG 1 MB तक और वीडियो 15 MB तक हो सकते हैं (और इमेज 40 मेगापिक्सल तक)।',
+  },
+  asset_svg_unsafe: {
+    en: 'This SVG contains scripts, event handlers or links to other files, so it was refused. Export it again without them, or upload a PNG.',
+    ar: 'يحتوي ملف SVG هذا على نصوص برمجية أو معالجات أحداث أو روابط لملفات أخرى، لذا رُفض. صدّره مرة أخرى بدونها، أو ارفع صورة PNG.',
+    hi: 'इस SVG में स्क्रिप्ट, इवेंट हैंडलर या दूसरी फ़ाइलों के लिंक हैं, इसलिए इसे अस्वीकार किया गया। इसे उनके बिना फिर से एक्सपोर्ट करें, या PNG अपलोड करें।',
+  },
+  asset_video_location: {
+    en: 'This video stores the place where it was recorded (location data). Export it again without location, then upload it.',
+    ar: 'يحفظ هذا الفيديو المكان الذي سُجّل فيه (بيانات الموقع). صدّره مرة أخرى بدون الموقع ثم ارفعه.',
+    hi: 'इस वीडियो में वह जगह दर्ज है जहाँ इसे रिकॉर्ड किया गया था (लोकेशन डेटा)। इसे लोकेशन के बिना फिर से एक्सपोर्ट करें, फिर अपलोड करें।',
+  },
+  asset_image_unreadable: {
+    en: 'This image could not be read. It may be damaged; save it again and upload it.',
+    ar: 'تعذّرت قراءة هذه الصورة. ربما تكون تالفة؛ احفظها مرة أخرى ثم ارفعها.',
+    hi: 'यह इमेज पढ़ी नहीं जा सकी। शायद यह ख़राब है; इसे फिर से सेव करके अपलोड करें।',
+  },
+  asset_archived: {
+    en: 'This asset is archived. Restore it first.',
+    ar: 'هذا الملف مؤرشف. استعده أولًا.',
+    hi: 'यह एसेट आर्काइव है। पहले इसे वापस लाएँ।',
+  },
+  asset_in_use: {
+    en: 'This asset is used (see “Used in”), so it cannot be deleted. Archive it instead, or remove it where it is used first.',
+    ar: 'هذا الملف مستخدم (انظر «مستخدم في»)، لذا لا يمكن حذفه. أرشفه بدلًا من ذلك، أو أزِله من أماكن استخدامه أولًا.',
+    hi: 'यह एसेट इस्तेमाल हो रहा है (“कहाँ इस्तेमाल हुआ” देखें), इसलिए इसे हटाया नहीं जा सकता। इसके बजाय इसे आर्काइव करें, या पहले इसे वहाँ से हटाएँ जहाँ यह इस्तेमाल हुआ है।',
+  },
+  asset_in_use_brand: {
+    en: 'This asset is used, so its brand cannot change. Remove it where it is used first.',
+    ar: 'هذا الملف مستخدم، لذا لا يمكن تغيير علامته. أزِله من أماكن استخدامه أولًا.',
+    hi: 'यह एसेट इस्तेमाल हो रहा है, इसलिए इसका ब्रांड बदला नहीं जा सकता। पहले इसे वहाँ से हटाएँ जहाँ यह इस्तेमाल हुआ है।',
+  },
+  asset_brand_mismatch: {
+    en: 'This asset belongs to another brand than the campaign. Pick an asset of the campaign’s brand, or one for all brands.',
+    ar: 'هذا الملف تابع لعلامة غير علامة الحملة. اختر ملفًا لعلامة الحملة، أو ملفًا لكل العلامات.',
+    hi: 'यह एसेट कैंपेन के ब्रांड का नहीं, किसी दूसरे ब्रांड का है। कैंपेन के ब्रांड का या सभी ब्रांड के लिए कोई एसेट चुनें।',
+  },
+  asset_alt_text_images_only: {
+    en: 'Alt text is written for images only.',
+    ar: 'يُكتب النص البديل للصور فقط.',
+    hi: 'ऑल्ट टेक्स्ट सिर्फ़ इमेज के लिए लिखा जाता है।',
+  },
+  folder_cycle: {
+    en: 'A folder cannot be moved into itself or one of its own sub-folders.',
+    ar: 'لا يمكن نقل مجلد إلى داخله أو إلى أحد مجلداته الفرعية.',
+    hi: 'किसी फ़ोल्डर को उसी में या उसके किसी सब-फ़ोल्डर में नहीं ले जाया जा सकता।',
+  },
+  folder_name_taken: {
+    en: 'There is already a folder with this name here. Pick another name.',
+    ar: 'يوجد مجلد بهذا الاسم هنا بالفعل. اختر اسمًا آخر.',
+    hi: 'यहाँ इस नाम का फ़ोल्डर पहले से है। कोई दूसरा नाम चुनें।',
+  },
+  folder_not_empty: {
+    en: 'Only an empty folder can be deleted. Move its assets and sub-folders out first (archived assets count too).',
+    ar: 'لا يمكن حذف إلا مجلد فارغ. انقل ملفاته ومجلداته الفرعية أولًا (الملفات المؤرشفة تُحتسب أيضًا).',
+    hi: 'सिर्फ़ ख़ाली फ़ोल्डर हटाया जा सकता है। पहले उसके एसेट और सब-फ़ोल्डर बाहर ले जाएँ (आर्काइव एसेट भी गिने जाते हैं)।',
+  },
+  campaign_asset_archived_campaign: {
+    en: 'This campaign is archived, so its assets cannot change.',
+    ar: 'هذه الحملة مؤرشفة، لذا لا يمكن تغيير ملفاتها.',
+    hi: 'यह कैंपेन आर्काइव है, इसलिए इसके एसेट बदले नहीं जा सकते।',
+  },
   // M03-01, M03-02: marketing plan, goals and budget split
   plan_period_invalid: {
     en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',
