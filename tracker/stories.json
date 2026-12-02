@@ -103,8 +103,8 @@
    ],
    "phase": "MVP",
    "summary": "Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability; own or third-party email providers.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M06-review.md",
    "handTest": "docs/testing/M06-email-marketing.md",
    "closedAt": null
   },

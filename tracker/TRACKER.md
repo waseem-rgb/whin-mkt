@@ -14,7 +14,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
-| M06 | Email marketing [3] | MVP | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M06-email-marketing.md) |
+| M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -112,7 +112,7 @@ Brand kit, assets, templates, approval workflow, Content agent.
 | M05-04 | Approval workflow for content | Must | S | Done | `story/M05-04-approval-workflow-for-content` | 2026-12-02 |
 | M05-05 | Content agent drafts | Should | M | Done | `story/M05-05-content-agent-drafts` | 2026-12-02 |
 
-## M06 · Email marketing — Building
+## M06 · Email marketing — In review
 
 Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverability; own or third-party email providers.
 
