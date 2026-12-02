@@ -69,9 +69,11 @@ describe('M03 system test fixes over the API', () => {
       await client.query(`UPDATE planning.plans SET status = 'closed' WHERE id = ANY($1)`, [plans]);
       await client.query(`UPDATE spend.settings SET source = 'builtin', cursors = '{}', refreshed_at = NULL, refresh_status = 'never', refresh_reason = NULL WHERE tenant_id = $1`, [LOTUS_ID]);
       await client.query(`DELETE FROM integrations.mock_records WHERE tenant_id = $1 AND system = 'finance' AND kind = 'cost_centre_budget'`, [LOTUS_ID]);
+      // Leave Lotus with Finance not connected (test files run one at a time): a leftover connection
+      // breaks integrations.test's "Not connected" check whenever that file runs after this one.
+      await client.query(`DELETE FROM integrations.inbox_events WHERE connection_id IN (SELECT id FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance')`, [LOTUS_ID]);
+      await client.query(`DELETE FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance'`, [LOTUS_ID]);
     });
-    // Link off again (not deleted: other test files may hold events on the connection meanwhile).
-    await owner.put('/v1/integrations/finance').send({ mode: 'mock', baseUrl: 'http://localhost:4000', apiKey: `fin-other-key-${unique()}` });
     app.get(PacingService).testToday = null;
     vi.restoreAllMocks();
     await app?.close();
