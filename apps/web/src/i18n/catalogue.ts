@@ -81,6 +81,9 @@ import spendHi from './messages/spend/hi.json';
 import strategyAr from './messages/strategy/ar.json';
 import strategyEn from './messages/strategy/en.json';
 import strategyHi from './messages/strategy/hi.json';
+import templatesAr from './messages/templates/ar.json';
+import templatesEn from './messages/templates/en.json';
+import templatesHi from './messages/templates/hi.json';
 import type { Locale } from './locale-basics';
 
 const NAMESPACES = {
@@ -110,6 +113,7 @@ const NAMESPACES = {
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
   spend: { en: spendEn, ar: spendAr, hi: spendHi },
   strategy: { en: strategyEn, ar: strategyAr, hi: strategyHi },
+  templates: { en: templatesEn, ar: templatesAr, hi: templatesHi },
 } as const;
 
 type EnglishOf<N> = N extends { en: infer E } ? E : never;

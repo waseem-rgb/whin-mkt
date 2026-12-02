@@ -1,0 +1,23 @@
+# Template variables (M05-03)
+
+Templates may use only these variables. Anything else in double braces is refused when the template is saved, and nothing in a template is ever run as code. Write `{{first_name}}`, or with a fallback used when the value is empty: `{{first_name|there}}` (the fallback is plain text, at most 40 characters, without braces, `|`, `<` or `>`).
+
+| Variable | What it holds | Sample in previews (EN / AR / HI) | Allowed in |
+| --- | --- | --- | --- |
+| `{{first_name}}` | The contact's first name | Sam / سارة / अनन्या | email, WhatsApp (header, body), SMS, push |
+| `{{last_name}}` | The contact's last name | Taylor / الحمادي / शर्मा | same |
+| `{{name}}` | The contact's full name | Sam Taylor / سارة الحمادي / अनन्या शर्मा | same |
+| `{{company}}` | The contact's company | Sample Traders / شركة النموذج للتجارة / नमूना ट्रेडर्स | same |
+| `{{city}}` | The contact's city | Mumbai / دبي / पुणे | same |
+| `{{brand_name}}` | The template's brand | the brand's name | every channel |
+| `{{offer_code}}` | The campaign's offer code | FEST20 | every channel |
+| `{{offer_end_date}}` | When the offer ends | 15 December / 15 ديسمبر / 15 दिसंबर | every channel |
+| `{{store_link}}` | Link to the shop | https://example.com/shop | every channel |
+| `{{unsubscribe_link}}` | The contact's own unsubscribe link | https://example.com/u/sample | email, WhatsApp, SMS, push |
+| `{{preferences_link}}` | The contact's preferences page | https://example.com/p/sample | email, WhatsApp, SMS, push |
+
+Not allowed: personal variables in social posts and landing pages (public content), any variable in a WhatsApp footer or a button text, more than one variable in a WhatsApp header.
+
+Values are inserted as text: in HTML (email) every value and the template's own text are escaped, so `<script>` shows as text. WhatsApp templates are numbered for Meta (`{{1}}`, `{{2}}`… in order of first use, header and body each from 1) and the mapping to these names is kept with the preview. Previews use the invented sample contact above, never real contact data.
+
+The registry lives in `apps/api/src/modules/content/template-rules.ts` (`VARIABLES`) and `apps/web/src/lib/templates.ts`; change both and this page together.

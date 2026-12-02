@@ -1,10 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { AssetAltText } from './asset-alt-text.js';
 import { contentDisposition } from './asset-rules.js';
 import { AssetsService } from './assets.service.js';
 import { BrandKitsService } from './brand-kits.service.js';
+import { ContentApprovalService } from './content-approval.service.js';
+import { TemplatesService } from './templates.service.js';
 
 /** M05-01: brand kits. content:view reads; content:edit saves and restores (Agency: their brands only). */
 @Controller('brand-kits')
@@ -192,5 +194,161 @@ export class CampaignAssetsController {
   @RequirePermission('campaigns:edit')
   detach(@CurrentCompany() company: CompanyContext, @Param('campaignId') campaignId: string, @Param('assetId') assetId: string) {
     return this.assets.detach(company, campaignId, assetId);
+  }
+}
+
+/**
+ * M05-03 templates and M05-04 their approval. content:view reads, previews and reads comments
+ * (writing comments: content:edit — every role with content:approve has it too); content:edit creates, saves, duplicates and
+ * submits (Agency: their brands); campaigns:edit links a template to an activity or A/B variant.
+ * Approving happens in the Inbox (content.approval).
+ */
+@Controller('templates')
+export class TemplatesController {
+  constructor(
+    @Inject(TemplatesService) private readonly templates: TemplatesService,
+    @Inject(ContentApprovalService) private readonly approval: ContentApprovalService,
+  ) {}
+
+  @Get()
+  @RequirePermission('content:view')
+  list(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.templates.list(company, query);
+  }
+
+  @Get('variables')
+  @RequirePermission('content:view')
+  variables() {
+    return this.templates.variables();
+  }
+
+  @Get('starters')
+  @RequirePermission('content:view')
+  starters(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.templates.starters(company, query);
+  }
+
+  @Get('starters/:key')
+  @RequirePermission('content:view')
+  starter(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('key') key: string, @Query('brand') brand?: string) {
+    return this.templates.starter(company, auth.user.language, key, brand);
+  }
+
+  @Post('starters/:key/duplicate')
+  @RequirePermission('content:edit')
+  duplicateStarter(@CurrentCompany() company: CompanyContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.templates.duplicateStarter(company, key, body);
+  }
+
+  @Post('preview')
+  @HttpCode(200)
+  @RequirePermission('content:view')
+  preview(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.templates.preview(company, auth.user.language, body);
+  }
+
+  @Post()
+  @RequirePermission('content:edit')
+  create(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.templates.create(company, body);
+  }
+
+  @Get(':id')
+  @RequirePermission('content:view')
+  get(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string) {
+    return this.templates.get(company, auth.user.language, id);
+  }
+
+  @Put(':id')
+  @RequirePermission('content:edit')
+  save(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.templates.save(company, id, body);
+  }
+
+  @Post(':id/duplicate')
+  @RequirePermission('content:edit')
+  duplicate(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.templates.duplicate(company, id, body);
+  }
+
+  @Get(':id/versions/:version')
+  @RequirePermission('content:view')
+  version(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Param('version') version: string) {
+    return this.templates.version(company, auth.user.language, id, version);
+  }
+
+  @Get(':id/versions/:version/review')
+  @RequirePermission('content:view')
+  review(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Param('version') version: string) {
+    return this.templates.review(company, auth.user.language, id, version);
+  }
+
+  @Post(':id/submit')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  submit(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.approval.submit(company, id);
+  }
+
+  @Post(':id/withdraw')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  withdraw(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.approval.withdraw(company, id);
+  }
+
+  @Get(':id/comments')
+  @RequirePermission('content:view')
+  comments(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('version') version?: string) {
+    return this.approval.comments(company, id, version);
+  }
+
+  @Post(':id/comments')
+  @RequirePermission('content:edit')
+  addComment(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.approval.addComment(company, id, body);
+  }
+
+  @Patch(':id/comments/:commentId')
+  @RequirePermission('content:edit')
+  editComment(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Param('commentId') commentId: string, @Body() body: unknown) {
+    return this.approval.editComment(company, id, commentId, body);
+  }
+
+  @Get(':id/usage-options')
+  @RequirePermission('campaigns:view')
+  usageOptions(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.templates.usageOptions(company, id);
+  }
+
+  @Post(':id/usages')
+  @HttpCode(200)
+  @RequirePermission('campaigns:edit')
+  link(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.templates.link(company, id, body);
+  }
+
+  @Delete(':id/usages/:usageId')
+  @RequirePermission('campaigns:edit')
+  unlink(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Param('usageId') usageId: string) {
+    return this.templates.unlink(company, id, usageId);
+  }
+}
+
+/** M05-04: "Only approved content can be scheduled". Everyone reads it; company:edit changes it. */
+@Controller('content-settings')
+export class ContentSettingsController {
+  constructor(@Inject(ContentApprovalService) private readonly approval: ContentApprovalService) {}
+
+  @Get()
+  @RequirePermission('content:view')
+  get(@CurrentCompany() company: CompanyContext) {
+    return this.approval.settings(company);
+  }
+
+  @Put()
+  @RequirePermission('company:edit')
+  set(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.approval.setSettings(company, body);
   }
 }

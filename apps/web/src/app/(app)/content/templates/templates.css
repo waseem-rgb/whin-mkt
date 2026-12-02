@@ -1,0 +1,60 @@
+/* M05-03, M05-04: templates and their approval. Handbook tokens only; logical properties only.
+   The message previews themselves come from whin-ui (MessagePreview). */
+.tpl-setting { margin-block-end: var(--sp-4); display: grid; gap: var(--sp-1); }
+.tpl-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin-block-end: var(--sp-3); }
+.tpl-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.tpl-grid > li { display: grid; min-inline-size: 0; }
+.tpl-card { display: grid; gap: var(--sp-2); align-content: start; min-inline-size: 0; min-block-size: 44px; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-align: start; text-decoration: none; font: inherit; cursor: pointer; }
+.tpl-card:hover { border-color: var(--brand); }
+.tpl-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tpl-card-name { font-weight: 700; overflow-wrap: anywhere; }
+.tpl-card-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.tpl-starter-note { margin-block: 0 var(--sp-3); }
+.tpl-status { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-block-end: var(--sp-3); }
+.tpl-error,
+.tpl-rejected { margin-block: 0 var(--sp-3); padding: var(--sp-3); border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); overflow-wrap: anywhere; }
+.tpl-error { border-inline-start: 4px solid var(--error); }
+.tpl-rejected { border-inline-start: 4px solid var(--warning); }
+.tpl-editor { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.tpl-editor-main,
+.tpl-editor-side { display: grid; gap: var(--sp-4); min-inline-size: 0; }
+.tpl-editor-side { position: sticky; inset-block-start: var(--sp-4); }
+.tpl-variables { display: grid; gap: var(--sp-2); }
+.tpl-buttons { display: grid; gap: var(--sp-3); margin: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); }
+.tpl-buttons legend { padding-inline: var(--sp-1); font-weight: 600; }
+.tpl-button-row { display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
+.tpl-button-row:has(> .field:nth-child(3)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; }
+.tpl-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.tpl-checks li { display: flex; gap: var(--sp-2); align-items: flex-start; flex-wrap: wrap; }
+.tpl-checks li > span:last-child { flex: 1 1 200px; overflow-wrap: anywhere; }
+.tpl-checks-ok { margin: 0; }
+.tpl-sms { margin-block: var(--sp-2) 0; font-size: var(--fs-small); color: var(--ink-2); }
+.tpl-meta-mapping { margin-block-start: var(--sp-3); }
+.tpl-meta-mapping ul { margin: var(--sp-1) 0 0; padding-inline-start: var(--sp-4); }
+.tpl-versions,
+.tpl-usages,
+.tpl-comments { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.tpl-versions li,
+.tpl-usages li { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; min-block-size: 40px; padding-block: var(--sp-1); border-block-end: 1px solid var(--line); }
+.tpl-usages li > span:first-child { flex: 1 1 180px; overflow-wrap: anywhere; }
+.tpl-usages + button,
+.tpl-usages ~ .btn { margin-block-start: var(--sp-3); }
+.tpl-comment { display: grid; gap: var(--sp-1); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.tpl-comment.is-reply { margin-inline-start: var(--sp-4); background: var(--surface-2); }
+.tpl-comment p { margin: 0; }
+.tpl-comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tpl-comments { margin-block-end: var(--sp-3); }
+.tpl-diff-text { white-space: pre-wrap; }
+@media (max-width: 1100px) {
+  .tpl-editor { grid-template-columns: minmax(0, 1fr); }
+  .tpl-editor-side { position: static; }
+}
+@media (max-width: 599px) {
+  .tpl-button-row,
+  .tpl-button-row:has(> .field:nth-child(3)) { grid-template-columns: minmax(0, 1fr); }
+  .tpl-card { min-block-size: 44px; }
+}
+.tpl-editor .content-form > button,
+.tpl-usages ~ button,
+.tpl-editor .card > button { justify-self: start; }
+.tpl-editor-side .card button { margin-block-start: var(--sp-2); }
