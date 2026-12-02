@@ -3,7 +3,10 @@
 // (Draft, on the Republic Day WhatsApp slot), Monsoon email (Completed). Desert Bloom: Ramadan
 // showroom (Awaiting approval, raised by the agency for the Desert Bloom brand, in the Inbox).
 // M04-02: their activities (Diwali: WhatsApp, email, social, ad with results; Ramadan: event, SMS).
+// M04-05: A/B tests (Diwali: a finished subject-line test with a winner and a running WhatsApp
+// offer test; Ramadan: a draft SMS content test). Their results are mock (nothing is sent yet).
 import type pg from 'pg';
+import { abDigest, type DigestTest } from '../src/modules/campaigns/ab-digest.ts';
 
 const id = (company: 'a' | 'b', n: number) => `ca400000-0000-4000-8000-${company === 'a' ? '1' : '2'}${String(n).padStart(11, '0')}`;
 const planId = (c: 'a' | 'b') => `91a00000-0000-4000-8000-1${c === 'a' ? '1' : '2'}0000000000`;
@@ -19,6 +22,7 @@ export async function seedCampaignSamples(client: pg.Client, country: 'IN' | 'AE
   const c = country === 'IN' ? 'a' : 'b';
   if ((await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [id(c, 1)])).rowCount) {
     await seedActivitySamples(client, c, author);
+    await seedAbTestSamples(client, c, author);
     return;
   }
   const currency = country === 'IN' ? 'INR' : 'AED';
@@ -73,6 +77,7 @@ export async function seedCampaignSamples(client: pg.Client, country: 'IN' | 'AE
     }
   }
   await seedActivitySamples(client, c, author);
+  await seedAbTestSamples(client, c, author);
 }
 
 /** M04-02: sample activities (fixed ids; added once, also to a database seeded before M04-02). */
@@ -109,4 +114,81 @@ async function seedActivitySamples(client: pg.Client, c: 'a' | 'b', author: Pers
       [activityId(a.n), id(c, 1), a.type, a.name, a.status, a.starts, a.ends, author.id, author.name, a.cost, a.url, ...a.utm, a.reach, a.clicks, a.leads, a.note],
     );
   }
+}
+
+/** M04-05: sample A/B tests (fixed ids; added once, also to a database seeded before M04-05). */
+async function seedAbTestSamples(client: pg.Client, c: 'a' | 'b', author: Person): Promise<void> {
+  const { rows: tables } = await client.query(`SELECT to_regclass('campaigns.ab_tests') AS found`);
+  if (!tables[0].found) return;
+  const testId = (n: number) => `ab500000-0000-4000-8000-${c === 'a' ? '1' : '2'}${String(n).padStart(11, '0')}`;
+  const activityId = (n: number) => `ac700000-0000-4000-8000-${c === 'a' ? '1' : '2'}${String(n).padStart(11, '0')}`;
+  if ((await client.query('SELECT 1 FROM campaigns.ab_tests WHERE id = $1', [testId(1)])).rowCount) return;
+  type V = { label: string; share: string; subject: string; content: string; offer: string; sendAt: string | null };
+  type Sample = DigestTest & {
+    n: number; activity: number | null; fallback: string; status: string; audience: number | null; decideAt: string; startsUtc: string; decideUtc: string; variants: V[];
+    results: { label: string; sent: number; opens: number | null; clicks: number; orders: number }[] | null;
+    winner: string | null; winnerP: string | null; restUtc: string | null; restCount: number | null;
+  };
+  const giftCopy = 'Gifts for everyone on your list, from Diwali lights to home decor. Unsubscribe any time.';
+  const offerCopy = 'Diwali at Lotus Home: shop lights, decor and gifts this week at lotusretail.example/diwali. Reply STOP to opt out.';
+  const smsTail = 'To stop, send B to 7726';
+  const samples: Sample[] =
+    c === 'a'
+      ? [
+          {
+            n: 1, name: 'Gift guide subject line', variable: 'subject', channel: 'email', metric: 'open', testPercent: '20', waitHours: 4, startsAt: '2026-11-08T09:00', activity: 2, fallback: 'ask_person',
+            status: 'completed', audience: 3500, decideAt: '2026-11-08T13:00', startsUtc: '2026-11-08T03:30:00Z', decideUtc: '2026-11-08T07:30:00Z',
+            variants: [
+              { label: 'A', share: '50', subject: 'Your Diwali gift guide is here', content: giftCopy, offer: '', sendAt: null },
+              { label: 'B', share: '50', subject: 'Diwali gifts under INR 999, picked for you', content: giftCopy, offer: '', sendAt: null },
+            ],
+            results: [
+              { label: 'A', sent: 350, opens: 77, clicks: 14, orders: 3 },
+              { label: 'B', sent: 350, opens: 112, clicks: 21, orders: 5 },
+            ],
+            winner: 'B', winnerP: '0.002885', restUtc: '2026-11-08T07:30:00Z', restCount: 2800,
+          },
+          {
+            n: 2, name: 'WhatsApp offer', variable: 'offer', channel: 'whatsapp', metric: 'click', testPercent: '30', waitHours: 120, startsAt: '2026-12-01T11:00', activity: null, fallback: 'ask_person',
+            status: 'running', audience: 4200, decideAt: '2026-12-06T11:00', startsUtc: '2026-12-01T05:30:00Z', decideUtc: '2026-12-06T05:30:00Z',
+            variants: [
+              { label: 'A', share: '50', subject: '', content: offerCopy, offer: 'Up to 30% off', sendAt: null },
+              { label: 'B', share: '50', subject: '', content: offerCopy, offer: 'Free design visit', sendAt: null },
+            ],
+            results: [
+              { label: 'A', sent: 630, opens: null, clicks: 41, orders: 6 },
+              { label: 'B', sent: 630, opens: null, clicks: 29, orders: 4 },
+            ],
+            winner: null, winnerP: null, restUtc: null, restCount: null,
+          },
+        ]
+      : [
+          {
+            n: 1, name: 'Showroom reminder wording', variable: 'content', channel: 'sms', metric: 'click', testPercent: '20', waitHours: 24, startsAt: '2027-02-24T11:00', activity: 2, fallback: 'ask_person',
+            status: 'draft', audience: null, decideAt: '2027-02-25T11:00', startsUtc: '2027-02-24T07:00:00Z', decideUtc: '2027-02-25T07:00:00Z',
+            variants: [
+              { label: 'A', share: '50', subject: '', content: `Ramadan evenings at Desert Bloom: private showroom previews after iftar. ${smsTail}`, offer: '', sendAt: null },
+              { label: 'B', share: '50', subject: '', content: `Your invitation: a private Ramadan preview at our Dubai showroom after iftar. ${smsTail}`, offer: '', sendAt: null },
+            ],
+            results: null, winner: null, winnerP: null, restUtc: null, restCount: null,
+          },
+        ];
+  for (const t of samples) {
+    await client.query(
+      `INSERT INTO campaigns.ab_tests (id, campaign_id, activity_id, name, variable, channel, metric, test_percent, wait_hours, fallback, variants, starts_at, last_send_at, decide_at, status,
+         audience, results, results_source, results_at, winner, winner_reason, winner_p, decided_at, rest_send_at, rest_count, sample, created_by, created_by_name, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, true, $25, $26, $25)`,
+      [
+        testId(t.n), id(c, 1), t.activity === null ? null : activityId(t.activity), t.name, t.variable, t.channel, t.metric, t.testPercent, t.waitHours, t.fallback, JSON.stringify(t.variants),
+        t.startsUtc, t.decideUtc, t.status, t.audience, t.results === null ? null : JSON.stringify(t.results), t.results === null ? null : 'mock', t.results === null ? null : t.startsUtc,
+        t.winner, t.winner ? 'significant' : null, t.winnerP, t.winner ? t.decideUtc : null, t.restUtc, t.restCount, author.id, author.name,
+      ],
+    );
+  }
+  // The campaign keeps its tests as text (a material field); the approved Diwali offer was approved with them.
+  const digest = abDigest(samples);
+  await client.query(
+    `UPDATE campaigns.campaigns SET ab_digest = $2, approved_snapshot = CASE WHEN approved_snapshot IS NULL THEN NULL ELSE approved_snapshot || jsonb_build_object('abTests', $2::text) END WHERE id = $1`,
+    [id(c, 1), digest],
+  );
 }

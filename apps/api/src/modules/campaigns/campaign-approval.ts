@@ -27,6 +27,8 @@ export class CampaignApprovalType implements OnModuleInit {
           dates: { en: 'Dates', ar: 'التواريخ', hi: 'तारीख़ें' },
           message: { en: 'Message brief', ar: 'ملخص الرسالة', hi: 'संदेश का सार' },
           segments: { en: 'Lists and segments', ar: 'القوائم والشرائح', hi: 'सूचियाँ और सेगमेंट' },
+          // M04-05: the A/B tests' variants (message content).
+          abTests: { en: 'A/B tests', ar: 'اختبارات A/B', hi: 'A/B टेस्ट' },
         },
         reasons: {
           campaign_rule_always: {
@@ -50,9 +52,9 @@ export class CampaignApprovalType implements OnModuleInit {
             hi: 'बजट {budget} उसकी बजट लाइन में बचे {remaining} से ज़्यादा है।',
           },
           campaign_change: {
-            en: 'A change to an approved campaign (version {version}): audience, budget, dates, channels or message changed.',
-            ar: 'تعديل على حملة معتمدة (النسخة {version}): تغيّر الجمهور أو الميزانية أو التواريخ أو القنوات أو الرسالة.',
-            hi: 'मंज़ूर कैंपेन में बदलाव (संस्करण {version}): ऑडियंस, बजट, तारीख़ें, चैनल या संदेश बदला है।',
+            en: 'A change to an approved campaign (version {version}): audience, budget, dates, channels, message or A/B tests changed.',
+            ar: 'تعديل على حملة معتمدة (النسخة {version}): تغيّر الجمهور أو الميزانية أو التواريخ أو القنوات أو الرسالة أو اختبارات A/B.',
+            hi: 'मंज़ूर कैंपेन में बदलाव (संस्करण {version}): ऑडियंस, बजट, तारीख़ें, चैनल, संदेश या A/B टेस्ट बदले हैं।',
           },
         },
       },

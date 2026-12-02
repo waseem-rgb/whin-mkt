@@ -66,6 +66,7 @@ type Row = {
   approval_mode: 'inbox' | 'within_rules' | null;
   inbox_request_id: string | null;
   approved_snapshot: Material | null;
+  ab_digest: string | null;
   owner_id: string;
   owner_name: string;
   sample: boolean;
@@ -75,7 +76,7 @@ type Row = {
 
 const COLUMNS = `c.id, c.brand_id, b.name AS brand_name, c.name, c.objective, c.plan_id, p.name AS plan_name, c.goal_id, c.slot_id, c.segment_ids,
   c.channels, c.message, c.starts_on::text, c.ends_on::text, c.budget::text, c.currency, c.lead_source, c.status, c.version, c.approved_version,
-  c.approved_by, c.approved_by_name, c.approved_at, c.approval_mode, c.inbox_request_id, c.approved_snapshot, c.owner_id, c.owner_name, c.sample,
+  c.approved_by, c.approved_by_name, c.approved_at, c.approval_mode, c.inbox_request_id, c.approved_snapshot, c.ab_digest, c.owner_id, c.owner_name, c.sample,
   c.created_at, c.updated_at`;
 const FROM = 'campaigns.campaigns c LEFT JOIN tenant.brands b ON b.id = c.brand_id LEFT JOIN planning.plans p ON p.id = c.plan_id';
 
@@ -494,6 +495,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       ...('startsOn' in m || 'endsOn' in m ? { dates: `${m.startsOn ?? material.startsOn} – ${m.endsOn ?? material.endsOn}` } : {}),
       ...('message' in m ? { message: m.message } : {}),
       ...('segmentIds' in m ? { segments: audience.segments.map((s) => s.name).join(', ') } : {}),
+      ...('abTests' in m && (m.abTests || isChange) ? { abTests: m.abTests ?? '' } : {}),
     });
     let before: Record<string, unknown> | null = null;
     let after: Record<string, unknown>;
@@ -567,6 +569,52 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       }
     }
     return { results };
+  }
+
+  // ------------------------------------------------------------ A/B tests (M04-05)
+
+  /** The campaign as the A/B tests need it (brand scope applies; locked when `lock`). */
+  async forAbTests(client: pg.PoolClient, company: CompanyContext, id: string, lock = false) {
+    const row = await this.find(client, company, id, lock);
+    return { id: row.id, name: row.name, status: row.status, brandId: row.brand_id, channels: row.channels, segmentIds: row.segment_ids, startsOn: row.starts_on, endsOn: row.ends_on, abDigest: row.ab_digest, approvedVersion: row.approved_version };
+  }
+
+  /**
+   * M04-05: the campaign's A/B tests changed (their text is message content, a material field).
+   * The wave-1 rules apply as to a change of the message: waiting in the Inbox → the request is
+   * withdrawn and the campaign is a Draft again; approved (Scheduled, Running, Paused) → approval
+   * again (always when an approver cleared it, else by the company rules), with the old and new text.
+   * `audience` is counted by the caller outside the transaction. Returns true when re-approval was asked.
+   */
+  async abTestsChanged(client: pg.PoolClient, company: CompanyContext, id: string, digest: string | null, audience: Audience | null): Promise<boolean> {
+    const info = await this.info(client);
+    const row = await this.find(client, company, id, true);
+    if ((row.ab_digest ?? null) === (digest ?? null)) return false;
+    await client.query(`UPDATE campaigns.campaigns SET ab_digest = $2, updated_by = $3, updated_at = now() WHERE id = $1`, [id, digest, company.userId]);
+    await this.audit.record(client, { action: 'update', record: { type: 'campaign', id, label: row.name }, before: { abTests: row.ab_digest }, after: { abTests: digest } });
+    if (row.status === 'awaiting_approval') {
+      if (row.inbox_request_id) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
+      await client.query(`UPDATE campaigns.campaigns SET status = 'draft', inbox_request_id = NULL WHERE id = $1`, [id]);
+      await this.log(client, id, row.version, 'returned_to_draft', { status: row.status }, { status: 'draft' }, company);
+      return false;
+    }
+    if (!['scheduled', 'running', 'paused'].includes(row.status)) return false;
+    const updated = await this.find(client, company, id, true);
+    const counted = audience ?? (await this.audience(company, row.segment_ids, row.channels));
+    const evaluation = await this.evaluate(client, company, updated, counted, info);
+    if (row.approval_mode === 'inbox' || evaluation.reasons.length) {
+      await this.raiseApproval(client, company, updated, counted, info, evaluation, true);
+      return true;
+    }
+    await client.query(`UPDATE campaigns.campaigns SET version = version + 1, approved_version = version + 1, approved_snapshot = $2 WHERE id = $1`, [id, JSON.stringify(this.materialOf(updated))]);
+    await this.log(client, id, row.version + 1, 'changed_within_rules', null, null, company);
+    return false;
+  }
+
+  /** M04-05: an entry in the campaign's own log (for its A/B tests). */
+  async logEvent(client: pg.PoolClient, campaignId: string, event: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null, actor: { userId: string; userName: string } | null) {
+    const version = (await client.query<{ version: number }>('SELECT version FROM campaigns.campaigns WHERE id = $1', [campaignId])).rows[0]?.version ?? null;
+    await this.log(client, campaignId, version, event, before, after, actor);
   }
 
   // ------------------------------------------------------------ Inbox decisions
@@ -833,6 +881,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       startsOn: row.starts_on,
       endsOn: row.ends_on,
       budget: row.budget === null ? null : normaliseAmount(row.budget),
+      abTests: row.ab_digest,
     };
   }
 

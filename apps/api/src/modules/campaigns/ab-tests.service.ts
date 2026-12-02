@@ -1,0 +1,677 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type pg from 'pg';
+import { Database } from '../../database/database.js';
+import { ApiError, type FieldProblem } from '../../errors/api-error.js';
+import type { Language } from '../../errors/messages.js';
+import { BrandVoiceService } from '../ai/brand-voice.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
+import { localTime } from '../country-packs/local-time.js';
+import { can, type CompanyContext } from '../identity/session-context.js';
+import type { Requester } from '../inbox/inbox-types.js';
+import { InboxService } from '../inbox/inbox.service.js';
+import { abDigest } from './ab-digest.js';
+import { type AbResultsSource, MockResultsSource, readHandResults, successesOf, type VariantResult } from './ab-results.js';
+import {
+  AB_EDITABLE,
+  AB_FIELDS,
+  type AbChannel,
+  type AbDefinition,
+  type AbFallback,
+  type AbInput,
+  type AbMetric,
+  type AbStatus,
+  type AbVariable,
+  definitionProblems,
+  groupSizes,
+  labelled,
+  readAbInput,
+  sendMoments,
+  type Variant,
+} from './ab-rules.js';
+import { ratePercent, verdict, type Verdict } from './ab-stats.js';
+import { CAMPAIGN_CHANNEL, dateOf } from './activity-rules.js';
+import { type Audience, CampaignsService } from './campaigns.service.js';
+
+export const AB_DECISION = 'campaign.ab-decision';
+
+type Row = {
+  id: string;
+  campaign_id: string;
+  activity_id: string | null;
+  activity_name: string | null;
+  activity_type: string | null;
+  name: string;
+  variable: AbVariable;
+  channel: AbChannel;
+  metric: AbMetric;
+  test_percent: string;
+  wait_hours: number;
+  fallback: AbFallback;
+  variants: Variant[];
+  starts_at: string;
+  last_send_at: string;
+  decide_at: string;
+  starts_utc: Date;
+  decide_utc: Date;
+  status: AbStatus;
+  audience: number | null;
+  results: VariantResult[] | null;
+  results_source: 'mock' | 'hand' | null;
+  results_at: Date | null;
+  winner: string | null;
+  winner_reason: string | null;
+  winner_p: string | null;
+  decided_at: Date | null;
+  decided_by_name: string | null;
+  rest_send_at: string | null;
+  rest_count: number | null;
+  inbox_request_id: string | null;
+  sample: boolean;
+  created_by: string | null;
+  created_by_name: string;
+  created_at: Date;
+  updated_at: Date;
+};
+
+const COLUMNS = (tz: string) => `t.id, t.campaign_id, t.activity_id, a.name AS activity_name, a.type AS activity_type, t.name, t.variable, t.channel, t.metric, t.test_percent::text,
+  t.wait_hours, t.fallback, t.variants, to_char(t.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at,
+  to_char(t.last_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS last_send_at, to_char(t.decide_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS decide_at,
+  t.starts_at AS starts_utc, t.decide_at AS decide_utc, t.status, t.audience, t.results, t.results_source, t.results_at, t.winner, t.winner_reason, t.winner_p::text,
+  t.decided_at, t.decided_by_name, to_char(t.rest_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS rest_send_at, t.rest_count, t.inbox_request_id, t.sample,
+  t.created_by, t.created_by_name, t.created_at, t.updated_at`;
+const FROM = 'campaigns.ab_tests t LEFT JOIN campaigns.activities a ON a.id = t.activity_id';
+
+type Info = { timeZone: string; country: string; numberFormat: string; today: string };
+type Campaign = Awaited<ReturnType<CampaignsService['forAbTests']>>;
+type Prepared = { definition: AbDefinition; variants: Variant[]; startsUtc: Date; lastUtc: Date; decideUtc: Date; warnings: { label: string; code: string; term: string }[] };
+
+const NOBODY = '00000000-0000-0000-0000-000000000000';
+const MESSAGING = ['email', 'whatsapp', 'sms', 'push'];
+
+/** The variant's text the checks read: subject (or title), the message, the offer. */
+const variantText = (v: Variant) => [v.subject, v.content, v.offer].filter(Boolean).join('\n');
+/** The checks' language for a text: Arabic or Devanagari letters, else English. */
+const languageOf = (text: string): Language => (/[؀-ۿ]/.test(text) ? 'ar' : /[ऀ-ॿ]/.test(text) ? 'hi' : 'en');
+
+/**
+ * M04-05: A/B tests of a campaign. One variable per test (subject, content, send time or offer),
+ * 2–4 variants, a test group split between them, a winner metric (open, click, order) and a wait.
+ * Each variant passes the content checks (AI-6) and its send time the country pack's promotional
+ * window; a change after approval follows the wave-1 re-approval rules (content is material).
+ * A scheduler in the API process starts tests and, after the wait, picks the winner by the maths
+ * (or the fallback) and RECORDS the send to the rest — nothing is sent before M06/M07.
+ */
+@Injectable()
+export class AbTestsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('AbTests');
+  private timer: NodeJS.Timeout | null = null;
+  /** Where results come from until the real channels (M06/M07) replace it. */
+  private source: AbResultsSource = new MockResultsSource();
+
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(CampaignsService) private readonly campaigns: CampaignsService,
+    @Inject(CountryPacksService) private readonly packs: CountryPacksService,
+    @Inject(BrandVoiceService) private readonly brandVoice: BrandVoiceService,
+    @Inject(InboxService) private readonly inbox: InboxService,
+  ) {}
+
+  onModuleInit(): void {
+    this.inbox.registerType(AB_DECISION, {
+      permission: 'campaigns:approve',
+      notice: true,
+      describe: {
+        name: { en: 'A/B test: pick the winner', ar: 'اختبار A/B: اختر الفائز', hi: 'A/B टेस्ट: विजेता चुनें' },
+        fields: {
+          campaign: { en: 'Campaign', ar: 'الحملة', hi: 'कैंपेन' },
+          test: { en: 'Test', ar: 'الاختبار', hi: 'टेस्ट' },
+          metric: { en: 'Winner metric', ar: 'مقياس الفوز', hi: 'विजेता का पैमाना' },
+          results: { en: 'Results so far (mock)', ar: 'النتائج حتى الآن (تجريبية)', hi: 'अब तक के नतीजे (मॉक)' },
+          next: { en: 'What to do', ar: 'ما المطلوب', hi: 'क्या करना है' },
+        },
+        reasons: {
+          ab_too_early: {
+            en: 'Too early to tell after the wait: about {needMore} more people per variant would be needed.',
+            ar: 'من المبكر الحكم بعد فترة الانتظار: نحتاج إلى نحو {needMore} شخصًا إضافيًا لكل نسخة.',
+            hi: 'इंतज़ार के बाद भी कहना जल्दी है: हर वेरिएंट को लगभग {needMore} और लोग चाहिए।',
+          },
+          ab_level: {
+            en: 'The variants are level after the wait: no winner by the numbers.',
+            ar: 'النسخ متساوية بعد فترة الانتظار: لا فائز بحسب الأرقام.',
+            hi: 'इंतज़ार के बाद वेरिएंट बराबर हैं: आँकड़ों से कोई विजेता नहीं।',
+          },
+        },
+      },
+      // Acknowledging closes the notice; the winner is picked on the campaign's A/B tests tab.
+      onApproved: async () => {},
+    });
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      const run = () => void this.runEverywhere().catch((error: Error) => this.logger.warn(`A/B test schedule failed: ${error.message.split('\n')[0]}`));
+      setTimeout(run, 7_000).unref();
+      this.timer = setInterval(run, 60_000);
+      this.timer.unref();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Tests only: another results source (the real channels replace the mock the same way). */
+  useSource(source: AbResultsSource): void {
+    this.source = source;
+  }
+
+  // ------------------------------------------------------------ reading
+
+  list(company: CompanyContext, campaignId: string) {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId);
+      const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$2')} FROM ${FROM} WHERE t.campaign_id = $1 ORDER BY t.created_at`, [campaignId, info.timeZone]);
+      const { rows: activities } = await client.query<{ id: string; name: string; type: string; starts_at: string }>(
+        `SELECT id, name, type, to_char(starts_at AT TIME ZONE $2, 'YYYY-MM-DD"T"HH24:MI') AS starts_at FROM campaigns.activities
+          WHERE campaign_id = $1 AND removed_at IS NULL AND type = ANY($3::text[]) ORDER BY starts_at`,
+        [campaignId, info.timeZone, MESSAGING],
+      );
+      const editable = can(company, 'campaigns:edit') && !['completed', 'archived'].includes(campaign.status);
+      return {
+        timeZone: info.timeZone,
+        today: info.today,
+        country: info.country,
+        numberFormat: info.numberFormat,
+        campaign: { id: campaign.id, name: campaign.name, status: campaign.status, channels: campaign.channels, startsOn: campaign.startsOn, endsOn: campaign.endsOn },
+        activities: activities.map((a) => ({ id: a.id, name: a.name, type: a.type, startsAt: a.starts_at })),
+        items: rows.map((row) => this.view(row, company, campaign)),
+        can: { create: editable },
+      };
+    });
+  }
+
+  // ------------------------------------------------------------ writing
+
+  async create(company: CompanyContext, language: Language, campaignId: string, body: unknown) {
+    const input = objectWithOnly(body, AB_FIELDS);
+    const problems: FieldProblem[] = [];
+    const read = readAbInput(input, problems);
+    for (const field of ['name', 'variable', 'channel', 'metric', 'testPercent', 'waitHours', 'variants'] as const) {
+      if (read[field] === undefined && !problems.some((p) => p.field === field || p.field.startsWith(`${field}.`))) problems.push({ field, code: 'field_required' });
+    }
+    if (problems.length) throw ApiError.invalidFields(problems);
+    const { prepared, audience } = await this.prepare(company, language, campaignId, null, read);
+    const id = randomUUID();
+    const reapproval = await this.database.inTenant(company.tenantId, async (client) => {
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId, true);
+      if (['completed', 'archived'].includes(campaign.status)) throw new ApiError(409, 'campaign_not_editable');
+      const d = prepared.definition;
+      await client.query(
+        `INSERT INTO campaigns.ab_tests (id, campaign_id, activity_id, name, variable, channel, metric, test_percent, wait_hours, fallback, variants, starts_at, last_send_at, decide_at,
+           created_by, created_by_name, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $15)`,
+        [id, campaignId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, company.userName],
+      );
+      const after = this.definitionOf(d, prepared.variants);
+      await this.campaigns.logEvent(client, campaignId, 'ab_test_added', null, { testId: id, name: d.name, variable: d.variable }, company);
+      await this.audit.record(client, { action: 'create', record: { type: 'ab_test', id, label: d.name }, after: { campaignId, ...after } });
+      return this.digestChanged(client, company, campaignId, audience);
+    });
+    return { ...(await this.one(company, campaignId, id)), reapproval, warnings: prepared.warnings };
+  }
+
+  async update(company: CompanyContext, language: Language, campaignId: string, testId: string, body: unknown) {
+    const input = objectWithOnly(body, AB_FIELDS);
+    if (!isUuid(testId)) throw ApiError.notFound();
+    const problems: FieldProblem[] = [];
+    const read = readAbInput(input, problems);
+    if (problems.length) throw ApiError.invalidFields(problems);
+    const current = await this.database.inTenant(company.tenantId, async (client) => {
+      await this.campaigns.forAbTests(client, company, campaignId);
+      return this.row(client, campaignId, testId, (await this.info(client)).timeZone);
+    });
+    if (!AB_EDITABLE.includes(current.status)) throw new ApiError(409, 'ab_test_locked');
+    const { prepared, audience } = await this.prepare(company, language, campaignId, current, read);
+    const reapproval = await this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId, true);
+      if (['completed', 'archived'].includes(campaign.status)) throw new ApiError(409, 'campaign_not_editable');
+      const row = await this.row(client, campaignId, testId, info.timeZone, true);
+      // Locked once the test has started (the scheduler may have started it meanwhile).
+      if (!AB_EDITABLE.includes(row.status)) throw new ApiError(409, 'ab_test_locked');
+      const before = this.definitionOf(this.inputOf(row), row.variants);
+      const d = prepared.definition;
+      const after = this.definitionOf(d, prepared.variants);
+      const changed = Object.keys(after).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+      if (!changed.length) return false;
+      await client.query(
+        `UPDATE campaigns.ab_tests SET activity_id = $2, name = $3, variable = $4, channel = $5, metric = $6, test_percent = $7, wait_hours = $8, fallback = $9, variants = $10,
+           starts_at = $11, last_send_at = $12, decide_at = $13, updated_by = $14, updated_at = now() WHERE id = $1`,
+        [testId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId],
+      );
+      const pick = (source: Record<string, unknown>) => Object.fromEntries(changed.map((key) => [key, source[key] ?? null]));
+      await this.campaigns.logEvent(client, campaignId, 'ab_test_changed', { testId, ...pick(before) }, { testId, name: d.name, ...pick(after) }, company);
+      await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: testId, label: d.name }, before: pick(before), after: pick(after) });
+      return this.digestChanged(client, company, campaignId, audience);
+    });
+    return { ...(await this.one(company, campaignId, testId)), reapproval, warnings: prepared.warnings };
+  }
+
+  /** Schedule (Draft → Scheduled), back to Draft, or Cancel. */
+  async move(company: CompanyContext, campaignId: string, testId: string, body: unknown) {
+    const input = objectWithOnly(body, ['action']);
+    const action = input.action;
+    if (action !== 'schedule' && action !== 'unschedule' && action !== 'cancel') throw ApiError.invalidFields([{ field: 'action', code: 'invalid_choice' }]);
+    if (!isUuid(testId)) throw ApiError.notFound();
+    let audience: Audience | null = null;
+    if (action === 'schedule') {
+      const campaign = await this.database.inTenant(company.tenantId, (client) => this.campaigns.forAbTests(client, company, campaignId));
+      audience = await this.campaigns.audience(company, campaign.segmentIds, campaign.channels);
+    }
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId, true);
+      const row = await this.row(client, campaignId, testId, info.timeZone, true);
+      const set = async (to: AbStatus, extra: Record<string, unknown> = {}) => {
+        await client.query(`UPDATE campaigns.ab_tests SET status = $2, audience = coalesce($3, audience), updated_by = $4, updated_at = now() WHERE id = $1`, [testId, to, extra.audience ?? null, company.userId]);
+        const event = action === 'schedule' ? 'ab_test_scheduled' : action === 'unschedule' ? 'ab_test_unscheduled' : 'ab_test_cancelled';
+        await this.campaigns.logEvent(client, campaignId, event, { testId, status: row.status }, { testId, name: row.name, status: to, ...extra }, company);
+        await this.audit.record(client, { action: action === 'cancel' ? 'cancel' : 'update', record: { type: 'ab_test', id: testId, label: row.name }, before: { status: row.status }, after: { status: to, ...extra } });
+      };
+      if (action === 'schedule') {
+        if (row.status !== 'draft') throw new ApiError(409, 'ab_test_transition_refused');
+        // Only an approved campaign's test may go out (its content was approved with it).
+        if (!['scheduled', 'running', 'paused'].includes(campaign.status)) throw new ApiError(409, 'ab_test_campaign_not_approved');
+        if (row.starts_utc.getTime() <= Date.now()) throw new ApiError(409, 'ab_test_start_passed');
+        const sizes = groupSizes(audience!.reachable, row.test_percent, row.variants.map((v) => v.share));
+        if (sizes.perVariant.some((n) => n < 1)) throw new ApiError(409, 'ab_test_audience_too_small');
+        await set('scheduled', { audience: audience!.reachable });
+      } else if (action === 'unschedule') {
+        if (row.status !== 'scheduled') throw new ApiError(409, 'ab_test_transition_refused');
+        await set('draft');
+      } else {
+        if (!['draft', 'scheduled', 'running', 'needs_decision'].includes(row.status)) throw new ApiError(409, 'ab_test_transition_refused');
+        if (row.inbox_request_id) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
+        await set('cancelled');
+      }
+    });
+    return this.one(company, campaignId, testId);
+  }
+
+  /** Results while the test runs: { source: 'mock' } (the seeded generator again) or { variants: [{ sent, opens, clicks, orders }] } by hand. */
+  async results(company: CompanyContext, campaignId: string, testId: string, body: unknown) {
+    const input = objectWithOnly(body, ['source', 'variants']);
+    if (!isUuid(testId)) throw ApiError.notFound();
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      await this.campaigns.forAbTests(client, company, campaignId);
+      const row = await this.row(client, campaignId, testId, info.timeZone, true);
+      if (row.status !== 'running' && row.status !== 'needs_decision') throw new ApiError(409, 'ab_test_not_running');
+      const labels = row.variants.map((v) => v.label);
+      let results: VariantResult[];
+      let source: 'mock' | 'hand';
+      if (input.source === 'mock' && input.variants === undefined) {
+        results = this.mockResults(row);
+        source = 'mock';
+      } else if (input.source === undefined || input.source === 'hand') {
+        const problems: FieldProblem[] = [];
+        results = readHandResults(input.variants, row.channel, labels, problems);
+        if (problems.length) throw ApiError.invalidFields(problems);
+        source = 'hand';
+      } else throw ApiError.invalidFields([{ field: 'source', code: 'invalid_choice' }]);
+      await client.query(`UPDATE campaigns.ab_tests SET results = $2, results_source = $3, results_at = now(), updated_by = $4, updated_at = now() WHERE id = $1`, [testId, JSON.stringify(results), source, company.userId]);
+      await this.campaigns.logEvent(client, campaignId, 'ab_results_entered', null, { testId, name: row.name, source }, company);
+      await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: testId, label: row.name }, before: { results: row.results, source: row.results_source }, after: { results, source } });
+    });
+    return this.one(company, campaignId, testId);
+  }
+
+  /** "Pick the winner now" (Running or waiting for a person): campaigns:edit and sends:send. */
+  async pickWinner(company: CompanyContext, language: Language, campaignId: string, testId: string, body: unknown) {
+    const input = objectWithOnly(body, ['label']);
+    if (!isUuid(testId)) throw ApiError.notFound();
+    if (!can(company, 'sends:send')) throw ApiError.forbidden();
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      await this.campaigns.forAbTests(client, company, campaignId);
+      const row = await this.row(client, campaignId, testId, info.timeZone, true);
+      if (row.status !== 'running' && row.status !== 'needs_decision') throw new ApiError(409, 'ab_test_not_running');
+      if (typeof input.label !== 'string' || !row.variants.some((v) => v.label === input.label)) throw ApiError.invalidFields([{ field: 'label', code: 'invalid_choice' }]);
+      if (row.inbox_request_id) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
+      await this.complete(client, row, info, input.label, 'person', null, new Date(), { userId: company.userId, userName: company.userName }, language);
+    });
+    return this.one(company, campaignId, testId);
+  }
+
+  // ------------------------------------------------------------ scheduler
+
+  async runEverywhere(now = new Date()): Promise<number> {
+    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT campaigns.companies_with_ab_due($1) AS id', [now.toISOString()]));
+    let moved = 0;
+    for (const row of rows) moved += await this.runDue(row.id, now);
+    return moved;
+  }
+
+  /**
+   * Starts Scheduled tests whose time has come (their campaign Running), and decides Running tests
+   * whose wait is over. Idempotent: each test is locked and re-read; a second run finds nothing to do.
+   */
+  runDue(tenantId: string, now = new Date()): Promise<number> {
+    return this.database.inTenant(tenantId, async (client) => {
+      const info = await this.info(client);
+      const { rows } = await client.query<Row & { campaign_status: string }>(
+        `SELECT ${COLUMNS('$2')}, c.status AS campaign_status FROM ${FROM} JOIN campaigns.campaigns c ON c.id = t.campaign_id
+          WHERE (t.status = 'scheduled' AND t.starts_at <= $1) OR (t.status = 'running' AND t.decide_at <= $1)
+          ORDER BY t.starts_at FOR UPDATE OF t`,
+        [now.toISOString(), info.timeZone],
+      );
+      let moved = 0;
+      for (const row of rows) {
+        if (row.status === 'scheduled') {
+          if (row.campaign_status === 'completed' || row.campaign_status === 'archived') {
+            await this.systemMove(client, row, 'cancelled', 'ab_test_cancelled', { why: 'campaign_ended' });
+            moved += 1;
+          } else if (row.campaign_status === 'running') {
+            // The test group "goes out" (a recorded step) and the mock results arrive with it.
+            const results = this.mockResults(row);
+            await client.query(`UPDATE campaigns.ab_tests SET status = 'running', results = $2, results_source = 'mock', results_at = $3, updated_at = now() WHERE id = $1`, [row.id, JSON.stringify(results), now]);
+            const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
+            await this.campaigns.logEvent(client, row.campaign_id, 'ab_test_started', { status: row.status }, { testId: row.id, name: row.name, status: 'running', testGroup: sizes.test, recorded: true }, null);
+            await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status }, after: { status: 'running', testGroup: sizes.test, results: 'mock' } });
+            moved += 1;
+          }
+          // Otherwise (campaign Paused or waiting for approval again) the test waits.
+        } else {
+          await this.decide(client, row, info, now);
+          moved += 1;
+        }
+      }
+      return moved;
+    });
+  }
+
+  /** After the wait: the winner by the maths, else the fallback (ask a person by default). */
+  private async decide(client: pg.PoolClient, row: Row, info: Info, now: Date) {
+    const analysis = this.analysisOf(row);
+    if (analysis.kind === 'winner') return this.complete(client, row, info, analysis.leader, 'significant', analysis.p, now, null, 'en');
+    if (row.fallback === 'pick_best') {
+      const leader = analysis.kind === 'too_early' && analysis.leader ? analysis.leader : 'A';
+      return this.complete(client, row, info, leader, 'fallback_best', null, now, null, 'en');
+    }
+    if (row.fallback === 'keep_a') return this.complete(client, row, info, 'A', 'fallback_keep_a', null, now, null, 'en');
+    // Ask a person: a notice in the Inbox; the test waits on its tab for "Pick the winner".
+    const campaignName = (await client.query<{ name: string }>('SELECT name FROM campaigns.campaigns WHERE id = $1', [row.campaign_id])).rows[0]?.name ?? '';
+    const requester: Requester = row.created_by ? { type: 'user', id: row.created_by, name: row.created_by_name || '—' } : { type: 'agent', agentName: 'A/B test scheduler', onBehalfOf: { id: NOBODY, name: '—' } };
+    const figures = (row.results ?? []).map((r) => `${r.label}: ${successesOf(r, row.metric)} / ${r.sent} (${ratePercent(successesOf(r, row.metric), r.sent) ?? '–'} %)`).join(' · ');
+    const requestId = await this.inbox.raise(client, {
+      type: AB_DECISION,
+      title: `${campaignName} · ${row.name}`.slice(0, 200),
+      record: { type: 'campaign', id: row.campaign_id, label: campaignName },
+      requestedBy: requester,
+      after: { campaign: campaignName, test: row.name, metric: row.metric, results: figures, next: `/campaigns/${row.campaign_id}?tab=abTests` },
+      reasons: [analysis.kind === 'too_early' && analysis.needMore !== null ? { code: 'ab_too_early', params: { needMore: analysis.needMore } } : { code: 'ab_level' }],
+      risk: 'normal',
+    });
+    await client.query(`UPDATE campaigns.ab_tests SET status = 'needs_decision', inbox_request_id = $2, updated_at = now() WHERE id = $1`, [row.id, requestId]);
+    await this.campaigns.logEvent(client, row.campaign_id, 'ab_needs_decision', { status: row.status }, { testId: row.id, name: row.name, status: 'needs_decision', inboxRequestId: requestId }, null);
+    await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status }, after: { status: 'needs_decision', fallback: 'ask_person' } });
+  }
+
+  /**
+   * The winner is set and the send to the rest is RECORDED (a mock step until M06/M07): at the
+   * decision, or the next moment the country pack's promotional window allows.
+   */
+  private async complete(client: pg.PoolClient, row: Row, info: Info, winner: string, reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a', p: number | null, at: Date, by: { userId: string; userName: string } | null, language: Language) {
+    const restAt = this.allowedFrom(info.country, row.channel, at, language);
+    const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
+    await client.query(
+      `UPDATE campaigns.ab_tests SET status = 'completed', winner = $2, winner_reason = $3, winner_p = $4, decided_at = $5, decided_by = $6, decided_by_name = $7,
+         rest_send_at = $8, rest_count = $9, updated_at = now() WHERE id = $1`,
+      [row.id, winner, reason, p === null ? null : p.toFixed(6), at, by?.userId ?? null, by?.userName ?? null, restAt, sizes.rest],
+    );
+    const after = { testId: row.id, name: row.name, status: 'completed', winner, reason, restSendAt: restAt.toISOString(), restCount: sizes.rest, activityId: row.activity_id, recorded: true };
+    await this.campaigns.logEvent(client, row.campaign_id, 'ab_winner_picked', { status: row.status }, after, by);
+    await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status, winner: row.winner }, after: { status: 'completed', winner, reason, restSendAt: restAt.toISOString(), restCount: sizes.rest } });
+  }
+
+  private async systemMove(client: pg.PoolClient, row: Row, to: AbStatus, event: string, extra: Record<string, unknown>) {
+    await client.query(`UPDATE campaigns.ab_tests SET status = $2, updated_at = now() WHERE id = $1`, [row.id, to]);
+    await this.campaigns.logEvent(client, row.campaign_id, event, { status: row.status }, { testId: row.id, name: row.name, status: to, ...extra }, null);
+    await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status }, after: { status: to, ...extra } });
+  }
+
+  // ------------------------------------------------------------ checks
+
+  /**
+   * Reads the whole test (the current one with the change), checks it against its campaign and
+   * activity, the content checks and the promotional window. Outside the write's transaction (the
+   * content checks read the brand voice in their own); the write re-checks status under lock.
+   */
+  private async prepare(company: CompanyContext, language: Language, campaignId: string, current: Row | null, read: AbInput): Promise<{ prepared: Prepared; audience: Audience | null }> {
+    const { campaign, info, moments, definition } = await this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId);
+      if (['completed', 'archived'].includes(campaign.status)) throw new ApiError(409, 'campaign_not_editable');
+      const base = current ? this.inputOf(current) : null;
+      const definition: AbDefinition = {
+        name: read.name ?? base?.name ?? '',
+        variable: read.variable ?? base!.variable,
+        channel: read.channel ?? base!.channel,
+        metric: read.metric ?? base!.metric,
+        testPercent: read.testPercent ?? base!.testPercent,
+        waitHours: read.waitHours ?? base!.waitHours,
+        fallback: read.fallback ?? base?.fallback ?? 'ask_person',
+        activityId: read.activityId !== undefined ? read.activityId : (base?.activityId ?? null),
+        startsAt: read.startsAt !== undefined ? read.startsAt : (base?.startsAt ?? null),
+        variants: read.variants ?? base!.variants,
+      };
+      let activity: { id: string; type: string; starts_at: string } | null = null;
+      if (definition.activityId) {
+        const { rows } = await client.query<{ id: string; type: string; starts_at: string }>(
+          `SELECT id, type, to_char(starts_at AT TIME ZONE $3, 'YYYY-MM-DD"T"HH24:MI') AS starts_at FROM campaigns.activities WHERE id = $1 AND campaign_id = $2 AND removed_at IS NULL`,
+          [definition.activityId, campaignId, info.timeZone],
+        );
+        activity = rows[0] ?? null;
+        if (!activity) throw ApiError.invalidFields([{ field: 'activityId', code: 'field_invalid' }]);
+        if (activity.type !== definition.channel) throw ApiError.invalidFields([{ field: 'activityId', code: 'ab_activity_channel' }]);
+        // The activity's own time is the test's start unless another is given.
+        if (!definition.startsAt && definition.variable !== 'send_time') definition.startsAt = activity.starts_at;
+      }
+      if (definition.variable === 'send_time') definition.startsAt = null;
+      const problems = definitionProblems(definition);
+      if (problems.length) throw ApiError.invalidFields(problems);
+      if (!campaign.channels.includes(CAMPAIGN_CHANNEL[definition.channel])) throw new ApiError(409, 'activity_channel_not_on_campaign', [], {}, { channel: definition.channel });
+      const variants = labelled(definition.variants, definition.variable);
+      const locals = sendMoments({ variable: definition.variable, startsAt: definition.startsAt, variants });
+      const { rows } = await client.query<{ at: Date }>(`SELECT (x::timestamp AT TIME ZONE $2) AS at FROM unnest($1::text[]) WITH ORDINALITY AS u(x, n) ORDER BY n`, [locals.map((m) => m.at), info.timeZone]);
+      const moments = locals.map((m, index) => ({ ...m, utc: rows[index]!.at }));
+      return { campaign, info, moments, definition };
+    });
+    // Every send inside the campaign's dates; the winner's send too.
+    if (!campaign.startsOn || !campaign.endsOn) throw new ApiError(409, 'activity_campaign_no_dates');
+    if (moments.some((m) => dateOf(m.at) < campaign.startsOn! || dateOf(m.at) > campaign.endsOn!)) {
+      throw new ApiError(409, 'activity_outside_campaign', [], {}, { startsOn: campaign.startsOn, endsOn: campaign.endsOn });
+    }
+    const startsUtc = new Date(Math.min(...moments.map((m) => m.utc.getTime())));
+    const lastUtc = new Date(Math.max(...moments.map((m) => m.utc.getTime())));
+    const decideUtc = new Date(lastUtc.getTime() + definition.waitHours * 3_600_000);
+    if (localTime(decideUtc, info.timeZone).day > campaign.endsOn) throw ApiError.invalidFields([{ field: 'waitHours', code: 'ab_wait_after_campaign' }]);
+
+    // The country pack's promotional window for every send of the test group (quiet hours).
+    const problems: FieldProblem[] = [];
+    const quiet: { label: string | null; message: string }[] = [];
+    const pack = this.packOf(info.country);
+    if (pack) {
+      moments.forEach((m) => {
+        const result = this.packs.check(pack, this.sendOf(info.country, definition.channel, m.utc), language);
+        const blocked = result.reasons.filter((r) => r.outcome === 'block' && r.code.startsWith('outside_'));
+        if (!blocked.length) return;
+        const index = m.label ? m.label.charCodeAt(0) - 65 : -1;
+        problems.push({ field: index >= 0 ? `variants.${index}.sendAt` : 'startsAt', code: 'ab_quiet_hours' });
+        quiet.push({ label: m.label, message: blocked[0]!.message });
+      });
+    }
+    // The content checks (AI-6, WD-29) on each variant: blocks refuse, warnings are returned.
+    const variants = labelled(definition.variants, definition.variable);
+    const warnings: Prepared['warnings'] = [];
+    const blockedContent: { label: string; code: string; term: string }[] = [];
+    for (const [index, v] of variants.entries()) {
+      const text = variantText(v);
+      const found = await this.brandVoice.check(company, campaign.brandId ?? 'company', { text, language: languageOf(text), country: info.country, channel: definition.channel, category: 'promotional' });
+      for (const violation of found) {
+        if (violation.severity === 'block') {
+          blockedContent.push({ label: v.label, code: violation.code, term: violation.term });
+          if (!problems.some((p) => p.field === `variants.${index}.content`)) problems.push({ field: `variants.${index}.content`, code: 'ab_content_blocked' });
+        } else warnings.push({ label: v.label, code: violation.code, term: violation.term });
+      }
+    }
+    if (problems.length) throw new ApiError(400, 'validation_failed', problems, {}, { quietHours: quiet, contentChecks: blockedContent });
+    // The audience is counted outside the write when an approved campaign may need approval again.
+    const audience = ['scheduled', 'running', 'paused'].includes(campaign.status) ? await this.campaigns.audience(company, campaign.segmentIds, campaign.channels) : null;
+    return { prepared: { definition, variants, startsUtc, lastUtc, decideUtc, warnings }, audience };
+  }
+
+  private packOf(country: string) {
+    try {
+      return this.packs.get(country);
+    } catch {
+      return null;
+    }
+  }
+
+  private sendOf(country: string, channel: AbChannel, at: Date) {
+    return { channel, category: channel === 'whatsapp' ? ('marketing' as const) : ('promotional' as const), scheduledAt: at.toISOString(), recipient: { country }, company: { country } };
+  }
+
+  /** `at`, or the next moment the promotional window opens for this channel (country pack). */
+  private allowedFrom(country: string, channel: AbChannel, at: Date, language: Language): Date {
+    const pack = this.packOf(country);
+    if (!pack) return at;
+    const result = this.packs.check(pack, this.sendOf(country, channel, at), language);
+    const blocked = result.reasons.find((r) => r.outcome === 'block' && r.code.startsWith('outside_') && typeof r.params.nextAllowedAt === 'string');
+    return blocked ? new Date(String(blocked.params.nextAllowedAt)) : at;
+  }
+
+  /** Recomputes the campaign's A/B digest; a change on an approved campaign asks for approval again. */
+  private async digestChanged(client: pg.PoolClient, company: CompanyContext, campaignId: string, audience: Audience | null): Promise<boolean> {
+    const info = await this.info(client);
+    const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$2')} FROM ${FROM} WHERE t.campaign_id = $1 ORDER BY t.created_at`, [campaignId, info.timeZone]);
+    const digest = abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, variants: row.variants })));
+    return this.campaigns.abTestsChanged(client, company, campaignId, digest, audience);
+  }
+
+  // ------------------------------------------------------------ helpers
+
+  private mockResults(row: Row): VariantResult[] {
+    const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
+    return this.source.results({ testId: row.id, channel: row.channel, perVariant: sizes.perVariant, labels: row.variants.map((v) => v.label) });
+  }
+
+  private analysisOf(row: Pick<Row, 'results' | 'metric'>): Verdict {
+    if (!row.results?.length) return { kind: 'no_data' };
+    return verdict(row.results.map((r) => ({ label: r.label, sent: r.sent, successes: successesOf(r, row.metric) })));
+  }
+
+  private inputOf(row: Row): AbDefinition {
+    return {
+      name: row.name,
+      variable: row.variable,
+      channel: row.channel,
+      metric: row.metric,
+      testPercent: row.test_percent.replace(/\.0$/, ''),
+      waitHours: row.wait_hours,
+      fallback: row.fallback,
+      activityId: row.activity_id,
+      startsAt: row.variable === 'send_time' ? null : row.starts_at,
+      variants: row.variants.map(({ share, subject, content, offer, sendAt }) => ({ share, subject, content, offer, sendAt })),
+    };
+  }
+
+  private definitionOf(d: AbDefinition, variants: Variant[]): Record<string, unknown> {
+    return {
+      name: d.name,
+      variable: d.variable,
+      channel: d.channel,
+      activityId: d.activityId,
+      metric: d.metric,
+      testPercent: d.testPercent.replace(/\.0$/, ''),
+      waitHours: d.waitHours,
+      fallback: d.fallback,
+      startsAt: d.variable === 'send_time' ? null : d.startsAt,
+      variants: variants.map((v) => ({ label: v.label, share: v.share, subject: v.subject, content: v.content, offer: v.offer, sendAt: v.sendAt })),
+    };
+  }
+
+  private view(row: Row, company: CompanyContext, campaign: Campaign) {
+    const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
+    const analysis = this.analysisOf(row);
+    const editable = can(company, 'campaigns:edit') && !['completed', 'archived'].includes(campaign.status);
+    const live = row.status === 'running' || row.status === 'needs_decision';
+    return {
+      id: row.id,
+      campaignId: row.campaign_id,
+      name: row.name,
+      variable: row.variable,
+      channel: row.channel,
+      activity: row.activity_id ? { id: row.activity_id, name: row.activity_name, type: row.activity_type } : null,
+      metric: row.metric,
+      testPercent: row.test_percent.replace(/\.0$/, ''),
+      waitHours: row.wait_hours,
+      fallback: row.fallback,
+      startsAt: row.starts_at,
+      lastSendAt: row.last_send_at,
+      decideAt: row.decide_at,
+      status: row.status,
+      audience: row.audience,
+      groups: row.audience === null ? null : sizes,
+      variants: row.variants.map((v, index) => {
+        const result = row.results?.find((r) => r.label === v.label) ?? null;
+        const successes = result ? successesOf(result, row.metric) : null;
+        return {
+          ...v,
+          plannedSize: row.audience === null ? null : (sizes.perVariant[index] ?? 0),
+          result: result ? { ...result, rate: ratePercent(successes!, result.sent), openRate: result.opens === null ? null : ratePercent(result.opens, result.sent), clickRate: ratePercent(result.clicks, result.sent), orderRate: ratePercent(result.orders, result.sent) } : null,
+        };
+      }),
+      results: row.results ? { source: row.results_source, at: row.results_at } : null,
+      analysis: analysis.kind === 'no_data' ? analysis : { ...analysis, p: analysis.p === null ? null : Number(analysis.p.toFixed(6)), overallP: analysis.overallP === null ? null : Number(analysis.overallP.toFixed(6)) },
+      winner: row.winner ? { label: row.winner, reason: row.winner_reason, p: row.winner_p === null ? null : Number(row.winner_p), decidedAt: row.decided_at, by: row.decided_by_name } : null,
+      restStep: row.rest_send_at ? { at: row.rest_send_at, count: row.rest_count, recorded: true } : null,
+      inboxRequestId: row.inbox_request_id,
+      sample: row.sample,
+      createdBy: row.created_by_name,
+      updatedAt: row.updated_at,
+      can: {
+        edit: editable && AB_EDITABLE.includes(row.status),
+        schedule: editable && row.status === 'draft',
+        unschedule: editable && row.status === 'scheduled',
+        cancel: editable && ['draft', 'scheduled', 'running', 'needs_decision'].includes(row.status),
+        results: editable && live,
+        pick: editable && live && can(company, 'sends:send'),
+      },
+    };
+  }
+
+  private async one(company: CompanyContext, campaignId: string, testId: string) {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const info = await this.info(client);
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId);
+      return this.view(await this.row(client, campaignId, testId, info.timeZone), company, campaign);
+    });
+  }
+
+  private async row(client: pg.PoolClient, campaignId: string, testId: string, timeZone: string, lock = false): Promise<Row> {
+    if (!isUuid(testId)) throw ApiError.notFound();
+    const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$3')} FROM ${FROM} WHERE t.id = $1 AND t.campaign_id = $2${lock ? ' FOR UPDATE OF t' : ''}`, [testId, campaignId, timeZone]);
+    if (!rows[0]) throw ApiError.notFound();
+    return rows[0];
+  }
+
+  private async info(client: pg.PoolClient): Promise<Info> {
+    const { rows } = await client.query(`SELECT time_zone, country, number_format, (now() AT TIME ZONE time_zone)::date::text AS today FROM tenant.companies`);
+    const row = rows[0]!;
+    return { timeZone: row.time_zone, country: row.country, numberFormat: row.number_format, today: row.today };
+  }
+}
