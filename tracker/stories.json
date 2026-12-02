@@ -992,14 +992,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M04-02-campaign-activities",
+   "startedAt": "2026-12-02",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03 closed (--force)."
   },
   {
    "id": "M04-03",
