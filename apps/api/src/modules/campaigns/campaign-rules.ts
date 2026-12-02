@@ -39,8 +39,9 @@ export function canMove(from: CampaignStatus, to: CampaignStatus): boolean {
 }
 
 /** Changes to these need approval again once a campaign was approved. */
-export const MATERIAL = ['segmentIds', 'channels', 'message', 'startsOn', 'endsOn', 'budget'] as const;
-export type Material = { segmentIds: string[]; channels: Channel[]; message: string; startsOn: string | null; endsOn: string | null; budget: string | null };
+// M04-05: 'abTests' is the campaign's A/B tests as text (message content of the variants).
+export const MATERIAL = ['segmentIds', 'channels', 'message', 'startsOn', 'endsOn', 'budget', 'abTests'] as const;
+export type Material = { segmentIds: string[]; channels: Channel[]; message: string; startsOn: string | null; endsOn: string | null; budget: string | null; abTests?: string | null };
 
 export type CampaignInput = {
   name?: string;
@@ -172,9 +173,9 @@ export function materialDiff(before: Partial<Material> | null, after: Material):
   const b: Record<string, unknown> = {};
   const a: Record<string, unknown> = {};
   for (const key of MATERIAL) {
-    if (JSON.stringify(before?.[key] ?? null) !== JSON.stringify(after[key])) {
+    if (JSON.stringify(before?.[key] ?? null) !== JSON.stringify(after[key] ?? null)) {
       b[key] = before?.[key] ?? null;
-      a[key] = after[key];
+      a[key] = after[key] ?? null;
     }
   }
   return { before: b, after: a };

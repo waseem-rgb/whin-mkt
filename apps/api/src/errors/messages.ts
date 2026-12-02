@@ -740,6 +740,107 @@ const MESSAGES = {
     ar: 'هذه الحملة بانتظار القرار في صندوق الوارد. انتظر القرار أو اسحب الطلب قبل نقلها.',
     hi: 'यह कैंपेन इनबॉक्स में फ़ैसले का इंतज़ार कर रहा है। उसे खिसकाने से पहले फ़ैसले का इंतज़ार करें या अनुरोध वापस लें।',
   },
+  // M04-05: A/B tests
+  ab_metric_open_channel: {
+    en: 'WhatsApp and SMS do not report opens. Choose clicks or orders as the winner metric.',
+    ar: 'لا يُبلغ واتساب والرسائل النصية عن الفتح. اختر النقرات أو الطلبات مقياسًا للفوز.',
+    hi: 'WhatsApp और SMS खुलने की जानकारी नहीं देते। विजेता के लिए क्लिक या ऑर्डर चुनें।',
+  },
+  ab_subject_channel: {
+    en: 'WhatsApp and SMS messages have no subject line. Test the content, send time or offer instead.',
+    ar: 'لا يوجد سطر موضوع لرسائل واتساب والرسائل النصية. اختبر المحتوى أو وقت الإرسال أو العرض بدلًا من ذلك.',
+    hi: 'WhatsApp और SMS संदेशों में विषय पंक्ति नहीं होती। इसके बजाय सामग्री, भेजने का समय या ऑफ़र टेस्ट करें।',
+  },
+  ab_split_total: {
+    en: 'The variants’ shares must add up to exactly 100 %.',
+    ar: 'يجب أن يكون مجموع حصص النسخ 100٪ بالضبط.',
+    hi: 'वेरिएंट के हिस्सों का जोड़ ठीक 100% होना चाहिए।',
+  },
+  ab_share_invalid: {
+    en: 'Enter a share above 0 %, a whole number or one decimal (for example 50 or 33.4).',
+    ar: 'أدخل حصة أكبر من 0٪، رقمًا صحيحًا أو بمنزلة عشرية واحدة (مثل 50 أو 33.4).',
+    hi: '0% से ज़्यादा हिस्सा डालें, पूरी संख्या या एक दशमलव तक (जैसे 50 या 33.4)।',
+  },
+  ab_variant_count: {
+    en: 'A test has 2 to 4 variants (A to D).',
+    ar: 'يضم الاختبار من 2 إلى 4 نسخ (من A إلى D).',
+    hi: 'एक टेस्ट में 2 से 4 वेरिएंट (A से D) होते हैं।',
+  },
+  ab_variants_same: {
+    en: 'The variants must differ in the thing being tested.',
+    ar: 'يجب أن تختلف النسخ في العنصر الذي يجري اختباره.',
+    hi: 'जिस चीज़ को टेस्ट किया जा रहा है, उसमें वेरिएंट अलग होने चाहिए।',
+  },
+  ab_one_variable: {
+    en: 'Test one thing at a time: everything except the tested part must be the same in every variant.',
+    ar: 'اختبر شيئًا واحدًا في كل مرة: كل ما عدا الجزء المختبَر يجب أن يكون متطابقًا في جميع النسخ.',
+    hi: 'एक बार में एक ही चीज़ टेस्ट करें: टेस्ट होने वाले हिस्से के अलावा बाक़ी सब हर वेरिएंट में एक जैसा हो।',
+  },
+  ab_test_percent: {
+    en: 'The test group is 1 % to 90 % of the audience, a whole number or one decimal: the rest receive the winner.',
+    ar: 'مجموعة الاختبار من 1٪ إلى 90٪ من الجمهور، رقمًا صحيحًا أو بمنزلة عشرية واحدة: والباقون يتلقون النسخة الفائزة.',
+    hi: 'टेस्ट ग्रुप ऑडियंस का 1% से 90% हो, पूरी संख्या या एक दशमलव तक: बाक़ी लोगों को विजेता भेजा जाता है।',
+  },
+  ab_wait_hours: {
+    en: 'Wait 1 to 168 hours (one week), in whole hours.',
+    ar: 'مدة الانتظار من 1 إلى 168 ساعة (أسبوع)، بساعات كاملة.',
+    hi: '1 से 168 घंटे (एक हफ़्ता) तक इंतज़ार करें, पूरे घंटों में।',
+  },
+  ab_wait_after_campaign: {
+    en: 'The winner would be picked after the campaign ends. Shorten the wait or start the test earlier.',
+    ar: 'سيُختار الفائز بعد انتهاء الحملة. قصّر مدة الانتظار أو ابدأ الاختبار مبكرًا.',
+    hi: 'विजेता कैंपेन ख़त्म होने के बाद चुना जाएगा। इंतज़ार घटाएँ या टेस्ट पहले शुरू करें।',
+  },
+  ab_quiet_hours: {
+    en: 'This time is outside the hours promotional messages may go out in this country. Pick a time inside the allowed window.',
+    ar: 'هذا الوقت خارج الساعات المسموح فيها بإرسال الرسائل الترويجية في هذا البلد. اختر وقتًا ضمن الفترة المسموح بها.',
+    hi: 'यह समय इस देश में प्रचार संदेश भेजने के अनुमत घंटों से बाहर है। अनुमत समय के अंदर का समय चुनें।',
+  },
+  ab_content_blocked: {
+    en: 'This text does not pass the content checks (banned words, claims that need proof or a missing opt-out). Change it and try again.',
+    ar: 'هذا النص لا يجتاز فحوص المحتوى (كلمات محظورة، أو ادعاءات تحتاج إلى إثبات، أو غياب طريقة إلغاء الاشتراك). عدّله وحاول مرة أخرى.',
+    hi: 'यह टेक्स्ट सामग्री जाँच में पास नहीं होता (प्रतिबंधित शब्द, सबूत माँगने वाले दावे या ऑप्ट-आउट की कमी)। इसे बदलकर फिर कोशिश करें।',
+  },
+  ab_activity_channel: {
+    en: 'Pick an activity on the same channel as the test.',
+    ar: 'اختر نشاطًا على القناة نفسها التي يجري عليها الاختبار.',
+    hi: 'टेस्ट वाले चैनल की ही गतिविधि चुनें।',
+  },
+  ab_result_over_sent: {
+    en: 'Enter a whole number no larger than the number sent.',
+    ar: 'أدخل رقمًا صحيحًا لا يزيد على عدد المرسَل إليهم.',
+    hi: 'भेजे गए से ज़्यादा नहीं, एक पूरी संख्या डालें।',
+  },
+  ab_test_locked: {
+    en: 'This test has started, so its variants and split can no longer change. You can still enter results, pick the winner or cancel it.',
+    ar: 'بدأ هذا الاختبار، لذا لم يعد بالإمكان تغيير نسخه وتقسيمه. لا يزال بإمكانك إدخال النتائج أو اختيار الفائز أو إلغاؤه.',
+    hi: 'यह टेस्ट शुरू हो चुका है, इसलिए इसके वेरिएंट और बँटवारा अब नहीं बदल सकते। आप अब भी नतीजे डाल सकते हैं, विजेता चुन सकते हैं या इसे रद्द कर सकते हैं।',
+  },
+  ab_test_campaign_not_approved: {
+    en: 'Submit the campaign and get it approved first: a test goes out only with an approved campaign.',
+    ar: 'أرسل الحملة واحصل على اعتمادها أولًا: لا يُرسل الاختبار إلا مع حملة معتمدة.',
+    hi: 'पहले कैंपेन सबमिट करके उसे मंज़ूर कराएँ: टेस्ट केवल मंज़ूर कैंपेन के साथ जाता है।',
+  },
+  ab_test_start_passed: {
+    en: 'The test’s start time has passed. Change it to a later time first.',
+    ar: 'مضى وقت بدء الاختبار. غيّره إلى وقت لاحق أولًا.',
+    hi: 'टेस्ट शुरू होने का समय निकल चुका है। पहले उसे बाद का समय करें।',
+  },
+  ab_test_audience_too_small: {
+    en: 'The audience is too small: at least one variant would reach nobody. Raise the test group or use fewer variants.',
+    ar: 'الجمهور صغير جدًا: نسخة واحدة على الأقل لن تصل إلى أحد. زد مجموعة الاختبار أو استخدم نسخًا أقل.',
+    hi: 'ऑडियंस बहुत छोटी है: कम से कम एक वेरिएंट किसी तक नहीं पहुँचेगा। टेस्ट ग्रुप बढ़ाएँ या कम वेरिएंट रखें।',
+  },
+  ab_test_transition_refused: {
+    en: 'This test cannot do that in its current status.',
+    ar: 'لا يمكن تنفيذ ذلك على هذا الاختبار في حالته الحالية.',
+    hi: 'यह टेस्ट अपनी मौजूदा स्थिति में ऐसा नहीं कर सकता।',
+  },
+  ab_test_not_running: {
+    en: 'Results and the winner are for a test that is running or waiting for a decision.',
+    ar: 'النتائج واختيار الفائز متاحة فقط لاختبار قيد التشغيل أو بانتظار قرار.',
+    hi: 'नतीजे और विजेता केवल चल रहे या फ़ैसले का इंतज़ार कर रहे टेस्ट के लिए हैं।',
+  },
   // M03-01, M03-02: marketing plan, goals and budget split
   plan_period_invalid: {
     en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',

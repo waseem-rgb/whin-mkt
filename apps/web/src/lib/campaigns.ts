@@ -26,7 +26,7 @@ export const campaignStatusKey = (status: string) => `campaigns.status.${keyPart
 export const objectiveKey = (objective: string) => `campaigns.objective.${objective}` as MessageKey;
 export const roiSourceKey = (source: string) => `campaigns.roiSource.${keyPart(source)}` as MessageKey;
 export const eventKey = (event: string) => `campaigns.event.${keyPart(event)}` as MessageKey;
-export const EVENTS = ['created', 'updated', 'submitted', 'approved', 'sent_back', 'rejected', 'withdrawn', 'returned_to_draft', 'reapproval_requested', 'cleared_within_rules', 'changed_within_rules', 'paused', 'resumed', 'completed', 'archived', 'started', 'ended', 'activity_added', 'activity_changed', 'activity_removed', 'activities_moved'];
+export const EVENTS = ['created', 'updated', 'submitted', 'approved', 'sent_back', 'rejected', 'withdrawn', 'returned_to_draft', 'reapproval_requested', 'cleared_within_rules', 'changed_within_rules', 'paused', 'resumed', 'completed', 'archived', 'started', 'ended', 'activity_added', 'activity_changed', 'activity_removed', 'activities_moved', 'ab_test_added', 'ab_test_changed', 'ab_test_scheduled', 'ab_test_unscheduled', 'ab_test_cancelled', 'ab_test_started', 'ab_results_entered', 'ab_needs_decision', 'ab_winner_picked'];
 
 export type CampaignSummary = {
   id: string;
@@ -159,3 +159,73 @@ export type ActivitiesPage = {
 
 /** The campaign channel a messaging activity needs on its campaign. */
 export const MESSAGING_CHANNEL: Partial<Record<ActivityType, string>> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', push: 'push' };
+
+// ------------------------------------------------------------ M04-05: A/B tests
+
+export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer'] as const;
+export type AbVariable = (typeof AB_VARIABLES)[number];
+export const AB_CHANNELS = ['email', 'whatsapp', 'sms', 'push'] as const;
+export type AbChannel = (typeof AB_CHANNELS)[number];
+export const AB_METRICS = ['open', 'click', 'order'] as const;
+export type AbMetric = (typeof AB_METRICS)[number];
+export const AB_FALLBACKS = ['ask_person', 'pick_best', 'keep_a'] as const;
+export type AbFallback = (typeof AB_FALLBACKS)[number];
+export type AbStatus = 'draft' | 'scheduled' | 'running' | 'needs_decision' | 'completed' | 'cancelled';
+/** Handbook words: Draft, Scheduled, Running, Needs attention, Completed, Cancelled. */
+export const AB_TONE: Record<AbStatus, Tone> = { draft: 'neutral', scheduled: 'info', running: 'success', needs_decision: 'warning', completed: 'neutral', cancelled: 'neutral' };
+/** WhatsApp and SMS report no opens. */
+export const NO_OPEN_CHANNELS: readonly string[] = ['whatsapp', 'sms'];
+/** Email has a subject line, push a title. */
+export const SUBJECT_CHANNELS: readonly string[] = ['email', 'push'];
+export const LETTERS = ['A', 'B', 'C', 'D'] as const;
+export const abStatusKey = (status: string) => `campaigns.ab.status.${keyPart(status)}` as MessageKey;
+
+export type AbResult = { label: string; sent: number; opens: number | null; clicks: number; orders: number; rate: string | null; openRate: string | null; clickRate: string | null; orderRate: string | null };
+export type AbVariant = { label: string; share: string; subject: string; content: string; offer: string; sendAt: string | null; plannedSize: number | null; result: AbResult | null };
+export type AbAnalysis =
+  | { kind: 'no_data' }
+  | { kind: 'winner'; leader: string; p: number; test: 'z' | 'chi_square'; overallP: number }
+  | { kind: 'too_early'; leader: string | null; needMore: number | null; p: number | null; test: 'z' | 'chi_square'; overallP: number | null };
+
+export type AbTest = {
+  id: string;
+  campaignId: string;
+  name: string;
+  variable: AbVariable;
+  channel: AbChannel;
+  activity: { id: string; name: string | null; type: string | null } | null;
+  metric: AbMetric;
+  testPercent: string;
+  waitHours: number;
+  fallback: AbFallback;
+  /** Wall-clock times in the company's time zone. */
+  startsAt: string;
+  lastSendAt: string;
+  decideAt: string;
+  status: AbStatus;
+  audience: number | null;
+  groups: { test: number; perVariant: number[]; rest: number } | null;
+  variants: AbVariant[];
+  results: { source: 'mock' | 'hand' | null; at: string | null } | null;
+  analysis: AbAnalysis;
+  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a'; p: number | null; decidedAt: string; by: string | null } | null;
+  restStep: { at: string; count: number | null; recorded: true } | null;
+  inboxRequestId: string | null;
+  sample: boolean;
+  createdBy: string;
+  updatedAt: string;
+  can: { edit: boolean; schedule: boolean; unschedule: boolean; cancel: boolean; results: boolean; pick: boolean };
+  /** After a create or change: the campaign went back for approval. */
+  reapproval?: boolean;
+};
+
+export type AbTestsPage = {
+  timeZone: string;
+  today: string;
+  country: string;
+  numberFormat: string;
+  campaign: { id: string; name: string; status: CampaignStatus; channels: string[]; startsOn: string | null; endsOn: string | null };
+  activities: { id: string; name: string; type: string; startsAt: string }[];
+  items: AbTest[];
+  can: { create: boolean };
+};

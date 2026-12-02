@@ -57,7 +57,7 @@ export const AUDIT_ACTIONS = [
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 /** The kinds of records entries are about. A later story adds its own (one line). */
-export const AUDIT_RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'audit_log', 'approval_limit', 'integration', 'approval_request', 'contact', 'custom_field', 'consent', 'notice', 'contact_import', 'privacy_request', 'segment', 'contact_list', 'ai_settings', 'agent_settings', 'agent_run', 'agent_action', 'ai_suggestion', 'ai_conversation', /* M02-06 */ 'brand_voice', 'brand_catalogue', /* M03-01 */ 'plan', /* M03-04 */ 'spend_entry', 'spend_import', 'spend_source', 'finance_spend', /* M04-01 */ 'campaign', 'campaign_approval_rules', 'campaign_view', /* M04-02 */ 'campaign_activity'] as const;
+export const AUDIT_RECORD_TYPES = ['company', 'brand', 'invitation', 'membership', 'user', 'audit_log', 'approval_limit', 'integration', 'approval_request', 'contact', 'custom_field', 'consent', 'notice', 'contact_import', 'privacy_request', 'segment', 'contact_list', 'ai_settings', 'agent_settings', 'agent_run', 'agent_action', 'ai_suggestion', 'ai_conversation', /* M02-06 */ 'brand_voice', 'brand_catalogue', /* M03-01 */ 'plan', /* M03-04 */ 'spend_entry', 'spend_import', 'spend_source', 'finance_spend', /* M04-01 */ 'campaign', 'campaign_approval_rules', 'campaign_view', /* M04-02 */ 'campaign_activity', /* M04-05 */ 'ab_test'] as const;
 export type AuditRecordType = (typeof AUDIT_RECORD_TYPES)[number];
 
 /** Who did it: a person, an AI agent acting for a person, or the system itself. */
