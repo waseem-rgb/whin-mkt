@@ -64,7 +64,14 @@ export type VersionRow = {
   created_by: string | null;
   created_by_name: string;
   created_at: Date;
+  /** M05-05: the Content agent's run that wrote this version, and its AI chip (null: written by a person). */
+  ai_run_id?: string | null;
+  ai_draft?: AiDraftMarker | null;
+  ai_review?: 'accepted' | 'dismissed' | null;
 };
+
+/** M05-05: what an AI-drafted version keeps for its AI chip (fixed with the version). */
+export type AiDraftMarker = { agent: 'content'; confidence: string; reasons: string[]; fixes: string[]; brief: Record<string, string> };
 
 export type CommentRow = { id: string; item_id: string; version: number; parent_id: string | null; body: string; author_id: string; author_name: string; created_at: Date; edited_at: Date | null; sample: boolean };
 
@@ -87,6 +94,8 @@ export function versionView(row: VersionRow) {
     decidedAt: row.decided_at?.toISOString() ?? null,
     decisionReason: row.decision_reason,
     inboxRequestId: row.inbox_request_id,
+    // M05-05: the "AI draft" marker with the run log's id.
+    aiDraft: row.ai_run_id && row.ai_draft ? { runId: row.ai_run_id, ...row.ai_draft, review: row.ai_review ?? null } : null,
   };
 }
 

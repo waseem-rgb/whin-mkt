@@ -6,6 +6,7 @@ import { contentDisposition } from './asset-rules.js';
 import { AssetsService } from './assets.service.js';
 import { BrandKitsService } from './brand-kits.service.js';
 import { ContentApprovalService } from './content-approval.service.js';
+import { ContentDraftService } from './content-draft.service.js';
 import { TemplatesService } from './templates.service.js';
 
 /** M05-01: brand kits. content:view reads; content:edit saves and restores (Agency: their brands only). */
@@ -208,6 +209,7 @@ export class TemplatesController {
   constructor(
     @Inject(TemplatesService) private readonly templates: TemplatesService,
     @Inject(ContentApprovalService) private readonly approval: ContentApprovalService,
+    @Inject(ContentDraftService) private readonly drafts: ContentDraftService,
   ) {}
 
   @Get()
@@ -251,6 +253,22 @@ export class TemplatesController {
   @RequirePermission('content:edit')
   create(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.templates.create(company, body);
+  }
+
+  /** M05-05: "Draft with AI" (content:edit + agents:use, checked in the service too). */
+  @Post('draft')
+  @HttpCode(200)
+  @RequirePermission('agents:use')
+  draft(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.drafts.draft(company, auth.user.language, body);
+  }
+
+  /** M05-05: the AI chip of an AI draft — Accept or Dismiss. */
+  @Post(':id/ai-draft')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  decideAiDraft(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.templates.decideAiDraft(company, id, body);
   }
 
   @Get(':id')

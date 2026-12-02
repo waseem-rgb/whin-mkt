@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, Card, Chip, FactList, IconButton, Modal, PageHeader, SelectField, SideSheet, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
+import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import {
   fieldKey,
   type Preview,
   PUBLIC_VARIABLES,
+  fixText,
   STATUS_TONES,
   statusKey,
   type TemplateBody,
@@ -28,6 +30,7 @@ import {
   VARIABLES,
   variableKey,
 } from '@/lib/templates';
+import { AiRunLog } from './ai-run-log';
 import { TemplateComments } from './template-comments';
 import { TemplateChecks, TemplatePreview } from './template-preview';
 
@@ -72,6 +75,7 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
   const [focused, setFocused] = useState<string>('body');
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [runLog, setRunLog] = useState(false);
   const inputs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
 
   const savedBody = useMemo(() => (template ? JSON.stringify({ ...emptyBody(channel), ...template.latest.body }) : ''), [template, channel]);
@@ -154,6 +158,20 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
     router.refresh();
   }
 
+  /** M05-05: the AI chip of an AI draft — Accept keeps it, Dismiss archives it. */
+  async function decideAi(decision: 'accepted' | 'dismissed') {
+    setBusy(`ai-${decision}`);
+    const result = await api(`/v1/templates/${template!.id}/ai-draft`, { method: 'POST', body: { decision } });
+    setBusy(null);
+    if (!result.ok) {
+      setProblem(result.problem.message);
+      return;
+    }
+    toast.show({ tone: decision === 'accepted' ? 'success' : 'info', message: t(decision === 'accepted' ? 'templates.ai.acceptedToast' : 'templates.ai.dismissedToast') });
+    if (decision === 'dismissed') router.push('/content/templates');
+    else router.refresh();
+  }
+
   async function unlink(usageId: string) {
     const result = await api(`/v1/templates/${template!.id}/usages/${usageId}`, { method: 'DELETE' });
     if (!result.ok) {
@@ -228,6 +246,37 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           {template.status === 'draft' && template.approvedVersion !== null && <span className="content-muted">{t('templates.approvedStaysNote', { version: template.approvedVersion })}</span>}
           {template.status === 'draft' && dirty && template.can.submit && <span className="content-muted">{t('templates.saveFirst')}</span>}
           {template.sample && <Chip icon="info">{t('templates.sample')}</Chip>}
+          {latest?.aiDraft && <Chip icon="ai">{t('templates.ai.marker')}</Chip>}
+        </div>
+      )}
+      {template && latest?.aiDraft && (
+        <div className="tpl-ai-draft">
+          <AiChip
+            title={t('templates.ai.editorChip')}
+            confidence={latest.aiDraft.confidence}
+            reasons={[...latest.aiDraft.reasons, ...latest.aiDraft.fixes.map((fix) => fixText(t, fix))]}
+            labels={{
+              level: { high: t('copilot.chip.level.high'), medium: t('copilot.chip.level.medium'), low: t('copilot.chip.level.low') },
+              why: t('copilot.chip.why'),
+              accept: t('templates.ai.accept'),
+              change: t('templates.ai.change'),
+              dismiss: t('copilot.chip.dismiss'),
+              accepted: t('templates.ai.accepted'),
+            }}
+            state={latest.aiDraft.review === 'accepted' ? 'accepted' : 'open'}
+            busy={busy?.startsWith('ai-')}
+            onAccept={template.can.decideAiDraft ? () => void decideAi('accepted') : undefined}
+            onChange={() => inputs.current.body?.focus()}
+            onDismiss={() => void decideAi('dismissed')}
+          >
+            <p className="content-muted">{t('templates.ai.editorText')}</p>
+          </AiChip>
+          <div className="tpl-draft-actions">
+            <Button variant="tertiary" size="sm" icon="info" onClick={() => setRunLog(true)}>
+              {t('templates.ai.runLog')}
+            </Button>
+          </div>
+          {runLog && <AiRunLog runId={latest.aiDraft.runId} onClose={() => setRunLog(false)} />}
         </div>
       )}
       {latest?.status === 'rejected' && latest.decisionReason && (

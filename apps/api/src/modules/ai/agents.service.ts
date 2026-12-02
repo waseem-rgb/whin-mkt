@@ -366,6 +366,46 @@ export class AgentsService implements OnModuleInit {
   }
 
   /**
+   * M05-05: a feature whose result the service saves itself after the run (the Content agent's
+   * draft, saved as a Draft for review) counts as one write action of the agent. Before any model
+   * call: is there room for `count` more actions today (409 agent_daily_cap)?
+   */
+  async ensureDailyRoom(company: CompanyContext, agent: AgentKey, count = 1): Promise<void> {
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const settings = await this.ensureUsable(client, agent);
+      const facts = await this.settings.companyFacts(client, company.tenantId);
+      const today = await todayUsage(client, agent, facts.timeZone);
+      if (today.actions + count > settings.dailyActions) throw new ApiError(409, 'agent_daily_cap');
+    });
+  }
+
+  /**
+   * M05-05: reserves one write action on the run (a "running" step named `tool`, checked against
+   * the agent's on/off and daily action cap under the agent's lock, like "Act within limits"). The
+   * caller then settles it with settleAction (executed or refused).
+   */
+  async reserveAction(company: CompanyContext, agent: AgentKey, runId: string, tool: string, input: Record<string, unknown>): Promise<number> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const settings = await this.lockAgent(client, agent);
+      if (!settings.enabled) throw new ApiError(409, 'agent_off');
+      const facts = await this.settings.companyFacts(client, company.tenantId);
+      const today = await todayUsage(client, agent, facts.timeZone);
+      if (today.actions + 1 > settings.dailyActions) throw new ApiError(409, 'agent_daily_cap');
+      const { rows } = await client.query<{ seq: number }>('SELECT coalesce(max(seq), 0)::int + 1 AS seq FROM ai.run_steps WHERE run_id = $1', [runId]);
+      const seq = rows[0]!.seq;
+      await this.addStep(company.tenantId, runId, agent, seq, { kind: 'tool', tool, toolKind: 'write', input: maskPersonalData(input), outcome: 'running', durationMs: 0 }, client);
+      return seq;
+    });
+  }
+
+  async settleAction(company: CompanyContext, runId: string, seq: number, result: { executed: boolean; code?: string | null; output?: unknown; started: number }): Promise<void> {
+    await this.settleStep(company.tenantId, runId, seq, { outcome: result.executed ? 'executed' : 'refused', code: result.code ?? null, output: result.output ?? null, usage: {}, started: result.started });
+    if (result.executed) {
+      await this.database.inTenant(company.tenantId, (client) => client.query(`UPDATE ai.runs SET answer = coalesce(answer, '{}'::jsonb) || $2::jsonb WHERE id = $1`, [runId, JSON.stringify({ saved: maskPersonalData(result.output ?? null) })]));
+    }
+  }
+
+  /**
    * Live Cerebras check (M02 wave A): a tool's own validation (e.g. segment rules) can refuse input
    * that passed the registry's broad schema. That is the model's mistake, not a failed run: hand
    * the reason back as a refused step so the model can correct itself within the step limit.

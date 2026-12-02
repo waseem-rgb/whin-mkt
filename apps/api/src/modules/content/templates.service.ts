@@ -12,13 +12,13 @@ import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { type ErrorCode, type Language, LANGUAGES, messageIn } from '../../errors/messages.js';
 import { BrandVoiceService } from '../ai/brand-voice.service.js';
 import { inLanguage, normaliseText, runContentChecks, type Violation } from '../ai/content-checks.js';
-import { AuditService } from '../audit/audit.service.js';
+import { asAgent, AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { DEFAULT_KIT } from './brand-kit-rules.js';
 import { type BrandKitRendering, BrandKitsService } from './brand-kits.service.js';
-import { ContentApprovalService, ITEM_COLUMNS, type ItemRow, type VersionRow, versionView } from './content-approval.service.js';
+import { type AiDraftMarker, ContentApprovalService, ITEM_COLUMNS, type ItemRow, type VersionRow, versionView } from './content-approval.service.js';
 import { SEASON_NAMES, type Starter, STARTERS, starterByKey } from './starter-templates.js';
 import {
   allText,
@@ -45,7 +45,7 @@ import {
   whatsappMapping,
 } from './template-rules.js';
 
-type Target = { brandId: string; channel: TemplateChannel; language: Language; category: TemplateCategory };
+export type Target = { brandId: string; channel: TemplateChannel; language: Language; category: TemplateCategory };
 
 /** What a preview (and every save) finds. */
 export type Evaluation = {
@@ -78,7 +78,7 @@ export class TemplatesService {
 
   // ------------------------------------------------------------ the checks
 
-  private async country(company: CompanyContext): Promise<string> {
+  async country(company: CompanyContext): Promise<string> {
     return this.database.inTenant(company.tenantId, async (client) => (await client.query<{ country: string }>('SELECT country FROM tenant.companies')).rows[0]?.country ?? 'IN');
   }
 
@@ -241,8 +241,8 @@ export class TemplatesService {
     }
     if (query.archived !== '1') where.push('i.archived_at IS NULL');
     return this.database.inTenant(company.tenantId, async (client) => {
-      const { rows } = await client.query<ItemRow & { version: number; status: ContentStatus; body: TemplateBody; saved_at: Date; approved_version: number | null }>(
-        `SELECT ${ITEM_COLUMNS}, v.version, v.status, v.body, v.created_at AS saved_at, a.version AS approved_version
+      const { rows } = await client.query<ItemRow & { version: number; status: ContentStatus; body: TemplateBody; saved_at: Date; approved_version: number | null; ai_run_id: string | null }>(
+        `SELECT ${ITEM_COLUMNS}, v.version, v.status, v.body, v.created_at AS saved_at, a.version AS approved_version, v.ai_run_id
            FROM content.items i JOIN tenant.brands b ON b.id = i.brand_id
            JOIN LATERAL (SELECT * FROM content.item_versions x WHERE x.item_id = i.id ORDER BY version DESC LIMIT 1) v ON TRUE
            LEFT JOIN LATERAL (SELECT version FROM content.item_versions x WHERE x.item_id = i.id AND x.status = 'approved' ORDER BY version DESC LIMIT 1) a ON TRUE
@@ -273,6 +273,7 @@ export class TemplatesService {
           approvedVersion: row.approved_version,
           savedAt: row.saved_at.toISOString(),
           sample: row.sample,
+          aiDraft: Boolean(row.ai_run_id),
           snippet: this.snippet(row.channel as TemplateChannel, row.body, row.language as Language, row.brand_name),
           colours: colours.get(row.brand_id) ?? { primary: DEFAULT_KIT.colours.primary, background: DEFAULT_KIT.colours.background, text: DEFAULT_KIT.colours.text },
         })),
@@ -409,10 +410,21 @@ export class TemplatesService {
     return this.createItem(company, { target: target as Target, name: name!, season: season ?? null, starterKey: null, copiedFrom: null, body: input.body ?? {}, note });
   }
 
-  private async createItem(company: CompanyContext, input: { target: Target; name: string; season: string | null; starterKey: string | null; copiedFrom: string | null; body: unknown; note: string }) {
+  /**
+   * M05-05: the Content agent's draft, saved as version 1 in Draft status (never Approved, never
+   * submitted) with the AI draft marker and its run; written to the audit log as the agent acting
+   * for the person. The caller has already checked it (blocks are refused here again).
+   */
+  async createAiDraft(company: CompanyContext, input: { target: Target; name: string; body: unknown; runId: string; marker: AiDraftMarker; agentName: string }) {
+    return this.createItem(company, { target: input.target, name: input.name, season: null, starterKey: null, copiedFrom: null, body: input.body, note: '', ai: { runId: input.runId, marker: input.marker, agentName: input.agentName } });
+  }
+
+  private async createItem(company: CompanyContext, input: { target: Target; name: string; season: string | null; starterKey: string | null; copiedFrom: string | null; body: unknown; note: string; ai?: { runId: string; marker: AiDraftMarker; agentName: string } }) {
     if (!mayUseBrand(company, input.target.brandId)) throw ApiError.invalidFields([{ field: 'brandId', code: 'field_invalid' }]);
     const evaluation = await this.evaluate(company, input.target, input.body);
     this.refuseIfBad(evaluation);
+    // M05-05: an AI draft must also be in the template's language (a warning for people, a block for the agent).
+    if (input.ai && evaluation.warnings.some((warning) => warning.code === 'language_mismatch')) throw ApiError.invalidFields([{ field: 'body', code: 'field_invalid' }]);
     const id = await this.database.inTenant(company.tenantId, async (client) => {
       await this.activeBrand(client, company, input.target.brandId);
       const { rows } = await client.query<{ id: string }>(
@@ -422,8 +434,8 @@ export class TemplatesService {
       );
       const itemId = rows[0]!.id;
       await client.query(
-        `INSERT INTO content.item_versions (item_id, version, body, warnings, note, created_by, created_by_name) VALUES ($1, 1, $2, $3, $4, $5, $6)`,
-        [itemId, JSON.stringify(evaluation.body), JSON.stringify(this.savedWarnings(evaluation)), input.note, company.userId, company.userName],
+        `INSERT INTO content.item_versions (item_id, version, body, warnings, note, created_by, created_by_name, ai_run_id, ai_draft) VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8)`,
+        [itemId, JSON.stringify(evaluation.body), JSON.stringify(this.savedWarnings(evaluation)), input.note, company.userId, company.userName, input.ai?.runId ?? null, input.ai ? JSON.stringify(input.ai.marker) : null],
       );
       await this.audit.record(client, {
         action: 'create',
@@ -438,7 +450,9 @@ export class TemplatesService {
           status: 'draft',
           ...(input.starterKey && { starter: input.starterKey }),
           ...(input.copiedFrom && { copiedFrom: input.copiedFrom }),
+          ...(input.ai && { aiDraft: true, runId: input.ai.runId, confidence: input.ai.marker.confidence }),
         },
+        ...(input.ai && { actor: asAgent(input.ai.agentName, { id: company.userId, name: company.userName }) }),
       });
       return itemId;
     });
@@ -564,8 +578,42 @@ export class TemplatesService {
         comment: this.approval.mayComment(company),
         duplicate: can(company, 'content:edit'),
         link: can(company, 'campaigns:edit'),
+        // M05-05: Accept or Dismiss the AI chip of an AI draft (once, while it is the newest Draft).
+        decideAiDraft: editable && Boolean(latest.ai_run_id) && !latest.ai_review && latest.status === 'draft',
       },
     };
+  }
+
+  /**
+   * M05-05: POST /v1/templates/:id/ai-draft { decision: 'accepted' | 'dismissed' } — the AI chip of
+   * an AI-drafted version. Accept keeps it as the person's Draft (they edit and submit it as usual);
+   * Dismiss archives the template (it was never used or submitted). Once per draft, audited.
+   */
+  async decideAiDraft(company: CompanyContext, id: string, body: unknown) {
+    if (!can(company, 'content:edit')) throw ApiError.forbidden();
+    const input = objectWithOnly(body, ['decision']);
+    if (input.decision !== 'accepted' && input.decision !== 'dismissed') throw ApiError.invalidFields([{ field: 'decision', code: 'invalid_choice' }]);
+    const decision = input.decision;
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const item = await this.approval.item(client, company, id, true);
+      if (item.archived_at) throw new ApiError(409, 'content_archived');
+      const latest = await this.approval.latest(client, item.id, true);
+      if (!latest.ai_run_id) throw new ApiError(409, 'template_not_ai_draft');
+      if (latest.ai_review || latest.status !== 'draft') throw new ApiError(409, 'template_ai_draft_decided');
+      if (decision === 'dismissed') {
+        const used = await client.query('SELECT 1 FROM content.template_usages WHERE item_id = $1 LIMIT 1', [item.id]);
+        if (used.rowCount) throw new ApiError(409, 'template_ai_draft_decided');
+      }
+      await client.query('UPDATE content.item_versions SET ai_review = $2 WHERE id = $1', [latest.id, decision]);
+      if (decision === 'dismissed') await client.query('UPDATE content.items SET archived_at = now(), updated_by = $2, updated_at = now() WHERE id = $1', [item.id, company.userId]);
+      await this.audit.record(client, {
+        action: decision === 'accepted' ? 'accept' : 'dismiss',
+        record: { type: 'content_template', id: item.id, label: `${item.name} · v${latest.version}` },
+        before: { aiReview: null },
+        after: { aiReview: decision, runId: latest.ai_run_id, suggestedBy: 'Content agent', ...(decision === 'dismissed' && { archived: true }) },
+      });
+    });
+    return this.get(company, 'en', id);
   }
 
   private itemView(item: ItemRow) {

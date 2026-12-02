@@ -102,9 +102,27 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 13. As Sam Agency: comment on and submit a Lotus Home template; no Approve button in the Inbox (Agency never approves). As Rohan (Viewer): no Submit, Withdraw or comment box.
 14. Arabic and phone width: the Inbox content review (preview, checks, changes) mirrors and fits at 390 px.
 
-## Later M05 stories
+## M05-05 · Content agent drafts
 
-_The section for M05-05 (Content agent drafts) is added when that story is built._
+With the local test AI (this copy uses the fake provider, no real AI) every draft is a **fixed sample text** per channel and language ("Something new for you at Lotus Home…"); it does not use your brief's words. That is expected: these steps test the flow, the checks and the safety rules, not the writing. See step 15 to try a real model.
+
+1. As Arjun open **Content → Templates**. Expected: next to **New template** a **Draft with AI** button. As Rohan (Viewer) the button is not there, and opening http://localhost:3200/content/templates/draft says you have no access.
+2. As Arjun click **Draft with AI**. Expected: a form with Brand, Channel, Category, the languages (your own is ticked), Goal, Audience, Offer, Key points, Tone notes, an optional name, and the note that customers' personal details are hidden before anything reaches the AI.
+3. Click **Write drafts** with an empty Goal. Expected: "Say what the message should achieve." and nothing happens. Untick every language and try again with a goal: "Choose at least one language."
+4. Brand **Lotus Home**, Channel **SMS**, tick **English**, **Arabic** and **Hindi**, Goal "Bring back last year's Diwali buyers", Offer "Code FEST20", then **Write drafts**. Expected: "The Content agent is writing and checking your drafts…", then three cards, one per language, each titled "AI draft · English / Arabic / Hindi" with a confidence (e.g. High confidence 86 %), **Draft** and **AI draft** chips, the SMS preview in that language (Arabic right to left), and "All checks passed". Every SMS ends with an opt-out line (e.g. "Reply STOP to opt out.").
+5. On the Arabic card click **Why?**. Expected: short reasons in Arabic. Click **Run log**. Expected: a side sheet with the steps: model steps, `templates.draft` **Done**, and `templates.saveDraft` **Done** (the save).
+6. On the English card click **Keep this draft**. Expected: "Kept as your draft…" and the card shows **Kept as your draft**. On the Hindi card click **Dismiss**. Expected: "Dismissed: this draft was archived." — it no longer appears in Templates.
+7. On the Arabic card click **Change**. Expected: the template editor opens; the status is **Draft**, an **AI draft** chip, and the box "Written by the Content agent" with its confidence, **Keep this draft / Change / Dismiss** and **Run log**. Change a word and **Save**: version 2 (written by you, no AI box), then **Submit for approval** works exactly as in M05-04. Nothing was ever approved or submitted by the AI.
+8. Back on **Templates**. Expected: the new drafts show **Draft** and **AI draft**.
+9. Other channels: draft one **Email**, one **WhatsApp**, one **Social post** and one **Landing page** for Lotus Home in English. Expected: each preview has the channel's own fields (email subject and preheader with the brand footer; WhatsApp header, body, footer and a **Stop offers** quick reply; social post without any personal variable; landing page headline and text) and "All checks passed".
+10. Correction by the agent: draft an SMS with Key points "test recovery". Expected: the draft is saved normally; its **Run log** shows `templates.draft` **Refused** (it used an unknown variable `{{customer_name}}` and the claim "guaranteed") and then **Done** — the agent fixed it after being told exactly what was wrong.
+11. Wrong language: draft a **Social post** in **Hindi** only with Tone notes "test wrong language". Expected: a Hindi draft is saved; the run log shows a first **Refused** (it was in English), then **Done**.
+12. UAE opt-out: as Layla (Desert Bloom) draft an **SMS** in Arabic, English and Hindi. Expected: every draft ends with the UAE opt-out using **7726** ("للإلغاء أرسل B إلى 7726", "To stop, send B to 7726", "रोकने के लिए B लिखकर 7726 पर भेजें।").
+13. Limits: as Priya open **Settings → AI & agents**, set the Content agent's **actions a day** to 1, then as Arjun draft twice. Expected: the second time "…daily limit…" (agent_daily_cap) and no AI is called. Switch the Content agent **off**: drafting says the agent is switched off. Put both back (on, 20).
+14. Who may draft: Sam Agency (switched to Lotus Retail) sees only **Lotus Home** in the Brand list and can draft for it. Priya → **Settings → Audit log**: the template "… · v1" was **created by "Content agent" for Arjun Mehta** with the run, and the Keep / Dismiss decisions are listed.
+15. Arabic and phone width: switch to Arabic and 390 px: the form and the result cards mirror and fit, buttons are full width.
+
+**Trying a real model (owner only, costs a little):** in the main copy's `.env` set `AI_PROVIDER=cerebras` with your Cerebras key (and, for local trials only, `AI_RESIDENCY_DEV_ALLOW=on`), restart with `pnpm start:all`, and repeat steps 4, 9 and 12 with your own brief: the drafts then follow your brief and brand voice. To score the agent on the golden cases run `pnpm --filter @whin-mkt/api eval:live --agents content` (shows the estimated cost) and then the same with `--yes` (6 template-draft cases were added to the content set).
 
 ---
 
@@ -114,5 +132,7 @@ _The section for M05-05 (Content agent drafts) is added when that story is built
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Asset library | | | | | | | | |
 | Asset page with AI chip | | | | | | | | |
+| Draft with AI (form and result cards) | | | | | | | | |
+| Template editor AI draft chip and run log | | | | | | | | |
 | Brand kit page | | | | | | | | |
 | Campaign Assets tab | | | | | | | | |

@@ -4,6 +4,7 @@
 // or a key.
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
+import { fakeContentDraftStep } from './fake-content-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
 
 export type AiMessage = { role: 'user' | 'assistant'; content: string };
@@ -143,6 +144,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     const step = Number(request.meta?.step ?? 1);
     // M01-07: the draft run (only segments.draft offered).
     if (request.meta?.agent === 'audience' && tools.length === 1 && tools[0] === 'segments.draft') return fakeAudienceDraft(request, step);
+    // M05-05: the Content agent's template draft (templates.draft offered).
+    if (request.meta?.agent === 'content' && tools.includes('templates.draft')) return fakeContentDraftStep(request);
     // M02-06: the brand voice preview (content.check offered).
     if (request.meta?.agent === 'content' && tools.includes('content.check')) return fakeContentRewrite(request, step);
     // M03-05: the Strategist agent's plan draft.
