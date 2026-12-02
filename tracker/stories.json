@@ -1102,11 +1102,11 @@
    ],
    "priority": "Must",
    "size": "S",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M05-01-brand-kit",
    "startedAt": "2026-12-02",
-   "builtAt": null,
+   "builtAt": "2026-12-02",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01, M02, M03, M04 closed (--force)."
