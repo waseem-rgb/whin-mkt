@@ -121,6 +121,8 @@ export type Utm = { source: string; medium: string; campaign: string; content: s
 
 export type Activity = {
   id: string;
+  /** M05 system test (WD-35): scheduled or running with a template version that is not approved (a warning). */
+  contentNotApproved?: { itemId: string; name: string; version: number; status: string }[];
   campaignId: string;
   type: ActivityType;
   name: string;

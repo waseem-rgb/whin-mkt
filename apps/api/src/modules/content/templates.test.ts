@@ -387,7 +387,7 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
   // ------------------------------------------------------------ the scheduling gate
 
   it('only approved content can be scheduled: activities, A/B variants and campaign submission (setting on and off)', async () => {
-    expect((await viewer.get('/v1/content-settings').expect(200)).body).toEqual({ approvedOnly: true, canEdit: false });
+    expect((await viewer.get('/v1/content-settings').expect(200)).body).toEqual({ approvedOnly: true, canEdit: false, flagged: [] });
     await marketer.put('/v1/content-settings').send({ approvedOnly: false }).expect(403);
     const campaign = (
       await manager
@@ -416,9 +416,21 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     // The setting off: the same steps go through.
     await owner.put('/v1/content-settings').send({ approvedOnly: false }).expect(200);
     await manager.patch(`/v1/campaigns/${campaign.id}/activities/${activity.id}`).send({ status: 'scheduled' }).expect(200);
+    // M05 system test: switched back on, the activity scheduled with a Draft is flagged (nothing changes).
+    const back = (await owner.put('/v1/content-settings').send({ approvedOnly: true }).expect(200)).body;
+    const flag = expect.objectContaining({ type: 'activity', targetId: activity.id, label: 'Gate broadcast', targetStatus: 'scheduled', itemId: template.id, version: 1, status: 'draft', campaign: { id: campaign.id, name: campaign.name } });
+    expect(back.flagged).toEqual([flag]);
+    expect((await viewer.get('/v1/content-settings').expect(200)).body.flagged).toEqual([flag]);
+    expect((await agency.get('/v1/content-settings').expect(200)).body.flagged).toEqual([]);
+    const activities = (await viewer.get(`/v1/campaigns/${campaign.id}/activities`).expect(200)).body.items;
+    expect(activities.find((row: { id: string }) => row.id === activity.id).contentNotApproved).toEqual([{ itemId: template.id, name: template.name, version: 1, status: 'draft' }]);
+    expect((await manager.get(`/v1/campaigns/${campaign.id}/activities`).expect(200)).body.items[0].status).toBe('scheduled');
     await manager.patch(`/v1/campaigns/${campaign.id}/activities/${activity.id}`).send({ status: 'draft' }).expect(200);
-    await owner.put('/v1/content-settings').send({ approvedOnly: true }).expect(200);
-    expect((await auditOf(LOTUS_ID)).filter((entry) => entry.record_type === 'content_settings').map((entry) => entry.after)).toEqual([{ approvedOnly: false }, { approvedOnly: true }]);
+    expect((await viewer.get('/v1/content-settings').expect(200)).body.flagged).toEqual([]);
+    expect((await auditOf(LOTUS_ID)).filter((entry) => entry.record_type === 'content_settings').map((entry) => entry.after)).toEqual([
+      { approvedOnly: false },
+      { approvedOnly: true, alreadyScheduledNotApproved: `${campaign.name} · Gate broadcast: ${template.name} v1` },
+    ]);
 
     // Approved: scheduling works; a later Draft version does not change what the activity uses.
     await marketer.post(`/v1/templates/${template.id}/submit`).expect(200);

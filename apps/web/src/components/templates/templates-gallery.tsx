@@ -22,6 +22,8 @@ import {
   STATUS_TONES,
   STATUSES,
   statusKey,
+  type ContentSettings,
+  type FlaggedUsage,
   type TemplateDetail,
   type TemplateList,
   type TemplateQuery,
@@ -43,7 +45,7 @@ function thumbFields(channel: Channel, snippet: { title: string; text: string })
  * seasons, which are duplicated into the company's own. M05-04: the company setting "Only approved
  * content can be scheduled".
  */
-export function TemplatesGallery(props: { list: TemplateList | null; starters: StarterList | null; brands: Brand[]; query: TemplateQuery; settings: { approvedOnly: boolean; canEdit: boolean } | null; canDraft?: boolean }) {
+export function TemplatesGallery(props: { list: TemplateList | null; starters: StarterList | null; brands: Brand[]; query: TemplateQuery; settings: ContentSettings | null; canDraft?: boolean }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -51,6 +53,7 @@ export function TemplatesGallery(props: { list: TemplateList | null; starters: S
   const tab = query.tab === 'starters' ? 'starters' : 'own';
   const [search, setSearch] = useState(query.q ?? '');
   const [approvedOnly, setApprovedOnly] = useState(props.settings?.approvedOnly ?? true);
+  const [flagged, setFlagged] = useState<FlaggedUsage[]>(props.settings?.flagged ?? []);
   const [starter, setStarter] = useState<StarterSummary | null>(null);
   const [creating, setCreating] = useState(false);
   const canEdit = (tab === 'own' ? props.list?.canEdit : props.starters?.canEdit) ?? false;
@@ -68,12 +71,13 @@ export function TemplatesGallery(props: { list: TemplateList | null; starters: S
 
   async function saveSetting(value: boolean) {
     setApprovedOnly(value);
-    const result = await api<{ approvedOnly: boolean }>('/v1/content-settings', { method: 'PUT', body: { approvedOnly: value } });
+    const result = await api<ContentSettings>('/v1/content-settings', { method: 'PUT', body: { approvedOnly: value } });
     if (!result.ok) {
       setApprovedOnly(!value);
       toast.show({ tone: 'error', message: result.problem.message });
       return;
     }
+    setFlagged(result.data.flagged ?? []);
     toast.show({ tone: 'success', message: t(value ? 'templates.setting.on' : 'templates.setting.off') });
   }
 
@@ -111,6 +115,24 @@ export function TemplatesGallery(props: { list: TemplateList | null; starters: S
           <p className="content-muted">{t(approvedOnly ? 'templates.setting.isOn' : 'templates.setting.isOff')}</p>
         )}
         <p className="content-muted">{t('templates.setting.help')}</p>
+        {approvedOnly && flagged.length > 0 && (
+          <div className="tpl-flagged" role="status">
+            <p>
+              <strong>{t('templates.setting.flaggedTitle', { count: flagged.length })}</strong> {t('templates.setting.flaggedHelp')}
+            </p>
+            <ul>
+              {flagged.map((row) => (
+                <li key={`${row.type}-${row.targetId}-${row.variant}`}>
+                  <Link href={row.type === 'activity' ? `/campaigns/${row.campaign.id}?tab=activities` : `/campaigns/${row.campaign.id}?tab=abTests`}>
+                    <bdi>{row.campaign.name}</bdi> · <bdi>{row.label}</bdi>
+                    {row.variant ? ` · ${row.variant}` : ''}
+                  </Link>{' '}
+                  — <bdi>{row.name}</bdi> {t('templates.setting.flaggedVersion', { version: row.version })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Card>
       <div className="tpl-toolbar">
         <SegmentedControl

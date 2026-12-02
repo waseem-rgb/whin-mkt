@@ -155,7 +155,11 @@ export class ActivitiesService {
         today: info.today,
         numberFormat: info.numberFormat,
         campaign: { id: campaign.id, name: campaign.name, status: campaign.status, channels: campaign.channels, startsOn: campaign.starts_on, endsOn: campaign.ends_on, budget: campaign.budget === null ? null : normaliseAmount(campaign.budget) },
-        items: rows.map((row) => this.view(row)),
+        // M05 system test (WD-35): scheduled or running with content that is not approved (a warning).
+        items: await (async () => {
+          const flagged = (await this.contentApproval.approvedOnly(client)) ? (await this.contentApproval.flagged(client, company, campaignId)).filter((row) => row.type === 'activity') : [];
+          return rows.map((row) => ({ ...this.view(row), contentNotApproved: flagged.filter((item) => item.targetId === row.id).map((item) => ({ itemId: item.itemId, name: item.name, version: item.version, status: item.status })) }));
+        })(),
         totals,
         owners: editable ? await this.owners(client) : [],
         can: {
