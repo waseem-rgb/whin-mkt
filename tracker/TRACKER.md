@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 43 of 106 stories done (41%) · To do: 61 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 43
+**Progress:** 44 of 106 stories done (42%) · To do: 61 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 44
 
 ## Modules
 
@@ -14,7 +14,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
-| M06 | Email marketing [3] | MVP | Building | 0/6 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M06-email-marketing.md) |
+| M06 | Email marketing [3] | MVP | Building | 1/6 | ██░░░░░░░░ 17% | — | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -123,7 +123,7 @@ Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverabilit
 | M06-03 | Send and schedule email | Must | M | To do |  |  |
 | M06-04 | Bounces, complaints and unsubscribes | Must | M | To do |  |  |
 | M06-05 | Email reports | Must | S | To do |  |  |
-| M06-06 | Third-party email providers (bring your own) | Must | M | Built | `story/M06-06-third-party-email-providers-bring-your-o` |  |
+| M06-06 | Third-party email providers (bring your own) | Must | M | Done | `story/M06-06-third-party-email-providers-bring-your-o` | 2026-12-02 |
 
 ## M07 · WhatsApp, SMS and push — Not started
 
