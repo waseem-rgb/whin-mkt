@@ -94,5 +94,7 @@
   "inbox.blocker.ownRequest": "أنت من قدّم هذا الطلب، لذلك يقرّر فيه شخص آخر.",
   "inbox.blocker.overLimit": "هذا الطلب يتجاوز حدّ الموافقة الخاص بك: يمكنك إعادته للتعديل أو رفضه، ويمكن لشخص لديه حدّ أعلى الموافقة عليه.",
   "inbox.agentForYou": "اقترح وكيلك الذكي هذا نيابةً عنك: الوكلاء يقترحون والأشخاص يوافقون.",
-  "inbox.waitingForYou": "بانتظارك"
+  "inbox.waitingForYou": "بانتظارك",
+  "inbox.reason": "السبب",
+  "inbox.reasonRequired": "اذكر سبب الرفض."
 }

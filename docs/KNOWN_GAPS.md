@@ -112,3 +112,8 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M05-02 | Renditions are made at upload with fixed channel presets; no crop focus, no new presets for old assets | Later |
 | M05-02 | Upload is one file at a time, as base64 JSON (≤ 15 MB file, 21 MB request); no drag-and-drop of many files, no resumable upload | Later |
 | M05-02 | A campaign's assets are only listed and attached (the Assets tab); activities, emails and templates do not use them yet, so "Used in" shows brand kits and campaigns only | M05-03 (templates), M06 (email) |
+| M05-03 | Templates are rendered only as previews (and `renderEmailHtml` for later use); nothing is sent, and WhatsApp templates are not submitted to Meta (the numbered placeholder mapping is kept for M07). India SMS DLT template ids are not stored on templates | M06 (email), M07 (WhatsApp/SMS) |
+| M05-03 | Templates are linked to activities and A/B variants from the template page (**Used in → Use in a campaign**); the campaign's activity sheet and A/B test form do not show or pick templates yet, and an A/B variant's own text is not replaced by the template | M06/M07 channel builders |
+| M05-03 | Templates cannot be archived or deleted yet; the gallery shows at most 300 and starters are fixed in code (no per-company starters, no assets/images inside templates) | Later |
+| M05-04 | Comments have no mentions or notifications; a send-back moves the version back to Draft (the comment stays in the Inbox history only) | Later |
+| M05-04 | The approval gate checks templates linked through **Used in** only; campaign briefs, activities and A/B variants that hold their own text (M04) are approved with the campaign as before | M06/M07 |

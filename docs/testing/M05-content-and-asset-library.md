@@ -68,9 +68,43 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 15. Sign in as Sam Agency (Lotus Retail). Expected: only Lotus Home assets are listed (no Republic Day banner, no PDF, no Lotus Kids logo); Upload requires a brand (only Lotus Home offered); **New folder** is offered but not Rename, Move or Delete. As Layla (Desert Bloom): only Desert Bloom's three assets.
 16. Phone width (390 px) and Arabic: the folders card sits above the tiles, the layout is mirrored, nothing needs sideways scrolling; light and dark both readable.
 
+## M05-03 · Templates per channel and language
+
+1. Sign in as Arjun (Marketer). Open **Content & assets → Templates**. Expected: four Lotus Home templates as cards with a small preview of the message: "Republic Day sale email (EN)" **Awaiting approval**, "Holi WhatsApp (EN)" **Draft**, "Diwali reminder SMS (HI)" **Rejected**, "Diwali WhatsApp greeting (EN)" **Approved**. Each card shows the channel and language.
+2. Choose **Channel → SMS**. Expected: only "Diwali reminder SMS (HI)". Clear it, choose **Status → Approved**: only the Diwali WhatsApp greeting. Clear it and type `gujiya` in the search: only "Holi WhatsApp (EN)" (search looks in the message text too).
+3. Click **Starters**. Expected: read-only starters for India's seasons (Diwali, Holi, Independence Day, Republic Day, Eid al-Fitr, Back to school) in English and Hindi, each with a lock chip "Starter". **Season → Diwali** shows only Diwali starters.
+4. Click the starter "Diwali · SMS" in Hindi. Expected: a side panel with the preview as an SMS bubble from Lotus Home ("…ऑफ़र बंद करने के लिए STOP भेजें।"), the line "Content checks: All checks passed" and **Use this starter**. Click it. Expected: "… was added to your templates as a Draft" and the editor opens on the copy (version 1, Draft).
+5. In the editor, click in **Message** and then on the `{{first_name}}` chip. Expected: `{{first_name}}` appears where the cursor was, the preview on the right updates within a second with "अनन्या" (the Hindi sample contact — never a real contact), and the counter under the field changes.
+6. Type `{{coupon}}` into the message. Expected: under **Content checks** a red "Fix" line says the variable is not in the list. Replace it with `{{offer_code|FEST}}`. Expected: the line goes away; the preview shows FEST20.
+7. Delete the words "STOP भेजें" (the opt-out). Expected: a red "Blocks saving" line asks for the opt-out text; **Save** answers "The content checks found something that must be fixed first…". Put the words back and **Save**. Expected: "Saved as version 2 (a Draft)."; **Versions** lists 2 and 1.
+8. Under the preview, read the SMS line. Expected: "… characters · Unicode (UCS-2) · 1 part(s) of up to 70". Paste a long text until it says 3 parts. Expected: a yellow warning "This SMS goes out in 3 parts…". Undo the change.
+9. Open "Holi WhatsApp (EN)". Expected: the preview as a WhatsApp chat bubble with the header, the body, the footer and two buttons ("Shop for Holi", "Stop offers"); below it "Sent to Meta with numbered placeholders: {{1}} → {{first_name}}…". Remove the "Stop offers" button. Expected: a yellow warning that Meta recommends a "Stop offers" quick reply (saving is still allowed). Don't save.
+10. Click **New template**, name it "Test push", Brand Lotus Home, Channel Push, Language Arabic, **Continue**. Type a title and message in Arabic. Expected: the fields and the preview run right to left; the preview shows the sample name "سارة" for `{{first_name}}`. **Create template**. Expected: the editor of the new Draft.
+11. On any template click **Duplicate**. Expected: "… (copy)" opens as version 1, Draft.
+12. Sign in as Rohan (Viewer). Expected: Templates and every template open read-only: no New template, no Save, no Submit, no variable chips; comments can be read but not written.
+13. Sign in as Sam Agency (Lotus Retail). Expected: only Lotus Home templates. As Layla (Desert Bloom, Arabic): one template "رمضان كريم · واتساب" (Draft); **Starters** shows the UAE's seasons (Ramadan, Eid al-Fitr, National Day, Summer, Back to school) in English and Arabic; the UAE SMS starters end with "للإلغاء أرسل B إلى 7726".
+14. Phone width (390 px) and Arabic: the cards stack, the editor puts the preview under the fields, nothing needs sideways scrolling; light and dark both readable.
+
+## M05-04 · Approval workflow for content
+
+1. As Arjun open "Holi WhatsApp (EN)" and click **Submit for approval**. Expected: "Sent for approval. It waits in the Inbox."; the status chip says **Awaiting approval**; the fields are locked ("It cannot be changed while it waits. Withdraw it to change it.").
+2. Open the **Inbox** as Arjun (**Raised by me**). Expected: the request "Holi WhatsApp (EN) · v1"; opening it shows "You raised this request, so someone else decides it." and no Approve button.
+3. Sign in as Kavya (Marketing manager, `manager@lotusretail.test`). Open the **Inbox**. Expected: "Republic Day sale email (EN) · v1" and "Holi WhatsApp (EN) · v1" wait for her. Open the Republic Day one. Expected: **The content** card with the email (inbox line with subject and preheader, then the branded email with the Lotus Home logo, the text with "Dear Sam," and the footer with the unsubscribe link), **Content checks** "All checks passed", and "No version was approved before: this is the first."
+4. Click **Reject**, then **Reject** in the dialog without writing anything. Expected: "Say why it is rejected." — nothing is rejected. Write "Mention the store opening hours" and **Reject**. Expected: the request is Rejected; the template shows **Rejected** with "Rejected by Kavya Nair: Mention the store opening hours", and **Details** shows who and when.
+5. Open the Holi request and **Approve**. Expected: the template shows **Approved**, "Approved by Kavya Nair" with the time.
+6. As Arjun edit the approved Holi template (change one word) and **Save**. Expected: version 2, **Draft**, and the note "Version 1 stays approved and in use until this Draft is approved." Submit it. As Kavya open the request. Expected: "Changed since version 1 (approved)" with the old and new text side by side.
+7. As Arjun open the template while it waits and click **Withdraw**, confirm. Expected: "Withdrawn. It is a Draft again."; in Kavya's Inbox the request shows **Withdrawn**.
+8. Comments: on "Diwali reminder SMS (HI)" Expected: Kavya's comment and Arjun's reply under it (a thread). As Arjun write a comment and **Send comment**. Expected: it appears with **Change**; change the text within 5 minutes and **Save comment**: it shows "changed". After 5 minutes the **Change** button is gone (the text is fixed).
+9. "Diwali WhatsApp greeting (EN)" → **Used in**. Expected: "Diwali offer · Diwali offer broadcast" with "Version 1 · Approved".
+10. Scheduling only approved content: as Kavya create a campaign (any dates in January, channel WhatsApp, a list) with a WhatsApp activity in Draft. Open the Holi template (version 2 Draft) → **Use in a campaign**, pick that activity and **Version 2 · Draft**, **Use it here**. Then on the campaign set the activity's status to **Scheduled**. Expected: refused with "Only approved content can be scheduled. Get the template version approved first, or choose an approved version." **Submit** on the campaign is refused with the same message.
+11. As Priya (Owner) open **Templates** and untick **Only approved content can be scheduled**. Expected: "Content can now be scheduled without approval."; the activity can now be Scheduled. Tick it again (it is on by default). As Arjun the setting is shown as a sentence, not a checkbox.
+12. As Priya open **Settings → Audit log**. Expected: entries for the template's submit, reject and approve (by Kavya), the comment and its change, the usage link and the setting change.
+13. As Sam Agency: comment on and submit a Lotus Home template; no Approve button in the Inbox (Agency never approves). As Rohan (Viewer): no Submit, Withdraw or comment box.
+14. Arabic and phone width: the Inbox content review (preview, checks, changes) mirrors and fits at 390 px.
+
 ## Later M05 stories
 
-_Sections for M05-03 (templates per channel and language), M05-04 (content approval) and M05-05 (Content agent drafts) are added when those stories are built._
+_The section for M05-05 (Content agent drafts) is added when that story is built._
 
 ---
 
