@@ -99,9 +99,49 @@ The seed has two emails built from blocks: **Festive gift guide · email builder
 | 15 | Sign in as **Layla** (Desert Bloom), language **Arabic**. Open **مجموعة رمضان · منشئ البريد (AR)** in the builder. | Everything is right to left; in the preview the text is right aligned, the first product sits on the **right**, prices show as `149.00 د.إ.`, and the footer link reads **لإلغاء الاشتراك في رسائل العروض**. Mobile + Dark work as in step 9. Lotus Retail's templates are not visible. | | |
 | 16 | Matrix: English, Arabic and Hindi; light and dark app theme; widths 1440 / 834 / 390. | At 390 the blocks, the email and the settings sit one under the other; buttons stay at least 40 px; nothing overlaps. | | |
 
+## M06-03 · Send and schedule email
+
+The seed has, for **Lotus Home**: an approved block email **Winter sale preview email (EN)**, a list **Winter sale early access** (10 customers with email consent), the **Diwali gift guide email** already sent on 8 November (10 recipients: delivered, opened, clicked, one soft bounce, one hard bounce) and **Winter sale preview** scheduled 7 days ahead at 10:00 India time with best-time sending on. Every email of this story lands in Mailpit (http://localhost:8026).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | Sign in as **Arjun**. **Campaigns** → **Email sends**. | The list shows **Diwali gift guide email** (**Sent**, 10 of 10) and **Winter sale preview** (**Scheduled**, with its date). | | |
+| 2 | Open **Diwali gift guide email**. | **The send** facts (approved email, subject, from `offers@mail.lotus-home.example`, audience, time in Asia/Kolkata); **Recipients 10**, **Sent 10**; **What happened next** shows delivered, opened, clicked and bounced counts; the recipients table shows each address with **Sent** and what happened (one **Soft bounce** with 3 tries, one **Bounced**). Filter **Status** works. | | |
+| 3 | Open **Campaigns → Diwali offer → Activities**, open the email activity and click **Set up the email send**. | The Diwali send opens (an activity has one send). | | |
+| 4 | **Email sends → New email send**. Name `Hand test`, brand **Lotus Home**, approved email **Winter sale preview email (EN)**, sender `offers`, domain **mail.lotus-home.example · verified**, audience **Winter sale early access · list**, offer code `WINTER20`, store link `https://lotus-home.example/winter`. **Save as draft**. | The draft opens. **Who gets it** shows 10 in the audience, how many will receive it, and how many are left out for no consent, suppression, sandbox or no usable address. Only approved emails are offered in **Approved email**. | | |
+| 5 | Type `http://lotus-home.example` as store link and save. | Refused: the field asks for a full https:// address. Put the https link back. | | |
+| 6 | In **Test send** tick yourself and **Priya**, then **Send the test**. | "Test sent to 2 of 2"; in Mailpit two emails with a subject starting **[TEST]**, the Lotus Home footer with its postal address and an **Unsubscribe** link. | | |
+| 7 | **When it goes out** → **At a date and time**: tomorrow, `10:00`, **Asia/Dubai**, tick **Send at the best time for each person**, **Schedule**. | "Send scheduled"; the status is **Scheduled** and **Goes out** shows tomorrow 10:00 (Asia/Dubai). Try a time in the past first: it is refused. | | |
+| 8 | Click **Cancel the schedule** and confirm. | Back to **Draft**; nothing was sent. | | |
+| 9 | **When it goes out** → **Now** → **Send now** → confirm. Wait about 10 seconds (the page refreshes itself). | Status **Sending**, then **Sent**; **Sent** equals **Will receive it**; anyone left out shows **Not sent** with the reason (for example **On the suppression list**). In Mailpit each email has the headers `List-Unsubscribe` (an address ending `/eu/…`) and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (Mailpit → the email → **Headers**). **Settings → Audit log** shows the schedule and the start. | | |
+| 10 | Sign in as **Priya**, open **Brands → Lotus Home → Brand kit**, clear the footer's postal address and save. As Arjun, make a new draft for Lotus Home and click **Send now** (or **Send the test**). | Refused: "The brand kit footer has no postal address". Put the address back. | | |
+| 11 | **Content → Templates**, open **Festive gift guide · email builder (EN)** in the builder and click **Send a test to me**. | A toast says the test was sent; in Mailpit an email to Arjun with **[TEST]** in the subject. With unsaved changes the button is disabled. | | |
+| 12 | Try to send a template that is not approved: open **Republic Day sale email** (awaiting approval) — it is not offered in **Approved email**. | Only approved versions can be picked; a send is never made from an unapproved version. | | |
+| 13 | Sign in as **Rohan** (Viewer). Open **Email sends** and the Diwali send. | He can read everything; there is no **New email send**, no test, no schedule, no cancel. Addresses are shown in full only if his role can see contacts; otherwise partly hidden with a note. | | |
+| 14 | Sign in as **Sam Agency**. Open **Email sends**. | Only Lotus Home sends; Lotus Kids is never offered. | | |
+| 15 | Switch the language to **Arabic**, then **Hindi**; make the window 390 px wide. | The pages are translated; in Arabic they read right to left; at 390 px the cards sit one under the other. | | |
+
+## M06-04 · Bounces, complaints and unsubscribes
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | Sign in as **Priya**. **Settings → Channels → Open the suppression list**. | Counts by reason (hard bounce 2, repeated soft bounces 1, spam complaint 1, unsubscribed 1, added by hand 1, plus any from your tests) and the list: `yash.malhotra@example.in` and `old.mailbox@example.in` (**Hard bounce**), `always.full@example.in` (**Repeated soft bounces**), `not.interested@example.in` (**Spam complaint**), `moved.away@example.in` (**Unsubscribed**, from the unsubscribe link), `competitor.watch@example.in` (**Added by hand**, with a note). | | |
+| 2 | Search `yash`; filter **Reason → Hard bounce**; **Brand → Lotus Home**; **State → All**. | The list narrows each time. `yash.malhotra@example.in` links to the contact, whose timeline shows **Added to the email suppression list**. | | |
+| 3 | **Add an address**: `hand.test@example.in`, every brand, a note. Add it again. | Added (audit log entry). The second time: "already on the suppression list". | | |
+| 4 | On `hand.test@example.in` open the row menu → **Lift**. Try with the reason `ok`. Then type `Asked to hear from us again by phone` and **Lift**. | Lift stays disabled until the reason has 5 characters; then the row moves to **Lifted** with who and when (**State → Lifted**). The audit log has a **lift** entry with the reason. | | |
+| 5 | **Lift** `not.interested@example.in` (a complaint). | An extra box must be ticked ("I confirm they asked to receive email again") before **Lift** works. The note says lifting does not give consent back. | | |
+| 6 | **Export CSV**. Open the file in a spreadsheet. | The rows match the filters; a value starting with `=` shows as text (no formula runs). The audit log shows the export. | | |
+| 7 | Sign in as **Arjun** (Marketer). Open the suppression list. | He can read and add; there is no **Lift**. | | |
+| 8 | Sign in as **Rohan** (Viewer). Open the suppression list. | Read only; addresses are partly hidden and there is no search if the role cannot see contacts; no export, add or lift. | | |
+| 9 | Sign in as **Sam Agency**. | Only Lotus Home suppressions (and the brand must be chosen when adding). | | |
+| 10 | One-click unsubscribe: in Mailpit open an email from step 9 of M06-03, click its **Unsubscribe** link. | A page with the Lotus Home name and the partly hidden address asks you to confirm; nothing changes before you press **Unsubscribe**. After pressing: "Done…". The address is now **Unsubscribed** on the suppression list, and the contact's email consent shows **withdrawn** (source: unsubscribe link in an email). | | |
+| 11 | In **Terminal**: `curl -i -X POST -d 'List-Unsubscribe=One-Click' '<the /eu/… address from the email's List-Unsubscribe header>'` for another recipient. | `HTTP/1.1 200`; that address is suppressed at once (this is what Gmail or Outlook do with the one-click button). A changed or made-up address answers 404. | | |
+| 12 | Bounces and complaints come from the provider's reports. **Settings → Channels → Lotus Home → Simulate an event**: choose the soft bounce event for a recipient of your send from M06-03 step 9 and send it; open the send's recipients. Repeat it twice more for the same address. Then simulate a **Hard bounce** and a **Spam complaint** for two other recipients. | After the first soft bounce the recipient shows **Waiting** with "Soft bounce: tried again later" (tried again after 15 minutes, then 60; at most 3 tries); after 3 soft bounces in 30 days the address is suppressed (**Repeated soft bounces**). A hard bounce or complaint suppresses at once and shows on the contact's timeline and in the audit log. | | |
+| 13 | Arabic and Hindi; 390 px. | Translated; Arabic right to left; the filters and table fit at 390 px. | | |
+
 ## Later M06 stories
 
-M06-03 (send and schedule email; every email passes the sending gate above), M06-04 (bounces, complaints and unsubscribes) and M06-05 (email reports): their sections are added here when they are built.
+M06-05 (email reports): its section is added here when it is built.
 
 ---
 
@@ -111,6 +151,9 @@ M06-03 (send and schedule email; every email passes the sending gate above), M06
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Settings → Channels | | | | | | | | |
 | Content → Templates → Email builder | | | | | | | | |
+| Campaigns → Email sends (set-up, schedule, progress) | | | | | | | | |
+| Settings → Channels → Suppression list | | | | | | | | |
+| Unsubscribe page (/unsubscribe/email/…) | | | | | | | | |
 
 ## Sign-off
 

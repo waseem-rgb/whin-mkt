@@ -20,6 +20,7 @@ import {
   type Tone,
   useToast,
 } from '@whinora/whin-ui';
+import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
@@ -134,6 +135,9 @@ export function ChannelsSettings(props: Props) {
   return (
     <div className="settings-stack channels-settings">
       <p className="muted settings-note">{props.canManage ? t('channels.intro') : t('channels.readOnly')}</p>
+      <p className="muted settings-note">
+        <Link href="/settings/channels/suppressions">{t('sends.suppression.open')}</Link>
+      </p>
       {channels.length > 1 && (
         <SegmentedControl
           label={t('channels.brand')}

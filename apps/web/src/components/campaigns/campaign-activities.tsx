@@ -2,6 +2,7 @@
 
 import { Button, Card, CheckboxField, ConfirmDialog, DataGrid, DateField, EmptyState, ErrorState, type GridColumn, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
 import { CopyValue } from '@whinora/whin-ui/mkt';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/i18n/dates';
@@ -289,6 +290,11 @@ function ActivitySheet(props: { page: ActivitiesPage; activity: Activity | null;
       footer={(requestClose) => (
         <>
           <Button onClick={requestClose}>{readOnly ? t('campaigns.bulk.close') : t('campaigns.activity.cancel')}</Button>
+          {activity && activity.type === 'email' && (
+            <Link className="btn btn-outline" href={`/campaigns/sends/new?activity=${activity.id}`}>
+              {t('sends.fromActivity')}
+            </Link>
+          )}
           {activity && full && (
             <Button variant="tertiary" icon="delete" disabled={busy} onClick={() => setRemoving(true)}>
               {t('campaigns.activity.remove')}

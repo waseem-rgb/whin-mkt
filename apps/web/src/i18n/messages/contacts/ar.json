@@ -215,5 +215,7 @@
   "contacts.erasedNoPermission": "لا يمكن إعادة إضافة هذا الشخص إلا لمن يدير طلبات الخصوصية.",
   "contacts.copyLink": "نسخ رابط التفضيلات",
   "contacts.linkCopied": "تم نسخ رابط التفضيلات. أرسله إلى هذا الشخص فقط: فهو يفتح تفضيلاته دون كلمة مرور.",
-  "contacts.linkFailed": "تعذّر نسخ الرابط."
+  "contacts.linkFailed": "تعذّر نسخ الرابط.",
+  "contacts.event.email-suppressed": "أُضيف إلى قائمة حظر البريد",
+  "contacts.consentSource.list-unsubscribe": "رابط إلغاء الاشتراك في بريد"
 }

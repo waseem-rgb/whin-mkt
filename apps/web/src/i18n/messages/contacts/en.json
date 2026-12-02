@@ -215,5 +215,7 @@
   "contacts.erasedNoPermission": "Only someone who manages privacy requests can add this person again.",
   "contacts.copyLink": "Copy preference link",
   "contacts.linkCopied": "Preference link copied. Send it only to this person: it opens their preferences without a password.",
-  "contacts.linkFailed": "The link could not be copied."
+  "contacts.linkFailed": "The link could not be copied.",
+  "contacts.event.email-suppressed": "Added to the email suppression list",
+  "contacts.consentSource.list-unsubscribe": "Unsubscribe link in an email"
 }

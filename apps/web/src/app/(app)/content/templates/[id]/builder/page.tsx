@@ -18,5 +18,5 @@ export default async function EmailBuilderPage(props: { params: Promise<{ id: st
   if (!can(session, 'content:view')) return <NoAccess session={session} />;
   const template = await serverGet<TemplateDetail>(`/v1/templates/${encodeURIComponent(id)}`);
   if (!template || template.channel !== 'email') notFound();
-  return <EmailBuilder key={`${template.id}-${template.version}-${template.status}`} template={template} canEditContent={can(session, 'content:edit')} />;
+  return <EmailBuilder key={`${template.id}-${template.version}-${template.status}`} template={template} canEditContent={can(session, 'content:edit')} canTestSend={can(session, 'sends:send')} />;
 }

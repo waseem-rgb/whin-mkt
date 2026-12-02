@@ -62,7 +62,7 @@ type BlockPatch = Partial<Block>;
  * width, light or dark. Arabic edits right to left. Saving keeps every template rule (M05): a new
  * Draft version, the approved one stays in use, checks, audit, permissions.
  */
-export function EmailBuilder(props: { template: TemplateDetail | null; target?: BuilderTarget; canEditContent: boolean }) {
+export function EmailBuilder(props: { template: TemplateDetail | null; target?: BuilderTarget; canEditContent: boolean; canTestSend?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -229,6 +229,7 @@ export function EmailBuilder(props: { template: TemplateDetail | null; target?: 
                 {t('emailBuilder.undo')}
               </Button>
             )}
+            {template && props.canTestSend && <TestToMe templateId={template.id} version={template.version} dirty={dirty} />}
             {template && (
               <Link className={buttonClass('tertiary')} href={`/content/templates/${template.id}`}>
                 {t('emailBuilder.templatePage')}
@@ -822,5 +823,28 @@ function ColourChoice(props: { label: string; value: string | null; fallback: st
         </Button>
       )}
     </div>
+  );
+}
+
+/** M06-03: "Send a test to me": the saved version, marked [TEST], to the signed-in person, through the send check. */
+function TestToMe(props: { templateId: string; version: number; dirty: boolean }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    const result = await api<{ results: { sent: boolean; reasons: string[]; failure: string | null }[] }>('/v1/email/template-test', { method: 'POST', body: { templateId: props.templateId, version: props.version } });
+    setBusy(false);
+    if (!result.ok) {
+      toast.show({ tone: 'error', message: result.problem.message });
+      return;
+    }
+    const sent = result.data.results.every((item) => item.sent);
+    toast.show({ tone: sent ? 'success' : 'error', message: sent ? t('sends.builderTest.sent') : t('sends.builderTest.refused') });
+  }
+  return (
+    <Button variant="tertiary" icon="mail" loading={busy} disabled={props.dirty} onClick={() => void send()} title={props.dirty ? t('sends.builderTest.saveFirst') : undefined}>
+      {t('sends.builderTest.button')}
+    </Button>
   );
 }
