@@ -90,8 +90,8 @@
    ],
    "phase": "MVP",
    "summary": "Brand kit, assets, templates, approval workflow, Content agent.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M05-review.md",
    "handTest": "docs/testing/M05-content-and-asset-library.md",
    "closedAt": null
   },

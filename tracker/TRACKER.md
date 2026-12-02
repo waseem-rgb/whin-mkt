@@ -13,7 +13,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
-| M05 | Content and asset library [9] | MVP | Building | 5/5 | ██████████ 100% | — | [guide](../docs/testing/M05-content-and-asset-library.md) |
+| M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
@@ -100,7 +100,7 @@ Campaign records, activities, calendar, approvals, A/B tests.
 | M04-05 | A/B tests | Should | M | Done | `story/M04-05-a-b-tests` | 2026-12-02 |
 | M04-06 | Campaign list and saved views | Must | S | Done | `story/M04-06-campaign-list-and-saved-views` | 2026-12-02 |
 
-## M05 · Content and asset library — Building
+## M05 · Content and asset library — In review
 
 Brand kit, assets, templates, approval workflow, Content agent.
 
