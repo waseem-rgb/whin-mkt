@@ -77,7 +77,7 @@
    ],
    "phase": "MVP",
    "summary": "Campaign records, activities, calendar, approvals, A/B tests.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M04-campaigns-and-calendar.md",
    "closedAt": null
@@ -970,14 +970,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M04-01-campaign-record",
+   "startedAt": "2026-12-02",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03 closed (--force)."
   },
   {
    "id": "M04-02",
