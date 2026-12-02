@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 37 of 106 stories done (35%) · To do: 68 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 37
+**Progress:** 38 of 106 stories done (36%) · To do: 68 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 38
 
 ## Modules
 
@@ -12,7 +12,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
-| M04 | Campaigns and calendar [1] | MVP | Building | 5/6 | ████████░░ 83% | — | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
+| M04 | Campaigns and calendar [1] | MVP | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
@@ -97,7 +97,7 @@ Campaign records, activities, calendar, approvals, A/B tests.
 | M04-02 | Campaign activities | Must | M | Done | `story/M04-02-campaign-activities` | 2026-12-02 |
 | M04-03 | Marketing calendar | Must | M | Done | `story/M04-03-marketing-calendar` | 2026-12-02 |
 | M04-04 | Campaign approval | Must | S | Done | `story/M04-04-campaign-approval` | 2026-12-02 |
-| M04-05 | A/B tests | Should | M | Built | `story/M04-05-a-b-tests` |  |
+| M04-05 | A/B tests | Should | M | Done | `story/M04-05-a-b-tests` | 2026-12-02 |
 | M04-06 | Campaign list and saved views | Must | S | Done | `story/M04-06-campaign-list-and-saved-views` | 2026-12-02 |
 
 ## M05 · Content and asset library — Not started
