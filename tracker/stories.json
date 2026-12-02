@@ -1212,14 +1212,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M06-01-sending-domain-and-deliverability-setup",
+   "startedAt": "2026-12-02",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05 closed (--force)."
   },
   {
    "id": "M06-02",
