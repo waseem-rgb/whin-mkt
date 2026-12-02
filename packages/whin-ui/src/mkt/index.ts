@@ -8,3 +8,5 @@ export { AiProposalChip } from './ai-proposal';
 export { AiChip, type AiChipLabels, type AiConfidenceLevel, aiConfidenceLevel } from './ai-chip';
 // M04-02, M04-03: the marketing calendar grid (month / week, drag or open to move) and a copyable value.
 export { CalendarGrid, type CalendarDay, type CalendarEntry, type CalendarGridProps, CopyValue } from './calendar';
+// M04-05: an A/B test's variants with their rates, the winner or leader marked in words.
+export { VariantResults, type VariantRow } from './variants';

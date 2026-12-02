@@ -253,3 +253,14 @@
     min-block-size: 44px;
   }
 }
+
+/* M04-05: an A/B test's variants. Logical properties only (RTL), tokens only. */
+.mkt-variants { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.mkt-variant { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); min-inline-size: 0; }
+.mkt-variant.is-winner { border-color: var(--success); }
+.mkt-variant-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-inline-size: 0; }
+.mkt-variant-letter { display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); font-weight: 700; flex: none; }
+.mkt-variant-title { flex: 1 1 12rem; min-inline-size: 0; overflow-wrap: anywhere; font-weight: 600; }
+.mkt-variant-figures { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); align-items: baseline; }
+.mkt-variant-rate { font-weight: 700; }
+.mkt-variant-detail { color: var(--ink-2); font-size: var(--fs-small); }
