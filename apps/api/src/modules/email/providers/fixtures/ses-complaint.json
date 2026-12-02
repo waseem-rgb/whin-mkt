@@ -1,0 +1,11 @@
+{
+  "Type": "Notification",
+  "MessageId": "6b4e0a1c-0d33-4a8f-9d6f-0c5d7c2f9e11",
+  "TopicArn": "arn:aws:sns:ap-south-1:123456789012:whin-mkt-ses-events",
+  "Subject": "Amazon SES Email Event Notification",
+  "Message": "{\"eventType\":\"Complaint\",\"complaint\":{\"feedbackId\":\"0100018c-complaint\",\"complaintSubType\":null,\"complainedRecipients\":[{\"emailAddress\":\"angry@example.com\"}],\"timestamp\":\"2026-12-01T11:00:00.000Z\",\"complaintFeedbackType\":\"abuse\"},\"mail\":{\"timestamp\":\"2026-12-01T10:30:00.000Z\",\"source\":\"hello@mail.lotus-home.example\",\"messageId\":\"0100018c-msg-2\",\"destination\":[\"angry@example.com\"]}}",
+  "Timestamp": "2026-12-01T11:00:02.000Z",
+  "SignatureVersion": "1",
+  "Signature": "",
+  "SigningCertURL": "https://sns.ap-south-1.amazonaws.com/SimpleNotificationService-0000000000000000000000.pem"
+}

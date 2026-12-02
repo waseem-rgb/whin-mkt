@@ -1,0 +1,298 @@
+// M06-01: the single sending gate every email send passes (M06-03 calls `check` per batch). It
+// decides, in this order (WD-37):
+// 1. the brand has a provider set-up (live: tested and connected);
+// 2. the From address is on one of the brand's sending domains;
+// 3. sandbox on → only the company's own team may receive; sandbox off → the domain must be
+//    verified (SPF, DKIM, DMARC and the provider's return path all found);
+// 4. per recipient: not on the suppression list; a team address with no contact passes (test
+//    sends); anyone else must be a contact and pass the Compliance guard (country pack rules:
+//    consent for email, unsubscribe link on promotional email…).
+// It also gives the limits sending must keep (configured, with the warm-up ceiling).
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import type pg from 'pg';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
+import { Database } from '../../database/database.js';
+import { ApiError } from '../../errors/api-error.js';
+import type { Language } from '../../errors/messages.js';
+import { AuditService } from '../audit/audit.service.js';
+import { ConsentService } from '../contacts/consent.service.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
+import type { Category } from '../country-packs/pack-types.js';
+import type { CompanyContext } from '../identity/session-context.js';
+import { ChannelsService, type DomainRow, newWebhookSecret, secretContext } from './channels.service.js';
+import { EMAIL_DELIVERY, type EmailDelivery } from './delivery.js';
+import { EmailEventsService, maskEmail } from './events.service.js';
+import { signedGenericEvent } from './providers/generic.js';
+import { adapterFor } from './providers/registry.js';
+import { mockAdapter } from './providers/smtp.js';
+import { emailOf, type EventType, type OutgoingEmail, type SmtpMessageSpec } from './providers/types.js';
+
+export type GateInput = {
+  brandId: string;
+  from: string;
+  recipients: { email: string; contactId?: string | null }[];
+  category: Category;
+  hasUnsubscribeLink: boolean;
+  scheduledAt?: string;
+};
+
+export type GateReason = { code: string; message?: string };
+export type GateDecision = {
+  /** False when the whole send is refused (reasons say why). */
+  allowed: boolean;
+  reasons: GateReason[];
+  recipients: { email: string; allowed: boolean; team: boolean; reasons: GateReason[] }[];
+  sandbox: boolean;
+  mode: 'mock' | 'live' | null;
+  domain: { domain: string; status: DomainRow['status'] } | null;
+  limits: { perSecond: number; perDay: number; warmupCeiling: number | null } | null;
+};
+
+const CATEGORIES: Category[] = ['promotional', 'transactional', 'service'] as Category[];
+
+/** What the test email says, in the sender's language. */
+const TEST_TEXTS: Record<Language, { subject: string; body: string }> = {
+  en: { subject: 'Test email from {brand}', body: 'This is a test email from {brand}, sent through {provider} from {from}. If you can read it, sending works.' },
+  ar: { subject: 'رسالة تجريبية من {brand}', body: 'هذه رسالة تجريبية من {brand}، أُرسلت عبر {provider} من {from}. إذا كنت تقرؤها فالإرسال يعمل.' },
+  hi: { subject: '{brand} की ओर से टेस्ट ईमेल', body: 'यह {brand} की ओर से टेस्ट ईमेल है, जो {provider} के ज़रिए {from} से भेजा गया। अगर आप इसे पढ़ पा रहे हैं, तो भेजना काम कर रहा है।' },
+};
+
+const SIMULATIONS: Record<string, { type: EventType; bounce?: 'hard' | 'soft'; url?: string; reason?: string }> = {
+  delivered: { type: 'delivered' },
+  bounce_hard: { type: 'bounced', bounce: 'hard', reason: '550 5.1.1 mailbox does not exist (simulated)' },
+  bounce_soft: { type: 'bounced', bounce: 'soft', reason: '452 4.2.2 mailbox full (simulated)' },
+  complaint: { type: 'complained' },
+  open: { type: 'opened' },
+  click: { type: 'clicked', url: 'https://www.example.com/offer' },
+  unsubscribe: { type: 'unsubscribed' },
+};
+export const SIMULATION_TYPES = Object.keys(SIMULATIONS);
+
+const PROVIDER_NAMES: Record<string, string> = { mock: 'Mock provider', ses: 'Amazon SES', sendgrid: 'SendGrid', brevo: 'Brevo', mailgun: 'Mailgun', smtp: 'SMTP' };
+
+@Injectable()
+export class SendingGateService {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ConsentService) private readonly consent: ConsentService,
+    @Inject(CountryPacksService) private readonly packs: CountryPacksService,
+    @Inject(ChannelsService) private readonly channels: ChannelsService,
+    @Inject(EmailEventsService) private readonly events: EmailEventsService,
+    @Inject(EMAIL_DELIVERY) private readonly delivery: EmailDelivery,
+  ) {}
+
+  /** The gate. Reads only; the caller records the send (and its audit entry). */
+  async check(tenantId: string, input: GateInput, language: Language, now = new Date()): Promise<GateDecision> {
+    const from = emailOf(input.from);
+    const fromDomain = from?.split('@')[1] ?? null;
+    return this.database.inTenant(tenantId, async (client) => {
+      const config = await this.channels.configRow(client, input.brandId);
+      const domains = await client.query<DomainRow>('SELECT * FROM email.sending_domains WHERE brand_id = $1', [input.brandId]);
+      const domain = domains.rows.find((row) => row.domain === fromDomain) ?? null;
+      const decision: GateDecision = {
+        allowed: true,
+        reasons: [],
+        recipients: [],
+        sandbox: config?.sandbox ?? true,
+        mode: config?.mode ?? null,
+        domain: domain ? { domain: domain.domain, status: domain.status } : null,
+        limits: config ? this.channels.limitsOf(config, domains.rows, now) : null,
+      };
+      const block = (code: string) => {
+        decision.allowed = false;
+        decision.reasons.push({ code });
+      };
+      if (!config) block('email_provider_not_set');
+      else if (config.mode === 'live' && config.status !== 'connected') block('email_provider_not_connected');
+      if (!domain) block('email_from_domain_unknown');
+      else if (!decision.sandbox && domain.status !== 'verified') block('email_domain_unverified');
+
+      const team = await this.teamAddresses(client);
+      const company = (await client.query<{ country: string; jurisdiction: string | null }>('SELECT country, jurisdiction FROM tenant.companies WHERE id = $1', [tenantId])).rows[0]!;
+      const addresses = input.recipients.map((recipient) => emailOf(recipient.email) ?? recipient.email.toLowerCase());
+      const suppressed = await this.events.suppressed(client, addresses);
+      for (const [index, recipient] of input.recipients.entries()) {
+        const email = addresses[index]!;
+        const isTeam = team.has(email);
+        const reasons: GateReason[] = [];
+        if (!emailOf(recipient.email)) reasons.push({ code: 'email_address_invalid' });
+        if (suppressed.has(email)) reasons.push({ code: 'email_suppressed', message: suppressed.get(email) });
+        if (decision.sandbox && !isTeam) reasons.push({ code: 'email_sandbox_team_only' });
+        if (!isTeam || recipient.contactId) {
+          const contactId = recipient.contactId ?? (await this.contactFor(client, email));
+          if (!contactId) reasons.push({ code: 'email_not_a_contact' });
+          else reasons.push(...(await this.compliance(tenantId, contactId, company, input, from ?? input.from, language, now)));
+        }
+        decision.recipients.push({ email, allowed: reasons.length === 0 && decision.allowed, team: isTeam, reasons });
+      }
+      return decision;
+    });
+  }
+
+  private async teamAddresses(client: pg.PoolClient): Promise<Set<string>> {
+    const { rows } = await client.query<{ email: string }>('SELECT lower(u.email) AS email FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id');
+    return new Set(rows.map((row) => row.email));
+  }
+
+  private async contactFor(client: pg.PoolClient, email: string): Promise<string | null> {
+    const { rows } = await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE email = $1 AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL LIMIT 1`, [email]);
+    return rows[0]?.id ?? null;
+  }
+
+  /** The Compliance guard for one contact: every warn/block reason of the country pack. Blocks refuse. */
+  private async compliance(
+    tenantId: string,
+    contactId: string,
+    company: { country: string; jurisdiction: string | null },
+    input: GateInput,
+    from: string,
+    language: Language,
+    now: Date,
+  ): Promise<GateReason[]> {
+    const recipient = await this.consent.forCompliance(tenantId, contactId, 'email');
+    let pack;
+    try {
+      pack = this.packs.get(recipient.country);
+    } catch {
+      pack = this.packs.get(company.country);
+    }
+    const result = this.packs.check(
+      pack,
+      {
+        channel: 'email',
+        category: input.category,
+        ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}),
+        recipient,
+        sender: { emailFrom: from, hasUnsubscribeLink: input.hasUnsubscribeLink },
+        company: { country: company.country, ...(company.jurisdiction ? { jurisdiction: company.jurisdiction } : {}) },
+      },
+      language,
+      now,
+    );
+    return result.reasons.filter((reason) => reason.outcome === 'block').map((reason) => ({ code: `compliance:${reason.code}`, message: reason.message }));
+  }
+
+  /** POST …/check-send: the gate's answer for one typed address (nothing is sent). */
+  async dryRun(company: CompanyContext, brandId: string, body: unknown, language: Language): Promise<GateDecision> {
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const email = emailOf(input.email);
+    const category = input.category ?? 'promotional';
+    const problems = [];
+    if (!email) problems.push({ field: 'email', code: 'field_invalid' as const });
+    if (!CATEGORIES.includes(category as Category)) problems.push({ field: 'category', code: 'invalid_choice' as const });
+    if (problems.length) throw ApiError.invalidFields(problems);
+    const from = await this.fromAddress(company, brandId, input.domainId);
+    return this.check(company.tenantId, { brandId, from, recipients: [{ email: email! }], category: category as Category, hasUnsubscribeLink: true }, language);
+  }
+
+  /** hello@<domain>: the chosen domain, else the brand's first verified one, else its first one. */
+  private async fromAddress(company: CompanyContext, brandId: string, domainId: unknown): Promise<string> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      await this.channels.brand(client, company, brandId);
+      const { rows } = await client.query<DomainRow>(`SELECT * FROM email.sending_domains WHERE brand_id = $1 ORDER BY (status = 'verified') DESC, domain`, [brandId]);
+      const chosen = typeof domainId === 'string' ? rows.find((row) => row.id === domainId) : rows[0];
+      if (!chosen) throw new ApiError(409, 'email_no_domain');
+      return `hello@${chosen.domain}`;
+    });
+  }
+
+  /**
+   * "Send a test email": to the signed-in person only (a team address), through the gate and the
+   * brand's provider (mock: this copy's Mailpit). Audited as a send.
+   */
+  async testSend(company: CompanyContext, brandId: string, body: unknown, user: { email: string; name: string }, language: Language) {
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const from = await this.fromAddress(company, brandId, input.domainId);
+    const decision = await this.check(company.tenantId, { brandId, from, recipients: [{ email: user.email }], category: 'service' as Category, hasUnsubscribeLink: false }, language);
+    const blocked = !decision.allowed || !decision.recipients[0]?.allowed;
+    const { brand, config } = await this.database.inTenant(company.tenantId, async (client) => ({ brand: await this.channels.brand(client, company, brandId), config: await this.channels.configRow(client, brandId) }));
+    const ourId = randomUUID();
+    let messageId: string | null = null;
+    let failure: string | null = null;
+    if (!blocked && config) {
+      const texts = TEST_TEXTS[language];
+      const fill = (text: string) => text.replace('{brand}', brand.name).replace('{provider}', PROVIDER_NAMES[config.provider]!).replace('{from}', from);
+      const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+      const email: OutgoingEmail = {
+        from: { email: from, name: brand.name },
+        to: { email: user.email, name: user.name },
+        subject: fill(texts.subject),
+        text: fill(texts.body),
+        html: `<div dir="${language === 'ar' ? 'rtl' : 'ltr'}" lang="${language}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5"><p>${escape(fill(texts.body))}</p></div>`,
+        metadata: { whin_message_id: ourId },
+      };
+      try {
+        if (config.mode === 'mock') messageId = (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId;
+        else {
+          const adapter = adapterFor(config.provider);
+          const credentials = this.channels.credentialsOf(config);
+          const spec = adapter.buildSend(email, credentials, new Date());
+          const answer = spec.kind === 'smtp' ? await this.delivery.smtp(spec, credentials) : await this.delivery.http(spec);
+          if (!answer.ok) failure = 'provider_error';
+          messageId = adapter.messageIdFrom(answer.status, answer.headers, answer.body);
+        }
+      } catch {
+        failure = 'provider_unreachable';
+      }
+    }
+    await this.database.inTenant(company.tenantId, (client) =>
+      this.audit.record(client, {
+        action: 'send',
+        record: { type: 'email_provider', id: config?.id ?? null, label: brand.name },
+        after: {
+          kind: 'test_email',
+          to: maskEmail(user.email.toLowerCase()),
+          from,
+          result: blocked ? 'refused' : failure ?? 'sent',
+          reasons: [...decision.reasons, ...(decision.recipients[0]?.reasons ?? [])].map((reason) => reason.code).join(', ') || null,
+        },
+      }),
+    );
+    return { sent: !blocked && !failure, failure, messageId, to: user.email, decision, mailpitUrl: config?.mode === 'mock' ? this.mailpitUrl() : null };
+  }
+
+  private mailpitUrl(): string | null {
+    if (this.config.nodeEnv === 'production') return null;
+    return `http://localhost:${process.env.MAILPIT_WEB_PORT ?? '8026'}`;
+  }
+
+  /**
+   * Local mode only: a signed provider event (delivered, bounce, complaint, open, click,
+   * unsubscribe) sent through the same webhook path a real provider uses.
+   */
+  async simulate(company: CompanyContext, brandId: string, body: unknown) {
+    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const simulation = typeof input.type === 'string' ? SIMULATIONS[input.type] : undefined;
+    const email = emailOf(input.email);
+    const problems = [];
+    if (!simulation) problems.push({ field: 'type', code: 'invalid_choice' as const });
+    if (!email) problems.push({ field: 'email', code: 'field_invalid' as const });
+    if (problems.length) throw ApiError.invalidFields(problems);
+    const config = await this.database.inTenant(company.tenantId, async (client) => {
+      await this.channels.brand(client, company, brandId);
+      return this.channels.configRow(client, brandId);
+    });
+    if (!config) throw new ApiError(409, 'email_provider_not_set');
+    if (config.mode !== 'mock') throw new ApiError(409, 'email_mock_only');
+    let secret: string;
+    if (config.webhook_secret_encrypted) secret = this.channels.box.open(config.webhook_secret_encrypted, secretContext(company.tenantId, config.id, 'webhook'));
+    else {
+      secret = newWebhookSecret();
+      await this.database.inTenant(company.tenantId, (client) =>
+        client.query('UPDATE email.provider_configs SET webhook_secret_encrypted = $2 WHERE id = $1', [config.id, this.channels.box.seal(secret, secretContext(company.tenantId, config.id, 'webhook'))]),
+      );
+    }
+    const eventId = `sim_${randomUUID()}`;
+    const request = signedGenericEvent(secret, { id: eventId, email: email!, ...simulation! });
+    await this.database.inTenant(company.tenantId, (client) =>
+      this.audit.record(client, { action: 'send', record: { type: 'email_provider', id: config.id, label: 'mock' }, after: { simulatedEvent: input.type as string, eventId, to: maskEmail(email!) } }),
+    );
+    const result = await this.events.receive(config.id, Buffer.from(request.rawBody), request.headers, null);
+    return { eventId, type: simulation!.type, ...result };
+  }
+}

@@ -1,0 +1,9 @@
+[
+  {"event":"delivered","email":"a@example.com","id":26224,"date":"2026-12-01 10:00:00","ts":1764583200,"message-id":"<202612011000.12345@smtp-relay.mailin.fr>","ts_event":1764583200,"subject":"Diwali offer","tag":"","sending_ip":"185.41.28.109","ts_epoch":1764583200000},
+  {"event":"hard_bounce","email":"gone@example.com","id":26224,"date":"2026-12-01 10:00:01","ts":1764583201,"message-id":"<202612011000.22222@smtp-relay.mailin.fr>","ts_event":1764583201,"subject":"Diwali offer","reason":"user unknown"},
+  {"event":"soft_bounce","email":"full@example.com","id":26224,"date":"2026-12-01 10:00:02","ts":1764583202,"message-id":"<202612011000.33333@smtp-relay.mailin.fr>","ts_event":1764583202,"reason":"mailbox full"},
+  {"event":"spam","email":"angry@example.com","id":26224,"date":"2026-12-01 10:00:03","ts":1764583203,"message-id":"<202612011000.44444@smtp-relay.mailin.fr>","ts_event":1764583203},
+  {"event":"opened","email":"a@example.com","id":26224,"date":"2026-12-01 10:05:00","ts":1764583500,"message-id":"<202612011000.12345@smtp-relay.mailin.fr>","ts_event":1764583500},
+  {"event":"click","email":"a@example.com","id":26224,"date":"2026-12-01 10:06:00","ts":1764583560,"message-id":"<202612011000.12345@smtp-relay.mailin.fr>","ts_event":1764583560,"link":"https://www.example.com/sale"},
+  {"event":"unsubscribed","email":"bye@example.com","id":26224,"date":"2026-12-01 10:07:00","ts":1764583620,"message-id":"<202612011000.55555@smtp-relay.mailin.fr>","ts_event":1764583620}
+]

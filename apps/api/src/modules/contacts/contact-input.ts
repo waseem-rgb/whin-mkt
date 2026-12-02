@@ -10,7 +10,7 @@ export const PURPOSES = ['email', 'whatsapp', 'sms', 'calls', 'profiling'] as co
 export type Purpose = (typeof PURPOSES)[number];
 export const CONSENT_STATES = ['given', 'withdrawn', 'objected'] as const;
 export type ConsentState = (typeof CONSENT_STATES)[number];
-export const CONSENT_SOURCES = ['form', 'import', 'api', 'preference_centre', 'stop_keyword', 'manual', 'crm'] as const;
+export const CONSENT_SOURCES = ['form', 'import', 'api', 'preference_centre', 'stop_keyword', 'manual', 'crm', 'email_provider'] as const;
 export type ConsentSource = (typeof CONSENT_SOURCES)[number];
 
 export type CustomFieldType = 'text' | 'number' | 'date' | 'select';

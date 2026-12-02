@@ -1,0 +1,10 @@
+[
+  {"email":"a@example.com","timestamp":1764583200,"smtp-id":"<14c5d75ce93.dfd.64b469@ismtpd-555>","event":"processed","category":"cat facts","sg_event_id":"rbtnWrG1DVDGGGFHFyun0A==","sg_message_id":"14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0"},
+  {"email":"a@example.com","timestamp":1764583201,"event":"delivered","response":"250 OK","sg_event_id":"sg_delivered_1","sg_message_id":"14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0"},
+  {"email":"gone@example.com","timestamp":1764583202,"event":"bounce","type":"bounce","reason":"500 unknown recipient","status":"5.0.0","sg_event_id":"sg_bounce_hard","sg_message_id":"m2.filter"},
+  {"email":"blocked@example.com","timestamp":1764583203,"event":"bounce","type":"blocked","reason":"temporarily blocked","sg_event_id":"sg_bounce_soft","sg_message_id":"m3.filter"},
+  {"email":"a@example.com","timestamp":1764583204,"event":"open","sg_machine_open":false,"useragent":"Mozilla/5.0","ip":"192.0.2.1","sg_event_id":"sg_open_1","sg_message_id":"m1.filter"},
+  {"email":"a@example.com","timestamp":1764583205,"event":"click","url":"https://www.example.com/sale","sg_event_id":"sg_click_1","sg_message_id":"m1.filter"},
+  {"email":"angry@example.com","timestamp":1764583206,"event":"spamreport","sg_event_id":"sg_spam_1","sg_message_id":"m4.filter"},
+  {"email":"bye@example.com","timestamp":1764583207,"event":"unsubscribe","sg_event_id":"sg_unsub_1","sg_message_id":"m5.filter"}
+]

@@ -14,6 +14,7 @@ import { seedContentSamples } from './seed-content.ts';
 import { seedTemplateSamples } from './seed-templates.ts';
 import { seedPlanSamples } from './seed-plans.ts';
 import { seedSpendSamples } from './seed-spend.ts';
+import { seedEmailSamples } from './seed-email.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -161,6 +162,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedContentSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       // M05-03, M05-04: sample templates (Lotus: Approved, Awaiting approval, Rejected, Draft; Desert Bloom: an Arabic Draft).
       await seedTemplateSamples(client, company.country, company.country === 'IN' ? { author: person('marketer@lotusretail.test'), approver: person('manager@lotusretail.test') } : { author: person('agency@example.test'), approver: null });
+      // M06-06, M06-01: sample email set-ups (Lotus Home verified, Lotus Kids sandbox, Desert Bloom SMTP without DMARC).
+      await seedEmailSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

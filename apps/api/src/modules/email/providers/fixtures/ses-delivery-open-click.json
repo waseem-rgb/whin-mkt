@@ -1,0 +1,6 @@
+[
+  "{\"eventType\":\"Delivery\",\"delivery\":{\"timestamp\":\"2026-12-01T10:00:05.000Z\",\"recipients\":[\"a@example.com\",\"b@example.com\"]},\"mail\":{\"messageId\":\"0100018c-msg-3\",\"destination\":[\"a@example.com\",\"b@example.com\"]}}",
+  "{\"eventType\":\"Open\",\"open\":{\"timestamp\":\"2026-12-01T12:00:00.000Z\",\"userAgent\":\"Mozilla/5.0\",\"ipAddress\":\"192.0.2.1\"},\"mail\":{\"messageId\":\"0100018c-msg-3\",\"destination\":[\"a@example.com\"]}}",
+  "{\"eventType\":\"Click\",\"click\":{\"timestamp\":\"2026-12-01T12:01:00.000Z\",\"link\":\"https://www.example.com/sale\",\"ipAddress\":\"192.0.2.1\"},\"mail\":{\"messageId\":\"0100018c-msg-3\",\"destination\":[\"a@example.com\"]}}",
+  "{\"eventType\":\"Bounce\",\"bounce\":{\"bounceType\":\"Transient\",\"bounceSubType\":\"MailboxFull\",\"bouncedRecipients\":[{\"emailAddress\":\"full@example.com\"}],\"timestamp\":\"2026-12-01T12:02:00.000Z\"},\"mail\":{\"messageId\":\"0100018c-msg-4\",\"destination\":[\"full@example.com\"]}}"
+]

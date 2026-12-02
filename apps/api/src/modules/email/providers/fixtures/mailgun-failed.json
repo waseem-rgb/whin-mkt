@@ -1,0 +1,15 @@
+{
+  "signature": {"timestamp": "1764583200", "token": "a8ce0edb2dd8301dee6c2405235584e45aa91d1e9f979f3de0", "signature": ""},
+  "event-data": {
+    "id": "G9Bn5sl1TC6nu79C8C0bwg",
+    "timestamp": 1764583200.112,
+    "log-level": "error",
+    "event": "failed",
+    "severity": "permanent",
+    "reason": "suppress-bounce",
+    "delivery-status": {"attempt-no": 1, "message": "", "code": 605, "description": "Not delivering to previously bounced address", "session-seconds": 0.0},
+    "recipient": "gone@example.com",
+    "message": {"headers": {"to": "gone@example.com", "message-id": "20261201100000.1.ABCDEF@mail.lotus-home.example", "from": "hello@mail.lotus-home.example", "subject": "Diwali offer"}},
+    "user-variables": {"whin_message_id": "m-1"}
+  }
+}

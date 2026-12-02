@@ -1,0 +1,10 @@
+{
+  "signature": {"timestamp": "1764583260", "token": "b9df1fec3ee9412ef7d3516346695f56bba02e2f0a080a4ef1", "signature": ""},
+  "event-data": {
+    "id": "-Agny091SquKnsrW2NEKUA",
+    "timestamp": 1764583260.0,
+    "event": "complained",
+    "recipient": "Angry@Example.com",
+    "message": {"headers": {"message-id": "20261201100000.2.ABCDEF@mail.lotus-home.example"}}
+  }
+}

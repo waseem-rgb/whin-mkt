@@ -1188,6 +1188,37 @@ const MESSAGES = {
     ar: 'تم قبول هذه المسودة من الذكاء الاصطناعي أو رفضها من قبل، أو تقدّمت (أُرسلت أو استُخدمت).',
     hi: 'यह AI ड्राफ़्ट पहले ही स्वीकार या ख़ारिज हो चुका है, या आगे बढ़ चुका है (भेजा या इस्तेमाल हुआ)।',
   },
+  // M06-06, M06-01: email providers, sending domains, the sending gate
+  email_provider_not_set: {
+    en: 'This brand has no email provider yet. Set one up in Settings › Channels first.',
+    ar: 'لا يوجد مزوّد بريد إلكتروني لهذه العلامة بعد. أعدّه أولًا في الإعدادات › القنوات.',
+    hi: 'इस ब्रांड का अभी कोई ईमेल प्रदाता नहीं है। पहले सेटिंग्स › चैनल में इसे सेट करें।',
+  },
+  email_dedicated_ip_unsupported: {
+    en: 'This provider does not offer a dedicated IP here. Keep the shared IP.',
+    ar: 'هذا المزوّد لا يوفّر عنوان IP مخصّصًا هنا. أبقِ عنوان IP المشترك.',
+    hi: 'यह प्रदाता यहाँ समर्पित IP नहीं देता। साझा IP ही रखें।',
+  },
+  email_domain_invalid: {
+    en: 'Type a domain name such as mail.yourbrand.com (no https:// and no @).',
+    ar: 'اكتب اسم نطاق مثل mail.yourbrand.com (بدون https:// وبدون @).',
+    hi: 'mail.yourbrand.com जैसा डोमेन नाम लिखें (https:// और @ के बिना)।',
+  },
+  email_domain_taken: {
+    en: 'This domain is already added in your company.',
+    ar: 'هذا النطاق مُضاف بالفعل في شركتك.',
+    hi: 'यह डोमेन आपकी कंपनी में पहले से जोड़ा गया है।',
+  },
+  email_mock_only: {
+    en: 'This works only with the mock provider on this computer (and only for .example or .test domains).',
+    ar: 'يعمل هذا فقط مع المزوّد التجريبي على هذا الجهاز (وفقط لنطاقات ‎.example أو ‎.test).',
+    hi: 'यह केवल इस कंप्यूटर पर मॉक प्रदाता के साथ काम करता है (और केवल .example या .test डोमेन के लिए)।',
+  },
+  email_no_domain: {
+    en: 'Add a sending domain for this brand first.',
+    ar: 'أضف نطاق إرسال لهذه العلامة أولًا.',
+    hi: 'पहले इस ब्रांड के लिए भेजने वाला डोमेन जोड़ें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

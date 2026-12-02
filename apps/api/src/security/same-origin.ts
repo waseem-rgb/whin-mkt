@@ -18,6 +18,8 @@ const GUARDED = /^\/(v1|auth)(\/|$)/i;
  * exactly this address is exempt; nothing else is.
  */
 export const WEBHOOK_ROUTE = '/v1/integrations/:system/webhooks';
+/** M06-06: email provider webhooks (SES/SNS, SendGrid, Brevo, Mailgun, generic): same exemption. */
+export const EMAIL_WEBHOOK_ROUTE = '/v1/email/webhooks/:configId';
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
@@ -33,6 +35,7 @@ export function uploadBodyTooLarge(error: unknown, request: Request, response: R
 }
 const ONE_CLICK_PATH = /^\/v1\/public\/unsubscribe\/[A-Za-z0-9_.-]{1,100}$/;
 const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
+const EMAIL_WEBHOOK_PATH = /^\/v1\/email\/webhooks\/[0-9a-f-]{36}$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
@@ -52,7 +55,7 @@ function hasBody(request: Request): boolean {
 export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
-    if (request.method === 'POST' && WEBHOOK_PATH.test(request.path)) return next();
+    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path))) return next();
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && ONE_CLICK_PATH.test(request.path)) return next();
