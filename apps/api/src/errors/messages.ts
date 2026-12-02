@@ -1159,6 +1159,17 @@ const MESSAGES = {
     ar: 'يمكن تعديل التعليق خلال 5 دقائق من كتابته فقط. أضف تعليقًا جديدًا بدلًا من ذلك.',
     hi: 'टिप्पणी लिखने के 5 मिनट तक ही बदली जा सकती है। इसकी जगह नई टिप्पणी जोड़ें।',
   },
+  // M05-05: Content agent drafts
+  template_not_ai_draft: {
+    en: 'This version was not written by the Content agent.',
+    ar: 'هذه النسخة لم يكتبها وكيل المحتوى.',
+    hi: 'यह संस्करण कंटेंट एजेंट ने नहीं लिखा है।',
+  },
+  template_ai_draft_decided: {
+    en: 'This AI draft was already accepted or dismissed, or it has moved on (submitted or used).',
+    ar: 'تم قبول هذه المسودة من الذكاء الاصطناعي أو رفضها من قبل، أو تقدّمت (أُرسلت أو استُخدمت).',
+    hi: 'यह AI ड्राफ़्ट पहले ही स्वीकार या ख़ारिज हो चुका है, या आगे बढ़ चुका है (भेजा या इस्तेमाल हुआ)।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

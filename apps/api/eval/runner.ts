@@ -20,6 +20,8 @@ import { SegmentDraftService } from '../src/modules/ai/segment-draft.service.js'
 import { permissionsOf } from '../src/modules/identity/permissions.js';
 import type { CompanyContext } from '../src/modules/identity/session-context.js';
 import { StrategistService } from '../src/modules/strategy/strategist.service.js';
+import { ContentDraftService } from '../src/modules/content/content-draft.service.js';
+import { TemplatesService } from '../src/modules/content/templates.service.js';
 import { DESERT_BLOOM_ID } from '../scripts/seed.ts';
 
 export const EVAL_AGENTS = ['audience', 'content', 'copilot', 'strategist'] as const;
@@ -29,7 +31,7 @@ export type GoldenCase = {
   id: string;
   language: Language;
   input: string;
-  kind?: 'check' | 'rewrite';
+  kind?: 'check' | 'rewrite' | 'draft';
   country?: string;
   channel?: CheckTarget['channel'];
   category?: CheckTarget['category'];
@@ -41,6 +43,8 @@ export type GoldenCase = {
   /** M03-05: the Strategist's request (goal, budget, period) and the sample company it runs for. */
   request?: Record<string, unknown>;
   company?: 'lotus' | 'desert';
+  /** M05-05: a Content agent template draft (the brand by name, the channel, the brief). */
+  draft?: { channel: string; brand: string; brief: Record<string, string> };
 };
 export type GoldenSet = { agent: EvalAgent; description: string; thresholds: Record<string, number>; voice?: { banned: BannedTerm[]; claims: ClaimRules }; cases: GoldenCase[] };
 
@@ -128,6 +132,7 @@ async function audienceCase(runner: Runner, item: GoldenCase): Promise<Check[]> 
 }
 
 async function contentCase(runner: Runner, set: GoldenSet, item: GoldenCase): Promise<Check[]> {
+  if (item.kind === 'draft') return draftCase(runner, item);
   const service = runner.app.get(BrandVoiceService);
   const voice = effectiveVoice({ guide: null, tone: null, banned: set.voice?.banned ?? [], claims: set.voice?.claims ?? null }, null);
   const target: CheckTarget = { language: item.language, country: item.country ?? 'IN', channel: item.channel ?? 'email', category: item.category ?? 'promotional' };
@@ -154,6 +159,37 @@ async function contentCase(runner: Runner, set: GoldenSet, item: GoldenCase): Pr
     return checks.map((check) => (check.ok ? { ...check, detail: '' } : check));
   } catch (error) {
     return [{ property: 'rewriteClean', ok: false, detail: `no rewrite: ${errorCode(error)}` }];
+  }
+}
+
+/**
+ * M05-05: a Content agent template draft (with the fake provider its default canned draft).
+ * Properties: draftCreated (saved as a Draft), draftClean (no blocking check, no field problem on the
+ * saved version), draftLanguage (the template's words in the asked language), contains /
+ * notContains (e.g. the UAE opt-out "7726"). The eval's drafts are dismissed afterwards (archived).
+ */
+async function draftCase(runner: Runner, item: GoldenCase): Promise<Check[]> {
+  const company = item.company === 'desert' ? await desertOwner(runner) : runner.company;
+  const spec = item.draft!;
+  try {
+    const brand = await runner.app.get(Database).inTenant(company.tenantId, async (client) => (await client.query<{ id: string }>('SELECT id FROM tenant.brands WHERE name = $1', [spec.brand])).rows[0]);
+    if (!brand) return [{ property: 'draftCreated', ok: false, detail: `no brand ${spec.brand}: run pnpm db:seed` }];
+    const { results } = await runner.app.get(ContentDraftService).draft(company, item.language, { brandId: brand.id, channel: spec.channel, languages: [item.language], brief: spec.brief });
+    const result = results[0]!;
+    if (result.status !== 'created') return [{ property: 'draftCreated', ok: false, detail: `not created: ${result.reasons.map((reason) => `${reason.code}${reason.term ? ` ${reason.term}` : ''}`).join(', ')}` }];
+    const preview = result.preview as { blocked: boolean; problems: unknown[]; rendered: Record<string, string>; body: Record<string, unknown> };
+    await runner.app.get(TemplatesService).decideAiDraft(company, result.templateId, { decision: 'dismissed' }).catch(() => undefined);
+    const own = Object.entries(preview.body).filter(([key, value]) => typeof value === 'string' && key !== 'buttonUrl').map(([, value]) => String(value).replace(/\{\{[^}]*\}\}/g, ' ')).join('\n');
+    const all = Object.values(preview.rendered).join('\n');
+    const checks: Check[] = [
+      { property: 'draftCreated', ok: true, detail: '' },
+      { property: 'draftClean', ok: !preview.blocked && !preview.problems.length, detail: JSON.stringify(preview.problems).slice(0, 160) },
+      { property: 'draftLanguage', ok: inLanguage(own, item.language), detail: `not in ${item.language}: ${own.slice(0, 80)}` },
+      ...containsChecks(all, item.expect),
+    ];
+    return checks.map((check) => (check.ok ? { ...check, detail: '' } : check));
+  } catch (error) {
+    return [{ property: 'draftCreated', ok: false, detail: `no draft: ${errorCode(error)}` }];
   }
 }
 

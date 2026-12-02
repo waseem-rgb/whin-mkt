@@ -75,6 +75,8 @@ export type TemplateSummary = {
   approvedVersion: number | null;
   savedAt: string;
   sample: boolean;
+  /** M05-05: the newest version was written by the Content agent. */
+  aiDraft?: boolean;
   snippet: { title: string; text: string };
   colours: { primary: string; background: string; text: string };
 };
@@ -104,7 +106,12 @@ export type VersionInfo = {
   decidedAt: string | null;
   decisionReason: string | null;
   inboxRequestId: string | null;
+  /** M05-05: the AI draft marker (null: written by a person). */
+  aiDraft?: AiDraftInfo | null;
 };
+
+/** M05-05: what an AI-drafted version keeps for its AI chip. */
+export type AiDraftInfo = { runId: string; agent: 'content'; confidence: string; reasons: string[]; fixes: string[]; brief: Record<string, string>; review: 'accepted' | 'dismissed' | null };
 
 export type Usage = {
   id: string;
@@ -140,7 +147,7 @@ export type TemplateDetail = {
   preview: Preview;
   usages: Usage[];
   approvedOnly: boolean;
-  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean };
+  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean; decideAiDraft?: boolean };
 };
 
 export type TemplateReview = TemplateDetail & VersionInfo & { body: TemplateBody; approvedVersion: number | null; changes: { field: string; before: string | null; after: string | null }[] };
@@ -212,4 +219,51 @@ export function footerLines(preview: Preview): string[] {
   const footer = preview.brand.footer;
   if (!footer) return [];
   return [footer.senderName, footer.address, footer.registration, footer.unsubscribeLine.replace('{{unsubscribe_link}}', 'https://example.com/u/sample'), footer.legal].filter(Boolean);
+}
+
+// ------------------------------------------------------------ M05-05: Draft with AI
+
+/** The channels the Content agent drafts (all template channels). */
+export const DRAFT_CHANNELS: readonly Channel[] = ['email', 'whatsapp', 'sms', 'social', 'landing_page', 'push'];
+export const BRIEF_FIELDS = [
+  { field: 'goal', max: 200, multiline: false },
+  { field: 'audience', max: 300, multiline: false },
+  { field: 'offer', max: 300, multiline: false },
+  { field: 'keyPoints', max: 600, multiline: true },
+  { field: 'tone', max: 200, multiline: false },
+] as const;
+
+export type DraftReason = { code: string; field?: string; term?: string; message?: string };
+export type DraftResult =
+  | { language: Lang; status: 'created'; runId: string; templateId: string; name: string; confidence: string; reasons: string[]; fixes: string[]; warnings: Warning[]; preview: Preview }
+  | { language: Lang; status: 'failed'; runId: string | null; reasons: DraftReason[] };
+
+const FIX_KEYS: Record<string, MessageKey> = {
+  opt_out_added: 'templates.ai.fix.optOutAdded',
+  unsubscribe_added: 'templates.ai.fix.unsubscribeAdded',
+  stop_button_added: 'templates.ai.fix.stopButtonAdded',
+  retried: 'templates.ai.fix.retried',
+  used_checked_draft: 'templates.ai.fix.usedChecked',
+};
+
+/** What the app did to an AI draft, in words. */
+export function fixText(t: Translate, fix: string): string {
+  const key = FIX_KEYS[fix];
+  return key ? t(key) : fix;
+}
+
+const REASON_KEYS: Record<string, MessageKey> = {
+  language_mismatch: 'templates.ai.reason.language',
+  no_draft: 'templates.ai.reason.noDraft',
+  agent_step_limit: 'templates.ai.reason.noDraft',
+  agent_token_limit: 'templates.ai.reason.noDraft',
+};
+
+/** Why a language could not be drafted, in words. */
+export function draftReasonText(t: Translate, reason: DraftReason, channel: Channel): string {
+  if (['banned_word', 'unsupported_claim', 'opt_out_missing', 'price_without_currency', 'price_not_total'].includes(reason.code)) return violationText(t, { code: reason.code, severity: 'block', term: reason.term ?? '' }, channel);
+  const key = REASON_KEYS[reason.code];
+  if (key) return t(key);
+  if (reason.message) return reason.field ? `${t(fieldKey(reason.field))}: ${reason.message}` : reason.message;
+  return t('templates.ai.reason.other');
 }

@@ -117,3 +117,7 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M05-03 | Templates cannot be archived or deleted yet; the gallery shows at most 300 and starters are fixed in code (no per-company starters, no assets/images inside templates) | Later |
 | M05-04 | Comments have no mentions or notifications; a send-back moves the version back to Draft (the comment stays in the Inbox history only) | Later |
 | M05-04 | The approval gate checks templates linked through **Used in** only; campaign briefs, activities and A/B variants that hold their own text (M04) are approved with the campaign as before | M06/M07 |
+| M05-05 | "Draft with AI" starts from the Templates page only; a campaign activity has no "Draft with AI" button yet (link the saved draft to the activity from the template's **Used in**) | M06/M07 channel builders |
+| M05-05 | The Content agent writes text only (no images; the asset library's pictures are not chosen or generated) and drafts one template per language; it does not use the product catalogue beyond what the brand voice block lists | Later |
+| M05-05 | With the fake provider drafts are canned per channel and language (the brief's words are not used); the real Content agent's quality is measured only by `eval:live` (6 template-draft cases), not yet run | Owner runs eval:live |
+| M05-05 | A dismissed AI draft is archived (templates still have no general archive or delete) | Later |

@@ -45,7 +45,8 @@ describe('M02-07 golden sets', () => {
   it('the cost estimate comes from the price table (no floats)', () => {
     const one = { ...loadGolden('copilot'), cases: [loadGolden('copilot').cases[0]!] };
     expect(estimateCost('fake', 'fake-model', { copilot: one })).toEqual({ cases: 1, cost: '0.010800' });
-    expect(estimateCost('cerebras', 'gpt-oss-120b', { content: loadGolden('content') }).cases).toBe(8);
+    // M05-05: 8 rewrites + 6 template drafts.
+    expect(estimateCost('cerebras', 'gpt-oss-120b', { content: loadGolden('content') }).cases).toBe(14);
   });
 });
 
@@ -77,6 +78,9 @@ describe('M02-07 the runner through the real runtime (fake provider)', () => {
     const content = report.agents.find((agent) => agent.agent === 'content')!;
     expect(content.properties.checks).toMatchObject({ score: 1, threshold: 1, ok: true });
     expect(content.properties.rewriteClean!.total).toBe(8);
+    // M05-05: the template drafts (EN/AR/HI, five channels, the UAE opt-out).
+    expect(content.properties.draftCreated).toMatchObject({ total: 6, passed: 6 });
+    expect(content.properties.draftLanguage).toMatchObject({ total: 6, passed: 6 });
 
     // EVAL_WRITE_REPORT=1: also keep this run's report in docs/reviews (the harness's own record).
     if (process.env.EVAL_WRITE_REPORT) writeReport(report);

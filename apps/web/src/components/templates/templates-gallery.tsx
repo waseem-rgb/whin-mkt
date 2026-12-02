@@ -43,7 +43,7 @@ function thumbFields(channel: Channel, snippet: { title: string; text: string })
  * seasons, which are duplicated into the company's own. M05-04: the company setting "Only approved
  * content can be scheduled".
  */
-export function TemplatesGallery(props: { list: TemplateList | null; starters: StarterList | null; brands: Brand[]; query: TemplateQuery; settings: { approvedOnly: boolean; canEdit: boolean } | null }) {
+export function TemplatesGallery(props: { list: TemplateList | null; starters: StarterList | null; brands: Brand[]; query: TemplateQuery; settings: { approvedOnly: boolean; canEdit: boolean } | null; canDraft?: boolean }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -90,9 +90,16 @@ export function TemplatesGallery(props: { list: TemplateList | null; starters: S
         count={tab === 'own' && props.list ? items.length : undefined}
         actions={
           props.list?.canEdit && (
-            <Button variant="primary" icon="add" onClick={() => setCreating(true)}>
-              {t('templates.new')}
-            </Button>
+            <>
+              {props.canDraft && (
+                <Button icon="ai" onClick={() => router.push('/content/templates/draft')}>
+                  {t('templates.ai.title')}
+                </Button>
+              )}
+              <Button variant="primary" icon="add" onClick={() => setCreating(true)}>
+                {t('templates.new')}
+              </Button>
+            </>
           )
         }
       />
@@ -160,6 +167,7 @@ export function TemplatesGallery(props: { list: TemplateList | null; starters: S
                       </StatusChip>
                       <Chip>{t(channelKey(item.channel))}</Chip>
                       <Chip>{t(`content.lang.${item.language}` as MessageKey)}</Chip>
+                      {item.aiDraft && <Chip icon="ai">{t('templates.ai.marker')}</Chip>}
                     </span>
                     <span className="content-muted">
                       {t('templates.card.meta', { brand: item.brand.name, version: item.version })}

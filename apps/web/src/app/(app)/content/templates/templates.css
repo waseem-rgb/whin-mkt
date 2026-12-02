@@ -58,3 +58,20 @@
 .tpl-usages ~ button,
 .tpl-editor .card > button { justify-self: start; }
 .tpl-editor-side .card button { margin-block-start: var(--sp-2); }
+/* M05-05: Draft with AI */
+.tpl-draft-form { max-inline-size: 960px; }
+.tpl-draft-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.tpl-draft-languages { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.tpl-draft-languages legend { font-weight: 600; padding: 0; margin-block-end: var(--sp-1); }
+.tpl-draft-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.tpl-draft-results { display: grid; gap: var(--sp-4); max-inline-size: 960px; }
+.tpl-draft-result .card-body,
+.tpl-draft-result { display: grid; gap: var(--sp-3); }
+.tpl-draft-name { margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; font-weight: 600; }
+.tpl-ai-draft { display: grid; gap: var(--sp-2); margin-block-end: var(--sp-3); }
+@media (max-width: 834px) {
+  .tpl-draft-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599px) {
+  .tpl-draft-actions > .btn { flex: 1 1 100%; min-block-size: 44px; }
+}

@@ -34,6 +34,7 @@ export default async function TemplatesPage(props: { searchParams: Promise<Recor
       brands={(brands?.items ?? []).filter((brand) => brand.status === 'active' && (scoped === null || scoped.includes(brand.id))).map((brand) => ({ id: brand.id, name: brand.name }))}
       query={query}
       settings={settings}
+      canDraft={can(session, 'content:edit') && can(session, 'agents:use')}
     />
   );
 }

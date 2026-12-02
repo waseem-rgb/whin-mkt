@@ -32,6 +32,8 @@ export const AI_LIMITS = {
   'plans.draft': 5,
   // M05-02: AI alt text for an asset.
   'assets.alt_text': 20,
+  // M05-05: the Content agent's drafts (one use per language drafted).
+  'content.draft': 10,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

@@ -8,6 +8,7 @@ import { AssetsService } from './assets.service.js';
 import { BrandKitsService } from './brand-kits.service.js';
 import { ContentApprovalService } from './content-approval.service.js';
 import { AssetFoldersController, AssetsController, BrandKitsController, CampaignAssetsController, ContentSettingsController, TemplatesController } from './content.controller.js';
+import { ContentDraftService } from './content-draft.service.js';
 import { TemplatesService } from './templates.service.js';
 
 /**
@@ -18,7 +19,7 @@ import { TemplatesService } from './templates.service.js';
 @Module({
   imports: [AiModule, AuditModule, CountryPacksModule, InboxModule],
   controllers: [BrandKitsController, AssetsController, AssetFoldersController, CampaignAssetsController, TemplatesController, ContentSettingsController],
-  providers: [BrandKitsService, AssetsService, AssetAltText, ContentApprovalService, TemplatesService],
-  exports: [BrandKitsService, AssetsService, ContentApprovalService],
+  providers: [BrandKitsService, AssetsService, AssetAltText, ContentApprovalService, TemplatesService, /* M05-05 */ ContentDraftService],
+  exports: [BrandKitsService, AssetsService, ContentApprovalService, ContentDraftService],
 })
 export class ContentModule {}
