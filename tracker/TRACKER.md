@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 35 of 106 stories done (33%) · To do: 69 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 35
+**Progress:** 36 of 106 stories done (34%) · To do: 69 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 36
 
 ## Modules
 
@@ -12,7 +12,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
-| M04 | Campaigns and calendar [1] | MVP | Building | 3/6 | █████░░░░░ 50% | — | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
+| M04 | Campaigns and calendar [1] | MVP | Building | 4/6 | ███████░░░ 67% | — | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M06 | Email marketing [3] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
@@ -94,7 +94,7 @@ Campaign records, activities, calendar, approvals, A/B tests.
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M04-01 | Campaign record | Must | L | Done | `story/M04-01-campaign-record` | 2026-12-02 |
-| M04-02 | Campaign activities | Must | M | Built | `story/M04-02-campaign-activities` |  |
+| M04-02 | Campaign activities | Must | M | Done | `story/M04-02-campaign-activities` | 2026-12-02 |
 | M04-03 | Marketing calendar | Must | M | In progress | `story/M04-03-marketing-calendar` |  |
 | M04-04 | Campaign approval | Must | S | Done | `story/M04-04-campaign-approval` | 2026-12-02 |
 | M04-05 | A/B tests | Should | M | To do |  |  |
