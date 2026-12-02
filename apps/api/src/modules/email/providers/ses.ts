@@ -191,7 +191,12 @@ export const sesAdapter: EmailProviderAdapter = {
     } else if (kind === 'Open' || kind === 'Click') {
       const detail = (kind === 'Open' ? event.open : event.click) ?? {};
       (mail.destination ?? []).forEach((email: unknown, index: number) =>
-        add(index, email, { type: kind === 'Open' ? 'opened' : 'clicked', occurredAt: isoFrom(detail.timestamp), url: kind === 'Click' ? cut(detail.link, 500) : null }),
+        add(index, email, {
+          type: kind === 'Open' ? 'opened' : 'clicked',
+          occurredAt: isoFrom(detail.timestamp),
+          url: kind === 'Click' ? cut(detail.link, 500) : null,
+          ...(kind === 'Open' ? { userAgent: cut(detail.userAgent, 300), ip: cut(detail.ipAddress, 64) } : {}),
+        }),
       );
     } else if (kind === 'Subscription') {
       // SES subscription management: the person unsubscribed through SES's own link.

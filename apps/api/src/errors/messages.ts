@@ -1296,6 +1296,16 @@ const MESSAGES = {
     ar: 'لا يمكن لهذه العلامة الإرسال بعد: راجع المزوّد ونطاق الإرسال في الإعدادات › القنوات.',
     hi: 'यह ब्रांड अभी नहीं भेज सकता: सेटिंग्स › चैनल में प्रदाता और भेजने वाला डोमेन जाँचें।',
   },
+  email_click_link_invalid: {
+    en: 'This link is not valid.',
+    ar: 'هذا الرابط غير صالح.',
+    hi: 'यह लिंक मान्य नहीं है।',
+  },
+  email_report_not_started: {
+    en: 'This send has not started yet, so there is no report.',
+    ar: 'لم يبدأ هذا الإرسال بعد، لذلك لا يوجد تقرير.',
+    hi: 'यह भेजना अभी शुरू नहीं हुआ है, इसलिए कोई रिपोर्ट नहीं है।',
+  },
   email_unsubscribe_link_invalid: {
     en: 'This unsubscribe link is not valid.',
     ar: 'رابط إلغاء الاشتراك هذا غير صالح.',

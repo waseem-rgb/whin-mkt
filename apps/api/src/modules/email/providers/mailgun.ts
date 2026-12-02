@@ -138,6 +138,7 @@ export const mailgunAdapter: EmailProviderAdapter = {
         occurredAt: isoFrom(data.timestamp),
         url: type === 'clicked' ? cut(data.url, 500) : null,
         reason: cut(data.reason ?? data['delivery-status']?.description, 200),
+        ...(type === 'opened' ? { userAgent: cut(data['client-info']?.['user-agent'], 300), ip: cut(data.ip, 64) } : {}),
       },
     ];
   },

@@ -9,7 +9,7 @@
 //    (configured, lowered by the warm-up step), engaged contacts first; every batch passes the
 //    sending gate and the Compliance guard again, per recipient; refused people are "skipped"
 //    with the reason. Each email gets List-Unsubscribe + List-Unsubscribe-Post (RFC 8058) with a
-//    link made for that message;
+//    link made for that message; its https links go through signed click addresses (M06-05);
 // 4. a send with nothing left to do is Sent (audited by the system).
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
@@ -20,6 +20,7 @@ import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { PreferencesService } from '../privacy/preferences.service.js';
 import { ChannelsService, NO_COMPANY } from './channels.service.js';
+import { EmailReportsService } from './reports.service.js';
 import { type RenderKit, renderFor, unsubscribeToken, valuesFor, type Recipient } from './send-render.js';
 import { type Audience, type SendRow, SendsService } from './sends.service.js';
 import { SendingGateService } from './sending-gate.service.js';
@@ -49,6 +50,7 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
     @Inject(ChannelsService) private readonly channels: ChannelsService,
     @Inject(PreferencesService) private readonly preferences: PreferencesService,
     @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
+    @Inject(EmailReportsService) private readonly reports: EmailReportsService,
   ) {}
 
   onModuleInit(): void {
@@ -218,6 +220,8 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
       const links = { unsubscribe: oneClick, preferences };
       const person = people.rows.find((row) => row.id === message.contact_id) ?? null;
       const email = renderFor(kit, valuesFor(kit, person ?? {}, send.offer_values, links), links);
+      // M06-05: every https link goes through this message's signed click address (not ours).
+      email.html = await this.database.inTenant(tenantId, (client) => this.reports.trackLinks(client, tenantId, send.id, message.id, email.html, [oneClick, preferences]));
       const answer = await this.sends.deliver(config, {
         from: { email: from, name: send.from_name },
         to: { email: message.email, ...(person?.display_name ? { name: person.display_name } : {}) },

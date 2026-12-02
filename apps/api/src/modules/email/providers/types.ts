@@ -30,6 +30,11 @@ export type NormalisedEvent = {
   url: string | null;
   /** The provider's short reason (bounces), cut to 200 characters. */
   reason: string | null;
+  /** M06-05, opens only: the provider says a machine opened it (e.g. SendGrid sg_machine_open). */
+  machineOpen?: boolean | null;
+  /** M06-05, opens only: the reader's user agent and IP address, used only to flag machine opens (not kept). */
+  userAgent?: string | null;
+  ip?: string | null;
 };
 
 /** One outgoing email. Headers carry List-Unsubscribe etc.; tags/metadata go back in webhooks. */

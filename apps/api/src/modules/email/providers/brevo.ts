@@ -132,6 +132,7 @@ export const brevoAdapter: EmailProviderAdapter = {
         occurredAt: isoFrom(when),
         url: mapped.type === 'clicked' ? cut(item.link, 500) : null,
         reason: cut(item.reason, 200),
+        ...(mapped.type === 'opened' ? { userAgent: cut(item.user_agent, 300), ip: cut(item.ip, 64) } : {}),
       });
     }
     return out;

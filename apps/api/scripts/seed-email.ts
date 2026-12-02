@@ -213,3 +213,87 @@ export async function seedSendSamples(client: pg.Client, country: 'IN' | 'AE', o
   await add('moved.away@example.in', 'unsubscribe', 'one_click', null, 6);
   await add('competitor.watch@example.in', 'manual', 'manual', 'Asked by phone never to be emailed again', 3);
 }
+
+// ------------------------------------------------------------ M06-05: report data for the Diwali email
+
+const DIWALI_LINKS = ['https://lotusretail.example/diwali/gifts', 'https://lotusretail.example/diwali/lamps', 'https://lotusretail.example/stores'];
+
+/**
+ * The Diwali gift guide email gets what a report needs (India only, added once): its three tracked
+ * links, open events over the first days (two people only ever "opened" through Apple Mail Privacy
+ * Protection, one person both), clicks on the links, and orders in INR from the sample shop: two
+ * attributed by click (one carrying the click id), one by the person's last click, one not from
+ * email at all.
+ */
+export async function seedEmailReportSamples(client: pg.Client, country: 'IN' | 'AE'): Promise<void> {
+  if (country !== 'IN') return;
+  const send = SEED_SENDS.sentSend;
+  if (!(await client.query('SELECT 1 FROM email.sends WHERE id = $1', [send])).rowCount) return;
+  if ((await client.query('SELECT 1 FROM email.send_links WHERE send_id = $1', [send])).rowCount) return;
+  const messages = (
+    await client.query<{ id: string; email: string; contact_id: string | null; brand_id: string; n: number }>(
+      `SELECT id, email, contact_id, brand_id, substring(provider_message_id FROM 'seed-diwali-([0-9]+)@')::int - 1 AS n FROM email.send_messages WHERE send_id = $1 ORDER BY 5`,
+      [send],
+    )
+  ).rows;
+  const at = (n: number) => messages.find((message) => message.n === n);
+  if (messages.length < 10) return;
+  const links: string[] = [];
+  for (const [index, url] of DIWALI_LINKS.entries()) {
+    links.push((await client.query<{ id: string }>('INSERT INTO email.send_links (send_id, position, url, created_at) VALUES ($1, $2, $3, $4) RETURNING id', [send, index + 1, url, '2026-11-08T03:30:30Z'])).rows[0]!.id);
+  }
+  // Opens: [recipient, when, machine]. Recipients 3 and 4 were only opened by Apple's proxy.
+  const opens: [number, string, boolean][] = [
+    [0, '2026-11-08T05:10:00Z', false],
+    [0, '2026-11-09T14:02:00Z', false],
+    [1, '2026-11-08T03:31:10Z', true],
+    [1, '2026-11-08T16:45:00Z', false],
+    [2, '2026-11-08T07:20:00Z', false],
+    [3, '2026-11-08T03:31:05Z', true],
+    [4, '2026-11-08T03:31:20Z', true],
+    [4, '2026-11-09T03:31:40Z', true],
+    [5, '2026-11-09T11:30:00Z', false],
+    [8, '2026-11-08T05:00:00Z', false],
+    [8, '2026-11-10T09:15:00Z', false],
+  ];
+  for (const [index, [n, when, machine]] of opens.entries()) {
+    const message = at(n)!;
+    await client.query(
+      `INSERT INTO email.provider_events (config_id, provider, event_id, type, email, message_id, occurred_at, received_at, outcome, machine_open, send_message_id)
+       VALUES ($1, 'mock', $2, 'opened', $3, $4, $5, $5, 'stored', $6, $7) ON CONFLICT DO NOTHING`,
+      [SEED_EMAIL.lotusHomeConfig, `seed-diwali-open-${index + 1}`, message.email, `seed-diwali-${n + 1}@mock-esp.whin-mkt.example`, when, machine, message.id],
+    );
+  }
+  for (const n of [3, 4]) await client.query(`UPDATE email.send_messages SET opened_at = '2026-11-08T03:31:05Z', human_opened_at = NULL WHERE id = $1`, [at(n)!.id]);
+  for (const n of [0, 1, 2, 5, 8]) {
+    const first = opens.filter(([who, , machine]) => who === n && !machine)[0]![1];
+    await client.query(`UPDATE email.send_messages SET opened_at = least(coalesce(opened_at, $2), $2), human_opened_at = $2 WHERE id = $1`, [at(n)!.id, first]);
+  }
+  // Clicks: [recipient, link, when].
+  const clicks: [number, number, string][] = [
+    [0, 0, '2026-11-08T05:12:00Z'],
+    [0, 0, '2026-11-09T14:05:00Z'],
+    [0, 1, '2026-11-09T14:07:00Z'],
+    [8, 0, '2026-11-08T05:02:00Z'],
+    [2, 2, '2026-11-08T07:25:00Z'],
+  ];
+  const clickIds: string[] = [];
+  for (const [n, link, when] of clicks) {
+    const message = at(n)!;
+    clickIds.push(
+      (await client.query<{ id: string }>('INSERT INTO email.link_clicks (send_id, message_id, link_id, clicked_at, sample) VALUES ($1, $2, $3, $4, true) RETURNING id', [send, message.id, links[link], when])).rows[0]!.id,
+    );
+    await client.query(`UPDATE email.send_messages SET clicked_at = least(coalesce(clicked_at, $2), $2), outcome = coalesce(outcome, 'delivered') WHERE id = $1`, [message.id, when]);
+  }
+  // Orders from the sample shop, in INR.
+  const brand = at(0)!.brand_id;
+  const order = (ref: string, n: number | null, email: string | null, clickId: string | null, amount: string, when: string) =>
+    client.query(
+      `INSERT INTO sales.orders (brand_id, source, external_id, contact_id, email, click_id, currency, amount, ordered_at, sample) VALUES ($1, 'mock_shop', $2, $3, $4, $5, 'INR', $6, $7, true) ON CONFLICT DO NOTHING`,
+      [brand, ref, n === null ? null : at(n)!.contact_id, email, clickId, amount, when],
+    );
+  await order('LH-10241', 0, at(0)!.email, clickIds[0]!, '4999.00', '2026-11-08T05:40:00Z');
+  await order('LH-10257', 8, null, null, '1250.50', '2026-11-08T12:10:00Z');
+  await order('LH-10302', 0, at(0)!.email, null, '899.00', '2026-11-12T10:00:00Z');
+  await order('LH-10310', null, 'walk.in.buyer@example.in', null, '3200.00', '2026-11-09T08:00:00Z');
+}

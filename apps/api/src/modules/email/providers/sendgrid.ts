@@ -146,6 +146,7 @@ export const sendgridAdapter: EmailProviderAdapter = {
         occurredAt: isoFrom(item.timestamp),
         url: type === 'clicked' ? cut(item.url, 500) : null,
         reason: cut(item.reason ?? item.response, 200),
+        ...(type === 'opened' ? { machineOpen: item.sg_machine_open === true, userAgent: cut(item.useragent, 300), ip: cut(item.ip, 64) } : {}),
       });
     }
     return out;

@@ -14,7 +14,7 @@ import { seedContentSamples } from './seed-content.ts';
 import { seedTemplateSamples } from './seed-templates.ts';
 import { seedPlanSamples } from './seed-plans.ts';
 import { seedSpendSamples } from './seed-spend.ts';
-import { seedEmailSamples, seedSendSamples } from './seed-email.ts';
+import { seedEmailReportSamples, seedEmailSamples, seedSendSamples } from './seed-email.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -166,6 +166,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedEmailSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       // M06-03, M06-04: a sent and a scheduled email for Lotus Home, and suppressions of each reason.
       await seedSendSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'), company.country === 'IN' ? person('manager@lotusretail.test') : null);
+      // M06-05: links, opens (some by Apple's proxy), clicks and attributed orders for the Diwali email.
+      await seedEmailReportSamples(client, company.country);
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

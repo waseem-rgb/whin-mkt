@@ -13,7 +13,8 @@ import { EmailController } from './email.controller.js';
 import { EmailEventsService } from './events.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 import { SendDispatcher } from './send-dispatcher.js';
-import { PublicUnsubscribeController, SendsController, SuppressionsController } from './sends.controller.js';
+import { EmailReportsService } from './reports.service.js';
+import { EmailReportsController, PublicClickController, PublicUnsubscribeController, SendsController, SuppressionsController } from './sends.controller.js';
 import { SendsService } from './sends.service.js';
 import { SuppressionsService } from './suppressions.service.js';
 
@@ -26,7 +27,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  */
 @Module({
   imports: [ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
-  controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController],
+  controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController, EmailReportsController, PublicClickController],
   providers: [
     ChannelsService,
     EmailEventsService,
@@ -35,6 +36,8 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     SendsService,
     SendDispatcher,
     SuppressionsService,
+    // M06-05: reports, click tracking.
+    EmailReportsService,
     // Tests never look anything up on the network; they override this with a fake resolver.
     { provide: DNS_RESOLVER, useFactory: () => (underTests() ? new NoNetworkResolver() : new SystemResolver()) },
     {

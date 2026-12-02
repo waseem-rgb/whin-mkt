@@ -4,6 +4,7 @@ import { Database } from '../../database/database.js';
 import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { checkLimits } from '../identity/request-limits.js';
 import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestAuth, RequirePermission } from '../identity/session-context.js';
+import { EmailReportsService } from './reports.service.js';
 import { SendsService } from './sends.service.js';
 import { SuppressionsService } from './suppressions.service.js';
 
@@ -152,5 +153,68 @@ export class PublicUnsubscribeController {
   async unsubscribe(@Req() request: Request, @Param('token') token: string, @Headers('user-agent') _userAgent?: string) {
     await this.limit(request, token);
     return this.suppressions.unsubscribe(token);
+  }
+}
+
+/**
+ * M06-05: email reports. campaigns:view reads (Viewer read-only; Agency only their brands); the
+ * per-recipient CSV needs contacts:view; every export is audited. The engagement simulator is for
+ * the local mock provider only (integrations:manage).
+ */
+@Controller('email')
+export class EmailReportsController {
+  constructor(@Inject(EmailReportsService) private readonly reports: EmailReportsService) {}
+
+  @Get('reports')
+  @RequirePermission('campaigns:view')
+  list(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.reports.list(company, query);
+  }
+
+  @Get('sends/:id/report')
+  @RequirePermission('campaigns:view')
+  report(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
+    return this.reports.report(company, id, query);
+  }
+
+  @Get('sends/:id/report/export')
+  @RequirePermission('campaigns:view')
+  async export(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query() query: Record<string, unknown>, @Res({ passthrough: true }) response: Response): Promise<string> {
+    const { csv, filename } = await this.reports.exportCsv(company, id, query);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    return csv;
+  }
+
+  @Post('sends/:id/simulate-engagement')
+  @RequirePermission('integrations:manage')
+  @HttpCode(200)
+  simulate(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.reports.simulateEngagement(company, id);
+  }
+}
+
+/**
+ * M06-05: the tracked-link address behind /r/<token> in every sent email. No sign-in: the signed
+ * token names the company, the recipient row and the link; the answer is the address recorded for
+ * that link of that send (never one from the request). Limited per link and per address.
+ */
+@Controller('public/email')
+export class PublicClickController {
+  constructor(
+    @Inject(EmailReportsService) private readonly reports: EmailReportsService,
+    @Inject(Database) private readonly database: Database,
+  ) {}
+
+  @Get('click/:token')
+  @Public()
+  async click(@Req() request: Request, @Param('token') token: string) {
+    const address = request.headers[CLIENT_IP_HEADER];
+    await checkLimits(this.database.pool, [
+      { key: `email-click:token:${SuppressionsService.tokenKey(token)}`, max: 30, seconds: 15 * 60 },
+      { key: `email-click:ip:${typeof address === 'string' ? address : 'unknown'}`, max: 600, seconds: 15 * 60 },
+    ]);
+    return this.reports.click(token);
   }
 }

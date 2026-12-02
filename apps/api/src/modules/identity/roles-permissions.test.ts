@@ -120,6 +120,8 @@ describe('roles and permissions (M00-05)', () => {
         // M06-04: the one-click unsubscribe link of a sent email (the signed link is the key).
         'GET /v1/public/email/unsubscribe/:token',
         'POST /v1/public/email/unsubscribe/:token',
+        // M06-05: the tracked-link address of a sent email (the signed link is the key).
+        'GET /v1/public/email/click/:token',
       ].sort());
     });
 

@@ -34,6 +34,7 @@ export function parseGeneric(rawBody: string): NormalisedEvent[] {
       occurredAt: isoFrom(item.createdAt),
       url: type === 'clicked' ? cut(data.url, 500) : null,
       reason: cut(data.reason, 200),
+      ...(type === 'opened' ? { machineOpen: data.machineOpen === true, userAgent: cut(data.userAgent, 300), ip: cut(data.ip, 64) } : {}),
     });
   }
   return out;
@@ -42,14 +43,14 @@ export function parseGeneric(rawBody: string): NormalisedEvent[] {
 /** A signed generic event (the mock's "simulate" button, and test fixtures). */
 export function signedGenericEvent(
   secret: string,
-  event: { id: string; type: EventType; email: string; bounce?: 'hard' | 'soft'; messageId?: string; url?: string; reason?: string },
+  event: { id: string; type: EventType; email: string; bounce?: 'hard' | 'soft'; messageId?: string; url?: string; reason?: string; machineOpen?: boolean; userAgent?: string; ip?: string },
   now: Date = new Date(),
 ): WebhookRequest {
   const body = JSON.stringify({
     id: event.id,
     type: event.type,
     createdAt: now.toISOString(),
-    data: { email: event.email, bounce: event.bounce, messageId: event.messageId, url: event.url, reason: event.reason },
+    data: { email: event.email, bounce: event.bounce, messageId: event.messageId, url: event.url, reason: event.reason, machineOpen: event.machineOpen, userAgent: event.userAgent, ip: event.ip },
   });
   return { headers: { 'content-type': 'application/json', [GENERIC_SIGNATURE_HEADER]: signWebhookBody([secret], body, now) }, rawBody: body };
 }

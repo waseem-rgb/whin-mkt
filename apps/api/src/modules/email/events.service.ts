@@ -19,6 +19,7 @@ import { type ConfigRow, ChannelsService, NO_COMPANY, secretContext } from './ch
 import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
 import type { NormalisedEvent, WebhookKeys } from './providers/types.js';
+import { isMachineOpen } from './report-rules.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SOFT_BOUNCE_LIMIT = 3;
@@ -122,11 +123,13 @@ export class EmailEventsService {
         const existing = await client.query<{ id: string }>('SELECT id FROM email.suppressions WHERE email = $1 AND lifted_at IS NULL', [event.email]);
         const reason = await this.suppressionReason(client, event);
         const outcome = reason ? (existing.rowCount ? 'already_suppressed' : 'suppressed') : 'stored';
+        // M06-05: a machine open (Apple Mail Privacy Protection…) is flagged; the user agent and IP are not kept.
+        const machine = event.type === 'opened' && isMachineOpen({ providerFlag: event.machineOpen, userAgent: event.userAgent, ip: event.ip });
         const inserted = await client.query<{ id: string }>(
-          `INSERT INTO email.provider_events (config_id, provider, event_id, type, bounce, email, message_id, url, reason, occurred_at, outcome)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, least(coalesce($10::timestamptz, now()), now()), $11)
+          `INSERT INTO email.provider_events (config_id, provider, event_id, type, bounce, email, message_id, url, reason, occurred_at, outcome, machine_open)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, least(coalesce($10::timestamptz, now()), now()), $11, $12)
            ON CONFLICT (tenant_id, provider, event_id) DO NOTHING RETURNING id`,
-          [config.id, provider, event.eventId, event.type, event.bounce, event.email, event.messageId, event.url, event.reason, event.occurredAt, outcome],
+          [config.id, provider, event.eventId, event.type, event.bounce, event.email, event.messageId, event.url, event.reason, event.occurredAt, outcome, machine],
         );
         const eventRow = inserted.rows[0];
         if (!eventRow) {
@@ -145,7 +148,8 @@ export class EmailEventsService {
         }
         if (event.type === 'complained' || event.type === 'unsubscribed') await this.recordConsent(client, event.email, event.type === 'complained' ? 'objected' : 'withdrawn', 'email_provider', `${provider} ${event.type} event ${event.eventId}`, event.occurredAt);
         // M06-03/M06-04: the recipient row of the send (reports), and soft-bounce retries.
-        await this.applyToMessage(client, config.brand_id, event, Boolean(reason) || suppressedNow || Boolean(existing.rowCount));
+        const messageId = await this.applyToMessage(client, config.brand_id, event, Boolean(reason) || suppressedNow || Boolean(existing.rowCount), machine);
+        if (messageId) await client.query('UPDATE email.provider_events SET send_message_id = $2 WHERE id = $1', [eventRow.id, messageId]);
       }
       if (result.stored) {
         await this.audit.record(client, {
@@ -204,7 +208,7 @@ export class EmailEventsService {
    * A soft bounce of a message tried fewer than 3 times (1 send + 2 retries) is queued again with a
    * back-off (WD-39), unless the address is now suppressed.
    */
-  private async applyToMessage(client: pg.PoolClient, brandId: string, event: NormalisedEvent, suppressed: boolean): Promise<void> {
+  private async applyToMessage(client: pg.PoolClient, brandId: string, event: NormalisedEvent, suppressed: boolean, machine = false): Promise<string | null> {
     const found = event.messageId
       ? await client.query<MessageRow>(`SELECT id, attempts, status, outcome FROM email.send_messages WHERE provider_message_id = $1 LIMIT 1`, [event.messageId])
       : { rows: [] as MessageRow[] };
@@ -216,16 +220,31 @@ export class EmailEventsService {
           [event.email, brandId],
         )
       ).rows[0];
-    if (!row) return;
+    if (!row) return null;
+    await this.applyEvent(client, row, event, suppressed, machine);
+    return row.id;
+  }
+
+  private async applyEvent(client: pg.PoolClient, row: MessageRow, event: NormalisedEvent, suppressed: boolean, machine: boolean): Promise<void> {
+    // When it happened (as the provider says, never in the future).
+    const at = event.occurredAt && Date.parse(event.occurredAt) < Date.now() ? event.occurredAt : new Date().toISOString();
     switch (event.type) {
       case 'delivered':
         await client.query(`UPDATE email.send_messages SET outcome = coalesce(outcome, 'delivered'), updated_at = now() WHERE id = $1`, [row.id]);
         return;
       case 'opened':
-        await client.query(`UPDATE email.send_messages SET opened_at = coalesce(opened_at, now()), outcome = coalesce(outcome, 'delivered'), updated_at = now() WHERE id = $1`, [row.id]);
+        // M06-05: a machine open sets "opened" but not "opened by a person".
+        await client.query(
+          `UPDATE email.send_messages SET opened_at = coalesce(opened_at, $2), human_opened_at = CASE WHEN $3 THEN human_opened_at ELSE coalesce(human_opened_at, $2) END,
+                  outcome = coalesce(outcome, 'delivered'), updated_at = now() WHERE id = $1`,
+          [row.id, at, machine],
+        );
         return;
       case 'clicked':
-        await client.query(`UPDATE email.send_messages SET clicked_at = coalesce(clicked_at, now()), opened_at = coalesce(opened_at, now()), updated_at = now() WHERE id = $1`, [row.id]);
+        await client.query(
+          `UPDATE email.send_messages SET clicked_at = coalesce(clicked_at, $2), opened_at = coalesce(opened_at, $2), human_opened_at = coalesce(human_opened_at, $2), outcome = coalesce(outcome, 'delivered'), updated_at = now() WHERE id = $1`,
+          [row.id, at],
+        );
         return;
       case 'complained':
         await client.query(`UPDATE email.send_messages SET outcome = 'complained', updated_at = now() WHERE id = $1`, [row.id]);
