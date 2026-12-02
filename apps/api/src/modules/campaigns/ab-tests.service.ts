@@ -348,6 +348,8 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
       // MF4 (WD-32): the winner and the send to the rest only with an approved, Running campaign.
       if (campaign.status !== 'running') throw new ApiError(409, 'ab_test_campaign_not_running');
       if (typeof input.label !== 'string' || !row.variants.some((v) => v.label === input.label)) throw ApiError.invalidFields([{ field: 'label', code: 'invalid_choice' }]);
+      // M05 system test (WD-35): the winner's content goes to the rest, so it must be approved.
+      await this.contentApproval.refuseUnapproved(client, { abTestId: testId, variant: input.label });
       if (row.inbox_request_id) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
       await this.complete(client, row, info, input.label, 'person', null, new Date(), { userId: company.userId, userName: company.userName }, language);
     });
@@ -444,6 +446,18 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
    * decision, or the next moment the country pack's promotional window allows.
    */
   private async complete(client: pg.PoolClient, row: Row, info: Info, winner: string, reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a', p: number | null, at: Date, by: { userId: string; userName: string } | null, language: Language) {
+    if (!by && (await this.contentApproval.approvedOnly(client))) {
+      // M05 system test (WD-35): the winner's content is not approved: the send to the rest waits
+      // (logged once) until it is approved or a person decides.
+      const unapproved = await this.contentApproval.unapproved(client, { abTestId: row.id, variant: winner });
+      if (unapproved.length) {
+        if (!row.decision_waiting_since) {
+          await client.query('UPDATE campaigns.ab_tests SET decision_waiting_since = $2 WHERE id = $1', [row.id, at]);
+          await this.campaigns.logEvent(client, row.campaign_id, 'ab_decision_waits', null, { testId: row.id, name: row.name, winner, why: 'content_not_approved', items: unapproved.map((item) => `${item.name} v${item.version}`).join(', ') }, null);
+        }
+        return;
+      }
+    }
     const restAt = this.allowedFrom(info.country, row.channel, at, language);
     const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
     await client.query(

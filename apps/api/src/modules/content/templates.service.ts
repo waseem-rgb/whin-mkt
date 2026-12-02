@@ -752,6 +752,8 @@ export class TemplatesService {
     if (problems.length) throw ApiError.invalidFields(problems);
     return this.database.inTenant(company.tenantId, async (client) => {
       const item = await this.approval.item(client, company, id);
+      // M05 system test: an archived template (e.g. a dismissed AI draft) cannot be used.
+      if (item.archived_at) throw new ApiError(409, 'content_archived');
       const target =
         input.type === 'activity'
           ? (await client.query<{ id: string; name: string; status: string; type: string; campaign_id: string; brand_id: string | null; labels: string[] }>(
@@ -771,7 +773,8 @@ export class TemplatesService {
       const versions = await this.approval.versions(client, item.id);
       const chosen = input.version !== undefined ? versions.find((row) => row.version === input.version) : ([...versions].reverse().find((row) => row.status === 'approved') ?? versions.at(-1));
       if (!chosen) throw ApiError.invalidFields([{ field: 'version', code: 'field_invalid' }]);
-      if (['scheduled', 'running'].includes(target.status) && chosen.status !== 'approved' && (await this.approval.approvedOnly(client))) {
+      // An A/B test waiting for its winner decision still sends (the winner goes to the rest).
+      if (['scheduled', 'running', 'needs_decision'].includes(target.status) && chosen.status !== 'approved' && (await this.approval.approvedOnly(client))) {
         throw new ApiError(409, 'content_not_approved', [], {}, { items: [{ itemId: item.id, name: item.name, version: chosen.version, status: chosen.status }] });
       }
       const before = (await client.query<{ item_id: string; version: number }>(`SELECT item_id, version FROM content.template_usages WHERE used_by_type = $1 AND used_by_id = $2 AND variant = $3`, [input.type, target.id, variant])).rows[0];

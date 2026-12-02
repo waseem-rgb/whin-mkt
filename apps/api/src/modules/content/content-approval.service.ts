@@ -296,18 +296,18 @@ export class ContentApprovalService implements OnModuleInit {
    * / campaign must be Approved, else 409 content_not_approved naming them. Cancelled activities
    * and finished or cancelled A/B tests do not count.
    */
-  async refuseUnapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string } | { campaignId: string }): Promise<void> {
+  async refuseUnapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string; variant?: string } | { campaignId: string }): Promise<void> {
     if (!(await this.approvedOnly(client))) return;
     const unapproved = await this.unapproved(client, scope);
     if (unapproved.length) throw new ApiError(409, 'content_not_approved', [], {}, { items: unapproved });
   }
 
-  async unapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string } | { campaignId: string }): Promise<UnapprovedItem[]> {
+  async unapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string; variant?: string } | { campaignId: string }): Promise<UnapprovedItem[]> {
     const where =
       'activityId' in scope
         ? `u.used_by_type = 'activity' AND u.used_by_id = $1`
         : 'abTestId' in scope
-          ? `u.used_by_type = 'ab_variant' AND u.used_by_id = $1`
+          ? `u.used_by_type = 'ab_variant' AND u.used_by_id = $1${scope.variant ? ' AND u.variant = $2' : ''}`
           : `u.campaign_id = $1
              AND NOT EXISTS (SELECT 1 FROM campaigns.activities a WHERE u.used_by_type = 'activity' AND a.id = u.used_by_id AND (a.status = 'cancelled' OR a.removed_at IS NOT NULL))
              AND NOT EXISTS (SELECT 1 FROM campaigns.ab_tests t WHERE u.used_by_type = 'ab_variant' AND t.id = u.used_by_id AND t.status IN ('completed', 'cancelled'))`;
@@ -317,7 +317,7 @@ export class ContentApprovalService implements OnModuleInit {
          JOIN content.items i ON i.id = u.item_id
          JOIN content.item_versions v ON v.item_id = u.item_id AND v.version = u.version
         WHERE ${where} AND v.status <> 'approved' ORDER BY i.name, u.version`,
-      [id],
+      'abTestId' in scope && scope.variant ? [id, scope.variant] : [id],
     );
     return rows.map((row) => ({ itemId: row.item_id, name: row.name, version: row.version, status: row.status }));
   }

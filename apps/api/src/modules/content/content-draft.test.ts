@@ -253,6 +253,8 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
     const dismissed = (await marketer.post(`/v1/templates/${b.templateId}/ai-draft`).send({ decision: 'dismissed' }).expect(200)).body;
     expect(dismissed).toMatchObject({ archived: true, status: 'draft' });
     await marketer.post(`/v1/templates/${b.templateId}/ai-draft`).send({ decision: 'maybe' }).expect(400);
+    // M05 system test: a dismissed (archived) draft cannot be used in a campaign.
+    expect((await owner.post(`/v1/templates/${b.templateId}/usages`).send({ type: 'activity', targetId: 'ac700000-0000-4000-8000-100000000001' }).expect(409)).body.error.code).toBe('content_archived');
     // A template written by a person has no AI chip.
     const own = (await marketer.post('/v1/templates').send({ brandId: lotus('Lotus Home'), name: 'Own', channel: 'push', language: 'en', body: { title: 'Hello', body: 'New things are in.' } }).expect(201)).body;
     expect(own.latest.aiDraft).toBeNull();
