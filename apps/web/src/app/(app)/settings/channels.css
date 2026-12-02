@@ -114,3 +114,10 @@
   gap: var(--sp-2);
   margin-block-start: var(--sp-3);
 }
+
+.messaging-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}

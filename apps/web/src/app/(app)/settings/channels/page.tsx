@@ -1,6 +1,7 @@
 import { ErrorState } from '@whinora/whin-ui';
 import { NoAccess } from '@/components/no-access';
-import { CHANNEL_TABS, type ChannelTab, ChannelTabs } from '@/components/settings/channel-tabs';
+import { CHANNEL_TABS, type ChannelTab } from '@/components/settings/channel-tab-list';
+import { ChannelTabs } from '@/components/settings/channel-tabs';
 import { type Channel, ChannelsSettings } from '@/components/settings/channels-settings';
 import type { MessagingBrand } from '@/components/settings/messaging-settings';
 import { getI18n } from '@/i18n/server';

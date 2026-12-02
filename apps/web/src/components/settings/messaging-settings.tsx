@@ -504,7 +504,7 @@ function RatesCard(props: CardProps) {
       icon="percent"
       actions={
         props.canManage ? (
-          <div className="settings-actions">
+          <div className="messaging-card-actions">
             {configs.map((config) => (
               <Button key={config.role} icon="edit" onClick={() => setEditing(config)}>
                 {configs.length > 1 ? t('messaging.rates.sheet', { role: t(`messaging.role.${config.role}`) }) : t('messaging.rates.edit')}
@@ -788,7 +788,7 @@ function MessagesCard(props: Props & { brand: MessagingBrand }) {
       title={t('messaging.messages.title')}
       icon="recent"
       actions={
-        <div className="settings-actions">
+        <div className="messaging-card-actions">
           {canSimulate && (
             <Button icon="comment" onClick={() => setSimulating({ messageId: null })}>
               {t('messaging.simulate.inbound')}

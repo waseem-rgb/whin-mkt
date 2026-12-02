@@ -1,0 +1,3 @@
+// Settings › Channels tabs (M07-09). A plain module so the server page and the client tabs share it.
+export const CHANNEL_TABS = ['email', 'whatsapp', 'sms'] as const;
+export type ChannelTab = (typeof CHANNEL_TABS)[number];

@@ -3,10 +3,8 @@
 import { TabPanel, Tabs } from '@whinora/whin-ui';
 import { type ReactNode, useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
+import { CHANNEL_TABS, type ChannelTab } from './channel-tab-list';
 import { type MessagingBrand, MessagingSettings } from './messaging-settings';
-
-export const CHANNEL_TABS = ['email', 'whatsapp', 'sms'] as const;
-export type ChannelTab = (typeof CHANNEL_TABS)[number];
 
 /** Settings › Channels: Email (M06) | WhatsApp | SMS (M07-09). The tab is kept in the address (?tab=). */
 export function ChannelTabs(props: {

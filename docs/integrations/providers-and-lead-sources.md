@@ -8,15 +8,19 @@ Every provider and source is optional (ADR-0002, standalone first): WHIN-MKT wor
 
 | Channel | Provider | Market | Status | Notes |
 | --- | --- | --- | --- | --- |
-| WhatsApp | Meta Cloud API (direct) | IN, AE | Planned (M07-01) | Default |
-| WhatsApp | Gupshup | IN | Candidate | |
-| WhatsApp | AiSensy | IN | Candidate | |
-| WhatsApp | Interakt | IN | Candidate | |
-| WhatsApp / SMS | Infobip | AE, IN | Candidate | |
-| WhatsApp / SMS | Twilio | Global | Candidate | |
-| SMS | MSG91 | IN | Candidate | DLT |
-| SMS | Karix / Tanla | IN | Candidate | DLT |
-| SMS | Unifonic | AE | Candidate | TDRA |
+| WhatsApp | Meta Cloud API (direct) | IN, AE | Built (M07-09): adapter (send, templates, media requests), X-Hub-Signature-256 webhook and handshake, live calls behind a flag | **Default.** Tested with fixtures only; real account calls not yet tried; embedded sign-up is M07-01 ([messaging-providers.md](messaging-providers.md)) |
+| WhatsApp | Mock (this computer) | Local | Built (M07-09) | Simulated statuses, replies and STOP |
+| SMS | Twilio-style (Twilio Programmable Messaging) | Global | Built (M07-09): adapter, X-Twilio-Signature webhook, live calls behind a flag | Tested with fixtures only; real account calls not yet tried |
+| SMS | Mock (this computer) | Local | Built (M07-09) | Simulated statuses, replies and STOP |
+| WhatsApp | Gupshup | IN | To confirm with owner | |
+| WhatsApp | AiSensy | IN | To confirm with owner | |
+| WhatsApp | Interakt | IN | To confirm with owner | |
+| WhatsApp / SMS | Infobip | AE, IN | To confirm with owner | |
+| WhatsApp | Twilio | Global | To confirm with owner | (Twilio SMS is built) |
+| SMS | MSG91 | IN | To confirm with owner | DLT |
+| SMS | Karix / Tanla | IN | To confirm with owner | DLT |
+| SMS | Unifonic | AE | To confirm with owner | TDRA |
+| DND / NCPR, DNCR registry | IN, AE | — | Interface built (M07-08), mock list only | Real scrubbing service (DLT operator, TDRA DNCR): to confirm with owner |
 | Email | Amazon SES | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
 | Email | SendGrid | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
 | Email | Brevo | Global | Built (M06-06): adapter, signed events, live test behind a flag | Real account calls not yet tried ([email-providers.md](email-providers.md)) |
