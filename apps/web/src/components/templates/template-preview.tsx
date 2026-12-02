@@ -6,12 +6,15 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { fileUrl } from '@/lib/content';
 import { type Channel, footerLines, type Preview, violationText, warningText } from '@/lib/templates';
+import { EmailFrame } from './email-frame';
 
 /** M05-03: a template's preview on its channel, with the brand kit and the sample contact. */
 export function TemplatePreview(props: { channel: Channel; preview: Preview; compact?: boolean }) {
   const { t } = useI18n();
   const { preview } = props;
   const brand = preview.brand;
+  // M06-02: an email built from blocks is shown as the API rendered it.
+  if (props.channel === 'email' && preview.body.blocks && preview.html) return <EmailFrame html={preview.html} title={t('templates.preview.label')} />;
   return (
     <MessagePreview
       channel={props.channel}

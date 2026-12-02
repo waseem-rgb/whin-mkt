@@ -95,6 +95,7 @@
   "content.usageNone": "Not used anywhere yet. It can be deleted.",
   "content.usageHidden": "A brand you do not work on",
   "content.usageType.brand-kit": "Brand kit",
+  "content.usageType.template": "Email template",
   "content.usageType.campaign": "Campaign",
   "content.slot.logo-light": "Logo for light backgrounds",
   "content.slot.logo-dark": "Logo for dark backgrounds",

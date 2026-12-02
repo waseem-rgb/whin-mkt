@@ -169,7 +169,7 @@ export type Asset = {
 };
 
 export type Rendition = { variant: string; contentType: string; width: number | null; height: number | null; size: number; url: string };
-export type Usage = { type: 'brand_kit' | 'campaign'; id: string; slot: string; label: string | null; href: string | null };
+export type Usage = { type: 'brand_kit' | 'campaign' | 'template'; id: string; slot: string; label: string | null; href: string | null };
 export type AssetDetail = Asset & { renditions: Rendition[]; usage: Usage[]; canDelete: boolean };
 export type Folder = { id: string; parentId: string | null; name: string; assetCount: number; sample?: boolean };
 export type AssetList = { items: Asset[]; tags: string[]; canEdit: boolean; canManageFolders: boolean };

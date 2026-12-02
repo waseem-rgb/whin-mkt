@@ -1147,6 +1147,42 @@ const MESSAGES = {
     ar: 'لا يمكن تغيير الفئة بعد اعتماد إصدار من هذا القالب، لأن الاعتماد راجع النص لهذه الفئة. انسخ القالب لاستخدام فئة أخرى.',
     hi: 'इस टेम्पलेट का कोई संस्करण मंज़ूर होने के बाद श्रेणी नहीं बदली जा सकती, क्योंकि मंज़ूरी में टेक्स्ट इसी श्रेणी के लिए जाँचा गया था। दूसरी श्रेणी के लिए टेम्पलेट की कॉपी बनाएँ।',
   },
+  // M06-02: the email builder's blocks
+  email_blocks_invalid: {
+    en: 'This block is not one the email builder knows. Remove it and add it again.',
+    ar: 'هذه الكتلة غير معروفة لمنشئ البريد. احذفها وأضفها مرة أخرى.',
+    hi: 'ईमेल बिल्डर इस ब्लॉक को नहीं पहचानता। इसे हटाकर फिर से जोड़ें।',
+  },
+  email_blocks_version: {
+    en: 'This email was made with another version of the builder. Reload the page and try again.',
+    ar: 'أُنشئ هذا البريد بإصدار آخر من المنشئ. أعد تحميل الصفحة وحاول مرة أخرى.',
+    hi: 'यह ईमेल बिल्डर के किसी और संस्करण से बना है। पेज दोबारा लोड करके फिर कोशिश करें।',
+  },
+  email_blocks_too_many: {
+    en: 'An email can hold up to 40 blocks (80 with the blocks inside columns). Remove some.',
+    ar: 'يمكن أن يحتوي البريد على 40 كتلة كحد أقصى (80 مع الكتل داخل الأعمدة). احذف بعضها.',
+    hi: 'एक ईमेल में अधिकतम 40 ब्लॉक हो सकते हैं (कॉलम के अंदर वाले मिलाकर 80)। कुछ हटाएँ।',
+  },
+  email_block_nesting: {
+    en: 'Columns can hold text, images, buttons, products, dividers and social links, but not other columns or the footer.',
+    ar: 'يمكن أن تحتوي الأعمدة على نصوص وصور وأزرار ومنتجات وفواصل وروابط تواصل، وليس على أعمدة أخرى أو التذييل.',
+    hi: 'कॉलम में टेक्स्ट, इमेज, बटन, प्रोडक्ट, डिवाइडर और सोशल लिंक हो सकते हैं, पर दूसरे कॉलम या फ़ुटर नहीं।',
+  },
+  email_block_link_invalid: {
+    en: 'Use a full https:// link, or one of the link variables {{store_link}}, {{unsubscribe_link}} or {{preferences_link}}.',
+    ar: 'استخدم رابطًا كاملًا يبدأ بـ https:// أو أحد متغيرات الروابط {{store_link}} أو {{unsubscribe_link}} أو {{preferences_link}}.',
+    hi: 'पूरा https:// लिंक लिखें, या लिंक वेरिएबल {{store_link}}, {{unsubscribe_link}} या {{preferences_link}} में से एक।',
+  },
+  email_block_image_unusable: {
+    en: 'This picture cannot be used here: pick an active image of this brand from the asset library.',
+    ar: 'لا يمكن استخدام هذه الصورة هنا: اختر صورة نشطة لهذه العلامة من مكتبة الملفات.',
+    hi: 'यह तस्वीर यहाँ इस्तेमाल नहीं हो सकती: एसेट लाइब्रेरी से इस ब्रांड की कोई सक्रिय इमेज चुनें।',
+  },
+  email_block_price_invalid: {
+    en: 'Write the price as a number with up to 2 decimals, for example 1999 or 1999.50.',
+    ar: 'اكتب السعر رقمًا بخانتين عشريتين كحد أقصى، مثل 1999 أو 1999.50.',
+    hi: 'कीमत को अधिकतम 2 दशमलव वाली संख्या में लिखें, जैसे 1999 या 1999.50।',
+  },
   content_awaiting_approval: {
     en: 'This content is waiting for approval and cannot be changed. Withdraw it first.',
     ar: 'هذا المحتوى بانتظار الاعتماد ولا يمكن تعديله. اسحبه أولًا.',

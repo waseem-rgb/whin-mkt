@@ -244,5 +244,8 @@
   "templates.ai.fix.usedChecked": "The agent's last answer was not valid, so its last checked draft was used.",
   "templates.ai.reason.language": "The draft was not written in this language.",
   "templates.ai.reason.noDraft": "The agent did not come back with a draft.",
-  "templates.ai.reason.other": "The draft did not pass the checks."
+  "templates.ai.reason.other": "The draft did not pass the checks.",
+  "templates.field.blocks": "Email blocks",
+  "templates.warning.footerAddress": "The brand kit has no postal address for this email's footer. Add it in the brand kit: the email cannot be sent without it.",
+  "templates.warning.buttonContrast": "A button's text is hard to read on its colour (contrast {ratio}:1, at least 4.5:1 is needed)."
 }

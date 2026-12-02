@@ -244,5 +244,8 @@
   "templates.ai.fix.usedChecked": "एजेंट का आख़िरी जवाब सही नहीं था, इसलिए उसका आख़िरी जाँचा हुआ ड्राफ़्ट लिया गया।",
   "templates.ai.reason.language": "ड्राफ़्ट इस भाषा में नहीं लिखा गया था।",
   "templates.ai.reason.noDraft": "एजेंट ने कोई ड्राफ़्ट नहीं दिया।",
-  "templates.ai.reason.other": "ड्राफ़्ट जाँच में पास नहीं हुआ।"
+  "templates.ai.reason.other": "ड्राफ़्ट जाँच में पास नहीं हुआ।",
+  "templates.field.blocks": "ईमेल ब्लॉक",
+  "templates.warning.footerAddress": "ब्रांड किट में इस ईमेल के फ़ुटर के लिए डाक पता नहीं है। इसे ब्रांड किट में जोड़ें: इसके बिना ईमेल नहीं भेजा जा सकता।",
+  "templates.warning.buttonContrast": "किसी बटन का टेक्स्ट उसके रंग पर पढ़ना मुश्किल है (कंट्रास्ट {ratio}:1, कम से कम 4.5:1 चाहिए)।"
 }

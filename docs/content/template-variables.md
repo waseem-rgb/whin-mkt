@@ -21,3 +21,7 @@ Not allowed: personal variables in social posts and landing pages (public conten
 Values are inserted as text: in HTML (email) every value and the template's own text are escaped, so `<script>` shows as text. WhatsApp templates are numbered for Meta (`{{1}}`, `{{2}}`… in order of first use, header and body each from 1) and the mapping to these names is kept with the preview. Previews use the invented sample contact above, never real contact data.
 
 The registry lives in `apps/api/src/modules/content/template-rules.ts` (`VARIABLES`) and `apps/web/src/lib/templates.ts`; change both and this page together.
+
+## In the email builder (M06-02)
+
+Every text, alt text, button label and product name of a block email may use the variables above. A **link** (button, image link, product, `[words](link)` in text) is either an `https://` address or exactly one of the link variables `{{store_link}}`, `{{unsubscribe_link}}` or `{{preferences_link}}` (WD-38). The HTML kept with each saved version leaves the variables as typed for the sender to fill in; previews use the sample contact.

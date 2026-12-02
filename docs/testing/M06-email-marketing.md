@@ -76,9 +76,32 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | 15 | Click **Add to mock DNS** then **Check now**. | DMARC **Found**, domain **Verified**, the blocked banner is gone. | | |
 | 16 | Matrix: Arabic and Hindi, light and dark, widths 1440 / 834 / 390. | DNS tables become cards on a phone; long values wrap and stay left to right; copy buttons still work. | | |
 
+## M06-02 · Drag-and-drop email builder
+
+The seed has two emails built from blocks: **Festive gift guide · email builder (EN)** (Lotus Home, a Draft) and **مجموعة رمضان · منشئ البريد (AR)** (Desert Bloom, a Draft).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | Sign in as **Arjun** (Lotus Retail). **Content → Templates**, open **Festive gift guide · email builder (EN)**, then **Open in the email builder**. | The builder opens: **Blocks** on one side, **The email** in the middle (heading, text, image, two products side by side in **Columns**, button, divider, social links, and the **Footer** marked **Always included**), the block's settings on the other side, and the **Preview** below with the Lotus Home logo, colours and footer (address and an **Unsubscribe** link). | | |
+| 2 | Click **Divider** in **Blocks**. Then drag **Button** from **Blocks** onto the email, between two blocks. | Each new block appears where you put it (after the selected block when clicked); the preview updates after a moment. | | |
+| 3 | Select the new button. Change **Button text** to `Book a visit`, set **Link** to **A web address (https)** and type `http://lotus-home.example`. | The card shows **Fix** and the field says to use a full https:// link; **Content checks** list the problem. Change it to `https://lotus-home.example/visit`: the problem goes away. | | |
+| 4 | Pick a pale **Button colour** (e.g. `#ffffff`) and a pale text colour (`#eeeeee`). | A **warning** says the button text is hard to read (contrast below 4.5:1). Click **Use the brand colour** twice: the warning goes. | | |
+| 5 | Select the first **Text** block. Select a word in **Text**, click **Bold**, then **Link**; add a line starting with `- `. | The markup appears (`**word**`, `[word]({{store_link}})`, `- `); the preview shows bold, a link and a bullet list. Type `<script>alert(1)</script>` in the text: the preview shows it as plain characters and nothing pops up. | | |
+| 6 | Use the up and down arrows on a block, and drag a block by its handle to another place. Then click **Undo**. | The order changes in the email and the preview; **Undo** puts back the last change. | | |
+| 7 | Select an **Image** block and clear **Alt text**. | **Fix**: alt text is required. Pick another picture under **Asset library** (only Lotus Home's pictures are offered): the alt text fills in from the picture. | | |
+| 8 | Select the **Footer**. | There is no remove button; the help says the footer comes from the brand kit and always keeps the unsubscribe link and address. Tick **Also add a link to the email preferences page**: the preview shows **Email preferences**. | | |
+| 9 | In **Preview** click **Mobile**, then **Dark**. | The email is shown about 375 px wide with the two products one under the other; in **Dark** the background turns dark and the text light. Clicking links in the preview does nothing. | | |
+| 10 | Click **Save as template**. | "Saved as version 2"; the status stays **Draft**. **Template page** → **Versions** shows version 2; **Settings → Audit log** shows the update with the changed blocks. In **Content → Asset library** the Diwali banner's **Used in** lists the template. | | |
+| 11 | Approve it: submit the template for approval on its page, then as **Kavya** approve it in the Inbox. Back as Arjun, change any block in the builder and save. | A new **Draft** version is saved; the page says the approved version stays in use until the new one is approved. The **Category** cannot be changed any more. | | |
+| 12 | **Templates → New template**: Lotus Home, channel **Email**, language **Arabic**, **How to write it: Email builder (blocks)**, a name, **Continue**. | The builder opens with starter blocks in Arabic; the canvas and settings are right to left. Change **Language** to English: the canvas turns left to right. Save: the template opens in the builder. | | |
+| 13 | Sign in as **Rohan** (Viewer) and open the festive gift guide's builder (`/content/templates/7e3a0000-0000-4000-8000-100000000005/builder`). | **Read only**: no palette, no Save, settings cannot be changed; the preview and its toggles work. | | |
+| 14 | Sign in as **Sam Agency** in Lotus Retail. Open the gift guide in the builder; try **New template** for **Lotus Kids**. | Lotus Home works as for Arjun; Lotus Kids is not offered. | | |
+| 15 | Sign in as **Layla** (Desert Bloom), language **Arabic**. Open **مجموعة رمضان · منشئ البريد (AR)** in the builder. | Everything is right to left; in the preview the text is right aligned, the first product sits on the **right**, prices show as `149.00 د.إ.`, and the footer link reads **لإلغاء الاشتراك في رسائل العروض**. Mobile + Dark work as in step 9. Lotus Retail's templates are not visible. | | |
+| 16 | Matrix: English, Arabic and Hindi; light and dark app theme; widths 1440 / 834 / 390. | At 390 the blocks, the email and the settings sit one under the other; buttons stay at least 40 px; nothing overlaps. | | |
+
 ## Later M06 stories
 
-M06-02 (drag-and-drop email builder), M06-03 (send and schedule email; every email passes the sending gate above), M06-04 (bounces, complaints and unsubscribes) and M06-05 (email reports): their sections are added here when they are built.
+M06-03 (send and schedule email; every email passes the sending gate above), M06-04 (bounces, complaints and unsubscribes) and M06-05 (email reports): their sections are added here when they are built.
 
 ---
 
@@ -87,6 +110,7 @@ M06-02 (drag-and-drop email builder), M06-03 (send and schedule email; every ema
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Settings → Channels | | | | | | | | |
+| Content → Templates → Email builder | | | | | | | | |
 
 ## Sign-off
 

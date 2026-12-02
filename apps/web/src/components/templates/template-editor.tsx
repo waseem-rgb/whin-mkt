@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, Chip, FactList, IconButton, Modal, PageHeader, SelectField, SideSheet, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
+import { Button, buttonClass, Card, Chip, FactList, IconButton, Modal, PageHeader, SelectField, SideSheet, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -77,6 +77,8 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
   const [linking, setLinking] = useState(false);
   const [runLog, setRunLog] = useState(false);
   const inputs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
+  // M06-02: an email built from blocks is written in the email builder (its body is the blocks' words).
+  const blockBuilt = channel === 'email' && Boolean(template?.latest.body.blocks);
 
   const savedBody = useMemo(() => (template ? JSON.stringify({ ...emptyBody(channel), ...template.latest.body }) : ''), [template, channel]);
   const dirty = !template || JSON.stringify(body) !== savedBody || name !== template.name || category !== template.category;
@@ -208,6 +210,11 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
         subtitle={template ? t('templates.editorSubtitle', { brand: template.brand.name, channel: t(channelKey(channel)) }) : props.target?.brandName}
         actions={
           <>
+            {template && channel === 'email' && (
+              <Link className={buttonClass('outline')} href={`/content/templates/${template.id}/builder`}>
+                {t(blockBuilt ? 'emailBuilder.open' : 'emailBuilder.convert')}
+              </Link>
+            )}
             {template?.can.duplicate && (
               <Button variant="tertiary" icon="copy" loading={busy === 'duplicate'} onClick={() => void act('duplicate')}>
                 {t('templates.duplicate')}
@@ -312,7 +319,12 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
                 </div>
               )}
               <div dir={language === 'ar' ? 'rtl' : 'ltr'} lang={language} className="content-form">
-                {CHANNEL_FIELDS[channel].map((spec) => {
+                {blockBuilt && (
+                  <p className="content-muted" role="note">
+                    {t('emailBuilder.editorNote')}
+                  </p>
+                )}
+                {CHANNEL_FIELDS[channel].filter((spec) => !(blockBuilt && spec.field === 'body')).map((spec) => {
                   const value = (body[spec.field] as string | undefined) ?? '';
                   const common = {
                     label: t(fieldKey(spec.field)),

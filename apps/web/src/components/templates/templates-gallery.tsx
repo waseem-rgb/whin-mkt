@@ -320,6 +320,8 @@ function NewTemplateSheet(props: { brands: Brand[]; onClose: () => void }) {
   const [category, setCategory] = useState<Category>('promotional');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // M06-02: an email is built from blocks (the email builder) unless plain text is chosen.
+  const [how, setHow] = useState<'blocks' | 'text'>('blocks');
 
   function next() {
     if (!name.trim()) {
@@ -327,6 +329,11 @@ function NewTemplateSheet(props: { brands: Brand[]; onClose: () => void }) {
       return;
     }
     const params = new URLSearchParams({ brand: brandId, channel, language, category, name: name.trim() });
+    if (channel === 'email' && how === 'blocks') {
+      params.delete('channel');
+      router.push(`/content/templates/builder?${params.toString()}`);
+      return;
+    }
     router.push(`/content/templates/new?${params.toString()}`);
   }
 
@@ -349,6 +356,17 @@ function NewTemplateSheet(props: { brands: Brand[]; onClose: () => void }) {
         <TextField label={t('templates.field.name')} required value={name} error={error ?? undefined} maxLength={120} onChange={(event) => setName(event.target.value)} />
         <SelectField label={t('templates.field.brandId')} value={brandId} options={props.brands.map((brand) => ({ value: brand.id, label: brand.name }))} onChange={(event) => setBrandId(event.target.value)} />
         <SelectField label={t('templates.field.channel')} value={channel} options={CHANNELS.map((value) => ({ value, label: t(channelKey(value)) }))} onChange={(event) => setChannel(event.target.value as Channel)} />
+        {channel === 'email' && (
+          <SelectField
+            label={t('emailBuilder.how')}
+            value={how}
+            options={[
+              { value: 'blocks', label: t('emailBuilder.how.blocks') },
+              { value: 'text', label: t('emailBuilder.how.text') },
+            ]}
+            onChange={(event) => setHow(event.target.value as 'blocks' | 'text')}
+          />
+        )}
         <SelectField label={t('templates.field.language')} value={language} options={LANGS.map((value) => ({ value, label: t(`content.lang.${value}` as MessageKey) }))} onChange={(event) => setLanguage(event.target.value as Lang)} />
         <SelectField label={t('templates.field.category')} help={t('templates.categoryHelp')} value={category} options={CATEGORIES.map((value) => ({ value, label: t(`templates.category.${value}` as MessageKey) }))} onChange={(event) => setCategory(event.target.value as Category)} />
       </div>

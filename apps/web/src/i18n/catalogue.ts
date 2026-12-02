@@ -42,6 +42,9 @@ import copilotHi from './messages/copilot/hi.json';
 import countryPacksAr from './messages/countryPacks/ar.json';
 import countryPacksEn from './messages/countryPacks/en.json';
 import countryPacksHi from './messages/countryPacks/hi.json';
+import emailBuilderAr from './messages/email-builder/ar.json';
+import emailBuilderEn from './messages/email-builder/en.json';
+import emailBuilderHi from './messages/email-builder/hi.json';
 import inboxAr from './messages/inbox/ar.json';
 import inboxEn from './messages/inbox/en.json';
 import inboxHi from './messages/inbox/hi.json';
@@ -103,6 +106,7 @@ const NAMESPACES = {
   content: { en: contentEn, ar: contentAr, hi: contentHi },
   copilot: { en: copilotEn, ar: copilotAr, hi: copilotHi },
   countryPacks: { en: countryPacksEn, ar: countryPacksAr, hi: countryPacksHi },
+  emailBuilder: { en: emailBuilderEn, ar: emailBuilderAr, hi: emailBuilderHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
   imports: { en: importsEn, ar: importsAr, hi: importsHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },

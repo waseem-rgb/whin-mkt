@@ -244,5 +244,8 @@
   "templates.ai.fix.usedChecked": "لم تكن إجابة الوكيل الأخيرة صالحة، فاستُخدمت آخر مسودة فُحصت.",
   "templates.ai.reason.language": "لم تُكتب المسودة بهذه اللغة.",
   "templates.ai.reason.noDraft": "لم يقدّم الوكيل مسودة.",
-  "templates.ai.reason.other": "لم تجتز المسودة الفحوصات."
+  "templates.ai.reason.other": "لم تجتز المسودة الفحوصات.",
+  "templates.field.blocks": "كتل البريد",
+  "templates.warning.footerAddress": "لا تحتوي هوية العلامة على عنوان بريدي لتذييل هذا البريد. أضفه في هوية العلامة، فلا يمكن إرسال البريد بدونه.",
+  "templates.warning.buttonContrast": "يصعب قراءة نص أحد الأزرار على لونه (التباين {ratio}:1، والمطلوب 4.5:1 على الأقل)."
 }

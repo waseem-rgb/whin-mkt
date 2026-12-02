@@ -19,6 +19,7 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { DEFAULT_KIT } from './brand-kit-rules.js';
 import { type BrandKitRendering, BrandKitsService } from './brand-kits.service.js';
 import { type AiDraftMarker, ContentApprovalService, ITEM_COLUMNS, type ItemRow, type VersionRow, versionView } from './content-approval.service.js';
+import { assetRefs, buttonContrastWarnings, type EmailDocument, parseEmailBody, type RenderContext, type RenderImage, renderDocument } from './email-blocks.js';
 import { SEASON_NAMES, type Starter, STARTERS, starterByKey } from './starter-templates.js';
 import {
   allText,
@@ -59,7 +60,20 @@ export type Evaluation = {
   whatsapp: ReturnType<typeof whatsappMapping> | null;
   variables: string[];
   brand: BrandKitRendering;
+  /** M06-02: an email built from blocks — its document, the plain-text part and the HTML kept with the version ({{variables}} unfilled). */
+  document: EmailDocument | null;
+  text: string | null;
+  storedHtml: string | null;
+  /** Library images the document uses (recorded in the asset's "Used in"). */
+  assetIds: string[];
 };
+
+export type Scheme = 'auto' | 'light' | 'dark';
+
+/** A template body for its channel (email: with or without blocks). */
+export function parseAnyBody(channel: TemplateChannel, language: Language, input: unknown) {
+  return channel === 'email' ? parseEmailBody(input, language) : { ...parseBody(channel, input), document: null };
+}
 
 const ACTIVITY_TYPE: Record<TemplateChannel, string> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', push: 'push', social: 'social', landing_page: 'landing_page' };
 const AB_CHANNELS: readonly TemplateChannel[] = ['email', 'whatsapp', 'sms', 'push'];
@@ -83,9 +97,10 @@ export class TemplatesService {
   }
 
   /** Template rules + content checks + the country's opt-out rules, with the brand kit and sample contact. */
-  async evaluate(company: CompanyContext, target: Target, bodyIn: unknown): Promise<Evaluation> {
-    const { body, problems, warnings } = parseBody(target.channel, bodyIn);
+  async evaluate(company: CompanyContext, target: Target, bodyIn: unknown, renderOptions: { scheme?: Scheme } = {}): Promise<Evaluation> {
+    const { body, problems, warnings, document } = parseAnyBody(target.channel, target.language, bodyIn);
     const brand = await this.kits.forRendering(company, target.brandId, target.language);
+    const images = document ? await this.blockImages(company, target.brandId, document, problems) : {};
     const country = await this.country(company);
     const pack = this.packs.get(country);
     const values = sampleValues(target.language, brand.brandName);
@@ -98,7 +113,8 @@ export class TemplatesService {
     const ruleApplies = (type: string) => pack.rules.some((rule) => rule.type === type && (!rule.when?.channels || rule.when.channels.includes(target.channel as never)) && (!rule.when?.categories || rule.when.categories.includes(target.category as never)));
     // Promotional email: an unsubscribe link, in the template or in the brand kit's footer.
     if (target.channel === 'email' && ruleApplies('unsubscribe-link')) {
-      const inBody = variablesOf(body.body).includes('unsubscribe_link');
+      // M06-02: a block email always ends with the footer block, which always carries the link.
+      const inBody = variablesOf(body.body).includes('unsubscribe_link') || document !== null;
       const inFooter = Boolean(brand.footer?.unsubscribeLine.includes('{{unsubscribe_link}}'));
       if (!inBody && !inFooter) violations.push({ code: 'opt_out_missing', severity: 'block', term: '{{unsubscribe_link}}' });
     }
@@ -123,18 +139,83 @@ export class TemplatesService {
     // M05 system test: Hindi allows Latin script (Hinglish) only when the brand voice says so (as the agent).
     if (text.trim() && !inLanguage(text, target.language, target.language === 'hi' && voice.tone.hi.script === 'hinglish')) warnings.push({ code: 'language_mismatch', params: { language: target.language } });
     const footerText = brand.footer ? [brand.footer.senderName, brand.footer.address, brand.footer.unsubscribeLine].filter(Boolean).join('\n') : null;
+    let blockEmail: { html: string; text: string; storedHtml: string } | null = null;
+    if (document) {
+      // WD-38: the footer must show the postal address; without one in the brand kit it is a warning
+      // here (the send is refused later: M06-03).
+      if (!brand.footer?.address) warnings.push({ code: 'email_footer_address_missing', field: 'body.blocks' });
+      warnings.push(...buttonContrastWarnings(document, brand.colours));
+      const context = (filled: boolean, scheme: Scheme): RenderContext => ({
+        language: target.language,
+        direction: brand.direction,
+        subject: body.subject ?? '',
+        preheader: body.preheader ?? '',
+        brandName: brand.brandName,
+        colours: brand.colours,
+        fonts: { heading: brand.fonts.heading.stack, body: brand.fonts.body.stack },
+        logo: brand.logos.light ? { url: brand.logos.light.url, width: brand.logos.light.width, height: brand.logos.light.height, alt: brand.logos.light.alt } : null,
+        darkLogo: brand.logos.dark ? { url: brand.logos.dark.url, width: brand.logos.dark.width, height: brand.logos.dark.height, alt: brand.logos.dark.alt } : null,
+        footer: brand.footer,
+        values: filled ? values : null,
+        images,
+        scheme,
+      });
+      const shown = renderDocument(document, context(true, renderOptions.scheme ?? 'auto'));
+      blockEmail = { html: shown.html, text: shown.text, storedHtml: renderDocument(document, context(false, 'auto')).html };
+    }
     return {
       body,
       problems,
       warnings,
       violations,
       rendered,
-      html: target.channel === 'email' ? renderEmailHtml(body, values, { direction: brand.direction, language: target.language, footer: footerText }) : null,
+      html: blockEmail ? blockEmail.html : target.channel === 'email' ? renderEmailHtml(body, values, { direction: brand.direction, language: target.language, footer: footerText }) : null,
       sms,
       whatsapp: target.channel === 'whatsapp' ? whatsappMapping(body) : null,
       variables: [...new Set(Object.values(body).flatMap((value) => (typeof value === 'string' ? variablesOf(value) : [])))],
       brand,
+      document,
+      text: blockEmail?.text ?? null,
+      storedHtml: blockEmail?.storedHtml ?? null,
+      assetIds: Object.keys(images),
     };
+  }
+
+  /**
+   * M06-02: the library images a block email uses. Usable: an active image of the template's brand
+   * (or, for people who see every brand, a company-wide one), shown from its email rendition. Other
+   * brands' images, archived ones, documents and videos are refused on the block.
+   */
+  private async blockImages(company: CompanyContext, brandId: string, document: EmailDocument, problems: FieldProblem[]): Promise<Record<string, RenderImage>> {
+    const refs = assetRefs(document);
+    if (!refs.length) return {};
+    const ids = [...new Set(refs.map((ref) => ref.assetId))].filter(isUuid);
+    const rows = await this.database.inTenant(company.tenantId, async (client) =>
+      (
+        await client.query<{ id: string; brand_id: string | null; status: string; kind: string; content_type: string; variant: string | null; width: number | null; height: number | null }>(
+          `SELECT a.id, a.brand_id, a.status, a.kind, a.content_type, f.variant, f.width, f.height
+             FROM content.assets a LEFT JOIN content.asset_files f ON f.asset_id = a.id AND f.variant = 'email'
+            WHERE a.id = ANY($1::uuid[])`,
+          [ids],
+        )
+      ).rows,
+    );
+    const out: Record<string, RenderImage> = {};
+    for (const row of rows) {
+      const brandOk = row.brand_id === brandId || (row.brand_id === null && company.brandIds === null);
+      const raster = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(row.content_type);
+      if (!brandOk || row.status !== 'active' || row.kind !== 'image' || (!row.variant && !raster)) continue;
+      out[row.id] = { url: `/v1/assets/${row.id}/file?variant=${row.variant ? 'email' : 'original'}&inline=1`, width: row.width, height: row.height };
+    }
+    for (const ref of refs) if (!out[ref.assetId]) problems.push({ field: ref.field, code: 'email_block_image_unusable' });
+    return out;
+  }
+
+  /** M06-02: the library images a saved version uses appear in the asset's "Used in" (kept for every version). */
+  private async recordAssetUse(client: pg.PoolClient, company: CompanyContext, itemId: string, assetIds: string[]) {
+    for (const assetId of assetIds) {
+      await client.query(`INSERT INTO content.asset_usages (asset_id, used_by_type, used_by_id, slot, created_by) VALUES ($1, 'template', $2, 'email_image', $3) ON CONFLICT DO NOTHING`, [assetId, itemId, company.userId]);
+    }
   }
 
   private previewOf(evaluation: Evaluation, language: Language) {
@@ -142,6 +223,7 @@ export class TemplatesService {
       body: evaluation.body,
       rendered: evaluation.rendered,
       html: evaluation.html,
+      text: evaluation.text,
       sms: evaluation.sms,
       whatsapp: evaluation.whatsapp,
       variables: evaluation.variables,
@@ -390,12 +472,14 @@ export class TemplatesService {
 
   /** POST /v1/templates/preview { brandId, channel, language, category, body }: nothing is saved. */
   async preview(company: CompanyContext, language: Language, body: unknown) {
-    const input = objectWithOnly(body, ['brandId', 'channel', 'language', 'category', 'body']);
+    const input = objectWithOnly(body, ['brandId', 'channel', 'language', 'category', 'body', 'scheme']);
     const problems: FieldProblem[] = [];
     const target = this.readTarget(input, problems);
+    // M06-02: the builder's preview forces light or dark (saved emails follow the reader's device).
+    if (input.scheme !== undefined && input.scheme !== 'auto' && input.scheme !== 'light' && input.scheme !== 'dark') problems.push({ field: 'scheme', code: 'invalid_choice' });
     if (problems.length) throw ApiError.invalidFields(problems);
     if (!mayUseBrand(company, target.brandId!)) throw ApiError.notFound();
-    return this.previewOf(await this.evaluate(company, target as Target, input.body ?? {}), language);
+    return this.previewOf(await this.evaluate(company, target as Target, input.body ?? {}, { scheme: (input.scheme as Scheme | undefined) ?? 'auto' }), language);
   }
 
   /** POST /v1/templates { brandId, name, channel, language, category, season?, body, note? }: version 1, a Draft. */
@@ -435,9 +519,10 @@ export class TemplatesService {
       );
       const itemId = rows[0]!.id;
       await client.query(
-        `INSERT INTO content.item_versions (item_id, version, body, warnings, note, created_by, created_by_name, ai_run_id, ai_draft) VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8)`,
-        [itemId, JSON.stringify(evaluation.body), JSON.stringify(this.savedWarnings(evaluation)), input.note, company.userId, company.userName, input.ai?.runId ?? null, input.ai ? JSON.stringify(input.ai.marker) : null],
+        `INSERT INTO content.item_versions (item_id, version, body, warnings, note, created_by, created_by_name, ai_run_id, ai_draft, html) VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [itemId, JSON.stringify(evaluation.body), JSON.stringify(this.savedWarnings(evaluation)), input.note, company.userId, company.userName, input.ai?.runId ?? null, input.ai ? JSON.stringify(input.ai.marker) : null, evaluation.storedHtml],
       );
+      await this.recordAssetUse(client, company, itemId, evaluation.assetIds);
       await this.audit.record(client, {
         action: 'create',
         record: { type: 'content_template', id: itemId, label: `${input.name} · v1` },
@@ -452,6 +537,7 @@ export class TemplatesService {
           ...(input.starterKey && { starter: input.starterKey }),
           ...(input.copiedFrom && { copiedFrom: input.copiedFrom }),
           ...(input.ai && { aiDraft: true, runId: input.ai.runId, confidence: input.ai.marker.confidence }),
+          ...(evaluation.document && { builtWithBlocks: true, blocks: evaluation.document.blocks.length }),
         },
         ...(input.ai && { actor: asAgent(input.ai.agentName, { id: company.userId, name: company.userName }) }),
       });
@@ -479,7 +565,7 @@ export class TemplatesService {
       return { item, latest: await this.approval.latest(client, item.id) };
     });
     const category = (input.category as TemplateCategory | undefined) ?? (current.item.category as TemplateCategory);
-    const bodyChanged = input.body !== undefined && bodyDiff(current.latest.body, parseBody(current.item.channel as TemplateChannel, input.body).body).length > 0;
+    const bodyChanged = input.body !== undefined && bodyDiff(current.latest.body, parseAnyBody(current.item.channel as TemplateChannel, current.item.language as Language, input.body).body).length > 0;
     const newVersion = bodyChanged || category !== current.item.category;
     const evaluation = newVersion
       ? await this.evaluate(company, { brandId: current.item.brand_id, channel: current.item.channel as TemplateChannel, language: current.item.language as Language, category }, input.body ?? current.latest.body)
@@ -507,9 +593,10 @@ export class TemplatesService {
       if (evaluation) {
         const version = latest.version + 1;
         await client.query(
-          `INSERT INTO content.item_versions (item_id, version, body, warnings, note, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [item.id, version, JSON.stringify(evaluation.body), JSON.stringify(this.savedWarnings(evaluation)), note, company.userId, company.userName],
+          `INSERT INTO content.item_versions (item_id, version, body, warnings, note, created_by, created_by_name, html) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [item.id, version, JSON.stringify(evaluation.body), JSON.stringify(this.savedWarnings(evaluation)), note, company.userId, company.userName, evaluation.storedHtml],
         );
+        await this.recordAssetUse(client, company, item.id, evaluation.assetIds);
         await client.query('UPDATE content.items SET updated_by = $2, updated_at = now() WHERE id = $1', [item.id, company.userId]);
         const changes = bodyDiff(latest.body, evaluation.body);
         await this.audit.record(client, {

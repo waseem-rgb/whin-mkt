@@ -6,6 +6,7 @@
 // No database and no value imports: the seed script (plain Node) loads this file directly.
 import type { FieldProblem } from '../../errors/api-error.js';
 import type { Language } from '../../errors/messages.js';
+import type { EmailDocument } from './email-blocks.js';
 
 export const TEMPLATE_CHANNELS = ['email', 'whatsapp', 'sms', 'push', 'social', 'landing_page'] as const;
 export type TemplateChannel = (typeof TEMPLATE_CHANNELS)[number];
@@ -188,6 +189,8 @@ export type TemplateBody = {
   buttons?: Button[];
   buttonText?: string;
   buttonUrl?: string;
+  /** M06-02: an email built from blocks (its "body" is then the blocks' words). */
+  blocks?: EmailDocument;
 };
 
 /** Variables that say nothing about a person: allowed in public content (social posts, landing pages). */
@@ -351,6 +354,23 @@ export function allText(channel: TemplateChannel, rendered: Record<string, strin
   return parts.filter(Boolean).join('\n');
 }
 
+/** A block in one line, every setting included (so a colour change is a change too). */
+export function describeBlock(block: unknown): string {
+  if (!block || typeof block !== 'object') return String(block);
+  const { id: _id, type, ...rest } = block as Record<string, unknown>;
+  void _id;
+  // Keys sorted: a body read back from the database (jsonb) keeps no key order.
+  const parts = Object.entries(rest)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .filter(([, value]) => value !== null && value !== '' && value !== undefined)
+    .map(([key, value]) => {
+      if (key === 'columns' && Array.isArray(value)) return value.map((column, index) => `[${index + 1}: ${((column as { blocks?: unknown[] }).blocks ?? []).map(describeBlock).join(' / ')}]`).join(' ');
+      if (Array.isArray(value)) return `${key}=${value.map((item) => (item && typeof item === 'object' ? Object.entries(item).sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v).join(' ') : String(item))).join(', ')}`;
+      return `${key}=${String(value)}`;
+    });
+  return [String(type), ...parts].join(' · ');
+}
+
 export type BodyChange = { field: string; before: string | null; after: string | null };
 
 /** What changed between two bodies, field by field (buttons as one line each). */
@@ -360,6 +380,8 @@ export function bodyDiff(before: TemplateBody | null, after: TemplateBody): Body
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(body)) {
       if (key === 'buttons') (value as Button[]).forEach((button, index) => (out[`buttons.${index}`] = button.url ? `${button.text} → ${button.url}` : button.text));
+      // M06-02: each block as one line ("button · label=Shop now · url={{store_link}} · …").
+      else if (key === 'blocks' && value && typeof value === 'object') ((value as { blocks?: unknown[] }).blocks ?? []).forEach((block, index) => (out[`blocks.${index}`] = describeBlock(block)));
       else if (typeof value === 'string' && value) out[key] = value;
     }
     return out;

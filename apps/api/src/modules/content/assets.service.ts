@@ -221,13 +221,14 @@ export class AssetsService {
 
   /** "Used in": each brand kit and campaign that uses the asset (names only where this person may see them). */
   private async usage(client: pg.PoolClient, company: CompanyContext, assetId: string) {
-    const { rows } = await client.query<{ used_by_type: 'brand_kit' | 'campaign'; used_by_id: string; slot: string; label: string | null; brand_id: string | null }>(
+    const { rows } = await client.query<{ used_by_type: 'brand_kit' | 'campaign' | 'template'; used_by_id: string; slot: string; label: string | null; brand_id: string | null }>(
       `SELECT u.used_by_type, u.used_by_id, u.slot,
-              CASE u.used_by_type WHEN 'brand_kit' THEN b.name ELSE c.name END AS label,
-              CASE u.used_by_type WHEN 'brand_kit' THEN b.id ELSE c.brand_id END AS brand_id
+              CASE u.used_by_type WHEN 'brand_kit' THEN b.name WHEN 'template' THEN i.name ELSE c.name END AS label,
+              CASE u.used_by_type WHEN 'brand_kit' THEN b.id WHEN 'template' THEN i.brand_id ELSE c.brand_id END AS brand_id
          FROM content.asset_usages u
          LEFT JOIN tenant.brands b ON u.used_by_type = 'brand_kit' AND b.id = u.used_by_id
          LEFT JOIN campaigns.campaigns c ON u.used_by_type = 'campaign' AND c.id = u.used_by_id
+         LEFT JOIN content.items i ON u.used_by_type = 'template' AND i.id = u.used_by_id
         WHERE u.asset_id = $1 ORDER BY u.used_by_type, label`,
       [assetId],
     );
@@ -238,7 +239,7 @@ export class AssetsService {
         id: row.used_by_id,
         slot: row.slot,
         label: visible ? row.label : null,
-        href: !visible ? null : row.used_by_type === 'brand_kit' ? `/content/brand-kit/${row.used_by_id}` : `/campaigns/${row.used_by_id}?tab=assets`,
+        href: !visible ? null : row.used_by_type === 'brand_kit' ? `/content/brand-kit/${row.used_by_id}` : row.used_by_type === 'template' ? `/content/templates/${row.used_by_id}` : `/campaigns/${row.used_by_id}?tab=assets`,
       };
     });
   }

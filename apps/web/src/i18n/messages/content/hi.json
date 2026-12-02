@@ -95,6 +95,7 @@
   "content.usageNone": "अभी कहीं इस्तेमाल नहीं हुआ। इसे हटाया जा सकता है।",
   "content.usageHidden": "ऐसा ब्रांड जिस पर आप काम नहीं करते",
   "content.usageType.brand-kit": "ब्रांड किट",
+  "content.usageType.template": "ईमेल टेम्पलेट",
   "content.usageType.campaign": "कैंपेन",
   "content.slot.logo-light": "हल्के बैकग्राउंड का लोगो",
   "content.slot.logo-dark": "गहरे बैकग्राउंड का लोगो",

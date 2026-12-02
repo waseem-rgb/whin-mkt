@@ -95,6 +95,7 @@
   "content.usageNone": "غير مستخدم في أي مكان بعد. يمكن حذفه.",
   "content.usageHidden": "علامة لا تعمل عليها",
   "content.usageType.brand-kit": "هوية العلامة",
+  "content.usageType.template": "قالب بريد",
   "content.usageType.campaign": "حملة",
   "content.slot.logo-light": "شعار للخلفيات الفاتحة",
   "content.slot.logo-dark": "شعار للخلفيات الداكنة",

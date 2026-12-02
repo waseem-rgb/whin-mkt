@@ -3,6 +3,7 @@ import type { Tone } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
 import type { Translate } from '@/i18n/translate';
 import type { BrandKitRendering, Lang } from './content';
+import type { EmailDocument } from './email-builder';
 
 export const CHANNELS = ['email', 'whatsapp', 'sms', 'push', 'social', 'landing_page'] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -42,7 +43,8 @@ export const VARIABLES = ['first_name', 'last_name', 'name', 'company', 'city', 
 export const PUBLIC_VARIABLES = ['brand_name', 'offer_code', 'offer_end_date', 'store_link'] as const;
 
 export type Button = { type: 'quick_reply' | 'url'; text: string; url: string };
-export type TemplateBody = { body: string; buttons?: Button[]; [field: string]: string | Button[] | undefined };
+/** M06-02: an email built from blocks keeps its document in "blocks" (its "body" is then the blocks' words). */
+export type TemplateBody = { body: string; buttons?: Button[]; blocks?: EmailDocument; [field: string]: string | Button[] | EmailDocument | undefined };
 
 export type Violation = { code: string; severity: 'block' | 'warn'; term: string };
 export type Warning = { code: string; field?: string; params?: Record<string, string | number> };
@@ -52,6 +54,8 @@ export type Preview = {
   body: TemplateBody;
   rendered: Record<string, string>;
   html: string | null;
+  /** M06-02: the plain-text part of a block-built email. */
+  text?: string | null;
   sms: SmsInfo | null;
   whatsapp: { body: { position: number; variable: string }[]; header: { position: number; variable: string }[]; metaBody: string; metaHeader: string } | null;
   variables: string[];
@@ -195,6 +199,8 @@ const WARNING_KEYS: Record<string, MessageKey> = {
   subject_long: 'templates.warning.subjectLong',
   preheader_long: 'templates.warning.preheaderLong',
   language_mismatch: 'templates.warning.language',
+  email_footer_address_missing: 'templates.warning.footerAddress',
+  email_button_contrast: 'templates.warning.buttonContrast',
   price_without_currency: 'voice.violation.price-without-currency',
   price_not_total: 'voice.violation.price-not-total',
 };

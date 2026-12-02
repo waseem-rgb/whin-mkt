@@ -29,7 +29,10 @@ export async function seedTemplateSamples(client: pg.Client, country: 'IN' | 'AE
   const { rows: tables } = await client.query(`SELECT to_regclass('content.items') AS found`);
   if (!tables[0].found) return;
   const c = country === 'IN' ? 'a' : 'b';
-  if ((await client.query('SELECT 1 FROM content.items WHERE id = $1', [itemId(c, 1)])).rowCount) return;
+  if ((await client.query('SELECT 1 FROM content.items WHERE id = $1', [itemId(c, 1)])).rowCount) {
+    await seedBlockEmails(client, c, people.author);
+    return;
+  }
   const brand = async (name: string) => (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE name = $1 AND tenant_id = current_setting('app.tenant_id')::uuid`, [name])).rows[0]?.id ?? null;
   const samples: Sample[] =
     c === 'a'
@@ -99,11 +102,97 @@ export async function seedTemplateSamples(client: pg.Client, country: 'IN' | 'AE
       if (!comment.reply) parent = inserted.rows[0]!.id;
     }
   }
+  await seedBlockEmails(client, c, people.author);
   // The approved Diwali WhatsApp template is the one the Diwali broadcast used.
   if (c === 'a' && (await client.query('SELECT 1 FROM campaigns.activities WHERE id = $1', [DIWALI_WHATSAPP_ACTIVITY])).rowCount) {
     await client.query(
       `INSERT INTO content.template_usages (item_id, version, used_by_type, used_by_id, variant, campaign_id, sample, created_by) VALUES ($1, 1, 'activity', $2, '', $3, true, $4)`,
       [itemId(c, 1), DIWALI_WHATSAPP_ACTIVITY, DIWALI_CAMPAIGN, people.author.id],
     );
+  }
+}
+
+// ------------------------------------------------------------ M06-02: emails built from blocks
+
+const assetId = (c: 'a' | 'b', n: number) => `a55e0000-0000-4000-8000-${c === 'a' ? '1' : '2'}${String(n).padStart(11, '0')}`;
+
+/**
+ * M06-02: one block-built email per company, a Draft. Lotus Home (EN): a festive gift guide with a
+ * banner, two products side by side, a button, social links and the brand kit footer. Desert Bloom
+ * (AR, right to left): a Ramadan collection. The HTML is rendered by the API at the first save
+ * (the seed cannot run the renderer), so the stored html stays empty for these samples.
+ */
+async function seedBlockEmails(client: pg.Client, c: 'a' | 'b', author: Person): Promise<void> {
+  const n = c === 'a' ? 5 : 2;
+  const id = itemId(c, n);
+  if ((await client.query('SELECT 1 FROM content.items WHERE id = $1', [id])).rowCount) return;
+  const brandName = c === 'a' ? 'Lotus Home' : 'Desert Bloom';
+  const brandId = (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE name = $1 AND tenant_id = current_setting('app.tenant_id')::uuid`, [brandName])).rows[0]?.id;
+  if (!brandId) return;
+  const hasAssets = Boolean((await client.query('SELECT 1 FROM content.assets WHERE id = $1', [assetId(c, c === 'a' ? 4 : 3)])).rowCount);
+  const image = (n: number, url: string) => (hasAssets ? { assetId: assetId(c, n), url: null } : { assetId: null, url });
+  const sample =
+    c === 'a'
+      ? {
+          name: 'Festive gift guide · email builder (EN)',
+          language: 'en',
+          season: 'diwali',
+          subject: 'Gifts for every home, {{first_name|friend}}',
+          preheader: 'Hand-picked lamps, linens and more from Lotus Home.',
+          blocks: [
+            { id: 'heading', type: 'text', style: 'heading', text: 'Gifts for every home', align: 'start' },
+            { id: 'intro', type: 'text', style: 'body', text: 'Hello {{first_name|there}},\n\nOur **festive gift guide** is here. A few favourites:\n- Hand-painted brass diyas\n- Soft cotton cushion covers\n- Gift wrapping on every order\n\nUse code **{{offer_code}}** until {{offer_end_date}}.', align: 'start' },
+            { id: 'banner', type: 'image', ...image(4, 'https://images.lotus-home.example/diwali-banner.jpg'), alt: 'Lotus Home festive banner with glowing lamps', href: '{{store_link}}', size: 'full', align: 'center' },
+            {
+              id: 'products',
+              type: 'columns',
+              columns: [
+                { blocks: [{ id: 'p1', type: 'product', name: 'Brass diya set', ...(hasAssets ? { assetId: assetId(c, 5), imageUrl: null } : { assetId: null, imageUrl: 'https://images.lotus-home.example/diya.jpg' }), alt: 'Set of four brass diyas', price: '1499', currency: 'INR', url: '{{store_link}}', buttonLabel: 'View' }] },
+                { blocks: [{ id: 'p2', type: 'product', name: 'Cotton cushion covers', ...(hasAssets ? { assetId: assetId(c, 3), imageUrl: null } : { assetId: null, imageUrl: 'https://images.lotus-home.example/cushion.jpg' }), alt: 'Two cotton cushion covers', price: '899.50', currency: 'INR', url: '{{store_link}}', buttonLabel: 'View' }] },
+              ],
+            },
+            { id: 'cta', type: 'button', label: 'Shop the gift guide', url: '{{store_link}}', colour: null, textColour: null, align: 'center' },
+            { id: 'rule', type: 'divider' },
+            { id: 'social', type: 'social', links: [{ network: 'instagram', url: 'https://instagram.example/lotushome' }, { network: 'facebook', url: 'https://facebook.example/lotushome' }], align: 'center' },
+            { id: 'footer', type: 'footer', preferences: true },
+          ],
+          body: 'Gifts for every home\n\nHello {{first_name|there}},\n\nOur festive gift guide is here. A few favourites:\n- Hand-painted brass diyas\n- Soft cotton cushion covers\n- Gift wrapping on every order\n\nUse code {{offer_code}} until {{offer_end_date}}.\n\nBrass diya set · ₹1,499.00\n\nView\n\nCotton cushion covers · ₹899.50\n\nView\n\nShop the gift guide',
+          assets: hasAssets ? [assetId(c, 4), assetId(c, 5), assetId(c, 3)] : [],
+        }
+      : {
+          name: 'مجموعة رمضان · منشئ البريد (AR)',
+          language: 'ar',
+          season: 'ramadan',
+          subject: 'رمضان كريم يا {{first_name|صديقنا}}',
+          preheader: 'فوانيس وهدايا لبيت دافئ في الشهر الكريم.',
+          blocks: [
+            { id: 'heading', type: 'text', style: 'heading', text: 'رمضان كريم', align: 'start' },
+            { id: 'intro', type: 'text', style: 'body', text: 'مرحبًا {{first_name|بك}}،\n\nنتمنى لك ولعائلتك شهرًا مباركًا. اخترنا لك **مجموعة رمضان** لتزيين البيت وتقديم الهدايا:\n- فوانيس نحاسية مصنوعة يدويًا\n- أطقم ضيافة للإفطار مع العائلة\n\nاستخدم الرمز **{{offer_code}}** حتى {{offer_end_date}}.', align: 'start' },
+            { id: 'banner', type: 'image', ...image(3, 'https://images.desert-bloom.example/ramadan.jpg'), alt: 'فوانيس رمضان مضيئة', href: '{{store_link}}', size: 'full', align: 'center' },
+            {
+              id: 'products',
+              type: 'columns',
+              columns: [
+                { blocks: [{ id: 'p1', type: 'product', name: 'فانوس نحاسي', ...(hasAssets ? { assetId: assetId(c, 3), imageUrl: null } : { assetId: null, imageUrl: 'https://images.desert-bloom.example/lantern.jpg' }), alt: 'فانوس نحاسي مضيء', price: '149', currency: 'AED', url: '{{store_link}}', buttonLabel: 'عرض' }] },
+                { blocks: [{ id: 'p2', type: 'product', name: 'طقم ضيافة', ...(hasAssets ? { assetId: assetId(c, 2), imageUrl: null } : { assetId: null, imageUrl: 'https://images.desert-bloom.example/set.jpg' }), alt: 'طقم ضيافة من ستة فناجين', price: '220.00', currency: 'AED', url: '{{store_link}}', buttonLabel: 'عرض' }] },
+              ],
+            },
+            { id: 'cta', type: 'button', label: 'تسوّق مجموعة رمضان', url: '{{store_link}}', colour: null, textColour: null, align: 'center' },
+            { id: 'social', type: 'social', links: [{ network: 'instagram', url: 'https://instagram.example/desertbloom' }, { network: 'whatsapp', url: 'https://wa.example/971500000000' }], align: 'center' },
+            { id: 'footer', type: 'footer', preferences: false },
+          ],
+          body: 'رمضان كريم\n\nمرحبًا {{first_name|بك}}،\n\nنتمنى لك ولعائلتك شهرًا مباركًا. اخترنا لك مجموعة رمضان لتزيين البيت وتقديم الهدايا:\n- فوانيس نحاسية مصنوعة يدويًا\n- أطقم ضيافة للإفطار مع العائلة\n\nاستخدم الرمز {{offer_code}} حتى {{offer_end_date}}.\n\nفانوس نحاسي · ‏149.00 د.إ.‏\n\nعرض\n\nطقم ضيافة · ‏220.00 د.إ.‏\n\nعرض\n\nتسوّق مجموعة رمضان',
+          assets: hasAssets ? [assetId(c, 3), assetId(c, 2)] : [],
+        };
+  const at = c === 'a' ? '2026-12-02T06:00:00Z' : '2026-12-02T08:00:00Z';
+  await client.query(
+    `INSERT INTO content.items (id, kind, brand_id, name, channel, language, category, season, sample, created_by, created_by_name, created_at, updated_by, updated_at)
+     VALUES ($1, 'template', $2, $3, 'email', $4, 'promotional', $5, true, $6, $7, $8, $6, $8)`,
+    [id, brandId, sample.name, sample.language, sample.season, author.id, author.name, at],
+  );
+  const body = { subject: sample.subject, preheader: sample.preheader, body: sample.body, blocks: { schema: 'whin.email-blocks', version: 1, blocks: sample.blocks } };
+  await client.query(`INSERT INTO content.item_versions (item_id, version, body, sample, created_by, created_by_name, created_at) VALUES ($1, 1, $2, true, $3, $4, $5)`, [id, JSON.stringify(body), author.id, author.name, at]);
+  for (const asset of sample.assets) {
+    await client.query(`INSERT INTO content.asset_usages (asset_id, used_by_type, used_by_id, slot, created_by) VALUES ($1, 'template', $2, 'email_image', $3) ON CONFLICT DO NOTHING`, [asset, id, author.id]);
   }
 }
