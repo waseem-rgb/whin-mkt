@@ -1521,14 +1521,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M07-09-third-party-whatsapp-and-sms-providers-b",
+   "startedAt": "2026-12-02",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "CHANGE-001"
+   "notes": "CHANGE-001 | Started before M00, M01, M02, M03, M04, M05, M06 closed (--force)."
   },
   {
    "id": "M08-01",
