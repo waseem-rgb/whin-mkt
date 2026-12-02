@@ -1,4 +1,6 @@
 import '../inbox.css';
+import '../../content/content.css';
+import '../../content/templates/templates.css';
 import { notFound } from 'next/navigation';
 import { InboxDetail } from '@/components/inbox/inbox-detail';
 import type { InboxDetail as Detail } from '@/lib/inbox';

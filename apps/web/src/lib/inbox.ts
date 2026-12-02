@@ -42,6 +42,8 @@ export type InboxDetail = InboxItem & {
   appliedAt: string | null;
   can: InboxActions;
   approveBlocker: 'not_awaiting' | 'own_request' | 'not_allowed' | 'over_limit' | null;
+  /** M05-04: Reject needs a reason for this type (content approval). */
+  rejectNeedsComment?: boolean;
 };
 
 export type InboxPage = {

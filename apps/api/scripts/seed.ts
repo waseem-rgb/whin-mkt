@@ -11,6 +11,7 @@ import { seedSegmentSamples } from './seed-segments.ts';
 import { seedInboxSamples } from './seed-inbox.ts';
 import { seedCampaignSamples } from './seed-campaigns.ts';
 import { seedContentSamples } from './seed-content.ts';
+import { seedTemplateSamples } from './seed-templates.ts';
 import { seedPlanSamples } from './seed-plans.ts';
 import { seedSpendSamples } from './seed-spend.ts';
 
@@ -158,6 +159,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedCampaignSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'agency@example.test'));
       // M05-01, M05-02: sample brand kits, folders and assets (the Diwali banner is used in the Diwali offer).
       await seedContentSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
+      // M05-03, M05-04: sample templates (Lotus: Approved, Awaiting approval, Rejected, Draft; Desert Bloom: an Arabic Draft).
+      await seedTemplateSamples(client, company.country, company.country === 'IN' ? { author: person('marketer@lotusretail.test'), approver: person('manager@lotusretail.test') } : { author: person('agency@example.test'), approver: null });
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

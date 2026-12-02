@@ -237,5 +237,6 @@
   "content.history.restore": "استعادة",
   "content.history.restoreTitle": "استعادة الإصدار {n}؟",
   "content.history.restoreText": "يُحفظ الإصدار {n} من جديد بوصفه إصدارًا جديدًا. لا يتغيّر أي إصدار ولا يضيع.",
-  "content.history.first": "الإصدار الأول"
+  "content.history.first": "الإصدار الأول",
+  "content.nav.templates": "القوالب"
 }

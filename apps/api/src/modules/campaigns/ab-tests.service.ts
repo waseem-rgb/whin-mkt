@@ -11,6 +11,7 @@ import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { localTime } from '../country-packs/local-time.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import type { Requester } from '../inbox/inbox-types.js';
+import { ContentApprovalService } from '../content/content-approval.service.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { abDigest } from './ab-digest.js';
 import { type AbResultsSource, MockResultsSource, readHandResults, successesOf, type VariantResult } from './ab-results.js';
@@ -119,6 +120,8 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
     @Inject(BrandVoiceService) private readonly brandVoice: BrandVoiceService,
     @Inject(InboxService) private readonly inbox: InboxService,
+    // M05-04: only approved content can be scheduled (company setting).
+    @Inject(ContentApprovalService) private readonly contentApproval: ContentApprovalService,
   ) {}
 
   onModuleInit(): void {
@@ -288,6 +291,7 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
         // Only an approved campaign's test may go out (its content was approved with it).
         if (!['scheduled', 'running', 'paused'].includes(campaign.status)) throw new ApiError(409, 'ab_test_campaign_not_approved');
         if (row.starts_utc.getTime() <= Date.now()) throw new ApiError(409, 'ab_test_start_passed');
+        await this.contentApproval.refuseUnapproved(client, { abTestId: testId });
         const sizes = groupSizes(audience!.reachable, row.test_percent, row.variants.map((v) => v.share));
         if (sizes.perVariant.some((n) => n < 1)) throw new ApiError(409, 'ab_test_audience_too_small');
         await set('scheduled', { audience: audience!.reachable });

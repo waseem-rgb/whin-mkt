@@ -1057,6 +1057,108 @@ const MESSAGES = {
     ar: 'أُرسل طلب التعديل للاعتماد أو أُغلق بالفعل، لذا لا يمكن التراجع عنه هنا.',
     hi: 'बदलाव अनुरोध मंज़ूरी के लिए भेजा जा चुका है या बंद हो चुका है, इसलिए इसे यहाँ वापस नहीं लिया जा सकता।',
   },
+  // M05-03: templates
+  template_variable_unknown: {
+    en: 'This variable is not in the list. Use one of: {{first_name}}, {{last_name}}, {{name}}, {{company}}, {{city}}, {{brand_name}}, {{offer_code}}, {{offer_end_date}}, {{store_link}}, {{unsubscribe_link}}, {{preferences_link}}.',
+    ar: 'هذا المتغيّر غير موجود في القائمة. استخدم أحد: {{first_name}} و{{last_name}} و{{name}} و{{company}} و{{city}} و{{brand_name}} و{{offer_code}} و{{offer_end_date}} و{{store_link}} و{{unsubscribe_link}} و{{preferences_link}}.',
+    hi: 'यह वेरिएबल सूची में नहीं है। इनमें से एक इस्तेमाल करें: {{first_name}}, {{last_name}}, {{name}}, {{company}}, {{city}}, {{brand_name}}, {{offer_code}}, {{offer_end_date}}, {{store_link}}, {{unsubscribe_link}}, {{preferences_link}}।',
+  },
+  template_syntax_invalid: {
+    en: 'Write variables as {{first_name}} or with a fallback as {{first_name|there}}. Other code in braces is not allowed.',
+    ar: 'اكتب المتغيّرات بالشكل {{first_name}} أو مع قيمة بديلة {{first_name|بك}}. لا يُسمح بأي رموز أخرى داخل الأقواس.',
+    hi: 'वेरिएबल {{first_name}} या विकल्प के साथ {{first_name|जी}} की तरह लिखें। ब्रैकेट में कोई और कोड नहीं चलेगा।',
+  },
+  template_variables_not_here: {
+    en: 'Variables cannot be used in this field.',
+    ar: 'لا يمكن استخدام المتغيّرات في هذا الحقل.',
+    hi: 'इस फ़ील्ड में वेरिएबल इस्तेमाल नहीं हो सकते।',
+  },
+  template_whatsapp_header_variables: {
+    en: 'A WhatsApp header can hold one variable at most.',
+    ar: 'يمكن أن يحتوي عنوان واتساب على متغيّر واحد فقط.',
+    hi: 'WhatsApp हेडर में ज़्यादा से ज़्यादा एक वेरिएबल हो सकता है।',
+  },
+  template_whatsapp_buttons: {
+    en: 'A WhatsApp template can have up to 3 buttons.',
+    ar: 'يمكن أن يحتوي قالب واتساب على 3 أزرار كحد أقصى.',
+    hi: 'WhatsApp टेम्पलेट में ज़्यादा से ज़्यादा 3 बटन हो सकते हैं।',
+  },
+  template_sms_too_long: {
+    en: 'This SMS is longer than 10 parts. Shorten it.',
+    ar: 'هذه الرسالة النصية أطول من 10 أجزاء. اختصرها.',
+    hi: 'यह SMS 10 हिस्सों से लंबा है। इसे छोटा करें।',
+  },
+  template_checks_blocked: {
+    en: 'The content checks found something that must be fixed first (banned words, claims without proof or a missing opt-out). See the checks next to the preview.',
+    ar: 'وجدت فحوص المحتوى ما يجب إصلاحه أولًا (كلمات محظورة أو ادعاءات بلا إثبات أو غياب طريقة إلغاء الاشتراك). راجع الفحوص بجانب المعاينة.',
+    hi: 'कंटेंट जाँच में कुछ ऐसा मिला जिसे पहले ठीक करना होगा (प्रतिबंधित शब्द, बिना सबूत के दावे या ऑप्ट-आउट नहीं)। प्रीव्यू के पास जाँच देखें।',
+  },
+  template_brand_archived: {
+    en: 'This brand is archived. Choose an active brand.',
+    ar: 'هذه العلامة التجارية مؤرشفة. اختر علامة نشطة.',
+    hi: 'यह ब्रांड आर्काइव है। कोई सक्रिय ब्रांड चुनें।',
+  },
+  template_usage_channel: {
+    en: 'This template is for another channel than this activity or A/B test.',
+    ar: 'هذا القالب لقناة مختلفة عن قناة هذا النشاط أو اختبار A/B.',
+    hi: 'यह टेम्पलेट इस गतिविधि या A/B टेस्ट से अलग चैनल के लिए है।',
+  },
+  template_usage_brand: {
+    en: 'This template belongs to another brand than the campaign.',
+    ar: 'هذا القالب يخص علامة تجارية غير علامة الحملة.',
+    hi: 'यह टेम्पलेट कैंपेन से अलग ब्रांड का है।',
+  },
+  template_usage_target_closed: {
+    en: 'This activity or A/B test is finished or cancelled.',
+    ar: 'هذا النشاط أو اختبار A/B منتهٍ أو ملغى.',
+    hi: 'यह गतिविधि या A/B टेस्ट पूरा या रद्द हो चुका है।',
+  },
+  // M05-04: content approval
+  content_archived: {
+    en: 'This content is archived.',
+    ar: 'هذا المحتوى مؤرشف.',
+    hi: 'यह कंटेंट आर्काइव है।',
+  },
+  content_not_draft: {
+    en: 'Only a Draft can be submitted for approval. Save a new version first.',
+    ar: 'يمكن إرسال المسودة فقط للاعتماد. احفظ نسخة جديدة أولًا.',
+    hi: 'मंज़ूरी के लिए केवल ड्राफ़्ट भेजा जा सकता है। पहले नया संस्करण सेव करें।',
+  },
+  content_not_awaiting: {
+    en: 'This content is not waiting for approval.',
+    ar: 'هذا المحتوى ليس بانتظار الاعتماد.',
+    hi: 'यह कंटेंट मंज़ूरी का इंतज़ार नहीं कर रहा है।',
+  },
+  content_awaiting_approval: {
+    en: 'This content is waiting for approval and cannot be changed. Withdraw it first.',
+    ar: 'هذا المحتوى بانتظار الاعتماد ولا يمكن تعديله. اسحبه أولًا.',
+    hi: 'यह कंटेंट मंज़ूरी का इंतज़ार कर रहा है और बदला नहीं जा सकता। पहले इसे वापस लें।',
+  },
+  content_changed_meanwhile: {
+    en: 'Someone saved a newer version meanwhile. Reload the page and make your change again.',
+    ar: 'حفظ شخص آخر نسخة أحدث في الأثناء. أعد تحميل الصفحة وأجرِ تعديلك مرة أخرى.',
+    hi: 'इस बीच किसी ने नया संस्करण सेव किया है। पेज दोबारा लोड करें और बदलाव फिर से करें।',
+  },
+  content_request_outdated: {
+    en: 'This request is outdated: the content changed since it was submitted.',
+    ar: 'هذا الطلب قديم: تغيّر المحتوى منذ إرساله.',
+    hi: 'यह अनुरोध पुराना है: भेजने के बाद कंटेंट बदल गया है।',
+  },
+  content_not_approved: {
+    en: 'Only approved content can be scheduled. Get the template version approved first, or choose an approved version.',
+    ar: 'يمكن جدولة المحتوى المعتمد فقط. احصل على اعتماد نسخة القالب أولًا أو اختر نسخة معتمدة.',
+    hi: 'केवल मंज़ूर कंटेंट शेड्यूल हो सकता है। पहले टेम्पलेट संस्करण को मंज़ूरी दिलाएँ या कोई मंज़ूर संस्करण चुनें।',
+  },
+  comment_not_author: {
+    en: 'Only the person who wrote a comment can change it.',
+    ar: 'يمكن لكاتب التعليق فقط تعديله.',
+    hi: 'टिप्पणी केवल उसे लिखने वाला ही बदल सकता है।',
+  },
+  comment_edit_window_passed: {
+    en: 'A comment can be changed for 5 minutes after writing it. Add a new comment instead.',
+    ar: 'يمكن تعديل التعليق خلال 5 دقائق من كتابته فقط. أضف تعليقًا جديدًا بدلًا من ذلك.',
+    hi: 'टिप्पणी लिखने के 5 मिनट तक ही बदली जा सकती है। इसकी जगह नई टिप्पणी जोड़ें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

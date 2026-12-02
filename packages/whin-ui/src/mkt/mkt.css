@@ -298,3 +298,39 @@
   .mkt-contrast-row { grid-template-columns: auto minmax(0, 1fr); }
   .mkt-contrast-row > .chip { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* M05-03: MessagePreview — a template on its channel. Tokens around it; the brand kit's colours
+   and fonts (--kit-*) only inside the branded parts (email body, landing page). */
+.mkt-msg { margin: 0; display: grid; gap: var(--sp-2); min-inline-size: 0; overflow-wrap: anywhere; }
+.mkt-msg p { margin: 0; }
+.mkt-msg-text { white-space: pre-wrap; }
+.mkt-msg-chat { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius); background: var(--surface-2); }
+.mkt-msg-bubble { justify-self: start; display: grid; gap: var(--sp-1); max-inline-size: min(100%, 360px); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: 12px; border-start-start-radius: 2px; background: var(--surface); color: var(--ink); box-shadow: 0 1px 1px rgb(0 0 0 / 6%); }
+.mkt-msg-header { font-weight: 700; }
+.mkt-msg-footer { color: var(--ink-2); font-size: var(--fs-small); }
+.mkt-msg-buttons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); max-inline-size: min(100%, 360px); }
+.mkt-msg-buttons li { padding: var(--sp-2); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--brand-text, var(--brand)); font-weight: 600; text-align: center; }
+.mkt-msg-sender { color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
+.mkt-msg-card { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.mkt-msg-notification { grid-template-columns: 40px minmax(0, 1fr); align-items: start; box-shadow: 0 2px 8px rgb(0 0 0 / 8%); }
+.mkt-msg-avatar { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 10px; background: var(--kit-primary, var(--brand)); color: var(--kit-button-text, var(--on-brand)); font-weight: 700; }
+.mkt-msg-logo { display: block; max-inline-size: 140px; max-block-size: 40px; object-fit: contain; }
+.mkt-msg-notification .mkt-msg-logo { inline-size: 40px; block-size: 40px; border-radius: 10px; }
+.mkt-msg-app { color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
+.mkt-msg-title { font-weight: 700; }
+.mkt-msg-post-head { display: flex; gap: var(--sp-2); align-items: center; }
+.mkt-msg-email { display: grid; gap: var(--sp-2); }
+.mkt-msg-inbox-line { display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.mkt-msg-from { font-size: var(--fs-small); color: var(--ink-2); font-weight: 600; }
+.mkt-msg-preheader { color: var(--ink-2); font-size: var(--fs-small); }
+.mkt-msg-branded,
+.mkt-msg-landing { display: grid; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--kit-background, var(--surface)); color: var(--kit-text, var(--ink)); font-family: var(--kit-body-font, inherit); }
+.mkt-msg-branded-head { padding-block-end: var(--sp-2); border-block-end: 3px solid var(--kit-primary, var(--brand)); color: var(--kit-primary, var(--brand)); }
+.mkt-msg-email-footer { display: grid; gap: var(--sp-1); padding-block-start: var(--sp-3); border-block-start: 1px solid currentColor; font-size: var(--fs-small); opacity: 0.85; }
+.mkt-msg-headline { font-family: var(--kit-heading-font, inherit); font-size: 1.5rem; font-weight: 700; line-height: 1.25; color: var(--kit-primary, var(--brand)); }
+.mkt-msg-cta { justify-self: start; padding: var(--sp-2) var(--sp-4); border-radius: 6px; background: var(--kit-primary, var(--brand)); color: var(--kit-button-text, var(--on-brand)); font-weight: 700; }
+.mkt-msg.is-compact .mkt-msg-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.mkt-msg.is-compact .mkt-msg-chat,
+.mkt-msg.is-compact .mkt-msg-card,
+.mkt-msg.is-compact .mkt-msg-landing { padding: var(--sp-2); }
+.mkt-msg.is-compact .mkt-msg-headline { font-size: 1.05rem; }

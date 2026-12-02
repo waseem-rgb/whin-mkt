@@ -237,5 +237,6 @@
   "content.history.restore": "वापस लाएँ",
   "content.history.restoreTitle": "वर्शन {n} वापस लाएँ?",
   "content.history.restoreText": "वर्शन {n} फिर से नए वर्शन के रूप में सेव होगा। कोई वर्शन बदलता या खोता नहीं।",
-  "content.history.first": "पहला वर्शन"
+  "content.history.first": "पहला वर्शन",
+  "content.nav.templates": "टेम्पलेट"
 }

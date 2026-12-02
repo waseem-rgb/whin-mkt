@@ -10,6 +10,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { historyKey, type InboxDetail as Detail, STATUS_TONES, statusKey } from '@/lib/inbox';
+import { ContentReview } from '@/components/templates/content-review';
 import { type InboxFormat, requesterText, useInboxFormat } from './inbox-format';
 
 type Action = 'approve' | 'send-back' | 'reject' | 'resubmit' | 'withdraw';
@@ -57,8 +58,8 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
 
   async function run(action: Action) {
     const text = comment.trim();
-    if (action === 'send-back' && !text) {
-      setCommentError(t('inbox.commentRequired'));
+    if ((action === 'send-back' || (action === 'reject' && request.rejectNeedsComment)) && !text) {
+      setCommentError(t(action === 'reject' ? 'inbox.reasonRequired' : 'inbox.commentRequired'));
       return;
     }
     setBusy(action);
@@ -190,6 +191,8 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
               </Card>
             )
           )}
+          {/* M05-04: a content approval shows the content itself: preview, checks, changes. */}
+          {request.type === 'content.approval' && request.record.id && typeof request.after?.version === 'number' && <ContentReview templateId={request.record.id} version={request.after.version} />}
           <Card title={t('inbox.changes')} icon="document">
             {request.fields.length === 0 ? (
               <p className="muted">{t('inbox.noChanges')}</p>
@@ -279,7 +282,18 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
           </>
         }
       >
-        <TextAreaField label={t('inbox.comment')} value={comment} rows={3} maxLength={2000} onChange={(event) => setComment(event.target.value)} />
+        <TextAreaField
+          label={open === 'reject' && request.rejectNeedsComment ? t('inbox.reason') : t('inbox.comment')}
+          required={open === 'reject' && request.rejectNeedsComment}
+          error={commentError ?? undefined}
+          value={comment}
+          rows={3}
+          maxLength={2000}
+          onChange={(event) => {
+            setComment(event.target.value);
+            setCommentError(null);
+          }}
+        />
       </Modal>
     </>
   );

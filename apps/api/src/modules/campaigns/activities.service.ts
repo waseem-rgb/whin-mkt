@@ -29,6 +29,7 @@ import {
   trackedUrl,
   type Utm,
 } from './activity-rules.js';
+import { ContentApprovalService } from '../content/content-approval.service.js';
 import { CampaignsService } from './campaigns.service.js';
 import { buildIcs, type IcsEvent } from './ics.js';
 
@@ -132,6 +133,8 @@ export class ActivitiesService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(CampaignsService) private readonly campaigns: CampaignsService,
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
+    // M05-04: only approved content can be scheduled (company setting).
+    @Inject(ContentApprovalService) private readonly contentApproval: ContentApprovalService,
   ) {}
 
   // ------------------------------------------------------------ activities (M04-02)
@@ -242,6 +245,8 @@ export class ActivitiesService {
       // CW6: the status counts too (a Cancelled activity's cost leaves the budget; back from Cancelled it returns).
       const scheduleChanged = changed.some((key) => ['type', 'startsAt', 'endsAt', 'cost', 'status'].includes(key));
       if (scheduleChanged) await this.check(client, campaign, { type: next.type!, startsAt: next.startsAt!, endsAt: next.endsAt!, cost: next.cost ?? null, status: next.status! }, activityId);
+      // M05-04: scheduling (or running) an activity needs its template version approved.
+      if (changed.includes('status') && ['scheduled', 'running'].includes(next.status!)) await this.contentApproval.refuseUnapproved(client, { activityId });
       const owner = read.ownerId && read.ownerId !== row.owner_id ? await this.ownerFor(client, company, read.ownerId) : { id: row.owner_id, name: row.owner_name };
       await client.query(
         `UPDATE campaigns.activities SET type = $2, name = $3, status = $4, starts_at = $5::timestamp AT TIME ZONE $20, ends_at = $6::timestamp AT TIME ZONE $20, owner_id = $7, owner_name = $8,

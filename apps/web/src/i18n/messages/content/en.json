@@ -237,5 +237,6 @@
   "content.history.restore": "Restore",
   "content.history.restoreTitle": "Restore version {n}?",
   "content.history.restoreText": "Version {n} is saved again as a new version. No version is changed or lost.",
-  "content.history.first": "first version"
+  "content.history.first": "first version",
+  "content.nav.templates": "Templates"
 }

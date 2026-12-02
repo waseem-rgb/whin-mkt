@@ -12,3 +12,5 @@ export { CalendarGrid, type CalendarDay, type CalendarEntry, type CalendarGridPr
 export { VariantResults, type VariantRow } from './variants';
 // M05-01, M05-02: a colour with its hex code, a contrast pair in words, asset tiles and the folder tree.
 export { AssetGrid, AssetTile, ColourField, ContrastRow, FolderTree, type FolderNode } from './content';
+// M05-03: a template on its channel (WhatsApp, SMS, push, email, social post, landing page).
+export { type MessageChannel, MessagePreview, type MessagePreviewProps } from './message-preview';

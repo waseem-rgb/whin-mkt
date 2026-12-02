@@ -10,6 +10,7 @@ import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 import { normaliseAmount, toUnits } from '../identity/decimal-amount.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import type { Decider, RequestForType } from '../inbox/inbox-types.js';
+import { ContentApprovalService } from '../content/content-approval.service.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { formatMoney, type NumberFormat } from '../inbox/reason-texts.js';
 import { groupAmount } from '../planning/plan-rules.js';
@@ -144,6 +145,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(SpendService) private readonly spend: SpendService,
     @Inject(PlansService) private readonly plans: PlansService,
+    // M05-04: only approved content can be scheduled (company setting).
+    @Inject(ContentApprovalService) private readonly contentApproval: ContentApprovalService,
   ) {}
 
   onModuleInit(): void {
@@ -477,6 +480,8 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       if (!canMove(row.status, 'awaiting_approval') || row.status !== 'draft') throw new ApiError(409, 'campaign_transition_refused');
       const missing = missingForSubmit({ name: row.name, segmentIds: row.segment_ids, channels: row.channels, message: row.message, startsOn: row.starts_on, endsOn: row.ends_on, budget: row.budget });
       if (missing.length) throw ApiError.invalidFields(missing);
+      // M05-04: every template its activities and A/B tests use must be approved (when the setting is on).
+      await this.contentApproval.refuseUnapproved(client, { campaignId: id });
       const evaluation = await this.evaluate(client, company, row, audience, info);
       // CW1: a request that was sent back is answered by submitting the campaign again (not by
       // Resubmit in the Inbox): the old request is closed so nothing is left waiting.

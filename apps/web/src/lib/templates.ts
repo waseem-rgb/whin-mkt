@@ -1,0 +1,215 @@
+// M05-03, M05-04: templates and their approval — the shapes the API returns and small helpers.
+import type { Tone } from '@whinora/whin-ui';
+import type { MessageKey } from '@/i18n/catalogue';
+import type { Translate } from '@/i18n/translate';
+import type { BrandKitRendering, Lang } from './content';
+
+export const CHANNELS = ['email', 'whatsapp', 'sms', 'push', 'social', 'landing_page'] as const;
+export type Channel = (typeof CHANNELS)[number];
+export const STATUSES = ['draft', 'awaiting_approval', 'approved', 'rejected'] as const;
+export type ContentStatus = (typeof STATUSES)[number];
+export const CATEGORIES = ['promotional', 'transactional', 'service'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** The editable text fields of each channel, in order, with their limits (the API checks them again). */
+export const CHANNEL_FIELDS: Record<Channel, { field: string; max: number; multiline: boolean; required: boolean }[]> = {
+  email: [
+    { field: 'subject', max: 150, multiline: false, required: true },
+    { field: 'preheader', max: 150, multiline: false, required: false },
+    { field: 'body', max: 20000, multiline: true, required: true },
+  ],
+  whatsapp: [
+    { field: 'header', max: 60, multiline: false, required: false },
+    { field: 'body', max: 1024, multiline: true, required: true },
+    { field: 'footer', max: 60, multiline: false, required: false },
+  ],
+  sms: [{ field: 'body', max: 1600, multiline: true, required: true }],
+  push: [
+    { field: 'title', max: 65, multiline: false, required: true },
+    { field: 'body', max: 240, multiline: true, required: true },
+  ],
+  social: [{ field: 'body', max: 2200, multiline: true, required: true }],
+  landing_page: [
+    { field: 'headline', max: 120, multiline: false, required: true },
+    { field: 'body', max: 5000, multiline: true, required: true },
+    { field: 'buttonText', max: 40, multiline: false, required: false },
+    { field: 'buttonUrl', max: 2000, multiline: false, required: false },
+  ],
+};
+
+export const VARIABLES = ['first_name', 'last_name', 'name', 'company', 'city', 'brand_name', 'offer_code', 'offer_end_date', 'store_link', 'unsubscribe_link', 'preferences_link'] as const;
+/** Allowed in public content (social posts, landing pages): nothing about a person. */
+export const PUBLIC_VARIABLES = ['brand_name', 'offer_code', 'offer_end_date', 'store_link'] as const;
+
+export type Button = { type: 'quick_reply' | 'url'; text: string; url: string };
+export type TemplateBody = { body: string; buttons?: Button[]; [field: string]: string | Button[] | undefined };
+
+export type Violation = { code: string; severity: 'block' | 'warn'; term: string };
+export type Warning = { code: string; field?: string; params?: Record<string, string | number> };
+export type SmsInfo = { encoding: 'gsm7' | 'ucs2'; units: number; segments: number; perSegment: number; characters: number };
+
+export type Preview = {
+  body: TemplateBody;
+  rendered: Record<string, string>;
+  html: string | null;
+  sms: SmsInfo | null;
+  whatsapp: { body: { position: number; variable: string }[]; header: { position: number; variable: string }[]; metaBody: string; metaHeader: string } | null;
+  variables: string[];
+  problems: { field: string; code: string; message: string }[];
+  warnings: Warning[];
+  violations: Violation[];
+  blocked: boolean;
+  brand: BrandKitRendering;
+};
+
+export type TemplateSummary = {
+  id: string;
+  name: string;
+  brand: { id: string; name: string };
+  channel: Channel;
+  language: Lang;
+  category: Category;
+  season: string | null;
+  version: number;
+  status: ContentStatus;
+  approvedVersion: number | null;
+  savedAt: string;
+  sample: boolean;
+  snippet: { title: string; text: string };
+  colours: { primary: string; background: string; text: string };
+};
+
+export type TemplateList = { canEdit: boolean; counts: Record<ContentStatus, number>; items: TemplateSummary[] };
+
+export type StarterSummary = {
+  key: string;
+  season: string;
+  seasonName: Record<Lang, string>;
+  channel: Channel;
+  language: Lang;
+  category: Category;
+  snippet: { title: string; text: string };
+};
+export type StarterList = { country: string; canEdit: boolean; previewBrand: { id: string; name: string } | null; seasons: { id: string; name: Record<Lang, string> }[]; items: StarterSummary[] };
+
+export type VersionInfo = {
+  version: number;
+  status: ContentStatus;
+  note: string;
+  savedAt: string;
+  savedBy: string;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  inboxRequestId: string | null;
+};
+
+export type Usage = {
+  id: string;
+  version: number;
+  versionStatus: ContentStatus;
+  type: 'activity' | 'ab_variant';
+  targetId: string;
+  variant: string | null;
+  campaign: { id: string; name: string };
+  label: string;
+  targetStatus: string | null;
+};
+
+export type TemplateDetail = {
+  id: string;
+  name: string;
+  brand: { id: string; name: string };
+  channel: Channel;
+  language: Lang;
+  category: Category;
+  season: string | null;
+  starterKey: string | null;
+  copiedFrom: string | null;
+  archived: boolean;
+  sample: boolean;
+  createdBy: string;
+  createdAt: string;
+  version: number;
+  status: ContentStatus;
+  latest: VersionInfo & { body: TemplateBody; warnings: Warning[] };
+  approvedVersion: number | null;
+  versions: VersionInfo[];
+  preview: Preview;
+  usages: Usage[];
+  approvedOnly: boolean;
+  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean };
+};
+
+export type TemplateReview = TemplateDetail & VersionInfo & { body: TemplateBody; approvedVersion: number | null; changes: { field: string; before: string | null; after: string | null }[] };
+
+export type Comment = {
+  id: string;
+  version: number;
+  parentId: string | null;
+  body: string;
+  author: { id: string; name: string };
+  createdAt: string;
+  editedAt: string | null;
+  canEdit: boolean;
+  editableUntil: string | null;
+  replies?: Comment[];
+};
+
+export type UsageOption = { type: 'activity' | 'ab_variant'; id: string; label: string; status: string; campaign: { id: string; name: string }; variants: string[] };
+
+export const STATUS_TONES: Record<ContentStatus, Tone> = { draft: 'neutral', awaiting_approval: 'warning', approved: 'success', rejected: 'error' };
+
+export const statusKey = (status: ContentStatus) => `templates.status.${status.replace('_', '-')}` as MessageKey;
+export const channelKey = (channel: Channel) => `templates.channel.${channel.replace('_', '-')}` as MessageKey;
+export const variableKey = (name: string) => `templates.variable.${name.replace(/_/g, '-')}` as MessageKey;
+export const fieldKey = (field: string) => `templates.field.${field.replace(/^body\./, '').replace(/\.\d+.*$/, '')}` as MessageKey;
+
+const VIOLATION_KEYS: Record<string, MessageKey> = {
+  banned_word: 'voice.violation.banned-word',
+  unsupported_claim: 'voice.violation.unsupported-claim',
+  price_without_currency: 'voice.violation.price-without-currency',
+  price_not_total: 'voice.violation.price-not-total',
+};
+
+/** A content check's finding in words (opt-out per channel). */
+export function violationText(t: Translate, violation: Violation, channel: Channel): string {
+  if (violation.code === 'opt_out_missing') return t(channel === 'email' ? 'templates.check.unsubscribeMissing' : 'templates.check.optOutMissing');
+  const key = VIOLATION_KEYS[violation.code];
+  return key ? t(key, { term: violation.term }) : violation.code;
+}
+
+const WARNING_KEYS: Record<string, MessageKey> = {
+  whatsapp_opt_out_button_missing: 'templates.warning.whatsappOptOut',
+  whatsapp_variable_at_edge: 'templates.warning.whatsappEdge',
+  sms_segments: 'templates.warning.smsSegments',
+  subject_long: 'templates.warning.subjectLong',
+  preheader_long: 'templates.warning.preheaderLong',
+  language_mismatch: 'templates.warning.language',
+  price_without_currency: 'voice.violation.price-without-currency',
+  price_not_total: 'voice.violation.price-not-total',
+};
+
+export function warningText(t: Translate, warning: Warning): string {
+  const key = WARNING_KEYS[warning.code];
+  return key ? t(key, { ...(warning.params ?? {}), term: String(warning.params?.term ?? '') }) : warning.code;
+}
+
+export type TemplateQuery = { tab?: string; channel?: string; language?: string; status?: string; q?: string; season?: string };
+export const TEMPLATE_QUERY_KEYS = ['tab', 'channel', 'language', 'status', 'q', 'season'] as const;
+
+export function templateQueryString(query: TemplateQuery): string {
+  const params = new URLSearchParams();
+  for (const key of TEMPLATE_QUERY_KEYS) if (query[key]) params.set(key, query[key]!);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
+/** The email footer lines a preview shows (the kit's, with the sample unsubscribe link filled in). */
+export function footerLines(preview: Preview): string[] {
+  const footer = preview.brand.footer;
+  if (!footer) return [];
+  return [footer.senderName, footer.address, footer.registration, footer.unsubscribeLine.replace('{{unsubscribe_link}}', 'https://example.com/u/sample'), footer.legal].filter(Boolean);
+}

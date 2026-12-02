@@ -74,6 +74,8 @@ export type Decider = {
   name: string;
   role: AnyRoleKey;
   permissions: readonly Permission[];
+  /** M05-04: the decision's comment (a rejection's reason), when one was given. */
+  comment?: string | null;
 };
 
 /**
@@ -105,6 +107,8 @@ export type RequestTypeDefinition = {
    * campaign's own Submit, which re-checks it and raises a new request), not by Resubmit here.
    */
   resubmitFromRecord?: boolean;
+  /** M05-04: Reject needs a reason (the comment), like Send back. */
+  rejectNeedsComment?: boolean;
   /** The change is applied (e.g. the send is scheduled). */
   onApproved?: DecisionHandler;
   onRejected?: DecisionHandler;

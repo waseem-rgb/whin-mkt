@@ -94,5 +94,7 @@
   "inbox.blocker.ownRequest": "You raised this request, so someone else decides it.",
   "inbox.blocker.overLimit": "This is over your own approval limit: you can send it back or reject it, and someone with a higher limit can approve it.",
   "inbox.agentForYou": "Your AI agent proposed this for you: agents propose, people approve.",
-  "inbox.waitingForYou": "Waiting for you"
+  "inbox.waitingForYou": "Waiting for you",
+  "inbox.reason": "Reason",
+  "inbox.reasonRequired": "Say why it is rejected."
 }

@@ -70,6 +70,8 @@ export type InboxDetail = InboxItem & {
   can: Actions;
   /** Why the reader may not approve it (own request, over their limit…), or null. */
   approveBlocker: Blocker | null;
+  /** M05-04: Reject needs a reason for this type. */
+  rejectNeedsComment: boolean;
 };
 
 export type InboxPage = {
@@ -383,6 +385,8 @@ export class InboxService {
       const request = ruleRequest(row);
       if (options.lowRiskOnly && row.risk !== 'low') throw new ApiError(409, 'not_low_risk');
       if (type?.notice && decision !== 'approve') throw new ApiError(409, 'notice_acknowledge_only');
+      // M05-04: a type may require a reason to reject (checked before anything else is decided).
+      if (decision === 'reject' && type?.rejectNeedsComment && !comment && row.status === 'awaiting_approval') throw ApiError.invalidFields([{ field: 'comment', code: 'field_required' }]);
       // Idempotent: the same person repeating the same decision gets the result again, unchanged.
       if (this.alreadyDone(row, decision, company.userId)) return this.detail(client, row, company, limit, language);
       if (decision === 'resubmit' || decision === 'withdraw') {
@@ -396,7 +400,7 @@ export class InboxService {
         if (blocker) throw blockerError(blocker);
       }
       const handler = step.handler ? type?.[step.handler] : undefined;
-      if (handler) await handler(client, forType(row), decider(company));
+      if (handler) await handler(client, forType(row), { ...decider(company), comment });
       const decided = decision === 'resubmit' || decision === 'withdraw' ? null : company;
       const { rows } = await client.query<Row>(
         `UPDATE inbox.requests SET status = $2, decided_by = $3, decided_by_name = $4,
@@ -513,6 +517,7 @@ export class InboxService {
       appliedAt: row.applied_at?.toISOString() ?? null,
       can,
       approveBlocker: approveBlocker(ruleRequest(row), person, permission),
+      rejectNeedsComment: type?.rejectNeedsComment === true,
     };
   }
 }
