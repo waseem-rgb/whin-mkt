@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 42 of 106 stories done (40%) · To do: 64 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 42
+**Progress:** 42 of 106 stories done (40%) · To do: 63 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 42
 
 ## Modules
 
@@ -110,7 +110,7 @@ Brand kit, assets, templates, approval workflow, Content agent.
 | M05-02 | Asset library | Must | M | Done | `story/M05-02-asset-library` | 2026-12-02 |
 | M05-03 | Templates | Must | M | Done | `story/M05-03-templates` | 2026-12-02 |
 | M05-04 | Approval workflow for content | Must | S | Done | `story/M05-04-approval-workflow-for-content` | 2026-12-02 |
-| M05-05 | Content agent drafts | Should | M | To do |  |  |
+| M05-05 | Content agent drafts | Should | M | In progress | `story/M05-05-content-agent-drafts` |  |
 
 ## M06 · Email marketing — Not started
 
