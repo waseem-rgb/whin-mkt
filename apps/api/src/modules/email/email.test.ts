@@ -344,7 +344,7 @@ describe('email providers and sending domains (M06-06, M06-01)', () => {
     const captured = delivery.captured.at(-1)!;
     expect(captured.envelope).toEqual({ from: 'hello@mail.lotus-kids.example', to: ['marketer@lotusretail.test'] });
     expect(captured.message.subject).toBe('Test email from Lotus Kids');
-    expect(captured.message.headers['X-Whin-whin_message_id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(captured.message.headers['X-Whin-Message-Id']).toMatch(/^[0-9a-f-]{36}$/);
     const entries = await audits('email_provider', SEED_EMAIL.lotusKidsConfig);
     expect(entries.at(-1)).toMatchObject({ action: 'send', after: expect.objectContaining({ kind: 'test_email', to: 'm***@lotusretail.test', result: 'sent' }) });
     const bloom = brands['Desert Bloom']!;

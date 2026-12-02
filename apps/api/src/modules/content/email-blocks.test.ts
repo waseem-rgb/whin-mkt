@@ -211,6 +211,11 @@ describe('The email renderer (M06-02)', () => {
     expect(html).toContain(FOOTER.address);
     expect(html).toContain('<a href="https://example.com/u/sample"');
     expect(text).toContain('Unsubscribe: https://example.com/u/sample');
+    // The kit's line already says "Unsubscribe:": the plain text does not repeat it (system test CAN-WAIT 4).
+    expect(text).not.toContain('Unsubscribe: Unsubscribe:');
+    // A line without its own label gets one.
+    const unlabelled = renderDocument(document, context({ footer: { ...FOOTER, unsubscribeLine: 'Not interested? {{unsubscribe_link}}' } })).text;
+    expect(unlabelled).toContain('Not interested? Unsubscribe: https://example.com/u/sample');
     // No footer in the kit: the link is still added.
     const bare = renderDocument({ ...document, blocks: [{ id: 't', type: 'text', style: 'body', text: 'Hi', align: 'start' }] }, context({ footer: null }));
     expect(bare.html).toContain('>Unsubscribe</a>');

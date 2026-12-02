@@ -223,6 +223,26 @@ export function safeHeaders(headers: Record<string, string> | undefined): Record
   return out;
 }
 
+/**
+ * Metadata as an X-Whin- header: whin_message_id → X-Whin-Message-Id (the whin_ prefix is not
+ * repeated); null for a key that cannot be a header name.
+ */
+export function metadataHeaderName(key: string): string | null {
+  if (!/^[a-z0-9_]{1,40}$/i.test(key)) return null;
+  const words = key.replace(/^whin_/i, '').split('_').filter(Boolean);
+  if (!words.length) return null;
+  return `X-Whin-${words.map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join('-')}`;
+}
+
+/** Metadata added to headers as X-Whin-… (values on one line). */
+export function addMetadataHeaders(headers: Record<string, string>, metadata: Record<string, string> | undefined): Record<string, string> {
+  for (const [key, value] of Object.entries(metadata ?? {})) {
+    const name = metadataHeaderName(key);
+    if (name) headers[name] = value.replace(/[\r\n]+/g, ' ');
+  }
+  return headers;
+}
+
 export function chunk<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
   for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size));

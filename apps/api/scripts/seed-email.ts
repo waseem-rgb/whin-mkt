@@ -184,8 +184,8 @@ export async function seedSendSamples(client: pg.Client, country: 'IN' | 'AE', o
   for (const [index, person] of people.rows.entries()) {
     const shape = outcomes[index] ?? { outcome: 'delivered' };
     await client.query(
-      `INSERT INTO email.send_messages (send_id, brand_id, contact_id, email, status, due_at, attempts, provider_message_id, sent_at, outcome, opened_at, clicked_at, sample)
-       VALUES ($1, $2, $3, $4, 'sent', '2026-11-08T03:30:00Z', $5, $6, '2026-11-08T03:30:30Z', $7, $8, $9, true)`,
+      `INSERT INTO email.send_messages (send_id, brand_id, contact_id, email, status, due_at, attempts, provider_message_id, sent_at, first_sent_at, outcome, opened_at, clicked_at, sample)
+       VALUES ($1, $2, $3, $4, 'sent', '2026-11-08T03:30:00Z', $5, $6, '2026-11-08T03:30:30Z', '2026-11-08T03:30:30Z', $7, $8, $9, true)`,
       [
         SEED_SENDS.sentSend, home, person.id, person.email, shape.outcome === 'soft_bounced' ? 3 : 1, `seed-diwali-${index + 1}@mock-esp.whin-mkt.example`, shape.outcome,
         shape.opened ? '2026-11-08T05:10:00Z' : null, shape.clicked ? '2026-11-08T05:12:00Z' : null,

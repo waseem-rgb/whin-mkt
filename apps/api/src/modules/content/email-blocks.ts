@@ -701,9 +701,15 @@ function renderPlain(document: EmailDocument, ctx: RenderContext): string {
         break;
       case 'footer': {
         const words = EMAIL_WORDS[ctx.language];
+        // The same rule as footerLine: words before the placeholder ending with ":" are the label
+        // ("Unsubscribe: {{unsubscribe_link}}" → "Unsubscribe: <link>", never "Unsubscribe: Unsubscribe: <link>").
         const lines = footerLines(ctx.footer, block.preferences).map((line) =>
           mergePlain(
-            line.replace(/\{\{\s*unsubscribe_link\s*\}\}/g, `${words.unsubscribe}: ${link('{{unsubscribe_link}}')}`).replace(/\{\{\s*preferences_link\s*\}\}/g, `${words.preferences}: ${link('{{preferences_link}}')}`),
+            line.replace(/\{\{\s*(unsubscribe_link|preferences_link)\s*\}\}/g, (_match, name: string, offset: number) => {
+              const url = link(`{{${name}}}`);
+              if (/(^|[.!?؟।]\s+)([^.!?؟।:]{1,80}):\s*$/.test(line.slice(0, offset))) return url;
+              return `${name === 'unsubscribe_link' ? words.unsubscribe : words.preferences}: ${url}`;
+            }),
             ctx,
           ),
         );

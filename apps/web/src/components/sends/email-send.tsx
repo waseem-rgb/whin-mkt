@@ -518,6 +518,7 @@ export function EmailSendPage(props: { send: Send; options: SendOptions; userId:
         }
       />
       {!send.template.approved && <SupportBanner tone="warning" icon="error" title={t('sends.notApproved.title')} text={t('sends.notApproved.text')} />}
+      {send.waitingForCampaign && <SupportBanner tone="warning" icon="clock" title={t('sends.waitingCampaign.title')} text={t('sends.waitingCampaign.text')} />}
       <div className={draft ? 'send-layout' : 'send-stack'}>
         {draft ? (
           <>

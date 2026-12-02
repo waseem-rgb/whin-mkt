@@ -72,6 +72,8 @@ export type Send = {
   finishedAt: string | null;
   cancelledAt: string | null;
   failure: string | null;
+  /** WD-39: the campaign is not Scheduled/Running, so the send waits. */
+  waitingForCampaign?: boolean;
   createdBy: string;
   createdAt: string;
   can: { edit: boolean; schedule: boolean; cancel: boolean; test: boolean; seeAddresses: boolean };

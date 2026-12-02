@@ -6,6 +6,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { dmarcRecord, spfRecord } from './smtp.js';
 import {
+  addMetadataHeaders,
   chunk,
   cut,
   type DnsRecordSpec,
@@ -66,8 +67,7 @@ export const brevoAdapter: EmailProviderAdapter = {
   requiredSecrets: ['apiKey'],
   mainSecret: 'apiKey',
   buildSend(email, credentials) {
-    const headers = safeHeaders(email.headers);
-    for (const [key, value] of Object.entries(email.metadata ?? {})) headers[`X-Whin-${key}`] = value;
+    const headers = addMetadataHeaders(safeHeaders(email.headers), email.metadata);
     return call(
       credentials,
       { ...common(email), to: [{ email: email.to.email, ...(email.to.name ? { name: email.to.name } : {}) }], ...(Object.keys(headers).length ? { headers } : {}) },

@@ -36,6 +36,19 @@ type Row = {
 
 const PAGE = 100;
 
+/**
+ * What the export audit keeps of the filters: the choices, and only whether a search was used —
+ * never the search text (a search by full address would put the address in the audit log).
+ */
+export function exportFilters(query: Record<string, unknown>): Record<string, string | boolean> {
+  const out: Record<string, string | boolean> = {};
+  for (const key of ['reason', 'brandId', 'state'] as const) {
+    if (typeof query[key] === 'string') out[key] = (query[key] as string).slice(0, 40);
+  }
+  out.search = typeof query.q === 'string' && query.q.trim() !== '';
+  return out;
+}
+
 @Injectable()
 export class SuppressionsService {
   constructor(
@@ -121,17 +134,39 @@ export class SuppressionsService {
     if (input.note !== undefined && typeof input.note !== 'string') problems.push({ field: 'note', code: 'field_invalid' as const });
     if (note.length > 300) problems.push({ field: 'note', code: 'field_too_long' as const });
     if (problems.length) throw ApiError.invalidFields(problems);
-    const id = await this.database.inTenant(company.tenantId, async (client) => {
+    const result = await this.database.inTenant(company.tenantId, async (client) => {
+      let brandName: string | null = null;
       if (brandId) {
-        const brand = await client.query(`SELECT 1 FROM tenant.brands WHERE id = $1 AND status = 'active'`, [brandId]);
+        const brand = await client.query<{ name: string }>(`SELECT name FROM tenant.brands WHERE id = $1 AND status = 'active'`, [brandId]);
         if (!brand.rowCount) throw ApiError.invalidFields([{ field: 'brandId', code: 'invalid_choice' }]);
+        brandName = brand.rows[0]!.name;
       }
       await lockAddress(client, company.tenantId, email!);
       const created = await this.events.suppress(client, { email: email!, reason: 'manual', source: 'manual', brandId, note: note || null, by: { id: company.userId } });
-      if (!created) throw new ApiError(409, 'suppression_exists');
-      return created;
+      if (created) return { id: created, neutral: null };
+      // Already suppressed. Someone limited to some brands (Agency) must not learn that an address is
+      // suppressed company-wide or for a brand they cannot see: the answer is a neutral "added" (the
+      // address is not sent to either way). Their own brands' rows are visible to them: 409 as usual.
+      const existing = await client.query<{ brand_id: string | null }>('SELECT brand_id FROM email.suppressions WHERE email = $1 AND lifted_at IS NULL', [email]);
+      const owner = existing.rows[0]?.brand_id ?? null;
+      if (company.brandIds !== null && (owner === null || !company.brandIds.includes(owner))) return { id: null, neutral: { brandId, brandName } };
+      throw new ApiError(409, 'suppression_exists');
     });
-    return this.one(company, id);
+    if (!result.neutral) return this.one(company, result.id as string);
+    return {
+      id: null,
+      email: can(company, 'contacts:view') ? email! : maskEmail(email!),
+      reason: 'manual',
+      source: 'manual',
+      provider: null,
+      brand: result.neutral.brandId ? { id: result.neutral.brandId, name: result.neutral.brandName } : null,
+      note: note || null,
+      createdAt: new Date().toISOString(),
+      liftedAt: null,
+      liftedBy: null,
+      liftReason: null,
+      contactId: null,
+    };
   }
 
   private async one(company: CompanyContext, id: string) {
@@ -184,7 +219,7 @@ export class SuppressionsService {
     const header = ['email', 'reason', 'source', 'brand', 'note', 'added_at', 'lifted_at', 'lift_reason'];
     const lines = [header, ...rows.map((row) => [row.email, row.reason, row.source, row.brand_name ?? '', row.note ?? '', row.created_at.toISOString(), row.lifted_at?.toISOString() ?? '', row.lift_reason ?? ''])];
     await this.database.inTenant(company.tenantId, (client) =>
-      this.audit.record(client, { action: 'export', record: { type: 'email_suppression', id: null, label: 'suppression list' }, after: { rows: rows.length, filters: JSON.stringify(query).slice(0, 200) } }),
+      this.audit.record(client, { action: 'export', record: { type: 'email_suppression', id: null, label: 'suppression list' }, after: { rows: rows.length, filters: exportFilters(query) } }),
     );
     return `﻿${lines.map((line) => line.map((cell) => csvCell(cell, true)).join(',')).join('\r\n')}\r\n`;
   }

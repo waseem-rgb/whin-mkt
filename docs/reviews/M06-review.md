@@ -1,6 +1,6 @@
 # M06 · Email marketing — module review
 
-Result: Pending
+Result: Passed
 
 | | |
 | --- | --- |
@@ -64,7 +64,17 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| MF-1 | M06-03/04 | Major | Soft-bounce retry ignored the campaign's state and the email's age (a paused campaign's email went out again weeks later). The dispatcher re-checks the campaign for every send at every run and holds (never fails) people of a campaign that is not Scheduled/Running; a soft bounce is retried only while the first send is under 24 h old (`SOFT_BOUNCE_RETRY_WINDOW_HOURS`, new `first_sent_at` column), later it is only recorded. WD-39 updated; both cases in `sends.test.ts`. | `m06/fix-round1` | Fixed |
+| CW-1 | M06-03 | Minor | Provider 429 failed the recipient for good. Now requeued after a 60 s back-off (`THROTTLE_BACKOFF_SECONDS`, the try not counted) and the brand's run stops for that tick; tested. | `m06/fix-round1` | Fixed |
+| CW-2 | M06-04 | Minor | A sent email whose retry was cancelled by a suppression became Not sent, so the report's Sent dropped. The row stays **sent** (reason "retry cancelled" + the gate's reason); tested with the report. | `m06/fix-round1` | Fixed |
+| CW-3 | M06-03 | Minor | Test isolation: `sends.test.ts` left a "No Kit" brand that `roles-permissions.test.ts` saw; `privacy.test.ts` used the name "Back", redacted in content drafts. The temporary brand and its rows are removed after the test; privacy test uses non-word names. Full API suite run twice. | `m06/fix-round1` | Fixed |
+| CW-4 | M06-02/03 | Minor | Plain-text footer said "Unsubscribe: Unsubscribe:". Plain text uses the same "words before the placeholder" rule as the HTML footer; tested. | `m06/fix-round1` | Fixed |
+| CW-5 | M06-04 | Minor | Agency adding an address suppressed company-wide or for another brand got 409, revealing it. Now a neutral "added" for his brand (nothing changes); his own brand's rows still answer 409; tested. | `m06/fix-round1` | Fixed |
+| CW-6 | M06-04 | Minor | Suppression export audit kept the search text (could hold an address). Only `search: true/false` and the reason/brand/state choices are kept; tested. | `m06/fix-round1` | Fixed |
+| CW-7 | M06-01 | Minor | SMTP domains "verify" on any existing SPF/DKIM/DMARC; no ownership token. Not built (harmless with the mock DNS); KNOWN_GAPS row targets before live SMTP. | `m06/fix-round1` | Known gap |
+| CW-8 | M06-03 | Minor | A send waiting for its campaign showed no notice. The send page shows "Waiting for the campaign" (EN/AR/HI) from the API's `waitingForCampaign`. | `m06/fix-round1` | Fixed |
+| CW-9 | M06-06 | Minor | Headers `X-Whin-Whin_message_id` (double prefix). Now `X-Whin-Message-Id` / `X-Whin-Send-Id` (SMTP, mock and Brevo); tested. | `m06/fix-round1` | Fixed |
+| CW-10 | M06-02 | Minor | Builder Name box cut an English name in Arabic. Input has `dir="auto"`. | `m06/fix-round1` | Fixed |
 
 ## Decision
 

@@ -26,9 +26,14 @@ export const SOFT_BOUNCE_LIMIT = 3;
 /** WD-39: a soft-bounced message is tried at most 3 times (the send and 2 retries), waiting 15 then 60 minutes. */
 export const MAX_ATTEMPTS = 3;
 export const RETRY_MINUTES = [15, 60] as const;
+/** WD-39: a soft bounce is retried only while the message's first send is this recent; later it is only recorded. */
+export const SOFT_BOUNCE_RETRY_WINDOW_HOURS = 24;
 export const SUPPRESSION_REASONS = ['hard_bounce', 'soft_bounce_repeated', 'complaint', 'unsubscribe', 'manual'] as const;
 export type SuppressionReason = (typeof SUPPRESSION_REASONS)[number];
-type MessageRow = { id: string; attempts: number; status: string; outcome: string | null };
+type MessageRow = { id: string; attempts: number; status: string; outcome: string | null; recent: boolean };
+
+/** A recipient row as events see it; "recent" = first sent within the retry window (its hours in parameter `hours`). */
+const messageColumns = (hours: string) => `id, attempts, status, outcome, coalesce(coalesce(first_sent_at, sent_at) > now() - make_interval(hours => ${hours}::int), false) AS recent`;
 
 /** Serialises work about one address in a company (soft-bounce counting, one suppression). */
 export async function lockAddress(client: pg.PoolClient, tenantId: string, email: string): Promise<void> {
@@ -206,18 +211,19 @@ export class EmailEventsService {
    * The send's recipient row an event is about: by the provider's message id, else (events without
    * one, e.g. the simulator) the latest message sent to the address by the brand in the last 3 days.
    * A soft bounce of a message tried fewer than 3 times (1 send + 2 retries) is queued again with a
-   * back-off (WD-39), unless the address is now suppressed.
+   * back-off (WD-39), unless the address is now suppressed or the first send is older than
+   * SOFT_BOUNCE_RETRY_WINDOW_HOURS (a late bounce report never sends the email again weeks later).
    */
   private async applyToMessage(client: pg.PoolClient, brandId: string, event: NormalisedEvent, suppressed: boolean, machine = false): Promise<string | null> {
     const found = event.messageId
-      ? await client.query<MessageRow>(`SELECT id, attempts, status, outcome FROM email.send_messages WHERE provider_message_id = $1 LIMIT 1`, [event.messageId])
+      ? await client.query<MessageRow>(`SELECT ${messageColumns('$2')} FROM email.send_messages WHERE provider_message_id = $1 LIMIT 1`, [event.messageId, SOFT_BOUNCE_RETRY_WINDOW_HOURS])
       : { rows: [] as MessageRow[] };
     const row =
       found.rows[0] ??
       (
         await client.query<MessageRow>(
-          `SELECT id, attempts, status, outcome FROM email.send_messages WHERE email = $1 AND brand_id = $2 AND sent_at > now() - interval '3 days' ORDER BY sent_at DESC LIMIT 1`,
-          [event.email, brandId],
+          `SELECT ${messageColumns('$3')} FROM email.send_messages WHERE email = $1 AND brand_id = $2 AND sent_at > now() - interval '3 days' ORDER BY sent_at DESC LIMIT 1`,
+          [event.email, brandId, SOFT_BOUNCE_RETRY_WINDOW_HOURS],
         )
       ).rows[0];
     if (!row) return null;
@@ -253,7 +259,7 @@ export class EmailEventsService {
         await client.query(`UPDATE email.send_messages SET outcome = 'unsubscribed', updated_at = now() WHERE id = $1 AND outcome IS DISTINCT FROM 'complained'`, [row.id]);
         return;
       case 'bounced': {
-        if (event.bounce === 'hard' || suppressed || row.status !== 'sent' || row.attempts >= MAX_ATTEMPTS) {
+        if (event.bounce === 'hard' || suppressed || row.status !== 'sent' || row.attempts >= MAX_ATTEMPTS || !row.recent) {
           await client.query(`UPDATE email.send_messages SET outcome = $2, updated_at = now() WHERE id = $1`, [row.id, event.bounce === 'hard' || suppressed ? 'bounced' : 'soft_bounced']);
           return;
         }

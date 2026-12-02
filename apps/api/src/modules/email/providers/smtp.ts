@@ -3,6 +3,7 @@
 // Their webhooks use the generic signed format (generic.ts).
 import { parseGeneric, verifyGeneric } from './generic.js';
 import {
+  addMetadataHeaders,
   addressLine,
   type DnsRecordSpec,
   type EmailProviderAdapter,
@@ -14,10 +15,7 @@ import {
 } from './types.js';
 
 function smtpMessage(email: OutgoingEmail): SmtpMessageSpec {
-  const headers = safeHeaders(email.headers);
-  for (const [key, value] of Object.entries(email.metadata ?? {})) {
-    if (/^[a-z0-9_]{1,40}$/i.test(key)) headers[`X-Whin-${key}`] = value.replace(/[\r\n]+/g, ' ');
-  }
+  const headers = addMetadataHeaders(safeHeaders(email.headers), email.metadata);
   return {
     kind: 'smtp',
     envelope: { from: email.from.email, to: [email.to.email] },

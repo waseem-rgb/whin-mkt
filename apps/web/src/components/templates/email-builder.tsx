@@ -263,7 +263,7 @@ export function EmailBuilder(props: { template: TemplateDetail | null; target?: 
 
       <Card title={t('emailBuilder.details')} icon="mail">
         <div className="eb-details">
-          <TextField label={t('templates.field.name')} required value={name} readOnly={!editable} maxLength={120} error={errors.name} onChange={(event) => setName(event.target.value)} />
+          <TextField label={t('templates.field.name')} required dir="auto" value={name} readOnly={!editable} maxLength={120} error={errors.name} onChange={(event) => setName(event.target.value)} />
           {!template && (
             <>
               <SelectField label={t('templates.field.language')} value={language} options={LANGS.map((value) => ({ value, label: t(`content.lang.${value}` as MessageKey) }))} onChange={(event) => setLanguage(event.target.value as Lang)} />

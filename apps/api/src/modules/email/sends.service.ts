@@ -287,6 +287,8 @@ export class SendsService {
   async get(company: CompanyContext, id: string) {
     const row = await this.database.inTenant(company.tenantId, (client) => this.row(client, company, id));
     const live = row.status === 'draft' || row.status === 'scheduled' ? await this.audience(company.tenantId, row) : null;
+    // A scheduled or sending send of a campaign that is not Scheduled/Running waits for it (WD-39).
+    const waitingForCampaign = (row.status === 'scheduled' || row.status === 'sending') && Boolean(row.campaign_id) && !(await this.campaignReady(company.tenantId, row).then(() => true, () => false));
     return this.database.inTenant(company.tenantId, async (client) => {
       const named = await client.query<{ brand: string; template: string | null; domain: string | null; audience: string | null; kind: string | null; campaign: string | null; activity: string | null; version_status: string | null }>(
         `SELECT (SELECT name FROM tenant.brands WHERE id = $1) AS brand, (SELECT name FROM content.items WHERE id = $2) AS template,
@@ -337,6 +339,7 @@ export class SendsService {
         finishedAt: row.finished_at?.toISOString() ?? null,
         cancelledAt: row.cancelled_at?.toISOString() ?? null,
         failure: row.failure,
+        waitingForCampaign,
         createdBy: row.created_by_name,
         createdAt: row.created_at.toISOString(),
         can: {

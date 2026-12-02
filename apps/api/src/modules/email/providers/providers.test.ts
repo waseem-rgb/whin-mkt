@@ -14,7 +14,7 @@ import { SENDGRID_SIGNATURE_HEADER, SENDGRID_TIMESTAMP_HEADER, sendgridAdapter }
 import { sesAdapter, snsStringToSign } from './ses.js';
 import { signingKey, signRequest } from './sigv4.js';
 import { mockAdapter, smtpAdapter } from './smtp.js';
-import type { HttpRequestSpec, OutgoingBatch, OutgoingEmail, SmtpMessageSpec } from './types.js';
+import { type HttpRequestSpec, metadataHeaderName, type OutgoingBatch, type OutgoingEmail, type SmtpMessageSpec } from './types.js';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 const NOW = new Date('2026-12-01T10:00:30Z');
@@ -212,7 +212,7 @@ describe('Brevo adapter', () => {
       subject: 'Diwali offer',
       htmlContent: '<p>Hello</p>',
       textContent: 'Hello',
-      headers: { 'List-Unsubscribe': '<https://mkt.example/u/abc>', 'X-Whin-whin_message_id': 'm-1' },
+      headers: { 'List-Unsubscribe': '<https://mkt.example/u/abc>', 'X-Whin-Message-Id': 'm-1' },
     });
     expect(JSON.parse(request.body!).headers.Bcc).toBeUndefined();
     expect(brevoAdapter.buildBatch(batchOf(3), credentials)).toHaveLength(3);
@@ -307,8 +307,13 @@ describe('SMTP and mock adapters, generic events', () => {
     expect(message.message.headers).toEqual({
       'List-Unsubscribe': '<https://mkt.example/u/abc>',
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-      'X-Whin-whin_message_id': 'm-1',
+      'X-Whin-Message-Id': 'm-1',
     });
+    // One X-Whin- prefix, never X-Whin-Whin_… (system test CAN-WAIT 9).
+    expect(metadataHeaderName('whin_send_id')).toBe('X-Whin-Send-Id');
+    expect(metadataHeaderName('campaign')).toBe('X-Whin-Campaign');
+    expect(metadataHeaderName('bad key')).toBeNull();
+    expect(metadataHeaderName('whin_')).toBeNull();
     expect(mockAdapter.buildBatch(batchOf(4), { settings: {}, secrets: {} })).toHaveLength(4);
     expect(smtpAdapter.supportsDedicatedIp).toBe(false);
     expect(mockAdapter.supportsDedicatedIp).toBe(true);

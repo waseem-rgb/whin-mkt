@@ -505,12 +505,13 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       const { contact } = await personWithLink();
       const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
       await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
-      const again = { firstName: 'Back', email: contact.email };
+      // Not an English word: content-draft redaction (later test files) hides contact names in text.
+      const again = { firstName: 'Zorvekh', email: contact.email };
       const refused = (await owner.post('/v1/contacts').send(again).expect(409)).body.error;
       expect(refused).toMatchObject({ code: 'contact_previously_erased', fields: [{ field: 'email', code: 'contact_previously_erased' }] });
       // A marketer cannot confirm; nor can a changed phone on an existing contact slip through.
       await marketer.post('/v1/contacts').send({ ...again, confirmErased: true }).expect(409);
-      const other = (await owner.post('/v1/contacts').send({ firstName: 'Other', email: `other.${unique()}@example.in` }).expect(201)).body;
+      const other = (await owner.post('/v1/contacts').send({ firstName: 'Quillanth', email: `other.${unique()}@example.in` }).expect(201)).body;
       await owner.patch(`/v1/contacts/${other.id}`).send({ phone: contact.phone }).expect(409);
       const back = (await owner.post('/v1/contacts').send({ ...again, confirmErased: true }).expect(201)).body;
       const [entry] = await sql<{ after: Record<string, unknown> }>(`SELECT after FROM audit.entries WHERE record_id = $1 AND action = 'create'`, [back.id]);

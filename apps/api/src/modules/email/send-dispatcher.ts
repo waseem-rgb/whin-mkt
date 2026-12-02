@@ -10,6 +10,10 @@
 //    sending gate and the Compliance guard again, per recipient; refused people are "skipped"
 //    with the reason. Each email gets List-Unsubscribe + List-Unsubscribe-Post (RFC 8058) with a
 //    link made for that message; its https links go through signed click addresses (M06-05);
+//    A send in a campaign goes only while the campaign is Scheduled or Running (WD-39), checked
+//    again for every send at every run: otherwise its people wait (held, never failed) and go when
+//    the campaign runs again. A provider answer of 429 (throttled) puts the message back with a
+//    back-off (not counted as an attempt) and stops the brand's sending for this run;
 // 4. a send with nothing left to do is Sent (audited by the system).
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
@@ -29,8 +33,10 @@ import { SendingGateService } from './sending-gate.service.js';
 export const TICK_SECONDS = 5;
 /** A message claimed longer ago than this was interrupted. */
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
+/** A message the provider throttled (429) is tried again after this long. */
+export const THROTTLE_BACKOFF_SECONDS = 60;
 
-type MessageRow = { id: string; send_id: string; contact_id: string | null; email: string; due_at: Date; attempts: number };
+type MessageRow = { id: string; send_id: string; contact_id: string | null; email: string; due_at: Date; attempts: number; sent_at: Date | null };
 export type DispatchOptions = { now?: Date; sleep?: (ms: number) => Promise<void> };
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -152,6 +158,12 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
     let sent = 0;
     for (const send of sends) {
       if (budget <= 0) break;
+      // The campaign may have been paused (or sent back for approval) since the send started: hold.
+      try {
+        await this.sends.campaignReady(tenantId, send);
+      } catch {
+        continue;
+      }
       let kit: RenderKit;
       try {
         kit = await this.sends.renderKit(tenantId, send);
@@ -166,7 +178,10 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
         const batch = await this.claim(tenantId, send.id, Math.min(budget, state.limits.perSecond), now);
         if (!batch.length) break;
         budget -= batch.length;
-        sent += await this.sendBatch(tenantId, send, config, kit, from, batch, now);
+        const result = await this.sendBatch(tenantId, send, config, kit, from, batch, now);
+        sent += result.sent;
+        // The provider asked us to slow down: nothing more for this brand in this run.
+        if (result.throttled) return sent;
         if (budget > 0) await sleep(1000);
       }
     }
@@ -182,14 +197,14 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
            SELECT id FROM email.send_messages WHERE send_id = $1 AND status = 'queued' AND due_at <= $2 ORDER BY engaged DESC, due_at, id LIMIT $3 FOR UPDATE SKIP LOCKED)
          UPDATE email.send_messages m SET status = 'sending', attempts = m.attempts + 1, claimed_at = now(), updated_at = now()
            FROM picked WHERE m.id = picked.id
-         RETURNING m.id, m.send_id, m.contact_id, m.email, m.due_at, m.attempts`,
+         RETURNING m.id, m.send_id, m.contact_id, m.email, m.due_at, m.attempts, m.sent_at`,
         [sendId, now, limit],
       );
       return rows;
     });
   }
 
-  private async sendBatch(tenantId: string, send: SendRow, config: NonNullable<Awaited<ReturnType<ChannelsService['configRow']>>>, kit: RenderKit, from: string, batch: MessageRow[], now: Date): Promise<number> {
+  private async sendBatch(tenantId: string, send: SendRow, config: NonNullable<Awaited<ReturnType<ChannelsService['configRow']>>>, kit: RenderKit, from: string, batch: MessageRow[], now: Date): Promise<{ sent: number; throttled: boolean }> {
     const decision = await this.gate.check(
       tenantId,
       { brandId: send.brand_id, from, recipients: batch.map((message) => ({ email: message.email, contactId: message.contact_id })), category: send.category, hasUnsubscribeLink: true, scheduledAt: now.toISOString() },
@@ -203,8 +218,13 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
     for (const [index, message] of batch.entries()) {
       const verdict = decision.recipients[index]!;
       if (!decision.allowed || !verdict.allowed) {
-        const reasons = [...decision.reasons, ...verdict.reasons].map((reason) => reason.code).join(', ').slice(0, 200);
-        await this.finishMessage(tenantId, message.id, 'skipped', reasons || 'refused', null);
+        const reasons = [...decision.reasons, ...verdict.reasons].map((reason) => reason.code).join(', ') || 'refused';
+        if (message.sent_at) {
+          // A retry (after a soft bounce) of an email that did go out: only the retry is cancelled.
+          await this.finishMessage(tenantId, message.id, 'sent', `retry_cancelled, ${reasons}`.slice(0, 200), null);
+        } else {
+          await this.finishMessage(tenantId, message.id, 'skipped', reasons.slice(0, 200), null);
+        }
         continue;
       }
       const token = unsubscribeToken(this.config.authSecret, tenantId, message.id);
@@ -232,22 +252,43 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
         headers: { 'List-Unsubscribe': `<${oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
         metadata: { whin_message_id: message.id, whin_send_id: send.id },
       });
+      if (answer.failure === 'provider_throttled') {
+        // 429: not sent, safe to try again. This message and the rest of the batch go back to the
+        // queue (the attempt is not counted); the brand's run stops here.
+        await this.requeueThrottled(tenantId, batch.slice(index), now);
+        return { sent, throttled: true };
+      }
       if (answer.failure) {
         await this.finishMessage(tenantId, message.id, 'failed', answer.failure, null);
         continue;
       }
       sent += 1;
       await this.database.inTenant(tenantId, async (client) => {
-        await client.query(`UPDATE email.send_messages SET status = 'sent', reason = NULL, provider_message_id = $2, sent_at = now(), updated_at = now() WHERE id = $1`, [message.id, answer.messageId]);
+        await client.query(
+          `UPDATE email.send_messages SET status = 'sent', reason = NULL, provider_message_id = $2, sent_at = now(), first_sent_at = coalesce(first_sent_at, now()), updated_at = now() WHERE id = $1`,
+          [message.id, answer.messageId],
+        );
         if (message.contact_id) {
           await this.contactEvents.record(client, { contactId: message.contact_id, type: 'message_sent', channel: 'email', summary: { subject: email.subject.slice(0, 200), send: send.name.slice(0, 120) }, source: 'email' });
         }
       });
     }
-    return sent;
+    return { sent, throttled: false };
   }
 
-  private finishMessage(tenantId: string, id: string, status: 'skipped' | 'failed', reason: string, messageId: string | null) {
+  /** Throttled (429) messages back to the queue, due after the back-off, their attempt not counted. */
+  private requeueThrottled(tenantId: string, messages: MessageRow[], now: Date) {
+    return this.database.inTenant(tenantId, (client) =>
+      client.query(
+        `UPDATE email.send_messages SET status = 'queued', reason = 'provider_throttled', attempts = greatest(attempts - 1, 0), claimed_at = NULL,
+                due_at = $2::timestamptz + make_interval(secs => $3::int), updated_at = now()
+          WHERE id = ANY($1::uuid[]) AND status = 'sending'`,
+        [messages.map((message) => message.id), now, THROTTLE_BACKOFF_SECONDS],
+      ),
+    );
+  }
+
+  private finishMessage(tenantId: string, id: string, status: 'sent' | 'skipped' | 'failed', reason: string, messageId: string | null) {
     return this.database.inTenant(tenantId, (client) =>
       client.query(`UPDATE email.send_messages SET status = $2, reason = $3, provider_message_id = coalesce($4, provider_message_id), updated_at = now() WHERE id = $1`, [id, status, reason, messageId]),
     );
