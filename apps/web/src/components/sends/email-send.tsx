@@ -420,7 +420,17 @@ function ProgressView(props: { send: Send; grouping: Grouping; timeZone: string 
         <KpiCard label={t('sends.progress.skipped')} value={n(p.skipped)} icon="warning" />
         <KpiCard label={t('sends.progress.failed')} value={n(p.failed)} icon="error" />
       </KpiStrip>
-      <Card title={t('sends.outcomes.title')} titleAs="h2">
+      <Card
+        title={t('sends.outcomes.title')}
+        titleAs="h2"
+        actions={
+          send.startedAt && (
+            <Link className="btn btn-outline" href={`/campaigns/sends/${send.id}/report`}>
+              {t('emailReports.viewReport')}
+            </Link>
+          )
+        }
+      >
         <dl className="send-breakdown">
           {(['delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed'] as const).map((key) => (
             <div key={key}>

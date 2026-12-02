@@ -25,11 +25,16 @@ export function EmailSendList(props: { items: SendSummary[]; canSend: boolean; t
         title={t('sends.list.title')}
         breadcrumbs={[{ label: t('campaigns.title'), href: '/campaigns' }, { label: t('sends.list.title') }]}
         actions={
-          props.canSend && (
-            <Link className="btn btn-primary" href="/campaigns/sends/new">
-              {t('sends.list.new')}
+          <>
+            <Link className="btn btn-outline" href="/campaigns/sends/reports">
+              {t('emailReports.list.title')}
             </Link>
-          )
+            {props.canSend && (
+              <Link className="btn btn-primary" href="/campaigns/sends/new">
+                {t('sends.list.new')}
+              </Link>
+            )}
+          </>
         }
       />
       {props.items.length === 0 ? (

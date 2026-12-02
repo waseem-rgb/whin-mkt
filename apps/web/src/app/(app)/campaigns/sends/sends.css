@@ -81,3 +81,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* M06-05: email reports. */
+.report-intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--sp-3);
+}
+.report-intro > p {
+  flex: 1 1 20rem;
+}
+.report-dates {
+  display: grid;
+  gap: var(--sp-3);
+}
+.report-subtitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--sp-4);
+  align-items: start;
+}
+.report-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--sp-3);
+  margin-block: 0 var(--sp-3);
+}
+.report-facts > div {
+  display: grid;
+  gap: var(--sp-1);
+}
+.report-facts dt {
+  color: var(--ink-2);
+}
+.report-facts dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.report-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.report-note {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.report-money {
+  display: inline-grid;
+  gap: 2px;
+  justify-items: end;
+}
+.report-facts .report-money {
+  justify-items: start;
+}
+.report-url {
+  overflow-wrap: anywhere;
+}

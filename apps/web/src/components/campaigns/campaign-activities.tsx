@@ -295,6 +295,11 @@ function ActivitySheet(props: { page: ActivitiesPage; activity: Activity | null;
               {t('sends.fromActivity')}
             </Link>
           )}
+          {activity && activity.type === 'email' && (
+            <Link className="btn btn-outline" href={`/campaigns/sends/reports?campaignId=${page.campaign.id}`}>
+              {t('emailReports.campaignReports')}
+            </Link>
+          )}
           {activity && full && (
             <Button variant="tertiary" icon="delete" disabled={busy} onClick={() => setRemoving(true)}>
               {t('campaigns.activity.remove')}
