@@ -228,6 +228,20 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
     expect(sent).not.toContain('98200 12345');
   });
 
+  it('M05 system test (WD-36): the brief kept with the draft is the redacted one; Viewer and Agency never see the personal data', async () => {
+    const goal = 'Win back Ananya Iyer (ananya.iyer@example.com, +91 98450 12345)';
+    const result = (await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'sms', languages: ['en'], brief: brief({ goal, audience: 'Write to priya.sharma@lotusretail.test' }) }).expect(200)).body.results[0];
+    expect(result.status).toBe('created');
+    for (const reader of [marketer, viewer, agency]) {
+      const template = (await reader.get(`/v1/templates/${result.templateId}`).expect(200)).body;
+      const stored = JSON.stringify(template);
+      for (const secret of ['Ananya', 'Iyer', 'ananya.iyer', '98450 12345', '9845012345', 'priya.sharma']) expect(stored).not.toContain(secret);
+      expect(template.latest.aiDraft.brief.goal).toContain('Win back A*** I*** (a***@example.com, ***45');
+    }
+    const row = (await asAdmin((client) => client.query(`SELECT ai_draft FROM content.item_versions WHERE item_id = $1`, [result.templateId]))).rows[0];
+    expect(JSON.stringify(row.ai_draft)).not.toContain('ananya.iyer@example.com');
+  });
+
   it('the AI chip: Accept keeps the Draft (once); Dismiss archives it; the person submits through the usual approval', async () => {
     const [a, b] = (await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'push', languages: ['en', 'hi'], brief: brief() }).expect(200)).body.results;
     const accepted = (await marketer.post(`/v1/templates/${a.templateId}/ai-draft`).send({ decision: 'accepted' }).expect(200)).body;

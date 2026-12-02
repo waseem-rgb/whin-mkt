@@ -127,6 +127,16 @@ export class AgentsService implements OnModuleInit {
     this.inbox.registerType(AGENT_ACTION_TYPE, this.actionType());
   }
 
+  /**
+   * M05 system test (WD-36): text a person typed for an agent, masked exactly as the run log keeps
+   * it (emails, phone numbers, contact names and the person's own name), for storing next to what
+   * the agent made (e.g. an AI draft's brief).
+   */
+  async maskForStorage<T extends Record<string, string>>(company: CompanyContext, fields: T): Promise<T> {
+    const names = [company.userName, ...(await this.database.inTenant(company.tenantId, (client) => contactNamesIn(client, Object.values(fields).join('\n'))))];
+    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value ? maskNames(maskPersonalData(value) as string, names) : value])) as T;
+  }
+
   // ------------------------------------------------------------ the run loop
 
   async run(input: RunInput): Promise<RunView> {

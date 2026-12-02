@@ -200,13 +200,15 @@ export class ContentDraftService implements OnModuleInit {
     await this.agents.ensureDailyRoom(company, 'content', languages.length);
     for (let index = 0; index < languages.length; index += 1) await this.agents.ensureFeature(company, 'content', 'content.draft');
 
+    // WD-36: the brief is kept with the draft only as the run log keeps it (personal data masked).
+    const storedBrief = await this.agents.maskForStorage(company, brief);
     const country = await this.templates.country(company);
     const { voice, catalogue, scope: voiceScope } = await this.voices.effective(company, brandId);
     const results: DraftResult[] = [];
     for (const language of languages as Language[]) {
       const target: Target = { brandId, channel: input.channel as TemplateChannel, language, category: category as TemplateCategory };
       try {
-        results.push(await this.draftOne(company, uiLanguage, { target, country, brief, brandName: brand.name, voiceLabel: voiceScope.label, voice, catalogue, givenName, multi: languages.length > 1 }));
+        results.push(await this.draftOne(company, uiLanguage, { target, country, brief, storedBrief, brandName: brand.name, voiceLabel: voiceScope.label, voice, catalogue, givenName, multi: languages.length > 1 }));
       } catch (error) {
         // Nothing saved yet: the refusal (budget, residency, provider, cap) is the answer.
         if (!(error instanceof ApiError) || !results.some((result) => result.status === 'created')) throw error;
@@ -230,7 +232,7 @@ export class ContentDraftService implements OnModuleInit {
   private async draftOne(
     company: CompanyContext,
     uiLanguage: Language,
-    job: { target: Target; country: string; brief: Brief; brandName: string; voiceLabel: string; voice: EffectiveVoice; catalogue: Parameters<typeof voicePrompt>[3]; givenName: string | null; multi: boolean },
+    job: { target: Target; country: string; brief: Brief; storedBrief: Brief; brandName: string; voiceLabel: string; voice: EffectiveVoice; catalogue: Parameters<typeof voicePrompt>[3]; givenName: string | null; multi: boolean },
   ): Promise<DraftResult> {
     const { target } = job;
     const hinglish = target.language === 'hi' && job.voice.tone.hi.script === 'hinglish';
@@ -291,11 +293,11 @@ export class ContentDraftService implements OnModuleInit {
       .map((reason) => reason.trim().slice(0, 200))
       .filter((reason) => inLanguage(reason, target.language, hinglish))
       .slice(0, 3);
-    const fallbackName = `${job.brief.goal.replace(/\s+/g, ' ').slice(0, 60)} · ${CHANNEL_NAMES[target.channel][target.language]}`;
+    const fallbackName = `${job.storedBrief.goal.replace(/\s+/g, ' ').slice(0, 60)} · ${CHANNEL_NAMES[target.channel][target.language]}`;
     const modelName = cleanName(chosen.name);
     const baseName = job.givenName ?? (modelName && inLanguage(modelName, target.language, hinglish) ? modelName : fallbackName);
     const name = `${baseName}${job.multi || job.givenName ? ` (${target.language.toUpperCase()})` : ''}`.replace(/[<>{}]/g, '').slice(0, 120);
-    const marker: AiDraftMarker = { agent: 'content', confidence: (Math.round(confidence * 100) / 100).toFixed(2), reasons, fixes, brief: { ...job.brief } };
+    const marker: AiDraftMarker = { agent: 'content', confidence: (Math.round(confidence * 100) / 100).toFixed(2), reasons, fixes, brief: { ...job.storedBrief } };
 
     // Saving is the agent's one write action of this run: it counts against today's cap.
     const started = performance.now();
