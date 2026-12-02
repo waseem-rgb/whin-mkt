@@ -1,10 +1,12 @@
 // M04-01, M04-04: the campaign's statuses and the moves between them, reading a campaign from a
 // request body, and the approval rules (pure, so they are tested without a database).
 import type { FieldProblem } from '../../errors/api-error.js';
-import { compareAmounts, isAmount, normaliseAmount, toUnits } from '../identity/decimal-amount.js';
+import { compareAmounts, normaliseAmount, toUnits } from '../identity/decimal-amount.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { CHANNELS, type Channel, fromUnits, isDate } from '../planning/plan-rules.js';
 import type { SegmentPurpose } from '../segments/segment-rules.js';
+import { isCost } from './activity-rules.js';
+import { isPlainName } from './name-rules.js';
 
 export const CAMPAIGN_APPROVAL = 'campaign.approval';
 
@@ -40,8 +42,21 @@ export function canMove(from: CampaignStatus, to: CampaignStatus): boolean {
 
 /** Changes to these need approval again once a campaign was approved. */
 // M04-05: 'abTests' is the campaign's A/B tests as text (message content of the variants).
-export const MATERIAL = ['segmentIds', 'channels', 'message', 'startsOn', 'endsOn', 'budget', 'abTests'] as const;
-export type Material = { segmentIds: string[]; channels: Channel[]; message: string; startsOn: string | null; endsOn: string | null; budget: string | null; abTests?: string | null };
+// M04 system test (MF2): the plan and the budget line the money comes from are material too.
+export const MATERIAL = ['segmentIds', 'channels', 'message', 'startsOn', 'endsOn', 'budget', 'abTests', 'planId', 'slotId'] as const;
+export type Material = {
+  segmentIds: string[];
+  channels: Channel[];
+  message: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  budget: string | null;
+  abTests?: string | null;
+  planId?: string | null;
+  slotId?: string | null;
+};
+/** Approved before the budget line was material: an older snapshot has no planId/slotId (not compared). */
+const LATER_MATERIAL: readonly string[] = ['planId', 'slotId'];
 
 export type CampaignInput = {
   name?: string;
@@ -62,13 +77,16 @@ export type CampaignInput = {
 export const INPUT_FIELDS = ['name', 'objective', 'brandId', 'planId', 'goalId', 'slotId', 'segmentIds', 'channels', 'message', 'startsOn', 'endsOn', 'budget', 'leadSource'] as const;
 const LEAD_SOURCE = /^[a-z][a-z0-9_]{0,39}$/;
 
-/** Reads the fields present in the body; each wrong one is a field problem. */
-export function readInput(body: Record<string, unknown>, problems: FieldProblem[]): CampaignInput {
+/**
+ * Reads the fields present in the body; each wrong one is a field problem. The budget may have no
+ * more decimals than the company's currency allows (MF1: the same rule as activity costs).
+ */
+export function readInput(body: Record<string, unknown>, currency: string, problems: FieldProblem[]): CampaignInput {
   const out: CampaignInput = {};
   const has = (key: string) => Object.hasOwn(body, key);
   if (has('name')) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
-    if (!name || name.length > 120) problems.push({ field: 'name', code: name ? 'field_invalid' : 'field_required' });
+    if (!name || name.length > 120 || !isPlainName(name)) problems.push({ field: 'name', code: name ? 'field_invalid' : 'field_required' });
     else out.name = name;
   }
   if (has('objective')) {
@@ -106,7 +124,7 @@ export function readInput(body: Record<string, unknown>, problems: FieldProblem[
   if (has('budget')) {
     const value = body.budget;
     if (value === null || value === '') out.budget = null;
-    else if (typeof value === 'string' && isAmount(value) && toUnits(value) <= toUnits('99999999999999')) out.budget = normaliseAmount(value);
+    else if (isCost(value, currency)) out.budget = normaliseAmount(value);
     else problems.push({ field: 'budget', code: 'field_invalid' });
   }
   if (has('leadSource')) {
@@ -158,7 +176,8 @@ export function approvalReasons(
   if (rules.maxBudget !== null && compareAmounts(input.budget, rules.maxBudget) > 0) reasons.push({ code: 'campaign_budget_over_rule', params: { budget: money(input.budget), limit: money(rules.maxBudget) } });
   if (limit.maxAudience !== null && input.audience > limit.maxAudience) reasons.push({ code: 'audience_over_limit', params: { audience: input.audience, limit: limit.maxAudience } });
   if (limit.maxSpend !== null && compareAmounts(input.budget, limit.maxSpend) > 0) reasons.push({ code: 'spend_over_limit', params: { spend: money(input.budget), limit: money(limit.maxSpend) } });
-  if (input.slotRemaining !== null && compareAmounts(input.budget, input.slotRemaining) > 0) reasons.push({ code: 'campaign_over_slot', params: { budget: money(input.budget), remaining: money(input.slotRemaining) } });
+  // A line already over-committed by other campaigns has a negative remainder: any budget is over it.
+  if (input.slotRemaining !== null && (input.slotRemaining.startsWith('-') || compareAmounts(input.budget, input.slotRemaining) > 0)) reasons.push({ code: 'campaign_over_slot', params: { budget: money(input.budget), remaining: money(input.slotRemaining.startsWith('-') ? '0' : input.slotRemaining) } });
   return reasons;
 }
 
@@ -173,6 +192,7 @@ export function materialDiff(before: Partial<Material> | null, after: Material):
   const b: Record<string, unknown> = {};
   const a: Record<string, unknown> = {};
   for (const key of MATERIAL) {
+    if (LATER_MATERIAL.includes(key) && before && !Object.hasOwn(before, key)) continue;
     if (JSON.stringify(before?.[key] ?? null) !== JSON.stringify(after[key] ?? null)) {
       b[key] = before?.[key] ?? null;
       a[key] = after[key] ?? null;

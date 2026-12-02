@@ -16,6 +16,8 @@ export class CampaignApprovalType implements OnModuleInit {
   onModuleInit(): void {
     this.inbox.registerType(CAMPAIGN_APPROVAL, {
       permission: 'campaigns:approve',
+      // CW1: a sent-back campaign is changed and submitted again from the campaign itself.
+      resubmitFromRecord: true,
       describe: {
         name: { en: 'Campaign approval', ar: 'اعتماد الحملة', hi: 'कैंपेन की मंज़ूरी' },
         fields: {
@@ -27,6 +29,8 @@ export class CampaignApprovalType implements OnModuleInit {
           dates: { en: 'Dates', ar: 'التواريخ', hi: 'तारीख़ें' },
           message: { en: 'Message brief', ar: 'ملخص الرسالة', hi: 'संदेश का सार' },
           segments: { en: 'Lists and segments', ar: 'القوائم والشرائح', hi: 'सूचियाँ और सेगमेंट' },
+          // M04 system test (MF2): the plan and budget line the money comes from.
+          budgetLine: { en: 'Budget line', ar: 'بند الميزانية', hi: 'बजट लाइन' },
           // M04-05: the A/B tests' variants (message content).
           abTests: { en: 'A/B tests', ar: 'اختبارات A/B', hi: 'A/B टेस्ट' },
         },
@@ -52,9 +56,9 @@ export class CampaignApprovalType implements OnModuleInit {
             hi: 'बजट {budget} उसकी बजट लाइन में बचे {remaining} से ज़्यादा है।',
           },
           campaign_change: {
-            en: 'A change to an approved campaign (version {version}): audience, budget, dates, channels, message or A/B tests changed.',
-            ar: 'تعديل على حملة معتمدة (النسخة {version}): تغيّر الجمهور أو الميزانية أو التواريخ أو القنوات أو الرسالة أو اختبارات A/B.',
-            hi: 'मंज़ूर कैंपेन में बदलाव (संस्करण {version}): ऑडियंस, बजट, तारीख़ें, चैनल, संदेश या A/B टेस्ट बदले हैं।',
+            en: 'A change to an approved campaign (version {version}): audience, budget, budget line, dates, channels, message or A/B tests changed.',
+            ar: 'تعديل على حملة معتمدة (النسخة {version}): تغيّر الجمهور أو الميزانية أو بند الميزانية أو التواريخ أو القنوات أو الرسالة أو اختبارات A/B.',
+            hi: 'मंज़ूर कैंपेन में बदलाव (संस्करण {version}): ऑडियंस, बजट, बजट लाइन, तारीख़ें, चैनल, संदेश या A/B टेस्ट बदले हैं।',
           },
         },
       },

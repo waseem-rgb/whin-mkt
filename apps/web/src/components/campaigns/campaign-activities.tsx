@@ -193,6 +193,8 @@ function ActivitySheet(props: { page: ActivitiesPage; activity: Activity | null;
   const full = page.can.edit;
   const resultsOnly = !full && page.can.results;
   const readOnly = !full && !resultsOnly;
+  // CW3: while the campaign waits in the Inbox only the results proper (not cost or status) may change.
+  const waiting = page.campaign.status === 'awaiting_approval';
   const errors = fieldErrors(problem);
   const set = (change: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...change }));
@@ -293,10 +295,10 @@ function ActivitySheet(props: { page: ActivitiesPage; activity: Activity | null;
     >
       <div className="campaign-form">
         {problem && !problem.fields.length && problem.message && <p className="campaign-error" role="alert">{problem.message}</p>}
-        {resultsOnly && <p className="campaign-banner">{t('campaigns.activity.resultsOnly')}</p>}
+        {resultsOnly && <p className="campaign-banner">{t(waiting ? 'campaigns.activity.waitingResults' : 'campaigns.activity.resultsOnly')}</p>}
         <div className="campaign-row">
           <SelectField label={t('campaigns.activity.field.type')} value={draft.type} readOnly={schedule} required options={ACTIVITY_TYPES.map((type) => ({ value: type, label: t(activityTypeKey(type)) }))} onChange={(e) => set({ type: e.target.value as ActivityType })} error={errors.type} />
-          <SelectField label={t('campaigns.activity.field.status')} value={draft.status} readOnly={readOnly} options={ACTIVITY_STATUSES.map((status) => ({ value: status, label: t(activityStatusKey(status)) }))} onChange={(e) => set({ status: e.target.value })} error={errors.status} />
+          <SelectField label={t('campaigns.activity.field.status')} value={draft.status} readOnly={readOnly || waiting} options={ACTIVITY_STATUSES.map((status) => ({ value: status, label: t(activityStatusKey(status)) }))} onChange={(e) => set({ status: e.target.value })} error={errors.status} />
         </div>
         {channel !== undefined && (
           <p className={channelMissing ? 'campaign-banner' : 'campaign-muted'}>
@@ -319,7 +321,7 @@ function ActivitySheet(props: { page: ActivitiesPage; activity: Activity | null;
           ) : (
             <TextField label={t('campaigns.activity.field.owner')} value={activity?.owner.name ?? ''} readOnly />
           )}
-          <TextField label={t('campaigns.activity.field.cost', { currency: page.currency })} value={draft.cost} inputMode="decimal" readOnly={readOnly} help={t('campaigns.activity.costHelp')} onChange={(e) => set({ cost: e.target.value })} error={errors.cost} />
+          <TextField label={t('campaigns.activity.field.cost', { currency: page.currency })} value={draft.cost} inputMode="decimal" readOnly={readOnly || waiting} help={t('campaigns.activity.costHelp')} onChange={(e) => set({ cost: e.target.value })} error={errors.cost} />
         </div>
         <TextField label={t('campaigns.activity.field.destination')} value={draft.destinationUrl} inputMode="url" readOnly={schedule} placeholder={t('campaigns.activity.field.destinationPlaceholder')} onChange={(e) => set({ destinationUrl: e.target.value })} error={errors.destinationUrl} />
         <fieldset className="campaign-fieldset">

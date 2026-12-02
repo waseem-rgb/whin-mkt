@@ -121,7 +121,7 @@ export function CampaignsList(props: {
   }
 
   async function saveView() {
-    const result = await api<SavedView>('/v1/campaigns/views', { method: 'POST', body: { name: viewName.trim(), query, shared: viewShared } });
+    const result = await api<SavedView>('/v1/campaigns/views', { method: 'POST', body: { name: viewName.trim(), query, shared: props.canEdit && viewShared } });
     if (!result.ok) {
       toast.show({ tone: 'error', message: result.problem.message });
       return;
@@ -304,7 +304,8 @@ export function CampaignsList(props: {
         }
       >
         <TextField label={t('campaigns.views.name')} value={viewName} maxLength={60} required onChange={(e) => setViewName(e.target.value)} />
-        <CheckboxField label={t('campaigns.views.shareToggle')} checked={viewShared} onChange={(e) => setViewShared(e.target.checked)} />
+        {/* CW5: only people who may edit campaigns share a view with the whole company. */}
+        {props.canEdit && <CheckboxField label={t('campaigns.views.shareToggle')} checked={viewShared} onChange={(e) => setViewShared(e.target.checked)} />}
       </Modal>
     </>
   );

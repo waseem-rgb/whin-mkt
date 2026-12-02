@@ -43,6 +43,8 @@ type CampaignRow = {
   ends_on: string | null;
   budget: string | null;
   currency: string;
+  ics_sequence: number;
+  updated_at: Date;
 };
 
 type ActivityRow = {
@@ -69,6 +71,7 @@ type ActivityRow = {
   leads: number | null;
   result_note: string;
   sample: boolean;
+  ics_sequence: number;
   updated_at: Date;
 };
 
@@ -77,8 +80,15 @@ type Info = { currency: string; timeZone: string; today: string; numberFormat: s
 const ACTIVITY_COLUMNS = (tz: string) => `a.id, a.campaign_id, a.type, a.name, a.status,
   to_char(a.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at, to_char(a.ends_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS ends_at,
   a.starts_at AS starts_utc, a.ends_at AS ends_utc, a.owner_id, a.owner_name, a.cost::text, a.destination_url, a.utm_source, a.utm_medium, a.utm_campaign,
-  a.utm_content, a.utm_custom, a.reach, a.clicks, a.leads, a.result_note, a.sample, a.updated_at`;
-const CAMPAIGN_COLUMNS = `c.id, c.name, c.status, c.brand_id, b.name AS brand_name, c.channels, c.starts_on::text, c.ends_on::text, c.budget::text, c.currency`;
+  a.utm_content, a.utm_custom, a.reach, a.clicks, a.leads, a.result_note, a.sample, a.ics_sequence, a.updated_at`;
+const CAMPAIGN_COLUMNS = `c.id, c.name, c.status, c.brand_id, b.name AS brand_name, c.channels, c.starts_on::text, c.ends_on::text, c.budget::text, c.currency, c.ics_sequence, c.updated_at`;
+
+/**
+ * CW3: while the campaign waits in the Inbox its activities are locked like the campaign (the
+ * approver decides on what they see); results typed in by hand (reach, clicks, leads, a note) may
+ * still arrive. Cost and status are not results here: they change the budget check.
+ */
+const WHILE_WAITING = ['reach', 'clicks', 'leads', 'resultNote'] as const;
 
 /** The ICS file's words (the person's language). Never anything about a contact. */
 const ICS_WORDS: Record<Language, { calendar: string; campaign: string; status: string; types: Record<ActivityType, string>; statuses: Record<string, string> }> = {
@@ -146,7 +156,7 @@ export class ActivitiesService {
         totals,
         owners: editable ? await this.owners(client) : [],
         can: {
-          edit: editable && !['completed', 'archived'].includes(campaign.status),
+          edit: editable && !['completed', 'archived', 'awaiting_approval'].includes(campaign.status),
           results: editable && campaign.status !== 'archived',
         },
       };
@@ -181,10 +191,11 @@ export class ActivitiesService {
       if (problems.length) throw ApiError.invalidFields(problems);
       const campaign = await this.campaign(client, company, campaignId, true);
       if (!can(company, 'campaigns:edit') || ['completed', 'archived'].includes(campaign.status)) throw new ApiError(409, 'campaign_not_editable');
+      if (campaign.status === 'awaiting_approval') throw new ApiError(409, 'activity_campaign_waiting');
       const owner = await this.ownerFor(client, company, read.ownerId);
       const id = randomUUID();
       const utm = read.utm ?? generateUtm({ type: read.type!, campaignName: campaign.name, campaignId: campaign.id, activityName: read.name!, activityId: id });
-      await this.check(client, campaign, { type: read.type!, startsAt: read.startsAt!, endsAt: read.endsAt!, cost: read.cost ?? null }, null);
+      await this.check(client, campaign, { type: read.type!, startsAt: read.startsAt!, endsAt: read.endsAt!, cost: read.cost ?? null, status: read.status ?? 'draft' }, null);
       await client.query(
         `INSERT INTO campaigns.activities (id, campaign_id, type, name, status, starts_at, ends_at, owner_id, owner_name, cost, destination_url, utm_source, utm_medium, utm_campaign, utm_content,
            utm_custom, reach, clicks, leads, result_note, created_by, updated_by)
@@ -217,6 +228,8 @@ export class ActivitiesService {
       const before = this.inputOf(row);
       const next = { ...before, ...read };
       const changed = (Object.keys(read) as (keyof ActivityInput)[]).filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(read[key] ?? null));
+      // CW3: only what actually changes counts (the sheet may send unchanged fields along with results).
+      if (campaign.status === 'awaiting_approval' && (changed.some((key) => !(WHILE_WAITING as readonly string[]).includes(key)) || read.utm === null)) throw new ApiError(409, 'activity_campaign_waiting');
       // utm: null = back to the generated tags; a type change regenerates tags that were never typed by hand.
       let utm: Utm = next.utm ?? before.utm!;
       let custom = row.utm_custom;
@@ -226,8 +239,9 @@ export class ActivitiesService {
         if (!changed.includes('utm')) changed.push('utm');
       } else if (read.utm) custom = true;
       if (!changed.length) return this.one(client, activityId, info);
-      const scheduleChanged = changed.some((key) => ['type', 'startsAt', 'endsAt', 'cost'].includes(key));
-      if (scheduleChanged) await this.check(client, campaign, { type: next.type!, startsAt: next.startsAt!, endsAt: next.endsAt!, cost: next.cost ?? null }, activityId);
+      // CW6: the status counts too (a Cancelled activity's cost leaves the budget; back from Cancelled it returns).
+      const scheduleChanged = changed.some((key) => ['type', 'startsAt', 'endsAt', 'cost', 'status'].includes(key));
+      if (scheduleChanged) await this.check(client, campaign, { type: next.type!, startsAt: next.startsAt!, endsAt: next.endsAt!, cost: next.cost ?? null, status: next.status! }, activityId);
       const owner = read.ownerId && read.ownerId !== row.owner_id ? await this.ownerFor(client, company, read.ownerId) : { id: row.owner_id, name: row.owner_name };
       await client.query(
         `UPDATE campaigns.activities SET type = $2, name = $3, status = $4, starts_at = $5::timestamp AT TIME ZONE $20, ends_at = $6::timestamp AT TIME ZONE $20, owner_id = $7, owner_name = $8,
@@ -253,6 +267,7 @@ export class ActivitiesService {
       const campaign = await this.campaign(client, company, campaignId, true);
       const row = await this.activity(client, campaignId, activityId, info, true);
       if (['completed', 'archived'].includes(campaign.status)) throw new ApiError(409, 'campaign_not_editable');
+      if (campaign.status === 'awaiting_approval') throw new ApiError(409, 'activity_campaign_waiting');
       await client.query(`UPDATE campaigns.activities SET removed_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`, [activityId, company.userId]);
       await this.log(client, campaignId, 'activity_removed', { activityId, name: row.name, type: row.type }, null, company);
       await this.audit.record(client, { action: 'delete', record: { type: 'campaign_activity', id: activityId, label: row.name }, before: { campaignId, type: row.type, name: row.name, startsAt: row.starts_at, endsAt: row.ends_at, cost: row.cost === null ? null : normaliseAmount(row.cost) } });
@@ -261,7 +276,7 @@ export class ActivitiesService {
   }
 
   /** The schedule inside the campaign's dates, the costs inside its budget, a message on one of its channels. */
-  private async check(client: pg.PoolClient, campaign: CampaignRow, next: { type: ActivityType; startsAt: string; endsAt: string; cost: string | null }, exceptId: string | null) {
+  private async check(client: pg.PoolClient, campaign: CampaignRow, next: { type: ActivityType; startsAt: string; endsAt: string; cost: string | null; status: ActivityStatus }, exceptId: string | null) {
     if (next.endsAt < next.startsAt) throw ApiError.invalidFields([{ field: 'endsAt', code: 'field_invalid' }]);
     if (!campaign.starts_on || !campaign.ends_on) throw new ApiError(409, 'activity_campaign_no_dates');
     if (dateOf(next.startsAt) < campaign.starts_on || dateOf(next.endsAt) > campaign.ends_on) {
@@ -272,11 +287,12 @@ export class ActivitiesService {
     }
     if (campaign.budget !== null) {
       const { rows } = await client.query<{ used: string }>(
-        `SELECT coalesce(sum(cost), 0)::text AS used FROM campaigns.activities WHERE campaign_id = $1 AND removed_at IS NULL AND ($2::uuid IS NULL OR id <> $2::uuid)`,
+        // CW6: Cancelled activities spend nothing.
+        `SELECT coalesce(sum(cost), 0)::text AS used FROM campaigns.activities WHERE campaign_id = $1 AND removed_at IS NULL AND status <> 'cancelled' AND ($2::uuid IS NULL OR id <> $2::uuid)`,
         [campaign.id, exceptId],
       );
       const used = normaliseAmount(rows[0]!.used);
-      const total = toUnits(used) + toUnits(next.cost ?? '0');
+      const total = toUnits(used) + toUnits(next.status === 'cancelled' ? '0' : (next.cost ?? '0'));
       if (total > toUnits(normaliseAmount(campaign.budget))) {
         throw new ApiError(409, 'activity_over_budget', [], {}, { budget: normaliseAmount(campaign.budget), usedByOthers: used });
       }
@@ -311,7 +327,7 @@ export class ActivitiesService {
         brandName: campaigns.get(row.campaign_id)?.brand_name ?? null,
         startsOn: dateOf(row.starts_at),
         endsOn: dateOf(row.ends_at),
-        can: { move: editable && !['completed', 'archived'].includes(campaigns.get(row.campaign_id)?.status ?? 'archived') },
+        can: { move: editable && !['completed', 'archived', 'awaiting_approval'].includes(campaigns.get(row.campaign_id)?.status ?? 'archived') },
       }));
       const spans = [...campaigns.values()]
         .filter((c) => c.starts_on && c.ends_on && c.starts_on <= query.to && c.ends_on >= query.from)
@@ -384,6 +400,8 @@ export class ActivitiesService {
           description: `${words.status}: ${words.statuses[c.status] ?? c.status}`,
           categories: [words.campaign],
           status: c.status === 'draft' || c.status === 'awaiting_approval' ? 'TENTATIVE' : 'CONFIRMED',
+          sequence: c.ics_sequence,
+          lastModified: c.updated_at,
         });
       }
       for (const a of activities) {
@@ -397,6 +415,8 @@ export class ActivitiesService {
           description: `${words.campaign}: ${campaign?.name ?? ''}\n${words.status}: ${words.statuses[a.status] ?? a.status}`,
           categories: [words.types[a.type]],
           status: a.status === 'cancelled' ? 'CANCELLED' : a.status === 'draft' ? 'TENTATIVE' : 'CONFIRMED',
+          sequence: a.ics_sequence,
+          lastModified: a.updated_at,
         });
       }
       return { ics: buildIcs({ calendarName: words.calendar, events }), from: query.from, to: query.to };

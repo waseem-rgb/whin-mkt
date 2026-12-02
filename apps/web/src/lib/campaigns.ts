@@ -211,6 +211,8 @@ export type AbTest = {
   winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a'; p: number | null; decidedAt: string; by: string | null } | null;
   restStep: { at: string; count: number | null; recorded: true } | null;
   inboxRequestId: string | null;
+  /** M04 system test (MF4): started, but the campaign is not Running: the winner waits. */
+  waitsForCampaign?: boolean;
   sample: boolean;
   createdBy: string;
   updatedAt: string;

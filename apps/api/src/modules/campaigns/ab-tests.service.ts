@@ -32,7 +32,7 @@ import {
   type Variant,
 } from './ab-rules.js';
 import { ratePercent, verdict, type Verdict } from './ab-stats.js';
-import { CAMPAIGN_CHANNEL, dateOf } from './activity-rules.js';
+import { CAMPAIGN_CHANNEL, dateOf, shiftLocal } from './activity-rules.js';
 import { type Audience, CampaignsService } from './campaigns.service.js';
 
 export const AB_DECISION = 'campaign.ab-decision';
@@ -69,6 +69,7 @@ type Row = {
   rest_send_at: string | null;
   rest_count: number | null;
   inbox_request_id: string | null;
+  decision_waiting_since: Date | null;
   sample: boolean;
   created_by: string | null;
   created_by_name: string;
@@ -80,7 +81,7 @@ const COLUMNS = (tz: string) => `t.id, t.campaign_id, t.activity_id, a.name AS a
   t.wait_hours, t.fallback, t.variants, to_char(t.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at,
   to_char(t.last_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS last_send_at, to_char(t.decide_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS decide_at,
   t.starts_at AS starts_utc, t.decide_at AS decide_utc, t.status, t.audience, t.results, t.results_source, t.results_at, t.winner, t.winner_reason, t.winner_p::text,
-  t.decided_at, t.decided_by_name, to_char(t.rest_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS rest_send_at, t.rest_count, t.inbox_request_id, t.sample,
+  t.decided_at, t.decided_by_name, to_char(t.rest_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS rest_send_at, t.rest_count, t.inbox_request_id, t.decision_waiting_since, t.sample,
   t.created_by, t.created_by_name, t.created_at, t.updated_at`;
 const FROM = 'campaigns.ab_tests t LEFT JOIN campaigns.activities a ON a.id = t.activity_id';
 
@@ -149,6 +150,8 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
       // Acknowledging closes the notice; the winner is picked on the campaign's A/B tests tab.
       onApproved: async () => {},
     });
+    // MF3: a calendar move of the campaign moves its Draft and Scheduled tests too.
+    this.campaigns.useAbTestShift((client, company, campaignId, days) => this.shiftWithCampaign(client, company, campaignId, days));
     if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
       const run = () => void this.runEverywhere().catch((error: Error) => this.logger.warn(`A/B test schedule failed: ${error.message.split('\n')[0]}`));
       setTimeout(run, 7_000).unref();
@@ -335,9 +338,11 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
     if (!can(company, 'sends:send')) throw ApiError.forbidden();
     await this.database.inTenant(company.tenantId, async (client) => {
       const info = await this.info(client);
-      await this.campaigns.forAbTests(client, company, campaignId);
+      const campaign = await this.campaigns.forAbTests(client, company, campaignId, true);
       const row = await this.row(client, campaignId, testId, info.timeZone, true);
       if (row.status !== 'running' && row.status !== 'needs_decision') throw new ApiError(409, 'ab_test_not_running');
+      // MF4 (WD-32): the winner and the send to the rest only with an approved, Running campaign.
+      if (campaign.status !== 'running') throw new ApiError(409, 'ab_test_campaign_not_running');
       if (typeof input.label !== 'string' || !row.variants.some((v) => v.label === input.label)) throw ApiError.invalidFields([{ field: 'label', code: 'invalid_choice' }]);
       if (row.inbox_request_id) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
       await this.complete(client, row, info, input.label, 'person', null, new Date(), { userId: company.userId, userName: company.userName }, language);
@@ -383,6 +388,17 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
             moved += 1;
           }
           // Otherwise (campaign Paused or waiting for approval again) the test waits.
+        } else if (row.campaign_status === 'completed' || row.campaign_status === 'archived') {
+          // MF4: the campaign has ended: no winner is sent to the rest; the test is cancelled.
+          await this.systemMove(client, row, 'cancelled', 'ab_test_cancelled', { why: 'campaign_ended' });
+          moved += 1;
+        } else if (row.campaign_status !== 'running') {
+          // MF4 (WD-32): Paused, waiting for approval again or a Draft: the decision (and the send to
+          // the rest) waits until the campaign runs again. Logged once; nothing else changes.
+          if (!row.decision_waiting_since) {
+            await client.query('UPDATE campaigns.ab_tests SET decision_waiting_since = $2 WHERE id = $1', [row.id, now]);
+            await this.campaigns.logEvent(client, row.campaign_id, 'ab_decision_waits', null, { testId: row.id, name: row.name, campaignStatus: row.campaign_status }, null);
+          }
         } else {
           await this.decide(client, row, info, now);
           moved += 1;
@@ -556,10 +572,56 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
 
   /** Recomputes the campaign's A/B digest; a change on an approved campaign asks for approval again. */
   private async digestChanged(client: pg.PoolClient, company: CompanyContext, campaignId: string, audience: Audience | null): Promise<boolean> {
+    const digest = await this.digestOf(client, campaignId);
+    return this.campaigns.abTestsChanged(client, company, campaignId, digest, audience);
+  }
+
+  /** The campaign's A/B tests as text (what the approver reads; a material field). */
+  private async digestOf(client: pg.PoolClient, campaignId: string): Promise<string | null> {
     const info = await this.info(client);
     const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$2')} FROM ${FROM} WHERE t.campaign_id = $1 ORDER BY t.created_at`, [campaignId, info.timeZone]);
-    const digest = abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, variants: row.variants })));
-    return this.campaigns.abTestsChanged(client, company, campaignId, digest, audience);
+    return abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, variants: row.variants })));
+  }
+
+  /**
+   * MF3 (WD-31): a calendar move shifts the campaign's Draft and Scheduled tests by the same whole
+   * days (same wall-clock times in the company's time zone). Every shifted send time is checked
+   * again against the country pack's promotional window, and a Scheduled test may not move into the
+   * past: either refuses the whole move. Running tests do not move (the campaign's date check then
+   * refuses a move that leaves them outside). Returns the campaign's new A/B digest, or undefined
+   * when no test moved. Runs inside the campaign's change (same transaction).
+   */
+  private async shiftWithCampaign(client: pg.PoolClient, company: CompanyContext, campaignId: string, days: number): Promise<string | null | undefined> {
+    const info = await this.info(client);
+    const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$2')} FROM ${FROM} WHERE t.campaign_id = $1 AND t.status IN ('draft', 'scheduled') ORDER BY t.created_at FOR UPDATE OF t`, [campaignId, info.timeZone]);
+    if (!rows.length) return undefined;
+    const pack = this.packOf(info.country);
+    const refused: { name: string; why: 'quiet_hours' | 'start_passed' }[] = [];
+    for (const row of rows) {
+      const variants = row.variants.map((v) => ({ ...v, sendAt: v.sendAt ? shiftLocal(v.sendAt, days) : v.sendAt }));
+      const startsAt = row.variable === 'send_time' ? null : shiftLocal(row.starts_at, days);
+      const locals = sendMoments({ variable: row.variable, startsAt, variants });
+      const { rows: moments } = await client.query<{ at: Date }>(`SELECT (x::timestamp AT TIME ZONE $2) AS at FROM unnest($1::text[]) WITH ORDINALITY AS u(x, n) ORDER BY n`, [locals.map((m) => m.at), info.timeZone]);
+      const quiet = pack !== null && moments.some((m) => this.packs.check(pack, this.sendOf(info.country, row.channel, m.at), 'en').reasons.some((r) => r.outcome === 'block' && r.code.startsWith('outside_')));
+      const startsUtc = new Date(Math.min(...moments.map((m) => m.at.getTime())));
+      const lastUtc = new Date(Math.max(...moments.map((m) => m.at.getTime())));
+      const decideUtc = new Date(lastUtc.getTime() + row.wait_hours * 3_600_000);
+      if (quiet) refused.push({ name: row.name, why: 'quiet_hours' });
+      else if (row.status === 'scheduled' && startsUtc.getTime() <= Date.now()) refused.push({ name: row.name, why: 'start_passed' });
+      if (refused.length) continue;
+      await client.query(`UPDATE campaigns.ab_tests SET variants = $2, starts_at = $3, last_send_at = $4, decide_at = $5, updated_by = $6, updated_at = now() WHERE id = $1`, [
+        row.id,
+        JSON.stringify(variants),
+        startsUtc,
+        lastUtc,
+        decideUtc,
+        company.userId,
+      ]);
+      await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { startsAt: row.starts_at }, after: { startsAt: startsAt ?? locals[0]?.at ?? null, shiftDays: days } });
+    }
+    if (refused.length) throw new ApiError(409, 'campaign_move_ab_refused', [], {}, { tests: refused });
+    await this.campaigns.logEvent(client, campaignId, 'ab_tests_moved', null, { days, count: rows.length }, company);
+    return this.digestOf(client, campaignId);
   }
 
   // ------------------------------------------------------------ helpers
@@ -609,6 +671,8 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
     const analysis = this.analysisOf(row);
     const editable = can(company, 'campaigns:edit') && !['completed', 'archived'].includes(campaign.status);
     const live = row.status === 'running' || row.status === 'needs_decision';
+    // MF4: the winner waits while the campaign is not Running.
+    const waitsForCampaign = live && campaign.status !== 'running';
     return {
       id: row.id,
       campaignId: row.campaign_id,
@@ -640,6 +704,7 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
       winner: row.winner ? { label: row.winner, reason: row.winner_reason, p: row.winner_p === null ? null : Number(row.winner_p), decidedAt: row.decided_at, by: row.decided_by_name } : null,
       restStep: row.rest_send_at ? { at: row.rest_send_at, count: row.rest_count, recorded: true } : null,
       inboxRequestId: row.inbox_request_id,
+      waitsForCampaign,
       sample: row.sample,
       createdBy: row.created_by_name,
       updatedAt: row.updated_at,
@@ -649,7 +714,7 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
         unschedule: editable && row.status === 'scheduled',
         cancel: editable && ['draft', 'scheduled', 'running', 'needs_decision'].includes(row.status),
         results: editable && live,
-        pick: editable && live && can(company, 'sends:send'),
+        pick: editable && live && !waitsForCampaign && can(company, 'sends:send'),
       },
     };
   }

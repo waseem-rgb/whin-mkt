@@ -100,6 +100,11 @@ export type RequestTypeDefinition = {
    * and offer no Send back or Reject; acknowledging closes it (onApproved).
    */
   notice?: boolean;
+  /**
+   * M04 system test (CW1): a sent-back request of this type is answered from its record (e.g. the
+   * campaign's own Submit, which re-checks it and raises a new request), not by Resubmit here.
+   */
+  resubmitFromRecord?: boolean;
   /** The change is applied (e.g. the send is scheduled). */
   onApproved?: DecisionHandler;
   onRejected?: DecisionHandler;

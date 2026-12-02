@@ -841,6 +841,37 @@ const MESSAGES = {
     ar: 'النتائج واختيار الفائز متاحة فقط لاختبار قيد التشغيل أو بانتظار قرار.',
     hi: 'नतीजे और विजेता केवल चल रहे या फ़ैसले का इंतज़ार कर रहे टेस्ट के लिए हैं।',
   },
+  // M04 system test fixes
+  campaign_channel_in_use: {
+    en: 'This channel is still used by the campaign’s activities or A/B tests. Cancel them, or move them to another channel, before removing it.',
+    ar: 'لا تزال أنشطة الحملة أو اختبارات A/B تستخدم هذه القناة. ألغِها أو انقلها إلى قناة أخرى قبل إزالتها.',
+    hi: 'यह चैनल अभी भी कैंपेन की गतिविधियों या A/B टेस्ट में इस्तेमाल हो रहा है। इसे हटाने से पहले उन्हें रद्द करें या दूसरे चैनल पर ले जाएँ।',
+  },
+  campaign_ab_tests_outside: {
+    en: 'These dates would leave an A/B test of the campaign outside them. Change or cancel that test first.',
+    ar: 'هذه التواريخ ستترك أحد اختبارات A/B للحملة خارجها. عدّل ذلك الاختبار أو ألغه أولًا.',
+    hi: 'इन तारीख़ों से कैंपेन का एक A/B टेस्ट बाहर रह जाएगा। पहले उस टेस्ट को बदलें या रद्द करें।',
+  },
+  campaign_move_ab_refused: {
+    en: 'This move would put an A/B test’s send time outside the allowed hours or in the past. Change or cancel that test first.',
+    ar: 'هذا النقل سيجعل وقت إرسال أحد اختبارات A/B خارج الساعات المسموح بها أو في الماضي. عدّل ذلك الاختبار أو ألغه أولًا.',
+    hi: 'इस बदलाव से एक A/B टेस्ट के भेजने का समय अनुमत घंटों से बाहर या बीते समय में चला जाएगा। पहले उस टेस्ट को बदलें या रद्द करें।',
+  },
+  ab_test_campaign_not_running: {
+    en: 'The winner is picked, and sent to the rest, only while the campaign is Running. Resume the campaign or wait for its approval first.',
+    ar: 'يُختار الفائز ويُرسل إلى الباقين فقط أثناء تشغيل الحملة. استأنف الحملة أو انتظر اعتمادها أولًا.',
+    hi: 'विजेता केवल तभी चुना और बाक़ी लोगों को भेजा जाता है जब कैंपेन चल रहा हो। पहले कैंपेन फिर से शुरू करें या उसकी मंज़ूरी का इंतज़ार करें।',
+  },
+  activity_campaign_waiting: {
+    en: 'This campaign is waiting in the Inbox, so its activities cannot change now. Wait for the decision, or withdraw the request first. Results can still be entered.',
+    ar: 'هذه الحملة بانتظار القرار في صندوق الوارد، لذا لا يمكن تغيير أنشطتها الآن. انتظر القرار أو اسحب الطلب أولًا. لا يزال بإمكانك إدخال النتائج.',
+    hi: 'यह कैंपेन इनबॉक्स में फ़ैसले का इंतज़ार कर रहा है, इसलिए अभी इसकी गतिविधियाँ नहीं बदल सकतीं। फ़ैसले का इंतज़ार करें या पहले अनुरोध वापस लें। नतीजे अब भी डाले जा सकते हैं।',
+  },
+  resubmit_from_record: {
+    en: 'Change the campaign and submit it again from the campaign’s page: it is checked again there.',
+    ar: 'عدّل الحملة وأرسلها مرة أخرى من صفحة الحملة: ستُفحص هناك من جديد.',
+    hi: 'कैंपेन बदलें और उसे कैंपेन के पेज से फिर से सबमिट करें: वहाँ उसकी फिर से जाँच होती है।',
+  },
   // M03-01, M03-02: marketing plan, goals and budget split
   plan_period_invalid: {
     en: 'The dates do not match the period: a year or quarter must follow the company’s fiscal year, and a custom period can be at most two years.',
