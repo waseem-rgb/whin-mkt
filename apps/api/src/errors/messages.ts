@@ -1129,6 +1129,12 @@ const MESSAGES = {
     ar: 'هذا المحتوى ليس بانتظار الاعتماد.',
     hi: 'यह कंटेंट मंज़ूरी का इंतज़ार नहीं कर रहा है।',
   },
+  // M05-04 (system test): the category is part of what was approved
+  template_category_locked: {
+    en: 'The category cannot change once a version of this template has been approved: the approval checked the text for this category. Duplicate the template to use another category.',
+    ar: 'لا يمكن تغيير الفئة بعد اعتماد إصدار من هذا القالب، لأن الاعتماد راجع النص لهذه الفئة. انسخ القالب لاستخدام فئة أخرى.',
+    hi: 'इस टेम्पलेट का कोई संस्करण मंज़ूर होने के बाद श्रेणी नहीं बदली जा सकती, क्योंकि मंज़ूरी में टेक्स्ट इसी श्रेणी के लिए जाँचा गया था। दूसरी श्रेणी के लिए टेम्पलेट की कॉपी बनाएँ।',
+  },
   content_awaiting_approval: {
     en: 'This content is waiting for approval and cannot be changed. Withdraw it first.',
     ar: 'هذا المحتوى بانتظار الاعتماد ولا يمكن تعديله. اسحبه أولًا.',

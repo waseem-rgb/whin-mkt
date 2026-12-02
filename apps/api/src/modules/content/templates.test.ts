@@ -351,6 +351,14 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     // Editing the approved template: a new Draft version; version 2 stays approved and usable.
     const v3 = (await marketer.put(`/v1/templates/${created.id}`).send({ body: whatsapp({ body: 'Hello {{first_name|there}}, lamps and gifts are in. Code {{offer_code}}. See you!' }) }).expect(200)).body;
     expect(v3).toMatchObject({ version: 3, status: 'draft', approvedVersion: 2 });
+    // M05 system test: the category was approved with the text; it cannot change any more (duplicate instead).
+    expect(v3.can.changeCategory).toBe(false);
+    expect((await marketer.put(`/v1/templates/${created.id}`).send({ category: 'transactional' }).expect(409)).body.error.code).toBe('template_category_locked');
+    expect((await marketer.get(`/v1/templates/${created.id}/versions/2`).expect(200)).body.category ?? (await marketer.get(`/v1/templates/${created.id}`).expect(200)).body.category).toBe('promotional');
+    // Before any approval it can change (a new Draft version, checked for the new category).
+    const fresh = await createWhatsapp(marketer);
+    expect(fresh.can.changeCategory).toBe(true);
+    expect((await marketer.put(`/v1/templates/${fresh.id}`).send({ category: 'transactional' }).expect(200)).body).toMatchObject({ category: 'transactional', version: 2, status: 'draft' });
     // The approver's review: preview, checks and the difference from the last approved version.
     await marketer.post(`/v1/templates/${created.id}/submit`).expect(200);
     const review = (await manager.get(`/v1/templates/${created.id}/versions/3/review`).expect(200)).body;

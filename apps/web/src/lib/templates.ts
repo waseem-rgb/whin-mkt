@@ -147,7 +147,7 @@ export type TemplateDetail = {
   preview: Preview;
   usages: Usage[];
   approvedOnly: boolean;
-  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean; decideAiDraft?: boolean };
+  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean; decideAiDraft?: boolean; changeCategory?: boolean };
 };
 
 export type TemplateReview = TemplateDetail & VersionInfo & { body: TemplateBody; approvedVersion: number | null; changes: { field: string; before: string | null; after: string | null }[] };

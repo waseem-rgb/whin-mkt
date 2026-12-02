@@ -55,6 +55,7 @@
   "templates.category.transactional": "معاملات",
   "templates.category.service": "خدمة",
   "templates.categoryHelp": "الرسائل الترويجية تحتاج إلى موافقة وطريقة لإلغاء الاشتراك؛ وتتبع فحوص المحتوى الفئة.",
+  "templates.categoryLocked": "الفئة ثابتة: اعتُمد إصدار من هذا القالب لهذه الفئة. انسخ القالب لاستخدام فئة أخرى.",
   "templates.field.subject": "الموضوع",
   "templates.field.preheader": "النص التمهيدي",
   "templates.field.body": "الرسالة",

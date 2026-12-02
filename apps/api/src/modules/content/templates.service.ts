@@ -490,6 +490,9 @@ export class TemplatesService {
       const latest = await this.approval.latest(client, item.id, true);
       if (latest.status === 'awaiting_approval') throw new ApiError(409, 'content_awaiting_approval');
       if (latest.version !== current.latest.version) throw new ApiError(409, 'content_changed_meanwhile');
+      // M05 system test (WD-35): the category was checked and approved with the text (opt-out and
+      // consent rules follow it), so it cannot change once a version is approved; duplicate instead.
+      if (category !== item.category && (await this.hasApprovedVersion(client, item.id))) throw new ApiError(409, 'template_category_locked');
       const itemChanges: Record<string, unknown> = {};
       if (name !== undefined && name !== item.name) itemChanges.name = name;
       if (season !== undefined && season !== item.season) itemChanges.season = season;
@@ -524,6 +527,11 @@ export class TemplatesService {
       }
     });
     return this.get(company, 'en', id);
+  }
+
+  private async hasApprovedVersion(client: pg.PoolClient, itemId: string): Promise<boolean> {
+    const { rowCount } = await client.query(`SELECT 1 FROM content.item_versions WHERE item_id = $1 AND status = 'approved' LIMIT 1`, [itemId]);
+    return Boolean(rowCount);
   }
 
   /** POST /v1/templates/:id/duplicate { name?, brandId? }: a new template from the newest version (a Draft). */
@@ -573,6 +581,8 @@ export class TemplatesService {
       approvedOnly: data.approvedOnly,
       can: {
         edit: editable && latest.status !== 'awaiting_approval',
+        // WD-35: the category is fixed once a version has been approved (duplicate to change it).
+        changeCategory: editable && latest.status !== 'awaiting_approval' && approved === null,
         submit: editable && latest.status === 'draft',
         withdraw: editable && latest.status === 'awaiting_approval' && latest.submitted_by === company.userId,
         comment: this.approval.mayComment(company),

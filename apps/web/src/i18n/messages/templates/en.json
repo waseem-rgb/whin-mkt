@@ -55,6 +55,7 @@
   "templates.category.transactional": "Transactional",
   "templates.category.service": "Service",
   "templates.categoryHelp": "Promotional messages need consent and an opt-out; the content checks follow the category.",
+  "templates.categoryLocked": "The category is fixed: a version of this template was approved for it. Duplicate the template to use another category.",
   "templates.field.subject": "Subject",
   "templates.field.preheader": "Preheader",
   "templates.field.body": "Message",

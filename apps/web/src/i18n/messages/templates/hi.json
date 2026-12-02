@@ -55,6 +55,7 @@
   "templates.category.transactional": "ट्रांज़ैक्शनल",
   "templates.category.service": "सेवा",
   "templates.categoryHelp": "प्रमोशनल संदेशों के लिए सहमति और ऑप्ट-आउट चाहिए; कंटेंट जाँच श्रेणी के हिसाब से होती है।",
+  "templates.categoryLocked": "श्रेणी तय है: इस टेम्पलेट का एक संस्करण इसी श्रेणी के लिए मंज़ूर हुआ था। दूसरी श्रेणी के लिए टेम्पलेट की कॉपी बनाएँ।",
   "templates.field.subject": "विषय",
   "templates.field.preheader": "प्रीहेडर",
   "templates.field.body": "संदेश",
