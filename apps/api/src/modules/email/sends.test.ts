@@ -319,6 +319,8 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
     const scheduled = (await marketer.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'now' }).expect(200)).body;
     expect(scheduled.status).toBe('scheduled');
+    // M07-08: the Compliance guard's summary over the audience is kept with the send.
+    expect(scheduled.compliance).toMatchObject({ stage: 'schedule', total: 3, allow: 3, block: 0 });
     await marketer.patch(`/v1/email/sends/${send.id}`).send({ name: 'Changed' }).expect(409);
     // Between scheduling and sending, one person is suppressed: the send-time check skips them.
     await owner.post('/v1/email/suppressions').send({ email: people[1]!.email, brandId: home }).expect(201);
@@ -340,6 +342,9 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     const done = (await marketer.get(`/v1/email/sends/${send.id}`).expect(200)).body;
     expect(done.status).toBe('sent');
     expect(done.progress).toMatchObject({ total: 3, sent: 2, skipped: 1 });
+    // M07-08: and each person's answer at send time is kept with their message.
+    const guarded = (await asAdmin((client) => client.query(`SELECT status, compliance FROM email.send_messages WHERE send_id = $1`, [send.id]))).rows;
+    for (const row of guarded.filter((item) => item.status === 'sent')) expect(row.compliance).toMatchObject({ decision: 'allow', stage: 'send', pack: 'IN' });
     // A second run sends nothing again.
     const count = delivery.captured.length;
     await dispatcher.runEverywhere({ sleep: noSleep });

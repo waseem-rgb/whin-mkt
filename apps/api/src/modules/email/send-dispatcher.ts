@@ -27,6 +27,7 @@ import { ChannelsService, NO_COMPANY } from './channels.service.js';
 import { EmailReportsService } from './reports.service.js';
 import { type RenderKit, renderFor, unsubscribeToken, valuesFor, type Recipient } from './send-render.js';
 import { type Audience, type SendRow, SendsService } from './sends.service.js';
+import type { StoredGuardResult } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
@@ -221,9 +222,9 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
         const reasons = [...decision.reasons, ...verdict.reasons].map((reason) => reason.code).join(', ') || 'refused';
         if (message.sent_at) {
           // A retry (after a soft bounce) of an email that did go out: only the retry is cancelled.
-          await this.finishMessage(tenantId, message.id, 'sent', `retry_cancelled, ${reasons}`.slice(0, 200), null);
+          await this.finishMessage(tenantId, message.id, 'sent', `retry_cancelled, ${reasons}`.slice(0, 200), null, verdict.compliance);
         } else {
-          await this.finishMessage(tenantId, message.id, 'skipped', reasons.slice(0, 200), null);
+          await this.finishMessage(tenantId, message.id, 'skipped', reasons.slice(0, 200), null, verdict.compliance);
         }
         continue;
       }
@@ -259,14 +260,14 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
         return { sent, throttled: true };
       }
       if (answer.failure) {
-        await this.finishMessage(tenantId, message.id, 'failed', answer.failure, null);
+        await this.finishMessage(tenantId, message.id, 'failed', answer.failure, null, verdict.compliance);
         continue;
       }
       sent += 1;
       await this.database.inTenant(tenantId, async (client) => {
         await client.query(
-          `UPDATE email.send_messages SET status = 'sent', reason = NULL, provider_message_id = $2, sent_at = now(), first_sent_at = coalesce(first_sent_at, now()), updated_at = now() WHERE id = $1`,
-          [message.id, answer.messageId],
+          `UPDATE email.send_messages SET status = 'sent', reason = NULL, provider_message_id = $2, sent_at = now(), first_sent_at = coalesce(first_sent_at, now()), compliance = coalesce($3, compliance), updated_at = now() WHERE id = $1`,
+          [message.id, answer.messageId, verdict.compliance ? JSON.stringify(verdict.compliance) : null],
         );
         if (message.contact_id) {
           await this.contactEvents.record(client, { contactId: message.contact_id, type: 'message_sent', channel: 'email', summary: { subject: email.subject.slice(0, 200), send: send.name.slice(0, 120) }, source: 'email' });
@@ -288,9 +289,16 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  private finishMessage(tenantId: string, id: string, status: 'sent' | 'skipped' | 'failed', reason: string, messageId: string | null) {
+  private finishMessage(tenantId: string, id: string, status: 'sent' | 'skipped' | 'failed', reason: string, messageId: string | null, compliance: StoredGuardResult | null = null) {
+    // M07-08: the Compliance guard's answer at send time is kept with the message.
     return this.database.inTenant(tenantId, (client) =>
-      client.query(`UPDATE email.send_messages SET status = $2, reason = $3, provider_message_id = coalesce($4, provider_message_id), updated_at = now() WHERE id = $1`, [id, status, reason, messageId]),
+      client.query(`UPDATE email.send_messages SET status = $2, reason = $3, provider_message_id = coalesce($4, provider_message_id), compliance = coalesce($5, compliance), updated_at = now() WHERE id = $1`, [
+        id,
+        status,
+        reason,
+        messageId,
+        compliance ? JSON.stringify(compliance) : null,
+      ]),
     );
   }
 

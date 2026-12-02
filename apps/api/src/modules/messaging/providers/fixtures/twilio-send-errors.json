@@ -1,0 +1,7 @@
+{
+  "throttled": { "status": 429, "body": { "code": 20429, "message": "Too Many Requests", "more_info": "https://www.twilio.com/docs/errors/20429", "status": 429 } },
+  "credentials": { "status": 401, "body": { "code": 20003, "message": "Authenticate", "more_info": "https://www.twilio.com/docs/errors/20003", "status": 401 } },
+  "recipient": { "status": 400, "body": { "code": 21211, "message": "The 'To' number is not a valid phone number.", "more_info": "https://www.twilio.com/docs/errors/21211", "status": 400 } },
+  "message": { "status": 400, "body": { "code": 21617, "message": "The concatenated message body exceeds the 1600 character limit.", "more_info": "https://www.twilio.com/docs/errors/21617", "status": 400 } },
+  "server": { "status": 503, "body": { "code": 20500, "message": "Service unavailable", "status": 503 } }
+}

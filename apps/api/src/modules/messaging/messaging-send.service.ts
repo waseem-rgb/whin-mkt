@@ -1,0 +1,304 @@
+// M07-09: sends one WhatsApp or SMS message, whatever the provider:
+// 1. the Compliance guard (M07-08) at send time — consent, quiet hours, sender (DLT / AD-),
+//    template, opt-out text, DND / DNCR. A block stops it here: no provider is called, ever;
+// 2. the channel's primary provider; on a provider-side failure only (5xx, unreachable, throttled,
+//    credentials refused) the failover provider, if one is set (WD-42). Never on a compliance
+//    block, never on a refused number or message;
+// 3. the cost from the provider's rates (country of the number + category), charged to the
+//    campaign when the message belongs to one; the guard's answer, the providers tried, the
+//    provider id and the cost are stored with the message (messaging.messages), and audited.
+// Today the only caller is "Send a test" in Settings › Channels; broadcasts (M07-03) and journeys
+// call `send` the same way.
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { Database } from '../../database/database.js';
+import { ApiError } from '../../errors/api-error.js';
+import type { Language } from '../../errors/messages.js';
+import { AuditService } from '../audit/audit.service.js';
+import { ComplianceGuardService, type GuardResult, type GuardTemplate, storedResult } from '../compliance/compliance-guard.service.js';
+import { ContactEventsService } from '../contacts/contact-events.service.js';
+import type { Category } from '../country-packs/pack-types.js';
+import type { CompanyContext } from '../identity/session-context.js';
+import { LIVE_OFF, MESSAGING_DELIVERY, type MessagingDelivery } from './delivery.js';
+import { type ConfigRow, MessagingChannelsService } from './messaging-channels.service.js';
+import { parseTestSend } from './messaging-input.js';
+import { FAILOVER_ON, type MessagingChannel, type OutgoingMessage, type SendFailure } from './providers/types.js';
+
+export type SendRequest = {
+  brandId: string;
+  channel: MessagingChannel;
+  category: Category;
+  kind: 'test' | 'campaign' | 'reply';
+  contactId: string | null;
+  phone: string | null;
+  text: string | null;
+  language: string | null;
+  template: (GuardTemplate & { name?: string; parameters: string[] }) | null;
+  dltTemplateId: string | null;
+  campaignId: string | null;
+};
+
+export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' };
+export type SendResult = {
+  messageId: string;
+  status: 'blocked' | 'sent' | 'failed';
+  compliance: GuardResult;
+  attempts: Attempt[];
+  failover: boolean;
+  providerMessageId: string | null;
+  failure: string | null;
+  cost: { amount: string; currency: string } | null;
+  to: string | null;
+};
+
+const LIVE_OFF_FAILURE = 'live_calls_off';
+
+@Injectable()
+export class MessagingSendService {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
+    @Inject(ContactEventsService) private readonly events: ContactEventsService,
+    @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
+    @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
+  ) {}
+
+  /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
+  async testSend(company: CompanyContext, brandId: string, channel: MessagingChannel, body: unknown, language: Language): Promise<SendResult> {
+    const country = await this.database.inTenant(company.tenantId, async (client) => {
+      await this.channels.brand(client, company, brandId);
+      return (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.country;
+    });
+    const input = parseTestSend(channel, body, country);
+    if (input.contactId) {
+      const visible = await this.database.inTenant(company.tenantId, async (client) =>
+        (await client.query('SELECT 1 FROM contacts.contacts WHERE id = $1 AND $2::uuid = ANY(brand_ids)', [input.contactId, brandId])).rowCount,
+      );
+      if (!visible) throw ApiError.invalidFields([{ field: 'contactId', code: 'invalid_choice' }]);
+    }
+    if (input.campaignId) {
+      const found = await this.database.inTenant(company.tenantId, async (client) => (await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [input.campaignId])).rowCount);
+      if (!found) throw ApiError.invalidFields([{ field: 'campaignId', code: 'invalid_choice' }]);
+    }
+    return this.send(company.tenantId, { brandId, channel, kind: 'test', ...input }, company.userId, language);
+  }
+
+  async send(tenantId: string, request: SendRequest, actorId: string | null, language: Language = 'en', now = new Date()): Promise<SendResult> {
+    const { sender, configs, company } = await this.database.inTenant(tenantId, async (client) => ({
+      sender: await this.channels.sender(client, request.brandId, request.channel),
+      configs: await this.channels.configs(client, request.brandId, request.channel),
+      company: (await client.query<{ country: string; currency: string }>(`SELECT country, currency FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
+    }));
+
+    // 1. The Compliance guard, for this message, now.
+    const guardSender =
+      request.channel === 'sms'
+        ? {
+            ...(sender.senderId ? { smsSenderId: sender.senderId } : {}),
+            ...(sender.dltEntityId ? { dltEntityId: sender.dltEntityId } : {}),
+            ...(sender.dltHeaderId ? { dltHeaderId: sender.dltHeaderId } : {}),
+            ...(request.dltTemplateId ? { dltTemplateId: request.dltTemplateId } : {}),
+          }
+        : {};
+    const compliance = await this.guard.check(
+      tenantId,
+      {
+        channel: request.channel,
+        category: request.category,
+        stage: 'send',
+        sender: guardSender,
+        template: request.template,
+        content: { ...(request.text ? { text: request.text } : {}), ...(request.language ? { language: request.language } : {}) },
+      },
+      { contactId: request.contactId, phone: request.phone },
+      language,
+      now,
+    );
+    const to = compliance.address;
+    const attempts: Attempt[] = [];
+    let status: SendResult['status'] = 'blocked';
+    let failure: string | null = null;
+    let used: ConfigRow | null = null;
+    let providerMessageId: string | null = null;
+
+    if (compliance.decision !== 'block' && to) {
+      // 2. The primary provider, then the failover one on a provider-side failure only.
+      const order = [configs.primary, configs.failover].filter((row): row is ConfigRow => row !== null);
+      if (!order.length) {
+        status = 'failed';
+        failure = 'provider_not_set';
+      }
+      const reference = randomUUID();
+      for (const config of order) {
+        const outgoing: OutgoingMessage = {
+          channel: request.channel,
+          to,
+          reference,
+          callbackUrl: this.channels.webhookUrl(config.id),
+          ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters } } : { text: request.text ?? '' }),
+          ...(request.channel === 'sms' ? { sender: { ...(sender.senderId ? { senderId: sender.senderId } : {}), ...(sender.dltEntityId ? { dltEntityId: sender.dltEntityId } : {}), ...(sender.dltHeaderId ? { dltHeaderId: sender.dltHeaderId } : {}), ...(request.dltTemplateId ? { dltTemplateId: request.dltTemplateId } : {}) } } : {}),
+        };
+        const result = await this.attempt(config, outgoing);
+        attempts.push({ provider: config.provider, role: config.role, mode: config.mode, result: result.id ? 'sent' : result.failure! });
+        if (result.id) {
+          status = 'sent';
+          failure = null;
+          used = config;
+          providerMessageId = result.id;
+          break;
+        }
+        status = 'failed';
+        failure = result.failure!;
+        used = config;
+        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE) break;
+      }
+    }
+
+    // 3. The cost (only for a message the provider took) and the record.
+    const recipientCountry = (to && parsePhoneNumberFromString(to)?.country) || company.country;
+    return this.database.inTenant(tenantId, async (client) => {
+      const rate = status === 'sent' && used ? await this.channels.rateFor(client, used.id, recipientCountry, request.category) : null;
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO messaging.messages (brand_id, channel, kind, category, contact_id, to_phone, campaign_id, status, compliance, config_id, provider, failover, attempts,
+                                         provider_message_id, failure, cost, currency, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18) RETURNING id`,
+        [
+          request.brandId,
+          request.channel,
+          request.kind,
+          request.category,
+          request.contactId,
+          to ?? request.phone ?? null,
+          request.campaignId,
+          status,
+          JSON.stringify(storedResult(compliance)),
+          used?.id ?? null,
+          used?.provider ?? null,
+          used?.role === 'failover',
+          JSON.stringify(attempts),
+          providerMessageId,
+          failure,
+          rate?.price ?? null,
+          rate?.currency ?? null,
+          actorId,
+        ],
+      );
+      const id = rows[0]!.id;
+      if (status === 'sent' && request.contactId) {
+        await this.events.record(client, { contactId: request.contactId, type: 'message_sent', channel: request.channel, summary: { kind: request.kind, ...(request.template?.name ? { template: request.template.name } : {}) }, source: request.channel });
+      }
+      await this.audit.record(client, {
+        action: 'send',
+        record: { type: 'messaging_message', id, label: `${request.channel} · ${maskPhone(to ?? request.phone)}` },
+        after: {
+          kind: request.kind,
+          category: request.category,
+          to: maskPhone(to ?? request.phone),
+          result: status,
+          compliance: compliance.decision,
+          reasons: compliance.reasons.map((reason) => reason.code).join(', ') || null,
+          providers: attempts.map((attempt) => `${attempt.role}:${attempt.provider}:${attempt.result}`).join(', ') || null,
+          failover: used?.role === 'failover',
+          cost: rate ? `${rate.price} ${rate.currency}` : null,
+          campaignId: request.campaignId,
+        },
+      });
+      return {
+        messageId: id,
+        status,
+        compliance,
+        attempts,
+        failover: used?.role === 'failover',
+        providerMessageId,
+        failure,
+        cost: rate ? { amount: rate.price, currency: rate.currency } : null,
+        to,
+      };
+    });
+  }
+
+  /** One provider try. Mock: answered in-process. Live: only with the live switch on. */
+  private async attempt(config: ConfigRow, outgoing: OutgoingMessage): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | null }> {
+    const adapter = this.channels.adapterOf(config);
+    let credentials;
+    try {
+      credentials = config.mode === 'mock' ? { settings: config.settings, secrets: {} } : this.channels.credentialsOf(config);
+    } catch {
+      return { id: null, failure: 'credential_rejected' };
+    }
+    const spec = adapter.buildSend(outgoing, credentials);
+    let answer;
+    try {
+      answer = config.mode === 'mock' ? await this.delivery.mock(spec) : await this.delivery.live(spec);
+    } catch {
+      return { id: null, failure: 'provider_unreachable' };
+    }
+    if (answer === LIVE_OFF) return { id: null, failure: LIVE_OFF_FAILURE };
+    const id = adapter.messageIdFrom(answer);
+    return id ? { id, failure: null } : { id: null, failure: adapter.failureOf(answer) };
+  }
+
+  /** Recent messages of a channel (numbers masked unless the person may see contacts). */
+  async recent(company: CompanyContext, brandId: string, channel: MessagingChannel, seeNumbers: boolean) {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      await this.channels.brand(client, company, brandId);
+      const { rows } = await client.query<{
+        id: string;
+        kind: string;
+        category: string;
+        to_phone: string | null;
+        status: string;
+        compliance: { decision: string; reasons: { code: string; outcome: string }[] };
+        provider: string | null;
+        failover: boolean;
+        failure: string | null;
+        cost: string | null;
+        currency: string | null;
+        campaign_id: string | null;
+        created_at: Date;
+        updated_at: Date;
+      }>(
+        `SELECT id, kind, category, to_phone, status, compliance, provider, failover, failure, cost::text AS cost, currency, campaign_id, created_at, updated_at
+           FROM messaging.messages WHERE brand_id = $1 AND channel = $2 ORDER BY created_at DESC LIMIT 20`,
+        [brandId, channel],
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        category: row.category,
+        to: seeNumbers ? row.to_phone : maskPhone(row.to_phone),
+        status: row.status,
+        decision: row.compliance.decision,
+        reasons: row.compliance.reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome })),
+        provider: row.provider,
+        failover: row.failover,
+        failure: row.failure,
+        cost: row.cost ? { amount: row.cost, currency: row.currency } : null,
+        campaignId: row.campaign_id,
+        createdAt: row.created_at.toISOString(),
+        updatedAt: row.updated_at.toISOString(),
+      }));
+    });
+  }
+
+  /** What the campaign's WhatsApp / SMS messages cost, per channel and currency (decimal text). */
+  async campaignCosts(company: CompanyContext, campaignId: string) {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const { rows } = await client.query<{ channel: string; currency: string; amount: string; messages: number }>(
+        `SELECT channel, currency, sum(cost)::text AS amount, count(*)::int AS messages FROM messaging.messages
+          WHERE campaign_id = $1 AND cost IS NOT NULL AND ($2::uuid[] IS NULL OR brand_id = ANY($2::uuid[])) GROUP BY channel, currency ORDER BY channel, currency`,
+        [campaignId, company.brandIds],
+      );
+      return rows;
+    });
+  }
+}
+
+/** +9198•••••676: the country code, two digits and the last three. */
+export function maskPhone(phone: string | null | undefined): string {
+  if (!phone) return '';
+  if (phone.length <= 7) return '•••';
+  return `${phone.slice(0, 5)}${'•'.repeat(Math.max(3, phone.length - 8))}${phone.slice(-3)}`;
+}

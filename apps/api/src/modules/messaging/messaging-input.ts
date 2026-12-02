@@ -1,0 +1,218 @@
+// M07-09: checks the bodies of the Settings › Channels (WhatsApp / SMS) calls. One problem list,
+// every field at once. Money (rates) is a decimal string, never a float.
+import { ApiError, type FieldProblem } from '../../errors/api-error.js';
+import { isUuid, toE164 } from '../contacts/contact-input.js';
+import { CATEGORIES, type Category } from '../country-packs/pack-types.js';
+import type { GuardTemplate } from '../compliance/compliance-guard.service.js';
+import { adapterFor } from './providers/registry.js';
+import { isProviderFor, MESSAGING_CHANNELS, type MessagingChannel, type MessagingProvider, type ProviderMode, type ProviderRole, type ProviderSecrets, type ProviderSettings, ROLES } from './providers/types.js';
+
+const asObject = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+
+export function parseChannel(value: string): MessagingChannel {
+  if (!(MESSAGING_CHANNELS as readonly string[]).includes(value)) throw ApiError.notFound();
+  return value as MessagingChannel;
+}
+
+export function parseRole(value: string): ProviderRole {
+  if (!(ROLES as readonly string[]).includes(value)) throw ApiError.notFound();
+  return value as ProviderRole;
+}
+
+// ---------------------------------------------------------------- the sender
+
+export type SmsSender = { senderId?: string; dltEntityId?: string; dltHeaderId?: string };
+export type WhatsAppSender = { displayNumber?: string };
+export type ChannelSender = SmsSender & WhatsAppSender;
+
+export function parseSender(channel: MessagingChannel, body: unknown, defaultCountry: string): ChannelSender {
+  const input = asObject(body);
+  const problems: FieldProblem[] = [];
+  const out: ChannelSender = {};
+  const allowed = channel === 'sms' ? ['senderId', 'dltEntityId', 'dltHeaderId'] : ['displayNumber'];
+  for (const key of Object.keys(input)) if (!allowed.includes(key)) problems.push({ field: key, code: 'field_invalid' });
+  const text = (key: keyof SmsSender, pattern: RegExp) => {
+    const value = input[key];
+    if (value === undefined || value === null || value === '') return;
+    if (typeof value !== 'string' || !pattern.test(value.trim())) problems.push({ field: key, code: 'field_invalid' });
+    else out[key] = value.trim();
+  };
+  if (channel === 'sms') {
+    // Alphanumeric sender name (≤ 11, e.g. AD-DESERT, LOTUSH) or a number. The AD- prefix and
+    // length rules are the country pack's, checked by the Compliance guard on every send.
+    text('senderId', /^([A-Za-z0-9-]{2,15}|\+?[0-9]{3,15})$/);
+    text('dltEntityId', /^[0-9]{10,25}$/);
+    text('dltHeaderId', /^[A-Za-z0-9-]{1,30}$/);
+  } else if (input.displayNumber !== undefined && input.displayNumber !== null && input.displayNumber !== '') {
+    const phone = typeof input.displayNumber === 'string' ? toE164(input.displayNumber, defaultCountry) : null;
+    if (!phone) problems.push({ field: 'displayNumber', code: 'phone_invalid' });
+    else out.displayNumber = phone;
+  }
+  if (problems.length) throw ApiError.invalidFields(problems);
+  return out;
+}
+
+// ---------------------------------------------------------------- a provider set-up
+
+export type ProviderInput = {
+  provider: MessagingProvider;
+  mode: ProviderMode;
+  settings: ProviderSettings;
+  /** undefined: keep the saved secrets; an object: replace them. */
+  secrets: ProviderSecrets | undefined;
+};
+
+const SECRET_KEYS: (keyof ProviderSecrets)[] = ['accessToken', 'appSecret', 'verifyToken', 'authToken'];
+
+export function parseProvider(channel: MessagingChannel, body: unknown): ProviderInput {
+  const input = asObject(body);
+  const problems: FieldProblem[] = [];
+  const provider = input.provider;
+  if (provider === undefined) problems.push({ field: 'provider', code: 'field_required' });
+  else if (!isProviderFor(channel, provider)) problems.push({ field: 'provider', code: 'invalid_choice' });
+  const mode = input.mode ?? 'mock';
+  if (mode !== 'mock' && mode !== 'live') problems.push({ field: 'mode', code: 'invalid_choice' });
+  else if (provider === 'mock' && mode !== 'mock') problems.push({ field: 'mode', code: 'invalid_choice' });
+
+  const raw = asObject(input.settings);
+  const settings: ProviderSettings = {};
+  const text = (key: 'phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid', pattern: RegExp) => {
+    const value = raw[key];
+    if (value === undefined || value === null || value === '') return;
+    if (typeof value !== 'string' || !pattern.test(value.trim())) problems.push({ field: `settings.${key}`, code: 'field_invalid' });
+    else settings[key] = value.trim();
+  };
+  if (provider === 'meta_cloud') {
+    text('phoneNumberId', /^[0-9]{5,30}$/);
+    text('wabaId', /^[0-9]{5,30}$/);
+    text('apiVersion', /^v[0-9]{1,2}\.[0-9]$/);
+  }
+  if (provider === 'twilio') {
+    text('accountSid', /^AC[0-9a-fA-F]{32}$/);
+    text('messagingServiceSid', /^MG[0-9a-fA-F]{32}$/);
+  }
+  if (provider === 'mock' && raw.simulateFailure !== undefined) {
+    if (typeof raw.simulateFailure !== 'boolean') problems.push({ field: 'settings.simulateFailure', code: 'field_invalid' });
+    else if (raw.simulateFailure) settings.simulateFailure = true;
+  }
+
+  let secrets: ProviderSecrets | undefined;
+  if (input.secrets !== undefined && input.secrets !== null) {
+    if (typeof input.secrets !== 'object' || Array.isArray(input.secrets)) problems.push({ field: 'secrets', code: 'field_invalid' });
+    else {
+      secrets = {};
+      for (const [key, value] of Object.entries(input.secrets as Record<string, unknown>)) {
+        if (!(SECRET_KEYS as string[]).includes(key)) problems.push({ field: `secrets.${key}`, code: 'invalid_choice' });
+        else if (value === '' || value === null) continue;
+        else if (typeof value !== 'string' || value.length > 500 || /\s/.test(value.trim()) || value.trim().length < 4) problems.push({ field: `secrets.${key}`, code: 'field_invalid' });
+        else secrets[key as keyof ProviderSecrets] = value.trim();
+      }
+    }
+  }
+  if (problems.length) throw ApiError.invalidFields(problems);
+  const kind = provider as MessagingProvider;
+  if (mode === 'live') {
+    const missing = adapterFor(channel, kind).requiredSettings.filter((key) => settings[key] === undefined);
+    if (missing.length) throw ApiError.invalidFields(missing.map((key) => ({ field: `settings.${key}`, code: 'field_required' as const })));
+  }
+  return { provider: kind, mode: mode as ProviderMode, settings, secrets };
+}
+
+// ---------------------------------------------------------------- rates
+
+export type RateInput = { country: string; category: Category; price: string; currency: string };
+const PRICE = /^[0-9]{1,8}(\.[0-9]{1,4})?$/;
+
+/** { rates: [{ country, category, price: "0.2500", currency }] } — price as a decimal string. */
+export function parseRates(body: unknown): RateInput[] {
+  const list = asObject(body).rates;
+  if (!Array.isArray(list)) throw ApiError.invalidFields([{ field: 'rates', code: 'field_required' }]);
+  if (list.length > 100) throw ApiError.invalidFields([{ field: 'rates', code: 'field_invalid' }]);
+  const problems: FieldProblem[] = [];
+  const out: RateInput[] = [];
+  const seen = new Set<string>();
+  list.forEach((item, index) => {
+    const row = asObject(item);
+    const at = `rates[${index}]`;
+    const country = typeof row.country === 'string' ? row.country.trim().toUpperCase() : '';
+    const category = row.category;
+    const price = typeof row.price === 'string' ? row.price.trim() : null;
+    const currency = typeof row.currency === 'string' ? row.currency.trim().toUpperCase() : '';
+    if (!/^[A-Z]{2}$/.test(country)) problems.push({ field: `${at}.country`, code: 'field_invalid' });
+    if (!(CATEGORIES as readonly unknown[]).includes(category)) problems.push({ field: `${at}.category`, code: 'invalid_choice' });
+    // A number is refused: money travels as a decimal string (no floating-point rounding).
+    if (price === null || !PRICE.test(price)) problems.push({ field: `${at}.price`, code: 'field_invalid' });
+    if (!/^[A-Z]{3}$/.test(currency)) problems.push({ field: `${at}.currency`, code: 'field_invalid' });
+    const key = `${country}:${String(category)}`;
+    if (seen.has(key)) problems.push({ field: `${at}.category`, code: 'messaging_rate_duplicate' });
+    seen.add(key);
+    if (price !== null) out.push({ country, category: category as Category, price, currency });
+  });
+  if (problems.length) throw ApiError.invalidFields(problems);
+  return out;
+}
+
+// ---------------------------------------------------------------- a test send
+
+export type TestSendInput = {
+  contactId: string | null;
+  phone: string | null;
+  category: Category;
+  text: string | null;
+  language: string | null;
+  /** SMS (India): the DLT template id of this message. */
+  dltTemplateId: string | null;
+  /** The template the message uses, as the caller knows it until M07-02 stores templates. */
+  template: (GuardTemplate & { name?: string; parameters: string[] }) | null;
+  campaignId: string | null;
+};
+
+export function parseTestSend(channel: MessagingChannel, body: unknown, defaultCountry: string): TestSendInput {
+  const input = asObject(body);
+  const problems: FieldProblem[] = [];
+  let contactId: string | null = null;
+  let phone: string | null = null;
+  if (typeof input.contactId === 'string' && input.contactId) {
+    if (!isUuid(input.contactId)) problems.push({ field: 'contactId', code: 'field_invalid' });
+    else contactId = input.contactId;
+  } else if (typeof input.phone === 'string' && input.phone) {
+    phone = toE164(input.phone, defaultCountry);
+    if (!phone) problems.push({ field: 'phone', code: 'phone_invalid' });
+  } else problems.push({ field: 'phone', code: 'field_required' });
+  const category = input.category as Category;
+  if (!(CATEGORIES as readonly unknown[]).includes(category)) problems.push({ field: 'category', code: input.category === undefined ? 'field_required' : 'invalid_choice' });
+  const text = typeof input.text === 'string' && input.text.trim() ? input.text.trim() : null;
+  if (text && text.length > 1600) problems.push({ field: 'text', code: 'field_invalid' });
+  const language = typeof input.language === 'string' && /^[a-z]{2}$/.test(input.language) ? input.language : null;
+  const dltTemplateId = typeof input.dltTemplateId === 'string' && input.dltTemplateId.trim() ? input.dltTemplateId.trim() : null;
+  if (dltTemplateId && !/^[0-9]{10,25}$/.test(dltTemplateId)) problems.push({ field: 'dltTemplateId', code: 'field_invalid' });
+  let template: TestSendInput['template'] = null;
+  if (input.template !== undefined && input.template !== null) {
+    const raw = asObject(input.template);
+    const status = raw.status ?? 'approved';
+    if (!['approved', 'pending', 'rejected', 'draft', 'paused'].includes(String(status))) problems.push({ field: 'template.status', code: 'invalid_choice' });
+    const name = typeof raw.name === 'string' && /^[a-z0-9_]{1,512}$/.test(raw.name) ? raw.name : undefined;
+    if (raw.name !== undefined && !name) problems.push({ field: 'template.name', code: 'field_invalid' });
+    const whatsappCategory = raw.whatsappCategory as Category | undefined;
+    if (whatsappCategory !== undefined && !(CATEGORIES as readonly unknown[]).includes(whatsappCategory)) problems.push({ field: 'template.whatsappCategory', code: 'invalid_choice' });
+    const parameters = Array.isArray(raw.parameters) ? raw.parameters.filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 200)).slice(0, 20) : [];
+    template = {
+      status: status as GuardTemplate['status'],
+      ...(name ? { id: name, name } : {}),
+      ...(typeof raw.dltTemplateId === 'string' && /^[0-9]{10,25}$/.test(raw.dltTemplateId) ? { dltTemplateId: raw.dltTemplateId } : {}),
+      ...(whatsappCategory ? { whatsappCategory } : {}),
+      ...(typeof raw.language === 'string' && /^[a-z]{2}(_[A-Z]{2})?$/.test(raw.language) ? { language: raw.language } : {}),
+      ...(typeof raw.hasOptOutButton === 'boolean' ? { hasOptOutButton: raw.hasOptOutButton } : {}),
+      parameters,
+    };
+  }
+  if (channel === 'sms' && !text) problems.push({ field: 'text', code: 'field_required' });
+  if (channel === 'whatsapp' && !text && !template?.name) problems.push({ field: 'template.name', code: 'field_required' });
+  let campaignId: string | null = null;
+  if (typeof input.campaignId === 'string' && input.campaignId) {
+    if (!isUuid(input.campaignId)) problems.push({ field: 'campaignId', code: 'field_invalid' });
+    else campaignId = input.campaignId;
+  }
+  if (problems.length) throw ApiError.invalidFields(problems);
+  return { contactId, phone, category, text, language, dltTemplateId, template, campaignId };
+}

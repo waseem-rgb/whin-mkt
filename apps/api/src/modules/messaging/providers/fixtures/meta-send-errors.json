@@ -1,0 +1,7 @@
+{
+  "throttled": { "status": 429, "body": { "error": { "message": "(#130429) Rate limit hit", "type": "OAuthException", "code": 130429, "fbtrace_id": "AbCdEf012345" } } },
+  "credentials": { "status": 401, "body": { "error": { "message": "Error validating access token: Session has expired.", "type": "OAuthException", "code": 190, "error_subcode": 463, "fbtrace_id": "AbCdEf012346" } } },
+  "recipient": { "status": 400, "body": { "error": { "message": "(#131026) Message undeliverable", "type": "OAuthException", "code": 131026, "fbtrace_id": "AbCdEf012347" } } },
+  "message": { "status": 400, "body": { "error": { "message": "(#132001) Template name does not exist in the translation", "type": "OAuthException", "code": 132001, "fbtrace_id": "AbCdEf012348" } } },
+  "server": { "status": 500, "body": { "error": { "message": "An unknown error has occurred.", "type": "OAuthException", "code": 1, "fbtrace_id": "AbCdEf012349" } } }
+}

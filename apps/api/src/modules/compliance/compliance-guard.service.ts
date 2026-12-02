@@ -1,0 +1,296 @@
+// M07-08: the Compliance guard. ONE entry point every channel calls (email's sending gate, the
+// WhatsApp / SMS sender, later broadcasts and journeys), at schedule time (a summary over the
+// audience) and again for every message at send time:
+//   check(send context, recipient) → { decision: allow | warn | block, reasons[] }
+// Each reason has a code, the rule it comes from and its sentence in English, Arabic and Hindi.
+// Checks (WD-41): consent per channel and purpose, quiet hours / promotional window, sender rules
+// (India DLT entity / header / template ids; UAE AD- sender ≤ 11 characters, local entity), the
+// template (approved; India: the registered DLT template id; WhatsApp: an approved template of the
+// right category), opt-out text, and the DND / DNCR registry scrub. The country rules come only from
+// the country pack (rules engine); the guard adds the recipient and template checks and the scrub.
+import { Inject, Injectable } from '@nestjs/common';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import type pg from 'pg';
+import { Database } from '../../database/database.js';
+import type { Language } from '../../errors/messages.js';
+import { PURPOSE_OF_CHANNEL } from '../contacts/consent.service.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
+import type { Category, Channel, ConsentStatus, LoadedPack, Send } from '../country-packs/pack-types.js';
+import { DND_REGISTRY, type DndRegistry, dndStatusOf } from './dnd-registry.js';
+import { type GuardCode, guardTexts } from './guard-messages.js';
+
+export type GuardDecision = 'allow' | 'warn' | 'block';
+export type GuardStage = 'schedule' | 'send' | 'check';
+
+/** A template the send uses (M07-02 fills these from the template library; today the caller does). */
+export type GuardTemplate = {
+  id?: string | null;
+  status: 'approved' | 'pending' | 'rejected' | 'draft' | 'paused';
+  /** India SMS: the DLT template id the template was registered with. */
+  dltTemplateId?: string | null;
+  /** WhatsApp: the category Meta approved the template in. */
+  whatsappCategory?: Category | null;
+  language?: string | null;
+  hasOptOutButton?: boolean;
+};
+
+export type GuardContext = {
+  channel: Channel;
+  category: Category;
+  stage: GuardStage;
+  /** When it will go out. Missing: now. */
+  scheduledAt?: string;
+  sender?: Send['sender'];
+  template?: GuardTemplate | null;
+  content?: { text?: string; language?: string };
+};
+
+/** A contact (preferred: consent is read from the ledger), or a bare number / address. */
+export type GuardRecipient = { contactId?: string | null; phone?: string | null; email?: string | null; country?: string | null; timeZone?: string | null };
+
+export type GuardReason = {
+  code: string;
+  rule: string;
+  outcome: 'warn' | 'block';
+  params: Record<string, string | number>;
+  text: Record<Language, string>;
+  /** The sentence in the caller's language. */
+  message: string;
+};
+
+export type GuardResult = {
+  decision: GuardDecision;
+  reasons: GuardReason[];
+  /** The country pack used (the recipient's country, else the company's). */
+  pack: string;
+  stage: GuardStage;
+  /** When the message is checked for (the send time). */
+  at: string;
+  checkedAt: string;
+  /** The number or address the message would go to. */
+  address: string | null;
+  dnd: { registry: string; status: 'registered' | 'not_registered' | 'not_checked' } | null;
+};
+
+/** What is stored with a send / a message (no sentences: they are rebuilt from the codes). */
+export type StoredGuardResult = Pick<GuardResult, 'decision' | 'pack' | 'stage' | 'at' | 'checkedAt' | 'dnd'> & {
+  reasons: Array<Pick<GuardReason, 'code' | 'rule' | 'outcome' | 'params'>>;
+};
+
+export type GuardSummary = {
+  stage: GuardStage;
+  checkedAt: string;
+  total: number;
+  allow: number;
+  warn: number;
+  block: number;
+  /** Every reason code met, how often, with one example sentence in each language. */
+  reasons: Array<{ code: string; outcome: 'warn' | 'block'; count: number; text: Record<Language, string> }>;
+};
+
+type ContactFacts = {
+  id: string;
+  active: boolean;
+  country: string | null;
+  email: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  consents: { purpose: string; status: ConsentStatus }[];
+};
+
+const RANK: Record<GuardDecision, number> = { allow: 0, warn: 1, block: 2 };
+const CHUNK = 5000;
+
+@Injectable()
+export class ComplianceGuardService {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(CountryPacksService) private readonly packs: CountryPacksService,
+    @Inject(DND_REGISTRY) private readonly dnd: DndRegistry,
+  ) {}
+
+  /** The guard for one recipient. */
+  async check(tenantId: string, context: GuardContext, recipient: GuardRecipient, language: Language = 'en', now = new Date()): Promise<GuardResult> {
+    return (await this.checkMany(tenantId, context, [recipient], language, now))[0]!;
+  }
+
+  /** The guard for many recipients at once (the consent ledger and the registry are read in bulk). */
+  async checkMany(tenantId: string, context: GuardContext, recipients: readonly GuardRecipient[], language: Language = 'en', now = new Date()): Promise<GuardResult[]> {
+    const ids = [...new Set(recipients.map((recipient) => recipient.contactId).filter((id): id is string => typeof id === 'string'))];
+    const { company, contacts } = await this.database.inTenant(tenantId, async (client) => ({
+      company: (await client.query<{ country: string; jurisdiction: string | null }>(`SELECT country, jurisdiction FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
+      contacts: await this.contactFacts(client, ids, context.channel),
+    }));
+
+    // Who each message goes to, under which pack.
+    const prepared = recipients.map((recipient) => {
+      const contact = recipient.contactId ? contacts.get(recipient.contactId) : undefined;
+      const address = this.addressOf(context.channel, recipient, contact);
+      const country = (contact?.country ?? recipient.country ?? (address && context.channel !== 'email' ? phoneCountry(address) : null) ?? company.country).toUpperCase();
+      const pack = this.packOf(country, company.country);
+      return { recipient, contact, address, country, pack };
+    });
+
+    // The DND / DNCR scrub, once per registry, only where a pack rule needs it.
+    const registryOf = (pack: LoadedPack) => dndRegistryFor(pack, context.channel, context.category);
+    const wanted = new Map<string, Set<string>>();
+    for (const item of prepared) {
+      const registry = registryOf(item.pack);
+      if (registry && item.address) (wanted.get(registry) ?? wanted.set(registry, new Set()).get(registry)!).add(item.address);
+    }
+    const answers = new Map<string, Map<string, { registered: boolean; checkedAt: Date }>>();
+    for (const [registry, phones] of wanted) {
+      try {
+        answers.set(registry, await this.dnd.lookup(registry, [...phones], now));
+      } catch {
+        // Registry not reachable: every number counts as "not checked" (the pack decides: both block).
+        answers.set(registry, new Map());
+      }
+    }
+
+    const checkedAt = now.toISOString();
+    return prepared.map(({ recipient, contact, address, country, pack }) => {
+      const reasons: GuardReason[] = [];
+      const own = (code: GuardCode, rule: string, params: Record<string, string | number> = {}) => {
+        const text = guardTexts(code, params);
+        reasons.push({ code, rule, outcome: 'block', params, text, message: text[language] });
+      };
+      if (recipient.contactId && (!contact || !contact.active)) own('recipient_inactive', 'guard.recipient');
+      if (!address) own('recipient_address_missing', 'guard.recipient', { channel: context.channel });
+
+      const sender: NonNullable<Send['sender']> = { ...(context.sender ?? {}) };
+      const template = context.template ?? null;
+      if (template) {
+        if (template.status !== 'approved') own('template_not_approved', 'guard.template', { status: template.status });
+        if (context.channel === 'sms' && template.dltTemplateId) {
+          if (!sender.dltTemplateId) sender.dltTemplateId = template.dltTemplateId;
+          else if (sender.dltTemplateId !== template.dltTemplateId) own('dlt_template_mismatch', 'guard.template', { sent: sender.dltTemplateId, registered: template.dltTemplateId });
+        }
+        if (context.channel === 'whatsapp') {
+          if (!sender.whatsappTemplateId && template.id) sender.whatsappTemplateId = template.id;
+          if (!sender.whatsappTemplateCategory && template.whatsappCategory) sender.whatsappTemplateCategory = template.whatsappCategory;
+          if (!sender.whatsappTemplateLanguage && template.language) sender.whatsappTemplateLanguage = template.language;
+          if (sender.hasOptOutButton === undefined && template.hasOptOutButton !== undefined) sender.hasOptOutButton = template.hasOptOutButton;
+        }
+      }
+
+      const registry = registryOf(pack);
+      const dndRegistered = registry && address ? dndStatusOf(answers.get(registry)?.get(address), now) : undefined;
+      const send: Send = {
+        channel: context.channel,
+        category: context.category,
+        ...(context.scheduledAt ? { scheduledAt: context.scheduledAt } : {}),
+        recipient: {
+          country,
+          ...(recipient.timeZone ? { timeZone: recipient.timeZone } : {}),
+          consents: contact?.consents ?? [],
+          ...(dndRegistered !== undefined ? { dndRegistered } : {}),
+        },
+        sender,
+        ...(context.content ? { content: context.content } : {}),
+        company: { country: company.country, ...(company.jurisdiction ? { jurisdiction: company.jurisdiction } : {}) },
+      };
+      const result = this.packs.checkAllLanguages(pack, send, now);
+      for (const reason of result.reasons) reasons.push({ code: reason.code, rule: reason.rule, outcome: reason.outcome, params: reason.params, text: reason.text, message: reason.text[language] });
+      const decision = reasons.reduce<GuardDecision>((worst, reason) => (RANK[reason.outcome] > RANK[worst] ? reason.outcome : worst), 'allow');
+      return {
+        decision,
+        reasons,
+        pack: pack.code,
+        stage: context.stage,
+        at: result.at,
+        checkedAt,
+        address,
+        dnd: registry ? { registry, status: dndRegistered === true ? 'registered' : dndRegistered === false ? 'not_registered' : 'not_checked' } : null,
+      };
+    });
+  }
+
+  /** At schedule time: the guard over the whole audience, summed up (the results come back too). */
+  async checkAudience(tenantId: string, context: GuardContext, recipients: readonly GuardRecipient[], language: Language = 'en', now = new Date()): Promise<{ summary: GuardSummary; results: GuardResult[] }> {
+    const results: GuardResult[] = [];
+    for (let index = 0; index < recipients.length; index += CHUNK) results.push(...(await this.checkMany(tenantId, context, recipients.slice(index, index + CHUNK), language, now)));
+    return { summary: summarise(context.stage, results, now), results };
+  }
+
+  private packOf(country: string, companyCountry: string): LoadedPack {
+    try {
+      return this.packs.get(country);
+    } catch {
+      return this.packs.get(companyCountry);
+    }
+  }
+
+  private addressOf(channel: Channel, recipient: GuardRecipient, contact: ContactFacts | undefined): string | null {
+    if (channel === 'email') return contact?.email ?? recipient.email?.toLowerCase() ?? null;
+    if (channel === 'push') return contact?.id ?? null;
+    if (channel === 'whatsapp') return contact ? (contact.whatsapp ?? contact.phone) : (recipient.phone ?? null);
+    return contact ? contact.phone : (recipient.phone ?? null);
+  }
+
+  /** Country, addresses, whether still active, and current consent (plus "marketing" = this channel's purpose). */
+  private async contactFacts(client: pg.PoolClient, ids: string[], channel: Channel): Promise<Map<string, ContactFacts>> {
+    const out = new Map<string, ContactFacts>();
+    if (!ids.length) return out;
+    const { rows } = await client.query<{ id: string; status: string; erased_at: Date | null; merged_into: string | null; country: string | null; email: string | null; phone: string | null; whatsapp: string | null }>(
+      'SELECT id, status, erased_at, merged_into, country, email, phone, whatsapp FROM contacts.contacts WHERE id = ANY($1::uuid[])',
+      [ids],
+    );
+    for (const row of rows) {
+      out.set(row.id, { id: row.id, active: row.status === 'active' && !row.erased_at && !row.merged_into, country: row.country, email: row.email, phone: row.phone, whatsapp: row.whatsapp, consents: [] });
+    }
+    const consents = await client.query<{ contact_id: string; purpose: string; status: ConsentStatus }>(
+      'SELECT contact_id, purpose, status FROM contacts.consent_current WHERE contact_id = ANY($1::uuid[]) ORDER BY contact_id, purpose',
+      [ids],
+    );
+    for (const row of consents.rows) out.get(row.contact_id)?.consents.push({ purpose: row.purpose, status: row.status });
+    // The packs' consent rules ask for "marketing": that is the purpose of the channel used.
+    const purpose = PURPOSE_OF_CHANNEL[channel];
+    for (const facts of out.values()) {
+      const forChannel = purpose && facts.consents.find((consent) => consent.purpose === purpose);
+      if (forChannel) facts.consents.push({ purpose: 'marketing', status: forChannel.status });
+    }
+    return out;
+  }
+}
+
+/** The registry a pack's DND rule scrubs against for this channel and category (or none). */
+export function dndRegistryFor(pack: LoadedPack, channel: Channel, category: Category): string | null {
+  const rule = pack.rules.find(
+    (entry) => entry.type === 'dnd-registry' && (!entry.when?.channels || entry.when.channels.includes(channel)) && (!entry.when?.categories || entry.when.categories.includes(category)),
+  );
+  return rule ? ((rule.params as { registry?: string }).registry ?? null) : null;
+}
+
+function phoneCountry(phone: string): string | null {
+  return parsePhoneNumberFromString(phone)?.country ?? null;
+}
+
+export function summarise(stage: GuardStage, results: readonly GuardResult[], now: Date): GuardSummary {
+  const reasons = new Map<string, GuardSummary['reasons'][number]>();
+  const summary: GuardSummary = { stage, checkedAt: now.toISOString(), total: results.length, allow: 0, warn: 0, block: 0, reasons: [] };
+  for (const result of results) {
+    summary[result.decision] += 1;
+    for (const reason of result.reasons) {
+      const key = `${reason.outcome}:${reason.code}`;
+      const entry = reasons.get(key);
+      if (entry) entry.count += 1;
+      else reasons.set(key, { code: reason.code, outcome: reason.outcome, count: 1, text: reason.text });
+    }
+  }
+  summary.reasons = [...reasons.values()].sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+  return summary;
+}
+
+/** The compact form kept with a send or a message. */
+export function storedResult(result: GuardResult): StoredGuardResult {
+  return {
+    decision: result.decision,
+    pack: result.pack,
+    stage: result.stage,
+    at: result.at,
+    checkedAt: result.checkedAt,
+    dnd: result.dnd,
+    reasons: result.reasons.map(({ code, rule, outcome, params }) => ({ code, rule, outcome, params })),
+  };
+}

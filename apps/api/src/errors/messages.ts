@@ -1291,6 +1291,33 @@ const MESSAGES = {
     ar: 'اختر وقتًا بعد 5 دقائق على الأقل من الآن وخلال 90 يومًا.',
     hi: 'अभी से कम से कम 5 मिनट बाद और 90 दिनों के भीतर का समय चुनें।',
   },
+  // M07-08: the Compliance guard
+  compliance_all_blocked: {
+    en: 'The Compliance guard blocks this message for everyone in the audience. See the reasons, fix them and try again.',
+    ar: 'يحظر حارس الامتثال هذه الرسالة لكل الجمهور. راجع الأسباب وأصلحها ثم حاول مرة أخرى.',
+    hi: 'कम्प्लायंस गार्ड इस ऑडियंस में सभी के लिए यह संदेश रोकता है। कारण देखें, उन्हें ठीक करें और फिर कोशिश करें।',
+  },
+  // M07-09: WhatsApp and SMS providers
+  messaging_provider_not_set: {
+    en: 'This channel has no provider yet. Set one up in Settings › Channels first.',
+    ar: 'لا يوجد مزوّد لهذه القناة بعد. أعدّه أولًا في الإعدادات › القنوات.',
+    hi: 'इस चैनल का अभी कोई प्रदाता नहीं है। पहले सेटिंग्स › चैनल में इसे सेट करें।',
+  },
+  messaging_failover_needs_primary: {
+    en: 'A failover provider needs a primary provider. Set up (or keep) the primary one first.',
+    ar: 'يحتاج المزوّد الاحتياطي إلى مزوّد أساسي. أعدّ المزوّد الأساسي (أو أبقِه) أولًا.',
+    hi: 'फ़ेलओवर प्रदाता के लिए मुख्य प्रदाता ज़रूरी है। पहले मुख्य प्रदाता सेट करें (या रखें)।',
+  },
+  messaging_mock_only: {
+    en: 'This works only with the mock provider on this computer.',
+    ar: 'يعمل هذا فقط مع المزوّد التجريبي على هذا الجهاز.',
+    hi: 'यह केवल इस कंप्यूटर पर मॉक प्रदाता के साथ काम करता है।',
+  },
+  messaging_rate_duplicate: {
+    en: 'This country and category already have a rate in the list.',
+    ar: 'لهذا البلد وهذه الفئة سعر موجود بالفعل في القائمة.',
+    hi: 'इस देश और श्रेणी की दर सूची में पहले से है।',
+  },
   email_send_blocked: {
     en: 'This brand cannot send yet: check the provider and the sending domain in Settings › Channels.',
     ar: 'لا يمكن لهذه العلامة الإرسال بعد: راجع المزوّد ونطاق الإرسال في الإعدادات › القنوات.',

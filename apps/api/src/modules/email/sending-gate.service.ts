@@ -5,8 +5,9 @@
 // 3. sandbox on → only the company's own team may receive; sandbox off → the domain must be
 //    verified (SPF, DKIM, DMARC and the provider's return path all found);
 // 4. per recipient: not on the suppression list; a team address with no contact passes (test
-//    sends); anyone else must be a contact and pass the Compliance guard (country pack rules:
-//    consent for email, unsubscribe link on promotional email…).
+//    sends); anyone else must be a contact and pass the Compliance guard (M07-08: the one guard
+//    every channel calls — country pack rules: consent for email, unsubscribe link on promotional
+//    email…). Its answer comes back per recipient (`compliance`) to be stored with the message.
 // It also gives the limits sending must keep (configured, with the warm-up ceiling).
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
@@ -17,8 +18,7 @@ import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import type { Language } from '../../errors/messages.js';
 import { AuditService } from '../audit/audit.service.js';
-import { ConsentService } from '../contacts/consent.service.js';
-import { CountryPacksService } from '../country-packs/country-packs.service.js';
+import { ComplianceGuardService, type GuardStage, type StoredGuardResult, storedResult } from '../compliance/compliance-guard.service.js';
 import type { Category } from '../country-packs/pack-types.js';
 import type { CompanyContext } from '../identity/session-context.js';
 import { ChannelsService, type DomainRow, newWebhookSecret, secretContext } from './channels.service.js';
@@ -36,6 +36,8 @@ export type GateInput = {
   category: Category;
   hasUnsubscribeLink: boolean;
   scheduledAt?: string;
+  /** M07-08: schedule (a summary) or send (each message); default send. */
+  stage?: GuardStage;
 };
 
 export type GateReason = { code: string; message?: string };
@@ -43,7 +45,7 @@ export type GateDecision = {
   /** False when the whole send is refused (reasons say why). */
   allowed: boolean;
   reasons: GateReason[];
-  recipients: { email: string; allowed: boolean; team: boolean; reasons: GateReason[] }[];
+  recipients: { email: string; allowed: boolean; team: boolean; reasons: GateReason[]; compliance: StoredGuardResult | null }[];
   sandbox: boolean;
   mode: 'mock' | 'live' | null;
   domain: { domain: string; status: DomainRow['status'] } | null;
@@ -78,8 +80,7 @@ export class SendingGateService {
     @Inject(Database) private readonly database: Database,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AuditService) private readonly audit: AuditService,
-    @Inject(ConsentService) private readonly consent: ConsentService,
-    @Inject(CountryPacksService) private readonly packs: CountryPacksService,
+    @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(ChannelsService) private readonly channels: ChannelsService,
     @Inject(EmailEventsService) private readonly events: EmailEventsService,
     @Inject(EMAIL_DELIVERY) private readonly delivery: EmailDelivery,
@@ -112,9 +113,9 @@ export class SendingGateService {
       else if (!decision.sandbox && domain.status !== 'verified') block('email_domain_unverified');
 
       const team = await this.teamAddresses(client);
-      const company = (await client.query<{ country: string; jurisdiction: string | null }>('SELECT country, jurisdiction FROM tenant.companies WHERE id = $1', [tenantId])).rows[0]!;
       const addresses = input.recipients.map((recipient) => emailOf(recipient.email) ?? recipient.email.toLowerCase());
       const suppressed = await this.events.suppressed(client, addresses);
+      const pending: { email: string; isTeam: boolean; reasons: GateReason[]; contactId: string | null; guarded: boolean }[] = [];
       for (const [index, recipient] of input.recipients.entries()) {
         const email = addresses[index]!;
         const isTeam = team.has(email);
@@ -122,12 +123,28 @@ export class SendingGateService {
         if (!emailOf(recipient.email)) reasons.push({ code: 'email_address_invalid' });
         if (suppressed.has(email)) reasons.push({ code: 'email_suppressed', message: suppressed.get(email) });
         if (decision.sandbox && !isTeam) reasons.push({ code: 'email_sandbox_team_only' });
-        if (!isTeam || recipient.contactId) {
-          const contactId = recipient.contactId ?? (await this.contactFor(client, email));
-          if (!contactId) reasons.push({ code: 'email_not_a_contact' });
-          else reasons.push(...(await this.compliance(tenantId, contactId, company, input, from ?? input.from, language, now)));
-        }
-        decision.recipients.push({ email, allowed: reasons.length === 0 && decision.allowed, team: isTeam, reasons });
+        const guarded = !isTeam || Boolean(recipient.contactId);
+        const contactId = guarded ? (recipient.contactId ?? (await this.contactFor(client, email))) : null;
+        if (guarded && !contactId) reasons.push({ code: 'email_not_a_contact' });
+        pending.push({ email, isTeam, reasons, contactId, guarded });
+      }
+      // M07-08: the Compliance guard (one entry point for every channel), for everyone at once.
+      const toCheck = pending.filter((item) => item.contactId);
+      const results = toCheck.length
+        ? await this.guard.checkMany(
+            tenantId,
+            { channel: 'email', category: input.category, stage: input.stage ?? 'send', ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}), sender: { emailFrom: from ?? input.from, hasUnsubscribeLink: input.hasUnsubscribeLink } },
+            toCheck.map((item) => ({ contactId: item.contactId })),
+            language,
+            now,
+          )
+        : [];
+      const byContact = new Map(toCheck.map((item, index) => [item, results[index]!]));
+      for (const item of pending) {
+        const result = byContact.get(item);
+        // Blocks refuse; warnings are kept with the message (compliance) but do not stop it.
+        if (result) item.reasons.push(...result.reasons.filter((reason) => reason.outcome === 'block').map((reason) => ({ code: `compliance:${reason.code}`, message: reason.message })));
+        decision.recipients.push({ email: item.email, allowed: item.reasons.length === 0 && decision.allowed, team: item.isTeam, reasons: item.reasons, compliance: result ? storedResult(result) : null });
       }
       return decision;
     });
@@ -141,39 +158,6 @@ export class SendingGateService {
   private async contactFor(client: pg.PoolClient, email: string): Promise<string | null> {
     const { rows } = await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE email = $1 AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL LIMIT 1`, [email]);
     return rows[0]?.id ?? null;
-  }
-
-  /** The Compliance guard for one contact: every warn/block reason of the country pack. Blocks refuse. */
-  private async compliance(
-    tenantId: string,
-    contactId: string,
-    company: { country: string; jurisdiction: string | null },
-    input: GateInput,
-    from: string,
-    language: Language,
-    now: Date,
-  ): Promise<GateReason[]> {
-    const recipient = await this.consent.forCompliance(tenantId, contactId, 'email');
-    let pack;
-    try {
-      pack = this.packs.get(recipient.country);
-    } catch {
-      pack = this.packs.get(company.country);
-    }
-    const result = this.packs.check(
-      pack,
-      {
-        channel: 'email',
-        category: input.category,
-        ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}),
-        recipient,
-        sender: { emailFrom: from, hasUnsubscribeLink: input.hasUnsubscribeLink },
-        company: { country: company.country, ...(company.jurisdiction ? { jurisdiction: company.jurisdiction } : {}) },
-      },
-      language,
-      now,
-    );
-    return result.reasons.filter((reason) => reason.outcome === 'block').map((reason) => ({ code: `compliance:${reason.code}`, message: reason.message }));
   }
 
   /** POST …/check-send: the gate's answer for one typed address (nothing is sent). */

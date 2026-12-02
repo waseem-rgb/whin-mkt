@@ -19,6 +19,8 @@ import { StrategyModule } from './modules/strategy/strategy.module.js';
 import { CampaignsModule } from './modules/campaigns/campaigns.module.js';
 import { ContentModule } from './modules/content/content.module.js';
 import { EmailModule } from './modules/email/email.module.js';
+import { ComplianceModule } from './modules/compliance/compliance.module.js';
+import { MessagingModule } from './modules/messaging/messaging.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -57,6 +59,10 @@ import { EmailModule } from './modules/email/email.module.js';
     ContentModule,
     // M06-06, M06-01: email providers per brand, sending domains, provider events, sending gate.
     EmailModule,
+    // M07-08: the Compliance guard every send passes (email, WhatsApp, SMS).
+    ComplianceModule,
+    // M07-09: WhatsApp and SMS providers (bring your own), sender, rates, failover, webhooks.
+    MessagingModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

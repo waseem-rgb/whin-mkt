@@ -7,7 +7,7 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
-import { EMAIL_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
+import { EMAIL_WEBHOOK_ROUTE, MESSAGING_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
 import { requestContextMiddleware } from './modules/audit/request-context.js';
 
 /**
@@ -42,6 +42,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   server.post(WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // M06-06: email provider webhooks are signed over their exact bytes too.
   server.post(EMAIL_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
+  // M07-09: WhatsApp / SMS provider webhooks too (Twilio signs form bodies, Meta JSON).
+  server.post(MESSAGING_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // M01-02: an import's file arrives as base64 JSON (a 10 MB file is about 13.4 MB as text).
   server.post('/v1/contacts/imports', express.json({ limit: '15mb' }));
   // M03-04: spend imports and receipts (≤ 5 MB, sent as base64).

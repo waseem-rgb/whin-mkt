@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
+import { ComplianceModule } from '../compliance/compliance.module.js';
 import { ContactsModule } from '../contacts/contacts.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { PrivacyModule } from '../privacy/privacy.module.js';
@@ -26,7 +27,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * imports this module and calls SendingGateService.check before every send.
  */
 @Module({
-  imports: [ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
+  imports: [ComplianceModule, ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
   controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController, EmailReportsController, PublicClickController],
   providers: [
     ChannelsService,

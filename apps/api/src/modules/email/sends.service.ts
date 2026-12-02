@@ -26,6 +26,7 @@ import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
 import type { OutgoingEmail, SmtpMessageSpec } from './providers/types.js';
 import { documentImages, type RenderKit, renderFor, valuesFor } from './send-render.js';
+import { ComplianceGuardService, type GuardSummary } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 
 export type SendStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
@@ -58,6 +59,8 @@ export type SendRow = {
   finished_at: Date | null;
   cancelled_at: Date | null;
   failure: string | null;
+  /** M07-08: the Compliance guard over the audience when the send was scheduled. */
+  compliance_summary: GuardSummary | null;
   sample: boolean;
   created_by: string | null;
   created_by_name: string;
@@ -141,6 +144,7 @@ export class SendsService {
     @Inject(EMAIL_DELIVERY) private readonly delivery: EmailDelivery,
     @Inject(BrandKitsService) private readonly kits: BrandKitsService,
     @Inject(SegmentsService) private readonly segments: SegmentsService,
+    @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -339,6 +343,7 @@ export class SendsService {
         finishedAt: row.finished_at?.toISOString() ?? null,
         cancelledAt: row.cancelled_at?.toISOString() ?? null,
         failure: row.failure,
+        compliance: row.compliance_summary,
         waitingForCampaign,
         createdBy: row.created_by_name,
         createdAt: row.created_at.toISOString(),
@@ -725,18 +730,29 @@ export class SendsService {
     if (!gate.allowed) throw new ApiError(409, 'email_send_blocked', [], {}, { reasons: gate.reasons.map((reason) => reason.code) });
     const audience = await this.audience(company.tenantId, row);
     if (audience.willSend === 0) throw new ApiError(409, 'email_send_no_recipients', [], {}, { breakdown: audience });
+    // M07-08: the Compliance guard over the audience at schedule time (it runs again per message
+    // when each one goes out). Kept with the send; nobody allowed → refused with the reasons.
+    const recipients = (await this.consentedIds(company.tenantId, row.segment_id)).map((contactId) => ({ contactId }));
+    const { summary } = await this.guard.checkAudience(
+      company.tenantId,
+      { channel: 'email', category: row.category, stage: 'schedule', scheduledAt: at.toISOString(), sender: { emailFrom: `${row.from_local}@${domain}`, hasUnsubscribeLink: true } },
+      recipients,
+      language,
+      now,
+    );
+    if (summary.total > 0 && summary.allow + summary.warn === 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: summary });
     await this.database.inTenant(company.tenantId, async (client) => {
       const locked = await this.row(client, company, id, true);
       if (locked.status !== 'draft') throw new ApiError(409, 'email_send_not_draft');
       await client.query(
-        `UPDATE email.sends SET status = 'scheduled', scheduled_at = $2, time_zone = $3, send_now = $4, sto = $5, subject = $6, preheader = $7, cancelled_at = NULL, updated_by = $8, updated_at = now() WHERE id = $1`,
-        [row.id, at, timeZone, input.when === 'now', sto, (kit.body.subject ?? '').slice(0, 300), (kit.body.preheader ?? '').slice(0, 300), company.userId],
+        `UPDATE email.sends SET status = 'scheduled', scheduled_at = $2, time_zone = $3, send_now = $4, sto = $5, subject = $6, preheader = $7, cancelled_at = NULL, updated_by = $8, compliance_summary = $9, updated_at = now() WHERE id = $1`,
+        [row.id, at, timeZone, input.when === 'now', sto, (kit.body.subject ?? '').slice(0, 300), (kit.body.preheader ?? '').slice(0, 300), company.userId, JSON.stringify(summary)],
       );
       await this.audit.record(client, {
         action: input.when === 'now' ? 'send' : 'schedule',
         record: { type: 'email_send', id: row.id, label: row.name },
         before: { status: 'draft' },
-        after: { status: 'scheduled', when: input.when as string, scheduledAt: at.toISOString(), timeZone, sendTimeOptimisation: sto, expectedRecipients: audience.willSend },
+        after: { status: 'scheduled', when: input.when as string, scheduledAt: at.toISOString(), timeZone, sendTimeOptimisation: sto, expectedRecipients: audience.willSend, complianceAllowed: summary.allow, complianceWarned: summary.warn, complianceBlocked: summary.block },
       });
     });
     return this.get(company, id);

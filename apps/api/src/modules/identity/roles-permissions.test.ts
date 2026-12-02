@@ -122,6 +122,9 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/email/unsubscribe/:token',
         // M06-05: the tracked-link address of a sent email (the signed link is the key).
         'GET /v1/public/email/click/:token',
+        // M07-09: WhatsApp / SMS provider events (signed by the provider) and Meta's verify-token handshake.
+        'GET /v1/messaging/webhooks/:configId',
+        'POST /v1/messaging/webhooks/:configId',
       ].sort());
     });
 

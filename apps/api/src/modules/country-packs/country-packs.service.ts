@@ -73,18 +73,39 @@ export class CountryPacksService {
   /** The engine's answer with each reason's sentence in `language`. */
   check(pack: LoadedPack, send: Send, language: Language, now = new Date()): LocalisedResult {
     const result = checkSend(pack, send, now);
-    // Purposes and jurisdictions are named in the pack, in each language.
-    const localise: Localise = (name, value, lang) => {
-      if (name === 'purpose') return pack.consent.purposes.find((p) => p.purpose === value)?.label[lang];
-      if (name === 'jurisdiction') return pack.jurisdictions.find((j) => j.code === value)?.name[lang];
-      return localiseCategory(name, value, lang);
-    };
+    const localise = this.localiserOf(pack);
     return {
       ...result,
       reasons: result.reasons.map((reason) => ({
         ...reason,
         message: reasonMessage(reason.code as ReasonCode, reason.params, language, localise),
       })),
+    };
+  }
+
+  /** M07-08: the engine's answer with each reason's sentence in English, Arabic and Hindi. */
+  checkAllLanguages(pack: LoadedPack, send: Send, now = new Date()): Omit<CheckResult, 'reasons'> & { reasons: Array<CheckResult['reasons'][number] & { text: Record<Language, string> }> } {
+    const result = checkSend(pack, send, now);
+    const localise = this.localiserOf(pack);
+    return {
+      ...result,
+      reasons: result.reasons.map((reason) => ({
+        ...reason,
+        text: {
+          en: reasonMessage(reason.code as ReasonCode, reason.params, 'en', localise),
+          ar: reasonMessage(reason.code as ReasonCode, reason.params, 'ar', localise),
+          hi: reasonMessage(reason.code as ReasonCode, reason.params, 'hi', localise),
+        },
+      })),
+    };
+  }
+
+  /** Purposes and jurisdictions are named in the pack, in each language. */
+  private localiserOf(pack: LoadedPack): Localise {
+    return (name, value, lang) => {
+      if (name === 'purpose') return pack.consent.purposes.find((p) => p.purpose === value)?.label[lang];
+      if (name === 'jurisdiction') return pack.jurisdictions.find((j) => j.code === value)?.name[lang];
+      return localiseCategory(name, value, lang);
     };
   }
 }

@@ -1,0 +1,4 @@
+{ "data": [
+  { "name": "diwali_offer_2026", "language": "en", "status": "APPROVED", "category": "MARKETING", "id": "1122334455667788" },
+  { "name": "order_update", "language": "hi", "status": "PENDING", "category": "UTILITY", "id": "1122334455667799" }
+], "paging": { "cursors": { "before": "MAZDZD", "after": "MjQZD" } } }

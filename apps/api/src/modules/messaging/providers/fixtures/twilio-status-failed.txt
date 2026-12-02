@@ -1,0 +1,1 @@
+SmsSid=SMabcdefabcdefabcdefabcdefabcdefab&SmsStatus=undelivered&MessageStatus=undelivered&ErrorCode=30003&To=%2B971501079190&MessageSid=SMabcdefabcdefabcdefabcdefabcdefab&AccountSid=AC00000000000000000000000000000000&From=AD-DESERT&ApiVersion=2010-04-01
