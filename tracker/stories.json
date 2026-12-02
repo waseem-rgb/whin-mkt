@@ -116,7 +116,7 @@
    ],
    "phase": "MVP",
    "summary": "WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gateway, push, Compliance guard, cost estimate.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M07-whatsapp-sms-and-push.md",
    "closedAt": null
@@ -1498,14 +1498,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M07-08-compliance-guard-on-every-send",
+   "startedAt": "2026-12-02",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06 closed (--force)."
   },
   {
    "id": "M07-09",

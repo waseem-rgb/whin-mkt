@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 49 of 106 stories done (46%) · To do: 57 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 49
+**Progress:** 49 of 106 stories done (46%) · To do: 56 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 49
 
 ## Modules
 
@@ -15,7 +15,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
-| M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
+| M07 | WhatsApp, SMS and push [7] | MVP | Building | 0/9 | ░░░░░░░░░░ 0% | — | — |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -125,7 +125,7 @@ Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverabilit
 | M06-05 | Email reports | Must | S | Done | `story/M06-05-email-reports` | 2026-12-02 |
 | M06-06 | Third-party email providers (bring your own) | Must | M | Done | `story/M06-06-third-party-email-providers-bring-your-o` | 2026-12-02 |
 
-## M07 · WhatsApp, SMS and push — Not started
+## M07 · WhatsApp, SMS and push — Building
 
 WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gateway, push, Compliance guard, cost estimate.
 
@@ -138,7 +138,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-05 | SMS India (DLT) | Must | M | To do |  |  |
 | M07-06 | SMS UAE (TDRA) | Must | M | To do |  |  |
 | M07-07 | Push notifications | Should | M | To do |  |  |
-| M07-08 | Compliance guard on every send | Must | M | To do |  |  |
+| M07-08 | Compliance guard on every send | Must | M | In progress | `story/M07-08-compliance-guard-on-every-send` |  |
 | M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | To do |  |  |
 
 ## M08 · Lead generation, capture and scoring — Not started
