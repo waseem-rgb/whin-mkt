@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 45 of 106 stories done (42%) · To do: 60 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 45
+**Progress:** 46 of 106 stories done (43%) · To do: 60 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 46
 
 ## Modules
 
@@ -14,7 +14,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
-| M06 | Email marketing [3] | MVP | Building | 2/6 | ███░░░░░░░ 33% | — | [guide](../docs/testing/M06-email-marketing.md) |
+| M06 | Email marketing [3] | MVP | Building | 3/6 | █████░░░░░ 50% | — | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | Not started | 0/9 | ░░░░░░░░░░ 0% | — | — |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
@@ -119,7 +119,7 @@ Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverabilit
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M06-01 | Sending domain and deliverability setup | Must | M | Done | `story/M06-01-sending-domain-and-deliverability-setup` | 2026-12-02 |
-| M06-02 | Drag-and-drop email builder | Must | L | Built | `story/M06-02-drag-and-drop-email-builder` |  |
+| M06-02 | Drag-and-drop email builder | Must | L | Done | `story/M06-02-drag-and-drop-email-builder` | 2026-12-02 |
 | M06-03 | Send and schedule email | Must | M | To do |  |  |
 | M06-04 | Bounces, complaints and unsubscribes | Must | M | To do |  |  |
 | M06-05 | Email reports | Must | S | To do |  |  |
