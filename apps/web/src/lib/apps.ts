@@ -29,7 +29,7 @@ export const APPS: readonly MktApp[] = [
   { id: 'plan', group: 'plan', icon: 'mkt-plan', hue: 'indigo', href: '/plan', delivered: true, permission: 'plan:view' },
   { id: 'budget', group: 'plan', icon: 'expenses', hue: 'amber', href: '/budget', delivered: true, permission: 'budget:view' },
   { id: 'campaigns', group: 'plan', icon: 'announce', hue: 'blue', href: '/campaigns', delivered: true, permission: 'campaigns:view' },
-  { id: 'content', group: 'create', icon: 'empty', hue: 'teal', href: '/content', delivered: false, permission: 'content:view' },
+  { id: 'content', group: 'create', icon: 'empty', hue: 'teal', href: '/content', delivered: true, permission: 'content:view' },
   { id: 'email', group: 'create', icon: 'mail', hue: 'blue', href: '/email', delivered: false, permission: 'campaigns:view' },
   { id: 'forms', group: 'create', icon: 'document', hue: 'indigo', href: '/forms', delivered: false, permission: 'content:view' },
   { id: 'audience', group: 'audience', icon: 'customers', hue: 'green', href: '/audience', delivered: true, permission: 'contacts:view' },

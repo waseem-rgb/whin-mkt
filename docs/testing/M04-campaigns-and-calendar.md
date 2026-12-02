@@ -35,7 +35,7 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 1. Sign in as Kavya. Open **Menu → Campaigns**. Expected: the Campaigns list opens (no "Coming soon"); Diwali offer, Republic Day sale and Monsoon email are listed, each with a **Sample** tag.
 2. Click **Diwali offer**. Expected: the header shows a green **Running** chip, the buttons **Edit**, **Pause**, **Complete**; four cards: **Budget vs spent** ("INR 68,500.50 spent of INR 1,80,000.00 · Sum of the activities' costs"), **Leads** (247, from the activities), **ROI** and **Reach** (74,000), each with a line saying where the figure comes from.
 3. Under the header: Objective Sales, Dates 1 Nov 2026 – 15 Dec 2026, Channels Email · WhatsApp, Plan "FY 2026-27 marketing plan" (a link), Budget line "Diwali offer · WhatsApp · Q3 · INR 2,00,000", Approval "Approved by Priya Sharma on …", Version v1. Expected: all present.
-4. Click the tabs **Activities**, **A/B tests**, **Assets**. Expected: Activities lists 4 activities and A/B tests 2 tests; only **Assets** shows a short "nothing yet" message; no error.
+4. Click the tabs **Activities**, **A/B tests**, **Assets**. Expected: Activities lists 4 activities and A/B tests 2 tests; **Assets** shows the "Diwali hero banner" (M05-02); no error.
 5. Click **Audience**. Expected: three figures (Can be reached, In the lists and segments, Left out (no consent)) and the segment "Hindi speakers with WhatsApp consent" as a link.
 6. Click **Activity log**. Expected: "Approved · v1" by Priya Sharma and "Created" by Arjun Mehta, newest first.
 7. Back on the list, click **New campaign**. Expected: four steps at the top — Goal, Audience, Message, Schedule & budget.
