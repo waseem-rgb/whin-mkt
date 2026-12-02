@@ -1234,11 +1234,11 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M06-02-drag-and-drop-email-builder",
    "startedAt": "2026-12-02",
-   "builtAt": null,
+   "builtAt": "2026-12-02",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01, M02, M03, M04, M05 closed (--force)."
