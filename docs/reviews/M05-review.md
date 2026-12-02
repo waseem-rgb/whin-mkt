@@ -1,6 +1,6 @@
 # M05 · Content and asset library — module review
 
-Result: Pending
+Result: Passed
 
 | | |
 | --- | --- |
@@ -63,7 +63,21 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| MF-1 | M05-02 | Major | SVG check bypassed by namespace prefixes, CSS escapes and image-set (WD-33). Namespace-aware XML check added; CSS escapes, image-set, @import and outside url() refused. | `m05/fix-round1` | Fixed |
+| MF-2 | M05-04 | Major | Changing an approved template's category skipped approval. Category is locked once a version was approved (409); duplicate instead (WD-35). | `m05/fix-round1` | Fixed |
+| MF-3 | M05-01 | Major | Agency could not save or restore a kit with a company-wide logo; Restore dropped it. Existing logo kept; Restore refuses with the slots if a logo is gone (WD-34). | `m05/fix-round1` | Fixed |
+| MF-4 | M05-05 | Major | AI draft stored the unredacted brief (names, email, phone). Only the masked brief is stored (WD-36). | `m05/fix-round1` | Fixed |
+| CW-1 | M05-04 | Minor | Re-enabling 'Only approved' did not flag scheduled items with unapproved content. Flag list on the setting card and activity rows. | `m05/fix-round1` | Fixed |
+| CW-2 | M05-04 | Minor | Link gate ignored A/B tests needing a decision; winner pick not gated. Both gated. | `m05/fix-round1` | Fixed |
+| CW-3 | M05-04 | Minor | Sent-back content request stayed open after resubmitting; Inbox wording was campaign wording. Fixed. | `m05/fix-round1` | Fixed |
+| CW-4 | M05-05 | Minor | Run log button shown to people who cannot open the run. Hidden unless allowed. | `m05/fix-round1` | Fixed |
+| CW-5 | M05-02 | Minor | Decompression bomb reported as unreadable. Size read from the header: 'too large'. | `m05/fix-round1` | Fixed |
+| CW-6 | M00 | Minor | Oversized body 413 with a generic message. Proper EN/AR/HI text. | `m05/fix-round1` | Fixed |
+| CW-7 | M05-03 | Minor | No wrong-language warning on templates. Warning on save (Hinglish only when the brand voice allows). | `m05/fix-round1` | Fixed |
+| CW-8 | M05-01 | Minor | 'System font' untranslated in AR/HI. Translated. | `m05/fix-round1` | Fixed |
+| CW-9 | M05-05 | Minor | Dismissed AI drafts could be linked. Refused. | `m05/fix-round1` | Fixed |
+
+System test: [M05-system-test/report.md](M05-system-test/report.md). Guide step fixes applied.
 
 ## Decision
 
