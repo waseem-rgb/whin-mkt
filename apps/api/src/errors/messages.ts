@@ -925,9 +925,9 @@ const MESSAGES = {
     hi: 'यह फ़ाइल बहुत बड़ी है। इमेज और PDF 10 MB तक, SVG 1 MB तक और वीडियो 15 MB तक हो सकते हैं (और इमेज 40 मेगापिक्सल तक)।',
   },
   asset_svg_unsafe: {
-    en: 'This SVG contains scripts, event handlers or links to other files, so it was refused. Export it again without them, or upload a PNG.',
-    ar: 'يحتوي ملف SVG هذا على نصوص برمجية أو معالجات أحداث أو روابط لملفات أخرى، لذا رُفض. صدّره مرة أخرى بدونها، أو ارفع صورة PNG.',
-    hi: 'इस SVG में स्क्रिप्ट, इवेंट हैंडलर या दूसरी फ़ाइलों के लिंक हैं, इसलिए इसे अस्वीकार किया गया। इसे उनके बिना फिर से एक्सपोर्ट करें, या PNG अपलोड करें।',
+    en: 'This SVG contains scripts, event handlers, links to other files or parts that cannot be checked (other XML namespaces, CSS escapes), so it was refused. Export it again as a plain SVG, or upload a PNG.',
+    ar: 'يحتوي ملف SVG هذا على نصوص برمجية أو معالجات أحداث أو روابط لملفات أخرى أو أجزاء لا يمكن فحصها (نطاقات XML أخرى أو رموز هروب CSS)، لذا رُفض. صدّره مرة أخرى كملف SVG بسيط، أو ارفع صورة PNG.',
+    hi: 'इस SVG में स्क्रिप्ट, इवेंट हैंडलर, दूसरी फ़ाइलों के लिंक या ऐसे हिस्से हैं जिन्हें जाँचा नहीं जा सकता (दूसरे XML नेमस्पेस, CSS एस्केप), इसलिए इसे अस्वीकार किया गया। इसे सादे SVG के रूप में फिर से एक्सपोर्ट करें, या PNG अपलोड करें।',
   },
   asset_video_location: {
     en: 'This video stores the place where it was recorded (location data). Export it again without location, then upload it.',

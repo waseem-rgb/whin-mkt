@@ -26,6 +26,11 @@ export function webhookBodyTooLarge(error: unknown, request: Request, response: 
   if ((error as { type?: string } | null)?.type === 'entity.too.large') return refuse(request, response, 413, 'payload_too_large');
   next(error);
 }
+/** M05 system test: an asset upload over the body limit gets 413 with the "file too large" text. */
+export function uploadBodyTooLarge(error: unknown, request: Request, response: Response, next: NextFunction): void {
+  if ((error as { type?: string } | null)?.type === 'entity.too.large') return refuse(request, response, 413, 'asset_too_large');
+  next(error);
+}
 const ONE_CLICK_PATH = /^\/v1\/public\/unsubscribe\/[A-Za-z0-9_.-]{1,100}$/;
 const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
 

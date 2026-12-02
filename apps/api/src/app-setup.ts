@@ -7,7 +7,7 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
-import { WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
+import { uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
 import { requestContextMiddleware } from './modules/audit/request-context.js';
 
 /**
@@ -46,7 +46,7 @@ export function setUpApp(app: INestApplication): INestApplication {
   server.post('/v1/spend/imports', express.json({ limit: '15mb' }));
   server.post('/v1/spend/receipts', express.json({ limit: '8mb' }));
   // M05-02: asset uploads (≤ 15 MB, sent as base64).
-  server.post('/v1/assets', express.json({ limit: '21mb' }));
+  server.post('/v1/assets', express.json({ limit: '21mb' }), uploadBodyTooLarge);
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   server.use(requestContextMiddleware);

@@ -112,6 +112,35 @@ describe('Asset rules (M05-02)', () => {
     expect(svgProblem(svg('<image href="data:image/png;base64,iVBORw0KGgo="/>'))).toBeNull();
   });
 
+  it('SVG: prefixes, other namespaces and CSS escapes do not get past the check (M05 system test)', () => {
+    const ns = 'xmlns="http://www.w3.org/2000/svg"';
+    // The reviewer's files.
+    expect(svgProblem(`<svg ${ns} xmlns:svg="http://www.w3.org/2000/svg"><svg:script>alert(1)</svg:script></svg>`)).toBe('script');
+    expect(svgProblem(`<svg ${ns} xmlns:h="http://www.w3.org/1999/xhtml"><h:script>alert(1)</h:script></svg>`)).not.toBeNull();
+    expect(svgProblem(`<svg ${ns} xmlns:svg="http://www.w3.org/2000/svg"><svg:foreignObject><p>x</p></svg:foreignObject></svg>`)).toBe('foreign_object');
+    expect(svgProblem(`<svg ${ns}><rect style="fill:u\\72l(https://evil.example/a)"/></svg>`)).toBe('css_escape');
+    expect(svgProblem(`<svg ${ns}><rect style='fill:image-set("https://evil.example/a.png" 1x)'/></svg>`)).toBe('external_reference');
+    // Close relatives.
+    expect(svgProblem(`<svg ${ns}><style>rect{fill:-webkit-image-set("https://e.example/a" 1x)}</style></svg>`)).toBe('external_reference');
+    expect(svgProblem(`<svg ${ns}><style><![CDATA[rect{fill:u\\72l(https://e.example/a)}]]></style></svg>`)).toBe('css_escape');
+    expect(svgProblem(`<svg ${ns}><style>rect{fill:u&#92;72l(https://e.example/a)}</style></svg>`)).toBe('css_escape');
+    expect(svgProblem(`<svg ${ns}><rect fill="u&#x5c;72l(https://e.example/a)"/></svg>`)).toBe('css_escape');
+    expect(svgProblem(`<svg ${ns} xmlns:x="http://www.w3.org/1999/xhtml"><x:div/></svg>`)).toBe('foreign_namespace');
+    expect(svgProblem(`<svg ${ns} xmlns:m="http://www.w3.org/1998/Math/MathML"><m:math/></svg>`)).toBe('foreign_namespace');
+    expect(svgProblem(`<svg xmlns="http://www.w3.org/1999/xhtml"><rect/></svg>`)).toBe('foreign_namespace');
+    expect(svgProblem(`<svg ${ns}><g xmlns="http://www.w3.org/1999/xhtml"><rect/></g></svg>`)).toBe('foreign_namespace');
+    expect(svgProblem(`<svg ${ns}><unknown:rect/></svg>`)).toBe('foreign_namespace');
+    expect(svgProblem(`<svg ${ns} xmlns:q="http://www.w3.org/2000/svg"><q:handler>x</q:handler></svg>`)).toBe('script');
+    expect(svgProblem(`<svg ${ns} xmlns:l="http://www.w3.org/1999/xlink"><a l:href="&#x6a;avascript:alert(1)"><rect/></a></svg>`)).not.toBeNull();
+    expect(svgProblem(`<svg ${ns}><rect fill="&bogus;"/></svg>`)).toBe('malformed');
+    expect(svgProblem(`<svg ${ns}><g><rect/></svg>`)).toBe('malformed');
+    expect(svgProblem(`<?xml-stylesheet href="#x"?><svg ${ns}/>`)).toBe('stylesheet');
+    expect(svgProblem(`<svg ${ns}><?php echo 1 ?></svg>`)).toBe('malformed');
+    expect(svgProblem(`<svg ${ns}/><svg ${ns}/>`)).toBe('malformed');
+    // Ordinary drawings (also from drawing tools) still pass.
+    expect(svgProblem(`<?xml version="1.0" encoding="UTF-8"?>\n<!-- logo -->\n<svg ${ns} xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" viewBox="0 0 10 10" xml:space="preserve"><sodipodi:namedview inkscape:zoom="1"/><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs><style><![CDATA[.a{fill:url(#g);font-family:"Noto Sans",sans-serif}]]></style><svg:rect class="a" width="10" height="10" fill="url(#g)"/><use xlink:href="#g"/><text x="1" y="5">A &amp; B</text></svg>`)).toBeNull();
+  });
+
   it('videos with a recorded place, tags', () => {
     expect(videoHasLocation(Buffer.concat([Buffer.from('ftypmp42'), Buffer.from([0xa9, 0x78, 0x79, 0x7a]), Buffer.from('+12.97+077.59/')]))).toBe(true);
     expect(videoHasLocation(Buffer.from('ftypmp42 moov trak'))).toBe(false);
@@ -304,6 +333,13 @@ describe('Brand kits and the asset library over the API (M05-01, M05-02)', () =>
     const unsafe = await upload(marketer, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'logo.svg').expect(400);
     expect(unsafe.body.error).toMatchObject({ code: 'asset_svg_unsafe', details: { reason: 'script' } });
     expect((await upload(marketer, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://x.example/a.png"/></svg>'), 'logo.svg').expect(400)).body.error.code).toBe('asset_svg_unsafe');
+    // M05 system test: a namespace prefix or a CSS escape no longer gets past the check.
+    for (const bad of [
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg"><svg:script>alert(1)</svg:script></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml"><h:script>alert(1)</h:script></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5" style="fill:u\\72l(https://evil.example/a)"/></svg>',
+    ])
+      expect((await upload(marketer, Buffer.from(bad), 'logo.svg').expect(400)).body.error.code).toBe('asset_svg_unsafe');
     const big = Buffer.concat([Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">'), Buffer.alloc(1024 * 1024 + 10, 0x20), Buffer.from('</svg>')]);
     expect((await upload(marketer, big, 'big.svg').expect(400)).body.error.code).toBe('asset_too_large');
     const bigPdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(10 * 1024 * 1024 + 1, 0x20)]);
@@ -311,6 +347,13 @@ describe('Brand kits and the asset library over the API (M05-01, M05-02)', () =>
     const video = Buffer.concat([Buffer.from('\0\0\0\x18ftypmp42\0\0\0\0mp42isom', 'latin1'), Buffer.from([0xa9, 0x78, 0x79, 0x7a]), Buffer.from('+12.9+077.5/')]);
     expect((await upload(marketer, video, 'clip.mp4').expect(400)).body.error.code).toBe('asset_video_location');
     expect((await upload(marketer, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]), 'broken.png').expect(400)).body.error.code).toBe('asset_image_unreadable');
+    // M05 system test: a decompression bomb (9000×9000, a small file) is "too large", not "unreadable".
+    const bomb = await sharp({ create: { width: 9000, height: 9000, channels: 3, background: '#ffffff' } }).png({ compressionLevel: 9 }).toBuffer();
+    expect((await upload(marketer, bomb, 'bomb.png').expect(400)).body.error.code).toBe('asset_too_large');
+    // A body over the upload limit: 413 with the "too large" text in the caller's language.
+    const huge = await marketer.post('/v1/assets').set('Accept-Language', 'ar').send({ fileName: 'huge.png', content: 'A'.repeat(22 * 1024 * 1024) }).expect(413);
+    expect(huge.body.error).toMatchObject({ code: 'asset_too_large', message: expect.stringContaining('كبير جدًا') });
+    expect((await marketer.post('/v1/asset-folders').send({ name: 'x'.repeat(1024 * 1024 + 10) }).expect(413)).body.error.code).toBe('payload_too_large');
     // A safe SVG is kept (drawn to PNG for the renditions) and always downloads.
     const safe = (await upload(marketer, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><metadata>author secret</metadata><rect width="20" height="10" fill="#123456"/></svg>'), 'mark.svg').expect(201)).body;
     expect(safe.renditions.find((file: { variant: string }) => file.variant === 'thumb').contentType).toBe('image/png');
