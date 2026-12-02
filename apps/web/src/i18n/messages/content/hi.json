@@ -198,6 +198,7 @@
   "content.font.heading": "हेडिंग",
   "content.font.body": "मुख्य टेक्स्ट",
   "content.font.webSafe": "ज़्यादातर डिवाइस पर",
+  "content.font.system": "सिस्टम फ़ॉन्ट",
   "content.font.google": "Google फ़ॉन्ट",
   "content.font.fallback": "न हो तो: {stack}",
   "content.font.note": "ईमेल और लैंडिंग पेज Google फ़ॉन्ट ख़ुद लोड करते हैं; कोई फ़ॉन्ट न हो तो सूची का अगला फ़ॉन्ट इस्तेमाल होता है। यह ऐप कभी दूसरी साइटों से फ़ॉन्ट लोड नहीं करता।",

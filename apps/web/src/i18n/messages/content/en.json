@@ -198,6 +198,7 @@
   "content.font.heading": "Headings",
   "content.font.body": "Body text",
   "content.font.webSafe": "on most devices",
+  "content.font.system": "System font",
   "content.font.google": "Google font",
   "content.font.fallback": "If missing: {stack}",
   "content.font.note": "Emails and landing pages load Google fonts themselves; where a font is missing, the next font in the list is used. This app never loads fonts from other sites.",

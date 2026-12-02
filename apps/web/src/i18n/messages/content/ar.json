@@ -198,6 +198,7 @@
   "content.font.heading": "العناوين",
   "content.font.body": "نص المحتوى",
   "content.font.webSafe": "متوفر في معظم الأجهزة",
+  "content.font.system": "خط النظام",
   "content.font.google": "خط من Google",
   "content.font.fallback": "عند عدم توفره: {stack}",
   "content.font.note": "تحمّل الرسائل وصفحات الهبوط خطوط Google بنفسها؛ وعند عدم توفر خط يُستخدم الخط التالي في القائمة. لا يحمّل هذا التطبيق الخطوط من مواقع أخرى أبدًا.",

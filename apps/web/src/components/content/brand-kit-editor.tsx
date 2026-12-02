@@ -95,7 +95,7 @@ export function BrandKitEditor(props: { view: BrandKitView; versions: KitVersion
   const failing = checks.filter((check) => check.level === 'fail');
   const setColour = (key: (typeof COLOUR_KEYS)[number], value: string) => setKit({ ...kit, colours: { ...kit.colours, [key]: value } });
   const setFooter = (lang: Lang, field: (typeof FOOTER_FIELDS)[number], value: string) => setKit({ ...kit, footers: { ...kit.footers, [lang]: { ...(kit.footers[lang] ?? EMPTY_FOOTER), [field]: value } } });
-  const fontOptions = v.fonts.map((font) => ({ value: font.key, label: `${font.family} · ${t(font.kind === 'google' ? 'content.font.google' : 'content.font.webSafe')}` }));
+  const fontOptions = v.fonts.map((font) => ({ value: font.key, label: `${font.key === 'system' ? t('content.font.system') : font.family} · ${t(font.kind === 'google' ? 'content.font.google' : 'content.font.webSafe')}` }));
   const fontOf = (key: string) => v.fonts.find((font) => font.key === key) ?? v.fonts[0]!;
 
   async function save() {
