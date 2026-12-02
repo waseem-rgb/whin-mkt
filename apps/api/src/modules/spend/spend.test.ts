@@ -90,6 +90,9 @@ describe('Budget & spend over the API (M03-04, M03-03)', () => {
     await asAdmin(async (client) => {
       await client.query(`UPDATE spend.settings SET source = 'builtin', cursors = '{}', refreshed_at = NULL, refresh_status = 'never', refresh_reason = NULL WHERE tenant_id = $1`, [LOTUS_ID]);
       await client.query(`DELETE FROM integrations.mock_records WHERE tenant_id = $1 AND system = 'finance' AND (external_id LIKE 'test-%' OR kind = 'cost_centre_budget')`, [LOTUS_ID]);
+      // Webhook events received during the run point at the connection: remove them first, or the
+      // delete fails and the leftover connection breaks integrations.test when it runs later.
+      await client.query(`DELETE FROM integrations.inbox_events WHERE connection_id IN (SELECT id FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance')`, [LOTUS_ID]);
       await client.query(`DELETE FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance'`, [LOTUS_ID]);
     });
     await app?.close();
