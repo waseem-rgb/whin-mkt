@@ -147,7 +147,7 @@ export type TemplateDetail = {
   preview: Preview;
   usages: Usage[];
   approvedOnly: boolean;
-  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean; decideAiDraft?: boolean };
+  can: { edit: boolean; submit: boolean; withdraw: boolean; comment: boolean; duplicate: boolean; link: boolean; decideAiDraft?: boolean; changeCategory?: boolean; viewRun?: boolean };
 };
 
 export type TemplateReview = TemplateDetail & VersionInfo & { body: TemplateBody; approvedVersion: number | null; changes: { field: string; before: string | null; after: string | null }[] };
@@ -267,3 +267,7 @@ export function draftReasonText(t: Translate, reason: DraftReason, channel: Chan
   if (reason.message) return reason.field ? `${t(fieldKey(reason.field))}: ${reason.message}` : reason.message;
   return t('templates.ai.reason.other');
 }
+
+/** M05 system test (WD-35): something already scheduled or running whose template version is not approved. */
+export type FlaggedUsage = { itemId: string; name: string; version: number; status: string; type: 'activity' | 'ab_variant'; targetId: string; label: string; variant: string; targetStatus: string; campaign: { id: string; name: string } };
+export type ContentSettings = { approvedOnly: boolean; canEdit: boolean; flagged?: FlaggedUsage[] };

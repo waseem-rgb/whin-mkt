@@ -120,7 +120,8 @@ export class TemplatesService {
       if (sms.segments > SMS_MAX_SEGMENTS) problems.push({ field: 'body.body', code: 'template_sms_too_long' });
       else if (sms.segments > SMS_WARN_SEGMENTS) warnings.push({ code: 'sms_segments', field: 'body.body', params: { segments: sms.segments } });
     }
-    if (text.trim() && !inLanguage(text, target.language, target.language === 'hi')) warnings.push({ code: 'language_mismatch', params: { language: target.language } });
+    // M05 system test: Hindi allows Latin script (Hinglish) only when the brand voice says so (as the agent).
+    if (text.trim() && !inLanguage(text, target.language, target.language === 'hi' && voice.tone.hi.script === 'hinglish')) warnings.push({ code: 'language_mismatch', params: { language: target.language } });
     const footerText = brand.footer ? [brand.footer.senderName, brand.footer.address, brand.footer.unsubscribeLine].filter(Boolean).join('\n') : null;
     return {
       body,
@@ -490,6 +491,9 @@ export class TemplatesService {
       const latest = await this.approval.latest(client, item.id, true);
       if (latest.status === 'awaiting_approval') throw new ApiError(409, 'content_awaiting_approval');
       if (latest.version !== current.latest.version) throw new ApiError(409, 'content_changed_meanwhile');
+      // M05 system test (WD-35): the category was checked and approved with the text (opt-out and
+      // consent rules follow it), so it cannot change once a version is approved; duplicate instead.
+      if (category !== item.category && (await this.hasApprovedVersion(client, item.id))) throw new ApiError(409, 'template_category_locked');
       const itemChanges: Record<string, unknown> = {};
       if (name !== undefined && name !== item.name) itemChanges.name = name;
       if (season !== undefined && season !== item.season) itemChanges.season = season;
@@ -524,6 +528,11 @@ export class TemplatesService {
       }
     });
     return this.get(company, 'en', id);
+  }
+
+  private async hasApprovedVersion(client: pg.PoolClient, itemId: string): Promise<boolean> {
+    const { rowCount } = await client.query(`SELECT 1 FROM content.item_versions WHERE item_id = $1 AND status = 'approved' LIMIT 1`, [itemId]);
+    return Boolean(rowCount);
   }
 
   /** POST /v1/templates/:id/duplicate { name?, brandId? }: a new template from the newest version (a Draft). */
@@ -573,6 +582,8 @@ export class TemplatesService {
       approvedOnly: data.approvedOnly,
       can: {
         edit: editable && latest.status !== 'awaiting_approval',
+        // WD-35: the category is fixed once a version has been approved (duplicate to change it).
+        changeCategory: editable && latest.status !== 'awaiting_approval' && approved === null,
         submit: editable && latest.status === 'draft',
         withdraw: editable && latest.status === 'awaiting_approval' && latest.submitted_by === company.userId,
         comment: this.approval.mayComment(company),
@@ -580,6 +591,9 @@ export class TemplatesService {
         link: can(company, 'campaigns:edit'),
         // M05-05: Accept or Dismiss the AI chip of an AI draft (once, while it is the newest Draft).
         decideAiDraft: editable && Boolean(latest.ai_run_id) && !latest.ai_review && latest.status === 'draft',
+        // M05 system test: the run log only for those who can open the run (its person, or those
+        // who configure agents and are not brand-scoped), as GET /v1/ai/runs/:id decides.
+        viewRun: Boolean(latest.ai_run_id) && can(company, 'agents:use') && (latest.created_by === company.userId || (can(company, 'agents:configure') && company.brandIds === null)),
       },
     };
   }
@@ -742,6 +756,8 @@ export class TemplatesService {
     if (problems.length) throw ApiError.invalidFields(problems);
     return this.database.inTenant(company.tenantId, async (client) => {
       const item = await this.approval.item(client, company, id);
+      // M05 system test: an archived template (e.g. a dismissed AI draft) cannot be used.
+      if (item.archived_at) throw new ApiError(409, 'content_archived');
       const target =
         input.type === 'activity'
           ? (await client.query<{ id: string; name: string; status: string; type: string; campaign_id: string; brand_id: string | null; labels: string[] }>(
@@ -761,7 +777,8 @@ export class TemplatesService {
       const versions = await this.approval.versions(client, item.id);
       const chosen = input.version !== undefined ? versions.find((row) => row.version === input.version) : ([...versions].reverse().find((row) => row.status === 'approved') ?? versions.at(-1));
       if (!chosen) throw ApiError.invalidFields([{ field: 'version', code: 'field_invalid' }]);
-      if (['scheduled', 'running'].includes(target.status) && chosen.status !== 'approved' && (await this.approval.approvedOnly(client))) {
+      // An A/B test waiting for its winner decision still sends (the winner goes to the rest).
+      if (['scheduled', 'running', 'needs_decision'].includes(target.status) && chosen.status !== 'approved' && (await this.approval.approvedOnly(client))) {
         throw new ApiError(409, 'content_not_approved', [], {}, { items: [{ itemId: item.id, name: item.name, version: chosen.version, status: chosen.status }] });
       }
       const before = (await client.query<{ item_id: string; version: number }>(`SELECT item_id, version FROM content.template_usages WHERE used_by_type = $1 AND used_by_id = $2 AND variant = $3`, [input.type, target.id, variant])).rows[0];

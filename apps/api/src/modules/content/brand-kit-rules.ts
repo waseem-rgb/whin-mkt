@@ -145,7 +145,7 @@ export const DEFAULT_KIT: BrandKit = {
 /** What the footer rules need from the country pack and the brand. */
 export type FooterRules = { unsubscribeRequired: boolean; defaultLanguage: Language; packLanguages: Language[] };
 
-export type KitWarning = { code: 'footer_language_missing' | 'registration_missing' | 'font_script_missing' | 'logo_dropped'; language?: Language; field?: string; font?: string };
+export type KitWarning = { code: 'footer_language_missing' | 'registration_missing' | 'font_script_missing'; language?: Language; field?: string; font?: string };
 
 /**
  * A kit from the request body → the cleaned kit, or the field problems. Logos are only checked for

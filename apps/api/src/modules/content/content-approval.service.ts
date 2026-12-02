@@ -77,6 +77,8 @@ export type CommentRow = { id: string; item_id: string; version: number; parent_
 
 /** A refusal of the gate: which items are not approved. */
 export type UnapprovedItem = { itemId: string; name: string; version: number; status: ContentStatus };
+/** M05 system test: something already scheduled or running that uses a version not approved. */
+export type FlaggedUsage = UnapprovedItem & { type: 'activity' | 'ab_variant'; targetId: string; label: string; variant: string; targetStatus: string; campaign: { id: string; name: string } };
 
 export const ITEM_COLUMNS = `i.id, i.kind, i.brand_id, b.name AS brand_name, i.name, i.channel, i.language, i.category, i.season, i.starter_key, i.copied_from,
   i.archived_at, i.sample, i.created_by, i.created_by_name, i.created_at, i.updated_at`;
@@ -112,6 +114,7 @@ export class ContentApprovalService implements OnModuleInit {
       permission: 'content:approve',
       // A sent-back item is changed (a new version) and submitted again from the item itself.
       resubmitFromRecord: true,
+      resubmitFromRecordCode: 'content_resubmit_from_record',
       rejectNeedsComment: true,
       describe: {
         name: { en: 'Content approval', ar: 'اعتماد المحتوى', hi: 'कंटेंट की मंज़ूरी' },
@@ -182,6 +185,13 @@ export class ContentApprovalService implements OnModuleInit {
       if (item.archived_at) throw new ApiError(409, 'content_archived');
       const version = await this.latest(client, item.id, true);
       if (version.status !== 'draft') throw new ApiError(409, 'content_not_draft');
+      // M05 system test (as CW1 for campaigns): a request that was sent back is answered by
+      // submitting again from the template; the old one is closed so nothing is left "Sent back".
+      const { rows: sentBack } = await client.query<{ inbox_request_id: string }>(
+        `SELECT v.inbox_request_id FROM content.item_versions v JOIN inbox.requests r ON r.id = v.inbox_request_id WHERE v.item_id = $1 AND r.status = 'sent_back'`,
+        [item.id],
+      );
+      for (const row of sentBack) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
       const approved = await this.approvedVersion(client, item.id);
       const changes = bodyDiff(approved?.body ?? null, version.body);
       const requestId = await this.inbox.raise(client, {
@@ -270,7 +280,35 @@ export class ContentApprovalService implements OnModuleInit {
   }
 
   settings(company: CompanyContext) {
-    return this.database.inTenant(company.tenantId, async (client) => ({ approvedOnly: await this.approvedOnly(client), canEdit: can(company, 'company:edit') }));
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const approvedOnly = await this.approvedOnly(client);
+      return { approvedOnly, canEdit: can(company, 'company:edit'), flagged: approvedOnly ? await this.flagged(client, company) : [] };
+    });
+  }
+
+  /**
+   * M05 system test (WD-35): activities and A/B tests already Scheduled or Running (or waiting for a
+   * winner) that use a template version that is not approved, e.g. scheduled while the setting was
+   * off. Listed as a warning only; nothing is changed. Agency members see their brands' only.
+   */
+  async flagged(client: pg.PoolClient, company: CompanyContext, campaignId?: string): Promise<FlaggedUsage[]> {
+    const { rows } = await client.query<{ item_id: string; name: string; version: number; status: ContentStatus; used_by_type: 'activity' | 'ab_variant'; used_by_id: string; variant: string; label: string; target_status: string; campaign_id: string; campaign_name: string; brand_id: string | null }>(
+      `SELECT u.item_id, i.name, u.version, v.status, u.used_by_type, u.used_by_id, u.variant, coalesce(a.name, t.name) AS label, coalesce(a.status, t.status) AS target_status,
+              c.id AS campaign_id, c.name AS campaign_name, c.brand_id
+         FROM content.template_usages u
+         JOIN content.items i ON i.id = u.item_id
+         JOIN content.item_versions v ON v.item_id = u.item_id AND v.version = u.version
+         JOIN campaigns.campaigns c ON c.id = u.campaign_id
+         LEFT JOIN campaigns.activities a ON u.used_by_type = 'activity' AND a.id = u.used_by_id AND a.removed_at IS NULL
+         LEFT JOIN campaigns.ab_tests t ON u.used_by_type = 'ab_variant' AND t.id = u.used_by_id
+        WHERE v.status <> 'approved' AND ($1::uuid IS NULL OR u.campaign_id = $1::uuid)
+          AND (a.status IN ('scheduled', 'running') OR t.status IN ('scheduled', 'running', 'needs_decision'))
+        ORDER BY c.name, label, u.variant`,
+      [campaignId ?? null],
+    );
+    return rows
+      .filter((row) => company.brandIds === null || (row.brand_id !== null && company.brandIds.includes(row.brand_id)))
+      .map((row) => ({ itemId: row.item_id, name: row.name, version: row.version, status: row.status, type: row.used_by_type, targetId: row.used_by_id, label: row.label, variant: row.variant, targetStatus: row.target_status, campaign: { id: row.campaign_id, name: row.campaign_name } }));
   }
 
   /** PUT /v1/content-settings { approvedOnly }: Owners and Marketing managers (company:edit). */
@@ -286,8 +324,15 @@ export class ContentApprovalService implements OnModuleInit {
          ON CONFLICT (tenant_id) DO UPDATE SET approved_only = $1, updated_by = $2, updated_at = now()`,
         [value, company.userId],
       );
-      await this.audit.record(client, { action: 'update', record: { type: 'content_settings', id: company.tenantId, label: 'Content approval' }, before: { approvedOnly: before }, after: { approvedOnly: value } });
-      return { approvedOnly: value, canEdit: true };
+      // Switched back on: what is already scheduled with unapproved content is listed (a warning; nothing changes).
+      const flagged = value ? await this.flagged(client, company) : [];
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'content_settings', id: company.tenantId, label: 'Content approval' },
+        before: { approvedOnly: before },
+        after: { approvedOnly: value, ...(flagged.length && { alreadyScheduledNotApproved: flagged.map((row) => `${row.campaign.name} · ${row.label}${row.variant ? ` ${row.variant}` : ''}: ${row.name} v${row.version}`).join('; ').slice(0, 1000) }) },
+      });
+      return { approvedOnly: value, canEdit: true, flagged };
     });
   }
 
@@ -296,18 +341,18 @@ export class ContentApprovalService implements OnModuleInit {
    * / campaign must be Approved, else 409 content_not_approved naming them. Cancelled activities
    * and finished or cancelled A/B tests do not count.
    */
-  async refuseUnapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string } | { campaignId: string }): Promise<void> {
+  async refuseUnapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string; variant?: string } | { campaignId: string }): Promise<void> {
     if (!(await this.approvedOnly(client))) return;
     const unapproved = await this.unapproved(client, scope);
     if (unapproved.length) throw new ApiError(409, 'content_not_approved', [], {}, { items: unapproved });
   }
 
-  async unapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string } | { campaignId: string }): Promise<UnapprovedItem[]> {
+  async unapproved(client: pg.PoolClient, scope: { activityId: string } | { abTestId: string; variant?: string } | { campaignId: string }): Promise<UnapprovedItem[]> {
     const where =
       'activityId' in scope
         ? `u.used_by_type = 'activity' AND u.used_by_id = $1`
         : 'abTestId' in scope
-          ? `u.used_by_type = 'ab_variant' AND u.used_by_id = $1`
+          ? `u.used_by_type = 'ab_variant' AND u.used_by_id = $1${scope.variant ? ' AND u.variant = $2' : ''}`
           : `u.campaign_id = $1
              AND NOT EXISTS (SELECT 1 FROM campaigns.activities a WHERE u.used_by_type = 'activity' AND a.id = u.used_by_id AND (a.status = 'cancelled' OR a.removed_at IS NOT NULL))
              AND NOT EXISTS (SELECT 1 FROM campaigns.ab_tests t WHERE u.used_by_type = 'ab_variant' AND t.id = u.used_by_id AND t.status IN ('completed', 'cancelled'))`;
@@ -317,7 +362,7 @@ export class ContentApprovalService implements OnModuleInit {
          JOIN content.items i ON i.id = u.item_id
          JOIN content.item_versions v ON v.item_id = u.item_id AND v.version = u.version
         WHERE ${where} AND v.status <> 'approved' ORDER BY i.name, u.version`,
-      [id],
+      'abTestId' in scope && scope.variant ? [id, scope.variant] : [id],
     );
     return rows.map((row) => ({ itemId: row.item_id, name: row.name, version: row.version, status: row.status }));
   }

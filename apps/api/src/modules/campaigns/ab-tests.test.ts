@@ -354,6 +354,32 @@ describe('A/B tests over the API (M04-05)', () => {
     await manager.post(`/v1/campaigns/${c.id}/ab-tests/${draft.id}/status`).send({ action: 'cancel' }).expect(409);
   });
 
+  it('M05 system test: a test waiting for a decision takes only approved content; the winner must be approved to go to the rest', async () => {
+    const c = await campaign(manager);
+    await manager.post(`/v1/campaigns/${c.id}/submit`).expect(200);
+    const t = (
+      await manager
+        .post(`/v1/campaigns/${c.id}/ab-tests`)
+        .send(test({ name: 'WA gate', channel: 'whatsapp', variable: 'content', metric: 'click', fallback: 'ask_person', waitHours: 12, startsAt: `${tomorrow}T13:00`, variants: [{ share: '50', content: 'Winter offers. Reply STOP to opt out.' }, { share: '50', content: 'New winter picks. Reply STOP to opt out.' }] }))
+        .expect(201)
+    ).body;
+    await asAdmin((client) => client.query(`UPDATE campaigns.ab_tests SET status = 'needs_decision', audience = 1000 WHERE id = $1`, [t.id]));
+    const brandId = (await owner.get('/v1/brands').expect(200)).body.items.find((b: { name: string }) => b.name === 'Lotus Home').id;
+    const template = (
+      await marketer
+        .post('/v1/templates')
+        .send({ brandId, name: `Gate ${unique()}`, channel: 'whatsapp', language: 'en', category: 'promotional', body: { body: 'Hello {{first_name|there}}, our new collection is here. See you soon!', footer: 'Reply Stop offers to opt out', buttons: [{ type: 'quick_reply', text: 'Stop offers' }] } })
+        .expect(201)
+    ).body;
+    expect((await manager.post(`/v1/templates/${template.id}/usages`).send({ type: 'ab_variant', targetId: t.id, variant: 'B' }).expect(409)).body.error.code).toBe('content_not_approved');
+    // Linked earlier (or with the setting off): picking B as the winner is refused; A (no template) goes.
+    await asAdmin((client) => client.query(`INSERT INTO content.template_usages (tenant_id, item_id, version, used_by_type, used_by_id, variant, campaign_id) VALUES ($1, $2, 1, 'ab_variant', $3, 'B', $4)`, [LOTUS_ID, template.id, t.id, c.id]));
+    const refused = await manager.post(`/v1/campaigns/${c.id}/ab-tests/${t.id}/winner`).send({ label: 'B' }).expect(409);
+    expect(refused.body.error).toMatchObject({ code: 'content_not_approved', details: { items: [expect.objectContaining({ itemId: template.id, version: 1 })] } });
+    expect((await manager.post(`/v1/campaigns/${c.id}/ab-tests/${t.id}/winner`).send({ label: 'A' }).expect(200)).body.winner.label).toBe('A');
+    await asAdmin((client) => client.query(`DELETE FROM content.template_usages WHERE item_id = $1`, [template.id]));
+  });
+
   it('Viewer reads only; agency sees its brand only; another company sees nothing', async () => {
     const page = (await viewer.get(`/v1/campaigns/${DIWALI}/ab-tests`).expect(200)).body;
     expect(page.can.create).toBe(false);

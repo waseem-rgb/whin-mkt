@@ -45,6 +45,7 @@ const kitView = (canEdit = true, keptReason: string | null = null): BrandKitView
     { key: 'poppins', family: 'Poppins', kind: 'google', scripts: ['latin', 'devanagari'], stack: 'Poppins, Arial, sans-serif' },
     { key: 'mukta', family: 'Mukta', kind: 'google', scripts: ['devanagari', 'latin'], stack: 'Mukta, Arial, sans-serif' },
     { key: 'arial', family: 'Arial', kind: 'web-safe', scripts: ['latin', 'arabic'], stack: 'Arial, sans-serif' },
+    { key: 'system', family: 'System font', kind: 'web-safe', scripts: ['latin', 'arabic', 'devanagari'], stack: 'system-ui, sans-serif' },
   ],
   canEdit,
   voiceHref: '/settings/brand-voice',
@@ -109,10 +110,10 @@ describe('Brand kit page (M05-01)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([
-    ['en', 'Primary colour on the background', 'Hard to read (below AA)', 'Keep anyway', 'Easy to read (AA)'],
-    ['ar', 'اللون الأساسي على الخلفية', 'صعب القراءة (أقل من AA)', 'الإبقاء عليه رغم ذلك', 'سهل القراءة (AA)'],
-    ['hi', 'बैकग्राउंड पर प्राइमरी रंग', 'पढ़ने में मुश्किल (AA से कम)', 'फिर भी रखें', 'पढ़ने में आसान (AA)'],
-  ] as const)('shows the contrast check in plain words (%s)', async (locale, pair, fail, keep, aa) => {
+    ['en', 'Primary colour on the background', 'Hard to read (below AA)', 'Keep anyway', 'Easy to read (AA)', 'System font'],
+    ['ar', 'اللون الأساسي على الخلفية', 'صعب القراءة (أقل من AA)', 'الإبقاء عليه رغم ذلك', 'سهل القراءة (AA)', 'خط النظام'],
+    ['hi', 'बैकग्राउंड पर प्राइमरी रंग', 'पढ़ने में मुश्किल (AA से कम)', 'फिर भी रखें', 'पढ़ने में आसान (AA)', 'सिस्टम फ़ॉन्ट'],
+  ] as const)('shows the contrast check in plain words (%s)', async (locale, pair, fail, keep, aa, systemFont) => {
     renderIn(locale, <BrandKitEditor view={kitView()} versions={[]} timeZone="Asia/Kolkata" />);
     expect(screen.getByText(pair)).toBeInTheDocument();
     expect(screen.getByText(fail)).toBeInTheDocument();
@@ -121,6 +122,8 @@ describe('Brand kit page (M05-01)', () => {
     // Body text #1f2937 on white is AAA; button text on orange passes AA.
     expect(screen.getAllByText(new RegExp(aa.replace(/[()]/g, '\\$&'))).length).toBeGreaterThan(0);
     expect(await screen.findByText('Playful and warm.')).toBeInTheDocument();
+    // M05 system test: the system font's name is translated.
+    expect(screen.getAllByText(new RegExp(`^${systemFont} ·`)).length).toBeGreaterThan(0);
   });
 
   it('a failing pair needs "keep anyway" and a reason before saving; the reason is sent', async () => {

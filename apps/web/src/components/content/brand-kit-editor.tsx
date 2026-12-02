@@ -95,7 +95,7 @@ export function BrandKitEditor(props: { view: BrandKitView; versions: KitVersion
   const failing = checks.filter((check) => check.level === 'fail');
   const setColour = (key: (typeof COLOUR_KEYS)[number], value: string) => setKit({ ...kit, colours: { ...kit.colours, [key]: value } });
   const setFooter = (lang: Lang, field: (typeof FOOTER_FIELDS)[number], value: string) => setKit({ ...kit, footers: { ...kit.footers, [lang]: { ...(kit.footers[lang] ?? EMPTY_FOOTER), [field]: value } } });
-  const fontOptions = v.fonts.map((font) => ({ value: font.key, label: `${font.family} · ${t(font.kind === 'google' ? 'content.font.google' : 'content.font.webSafe')}` }));
+  const fontOptions = v.fonts.map((font) => ({ value: font.key, label: `${font.key === 'system' ? t('content.font.system') : font.family} · ${t(font.kind === 'google' ? 'content.font.google' : 'content.font.webSafe')}` }));
   const fontOf = (key: string) => v.fonts.find((font) => font.key === key) ?? v.fonts[0]!;
 
   async function save() {
@@ -179,10 +179,12 @@ export function BrandKitEditor(props: { view: BrandKitView; versions: KitVersion
             <ul className="content-logos">
               {LOGO_SLOTS.map((slot) => {
                 const logo = logos[slot];
+                // M05 system test: a company-wide logo set by the company (an Agency member cannot see it) is kept as it is.
+                const hidden = !logo && Boolean(kit.logos[slot]);
                 return (
                   <li key={slot} className={`content-logo content-logo-${slot}`}>
                     <span className="content-logo-label">{t(`content.logo.${slot}` as MessageKey)}</span>
-                    <span className="content-logo-frame">{logo ? <img src={fileUrl(logo.url)} alt={logo.name} /> : <span className="content-muted">{t('content.logo.none')}</span>}</span>
+                    <span className="content-logo-frame">{logo ? <img src={fileUrl(logo.url)} alt={logo.name} /> : <span className="content-muted">{t(hidden ? 'content.logo.companyWide' : 'content.logo.none')}</span>}</span>
                     {errors[`logos.${slot}`] && (
                       <span className="field-error" role="alert">
                         {errors[`logos.${slot}`]}
@@ -193,7 +195,7 @@ export function BrandKitEditor(props: { view: BrandKitView; versions: KitVersion
                         <Button size="sm" onClick={() => setPicking(slot)}>
                           {t(logo ? 'content.logo.change' : 'content.logo.pick')}
                         </Button>
-                        {logo && (
+                        {(logo || hidden) && (
                           <Button
                             size="sm"
                             variant="tertiary"

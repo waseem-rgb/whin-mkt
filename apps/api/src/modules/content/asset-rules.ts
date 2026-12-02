@@ -54,23 +54,26 @@ function looksLikeSvg(data: Buffer): boolean {
 }
 
 /**
- * WD-33: an SVG is accepted only when it can do nothing but draw. Refused: scripts, event
- * handlers, javascript: links, foreignObject (HTML inside), DOCTYPE/ENTITY (entity tricks),
- * style sheets, links or url() to anything outside the file (only "#id" and embedded raster
- * images), embedded frames and media, and animations that change links. Returns the first reason,
- * or null when it is safe.
+ * WD-33: an SVG is accepted only when it can do nothing but draw. Two layers, both must pass:
+ * 1. a quick text scan (scripts, handlers, javascript:, DOCTYPE/ENTITY, style sheets, url());
+ * 2. a real XML walk ({@link svgStructureProblem}): every element and attribute is judged by its
+ *    namespace and local name whatever its prefix ("svg:script", "h:script" are scripts), only the
+ *    SVG, XLink and drawing-tool metadata namespaces are allowed, and style text (style
+ *    attributes, presentation attributes and <style>) may not use CSS escapes ("\"), url() to
+ *    anything outside the file, image-set(), image(), @import and similar.
+ * When in doubt the file is refused. Returns the first reason, or null when it is safe.
  */
 export function svgProblem(text: string): string | null {
   const checks: [RegExp, string][] = [
-    [/<script[\s>/]/i, 'script'],
+    [/<([\w.-]+:)?script[\s>/]/i, 'script'],
     [/\son[a-z]+\s*=/i, 'event_handler'],
     [/javascript\s*:/i, 'javascript_link'],
-    [/<foreignObject[\s>/]/i, 'foreign_object'],
+    [/<([\w.-]+:)?foreignObject[\s>/]/i, 'foreign_object'],
     [/<!DOCTYPE|<!ENTITY/i, 'doctype'],
     [/<\?xml-stylesheet/i, 'stylesheet'],
     [/@import/i, 'stylesheet'],
-    [/<(iframe|embed|object|audio|video|link|meta|base)[\s>/]/i, 'embedded_content'],
-    [/<(set|animate)\b[^>]*attributeName\s*=\s*["']?(xlink:)?href/i, 'animated_link'],
+    [/<([\w.-]+:)?(iframe|embed|object|audio|video|link|meta|base)[\s>/]/i, 'embedded_content'],
+    [/<([\w.-]+:)?(set|animate)\b[^>]*attributeName\s*=\s*["']?([\w.-]+:)?href/i, 'animated_link'],
   ];
   for (const [pattern, reason] of checks) if (pattern.test(text)) return reason;
   // Every href / xlink:href / src points inside the file or is an embedded raster image.
@@ -81,6 +84,214 @@ export function svgProblem(text: string): string | null {
   // Unquoted links are refused outright.
   if (/(?:xlink:href|href|src)\s*=\s*[^"'\s>]/i.test(text)) return 'external_reference';
   for (const match of text.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi)) if (!match[2]!.trim().startsWith('#')) return 'external_reference';
+  return svgStructureProblem(text);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const XLINK_NS = 'http://www.w3.org/1999/xlink';
+const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+/** Namespaces an SVG may use: SVG, XLink, and the inert metadata of common drawing tools. */
+const ALLOWED_NAMESPACES = new Set([
+  SVG_NS,
+  XLINK_NS,
+  XML_NS,
+  'http://www.inkscape.org/namespaces/inkscape',
+  'http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd',
+  'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
+  'http://creativecommons.org/ns#',
+  'http://purl.org/dc/elements/1.1/',
+]);
+/** SVG elements that run code, show HTML, load other documents or play media. */
+const REFUSED_ELEMENTS: Record<string, string> = {
+  script: 'script',
+  handler: 'script',
+  listener: 'event_handler',
+  foreignobject: 'foreign_object',
+  iframe: 'embedded_content',
+  embed: 'embedded_content',
+  object: 'embedded_content',
+  audio: 'embedded_content',
+  video: 'embedded_content',
+  link: 'embedded_content',
+  meta: 'embedded_content',
+  base: 'embedded_content',
+  'font-face-uri': 'external_reference',
+  tbreak: 'embedded_content',
+};
+/** Attributes that point at something: inside the file ("#id") or an embedded raster image only. */
+const LINK_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'data', 'codebase']);
+
+function decodeXmlEntities(value: string): string | null {
+  let bad = false;
+  const out = value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);?/gi, (entity, body: string) => {
+    if (!entity.endsWith(';')) {
+      bad = true;
+      return '';
+    }
+    const named: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+    if (body[0] === '#') {
+      const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      if (!Number.isFinite(code) || code > 0x10ffff) {
+        bad = true;
+        return '';
+      }
+      return String.fromCodePoint(code);
+    }
+    if (!(body in named)) bad = true;
+    return named[body] ?? '';
+  });
+  return bad ? null : out;
+}
+
+/** Style text (CSS) that could load something or hide a word behind an escape. */
+function cssProblem(css: string): string | null {
+  if (css.includes('\\')) return 'css_escape';
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, ' ').toLowerCase();
+  if (/@import|@font-face|@namespace|-moz-binding|behaviou?r\s*:|expression\s*\(/.test(text)) return 'stylesheet';
+  if (/(image-set|image|cross-fade|element|src|paint)\s*\(/.test(text)) return 'external_reference';
+  for (const match of text.matchAll(/url\s*\(\s*(["']?)([^)]*?)\1\s*\)/g)) if (!match[2]!.trim().startsWith('#')) return 'external_reference';
+  if (/url\s*\(/.test(text.replace(/url\s*\(\s*(["']?)\s*#[^)]*?\1\s*\)/g, ''))) return 'external_reference';
+  return null;
+}
+
+type Scope = Map<string, string>;
+
+/**
+ * WD-33 second layer: a strict, namespace-aware walk over the SVG as XML (no DTD). Anything it
+ * cannot read with certainty (other processing instructions, unknown entities, unbalanced tags,
+ * unknown namespaces or prefixes) is refused.
+ */
+export function svgStructureProblem(text: string): string | null {
+  const source = text.replace(/^\uFEFF/, '');
+  const stack: { name: string; scope: Scope }[] = [];
+  let index = 0;
+  let rootSeen = false;
+  let styleDepth = -1;
+  let styleText = '';
+  const rootScope: Scope = new Map([['xml', XML_NS], ['xmlns', 'xmlns']]);
+  const scopeNow = () => stack[stack.length - 1]?.scope ?? rootScope;
+  while (index < source.length) {
+    const lt = source.indexOf('<', index);
+    const chunk = source.slice(index, lt === -1 ? source.length : lt);
+    if (chunk) {
+      if (!stack.length && chunk.trim()) return 'malformed';
+      const decoded = decodeXmlEntities(chunk);
+      if (decoded === null) return 'malformed';
+      if (styleDepth !== -1) styleText += decoded;
+    }
+    if (lt === -1) break;
+    if (source.startsWith('<!--', lt)) {
+      const close = source.indexOf('-->', lt + 4);
+      if (close === -1) return 'malformed';
+      index = close + 3;
+      continue;
+    }
+    if (source.startsWith('<![CDATA[', lt)) {
+      if (!stack.length) return 'malformed';
+      const close = source.indexOf(']]>', lt + 9);
+      if (close === -1) return 'malformed';
+      if (styleDepth !== -1) styleText += source.slice(lt + 9, close);
+      index = close + 3;
+      continue;
+    }
+    if (source.startsWith('<!', lt)) return 'doctype';
+    if (source.startsWith('<?', lt)) {
+      const close = source.indexOf('?>', lt + 2);
+      if (close === -1) return 'malformed';
+      // Only the XML declaration, only before everything else.
+      const instruction = source.slice(lt, close + 2);
+      if (/^<\?xml-stylesheet/i.test(instruction)) return 'stylesheet';
+      if (rootSeen || stack.length || source.slice(0, lt).trim() || !/^<\?xml\s/.test(instruction)) return 'malformed';
+      index = close + 2;
+      continue;
+    }
+    if (source.startsWith('</', lt)) {
+      const match = /^<\/([A-Za-z_][\w.:-]*)\s*>/.exec(source.slice(lt));
+      if (!match) return 'malformed';
+      const open = stack.pop();
+      if (!open || open.name !== match[1]) return 'malformed';
+      if (styleDepth === stack.length) {
+        const problem = cssProblem(styleText);
+        if (problem) return problem;
+        styleDepth = -1;
+        styleText = '';
+      }
+      index = lt + match[0].length;
+      continue;
+    }
+    // A start tag: name, attributes, ">" or "/>".
+    const nameMatch = /^<([A-Za-z_][\w.:-]*)/.exec(source.slice(lt));
+    if (!nameMatch) return 'malformed';
+    if (!stack.length && rootSeen) return 'malformed';
+    const qname = nameMatch[1]!;
+    let cursor = lt + nameMatch[0].length;
+    const attributes: [string, string][] = [];
+    let selfClosing = false;
+    for (;;) {
+      const rest = source.slice(cursor);
+      const end = /^\s*(\/?)>/.exec(rest);
+      if (end) {
+        selfClosing = end[1] === '/';
+        cursor += end[0].length;
+        break;
+      }
+      const attribute = /^\s+([A-Za-z_][\w.:-]*)\s*=\s*("([^"<]*)"|'([^'<]*)')/.exec(rest);
+      if (!attribute) return 'malformed';
+      const value = decodeXmlEntities(attribute[3] ?? attribute[4] ?? '');
+      if (value === null) return 'malformed';
+      if (attributes.some(([name]) => name === attribute[1])) return 'malformed';
+      attributes.push([attribute[1]!, value]);
+      cursor += attribute[0].length;
+    }
+    // Namespace declarations first (they apply to this element and its attributes).
+    const scope: Scope = new Map(scopeNow());
+    for (const [name, value] of attributes) {
+      if (name === 'xmlns') {
+        if (value !== SVG_NS) return 'foreign_namespace';
+        scope.set('', value);
+      } else if (name.startsWith('xmlns:')) {
+        const prefix = name.slice(6);
+        if (!prefix || prefix === 'xml' || prefix === 'xmlns' || !ALLOWED_NAMESPACES.has(value) || value === XML_NS) return 'foreign_namespace';
+        scope.set(prefix, value);
+      }
+    }
+    const resolve = (name: string, isElement: boolean): { ns: string; local: string } | null => {
+      const colon = name.indexOf(':');
+      if (colon === -1) return { ns: isElement ? (scope.get('') ?? SVG_NS) : '', local: name };
+      if (name.indexOf(':', colon + 1) !== -1) return null;
+      const ns = scope.get(name.slice(0, colon));
+      return ns ? { ns, local: name.slice(colon + 1) } : null;
+    };
+    const element = resolve(qname, true);
+    if (!element || !ALLOWED_NAMESPACES.has(element.ns) || element.ns === XLINK_NS || element.ns === XML_NS) return 'foreign_namespace';
+    const local = element.local.toLowerCase();
+    if (REFUSED_ELEMENTS[local]) return REFUSED_ELEMENTS[local]!;
+    if (!stack.length && !(element.ns === SVG_NS && local === 'svg')) return 'malformed';
+    for (const [name, value] of attributes) {
+      if (name === 'xmlns' || name.startsWith('xmlns:')) continue;
+      const attribute = resolve(name, false);
+      if (!attribute || !(attribute.ns === '' || ALLOWED_NAMESPACES.has(attribute.ns))) return 'foreign_namespace';
+      const attributeLocal = attribute.local.toLowerCase();
+      if (attributeLocal.startsWith('on')) return 'event_handler';
+      if (/javascript\s*:|vbscript\s*:|data\s*:\s*text/i.test(value.replace(/[\s\u0000-\u001f]/g, ''))) return 'javascript_link';
+      if (LINK_ATTRIBUTES.has(attributeLocal)) {
+        const link = value.trim();
+        if (!(link.startsWith('#') || /^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=\s]*$/i.test(link))) return 'external_reference';
+      }
+      if ((local === 'set' || local === 'animate' || local === 'animatetransform' || local === 'animatemotion') && attributeLocal === 'attributename' && /href|^on/i.test(value)) return 'animated_link';
+      // Every attribute value may be read as CSS (style, fill, filter, mask, cursor…).
+      const problem = cssProblem(value);
+      if (problem) return problem;
+    }
+    if (local === 'style' && !selfClosing) {
+      styleDepth = stack.length;
+      styleText = '';
+    }
+    rootSeen = true;
+    if (!selfClosing) stack.push({ name: qname, scope });
+    index = cursor;
+  }
+  if (stack.length || !rootSeen) return 'malformed';
   return null;
 }
 
@@ -179,9 +390,12 @@ export async function processImage(data: Buffer, type: AssetType): Promise<Proce
   try {
     input = sharp(data, { ...options, animated: type === 'image/gif' || type === 'image/webp' });
     meta = await input.metadata();
-  } catch {
+  } catch (error) {
+    // The size comes from the file's header, before any decoding (a small file can unpack huge).
+    if (error instanceof Error && /pixel limit|exceeds/i.test(error.message)) throw new Error('too_many_pixels');
     throw new Error('unreadable');
   }
+  if ((meta.width ?? 0) * (meta.pageHeight ?? meta.height ?? 0) > MAX_PIXELS) throw new Error('too_many_pixels');
   try {
     let original: StoredFile;
     if (type === 'image/svg+xml') {

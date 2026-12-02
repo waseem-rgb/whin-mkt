@@ -271,11 +271,13 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           >
             <p className="content-muted">{t('templates.ai.editorText')}</p>
           </AiChip>
-          <div className="tpl-draft-actions">
-            <Button variant="tertiary" size="sm" icon="info" onClick={() => setRunLog(true)}>
-              {t('templates.ai.runLog')}
-            </Button>
-          </div>
+          {template?.can.viewRun && (
+            <div className="tpl-draft-actions">
+              <Button variant="tertiary" size="sm" icon="info" onClick={() => setRunLog(true)}>
+                {t('templates.ai.runLog')}
+              </Button>
+            </div>
+          )}
           {runLog && <AiRunLog runId={latest.aiDraft.runId} onClose={() => setRunLog(false)} />}
         </div>
       )}
@@ -291,9 +293,9 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
               <TextField label={t('templates.field.name')} value={name} readOnly={!editable} error={errors.name} maxLength={120} onChange={(event) => setName(event.target.value)} />
               <SelectField
                 label={t('templates.field.category')}
-                help={t('templates.categoryHelp')}
+                help={template && template.can.changeCategory === false && editable ? t('templates.categoryLocked') : t('templates.categoryHelp')}
                 value={category}
-                disabled={!editable}
+                disabled={!editable || (Boolean(template) && template?.can.changeCategory === false)}
                 options={CATEGORIES.map((value) => ({ value, label: t(`templates.category.${value}` as MessageKey) }))}
                 onChange={(event) => setCategory(event.target.value as Category)}
               />

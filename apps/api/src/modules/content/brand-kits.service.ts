@@ -229,7 +229,9 @@ export class BrandKitsService {
       const { kit, problems } = parseKit(input.kit, rules);
       const kept = parseKept(input.contrastKeep);
       problems.push(...kept.problems);
-      problems.push(...(await this.logoProblems(client, company, brand, kit)));
+      // A logo already in the kit (same slot) stays acceptable even when this person cannot pick it
+      // (an Agency member and a company-wide logo); a newly chosen one must be theirs to choose.
+      problems.push(...(await this.logoProblems(client, company, brand, kit, (await this.latest(client, brand.id))?.kit ?? null)));
       if (problems.length) throw ApiError.invalidFields(problems);
       return this.append(client, company, brand, kit, kept.kept, { note, restoredFrom: null });
     });
@@ -244,32 +246,35 @@ export class BrandKitsService {
       const old = /^\d{1,6}$/.test(number) ? (await client.query<VersionRow>('SELECT * FROM content.brand_kit_versions WHERE brand_id = $1 AND version = $2', [brand.id, Number(number)])).rows[0] : undefined;
       if (!old) throw ApiError.notFound();
       const kit: BrandKit = structuredClone(old.kit);
-      // A logo deleted or archived since is left out (said in the answer), never brought back.
-      const dropped: KitWarning[] = [];
-      if ((await this.logoProblems(client, company, brand, kit)).length) {
-        for (const slot of LOGO_SLOTS) {
-          const single = { ...kit, logos: { light: null, dark: null, icon: null, [slot]: kit.logos[slot] } };
-          if (kit.logos[slot] && (await this.logoProblems(client, company, brand, single)).length) {
-            kit.logos[slot] = null;
-            dropped.push({ code: 'logo_dropped', field: `logos.${slot}` });
-          }
-        }
-      }
+      // M05 system test: a logo is never dropped silently. The version's own logos count as already
+      // chosen; one archived, deleted or moved to another brand since refuses the restore.
+      const logoProblems = await this.logoProblems(client, company, brand, kit, old.kit);
+      if (logoProblems.length) throw new ApiError(409, 'brand_kit_restore_logo_gone', [], {}, { slots: logoProblems.map((problem) => problem.field.replace('logos.', '')) });
       // The reasons given for that version's colours still stand (the colours are the same).
       const kept = new Map(old.contrast_kept.map((item) => [item.pair, item.reason]));
-      return this.append(client, company, brand, kit, kept, { note: '', restoredFrom: old.version }, dropped);
+      return this.append(client, company, brand, kit, kept, { note: '', restoredFrom: old.version });
     });
   }
 
-  private async logoProblems(client: pg.PoolClient, company: CompanyContext, brand: BrandRow, kit: BrandKit) {
-    const assets = await this.logoAssets(client, company, kit);
+  /**
+   * Each logo must be an active image of this brand or a company-wide one. A newly chosen logo must
+   * also be one this person may see (Agency: their brands' assets only); one already in `current`
+   * at the same slot is kept even when they cannot see it (a company-wide logo the company set).
+   */
+  private async logoProblems(client: pg.PoolClient, company: CompanyContext, brand: BrandRow, kit: BrandKit, current: BrandKit | null) {
+    const ids = LOGO_SLOTS.map((slot) => kit.logos[slot]).filter((id): id is string => Boolean(id));
+    const { rows } = ids.length
+      ? await client.query<{ id: string; kind: string; status: string; brand_id: string | null }>(`SELECT id, kind, status, brand_id FROM content.assets WHERE id = ANY($1::uuid[])`, [ids])
+      : { rows: [] };
+    const assets = new Map(rows.map((row) => [row.id, row]));
     const problems: { field: string; code: 'brand_kit_logo_invalid' }[] = [];
     for (const slot of LOGO_SLOTS) {
       const id = kit.logos[slot];
       if (!id) continue;
       const asset = assets.get(id);
-      // An active image of this brand, or a company-wide one.
-      if (!asset || asset.kind !== 'image' || asset.status !== 'active' || (asset.brand_id !== null && asset.brand_id !== brand.id)) problems.push({ field: `logos.${slot}`, code: 'brand_kit_logo_invalid' });
+      const valid = asset && asset.kind === 'image' && asset.status === 'active' && (asset.brand_id === null || asset.brand_id === brand.id);
+      const visible = asset && (company.brandIds === null || (asset.brand_id !== null && company.brandIds.includes(asset.brand_id)));
+      if (!valid || !(visible || current?.logos[slot] === id)) problems.push({ field: `logos.${slot}`, code: 'brand_kit_logo_invalid' });
     }
     return problems;
   }

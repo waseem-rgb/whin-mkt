@@ -867,6 +867,12 @@ const MESSAGES = {
     ar: 'هذه الحملة بانتظار القرار في صندوق الوارد، لذا لا يمكن تغيير أنشطتها الآن. انتظر القرار أو اسحب الطلب أولًا. لا يزال بإمكانك إدخال النتائج.',
     hi: 'यह कैंपेन इनबॉक्स में फ़ैसले का इंतज़ार कर रहा है, इसलिए अभी इसकी गतिविधियाँ नहीं बदल सकतीं। फ़ैसले का इंतज़ार करें या पहले अनुरोध वापस लें। नतीजे अब भी डाले जा सकते हैं।',
   },
+  // M05-04 (system test): content is resubmitted from the template
+  content_resubmit_from_record: {
+    en: 'Change the content and submit it again from its page: it is checked again there.',
+    ar: 'عدّل المحتوى وأرسله مرة أخرى من صفحته: سيُفحص هناك من جديد.',
+    hi: 'कंटेंट बदलें और उसे उसके पेज से फिर से सबमिट करें: वहाँ उसकी फिर से जाँच होती है।',
+  },
   resubmit_from_record: {
     en: 'Change the campaign and submit it again from the campaign’s page: it is checked again there.',
     ar: 'عدّل الحملة وأرسلها مرة أخرى من صفحة الحملة: ستُفحص هناك من جديد.',
@@ -898,6 +904,12 @@ const MESSAGES = {
     ar: 'اذكر سبب الإبقاء على زوج الألوان هذا (5 أحرف على الأقل).',
     hi: 'बताएँ कि आप यह रंग-जोड़ी क्यों रख रहे हैं (कम से कम 5 अक्षर)।',
   },
+  // M05-01 (system test): restore never drops a logo silently
+  brand_kit_restore_logo_gone: {
+    en: 'This version uses a logo that has been archived, deleted or moved to another brand since, so it was not restored. Restore the asset in the library, or change the logo in the current kit and save.',
+    ar: 'يستخدم هذا الإصدار شعارًا أُرشف أو حُذف أو نُقل إلى علامة أخرى منذ ذلك الحين، لذا لم تتم استعادته. استعد الملف في المكتبة، أو غيّر الشعار في الهوية الحالية واحفظها.',
+    hi: 'यह संस्करण ऐसा लोगो इस्तेमाल करता है जो तब से आर्काइव, डिलीट या किसी दूसरे ब्रांड में चला गया है, इसलिए इसे वापस नहीं लाया गया। लाइब्रेरी में एसेट वापस लाएँ, या मौजूदा किट में लोगो बदलकर सेव करें।',
+  },
   brand_kit_logo_invalid: {
     en: 'Pick an active image from the asset library, of this brand or for all brands.',
     ar: 'اختر صورة نشطة من مكتبة الملفات، لهذه العلامة أو لكل العلامات.',
@@ -925,9 +937,9 @@ const MESSAGES = {
     hi: 'यह फ़ाइल बहुत बड़ी है। इमेज और PDF 10 MB तक, SVG 1 MB तक और वीडियो 15 MB तक हो सकते हैं (और इमेज 40 मेगापिक्सल तक)।',
   },
   asset_svg_unsafe: {
-    en: 'This SVG contains scripts, event handlers or links to other files, so it was refused. Export it again without them, or upload a PNG.',
-    ar: 'يحتوي ملف SVG هذا على نصوص برمجية أو معالجات أحداث أو روابط لملفات أخرى، لذا رُفض. صدّره مرة أخرى بدونها، أو ارفع صورة PNG.',
-    hi: 'इस SVG में स्क्रिप्ट, इवेंट हैंडलर या दूसरी फ़ाइलों के लिंक हैं, इसलिए इसे अस्वीकार किया गया। इसे उनके बिना फिर से एक्सपोर्ट करें, या PNG अपलोड करें।',
+    en: 'This SVG contains scripts, event handlers, links to other files or parts that cannot be checked (other XML namespaces, CSS escapes), so it was refused. Export it again as a plain SVG, or upload a PNG.',
+    ar: 'يحتوي ملف SVG هذا على نصوص برمجية أو معالجات أحداث أو روابط لملفات أخرى أو أجزاء لا يمكن فحصها (نطاقات XML أخرى أو رموز هروب CSS)، لذا رُفض. صدّره مرة أخرى كملف SVG بسيط، أو ارفع صورة PNG.',
+    hi: 'इस SVG में स्क्रिप्ट, इवेंट हैंडलर, दूसरी फ़ाइलों के लिंक या ऐसे हिस्से हैं जिन्हें जाँचा नहीं जा सकता (दूसरे XML नेमस्पेस, CSS एस्केप), इसलिए इसे अस्वीकार किया गया। इसे सादे SVG के रूप में फिर से एक्सपोर्ट करें, या PNG अपलोड करें।',
   },
   asset_video_location: {
     en: 'This video stores the place where it was recorded (location data). Export it again without location, then upload it.',
@@ -1128,6 +1140,12 @@ const MESSAGES = {
     en: 'This content is not waiting for approval.',
     ar: 'هذا المحتوى ليس بانتظار الاعتماد.',
     hi: 'यह कंटेंट मंज़ूरी का इंतज़ार नहीं कर रहा है।',
+  },
+  // M05-04 (system test): the category is part of what was approved
+  template_category_locked: {
+    en: 'The category cannot change once a version of this template has been approved: the approval checked the text for this category. Duplicate the template to use another category.',
+    ar: 'لا يمكن تغيير الفئة بعد اعتماد إصدار من هذا القالب، لأن الاعتماد راجع النص لهذه الفئة. انسخ القالب لاستخدام فئة أخرى.',
+    hi: 'इस टेम्पलेट का कोई संस्करण मंज़ूर होने के बाद श्रेणी नहीं बदली जा सकती, क्योंकि मंज़ूरी में टेक्स्ट इसी श्रेणी के लिए जाँचा गया था। दूसरी श्रेणी के लिए टेम्पलेट की कॉपी बनाएँ।',
   },
   content_awaiting_approval: {
     en: 'This content is waiting for approval and cannot be changed. Withdraw it first.',

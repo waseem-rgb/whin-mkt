@@ -258,6 +258,13 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     await agency.post('/v1/templates/preview').send({ brandId: brand('Lotus Kids'), channel: 'push', language: 'en', body: { title: 'x', body: 'x' } }).expect(404);
   });
 
+  it('M05 system test: a Hindi template written entirely in English gets the wrong-language warning (a warning only)', async () => {
+    const saved = (await marketer.post('/v1/templates').send({ brandId: brand('Lotus Home'), name: `Hindi ${unique()}`, channel: 'push', language: 'hi', category: 'promotional', body: { title: 'New arrivals', body: 'Our new collection is in the stores now.' } }).expect(201)).body;
+    expect(saved.latest.warnings).toContainEqual(expect.objectContaining({ code: 'language_mismatch' }));
+    const hindi = (await marketer.post('/v1/templates').send({ brandId: brand('Lotus Home'), name: `Hindi ${unique()}`, channel: 'push', language: 'hi', category: 'promotional', body: { title: 'नया कलेक्शन', body: 'हमारा नया कलेक्शन अब स्टोर में है।' } }).expect(201)).body;
+    expect(hindi.latest.warnings).not.toContainEqual(expect.objectContaining({ code: 'language_mismatch' }));
+  });
+
   it('content checks and the country pack decide: blocks refuse the save, warnings are kept with the version', async () => {
     const base = { brandId: brand('Lotus Home'), name: `Checks ${unique()}`, language: 'en', category: 'promotional' };
     const noOptOut = await marketer.post('/v1/templates').send({ ...base, channel: 'sms', body: { body: 'Diwali offers at {{brand_name}} this week.' } }).expect(422);
@@ -351,6 +358,14 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     // Editing the approved template: a new Draft version; version 2 stays approved and usable.
     const v3 = (await marketer.put(`/v1/templates/${created.id}`).send({ body: whatsapp({ body: 'Hello {{first_name|there}}, lamps and gifts are in. Code {{offer_code}}. See you!' }) }).expect(200)).body;
     expect(v3).toMatchObject({ version: 3, status: 'draft', approvedVersion: 2 });
+    // M05 system test: the category was approved with the text; it cannot change any more (duplicate instead).
+    expect(v3.can.changeCategory).toBe(false);
+    expect((await marketer.put(`/v1/templates/${created.id}`).send({ category: 'transactional' }).expect(409)).body.error.code).toBe('template_category_locked');
+    expect((await marketer.get(`/v1/templates/${created.id}/versions/2`).expect(200)).body.category ?? (await marketer.get(`/v1/templates/${created.id}`).expect(200)).body.category).toBe('promotional');
+    // Before any approval it can change (a new Draft version, checked for the new category).
+    const fresh = await createWhatsapp(marketer);
+    expect(fresh.can.changeCategory).toBe(true);
+    expect((await marketer.put(`/v1/templates/${fresh.id}`).send({ category: 'transactional' }).expect(200)).body).toMatchObject({ category: 'transactional', version: 2, status: 'draft' });
     // The approver's review: preview, checks and the difference from the last approved version.
     await marketer.post(`/v1/templates/${created.id}/submit`).expect(200);
     const review = (await manager.get(`/v1/templates/${created.id}/versions/3/review`).expect(200)).body;
@@ -362,6 +377,23 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     await marketer.post(`/v1/templates/${created.id}/withdraw`).expect(200);
     expect((await marketer.get(`/v1/templates/${created.id}`).expect(200)).body.status).toBe('draft');
     expect((await manager.get(`/v1/inbox/${await inboxRequest(created.id)}`).expect(200)).body.status).toBe('withdrawn');
+  });
+
+  it('M05 system test: resubmitting a sent-back template from its page closes the old Inbox request; Inbox Resubmit uses content wording', async () => {
+    const created = await createWhatsapp(marketer);
+    await marketer.post(`/v1/templates/${created.id}/submit`).expect(200);
+    const first = await inboxRequest(created.id);
+    await manager.post(`/v1/inbox/${first}/send-back`).send({ comment: 'Shorter, please.' }).expect(200);
+    expect((await marketer.get(`/v1/inbox/${first}`).expect(200)).body.status).toBe('sent_back');
+    const resubmit = await marketer.post(`/v1/inbox/${first}/resubmit`).send({}).expect(409);
+    expect(resubmit.body.error.code).toBe('content_resubmit_from_record');
+    expect(resubmit.body.error.message).not.toMatch(/campaign/i);
+    await marketer.put(`/v1/templates/${created.id}`).send({ body: whatsapp({ body: 'Hello {{first_name|there}}, new picks are in. See you!' }) }).expect(200);
+    await marketer.post(`/v1/templates/${created.id}/submit`).expect(200);
+    expect((await marketer.get(`/v1/inbox/${first}`).expect(200)).body.status).toBe('withdrawn');
+    const second = await inboxRequest(created.id);
+    expect(second).not.toBe(first);
+    expect((await manager.get(`/v1/inbox/${second}`).expect(200)).body.status).toBe('awaiting_approval');
   });
 
   it('the seeded flow: the Republic Day email waits for Kavya or Priya, not for Arjun who raised it', async () => {
@@ -379,7 +411,7 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
   // ------------------------------------------------------------ the scheduling gate
 
   it('only approved content can be scheduled: activities, A/B variants and campaign submission (setting on and off)', async () => {
-    expect((await viewer.get('/v1/content-settings').expect(200)).body).toEqual({ approvedOnly: true, canEdit: false });
+    expect((await viewer.get('/v1/content-settings').expect(200)).body).toEqual({ approvedOnly: true, canEdit: false, flagged: [] });
     await marketer.put('/v1/content-settings').send({ approvedOnly: false }).expect(403);
     const campaign = (
       await manager
@@ -408,9 +440,21 @@ describe('Templates and content approval over the API (M05-03, M05-04)', () => {
     // The setting off: the same steps go through.
     await owner.put('/v1/content-settings').send({ approvedOnly: false }).expect(200);
     await manager.patch(`/v1/campaigns/${campaign.id}/activities/${activity.id}`).send({ status: 'scheduled' }).expect(200);
+    // M05 system test: switched back on, the activity scheduled with a Draft is flagged (nothing changes).
+    const back = (await owner.put('/v1/content-settings').send({ approvedOnly: true }).expect(200)).body;
+    const flag = expect.objectContaining({ type: 'activity', targetId: activity.id, label: 'Gate broadcast', targetStatus: 'scheduled', itemId: template.id, version: 1, status: 'draft', campaign: { id: campaign.id, name: campaign.name } });
+    expect(back.flagged).toEqual([flag]);
+    expect((await viewer.get('/v1/content-settings').expect(200)).body.flagged).toEqual([flag]);
+    expect((await agency.get('/v1/content-settings').expect(200)).body.flagged).toEqual([]);
+    const activities = (await viewer.get(`/v1/campaigns/${campaign.id}/activities`).expect(200)).body.items;
+    expect(activities.find((row: { id: string }) => row.id === activity.id).contentNotApproved).toEqual([{ itemId: template.id, name: template.name, version: 1, status: 'draft' }]);
+    expect((await manager.get(`/v1/campaigns/${campaign.id}/activities`).expect(200)).body.items[0].status).toBe('scheduled');
     await manager.patch(`/v1/campaigns/${campaign.id}/activities/${activity.id}`).send({ status: 'draft' }).expect(200);
-    await owner.put('/v1/content-settings').send({ approvedOnly: true }).expect(200);
-    expect((await auditOf(LOTUS_ID)).filter((entry) => entry.record_type === 'content_settings').map((entry) => entry.after)).toEqual([{ approvedOnly: false }, { approvedOnly: true }]);
+    expect((await viewer.get('/v1/content-settings').expect(200)).body.flagged).toEqual([]);
+    expect((await auditOf(LOTUS_ID)).filter((entry) => entry.record_type === 'content_settings').map((entry) => entry.after)).toEqual([
+      { approvedOnly: false },
+      { approvedOnly: true, alreadyScheduledNotApproved: `${campaign.name} · Gate broadcast: ${template.name} v1` },
+    ]);
 
     // Approved: scheduling works; a later Draft version does not change what the activity uses.
     await marketer.post(`/v1/templates/${template.id}/submit`).expect(200);

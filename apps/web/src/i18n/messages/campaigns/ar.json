@@ -223,6 +223,7 @@
   "campaigns.activity.col.leads": "العملاء المحتملون",
   "campaigns.activity.add": "إضافة نشاط",
   "campaigns.activity.handEntered": "تُدخَل النتائج يدويًا حاليًا. لا يُرسَل أي شيء من WHIN-MKT بعد: يأتي الإرسال مع تطبيقي البريد الإلكتروني والمراسلة.",
+  "campaigns.activity.contentNotApproved": "المحتوى غير معتمد",
   "campaigns.activity.needDates": "حدّد تاريخي بداية الحملة ونهايتها أولًا: يجب أن يقع كل نشاط ضمنهما.",
   "campaigns.activity.totals": "مجاميع الأنشطة",
   "campaigns.activity.totalCost": "التكلفة",

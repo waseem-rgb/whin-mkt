@@ -228,6 +228,24 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
     expect(sent).not.toContain('98200 12345');
   });
 
+  it('M05 system test (WD-36): the brief kept with the draft is the redacted one; Viewer and Agency never see the personal data', async () => {
+    const goal = 'Win back Ananya Iyer (ananya.iyer@example.com, +91 98450 12345)';
+    const result = (await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'sms', languages: ['en'], brief: brief({ goal, audience: 'Write to priya.sharma@lotusretail.test' }) }).expect(200)).body.results[0];
+    expect(result.status).toBe('created');
+    for (const reader of [marketer, viewer, agency]) {
+      const template = (await reader.get(`/v1/templates/${result.templateId}`).expect(200)).body;
+      const stored = JSON.stringify(template);
+      for (const secret of ['Ananya', 'Iyer', 'ananya.iyer', '98450 12345', '9845012345', 'priya.sharma']) expect(stored).not.toContain(secret);
+      expect(template.latest.aiDraft.brief.goal).toContain('Win back A*** I*** (a***@example.com, ***45');
+    }
+    // The run log button: only for those who can open the run.
+    expect((await marketer.get(`/v1/templates/${result.templateId}`).expect(200)).body.can.viewRun).toBe(true);
+    await marketer.get(`/v1/ai/runs/${result.runId}`).expect(200);
+    for (const reader of [viewer, agency]) expect((await reader.get(`/v1/templates/${result.templateId}`).expect(200)).body.can.viewRun).toBe(false);
+    const row = (await asAdmin((client) => client.query(`SELECT ai_draft FROM content.item_versions WHERE item_id = $1`, [result.templateId]))).rows[0];
+    expect(JSON.stringify(row.ai_draft)).not.toContain('ananya.iyer@example.com');
+  });
+
   it('the AI chip: Accept keeps the Draft (once); Dismiss archives it; the person submits through the usual approval', async () => {
     const [a, b] = (await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'push', languages: ['en', 'hi'], brief: brief() }).expect(200)).body.results;
     const accepted = (await marketer.post(`/v1/templates/${a.templateId}/ai-draft`).send({ decision: 'accepted' }).expect(200)).body;
@@ -239,6 +257,8 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
     const dismissed = (await marketer.post(`/v1/templates/${b.templateId}/ai-draft`).send({ decision: 'dismissed' }).expect(200)).body;
     expect(dismissed).toMatchObject({ archived: true, status: 'draft' });
     await marketer.post(`/v1/templates/${b.templateId}/ai-draft`).send({ decision: 'maybe' }).expect(400);
+    // M05 system test: a dismissed (archived) draft cannot be used in a campaign.
+    expect((await owner.post(`/v1/templates/${b.templateId}/usages`).send({ type: 'activity', targetId: 'ac700000-0000-4000-8000-100000000001' }).expect(409)).body.error.code).toBe('content_archived');
     // A template written by a person has no AI chip.
     const own = (await marketer.post('/v1/templates').send({ brandId: lotus('Lotus Home'), name: 'Own', channel: 'push', language: 'en', body: { title: 'Hello', body: 'New things are in.' } }).expect(201)).body;
     expect(own.latest.aiDraft).toBeNull();

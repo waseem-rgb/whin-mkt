@@ -121,7 +121,16 @@ export function CampaignActivities(props: { campaignId: string; userId: string |
       pinned: true,
       sortable: true,
     },
-    { id: 'status', header: t('campaigns.activity.col.status'), value: (row) => t(activityStatusKey(row.status)), render: (row) => <StatusChip tone={ACTIVITY_TONE[row.status]}>{t(activityStatusKey(row.status))}</StatusChip>, mobile: 'subtitle' },
+    { id: 'status', header: t('campaigns.activity.col.status'), value: (row) => t(activityStatusKey(row.status)), render: (row) => (
+        <span className="campaign-activity-name">
+          <StatusChip tone={ACTIVITY_TONE[row.status]}>{t(activityStatusKey(row.status))}</StatusChip>
+          {row.contentNotApproved && row.contentNotApproved.length > 0 && (
+            <span title={row.contentNotApproved.map((item) => `${item.name} · v${item.version}`).join(', ')}>
+              <StatusChip tone="warning">{t('campaigns.activity.contentNotApproved')}</StatusChip>
+            </span>
+          )}
+        </span>
+      ), mobile: 'subtitle' },
     { id: 'when', header: t('campaigns.activity.col.when'), value: (row) => row.startsAt, render: (row) => <LocalTime value={row.startsAt} />, sortable: true, mobile: true },
     { id: 'owner', header: t('campaigns.activity.col.owner'), value: (row) => row.owner.name, desktopOnly: true },
     { id: 'cost', header: t('campaigns.activity.col.cost', { currency: page.currency }), value: (row) => row.cost ?? '', render: (row) => money(row.cost), align: 'end', mobile: true },

@@ -11,6 +11,8 @@ const CODE_BY_STATUS: Record<number, ErrorCode> = {
   403: 'forbidden',
   404: 'not_found',
   409: 'conflict',
+  // M05 system test: a body over the size limit (the JSON reader's 413).
+  413: 'payload_too_large',
   429: 'too_many_requests',
   503: 'service_unavailable',
 };

@@ -1,6 +1,8 @@
 /* M05-03, M05-04: templates and their approval. Handbook tokens only; logical properties only.
    The message previews themselves come from whin-ui (MessagePreview). */
 .tpl-setting { margin-block-end: var(--sp-4); display: grid; gap: var(--sp-1); }
+.tpl-flagged { border-inline-start: 4px solid var(--warning); background: var(--surface-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md, 8px); }
+.tpl-flagged ul { margin: var(--sp-2) 0 0; padding-inline-start: var(--sp-5); display: grid; gap: var(--sp-1); }
 .tpl-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin-block-end: var(--sp-3); }
 .tpl-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .tpl-grid > li { display: grid; min-inline-size: 0; }
