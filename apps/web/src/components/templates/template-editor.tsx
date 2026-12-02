@@ -271,11 +271,13 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           >
             <p className="content-muted">{t('templates.ai.editorText')}</p>
           </AiChip>
-          <div className="tpl-draft-actions">
-            <Button variant="tertiary" size="sm" icon="info" onClick={() => setRunLog(true)}>
-              {t('templates.ai.runLog')}
-            </Button>
-          </div>
+          {template?.can.viewRun && (
+            <div className="tpl-draft-actions">
+              <Button variant="tertiary" size="sm" icon="info" onClick={() => setRunLog(true)}>
+                {t('templates.ai.runLog')}
+              </Button>
+            </div>
+          )}
           {runLog && <AiRunLog runId={latest.aiDraft.runId} onClose={() => setRunLog(false)} />}
         </div>
       )}

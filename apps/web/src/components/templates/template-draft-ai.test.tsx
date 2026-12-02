@@ -27,6 +27,7 @@ function renderIn(locale: Locale, children: ReactNode) {
     </I18nProvider>,
   );
 }
+const RUN_LOG = 'Run log';
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const kit = (language: Lang): BrandKitRendering => ({
@@ -154,9 +155,14 @@ describe('Draft with AI (M05-05)', () => {
       preview: preview('en', 'Hello. Reply STOP to opt out.'),
       usages: [],
       approvedOnly: true,
-      can: { edit: true, submit: true, withdraw: false, comment: false, duplicate: true, link: false, decideAiDraft: true },
+      can: { edit: true, submit: true, withdraw: false, comment: false, duplicate: true, link: false, decideAiDraft: true, viewRun: true },
     } as TemplateDetail;
+    // M05 system test: the run log button only for those who can open the run.
+    const { unmount } = renderIn('en', <TemplateEditor template={{ ...template, can: { ...template.can, viewRun: false } }} timeZone="Asia/Kolkata" canEditContent />);
+    expect(screen.queryByRole('button', { name: RUN_LOG })).toBeNull();
+    unmount();
     renderIn('en', <TemplateEditor template={template} timeZone="Asia/Kolkata" canEditContent />);
+    expect(screen.getByRole('button', { name: RUN_LOG })).toBeTruthy();
     const chip = screen.getByRole('region', { name: 'Written by the Content agent' });
     expect(within(chip).getByRole('button', { name: 'Keep this draft' })).toBeTruthy();
     expect(screen.getAllByText('AI draft').length).toBeGreaterThan(0);

@@ -590,6 +590,9 @@ export class TemplatesService {
         link: can(company, 'campaigns:edit'),
         // M05-05: Accept or Dismiss the AI chip of an AI draft (once, while it is the newest Draft).
         decideAiDraft: editable && Boolean(latest.ai_run_id) && !latest.ai_review && latest.status === 'draft',
+        // M05 system test: the run log only for those who can open the run (its person, or those
+        // who configure agents and are not brand-scoped), as GET /v1/ai/runs/:id decides.
+        viewRun: Boolean(latest.ai_run_id) && can(company, 'agents:use') && (latest.created_by === company.userId || (can(company, 'agents:configure') && company.brandIds === null)),
       },
     };
   }

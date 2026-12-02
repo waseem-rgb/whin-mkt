@@ -238,6 +238,10 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
       for (const secret of ['Ananya', 'Iyer', 'ananya.iyer', '98450 12345', '9845012345', 'priya.sharma']) expect(stored).not.toContain(secret);
       expect(template.latest.aiDraft.brief.goal).toContain('Win back A*** I*** (a***@example.com, ***45');
     }
+    // The run log button: only for those who can open the run.
+    expect((await marketer.get(`/v1/templates/${result.templateId}`).expect(200)).body.can.viewRun).toBe(true);
+    await marketer.get(`/v1/ai/runs/${result.runId}`).expect(200);
+    for (const reader of [viewer, agency]) expect((await reader.get(`/v1/templates/${result.templateId}`).expect(200)).body.can.viewRun).toBe(false);
     const row = (await asAdmin((client) => client.query(`SELECT ai_draft FROM content.item_versions WHERE item_id = $1`, [result.templateId]))).rows[0];
     expect(JSON.stringify(row.ai_draft)).not.toContain('ananya.iyer@example.com');
   });
