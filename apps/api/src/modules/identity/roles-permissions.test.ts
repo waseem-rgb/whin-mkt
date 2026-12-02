@@ -117,6 +117,9 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/sign-up/confirm',
         // M06-06: email provider events, signed by the provider (checked per provider), not a session.
         'POST /v1/email/webhooks/:configId',
+        // M06-04: the one-click unsubscribe link of a sent email (the signed link is the key).
+        'GET /v1/public/email/unsubscribe/:token',
+        'POST /v1/public/email/unsubscribe/:token',
       ].sort());
     });
 

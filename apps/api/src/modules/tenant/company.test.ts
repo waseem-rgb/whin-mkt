@@ -96,7 +96,9 @@ describe('company and brands (M00-04)', () => {
 
   it('brands: list, create, rename, archive; names are unique in a company', async () => {
     const list = await marketer.get('/v1/brands').expect(200);
-    expect(list.body.items.map((brand: { name: string }) => brand.name)).toEqual(['Lotus Home', 'Lotus Kids']);
+    // Other test files may leave archived brands behind; the seeded active ones are these two.
+    const active = list.body.items.filter((brand: { status: string }) => brand.status === 'active');
+    expect(active.map((brand: { name: string }) => brand.name)).toEqual(['Lotus Home', 'Lotus Kids']);
 
     await marketer.post('/v1/brands').send({ name: 'Lotus Garden' }).expect(403);
     const created = await owner.post('/v1/brands').send({ name: 'Lotus Garden', defaultLanguage: 'hi' }).expect(201);

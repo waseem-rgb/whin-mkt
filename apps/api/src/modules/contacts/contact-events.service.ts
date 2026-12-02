@@ -23,6 +23,8 @@ export const EVENT_TYPES = [
   // M01-06: joined or left a dynamic segment (written by SegmentsService; journeys' "segment join").
   'segment_joined',
   'segment_left',
+  // M06-04: the address was put on the email suppression list (bounce, complaint, unsubscribe, by hand).
+  'email_suppressed',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

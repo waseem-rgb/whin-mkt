@@ -359,6 +359,11 @@ export type RenderContext = {
   images: Record<string, RenderImage>;
   /** auto: dark mode follows the reader's device; dark/light: forced (the builder's preview). */
   scheme: 'auto' | 'light' | 'dark';
+  /**
+   * M06-03: the links WHIN-MKT made itself for one recipient (unsubscribe, preferences). Used as they
+   * are (they may be http:// on this computer); typed links still go through readLink.
+   */
+  links?: Partial<Record<'unsubscribe_link' | 'preferences_link', string>>;
 };
 
 /** The fixed words an email shows, per language. */
@@ -405,6 +410,8 @@ function href(link: string, ctx: RenderContext): string {
   const clean = readLink(link);
   if (!clean) return '#';
   if (clean.startsWith('{{')) {
+    const own = ctx.links?.[clean.slice(2, -2) as 'unsubscribe_link' | 'preferences_link'];
+    if (own) return own;
     if (!ctx.values) return clean;
     const value = ctx.values[clean.slice(2, -2) as VariableName];
     return value && readImageUrl(value) ? value : '#';

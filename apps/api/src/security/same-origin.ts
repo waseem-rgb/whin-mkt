@@ -34,6 +34,8 @@ export function uploadBodyTooLarge(error: unknown, request: Request, response: R
   next(error);
 }
 const ONE_CLICK_PATH = /^\/v1\/public\/unsubscribe\/[A-Za-z0-9_.-]{1,100}$/;
+/** M06-04: the per-message one-click link of a sent email (same rule: the signed link is the key). */
+const EMAIL_ONE_CLICK_PATH = /^\/v1\/public\/email\/unsubscribe\/[A-Za-z0-9_.-]{1,100}$/;
 const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
 const EMAIL_WEBHOOK_PATH = /^\/v1\/email\/webhooks\/[0-9a-f-]{36}$/;
 
@@ -58,7 +60,7 @@ export function sameOriginGuard(webOrigin: string) {
     if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path))) return next();
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
-    if (request.method === 'POST' && ONE_CLICK_PATH.test(request.path)) return next();
+    if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();
     const origin = request.headers.origin;
     const fetchSite = request.headers['sec-fetch-site'];
     const sameOrigin = origin === webOrigin || (origin === undefined && fetchSite === 'same-origin');

@@ -99,3 +99,117 @@ export async function seedEmailSamples(client: pg.Client, country: 'IN' | 'AE', 
     await addDomain(SEED_EMAIL.desertDomain, bloom, 'mail.desert-bloom.example', 'smtp', records, withoutDmarc, null);
   }
 }
+
+// ------------------------------------------------------------ M06-03, M06-04: sends and suppressions
+
+const sendId = (kind: number, n: number) => `e3a10000-0000-4000-8000-${kind}${String(n).padStart(11, '0')}`;
+export const SEED_SENDS = {
+  template: sendId(4, 1),
+  list: sendId(4, 2),
+  sentSend: sendId(5, 1),
+  scheduledSend: sendId(5, 2),
+};
+const DIWALI_CAMPAIGN = 'ca400000-0000-4000-8000-100000000001';
+const DIWALI_EMAIL_ACTIVITY = 'ac700000-0000-4000-8000-100000000002';
+
+/**
+ * Lotus Home (India only): an approved block email ("Winter sale preview"), a list of ten email
+ * customers, the Diwali gift guide email already sent on 8 November (recipient rows delivered,
+ * opened, clicked, soft-bounced and one hard bounce), the winter sale preview scheduled for next
+ * week at 10:00 India time, and a few suppressions of each reason (addresses that are not contacts,
+ * except the hard bounce).
+ */
+export async function seedSendSamples(client: pg.Client, country: 'IN' | 'AE', owner: { id: string; name: string }, approver: { id: string; name: string } | null): Promise<void> {
+  if (country !== 'IN') return;
+  if ((await client.query('SELECT 1 FROM email.sends WHERE id = $1', [SEED_SENDS.sentSend])).rowCount) return;
+  if (!(await client.query('SELECT 1 FROM email.provider_configs WHERE id = $1', [SEED_EMAIL.lotusHomeConfig])).rowCount) return;
+  const home = (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE name = 'Lotus Home' AND tenant_id = current_setting('app.tenant_id')::uuid`)).rows[0]?.id;
+  if (!home) return;
+  // A block document (whin.email-blocks v1, the shape email-blocks.ts reads); its words are the body text.
+  const heading = 'Winter comfort, {{first_name|friend}}';
+  const text = 'Our **winter sale** starts next week: warm throws, soft cushions and lamps for the cosy season.\n\nUse code {{offer_code|WINTER15}} before {{offer_end_date|the end of the month}}.';
+  const document = {
+    schema: 'whin.email-blocks',
+    version: 1,
+    blocks: [
+      { id: 'b1', type: 'text', style: 'heading', text: heading, align: 'start' },
+      { id: 'b2', type: 'text', style: 'body', text, align: 'start' },
+      { id: 'b3', type: 'button', label: 'See the sale', url: '{{store_link}}', colour: null, textColour: null, align: 'center' },
+      { id: 'footer', type: 'footer', preferences: true },
+    ],
+  };
+  const words = `${heading}\n\n${text.replace(/\*\*/g, '')}\n\nSee the sale`;
+  const body = { subject: 'Winter sale preview for you, {{first_name|friend}}', preheader: 'Early access before everyone else', body: words, blocks: document };
+  await client.query(
+    `INSERT INTO content.items (id, kind, brand_id, name, channel, language, category, sample, created_by, created_by_name, created_at, updated_by, updated_at)
+     VALUES ($1, 'template', $2, 'Winter sale preview email (EN)', 'email', 'en', 'promotional', true, $3, $4, now() - interval '3 days', $3, now() - interval '3 days')`,
+    [SEED_SENDS.template, home, owner.id, owner.name],
+  );
+  await client.query(
+    `INSERT INTO content.item_versions (item_id, version, body, status, submitted_by, submitted_by_name, submitted_at, decided_by, decided_by_name, decided_at, sample, created_by, created_by_name, created_at)
+     VALUES ($1, 1, $2, 'approved', $3, $4, now() - interval '3 days', $5, $6, now() - interval '2 days', true, $3, $4, now() - interval '3 days')`,
+    [SEED_SENDS.template, JSON.stringify(body), owner.id, owner.name, approver?.id ?? owner.id, approver?.name ?? owner.name],
+  );
+  // A list of the brand's customers with email consent.
+  await client.query(`INSERT INTO segments.segments (id, kind, name, description, brand_id, marketable_for, sample) VALUES ($1, 'list', 'Winter sale early access', 'Customers who asked for early sale news', $2, '{email}', true)`, [SEED_SENDS.list, home]);
+  const people = await client.query<{ id: string; email: string }>(
+    `SELECT c.id, c.email FROM contacts.contacts c JOIN contacts.consent_current cc ON cc.contact_id = c.id AND cc.purpose = 'email' AND cc.status = 'given'
+      WHERE c.tenant_id = current_setting('app.tenant_id')::uuid AND c.email IS NOT NULL AND $1::uuid = ANY(c.brand_ids) AND c.erased_at IS NULL ORDER BY c.seq LIMIT 10`,
+    [home],
+  );
+  for (const person of people.rows) await client.query('INSERT INTO segments.list_members (list_id, contact_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [SEED_SENDS.list, person.id]);
+  await client.query(`UPDATE segments.segments SET member_count = $2 WHERE id = $1`, [SEED_SENDS.list, people.rows.length]);
+
+  const base = [home, SEED_EMAIL.lotusHomeDomain, SEED_SENDS.list, owner.id, owner.name];
+  // The Diwali gift guide email, sent on 8 November at 09:00 India time.
+  await client.query(
+    `INSERT INTO email.sends (id, brand_id, campaign_id, activity_id, name, template_id, template_version, language, category, domain_id, from_local, from_name, segment_id, offer_values, subject, preheader,
+                              status, scheduled_at, time_zone, audience, started_at, finished_at, sample, created_by, created_by_name, created_at, updated_by)
+     VALUES ($1, $2, $7, $8, 'Diwali gift guide email', $9, 1, 'en', 'promotional', $3, 'offers', 'Lotus Home', $4, $10, 'Diwali gifts picked for you', 'Up to 30% off until 15 December',
+             'sent', '2026-11-08T03:30:00Z', 'Asia/Kolkata', $11, '2026-11-08T03:30:00Z', '2026-11-08T03:31:00Z', true, $5, $6, '2026-11-06T06:00:00Z', $5)`,
+    [SEED_SENDS.sentSend, ...base, DIWALI_CAMPAIGN, DIWALI_EMAIL_ACTIVITY, SEED_SENDS.template, JSON.stringify({ offer_code: 'DIWALI30' }), JSON.stringify({ members: 12, noConsent: 2, suppressed: 0, sandbox: 0, unreachable: 0, willSend: people.rows.length })],
+  );
+  const outcomes: { outcome: string | null; opened?: boolean; clicked?: boolean }[] = [
+    { outcome: 'delivered', opened: true, clicked: true },
+    { outcome: 'delivered', opened: true },
+    { outcome: 'delivered', opened: true },
+    { outcome: 'delivered' },
+    { outcome: 'delivered' },
+    { outcome: 'delivered', opened: true },
+    { outcome: 'soft_bounced' },
+    { outcome: 'delivered' },
+    { outcome: 'delivered', opened: true, clicked: true },
+    { outcome: 'bounced' },
+  ];
+  for (const [index, person] of people.rows.entries()) {
+    const shape = outcomes[index] ?? { outcome: 'delivered' };
+    await client.query(
+      `INSERT INTO email.send_messages (send_id, brand_id, contact_id, email, status, due_at, attempts, provider_message_id, sent_at, outcome, opened_at, clicked_at, sample)
+       VALUES ($1, $2, $3, $4, 'sent', '2026-11-08T03:30:00Z', $5, $6, '2026-11-08T03:30:30Z', $7, $8, $9, true)`,
+      [
+        SEED_SENDS.sentSend, home, person.id, person.email, shape.outcome === 'soft_bounced' ? 3 : 1, `seed-diwali-${index + 1}@mock-esp.whin-mkt.example`, shape.outcome,
+        shape.opened ? '2026-11-08T05:10:00Z' : null, shape.clicked ? '2026-11-08T05:12:00Z' : null,
+      ],
+    );
+  }
+  // The winter sale preview, scheduled for next week at 10:00 India time (04:30 UTC).
+  await client.query(
+    `INSERT INTO email.sends (id, brand_id, name, template_id, template_version, language, category, domain_id, from_local, from_name, segment_id, offer_values, subject, preheader,
+                              status, scheduled_at, time_zone, sto, sample, created_by, created_by_name, updated_by)
+     VALUES ($1, $2, 'Winter sale preview', $7, 1, 'en', 'promotional', $3, 'offers', 'Lotus Home', $4, $8, $9, 'Early access before everyone else',
+             'scheduled', (current_date + 7)::timestamp + interval '4 hours 30 minutes', 'Asia/Kolkata', true, true, $5, $6, $5)`,
+    [SEED_SENDS.scheduledSend, ...base, SEED_SENDS.template, JSON.stringify({ offer_code: 'WINTER15', offer_end_date: '31 December', store_link: 'https://lotusretail.example/winter' }), body.subject],
+  );
+  // Suppressions: one hard bounce from the Diwali email, and others of each reason.
+  const bounced = people.rows[9];
+  const add = (email: string, reason: string, source: string, note: string | null, daysAgo: number) =>
+    client.query(`INSERT INTO email.suppressions (email, reason, source, provider, brand_id, note, created_at, created_by) VALUES ($1, $2, $3, $4, $5, $6, now() - make_interval(days => $7), $8)`, [
+      email, reason, source, source === 'provider_webhook' ? 'mock' : null, home, note, daysAgo, source === 'manual' ? owner.id : null,
+    ]);
+  if (bounced) await add(bounced.email, 'hard_bounce', 'provider_webhook', null, 25);
+  await add('old.mailbox@example.in', 'hard_bounce', 'provider_webhook', null, 40);
+  await add('always.full@example.in', 'soft_bounce_repeated', 'provider_webhook', null, 12);
+  await add('not.interested@example.in', 'complaint', 'provider_webhook', null, 20);
+  await add('moved.away@example.in', 'unsubscribe', 'one_click', null, 6);
+  await add('competitor.watch@example.in', 'manual', 'manual', 'Asked by phone never to be emailed again', 3);
+}

@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { ContactsModule } from '../contacts/contacts.module.js';
+import { ContentModule } from '../content/content.module.js';
+import { PrivacyModule } from '../privacy/privacy.module.js';
+import { SegmentsModule } from '../segments/segments.module.js';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { ChannelsService } from './channels.service.js';
 import { DefaultEmailDelivery, EMAIL_DELIVERY } from './delivery.js';
@@ -9,6 +12,10 @@ import { DNS_RESOLVER, NoNetworkResolver, SystemResolver } from './dns.js';
 import { EmailController } from './email.controller.js';
 import { EmailEventsService } from './events.service.js';
 import { SendingGateService } from './sending-gate.service.js';
+import { SendDispatcher } from './send-dispatcher.js';
+import { PublicUnsubscribeController, SendsController, SuppressionsController } from './sends.controller.js';
+import { SendsService } from './sends.service.js';
+import { SuppressionsService } from './suppressions.service.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -18,12 +25,16 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * imports this module and calls SendingGateService.check before every send.
  */
 @Module({
-  imports: [ContactsModule, CountryPacksModule],
-  controllers: [EmailController],
+  imports: [ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
+  controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController],
   providers: [
     ChannelsService,
     EmailEventsService,
     SendingGateService,
+    // M06-03, M06-04: sends, the dispatcher, the suppression list.
+    SendsService,
+    SendDispatcher,
+    SuppressionsService,
     // Tests never look anything up on the network; they override this with a fake resolver.
     { provide: DNS_RESOLVER, useFactory: () => (underTests() ? new NoNetworkResolver() : new SystemResolver()) },
     {
@@ -33,6 +44,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
         new DefaultEmailDelivery(config.smtpUrl, { production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests()),
     },
   ],
-  exports: [SendingGateService, ChannelsService, EmailEventsService],
+  exports: [SendingGateService, ChannelsService, EmailEventsService, SendsService],
 })
 export class EmailModule {}

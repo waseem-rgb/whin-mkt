@@ -1255,6 +1255,67 @@ const MESSAGES = {
     ar: 'أضف نطاق إرسال لهذه العلامة أولًا.',
     hi: 'पहले इस ब्रांड के लिए भेजने वाला डोमेन जोड़ें।',
   },
+  // M06-03, M06-04: email sends and the suppression list
+  email_send_not_draft: {
+    en: 'This send is already scheduled, sending or finished. Cancel the schedule first to change it.',
+    ar: 'هذا الإرسال مجدول أو قيد الإرسال أو انتهى. ألغِ الجدولة أولًا لتغييره.',
+    hi: 'यह भेजना पहले से शेड्यूल, जारी या पूरा है। बदलने के लिए पहले शेड्यूल रद्द करें।',
+  },
+  email_send_not_cancellable: {
+    en: 'Only a scheduled send or one that is still sending can be cancelled.',
+    ar: 'لا يمكن إلغاء إلا إرسال مجدول أو إرسال لا يزال جاريًا.',
+    hi: 'सिर्फ़ शेड्यूल किया गया या अभी चल रहा भेजना ही रद्द किया जा सकता है।',
+  },
+  email_send_template_not_approved: {
+    en: 'Only an approved version of an email template can be sent. Get this version approved first.',
+    ar: 'لا يمكن إرسال إلا نسخة معتمدة من قالب البريد. احصل على اعتماد هذه النسخة أولًا.',
+    hi: 'सिर्फ़ ईमेल टेम्पलेट का स्वीकृत संस्करण ही भेजा जा सकता है। पहले इस संस्करण को स्वीकृत कराएँ।',
+  },
+  email_footer_address_missing: {
+    en: "The brand kit's email footer has no postal address. Add it in Content › Brand kit before sending.",
+    ar: 'تذييل البريد في هوية العلامة لا يتضمن عنوانًا بريديًا. أضفه في المحتوى › هوية العلامة قبل الإرسال.',
+    hi: 'ब्रांड किट के ईमेल फ़ुटर में डाक पता नहीं है। भेजने से पहले कंटेंट › ब्रांड किट में जोड़ें।',
+  },
+  email_send_campaign_not_ready: {
+    en: 'The campaign must be approved (Scheduled or Running) before its emails can be scheduled.',
+    ar: 'يجب اعتماد الحملة (مجدولة أو جارية) قبل جدولة رسائلها.',
+    hi: 'ईमेल शेड्यूल करने से पहले कैंपेन स्वीकृत (शेड्यूल्ड या चालू) होना चाहिए।',
+  },
+  email_send_no_recipients: {
+    en: 'Nobody in this audience can receive the email (consent, suppression list, sandbox). Check the audience breakdown.',
+    ar: 'لا يمكن لأحد في هذا الجمهور تلقي الرسالة (الموافقة، قائمة الحظر، وضع الاختبار). راجع تفاصيل الجمهور.',
+    hi: 'इस ऑडियंस में कोई भी ईमेल नहीं पा सकता (सहमति, सप्रेशन सूची, सैंडबॉक्स)। ऑडियंस का ब्योरा देखें।',
+  },
+  email_send_time_past: {
+    en: 'Pick a time at least 5 minutes from now and within 90 days.',
+    ar: 'اختر وقتًا بعد 5 دقائق على الأقل من الآن وخلال 90 يومًا.',
+    hi: 'अभी से कम से कम 5 मिनट बाद और 90 दिनों के भीतर का समय चुनें।',
+  },
+  email_send_blocked: {
+    en: 'This brand cannot send yet: check the provider and the sending domain in Settings › Channels.',
+    ar: 'لا يمكن لهذه العلامة الإرسال بعد: راجع المزوّد ونطاق الإرسال في الإعدادات › القنوات.',
+    hi: 'यह ब्रांड अभी नहीं भेज सकता: सेटिंग्स › चैनल में प्रदाता और भेजने वाला डोमेन जाँचें।',
+  },
+  email_unsubscribe_link_invalid: {
+    en: 'This unsubscribe link is not valid.',
+    ar: 'رابط إلغاء الاشتراك هذا غير صالح.',
+    hi: 'यह सदस्यता छोड़ने का लिंक मान्य नहीं है।',
+  },
+  suppression_exists: {
+    en: 'This address is already on the suppression list.',
+    ar: 'هذا العنوان موجود بالفعل في قائمة الحظر.',
+    hi: 'यह पता पहले से सप्रेशन सूची में है।',
+  },
+  suppression_already_lifted: {
+    en: 'This suppression was already lifted.',
+    ar: 'تم رفع هذا الحظر من قبل.',
+    hi: 'यह सप्रेशन पहले ही हटाया जा चुका है।',
+  },
+  suppression_complaint_confirm: {
+    en: 'This person marked your email as spam. Confirm that you have their fresh permission before lifting it.',
+    ar: 'أبلغ هذا الشخص عن رسالتك كرسالة مزعجة. أكّد أن لديك إذنه من جديد قبل رفع الحظر.',
+    hi: 'इस व्यक्ति ने आपका ईमेल स्पैम बताया था। हटाने से पहले पुष्टि करें कि आपके पास उनकी नई अनुमति है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

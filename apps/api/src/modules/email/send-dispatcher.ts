@@ -1,0 +1,277 @@
+// M06-03: the dispatcher. Runs inside the API every few seconds (not under tests: they call
+// runEverywhere). For each company with a send due:
+// 1. a message left "sending" by a stopped process is marked failed (interrupted): it may have
+//    gone out, so it is never sent again (a restart never sends twice);
+// 2. a scheduled send whose time has come lists its recipients once (email consent filter, the
+//    brand's contacts with an address; idempotent per send and address), each due at the send time
+//    or, with send-time optimisation, at their own best hour (WD-39);
+// 3. due messages go out in batches of the provider's per-second limit, within the day's limit
+//    (configured, lowered by the warm-up step), engaged contacts first; every batch passes the
+//    sending gate and the Compliance guard again, per recipient; refused people are "skipped"
+//    with the reason. Each email gets List-Unsubscribe + List-Unsubscribe-Post (RFC 8058) with a
+//    link made for that message;
+// 4. a send with nothing left to do is Sent (audited by the system).
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
+import { Database } from '../../database/database.js';
+import { ApiError } from '../../errors/api-error.js';
+import { AuditService, SYSTEM } from '../audit/audit.service.js';
+import { ContactEventsService } from '../contacts/contact-events.service.js';
+import { PreferencesService } from '../privacy/preferences.service.js';
+import { ChannelsService, NO_COMPANY } from './channels.service.js';
+import { type RenderKit, renderFor, unsubscribeToken, valuesFor, type Recipient } from './send-render.js';
+import { type Audience, type SendRow, SendsService } from './sends.service.js';
+import { SendingGateService } from './sending-gate.service.js';
+
+/** How often the dispatcher runs, and how many seconds of sending one run may do. */
+export const TICK_SECONDS = 5;
+/** A message claimed longer ago than this was interrupted. */
+const INTERRUPTED_AFTER_MS = 10 * 60_000;
+
+type MessageRow = { id: string; send_id: string; contact_id: string | null; email: string; due_at: Date; attempts: number };
+export type DispatchOptions = { now?: Date; sleep?: (ms: number) => Promise<void> };
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+@Injectable()
+export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('EmailSends');
+  private timer: NodeJS.Timeout | null = null;
+  private running: Promise<unknown> | null = null;
+
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(SendsService) private readonly sends: SendsService,
+    @Inject(SendingGateService) private readonly gate: SendingGateService,
+    @Inject(ChannelsService) private readonly channels: ChannelsService,
+    @Inject(PreferencesService) private readonly preferences: PreferencesService,
+    @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
+  ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      const run = () => {
+        if (this.running) return;
+        this.running = this.runEverywhere()
+          .catch((error: Error) => this.logger.warn(`Email dispatch failed: ${error.message.split('\n')[0]}`))
+          .finally(() => (this.running = null));
+      };
+      setTimeout(run, 5_000).unref();
+      this.timer = setInterval(run, TICK_SECONDS * 1000);
+      this.timer.unref();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** One run for every company with a send due. Returns how many emails went out. */
+  async runEverywhere(options: DispatchOptions = {}): Promise<number> {
+    const now = options.now ?? new Date();
+    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT email.companies_with_due_sends($1) AS id', [now]));
+    let sent = 0;
+    for (const { id } of rows) sent += await this.runCompany(id, options);
+    return sent;
+  }
+
+  async runCompany(tenantId: string, options: DispatchOptions = {}): Promise<number> {
+    const now = options.now ?? new Date();
+    const sleep = options.sleep ?? wait;
+    // 1. Interrupted messages: never sent again.
+    await this.database.inTenant(tenantId, (client) =>
+      client.query(`UPDATE email.send_messages SET status = 'failed', reason = 'interrupted', updated_at = now() WHERE status = 'sending' AND claimed_at < $1`, [new Date(now.getTime() - INTERRUPTED_AFTER_MS)]),
+    );
+    // 2. Start what is due.
+    const due = await this.database.inTenant(tenantId, (client) => client.query<SendRow>(`SELECT * FROM email.sends WHERE status = 'scheduled' AND scheduled_at <= $1 ORDER BY scheduled_at`, [now]));
+    for (const send of due.rows) await this.start(tenantId, send, now);
+    // 3. Send, brand by brand, within the limits.
+    const sending = await this.database.inTenant(tenantId, (client) => client.query<SendRow>(`SELECT * FROM email.sends WHERE status = 'sending' ORDER BY started_at, id`));
+    let total = 0;
+    const brands = [...new Set(sending.rows.map((send) => send.brand_id))];
+    for (const brandId of brands) total += await this.sendForBrand(tenantId, brandId, sending.rows.filter((send) => send.brand_id === brandId), now, sleep);
+    // 4. Finish.
+    for (const send of sending.rows) await this.finishIfDone(tenantId, send);
+    return total;
+  }
+
+  /** Lists the recipients (once) and moves the send to Sending; a campaign not approved holds it. */
+  private async start(tenantId: string, send: SendRow, now: Date): Promise<void> {
+    try {
+      await this.sends.campaignReady(tenantId, send);
+    } catch {
+      return; // waits: the campaign is paused or waiting for approval again
+    }
+    const ids = await this.sends.consentedIds(tenantId, send.segment_id);
+    const audience: Audience = await this.sends.audience(tenantId, send);
+    await this.database.inTenant(tenantId, async (client) => {
+      const locked = await client.query<{ status: string }>('SELECT status FROM email.sends WHERE id = $1 FOR UPDATE', [send.id]);
+      if (locked.rows[0]?.status !== 'scheduled') return;
+      for (let index = 0; index < ids.length; index += 1000) {
+        await client.query(
+          `INSERT INTO email.send_messages (send_id, brand_id, contact_id, email, due_at, engaged)
+           SELECT $1, $2, c.id, c.email,
+                  CASE WHEN $5 AND best.h IS NOT NULL THEN
+                    CASE WHEN (($3::timestamptz AT TIME ZONE $4)::date + make_interval(hours => best.h)) AT TIME ZONE $4 >= $3::timestamptz
+                         THEN (($3::timestamptz AT TIME ZONE $4)::date + make_interval(hours => best.h)) AT TIME ZONE $4
+                         ELSE (($3::timestamptz AT TIME ZONE $4)::date + 1 + make_interval(hours => best.h)) AT TIME ZONE $4 END
+                  ELSE $3::timestamptz END,
+                  EXISTS (SELECT 1 FROM email.provider_events e WHERE e.email = c.email AND e.type IN ('opened', 'clicked') AND e.received_at > now() - interval '90 days')
+             FROM contacts.contacts c
+             LEFT JOIN LATERAL (
+               SELECT extract(hour FROM coalesce(e.occurred_at, e.received_at) AT TIME ZONE $4)::int AS h, count(*) AS n
+                 FROM email.provider_events e WHERE $5 AND e.email = c.email AND e.type = 'opened' AND e.received_at > now() - interval '180 days'
+                GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1) best ON true
+            WHERE c.id = ANY($6::uuid[]) AND c.email IS NOT NULL AND $2::uuid = ANY(c.brand_ids) AND c.status = 'active' AND c.erased_at IS NULL AND c.merged_into IS NULL
+           ON CONFLICT (tenant_id, send_id, email) DO NOTHING`,
+          [send.id, send.brand_id, send.scheduled_at, send.time_zone, send.sto, ids.slice(index, index + 1000)],
+        );
+      }
+      await client.query(`UPDATE email.sends SET status = 'sending', started_at = $2, audience = $3, updated_at = now() WHERE id = $1`, [send.id, now, JSON.stringify(audience)]);
+      const listed = await client.query<{ count: number }>('SELECT count(*)::int AS count FROM email.send_messages WHERE send_id = $1', [send.id]);
+      await this.audit.record(client, { action: 'send', actor: SYSTEM, record: { type: 'email_send', id: send.id, label: send.name }, before: { status: 'scheduled' }, after: { status: 'sending', recipients: listed.rows[0]!.count, sendTimeOptimisation: send.sto } });
+    });
+  }
+
+  private async sendForBrand(tenantId: string, brandId: string, sends: SendRow[], now: Date, sleep: (ms: number) => Promise<void>): Promise<number> {
+    const state = await this.database.inTenant(tenantId, async (client) => {
+      const config = await this.channels.configRow(client, brandId);
+      const domains = await client.query('SELECT * FROM email.sending_domains WHERE brand_id = $1', [brandId]);
+      const sentToday = await client.query<{ count: number }>(`SELECT count(*)::int AS count FROM email.send_messages WHERE brand_id = $1 AND sent_at > $2`, [brandId, new Date(now.getTime() - 86_400_000)]);
+      return { config, limits: config ? this.channels.limitsOf(config, domains.rows, now) : null, sentToday: sentToday.rows[0]!.count };
+    });
+    if (!state.config || !state.limits) return 0;
+    const config = state.config;
+    // The day's limit (warm-up included) and this run's share of the per-second limit.
+    let budget = Math.min(state.limits.perDay - state.sentToday, state.limits.perSecond * TICK_SECONDS);
+    let sent = 0;
+    for (const send of sends) {
+      if (budget <= 0) break;
+      let kit: RenderKit;
+      try {
+        kit = await this.sends.renderKit(tenantId, send);
+      } catch (error) {
+        const code = error instanceof ApiError ? error.code : 'render_failed';
+        await this.fail(tenantId, send, code);
+        continue;
+      }
+      const domain = await this.database.inTenant(tenantId, async (client) => (await client.query<{ domain: string }>('SELECT domain FROM email.sending_domains WHERE id = $1', [send.domain_id])).rows[0]?.domain ?? '');
+      const from = `${send.from_local}@${domain}`;
+      while (budget > 0) {
+        const batch = await this.claim(tenantId, send.id, Math.min(budget, state.limits.perSecond), now);
+        if (!batch.length) break;
+        budget -= batch.length;
+        sent += await this.sendBatch(tenantId, send, config, kit, from, batch, now);
+        if (budget > 0) await sleep(1000);
+      }
+    }
+    return sent;
+  }
+
+  /** Claims due messages (engaged contacts first): queued → sending, one more attempt. */
+  private claim(tenantId: string, sendId: string, limit: number, now: Date): Promise<MessageRow[]> {
+    return this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<MessageRow>(
+        // A CTE: the picked rows are fixed once (an IN (… LIMIT) sub-select may be run again and pick more).
+        `WITH picked AS MATERIALIZED (
+           SELECT id FROM email.send_messages WHERE send_id = $1 AND status = 'queued' AND due_at <= $2 ORDER BY engaged DESC, due_at, id LIMIT $3 FOR UPDATE SKIP LOCKED)
+         UPDATE email.send_messages m SET status = 'sending', attempts = m.attempts + 1, claimed_at = now(), updated_at = now()
+           FROM picked WHERE m.id = picked.id
+         RETURNING m.id, m.send_id, m.contact_id, m.email, m.due_at, m.attempts`,
+        [sendId, now, limit],
+      );
+      return rows;
+    });
+  }
+
+  private async sendBatch(tenantId: string, send: SendRow, config: NonNullable<Awaited<ReturnType<ChannelsService['configRow']>>>, kit: RenderKit, from: string, batch: MessageRow[], now: Date): Promise<number> {
+    const decision = await this.gate.check(
+      tenantId,
+      { brandId: send.brand_id, from, recipients: batch.map((message) => ({ email: message.email, contactId: message.contact_id })), category: send.category, hasUnsubscribeLink: true, scheduledAt: now.toISOString() },
+      'en',
+      now,
+    );
+    const people = await this.database.inTenant(tenantId, (client) =>
+      client.query<Recipient & { id: string }>(`SELECT id, first_name, last_name, display_name, company_name, city FROM contacts.contacts WHERE id = ANY($1::uuid[])`, [batch.map((message) => message.contact_id).filter(Boolean)]),
+    );
+    let sent = 0;
+    for (const [index, message] of batch.entries()) {
+      const verdict = decision.recipients[index]!;
+      if (!decision.allowed || !verdict.allowed) {
+        const reasons = [...decision.reasons, ...verdict.reasons].map((reason) => reason.code).join(', ').slice(0, 200);
+        await this.finishMessage(tenantId, message.id, 'skipped', reasons || 'refused', null);
+        continue;
+      }
+      const token = unsubscribeToken(this.config.authSecret, tenantId, message.id);
+      const oneClick = `${this.config.webOrigin}/eu/${token}`;
+      let preferences = `${this.config.webOrigin}/eu/${token}`;
+      if (message.contact_id) {
+        try {
+          preferences = (await this.preferences.headersFor(tenantId, message.contact_id, send.brand_id)).preferencesUrl;
+        } catch {
+          // Not this brand's contact any more: the unsubscribe page also links to the preferences.
+        }
+      }
+      const links = { unsubscribe: oneClick, preferences };
+      const person = people.rows.find((row) => row.id === message.contact_id) ?? null;
+      const email = renderFor(kit, valuesFor(kit, person ?? {}, send.offer_values, links), links);
+      const answer = await this.sends.deliver(config, {
+        from: { email: from, name: send.from_name },
+        to: { email: message.email, ...(person?.display_name ? { name: person.display_name } : {}) },
+        ...(send.reply_to ? { replyTo: send.reply_to } : {}),
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+        headers: { 'List-Unsubscribe': `<${oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+        metadata: { whin_message_id: message.id, whin_send_id: send.id },
+      });
+      if (answer.failure) {
+        await this.finishMessage(tenantId, message.id, 'failed', answer.failure, null);
+        continue;
+      }
+      sent += 1;
+      await this.database.inTenant(tenantId, async (client) => {
+        await client.query(`UPDATE email.send_messages SET status = 'sent', reason = NULL, provider_message_id = $2, sent_at = now(), updated_at = now() WHERE id = $1`, [message.id, answer.messageId]);
+        if (message.contact_id) {
+          await this.contactEvents.record(client, { contactId: message.contact_id, type: 'message_sent', channel: 'email', summary: { subject: email.subject.slice(0, 200), send: send.name.slice(0, 120) }, source: 'email' });
+        }
+      });
+    }
+    return sent;
+  }
+
+  private finishMessage(tenantId: string, id: string, status: 'skipped' | 'failed', reason: string, messageId: string | null) {
+    return this.database.inTenant(tenantId, (client) =>
+      client.query(`UPDATE email.send_messages SET status = $2, reason = $3, provider_message_id = coalesce($4, provider_message_id), updated_at = now() WHERE id = $1`, [id, status, reason, messageId]),
+    );
+  }
+
+  /** The send cannot render any more (e.g. the footer address was removed): it stops, nothing else goes. */
+  private async fail(tenantId: string, send: SendRow, code: string): Promise<void> {
+    await this.database.inTenant(tenantId, async (client) => {
+      const stopped = await client.query(`UPDATE email.send_messages SET status = 'cancelled', reason = $2, updated_at = now() WHERE send_id = $1 AND status = 'queued'`, [send.id, code]);
+      await client.query(`UPDATE email.sends SET status = 'failed', failure = $2, finished_at = now(), updated_at = now() WHERE id = $1`, [send.id, code]);
+      await this.audit.record(client, { action: 'send', actor: SYSTEM, record: { type: 'email_send', id: send.id, label: send.name }, before: { status: 'sending' }, after: { status: 'failed', failure: code, notSent: stopped.rowCount ?? 0 } });
+    });
+  }
+
+  private async finishIfDone(tenantId: string, send: SendRow): Promise<void> {
+    await this.database.inTenant(tenantId, async (client) => {
+      const locked = await client.query<{ status: string }>('SELECT status FROM email.sends WHERE id = $1 FOR UPDATE', [send.id]);
+      const { rows } = await client.query<{ open: number; sent: number; skipped: number; failed: number }>(
+        `SELECT count(*) FILTER (WHERE status IN ('queued', 'sending'))::int AS open, count(*) FILTER (WHERE status = 'sent')::int AS sent,
+                count(*) FILTER (WHERE status = 'skipped')::int AS skipped, count(*) FILTER (WHERE status = 'failed')::int AS failed
+           FROM email.send_messages WHERE send_id = $1`,
+        [send.id],
+      );
+      const state = rows[0]!;
+      if (locked.rows[0]?.status !== 'sending' || state.open > 0) return;
+      await client.query(`UPDATE email.sends SET status = 'sent', finished_at = now(), updated_at = now() WHERE id = $1`, [send.id]);
+      await this.audit.record(client, { action: 'send', actor: SYSTEM, record: { type: 'email_send', id: send.id, label: send.name }, before: { status: 'sending' }, after: { status: 'sent', sent: state.sent, skipped: state.skipped, failed: state.failed } });
+    });
+  }
+}
+

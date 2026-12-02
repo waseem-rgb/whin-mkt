@@ -12,6 +12,7 @@ import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { ConsentService } from '../contacts/consent.service.js';
+import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { countCall, peekCalls, WEBHOOK_LIMITS } from '../integrations/webhook-limits.js';
 import { checkAddress, pinnedGet } from '../integrations/url-policy.js';
 import { type ConfigRow, ChannelsService, NO_COMPANY, secretContext } from './channels.service.js';
@@ -21,6 +22,17 @@ import type { NormalisedEvent, WebhookKeys } from './providers/types.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SOFT_BOUNCE_LIMIT = 3;
+/** WD-39: a soft-bounced message is tried at most 3 times (the send and 2 retries), waiting 15 then 60 minutes. */
+export const MAX_ATTEMPTS = 3;
+export const RETRY_MINUTES = [15, 60] as const;
+export const SUPPRESSION_REASONS = ['hard_bounce', 'soft_bounce_repeated', 'complaint', 'unsubscribe', 'manual'] as const;
+export type SuppressionReason = (typeof SUPPRESSION_REASONS)[number];
+type MessageRow = { id: string; attempts: number; status: string; outcome: string | null };
+
+/** Serialises work about one address in a company (soft-bounce counting, one suppression). */
+export async function lockAddress(client: pg.PoolClient, tenantId: string, email: string): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`email-suppression:${tenantId}:${email}`]);
+}
 
 export type IngestResult = { received: number; stored: number; duplicates: number; suppressed: number };
 
@@ -39,6 +51,7 @@ export class EmailEventsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ConsentService) private readonly consent: ConsentService,
     @Inject(ChannelsService) private readonly channels: ChannelsService,
+    @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
   ) {}
 
   /** POST /v1/email/webhooks/:configId */
@@ -97,7 +110,7 @@ export class EmailEventsService {
   }
 
   /** Stores each new event and applies it, in one transaction for the config's company. */
-  async ingest(config: Pick<ConfigRow, 'id' | 'tenant_id' | 'provider' | 'mode'>, events: NormalisedEvent[]): Promise<IngestResult> {
+  async ingest(config: Pick<ConfigRow, 'id' | 'tenant_id' | 'provider' | 'mode' | 'brand_id'>, events: NormalisedEvent[]): Promise<IngestResult> {
     const provider = config.mode === 'mock' ? 'mock' : config.provider;
     const result: IngestResult = { received: events.length, stored: 0, duplicates: 0, suppressed: 0 };
     if (!events.length) return result;
@@ -105,8 +118,8 @@ export class EmailEventsService {
       const counts: Record<string, number> = {};
       for (const event of events) {
         // Serialise events about the same address (soft-bounce counting, one suppression).
-        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`email-suppression:${config.tenant_id}:${event.email}`]);
-        const existing = await client.query<{ id: string }>('SELECT id FROM email.suppressions WHERE email = $1', [event.email]);
+        await lockAddress(client, config.tenant_id, event.email);
+        const existing = await client.query<{ id: string }>('SELECT id FROM email.suppressions WHERE email = $1 AND lifted_at IS NULL', [event.email]);
         const reason = await this.suppressionReason(client, event);
         const outcome = reason ? (existing.rowCount ? 'already_suppressed' : 'suppressed') : 'stored';
         const inserted = await client.query<{ id: string }>(
@@ -122,23 +135,17 @@ export class EmailEventsService {
         }
         result.stored += 1;
         counts[event.type] = (counts[event.type] ?? 0) + 1;
+        let suppressedNow = false;
         if (reason && !existing.rowCount) {
-          const suppression = await client.query<{ id: string }>(
-            `INSERT INTO email.suppressions (email, reason, source, provider, event_id) VALUES ($1, $2, 'provider_webhook', $3, $4)
-             ON CONFLICT (tenant_id, email) DO NOTHING RETURNING id`,
-            [event.email, reason, provider, eventRow.id],
-          );
-          if (suppression.rows[0]) {
+          const id = await this.suppress(client, { email: event.email, reason: reason as SuppressionReason, source: 'provider_webhook', provider, eventId: eventRow.id, eventRef: event.eventId, brandId: config.brand_id });
+          if (id) {
             result.suppressed += 1;
-            await this.audit.record(client, {
-              action: 'create',
-              actor: SYSTEM,
-              record: { type: 'email_suppression', id: suppression.rows[0].id, label: maskEmail(event.email) },
-              after: { reason, source: 'provider_webhook', provider, eventId: event.eventId },
-            });
+            suppressedNow = true;
           }
         }
-        if (event.type === 'complained' || event.type === 'unsubscribed') await this.recordConsent(client, event, provider);
+        if (event.type === 'complained' || event.type === 'unsubscribed') await this.recordConsent(client, event.email, event.type === 'complained' ? 'objected' : 'withdrawn', 'email_provider', `${provider} ${event.type} event ${event.eventId}`, event.occurredAt);
+        // M06-03/M06-04: the recipient row of the send (reports), and soft-bounce retries.
+        await this.applyToMessage(client, config.brand_id, event, Boolean(reason) || suppressedNow || Boolean(existing.rowCount));
       }
       if (result.stored) {
         await this.audit.record(client, {
@@ -150,6 +157,99 @@ export class EmailEventsService {
       }
     });
     return result;
+  }
+
+  /**
+   * M06-04: puts an address on the suppression list (unless it already is), audited and shown on the
+   * timeline of every live contact with that address. Returns the new row's id, or null.
+   */
+  async suppress(
+    client: pg.PoolClient,
+    input: { email: string; reason: SuppressionReason; source: 'provider_webhook' | 'manual' | 'one_click'; provider?: string | null; eventId?: string | null; eventRef?: string; brandId?: string | null; sendId?: string | null; note?: string | null; by?: { id: string } | null },
+  ): Promise<string | null> {
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO email.suppressions (email, reason, source, provider, event_id, brand_id, send_id, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (tenant_id, email) WHERE lifted_at IS NULL DO NOTHING RETURNING id`,
+      [input.email, input.reason, input.source, input.provider ?? null, input.eventId ?? null, input.brandId ?? null, input.sendId ?? null, input.note ?? null, input.by?.id ?? null],
+    );
+    const id = inserted.rows[0]?.id;
+    if (!id) return null;
+    await this.audit.record(client, {
+      action: 'create',
+      ...(input.by ? {} : { actor: SYSTEM }),
+      record: { type: 'email_suppression', id, label: maskEmail(input.email) },
+      after: { reason: input.reason, source: input.source, provider: input.provider ?? null, ...(input.eventRef ? { eventId: input.eventRef } : {}), ...(input.note ? { note: input.note } : {}) },
+    });
+    const contacts = await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE email = $1 AND erased_at IS NULL AND merged_into IS NULL`, [input.email]);
+    for (const contact of contacts.rows) {
+      await this.contactEvents.record(client, { contactId: contact.id, type: 'email_suppressed', channel: 'email', summary: { reason: input.reason, source: input.source }, source: input.source === 'manual' ? 'manual' : 'email' });
+    }
+    return id;
+  }
+
+  /**
+   * M06-04: one-click unsubscribe (List-Unsubscribe-Post) from a sent email: the same effects as a
+   * provider's unsubscribe event (suppression + email consent withdrawn), with its own source.
+   */
+  async unsubscribeByLink(client: pg.PoolClient, input: { tenantId: string; email: string; brandId: string; sendId: string; messageId: string }): Promise<void> {
+    await lockAddress(client, input.tenantId, input.email);
+    await this.suppress(client, { email: input.email, reason: 'unsubscribe', source: 'one_click', brandId: input.brandId, sendId: input.sendId });
+    await this.recordConsent(client, input.email, 'withdrawn', 'list_unsubscribe', `One-click unsubscribe from email (message ${input.messageId})`, null);
+    await client.query(`UPDATE email.send_messages SET outcome = 'unsubscribed', updated_at = now() WHERE id = $1 AND (outcome IS NULL OR outcome = 'delivered')`, [input.messageId]);
+  }
+
+  /**
+   * The send's recipient row an event is about: by the provider's message id, else (events without
+   * one, e.g. the simulator) the latest message sent to the address by the brand in the last 3 days.
+   * A soft bounce of a message tried fewer than 3 times (1 send + 2 retries) is queued again with a
+   * back-off (WD-39), unless the address is now suppressed.
+   */
+  private async applyToMessage(client: pg.PoolClient, brandId: string, event: NormalisedEvent, suppressed: boolean): Promise<void> {
+    const found = event.messageId
+      ? await client.query<MessageRow>(`SELECT id, attempts, status, outcome FROM email.send_messages WHERE provider_message_id = $1 LIMIT 1`, [event.messageId])
+      : { rows: [] as MessageRow[] };
+    const row =
+      found.rows[0] ??
+      (
+        await client.query<MessageRow>(
+          `SELECT id, attempts, status, outcome FROM email.send_messages WHERE email = $1 AND brand_id = $2 AND sent_at > now() - interval '3 days' ORDER BY sent_at DESC LIMIT 1`,
+          [event.email, brandId],
+        )
+      ).rows[0];
+    if (!row) return;
+    switch (event.type) {
+      case 'delivered':
+        await client.query(`UPDATE email.send_messages SET outcome = coalesce(outcome, 'delivered'), updated_at = now() WHERE id = $1`, [row.id]);
+        return;
+      case 'opened':
+        await client.query(`UPDATE email.send_messages SET opened_at = coalesce(opened_at, now()), outcome = coalesce(outcome, 'delivered'), updated_at = now() WHERE id = $1`, [row.id]);
+        return;
+      case 'clicked':
+        await client.query(`UPDATE email.send_messages SET clicked_at = coalesce(clicked_at, now()), opened_at = coalesce(opened_at, now()), updated_at = now() WHERE id = $1`, [row.id]);
+        return;
+      case 'complained':
+        await client.query(`UPDATE email.send_messages SET outcome = 'complained', updated_at = now() WHERE id = $1`, [row.id]);
+        return;
+      case 'unsubscribed':
+        await client.query(`UPDATE email.send_messages SET outcome = 'unsubscribed', updated_at = now() WHERE id = $1 AND outcome IS DISTINCT FROM 'complained'`, [row.id]);
+        return;
+      case 'bounced': {
+        if (event.bounce === 'hard' || suppressed || row.status !== 'sent' || row.attempts >= MAX_ATTEMPTS) {
+          await client.query(`UPDATE email.send_messages SET outcome = $2, updated_at = now() WHERE id = $1`, [row.id, event.bounce === 'hard' || suppressed ? 'bounced' : 'soft_bounced']);
+          return;
+        }
+        const wait = RETRY_MINUTES[row.attempts - 1] ?? RETRY_MINUTES[RETRY_MINUTES.length - 1]!;
+        await client.query(
+          `UPDATE email.send_messages SET status = 'queued', outcome = 'soft_bounced', due_at = now() + make_interval(mins => $2), reason = 'soft_bounce_retry', claimed_at = NULL, updated_at = now() WHERE id = $1`,
+          [row.id, wait],
+        );
+        // The send keeps going until the retry is done.
+        await client.query(`UPDATE email.sends SET status = 'sending', finished_at = NULL, updated_at = now() WHERE id = (SELECT send_id FROM email.send_messages WHERE id = $1) AND status = 'sent'`, [row.id]);
+        return;
+      }
+      default:
+        return;
+    }
   }
 
   private async suppressionReason(client: pg.PoolClient, event: NormalisedEvent): Promise<string | null> {
@@ -167,13 +267,12 @@ export class EmailEventsService {
   }
 
   /** Complaint → objected, unsubscribe → withdrawn, for every live contact with this address. */
-  private async recordConsent(client: pg.PoolClient, event: NormalisedEvent, provider: string): Promise<void> {
-    const status = event.type === 'complained' ? 'objected' : 'withdrawn';
+  private async recordConsent(client: pg.PoolClient, email: string, status: 'objected' | 'withdrawn', source: 'email_provider' | 'list_unsubscribe', proof: string, occurredAt: string | null): Promise<void> {
     const { rows } = await client.query<{ id: string; current: string | null }>(
       `SELECT c.id, cc.status AS current FROM contacts.contacts c
          LEFT JOIN contacts.consent_current cc ON cc.contact_id = c.id AND cc.purpose = 'email'
         WHERE c.email = $1 AND c.erased_at IS NULL AND c.merged_into IS NULL`,
-      [event.email],
+      [email],
     );
     for (const contact of rows) {
       if (contact.current === status || contact.current === 'objected') continue;
@@ -183,11 +282,11 @@ export class EmailEventsService {
           contactId: contact.id,
           purpose: 'email',
           status,
-          source: 'email_provider',
-          occurredAt: event.occurredAt ?? undefined,
-          proof: `${provider} ${event.type} event ${event.eventId}`.slice(0, 1000),
+          source,
+          occurredAt: occurredAt ?? undefined,
+          proof: proof.slice(0, 1000),
         },
-        maskEmail(event.email),
+        maskEmail(email),
       );
     }
   }
@@ -219,7 +318,7 @@ export class EmailEventsService {
   /** Whether an address is on the company's suppression list. */
   async suppressed(client: pg.PoolClient, emails: string[]): Promise<Map<string, string>> {
     if (!emails.length) return new Map();
-    const { rows } = await client.query<{ email: string; reason: string }>('SELECT email, reason FROM email.suppressions WHERE email = ANY($1::text[])', [emails]);
+    const { rows } = await client.query<{ email: string; reason: string }>('SELECT email, reason FROM email.suppressions WHERE email = ANY($1::text[]) AND lifted_at IS NULL', [emails]);
     this.logger.debug(`suppression lookup: ${rows.length}`);
     return new Map(rows.map((row) => [row.email, row.reason]));
   }
