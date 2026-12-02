@@ -31,7 +31,7 @@ export async function seedCampaignSamples(client: pg.Client, country: 'IN' | 'AE
           { n: 3, name: 'Monsoon email', objective: 'retention', brand: null, slot: null, segments: [3], channels: ['email'], message: 'Monsoon care tips and a 15% coupon for new sign-ups.', starts: '2026-07-01', ends: '2026-07-31', budget: '40000', status: 'completed', approved: 'within_rules', leadSource: null, by: author },
         ]
       : [
-          { n: 1, name: 'Ramadan showroom', objective: 'event', brand: 'Desert Bloom', slot: 0, segments: [10], channels: ['email'], message: 'Ramadan evenings at our Dubai showroom: private previews after iftar.', starts: '2027-02-18', ends: '2027-03-19', budget: '20000', status: 'awaiting_approval', approved: null, leadSource: null, by: author },
+          { n: 1, name: 'Ramadan showroom', objective: 'event', brand: 'Desert Bloom', slot: 0, segments: [3], channels: ['email'], message: 'Ramadan evenings at our Dubai showroom: private previews after iftar.', starts: '2027-02-18', ends: '2027-03-19', budget: '20000', status: 'awaiting_approval', approved: null, leadSource: null, by: author },
         ];
   for (const s of samples) {
     const approvedAt = s.approved ? (s.status === 'completed' ? '2026-06-25T06:00:00Z' : '2026-10-28T06:00:00Z') : null;
@@ -56,10 +56,10 @@ export async function seedCampaignSamples(client: pg.Client, country: 'IN' | 'AE
       await log('submitted', { status: 'awaiting_approval', inboxRequestId: REQUEST_ID }, s.by, '2026-11-30T06:00:00Z');
       await client.query(
         `INSERT INTO inbox.requests (id, type, title, record_type, record_id, record_label, requester_type, requester_id, requester_name, audience_size, spend, currency, after, reasons, risk, sample)
-         VALUES ($1, 'campaign.approval', $2, 'campaign', $3, $2, 'user', $4, $5, 6, $6, $7, $8, $9, 'normal', true) ON CONFLICT (id) DO NOTHING`,
+         VALUES ($1, 'campaign.approval', $2, 'campaign', $3, $2, 'user', $4, $5, 8, $6, $7, $8, $9, 'normal', true) ON CONFLICT (id) DO NOTHING`,
         [
           REQUEST_ID, s.name, id(c, s.n), s.by.id, s.by.name, s.budget, currency,
-          JSON.stringify({ audience: '6', leftOut: '0', budget: `AED ${s.budget}`, channels: 'email', dates: `${s.starts} – ${s.ends}`, message: s.message, slotRemaining: 'AED 25,000' }),
+          JSON.stringify({ audience: '8', leftOut: '0', budget: `AED ${s.budget}`, channels: 'email', dates: `${s.starts} – ${s.ends}`, message: s.message, slotRemaining: 'AED 25,000' }),
           JSON.stringify([{ code: 'campaign_rule_always' }, { code: 'contacts_customers' }]),
         ],
       );

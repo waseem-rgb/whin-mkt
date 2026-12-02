@@ -71,7 +71,7 @@ export function CampaignsList(props: {
       sortable: true,
     },
     { id: 'status', header: t('campaigns.col.status'), value: (row) => t(campaignStatusKey(row.status)), render: (row) => <StatusChip tone={CAMPAIGN_TONE[row.status]}>{t(campaignStatusKey(row.status))}</StatusChip>, mobile: 'subtitle', sortable: true },
-    { id: 'channels', header: t('campaigns.col.channels'), value: (row) => row.channels.map((channel) => t(channelKey(channel))).join(', '), mobile: true },
+    { id: 'channels', header: t('campaigns.col.channels'), value: (row) => row.channels.map((channel) => t(channelKey(channel))).join(' · '), mobile: true },
     { id: 'dates', header: t('campaigns.col.dates'), value: (row) => row.startsOn ?? '', render: (row) => <DateRange startsOn={row.startsOn} endsOn={row.endsOn} />, sortable: true, desktopOnly: true },
     { id: 'budget', header: t('campaigns.col.budget'), value: (row) => row.budget ?? '', render: (row) => money(row.budget, row.currency), align: 'end', mobile: true, sortable: true },
     { id: 'spent', header: t('campaigns.col.spent'), value: (row) => row.spent ?? '', render: (row) => money(row.spent, row.currency), align: 'end' },

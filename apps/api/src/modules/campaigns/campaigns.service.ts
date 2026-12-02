@@ -83,7 +83,7 @@ export type ListQuery = { q?: string; status?: string; channel?: string; brand?:
 const QUERY_KEYS = ['q', 'status', 'channel', 'brand', 'plan', 'owner', 'from', 'to'] as const;
 type Info = { currency: string; timeZone: string; today: string; numberFormat: string };
 export type Audience = { total: number; reachable: number; leftOut: number; segments: { id: string; name: string; kind: string; total: number; reachable: number }[] };
-type Figures = { spent: string | null; committed: string | null; leads: number | null; revenue: string | null; roi: string | null; roiSource: 'estimated_mkt_purchases' | 'not_tracked' | 'no_spend_yet' };
+type Figures = { spent: string | null; committed: string | null; leads: number | null; revenue: string | null; roi: string | null; roiSource: 'estimated_mkt_purchases' | 'not_tracked' | 'no_spend_yet' | 'no_revenue_yet' };
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
 const CSV_HEADERS: Record<Language, string[]> = {
@@ -731,8 +731,9 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
         leads = counted.rows[0]!.leads;
         revenue = normaliseAmount(counted.rows[0]!.revenue);
       }
-      const roi = revenue !== null && spent !== null ? roiPercent(revenue, spent) : null;
-      const roiSource = revenue === null ? 'not_tracked' : spent === null || toUnits(spent) === 0n ? 'no_spend_yet' : 'estimated_mkt_purchases';
+      const noRevenue = revenue !== null && toUnits(revenue) === 0n;
+      const roi = revenue !== null && spent !== null && !noRevenue ? roiPercent(revenue, spent) : null;
+      const roiSource = revenue === null ? 'not_tracked' : spent === null || toUnits(spent) === 0n ? 'no_spend_yet' : noRevenue ? 'no_revenue_yet' : 'estimated_mkt_purchases';
       out.set(row.id, { spent, committed: row.slot_id ? normaliseAmount(totals?.committed ?? '0') : null, leads, revenue, roi, roiSource });
     }
     return out;

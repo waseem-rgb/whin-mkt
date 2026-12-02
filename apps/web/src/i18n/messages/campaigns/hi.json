@@ -185,5 +185,6 @@
   "campaigns.rules.save": "नियम सहेजें",
   "campaigns.rules.saved": "कैंपेन मंज़ूरी के नियम सहेज लिए गए।",
   "campaigns.rules.ownerOnly": "ये नियम सिर्फ़ ओनर बदल सकता है।",
-  "campaigns.filter.clear": "फ़िल्टर हटाएँ"
+  "campaigns.filter.clear": "फ़िल्टर हटाएँ",
+  "campaigns.roiSource.noRevenueYet": "इस कैंपेन की लीड से अभी कोई ख़रीद दर्ज नहीं हुई"
 }

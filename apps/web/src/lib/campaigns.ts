@@ -6,6 +6,9 @@ import { keyPart } from './plans';
 export const CAMPAIGN_STATUSES = ['draft', 'awaiting_approval', 'scheduled', 'running', 'paused', 'completed', 'archived'] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 export const OBJECTIVES = ['awareness', 'leads', 'sales', 'retention', 'event', 'other'] as const;
+/** The record page's tabs (M04-01). */
+export const RECORD_TABS = ['activities', 'abTests', 'audience', 'assets', 'log'] as const;
+export type RecordTab = (typeof RECORD_TABS)[number];
 export const MOVES = ['pause', 'resume', 'complete', 'archive'] as const;
 export type Move = (typeof MOVES)[number];
 
@@ -50,7 +53,7 @@ export type CampaignSummary = {
   leads: number | null;
   revenue: string | null;
   roi: string | null;
-  roiSource: 'estimated_mkt_purchases' | 'not_tracked' | 'no_spend_yet';
+  roiSource: 'estimated_mkt_purchases' | 'not_tracked' | 'no_spend_yet' | 'no_revenue_yet';
 };
 
 export type Slot = { slotId: string; name: string; channel: string; period: string; amount: string; used: string; remaining: string };

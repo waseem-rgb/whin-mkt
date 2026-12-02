@@ -1,8 +1,8 @@
 import '../campaigns.css';
 import { notFound } from 'next/navigation';
-import { CampaignRecord, RECORD_TABS, type RecordTab } from '@/components/campaigns/campaign-record';
+import { CampaignRecord } from '@/components/campaigns/campaign-record';
 import { NoAccess } from '@/components/no-access';
-import type { Campaign } from '@/lib/campaigns';
+import { type Campaign, RECORD_TABS, type RecordTab } from '@/lib/campaigns';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
 

@@ -185,5 +185,6 @@
   "campaigns.rules.save": "Save rules",
   "campaigns.rules.saved": "Campaign approval rules saved.",
   "campaigns.rules.ownerOnly": "Only an Owner can change these rules.",
-  "campaigns.filter.clear": "Clear filters"
+  "campaigns.filter.clear": "Clear filters",
+  "campaigns.roiSource.noRevenueYet": "No purchases recorded yet from this campaign's leads"
 }

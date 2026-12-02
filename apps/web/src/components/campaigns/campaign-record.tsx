@@ -8,13 +8,11 @@ import { formatDate, formatDateTime } from '@/i18n/dates';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { type Audience, type Campaign, CAMPAIGN_TONE, campaignStatusKey, EVENTS, eventKey, type Move, objectiveKey, roiSourceKey } from '@/lib/campaigns';
+import { type Audience, type Campaign, RECORD_TABS, type RecordTab, CAMPAIGN_TONE, campaignStatusKey, EVENTS, eventKey, type Move, objectiveKey, roiSourceKey } from '@/lib/campaigns';
 import { channelKey, metricKey } from '@/lib/plans';
 import { Money } from '../plans/plan-editors';
 import { AudienceCounts } from './campaign-wizard';
 
-export const RECORD_TABS = ['activities', 'abTests', 'audience', 'assets', 'log'] as const;
-export type RecordTab = (typeof RECORD_TABS)[number];
 
 /** Spent as a whole percent of the budget (exact decimals, capped at 100). */
 export function spentPercent(spent: string, budget: string): number | null {
@@ -109,7 +107,13 @@ export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab }) {
                 }
               : undefined
           }
-          action={<span className="campaign-muted">{c.spent !== null ? t('campaigns.spendSource') : t('campaigns.kpi.noSlot')}</span>}
+          action={
+            <span className="campaign-muted">
+              {c.spent !== null && c.budget
+                ? `${t('campaigns.kpi.spentOf', { spent: `${c.currency} ${amountDigits(c.spent, c.currency, grouping)}`, budget: `${c.currency} ${amountDigits(c.budget, c.currency, grouping)}` })} · ${t('campaigns.spendSource')}`
+                : t('campaigns.kpi.noSlot')}
+            </span>
+          }
         />
         <KpiCard label={t('campaigns.kpi.leads')} value={c.leads === null ? t('campaigns.notTracked') : formatNumber(c.leads, grouping)} />
         <KpiCard label={t('campaigns.kpi.roi')} value={c.roi === null ? '–' : t('campaigns.percent', { value: c.roi })} action={<span className="campaign-muted">{t(roiSourceKey(c.roiSource))}</span>} />

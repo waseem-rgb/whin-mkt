@@ -185,5 +185,6 @@
   "campaigns.rules.save": "حفظ القواعد",
   "campaigns.rules.saved": "تم حفظ قواعد اعتماد الحملات.",
   "campaigns.rules.ownerOnly": "يمكن للمالك فقط تغيير هذه القواعد.",
-  "campaigns.filter.clear": "مسح عوامل التصفية"
+  "campaigns.filter.clear": "مسح عوامل التصفية",
+  "campaigns.roiSource.noRevenueYet": "لم تُسجَّل مشتريات بعد من العملاء المحتملين لهذه الحملة"
 }
