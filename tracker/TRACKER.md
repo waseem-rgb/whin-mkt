@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 58 of 106 stories done (55%) · To do: 47 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 58
+**Progress:** 58 of 106 stories done (55%) · To do: 46 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 58
 
 ## Modules
 
@@ -150,7 +150,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-01 | Form builder | Must | M | In progress | `story/M08-01-form-builder` |  |
 | M08-02 | Landing page builder | Must | L | To do |  |  |
 | M08-03 | Pop-ups | Could | S | To do |  |  |
-| M08-04 | Lead scoring model | Must | M | To do |  |  |
+| M08-04 | Lead scoring model | Must | M | In progress | `story/M08-04-lead-scoring-model` |  |
 | M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | To do |  |  |
 | M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | To do |  |  |
 | M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
