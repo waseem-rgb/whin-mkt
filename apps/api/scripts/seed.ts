@@ -17,6 +17,7 @@ import { seedSpendSamples } from './seed-spend.ts';
 import { seedEmailReportSamples, seedEmailSamples, seedSendSamples } from './seed-email.ts';
 import { seedMessagingSamples, seedWhatsAppSamples, seedBroadcastSamples } from './seed-messaging.ts';
 import { seedConversationPushSamples } from './seed-conversations-push.ts';
+import { seedAdLeadSamples } from './seed-ad-leads.ts';
 import { seedLeadPipeline } from './seed-lead-pipeline.ts';
 import { seedLeadSamples } from './seed-leads.ts';
 import { seedPageSamples } from './seed-pages.ts';
@@ -185,6 +186,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedLeadSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       // M08-05, M08-09: the Lotus Home lead pipeline (owner rules with round robin, SLA hours, an SLA alert in the Inbox, a lead handed to WHIN-CRM's mock and accepted there, a webhook source, CSV and WhatsApp leads, auto-reply results).
       if (company.country === 'IN') await seedLeadPipeline(client, company.country, { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test'), manager: person('manager@lotusretail.test') });
+      // M08-06, M08-08: Lotus Home's Meta Lead Ads connection (mock) with two leads and its health log, a click-to-WhatsApp lead, and the missed-call number +91 80000 00123 with one missed-call lead.
+      if (company.country === 'IN') await seedAdLeadSamples(client, company.country, { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test'), manager: person('manager@lotusretail.test') });
       // M08-02, M08-03: landing pages (Lotus Home's Diwali gift guide, published v2 on diwali.lotus-home.example; Desert Bloom's Arabic draft) and an A/B pop-up with results.
       await seedPageSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
     }

@@ -198,3 +198,43 @@
     grid-auto-columns: minmax(78vw, 1fr);
   }
 }
+
+/* M08-06 / M08-08: the missed calls and the ad lead form health log. */
+.leads-calls {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+}
+.leads-calls caption {
+  text-align: start;
+  padding-block-end: var(--sp-2);
+}
+.leads-calls th,
+.leads-calls td {
+  text-align: start;
+  padding: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+  vertical-align: top;
+}
+.leads-consents {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+@media (max-width: 600px) {
+  .leads-calls thead {
+    display: none;
+  }
+  .leads-calls tr {
+    display: grid;
+    gap: var(--sp-1);
+    padding-block: var(--sp-2);
+    border-block-end: 1px solid var(--line);
+  }
+  .leads-calls td {
+    border: 0;
+    padding: 0;
+  }
+}

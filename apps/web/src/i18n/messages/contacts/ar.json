@@ -222,5 +222,7 @@
   "contacts.consentSource.push-prompt": "نافذة الاشتراك في الإشعارات",
   "contacts.consentSource.push-double-opt-in": "اشتراك الإشعارات مؤكَّد بالبريد",
   "contacts.consentSource.form-double-opt-in": "نموذج مؤكَّد بالبريد",
-  "contacts.event.lead-mql": "أصبح عميلًا محتملًا مؤهلًا تسويقيًا (MQL)"
+  "contacts.event.lead-mql": "أصبح عميلًا محتملًا مؤهلًا تسويقيًا (MQL)",
+  "contacts.consentSource.lead-webhook": "إشعار العملاء (Zapier أو Make أو موقع العلامة)",
+  "contacts.consentSource.ad-lead-form": "نموذج عملاء في إعلان (Meta أو Google أو LinkedIn)"
 }

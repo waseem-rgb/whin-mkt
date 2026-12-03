@@ -193,6 +193,8 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
         log: log.rows.map((item) => ({ id: item.id, kind: item.kind, via: item.via, platformLeadId: item.platform_lead_id, leadId: item.lead_id, outcome: item.outcome, ad: item.ad, consents: item.consents, at: item.occurred_at.toISOString() })),
         canEdit: can(company, 'company:edit'),
         canTest: row.mode === 'mock' && this.config.nodeEnv !== 'production',
+        // The mapping read on the platform's sample lead (fake values), for the mapping screen.
+        preview: this.previewOf(row.platform, row.mapping, row.consent_map),
       };
     });
   }
@@ -296,7 +298,11 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
     const row = await this.database.inTenant(company.tenantId, (client) => this.row(client, company, id));
     const mapping = input.mapping === undefined ? row.mapping : this.readMapping(input.mapping);
     const consentMap = input.consentMap === undefined ? row.consent_map : this.readConsentMap(input.consentMap);
-    const sample = AD_PROVIDERS[row.platform].sampleLead('a1b2c3', new Date());
+    return this.previewOf(row.platform, mapping, consentMap);
+  }
+
+  private previewOf(platform: AdPlatform, mapping: Partial<Record<AdLeadField, string>>, consentMap: Record<string, LedgerPurpose[]>) {
+    const sample = AD_PROVIDERS[platform].sampleLead('a1b2c3', new Date());
     return {
       platformFields: Object.entries(sample.fields).map(([name, example]) => ({ name, example })),
       mapped: applyMapping(sample, mapping),
@@ -375,7 +381,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
     await this.database.inTenant(row.tenant_id, async (client) => {
       await client.query('UPDATE leads.ad_connections SET last_polled_at = $2 WHERE id = $1', [row.id, now]);
       if (counts.created + counts.updated + counts.held > 0) {
-        await client.query(`INSERT INTO leads.ad_lead_log (connection_id, kind, via, outcome, occurred_at) VALUES ($1, 'poll', 'poll', $2, $3)`, [row.id, `found ${counts.created + counts.updated + counts.held}`, now]);
+        await client.query(`INSERT INTO leads.ad_lead_log (connection_id, kind, via, outcome, occurred_at) VALUES ($1, 'poll', 'poll', 'backfill_found', $2)`, [row.id, now]);
       }
     });
     return counts;

@@ -9,7 +9,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { type Action, CONTACT_KINDS, type LeadDetail as Lead, needsReason, REPLY_TONE, type TimelineEvent, keyPart } from '@/lib/leads';
-import { ColumnChip, SlaTimer, useSourceLabel } from './lead-bits';
+import { AdCard, ColumnChip, SlaTimer, useSourceLabel } from './lead-bits';
 
 const CRM_STATUSES = ['accepted', 'rejected', 'won', 'lost'] as const;
 const REPLY_REASONS = ['lead_no_contact', 'lead_no_basis', 'lead_no_channel', 'lead_no_template', 'lead_auto_reply_not_allowed', 'email_no_domain'];
@@ -149,6 +149,7 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
               ]}
             />
           </Card>
+          {lead.ad && <AdCard ad={lead.ad} />}
           <Card title={t('leads.detail.timeline')}>
             {lead.timeline.length ? (
               <HistoryList label={t('leads.detail.timeline')} entries={lead.timeline.map((event) => ({ id: event.id, who: event.by ?? t('leads.system'), what: eventText(event), when: formatDateTime(t, event.at, props.timeZone), comment: typeof event.data.note === 'string' ? event.data.note : undefined }))} />

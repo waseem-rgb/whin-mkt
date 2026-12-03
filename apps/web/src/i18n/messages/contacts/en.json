@@ -222,5 +222,7 @@
   "contacts.consentSource.push-prompt": "Push sign-up prompt",
   "contacts.consentSource.push-double-opt-in": "Push sign-up confirmed by email",
   "contacts.consentSource.form-double-opt-in": "Form, confirmed by email",
-  "contacts.event.lead-mql": "Became a marketing-qualified lead (MQL)"
+  "contacts.event.lead-mql": "Became a marketing-qualified lead (MQL)",
+  "contacts.consentSource.lead-webhook": "Lead webhook (Zapier, Make, the brand's site)",
+  "contacts.consentSource.ad-lead-form": "Ad lead form (Meta, Google, LinkedIn)"
 }

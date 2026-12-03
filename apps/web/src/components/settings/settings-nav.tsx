@@ -34,6 +34,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'lead-scoring', label: t('scoring.nav'), href: '/settings/lead-scoring', permission: 'campaigns:view' },
     // M08-05 / M08-09: owner rules, SLA hours, auto-replies and lead sources (campaigns:view reads; company:edit changes).
     { id: 'lead-pipeline', label: t('leads.settings.nav'), href: '/settings/lead-pipeline', permission: 'campaigns:view' },
+    // M08-06 / M08-08: ad lead form connections and missed-call numbers (campaigns:view reads; company:edit changes).
+    { id: 'ad-leads', label: t('adleads.nav'), href: '/settings/ad-leads', permission: 'campaigns:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

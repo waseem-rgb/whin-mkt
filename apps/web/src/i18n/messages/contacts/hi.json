@@ -222,5 +222,7 @@
   "contacts.consentSource.push-prompt": "पुश सदस्यता संदेश",
   "contacts.consentSource.push-double-opt-in": "ईमेल से पुष्टि की गई पुश सदस्यता",
   "contacts.consentSource.form-double-opt-in": "फ़ॉर्म, ईमेल से पुष्टि की गई",
-  "contacts.event.lead-mql": "मार्केटिंग-योग्य लीड (MQL) बना"
+  "contacts.event.lead-mql": "मार्केटिंग-योग्य लीड (MQL) बना",
+  "contacts.consentSource.lead-webhook": "लीड वेबहुक (Zapier, Make, ब्रांड की साइट)",
+  "contacts.consentSource.ad-lead-form": "विज्ञापन लीड फ़ॉर्म (Meta, Google, LinkedIn)"
 }

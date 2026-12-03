@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon, StatusChip } from '@whinora/whin-ui';
+import { Card, FactList, Icon, StatusChip } from '@whinora/whin-ui';
 import { useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -61,5 +61,27 @@ export function AiLine(props: { line: LeadItem['line']; loading?: boolean }) {
       <Icon name="ai" size={14} />
       <span>{props.line.text}</span>
     </span>
+  );
+}
+
+/** M08-06 / M08-08: the ad that brought a lead (ad lead form or click-to-WhatsApp): ids and names only. */
+export function AdCard(props: { ad: Record<string, string> }) {
+  const { t } = useI18n();
+  const ad = props.ad;
+  const both = (name?: string, id?: string) => (name && id ? `${name} (${id})` : (name ?? id));
+  return (
+    <Card title={t('adleads.lead.title')}>
+      <FactList
+        facts={[
+          { id: 'platform', label: t('adleads.lead.platform'), value: ad.platform ? t(`adleads.platform.${ad.kind === 'click_to_whatsapp' ? 'ctwa' : ad.platform}` as MessageKey) : undefined },
+          { id: 'campaign', label: t('adleads.lead.campaign'), value: both(ad.campaignName, ad.campaignId), ltr: true },
+          { id: 'adset', label: t('adleads.lead.adset'), value: both(ad.adsetName, ad.adsetId), ltr: true },
+          { id: 'ad', label: t('adleads.lead.ad'), value: both(ad.adName, ad.adId), ltr: true },
+          { id: 'form', label: t('adleads.lead.form'), value: both(ad.formName, ad.formId), ltr: true },
+          { id: 'headline', label: t('adleads.lead.headline'), value: ad.headline },
+          { id: 'url', label: t('adleads.lead.url'), value: ad.sourceUrl, ltr: true },
+        ]}
+      />
+    </Card>
   );
 }

@@ -7,7 +7,7 @@ export const ACTIONS = ['hand_off', 'accept', 'reject', 'won', 'lost', 'mark_mql
 export type Action = (typeof ACTIONS)[number];
 export const CONTACT_KINDS = ['call', 'email', 'whatsapp', 'sms', 'meeting', 'other'] as const;
 /** Sources wired now; the others are registered seams (shown in filters and rules, marked "coming"). */
-export const WIRED_SOURCES = ['form', 'webhook', 'zapier', 'make', 'csv', 'whatsapp', 'conversation', 'score', 'manual'] as const;
+export const WIRED_SOURCES = ['form', 'webhook', 'zapier', 'make', 'csv', 'whatsapp', 'conversation', 'score', 'manual', /* M08-06, M08-08 */ 'ad_meta', 'ad_google', 'ad_linkedin', 'click_to_whatsapp', 'missed_call'] as const;
 export const SLA_STATES = ['running', 'due_soon', 'breached', 'met', 'none'] as const;
 export type SlaState = (typeof SLA_STATES)[number];
 export const BASES = ['consent', 'consent_pending', 'service_reply_only'] as const;
@@ -50,6 +50,8 @@ export type TimelineEvent = { id: string; type: string; data: Record<string, unk
 
 export type LeadDetail = LeadItem & {
   utm: Record<string, string>;
+  /** M08-06 / M08-08: the ad that brought the lead (platform, campaign, ad set, ad, form; CTWA headline). */
+  ad?: Record<string, string> | null;
   details: Record<string, string>;
   handedBy: string | null;
   mqlAt: string | null;
