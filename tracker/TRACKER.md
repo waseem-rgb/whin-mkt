@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 72 of 106 stories done (68%) · To do: 32 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 72
+**Progress:** 73 of 106 stories done (69%) · To do: 32 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 73
 
 ## Modules
 
@@ -17,7 +17,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
-| M09 | Journeys and automation [4] | MVP | Building | 4/6 | ███████░░░ 67% | — | [guide](../docs/testing/M09-journeys-and-automation.md) |
+| M09 | Journeys and automation [4] | MVP | Building | 5/6 | ████████░░ 83% | — | [guide](../docs/testing/M09-journeys-and-automation.md) |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -168,7 +168,7 @@ Visual journey builder, triggers, waits, splits, drips, journey agent.
 | M09-02 | Triggers | Must | M | Done | `story/M09-02-triggers` | 2026-12-03 |
 | M09-03 | Actions | Must | M | Done | `story/M09-03-actions` | 2026-12-03 |
 | M09-04 | Journey engine reliability | Must | L | Done | `story/M09-04-journey-engine-reliability` | 2026-12-03 |
-| M09-05 | Journey from a sentence (Journey agent) | Should | M | Built | `story/M09-05-journey-from-a-sentence-journey-agent` |  |
+| M09-05 | Journey from a sentence (Journey agent) | Should | M | Done | `story/M09-05-journey-from-a-sentence-journey-agent` | 2026-12-03 |
 | M09-06 | Starter journeys | Should | S | In progress | `story/M09-06-starter-journeys` |  |
 
 ## M10 · Analytics, attribution and ROI — Not started
