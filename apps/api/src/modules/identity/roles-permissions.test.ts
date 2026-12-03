@@ -335,6 +335,13 @@ describe('roles and permissions (M00-05)', () => {
   });
 
   describe('approval limits (R-ROLE-2)', () => {
+    // Put Lotus's limits back even when a check below fails, so later files (campaigns: "budget over
+    // the rule…") never start with changed limits.
+    afterAll(async () => {
+      await as.owner.put('/v1/roles/marketer/limits').send({ maxAudience: 5000, maxSpend: '10000' });
+      await as.owner.put('/v1/roles/marketing_manager/limits').send({ maxAudience: 50000, maxSpend: '100000' });
+    });
+
     it('defaults per role in the company currency; the matrix comes with them', async () => {
       const response = await as.viewer.get('/v1/roles').expect(200);
       expect(response.body.permissions).toEqual(PERMISSIONS);
@@ -356,7 +363,8 @@ describe('roles and permissions (M00-05)', () => {
 
       const saved = await as.owner.put('/v1/roles/marketer/limits').send({ maxAudience: 8000, maxSpend: '25000.50' }).expect(200);
       expect(saved.body.items.find((item: { key: string }) => item.key === 'marketer').limits).toMatchObject({ maxAudience: 8000, maxSpend: '25000.5', isDefault: false });
-      const stored = await asAdmin((admin) => admin.query(`SELECT max_spend::text AS spend FROM identity.approval_limits WHERE role = 'marketer'`));
+      // Other test files sign up new companies (each with its own limits): only Lotus's row counts.
+      const stored = await asAdmin((admin) => admin.query(`SELECT max_spend::text AS spend FROM identity.approval_limits WHERE role = 'marketer' AND tenant_id = $1`, [LOTUS_ID]));
       expect(stored.rows).toEqual([{ spend: '25000.5000' }]);
 
       const limits = app.get(ApprovalLimitsService);

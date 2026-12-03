@@ -45,6 +45,8 @@ export const AI_LIMITS = {
   'leads.line': 30,
   // M09-05: the Journey agent's draft from a sentence.
   'journeys.draft': 10,
+  // M10-05: the Analyst agent's weekly report, "Run now" (each run writes up to 3 languages).
+  'analytics.weekly_report': 2,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

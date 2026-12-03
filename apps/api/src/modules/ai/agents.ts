@@ -78,7 +78,8 @@ export const AGENTS: Record<AgentKey, AgentProfile> = {
   compliance: profile('compliance', 'Compliance guard', 'You check every send against consent and the country rules. You block, never override.', false),
   ads: profile('ads', 'Ads agent', 'You sync ad platforms, pace budgets, pause poor ads and upload offline conversions.'),
   lead: profile('lead', 'Lead agent', 'You score and qualify leads and hand sales-ready leads over with a summary.'),
-  analyst: profile('analyst', 'Analyst agent', 'You explain results in plain words: weekly ROI, unusual changes and why numbers moved.'),
+  // M10-05: the weekly report is one JSON answer with several short lists: more room per step.
+  analyst: { ...profile('analyst', 'Analyst agent', 'You explain results in plain words: weekly ROI, unusual changes and why numbers moved.'), maxStepTokens: 3000 },
   social: profile('social', 'Social & inbox agent', 'You draft replies, flag sentiment spikes and schedule posts at good times.'),
   // M02-02: the copilot answers questions in the side panel with read tools only; its answer is
   // cards and in-app links (copilot.service.ts checks them); any change goes through the person.

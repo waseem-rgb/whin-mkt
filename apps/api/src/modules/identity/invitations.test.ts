@@ -123,6 +123,12 @@ describe('inviting people by email (M00-04)', () => {
       'Desert Bloom',
       'Lotus Retail',
     ]);
+    // Clean up (M10 wave 2): Layla must not stay a member of Lotus Retail, or later files (the roles
+    // tests: "a member of another company is not found") see her as Lotus's member.
+    const userId = (await owner.get('/v1/members').expect(200)).body.items.find((item: { email: string }) => item.email === desertOwner).userId;
+    await owner.delete(`/v1/members/${userId}`).expect(204);
+    const after = await layla.get('/v1/session').expect(200);
+    expect(after.body.companies.map((company: { displayName: string }) => company.displayName)).toEqual(['Desert Bloom']);
   });
 
   it('checks the email and role; refuses members and second open invitations', async () => {

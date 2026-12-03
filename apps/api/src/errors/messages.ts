@@ -1983,6 +1983,17 @@ const MESSAGES = {
     ar: 'تعذّر على وكيل الرحلات بناء رحلة من هذه الجملة. جرّب ذكر ما يبدؤها والرسائل التي تُرسل.',
     hi: 'जर्नी एजेंट इस वाक्य से जर्नी नहीं बना सका। बताएँ कि यह कब शुरू हो और कौन-से संदेश भेजे जाएँ।',
   },
+  // M10-05: the Analyst agent's weekly report.
+  analyst_report_failed: {
+    en: 'The Analyst agent could not write the weekly report this time. Nothing was sent. Please try again later.',
+    ar: 'تعذّر على وكيل التحليل كتابة التقرير الأسبوعي هذه المرة. لم يُرسل شيء. يرجى المحاولة لاحقًا.',
+    hi: 'एनालिस्ट एजेंट इस बार साप्ताहिक रिपोर्ट नहीं लिख सका। कुछ नहीं भेजा गया। कृपया बाद में फिर कोशिश करें।',
+  },
+  analyst_report_running: {
+    en: 'A weekly report is being written right now. Please wait a moment.',
+    ar: 'يُكتب تقرير أسبوعي الآن. يرجى الانتظار قليلًا.',
+    hi: 'अभी एक साप्ताहिक रिपोर्ट लिखी जा रही है। कृपया थोड़ा इंतज़ार करें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
