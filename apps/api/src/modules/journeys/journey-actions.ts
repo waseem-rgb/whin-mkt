@@ -3,8 +3,11 @@
 // MessagingSendService (M07-09), push through the guard and the push service (M07-07). A blocked
 // send is logged on the enrolment and the contact moves on (never retried); only provider-side
 // failures are retried (the engine's back-off). A message outside the promotional window waits for
-// its next opening. Changes to contacts, lists and leads run inside the engine's transaction, with
-// an audit entry each (the system, naming the journey).
+// its next opening: it is checked before its message row is claimed, so it is neither recorded as
+// sent nor counted by the frequency cap until it really goes (M09 fix round 1, MF-1). Changes to
+// contacts, lists and leads run inside the engine's transaction, with an audit entry each (the
+// system, naming the journey). "Test with a contact" (JourneysService.test) uses the same set-up and
+// checks as the sends below (previewSend, waitEnd), so the two cannot drift apart (MF-2).
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
@@ -31,7 +34,7 @@ import { signWebhookBody } from '../integrations/webhook-signature.js';
 import { ScoringService } from '../leads/scoring.service.js';
 import { windowMove } from '../messaging/broadcast-rules.js';
 import { replyCategory } from '../messaging/conversation-rules.js';
-import { MessagingSendService } from '../messaging/messaging-send.service.js';
+import { MessagingSendService, type SendRequest } from '../messaging/messaging-send.service.js';
 import { PipelineService } from '../messaging/pipeline.service.js';
 import { WhatsAppTemplatesService } from '../messaging/whatsapp-templates.service.js';
 import { PreferencesService } from '../privacy/preferences.service.js';
@@ -39,19 +42,44 @@ import { webPushRequest } from '../push/push-crypto.js';
 import { PUSH_DELIVERY, type PushDelivery, type PushOutcome } from '../push/push-delivery.js';
 import { pushPayload } from '../push/push-rules.js';
 import { PushSettingsService } from '../push/push-settings.service.js';
+import { type Language, messageIn, isErrorCode } from '../../errors/messages.js';
+import { ALL_GUARD_MESSAGES, type GuardCode, guardMessage } from '../compliance/guard-messages.js';
 import { type Definition, evaluate, type JourneyNode, nextNode, nodeOf, waitUntil } from './journey-definition.js';
 import { loadFacts } from './journey-facts.js';
 
-/** The journey, enrolment and step a step runs for. */
-export type StepContext = {
+/** The journey a step belongs to (all a send's set-up and checks need; also "Test with a contact"). */
+export type PlanContext = {
   tenantId: string;
   journey: { id: string; name: string; brand_id: string; brand_name: string; created_by: string | null };
-  enrolment: { id: string; contact_id: string; entered_at: Date; version: number };
-  step: { id: string; node_id: string; attempts: number };
-  node: JourneyNode;
   definition: Definition;
   company: { timeZone: string; country: string };
 };
+
+/** The journey, enrolment and step a step runs for. */
+export type StepContext = PlanContext & {
+  enrolment: { id: string; contact_id: string; entered_at: Date; version: number };
+  step: { id: string; node_id: string; attempts: number };
+  node: JourneyNode;
+};
+
+/** What a send step would do for a contact at a time ("Test with a contact"), as the real send decides it. */
+export type SendPreview = {
+  result: 'would_send' | 'would_send_with_warning' | 'would_be_blocked' | 'would_be_skipped' | 'template_missing';
+  /** When it would go: later than asked when the promotional window is closed then. */
+  at: Date;
+  movedToWindow: boolean;
+  /** Counts against the frequency cap (a marketing message). */
+  marketing: boolean;
+  reasons: { code: string; outcome: string; message: string }[];
+};
+
+/** A reason's sentence in a language: the guard's words, else the error text, else the code. */
+export function reasonText(code: string, params: Record<string, string | number>, language: Language): string {
+  const bare = code.replace(/^compliance:/, '');
+  if (Object.hasOwn(ALL_GUARD_MESSAGES, bare)) return guardMessage(bare as GuardCode, params, language);
+  if (isErrorCode(bare)) return messageIn(bare, language);
+  return bare;
+}
 
 export type StepResult = {
   status: 'done' | 'blocked' | 'skipped' | 'failed';
@@ -136,7 +164,7 @@ export class JourneyActions {
       case 'wait':
         return this.wait(ctx, contact, now);
       case 'branch': {
-        const facts = await this.database.inTenant(ctx.tenantId, (client) => loadFacts(client, contact.id, ctx.enrolment.entered_at));
+        const facts = await this.database.inTenant(ctx.tenantId, (client) => loadFacts(client, contact.id, ctx.enrolment.entered_at, ctx.journey.brand_id));
         const condition = ctx.node.config.condition as Parameters<typeof evaluate>[0];
         const yes = evaluate(condition, facts);
         return { status: 'done', outcome: yes ? 'branch_yes' : 'branch_no', branch: yes ? 'yes' : 'no' };
@@ -149,15 +177,15 @@ export class JourneyActions {
       case 'send_push':
         return this.sendPush(ctx, contact, now);
       case 'notify':
-        return this.notify(ctx, contact);
+        return this.once(ctx, () => this.notify(ctx, contact));
       case 'crm':
         return this.toCrm(ctx, contact);
       case 'create_task':
-        return this.createTask(ctx, contact, now);
+        return this.once(ctx, () => this.createTask(ctx, contact, now));
       case 'ad_audience':
         return this.adAudience(ctx, contact, now);
       case 'webhook':
-        return this.webhook(ctx, now);
+        return this.once(ctx, () => this.webhook(ctx, now));
       default:
         return { status: 'skipped', outcome: 'unknown_step' };
     }
@@ -267,14 +295,24 @@ export class JourneyActions {
    * no earlier than the guard's next opening for this contact (country pack window, per contact).
    */
   private async wait(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
-    let until = waitUntil(ctx.node.config, now, ctx.company.timeZone);
+    const { until, moved } = await this.waitEnd(ctx, ctx.node, contact.id, now);
+    // The wait step itself waits (so the journey shows who is waiting where): due again at `until`.
+    return { status: 'done', outcome: moved ? 'wait_moved_to_window' : 'waiting', deferUntil: until, detail: { until: until.toISOString(), moved } };
+  }
+
+  /**
+   * When a wait step that starts at `from` ends, for this contact: the engine's wait and "Test with
+   * a contact" both use this (the quiet-hours move included).
+   */
+  async waitEnd(plan: PlanContext, node: JourneyNode, contactId: string, from: Date): Promise<{ until: Date; moved: boolean }> {
+    let until = waitUntil(node.config, from, plan.company.timeZone);
     let moved = false;
-    if (ctx.node.config.quietHours !== false) {
-      const next = nextNode(ctx.definition, ctx.node.id);
-      const send = next ? nodeOf(ctx.definition, next) : null;
-      const plan = send ? await this.sendPlan(ctx, send) : null;
-      if (plan && plan.channel !== 'email') {
-        const result = await this.guard.check(ctx.tenantId, { channel: plan.channel, category: plan.category, stage: 'schedule', scheduledAt: until.toISOString() }, { contactId: contact.id }, 'en', now);
+    if (node.config.quietHours !== false) {
+      const next = nextNode(plan.definition, node.id);
+      const send = next ? nodeOf(plan.definition, next) : null;
+      const kind = send ? await this.sendPlan(plan, send) : null;
+      if (kind && kind.channel !== 'email') {
+        const result = await this.guard.check(plan.tenantId, { channel: kind.channel, category: kind.category, stage: 'schedule', scheduledAt: until.toISOString() }, { contactId }, 'en', from);
         const move = windowMove(result);
         if (move.next && move.next.getTime() > until.getTime()) {
           until = move.next;
@@ -282,48 +320,60 @@ export class JourneyActions {
         }
       }
     }
-    // The wait step itself waits (so the journey shows who is waiting where): due again at `until`.
-    return { status: 'done', outcome: moved ? 'wait_moved_to_window' : 'waiting', deferUntil: until, detail: { until: until.toISOString(), moved } };
+    return { until, moved };
   }
 
-  /** A send step's channel and category (for the wait before it). */
-  private async sendPlan(ctx: StepContext, node: JourneyNode): Promise<{ channel: Channel; category: Category } | null> {
+  /** A send step's channel and category (for the wait before it), as the send itself works them out. */
+  private async sendPlan(plan: PlanContext, node: JourneyNode): Promise<{ channel: Channel; category: Category } | null> {
     if (node.type === 'send_push') return { channel: 'push', category: node.config.category as Category };
     if (node.type === 'send_email') return { channel: 'email', category: 'promotional' };
     if (node.type === 'send_whatsapp') {
-      const stored = await this.database.inTenant(ctx.tenantId, (client) => this.templates.forSend(client, ctx.journey.brand_id, node.config.template as string, node.config.language as string));
+      const stored = await this.database.inTenant(plan.tenantId, (client) => this.templates.forSend(client, plan.journey.brand_id, node.config.template as string, node.config.language as string));
       return stored ? { channel: 'whatsapp', category: (stored.whatsappCategory ?? 'utility') as Category } : null;
     }
     if (node.type === 'send_sms') {
-      const item = await this.database.inTenant(ctx.tenantId, async (client) => (await client.query<{ category: Category }>('SELECT category FROM content.items WHERE id = $1', [node.config.templateId])).rows[0]);
-      return item ? { channel: 'sms', category: item.category } : null;
+      const item = await this.database.inTenant(plan.tenantId, async (client) => (await client.query<{ category: Category }>('SELECT category FROM content.items WHERE id = $1 AND brand_id = $2', [node.config.templateId, plan.journey.brand_id])).rows[0]);
+      return item ? { channel: 'sms', category: this.smsCategory(item.category, plan.company.country) } : null;
     }
     return null;
   }
 
+  /** An SMS template's category as it is sent: a service SMS goes as the pack's reply category. */
+  private smsCategory(category: Category, country: string): Category {
+    return category === 'service' ? replyCategory('sms', this.packs.get(country)) : category;
+  }
+
   // ------------------------------------------------------------ sends
+
+  /** Marketing messages counted by the frequency cap for this contact (every journey): sending, sent or interrupted (it may have gone). */
+  private async capUsed(client: pg.PoolClient, contactId: string, now: Date): Promise<{ used: number; cap: number; days: number }> {
+    const settings = await client.query<{ cap_messages: number; cap_days: number }>('SELECT cap_messages, cap_days FROM journeys.settings');
+    const cap = settings.rows[0] ?? { cap_messages: 3, cap_days: 7 };
+    const used = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM journeys.messages WHERE contact_id = $1 AND marketing AND status IN ('sending', 'sent', 'interrupted') AND coalesce(sent_at, created_at) > $2`,
+      [contactId, new Date(now.getTime() - cap.cap_days * 86_400_000)],
+    );
+    return { used: used.rows[0]!.count, cap: cap.cap_messages, days: cap.cap_days };
+  }
 
   /**
    * The message row for this step, made before anything is sent: a step whose message is already
-   * "sending" or "sent" never sends again (WD-93). Also the frequency cap across journeys (WD-95),
-   * checked under a per-contact lock so two journeys cannot both take the last place.
+   * "sending", "sent" or "interrupted" never sends again (WD-93); a "failed" or "waiting" row (a
+   * passing failure, the window was closed) is used again. Also the frequency cap across journeys
+   * (WD-95): over it, the message is blocked. Checked under a per-contact lock so two journeys
+   * cannot both take the last place.
    */
   private async claimMessage(ctx: StepContext, channel: 'email' | 'whatsapp' | 'sms' | 'push', category: string, marketing: boolean, template: string | null, now: Date): Promise<{ id: string } | { stop: StepResult }> {
     return this.database.inTenant(ctx.tenantId, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`journey-cap:${ctx.enrolment.contact_id}`]);
       const existing = await client.query<{ id: string; status: string }>('SELECT id, status FROM journeys.messages WHERE step_id = $1', [ctx.step.id]);
       const row = existing.rows[0];
-      if (row && row.status !== 'failed') return { stop: { status: row.status === 'sent' ? 'done' : 'failed', outcome: row.status === 'sent' ? 'already_sent' : 'interrupted' } as StepResult };
+      if (row && row.status !== 'failed' && row.status !== 'waiting') return { stop: { status: row.status === 'sent' ? 'done' : 'failed', outcome: row.status === 'sent' ? 'already_sent' : 'interrupted' } as StepResult };
       if (marketing) {
-        const settings = await client.query<{ cap_messages: number; cap_days: number }>('SELECT cap_messages, cap_days FROM journeys.settings');
-        const cap = settings.rows[0] ?? { cap_messages: 3, cap_days: 7 };
-        const used = await client.query<{ count: number }>(
-          `SELECT count(*)::int AS count FROM journeys.messages WHERE contact_id = $1 AND marketing AND status IN ('sending', 'sent') AND coalesce(sent_at, created_at) > $2`,
-          [ctx.enrolment.contact_id, new Date(now.getTime() - cap.cap_days * 86_400_000)],
-        );
-        if (used.rows[0]!.count >= cap.cap_messages) {
-          await this.writeMessage(client, ctx, row?.id ?? null, { channel, category, marketing, template, status: 'skipped', reasons: [{ code: 'frequency_cap' }] });
-          return { stop: { status: 'skipped', outcome: 'frequency_cap', detail: { cap: cap.cap_messages, days: cap.cap_days } } };
+        const cap = await this.capUsed(client, ctx.enrolment.contact_id, now);
+        if (cap.used >= cap.cap) {
+          await this.writeMessage(client, ctx, row?.id ?? null, { channel, category, marketing, template, status: 'blocked', reasons: [{ code: 'frequency_cap' }] });
+          return { stop: { status: 'blocked', outcome: 'frequency_cap', detail: { cap: cap.cap, days: cap.days } } };
         }
       }
       return { id: await this.writeMessage(client, ctx, row?.id ?? null, { channel, category, marketing, template, status: 'sending', reasons: [] }) };
@@ -342,9 +392,13 @@ export class JourneyActions {
     return rows[0]!.id;
   }
 
-  /** The send's outcome on its message row, the timeline (when sent) and, for email and push, the audit log. */
+  /**
+   * The send's outcome on its message row, the timeline (when sent) and, for email and push, the
+   * audit log. A deferral comes first: the row is "waiting" (not sent, not counted by the cap) and
+   * is used again when the step runs at the window's opening.
+   */
   private async finishMessage(ctx: StepContext, messageId: string, result: StepResult, extra: MessageExtra, now: Date): Promise<StepResult> {
-    const status = result.status === 'done' ? 'sent' : result.deferUntil ? 'failed' : result.status === 'blocked' ? 'blocked' : result.status === 'skipped' ? 'skipped' : 'failed';
+    const status = result.deferUntil ? 'waiting' : result.status === 'done' ? 'sent' : result.status === 'blocked' ? 'blocked' : result.status === 'skipped' ? 'skipped' : 'failed';
     await this.database.inTenant(ctx.tenantId, async (client) => {
       await client.query(
         `UPDATE journeys.messages SET status = $2, provider_message_id = $3, messaging_message_id = $4, reasons = $5, sent_at = CASE WHEN $2 = 'sent' THEN $6::timestamptz END, updated_at = now() WHERE id = $1`,
@@ -353,7 +407,7 @@ export class JourneyActions {
       if (status === 'sent' && (extra.channel === 'email' || extra.channel === 'push')) {
         await this.events.record(client, { contactId: ctx.enrolment.contact_id, type: 'message_sent', channel: extra.channel, occurredAt: now, source: 'journey', summary: { journey: ctx.journey.name.slice(0, 120), template: extra.label.slice(0, 120) } });
       }
-      if (extra.audit) {
+      if (extra.audit && status !== 'waiting') {
         await this.audit.record(client, {
           action: 'send',
           actor: SYSTEM,
@@ -365,20 +419,38 @@ export class JourneyActions {
     return result;
   }
 
-  private async sendEmail(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
-    if (!contact.email) return { status: 'skipped', outcome: 'no_address' };
-    const setup = await this.database.inTenant(ctx.tenantId, async (client) => {
+  // ---- email: one set-up and one gate check for the send and for "Test with a contact"
+
+  /** The email step's approved template, the brand's sending domain and set-up. */
+  private async emailSetup(plan: PlanContext, node: JourneyNode) {
+    return this.database.inTenant(plan.tenantId, async (client) => {
       const item = (
         await client.query<{ name: string; category: Category; language: 'en' | 'ar' | 'hi'; version: number | null }>(
           `SELECT i.name, i.category, i.language, (SELECT max(v.version) FROM content.item_versions v WHERE v.item_id = i.id AND v.status = 'approved') AS version
              FROM content.items i WHERE i.id = $1 AND i.brand_id = $2 AND i.channel = 'email' AND i.archived_at IS NULL`,
-          [ctx.node.config.templateId, ctx.journey.brand_id],
+          [node.config.templateId, plan.journey.brand_id],
         )
       ).rows[0];
-      const domain = (await client.query<{ domain: string }>(`SELECT domain FROM email.sending_domains WHERE brand_id = $1 ORDER BY (status = 'verified') DESC, domain LIMIT 1`, [ctx.journey.brand_id])).rows[0]?.domain ?? null;
-      return { item, domain, config: await this.channels.configRow(client, ctx.journey.brand_id) };
+      const domain = (await client.query<{ domain: string }>(`SELECT domain FROM email.sending_domains WHERE brand_id = $1 ORDER BY (status = 'verified') DESC, domain LIMIT 1`, [plan.journey.brand_id])).rows[0]?.domain ?? null;
+      return { item, domain, config: await this.channels.configRow(client, plan.journey.brand_id) };
     });
-    const { item, domain, config } = setup;
+  }
+
+  /**
+   * The sending gate's verdict for one contact: the brand's from-address, the unsubscribe link every
+   * journey email carries, the template's category, at `at`. Blocks and warnings as codes with outcomes.
+   */
+  private async emailGate(plan: PlanContext, contact: ContactRow, from: string, category: Category, at: Date, language: Language) {
+    const decision = await this.gate.check(plan.tenantId, { brandId: plan.journey.brand_id, from, recipients: [{ email: contact.email!, contactId: contact.id }], category, hasUnsubscribeLink: true, scheduledAt: at.toISOString() }, language, at);
+    const verdict = decision.recipients[0];
+    const blocks = [...decision.reasons, ...(verdict?.reasons ?? [])].map((reason) => ({ code: reason.code, outcome: 'block' }));
+    const warnings = verdict?.compliance?.reasons.filter((reason) => reason.outcome === 'warn').map((reason) => ({ code: reason.code, outcome: 'warn', params: reason.params })) ?? [];
+    return { allowed: Boolean(decision.allowed && verdict?.allowed), blocks, warnings, params: Object.fromEntries((verdict?.compliance?.reasons ?? []).map((reason) => [reason.code, reason.params])) as Record<string, Record<string, string | number>> };
+  }
+
+  private async sendEmail(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
+    if (!contact.email) return { status: 'skipped', outcome: 'no_address' };
+    const { item, domain, config } = await this.emailSetup(ctx, ctx.node);
     if (!item?.version) return { status: 'blocked', outcome: 'journey_template_not_approved' };
     const marketing = item.category === 'promotional';
     const claim = await this.claimMessage(ctx, 'email', item.category, marketing, item.name, now);
@@ -386,10 +458,9 @@ export class JourneyActions {
     const done = (result: StepResult, extra: Partial<MessageExtra> = {}) => this.finishMessage(ctx, claim.id, result, { channel: 'email', audit: true, label: item.name, ...extra }, now);
     if (!domain || !config) return done({ status: 'blocked', outcome: 'email_no_domain' }, { reasons: [{ code: 'email_no_domain' }] });
     const from = `hello@${domain}`;
-    const decision = await this.gate.check(ctx.tenantId, { brandId: ctx.journey.brand_id, from, recipients: [{ email: contact.email, contactId: contact.id }], category: item.category, hasUnsubscribeLink: true, scheduledAt: now.toISOString() }, 'en', now);
-    const verdict = decision.recipients[0];
-    if (!decision.allowed || !verdict?.allowed) {
-      const reasons = [...decision.reasons, ...(verdict?.reasons ?? [])].map((reason) => ({ code: reason.code }));
+    const gate = await this.emailGate(ctx, contact, from, item.category, now, 'en');
+    if (!gate.allowed) {
+      const reasons = gate.blocks.map((reason) => ({ code: reason.code }));
       return done({ status: 'blocked', outcome: reasons[0]?.code ?? 'blocked', detail: { reasons: reasons.map((reason) => reason.code) } }, { reasons });
     }
     let headers: Awaited<ReturnType<PreferencesService['headersFor']>>;
@@ -400,7 +471,8 @@ export class JourneyActions {
     }
     const links = { unsubscribe: headers['List-Unsubscribe'].replace(/^<|>$/g, ''), preferences: headers.preferencesUrl };
     const kit = await this.sends.renderKit(ctx.tenantId, { brand_id: ctx.journey.brand_id, template_id: ctx.node.config.templateId as string, template_version: item.version, language: item.language, created_by: ctx.journey.created_by });
-    const rendered = renderFor(kit, valuesFor(kit, contact, {}, links), links);
+    // CW-7: a contact without a first name is greeted by the first word of their name, as on WhatsApp and SMS.
+    const rendered = renderFor(kit, valuesFor(kit, { ...contact, first_name: this.firstName(contact) }, {}, links), links);
     const answer = await this.sends.deliver(config, {
       from: { email: from, name: ctx.journey.brand_name },
       to: { email: contact.email, name: contact.display_name },
@@ -411,25 +483,31 @@ export class JourneyActions {
       metadata: { whin_journey_message_id: claim.id },
     });
     if (answer.failure) return done({ status: 'failed', outcome: answer.failure, retry: TRANSIENT.has(answer.failure) }, { reasons: [{ code: answer.failure }] });
-    return done({ status: 'done', outcome: 'sent', detail: { to: maskEmail(contact.email), template: item.name } }, { providerMessageId: answer.messageId, reasons: verdict.compliance?.reasons.filter((reason) => reason.outcome === 'warn').map((reason) => ({ code: reason.code })) ?? [] });
+    return done({ status: 'done', outcome: 'sent', detail: { to: maskEmail(contact.email), template: item.name } }, { providerMessageId: answer.messageId, reasons: gate.warnings.map((reason) => ({ code: reason.code })) });
+  }
+
+  private firstName(contact: ContactRow): string {
+    return contact.first_name?.trim() || contact.display_name.trim().split(/\s+/)[0] || '';
   }
 
   private values(contact: ContactRow, brandName: string): Partial<Record<VariableName, string>> {
-    return { first_name: contact.first_name ?? contact.display_name.split(' ')[0] ?? '', last_name: contact.last_name ?? '', name: contact.display_name, company: contact.company_name ?? '', city: contact.city ?? '', brand_name: brandName };
+    return { first_name: this.firstName(contact), last_name: contact.last_name ?? '', name: contact.display_name, company: contact.company_name ?? '', city: contact.city ?? '', brand_name: brandName };
   }
 
-  private async sendMessage(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
-    const channel = ctx.node.type === 'send_whatsapp' ? 'whatsapp' : 'sms';
-    if (!(channel === 'whatsapp' ? (contact.whatsapp ?? contact.phone) : contact.phone)) return { status: 'skipped', outcome: 'no_address' };
-    const offer = (ctx.node.config.offer ?? {}) as Record<string, string>;
-    const values: Partial<Record<VariableName, string>> = { offer_code: offer.offer_code ?? '', offer_end_date: offer.offer_end_date ?? '', store_link: offer.store_link ?? '', ...this.values(contact, ctx.journey.brand_name) };
-    const request = await this.database.inTenant(ctx.tenantId, async (client) => {
+  // ---- WhatsApp and SMS: one request for the send and for "Test with a contact"
+
+  /** The WhatsApp / SMS message the step sends to this contact: the stored template, its values, the DLT ids and text. */
+  private async messageRequest(plan: PlanContext, node: JourneyNode, contact: ContactRow): Promise<{ refused: string } | { request: SendRequest; label: string; marketing: boolean }> {
+    const channel = node.type === 'send_whatsapp' ? 'whatsapp' : 'sms';
+    const offer = (node.config.offer ?? {}) as Record<string, string>;
+    const values: Partial<Record<VariableName, string>> = { offer_code: offer.offer_code ?? '', offer_end_date: offer.offer_end_date ?? '', store_link: offer.store_link ?? '', ...this.values(contact, plan.journey.brand_name) };
+    const prepared = await this.database.inTenant(plan.tenantId, async (client) => {
       if (channel === 'whatsapp') {
-        const stored = await this.templates.forSend(client, ctx.journey.brand_id, ctx.node.config.template as string, ctx.node.config.language as string);
+        const stored = await this.templates.forSend(client, plan.journey.brand_id, node.config.template as string, node.config.language as string);
         if (!stored || stored.status !== 'approved') return { refused: 'conversation_template_not_approved' };
         const version = await client.query<{ body: { body?: string } }>(
           `SELECT v.body FROM messaging.whatsapp_template_submissions s JOIN content.item_versions v ON v.item_id = s.item_id AND v.version = s.version WHERE s.brand_id = $1 AND s.meta_name = $2 AND s.language = $3 AND s.status = 'approved' LIMIT 1`,
-          [ctx.journey.brand_id, stored.name, stored.language],
+          [plan.journey.brand_id, stored.name, stored.language],
         );
         const ordered = [...(stored.mapping.body ?? [])].sort((a, b) => a.position - b.position);
         const parameters = ordered.map((part) => values[part.variable as VariableName] ?? '');
@@ -441,37 +519,129 @@ export class JourneyActions {
         await client.query<{ name: string; category: 'promotional' | 'transactional' | 'service'; dlt_template_id: string | null; dlt_template_text: string | null; body: { body?: string } }>(
           `SELECT i.name, i.category, i.dlt_template_id, i.dlt_template_text, v.body FROM content.items i JOIN content.item_versions v ON v.item_id = i.id AND v.status = 'approved'
             WHERE i.id = $1 AND i.brand_id = $2 AND i.channel = 'sms' AND i.archived_at IS NULL ORDER BY v.version DESC LIMIT 1`,
-          [ctx.node.config.templateId, ctx.journey.brand_id],
+          [node.config.templateId, plan.journey.brand_id],
         )
       ).rows[0];
       if (!item) return { refused: 'journey_template_not_approved' };
-      const category: Category = item.category === 'service' ? replyCategory('sms', this.packs.get(ctx.company.country)) : item.category;
       return {
         label: item.name,
-        category,
+        category: this.smsCategory(item.category, plan.company.country),
         marketing: item.category === 'promotional',
         text: renderText(item.body.body ?? '', values),
         language: contact.language,
-        template: { id: ctx.node.config.templateId as string, status: 'approved' as const, dltTemplateId: item.dlt_template_id, dltText: item.dlt_template_text, category: item.category, parameters: [] as string[] },
+        template: { id: node.config.templateId as string, status: 'approved' as const, dltTemplateId: item.dlt_template_id, dltText: item.dlt_template_text, category: item.category, parameters: [] as string[] },
         dltTemplateId: item.dlt_template_id,
       };
     });
-    if ('refused' in request) return { status: 'blocked', outcome: request.refused!, detail: { reasons: [request.refused] } };
-    const claim = await this.claimMessage(ctx, channel, request.category, request.marketing, request.label, now);
+    if ('refused' in prepared) return { refused: prepared.refused! };
+    const request: SendRequest = { brandId: plan.journey.brand_id, channel, category: prepared.category, kind: 'campaign', contactId: contact.id, phone: null, text: prepared.text, language: prepared.language, template: prepared.template, dltTemplateId: prepared.dltTemplateId, campaignId: null, deferOutsideWindow: true };
+    return { request, label: prepared.label, marketing: prepared.marketing };
+  }
+
+  private async sendMessage(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
+    const channel = ctx.node.type === 'send_whatsapp' ? 'whatsapp' : 'sms';
+    if (!(channel === 'whatsapp' ? (contact.whatsapp ?? contact.phone) : contact.phone)) return { status: 'skipped', outcome: 'no_address' };
+    const prepared = await this.messageRequest(ctx, ctx.node, contact);
+    if ('refused' in prepared) return { status: 'blocked', outcome: prepared.refused, detail: { reasons: [prepared.refused] } };
+    // MF-1: the window first. While it is closed nothing is claimed: no message row, nothing counted
+    // by the frequency cap; the step waits for the opening and runs again then.
+    const before = await this.sender.check(ctx.tenantId, prepared.request, 'en', now);
+    if (before.deferUntil) return { status: 'done', outcome: 'outside_window', deferUntil: before.deferUntil, detail: { nextAllowedAt: before.deferUntil.toISOString() } };
+    const claim = await this.claimMessage(ctx, channel, prepared.request.category, prepared.marketing, prepared.label, now);
     if ('stop' in claim) return claim.stop;
-    const sent = await this.sender.send(
-      ctx.tenantId,
-      { brandId: ctx.journey.brand_id, channel, category: request.category, kind: 'campaign', contactId: contact.id, phone: null, text: request.text, language: request.language, template: request.template, dltTemplateId: request.dltTemplateId, campaignId: null, deferOutsideWindow: true },
-      null,
-      'en',
-      now,
-    );
+    const sent = await this.sender.send(ctx.tenantId, prepared.request, null, 'en', now);
     const reasons = sent.compliance.reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome }));
-    const finish = (result: StepResult) => this.finishMessage(ctx, claim.id, result, { channel, audit: false, label: request.label, providerMessageId: sent.providerMessageId, messagingMessageId: sent.messageId || null, reasons }, now);
+    const finish = (result: StepResult) => this.finishMessage(ctx, claim.id, result, { channel, audit: false, label: prepared.label, providerMessageId: sent.providerMessageId, messagingMessageId: sent.messageId || null, reasons }, now);
+    // The window closed between the check and the send (its edge): the row waits, it is used again at the opening.
     if (sent.status === 'deferred' && sent.nextAllowedAt) return finish({ status: 'done', outcome: 'outside_window', deferUntil: new Date(sent.nextAllowedAt), detail: { nextAllowedAt: sent.nextAllowedAt } });
     if (sent.status === 'blocked') return finish({ status: 'blocked', outcome: reasons.find((reason) => reason.outcome === 'block')?.code ?? 'blocked', detail: { reasons: reasons.filter((reason) => reason.outcome === 'block').map((reason) => reason.code) } });
     if (sent.status === 'failed') return finish({ status: 'failed', outcome: sent.failure ?? 'failed', retry: TRANSIENT.has(sent.failure ?? '') });
-    return finish({ status: 'done', outcome: 'sent', detail: { template: request.label } });
+    return finish({ status: 'done', outcome: 'sent', detail: { template: prepared.label } });
+  }
+
+  // ---- "Test with a contact"
+
+  /**
+   * What a send step would do for this contact at `at`, worked out by the same set-up and checks as
+   * the real send (sendEmail, sendMessage, sendPush): the email's from-address and unsubscribe link,
+   * the stored WhatsApp template and its values, the SMS DLT ids and text, a closed promotional
+   * window moving the message to its opening. Nothing is sent, recorded or claimed.
+   * `capUsedBefore`: marketing messages this test path already sends before this one.
+   */
+  async previewSend(plan: PlanContext, node: JourneyNode, contactId: string, at: Date, language: Language, capUsedBefore = 0): Promise<SendPreview> {
+    const out = (result: SendPreview['result'], reasons: { code: string; outcome: string; params?: Record<string, string | number> }[] = [], extra: Partial<SendPreview> = {}): SendPreview => ({
+      result,
+      at,
+      movedToWindow: false,
+      marketing: false,
+      reasons: reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome, message: reasonText(reason.code, reason.params ?? {}, language) })),
+      ...extra,
+    });
+    const contact = await this.contact(plan.tenantId, contactId);
+    if (!contact || contact.status !== 'active' || contact.erased_at || contact.merged_into) return out('would_be_skipped', [{ code: 'contact_not_active', outcome: 'block' }]);
+    const overCap = async (marketing: boolean, when: Date) => {
+      if (!marketing) return null;
+      const cap = await this.database.inTenant(plan.tenantId, (client) => this.capUsed(client, contactId, when));
+      return cap.used + capUsedBefore >= cap.cap ? { code: 'frequency_cap', outcome: 'block', params: { cap: cap.cap, days: cap.days } } : null;
+    };
+    const verdict = (blocks: { code: string; outcome: string }[], warnings: { code: string; outcome: string }[]) => (blocks.length ? 'would_be_blocked' : warnings.length ? 'would_send_with_warning' : 'would_send');
+    if (node.type === 'send_email') {
+      if (!contact.email) return out('would_be_skipped', [{ code: 'no_address', outcome: 'block' }]);
+      const { item, domain, config } = await this.emailSetup(plan, node);
+      if (!item) return out('template_missing');
+      if (!item.version) return out('would_be_blocked', [{ code: 'journey_template_not_approved', outcome: 'block' }]);
+      const marketing = item.category === 'promotional';
+      const cap = await overCap(marketing, at);
+      if (cap) return out('would_be_blocked', [cap], { marketing });
+      if (!domain || !config) return out('would_be_blocked', [{ code: 'email_no_domain', outcome: 'block' }], { marketing });
+      const gate = await this.emailGate(plan, contact, `hello@${domain}`, item.category, at, language);
+      const blocks = gate.blocks.map((reason) => ({ ...reason, params: gate.params[reason.code.replace(/^compliance:/, '')] ?? {} }));
+      return out(verdict(blocks, gate.warnings), [...blocks, ...gate.warnings], { marketing });
+    }
+    if (node.type === 'send_whatsapp' || node.type === 'send_sms') {
+      if (!(node.type === 'send_whatsapp' ? (contact.whatsapp ?? contact.phone) : contact.phone)) return out('would_be_skipped', [{ code: 'no_address', outcome: 'block' }]);
+      const prepared = await this.messageRequest(plan, node, contact);
+      if ('refused' in prepared) return prepared.refused === 'conversation_template_not_approved' || prepared.refused === 'journey_template_not_approved' ? out('template_missing', [{ code: prepared.refused, outcome: 'block' }]) : out('would_be_blocked', [{ code: prepared.refused, outcome: 'block' }]);
+      let when = at;
+      let checked = await this.sender.check(plan.tenantId, prepared.request, language, when);
+      const moved = Boolean(checked.deferUntil);
+      if (checked.deferUntil) {
+        // As the engine does: the step waits for the opening and is checked again then.
+        when = checked.deferUntil;
+        checked = await this.sender.check(plan.tenantId, prepared.request, language, when);
+      }
+      const cap = await overCap(prepared.marketing, when);
+      const extra = { at: when, movedToWindow: moved, marketing: prepared.marketing };
+      if (cap) return out('would_be_blocked', [cap], extra);
+      const blocks = checked.compliance.decision === 'block' ? checked.compliance.reasons.filter((reason) => reason.outcome === 'block') : [];
+      const warnings = checked.compliance.reasons.filter((reason) => reason.outcome === 'warn');
+      return out(verdict(blocks, warnings), [...blocks, ...warnings], extra);
+    }
+    if (node.type === 'send_push') {
+      const config = node.config as { title: string; body: string; url: string | null; category: Category };
+      const subscriptions = await this.database.inTenant(plan.tenantId, async (client) => (await client.query(`SELECT 1 FROM push.subscriptions WHERE brand_id = $1 AND contact_id = $2 AND status = 'active' LIMIT 1`, [plan.journey.brand_id, contact.id])).rowCount);
+      if (!subscriptions) return out('would_be_skipped', [{ code: 'no_push_subscription', outcome: 'block' }]);
+      let when = at;
+      let result = await this.guard.check(plan.tenantId, this.pushGuardInput(config, contact, when), { contactId: contact.id }, language, when);
+      const move = result.decision === 'block' ? windowMove(result) : null;
+      if (move?.next && !move.blocked) {
+        when = move.next;
+        result = await this.guard.check(plan.tenantId, this.pushGuardInput(config, contact, when), { contactId: contact.id }, language, when);
+      }
+      const marketing = config.category === 'promotional';
+      const extra = { at: when, movedToWindow: when !== at, marketing };
+      const cap = await overCap(marketing, when);
+      if (cap) return out('would_be_blocked', [cap], extra);
+      const blocks = result.decision === 'block' ? result.reasons.filter((reason) => reason.outcome === 'block') : [];
+      const warnings = result.reasons.filter((reason) => reason.outcome === 'warn');
+      return out(verdict(blocks, warnings), [...blocks, ...warnings], extra);
+    }
+    return out('template_missing');
+  }
+
+  /** The guard's input for a push step (the send and the test). */
+  private pushGuardInput(config: { title: string; body: string; category: Category }, contact: ContactRow, at: Date) {
+    return { channel: 'push' as const, category: config.category, stage: 'send' as const, scheduledAt: at.toISOString(), sender: {}, template: null, content: { text: `${config.title}\n${config.body}`, language: contact.language } };
   }
 
   private async sendPush(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
@@ -487,7 +657,7 @@ export class JourneyActions {
     }));
     if (!setup.subscriptions.length) return { status: 'skipped', outcome: 'no_push_subscription' };
     const marketing = config.category === 'promotional';
-    const result = await this.guard.check(ctx.tenantId, { channel: 'push', category: config.category, stage: 'send', scheduledAt: now.toISOString(), sender: {}, template: null, content: { text: `${config.title}\n${config.body}`, language: contact.language } }, { contactId: contact.id }, 'en', now);
+    const result = await this.guard.check(ctx.tenantId, this.pushGuardInput(config, contact, now), { contactId: contact.id }, 'en', now);
     if (result.decision === 'block') {
       const move = windowMove(result);
       if (move.next && !move.blocked) return { status: 'done', outcome: 'outside_window', deferUntil: move.next, detail: { nextAllowedAt: move.next.toISOString() } };
@@ -515,6 +685,38 @@ export class JourneyActions {
   }
 
   // ------------------------------------------------------------ other actions
+
+  /**
+   * Notify, create task and webhook steps act once per step execution (CW-3): a row is written
+   * before they act. Found "started" when the step runs again, the process stopped while acting
+   * (the email or task may exist): closed as interrupted, never repeated. A passing failure marks
+   * it "failed", so the engine's retry acts again; anything else marks it "done".
+   */
+  private async once(ctx: StepContext, act: () => Promise<StepResult>): Promise<StepResult> {
+    const kind = ctx.node.type as 'notify' | 'create_task' | 'webhook';
+    const start = await this.database.inTenant(ctx.tenantId, async (client) => {
+      const made = await client.query(`INSERT INTO journeys.step_effects (step_id, kind, status) VALUES ($1, $2, 'started') ON CONFLICT (step_id) DO NOTHING`, [ctx.step.id, kind]);
+      if (made.rowCount) return null;
+      const row = (await client.query<{ status: string }>('SELECT status FROM journeys.step_effects WHERE step_id = $1 FOR UPDATE', [ctx.step.id])).rows[0];
+      if (row?.status === 'failed') {
+        await client.query(`UPDATE journeys.step_effects SET status = 'started', updated_at = now() WHERE step_id = $1`, [ctx.step.id]);
+        return null;
+      }
+      return row?.status === 'done' ? ({ status: 'done', outcome: 'already_done' } as StepResult) : ({ status: 'failed', outcome: 'interrupted' } as StepResult);
+    });
+    if (start) return start;
+    const end = (status: 'done' | 'failed', ref: string | null = null) =>
+      this.database.inTenant(ctx.tenantId, (client) => client.query('UPDATE journeys.step_effects SET status = $2, ref = $3, updated_at = now() WHERE step_id = $1', [ctx.step.id, status, ref?.slice(0, 200) ?? null]));
+    let result: StepResult;
+    try {
+      result = await act();
+    } catch (error) {
+      await end('failed');
+      throw error;
+    }
+    await end(result.retry ? 'failed' : 'done', typeof result.detail?.taskId === 'string' ? result.detail.taskId : null);
+    return result;
+  }
 
   private async notify(ctx: StepContext, contact: ContactRow): Promise<StepResult> {
     const member = await this.database.inTenant(ctx.tenantId, async (client) =>
@@ -580,8 +782,9 @@ export class JourneyActions {
 
   /**
    * "Add to an ad audience" (mock, WD-98): only with the contact's "profiling" (personalised ads)
-   * consent; the email (trimmed, lower case) and phone (E.164) are kept as SHA-256 hashes only, as
-   * the platforms take them. Removing needs no consent. No platform is called.
+   * consent; the email (trimmed, lower case) and phone (E.164 digits, no "+") are kept as SHA-256
+   * hashes only, as the platforms take them. Removing needs no consent. No platform is called.
+   * Withdrawing profiling consent later takes the contact out of every audience (a database trigger).
    */
   private async adAudience(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
     const config = ctx.node.config as { platform: string; audience: string; action: 'add' | 'remove' };
@@ -592,7 +795,9 @@ export class JourneyActions {
         if (!contact.email && !contact.phone) return { status: 'skipped', outcome: 'no_address' } as StepResult;
       }
       const emailHash = contact.email ? sha256(contact.email.trim().toLowerCase()) : null;
-      const phoneHash = contact.phone ? sha256(contact.phone) : null;
+      // CW-9: the platforms take the number as digits only (E.164 without the "+").
+      const digits = contact.phone?.replace(/\D/g, '') ?? '';
+      const phoneHash = digits ? sha256(digits) : null;
       await client.query(
         `INSERT INTO journeys.ad_audience_members (platform, audience, contact_id, email_sha256, phone_sha256, status, journey_id, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (tenant_id, platform, audience, contact_id) DO UPDATE SET status = EXCLUDED.status, email_sha256 = EXCLUDED.email_sha256, phone_sha256 = EXCLUDED.phone_sha256, journey_id = EXCLUDED.journey_id, updated_at = EXCLUDED.updated_at`,

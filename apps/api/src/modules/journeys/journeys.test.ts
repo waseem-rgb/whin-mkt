@@ -445,7 +445,7 @@ describe('Journeys (M09-02, M09-03, M09-04)', () => {
     expect(row.tags).not.toContain('cold');
     const member = await asAdmin(async (client) => (await client.query<{ email_sha256: string; phone_sha256: string | null; status: string }>('SELECT email_sha256, phone_sha256, status FROM journeys.ad_audience_members WHERE contact_id = $1', [withConsent])).rows);
     const email = await asAdmin(async (client) => (await client.query<{ email: string; phone: string }>('SELECT email, phone FROM contacts.contacts WHERE id = $1', [withConsent])).rows[0]!);
-    expect(member).toEqual([{ email_sha256: createHash('sha256').update(email.email.toLowerCase()).digest('hex'), phone_sha256: createHash('sha256').update(email.phone).digest('hex'), status: 'added' }]);
+    expect(member).toEqual([{ email_sha256: createHash('sha256').update(email.email.toLowerCase()).digest('hex'), phone_sha256: createHash('sha256').update(email.phone.replace(/\D/g, '')).digest('hex'), status: 'added' }]);
     const call = await asAdmin(async (client) => (await client.query<{ host: string; status: string }>('SELECT host, status FROM journeys.webhook_calls WHERE journey_id = $1', [journey])).rows);
     expect(call).toEqual([{ host: 'hooks.journeys.example', status: 'captured' }, { host: 'hooks.journeys.example', status: 'captured' }]);
     expect(mailer.sent.filter((message) => message.to === LOTUS_MARKETER && /Hot Diwali lead/.test(message.text))).toHaveLength(2);
@@ -513,7 +513,8 @@ describe('Journeys (M09-02, M09-03, M09-04)', () => {
     expect((await send('t=1,v1=bad')).status).toBe(401);
     expect((await send(signWebhookBody([secret], body))).body).toMatchObject({ status: 'enrolled', enrolmentId: expect.any(String) });
     expect((await send(signWebhookBody([secret], body))).body).toEqual({ status: 'repeat' });
-    expect((await send(signWebhookBody([secret], body), 'order-2')).body).toMatchObject({ status: 'already_in' });
+    // A fresh signature with another key: the entry rule answers (already in). WD-107: the same signature again is a repeat whatever the key.
+    expect((await send(signWebhookBody([secret], body, new Date(Date.now() + 1000)), 'order-2')).body).toMatchObject({ status: 'already_in' });
     await tick(plus(new Date(), 1));
     expect(await tagsOf(contact)).toContain('from-api');
   });

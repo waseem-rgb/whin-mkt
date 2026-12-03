@@ -452,5 +452,15 @@
   "journeys.starters.language": "ड्राफ़्ट की भाषा",
   "journeys.starters.draftNote": "ड्राफ़्ट को इसी भाषा में सुझाए गए शब्द और नोट मिलते हैं। टेम्पलेट आप चुनते हैं।",
   "journeys.canvas.badge.marketing": "मार्केटिंग",
-  "journeys.canvas.badge.service": "सेवा"
+  "journeys.canvas.badge.service": "सेवा",
+  "journeys.test.result.branchDepends": "इस पर निर्भर है कि वे क्या करते हैं (कुछ न हो तो: {way} वाला रास्ता)",
+  "journeys.test.way.yes": "हाँ",
+  "journeys.test.way.no": "नहीं",
+  "journeys.test.result.wouldBeSkipped": "छोड़ा जाएगा",
+  "journeys.test.movedToWindow": "भेजने के अनुमत घंटों की प्रतीक्षा: {at}",
+  "journeys.test.factsSince": "शाखाएँ गिनती हैं कि उन्होंने {at} को जुड़ने के बाद क्या किया।",
+  "journeys.test.factsNever": "अभी इस जर्नी में नहीं: उनके किए पर आधारित शाखाएँ इस पर निर्भर हैं कि जुड़ने के बाद क्या होता है।",
+  "journeys.outcome.waiting": "प्रतीक्षा में",
+  "journeys.outcome.alreadyDone": "पहले ही हो चुका",
+  "journeys.outcome.alreadySent": "पहले ही भेजा गया"
 }

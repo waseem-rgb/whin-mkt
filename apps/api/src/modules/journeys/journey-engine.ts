@@ -1,7 +1,8 @@
 // M09-04: the journey engine. Runs inside the API every few seconds (never under tests: they call
 // tick / runCompany with their own clock). For each company with work:
 // 1. steps left "running" by a stopped process: a send is never sent again (failed, interrupted,
-//    the contact moves on); any other step runs again;
+//    its message row closed as interrupted, the contact moves on); any other step runs again, but a
+//    notify / create task / webhook step that had already started acting is not repeated;
 // 2. the outbox (journeys.events, filled by database triggers in the same transaction as what
 //    happened, once per source id): the contact is found, goals are checked, and each live
 //    journey whose trigger matches enrols the contact (re-entry rules; one active enrolment per
@@ -194,6 +195,8 @@ export class JourneyEngine implements OnModuleInit, OnModuleDestroy {
         await this.database.inTenant(tenantId, async (client) => {
           const locked = await client.query(`SELECT 1 FROM journeys.steps WHERE id = $1 AND status = 'running' FOR UPDATE`, [step.id]);
           if (!locked.rowCount) return;
+          // Its message row (if one was made) is closed as interrupted: it may have gone out (CW-3).
+          await client.query(`UPDATE journeys.messages SET status = 'interrupted', updated_at = $2 WHERE step_id = $1 AND status = 'sending'`, [step.id, now]);
           if (!ctx) {
             await client.query(`UPDATE journeys.steps SET status = 'failed', outcome = 'interrupted', finished_at = $2, updated_at = $2 WHERE id = $1`, [step.id, now]);
             return;
@@ -201,6 +204,8 @@ export class JourneyEngine implements OnModuleInit, OnModuleDestroy {
           await this.finish(client, ctx, { ...step, attempts: MAX_ATTEMPTS }, { status: 'failed', outcome: 'interrupted' }, now);
         });
       } else {
+        // Run again. Notify, create task and webhook steps check their own execution row first
+        // (journeys.step_effects): one cut off while acting is closed as interrupted, never repeated.
         await this.database.inTenant(tenantId, (client) => client.query(`UPDATE journeys.steps SET status = 'pending', due_at = $2, claimed_at = NULL, updated_at = $2 WHERE id = $1 AND status = 'running'`, [step.id, now]));
       }
     }
@@ -286,11 +291,14 @@ export class JourneyEngine implements OnModuleInit, OnModuleDestroy {
 
   /** Goals of the contact's active enrolments: a goal met ends the enrolment (goal_met). */
   private async checkGoals(client: pg.PoolClient, contactId: string, now: Date): Promise<void> {
-    const active = await client.query<{ id: string; journey_id: string; version: number; entered_at: Date }>(`SELECT id, journey_id, version, entered_at FROM journeys.enrolments WHERE contact_id = $1 AND status = 'active'`, [contactId]);
+    const active = await client.query<{ id: string; journey_id: string; version: number; entered_at: Date; brand_id: string }>(
+      `SELECT e.id, e.journey_id, e.version, e.entered_at, j.brand_id FROM journeys.enrolments e JOIN journeys.journeys j ON j.id = e.journey_id WHERE e.contact_id = $1 AND e.status = 'active'`,
+      [contactId],
+    );
     for (const enrolment of active.rows) {
       const definition = await this.definition(client, enrolment.journey_id, enrolment.version);
       if (!definition.goal) continue;
-      const facts = await loadFacts(client, contactId, enrolment.entered_at);
+      const facts = await loadFacts(client, contactId, enrolment.entered_at, enrolment.brand_id);
       if (evaluate(definition.goal.condition, facts)) await this.finishEnrolment(client, enrolment.id, 'goal_met', 'goal_met', now);
     }
   }
@@ -416,7 +424,7 @@ export class JourneyEngine implements OnModuleInit, OnModuleDestroy {
     }
     // The goal, before anything else happens to the contact.
     if (ctx.definition.goal) {
-      const met = await this.database.inTenant(tenantId, async (client) => evaluate(ctx.definition.goal!.condition, await loadFacts(client, ctx.enrolment.contact_id, ctx.enrolment.entered_at)));
+      const met = await this.database.inTenant(tenantId, async (client) => evaluate(ctx.definition.goal!.condition, await loadFacts(client, ctx.enrolment.contact_id, ctx.enrolment.entered_at, ctx.journey.brand_id)));
       if (met) {
         await this.database.inTenant(tenantId, async (client) => {
           await client.query(`UPDATE journeys.steps SET status = 'skipped', outcome = 'goal_met', finished_at = $2, updated_at = $2 WHERE id = $1 AND status = 'running'`, [step.id, now]);

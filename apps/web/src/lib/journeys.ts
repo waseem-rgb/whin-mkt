@@ -140,7 +140,15 @@ export type JourneyOptions = {
   campaigns: { id: string; name: string; brandId: string | null }[];
 };
 export type JourneySettings = { capMessages: number; capDays: number; webhookHosts: string[]; webhookSecretLast4: string | null; updatedBy: string | null; updatedAt: string | null; canEdit: boolean };
-export type TestResult = { contact: { id: string; name: string }; version: number; entry: string; goalMetNow: boolean; path: { nodeId: string; type: NodeType; result: string; at: string; reasons: { code: string; outcome: string; message: string }[] }[] };
+export type TestResult = {
+  contact: { id: string; name: string };
+  version: number;
+  entry: string;
+  /** Branches count what the contact did since this time (their real entry); null: never entered. */
+  factsSince: string | null;
+  goalMetNow: boolean;
+  path: { nodeId: string; type: NodeType; result: string; at: string; reasons: { code: string; outcome: string; message: string }[]; movedToWindow?: boolean; ifNothing?: 'yes' | 'no' }[];
+};
 
 export const STATUS_TONE: Record<JourneyStatus, Tone> = { draft: 'neutral', live: 'success', paused: 'warning', stopped: 'neutral' };
 export const ENROLMENT_TONE: Record<EnrolmentStatus, Tone> = { active: 'info', completed: 'success', goal_met: 'success', exited: 'neutral', stopped: 'neutral' };
@@ -183,9 +191,9 @@ export const TRIGGER_ICON: Record<TriggerKind, IconName> = {
   manual: 'person',
 };
 
-/** The camelCase form of a code, for message keys ("goal_met" → "goalMet"). */
+/** The camelCase form of a code, for message keys ("goal_met" → "goalMet"; "compliance:consent_missing" → "consentMissing"). */
 export function camel(code: string): string {
-  return code.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+  return code.replace(/^compliance:/, '').replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
 }
 
 export function emptyDefinition(): Definition {

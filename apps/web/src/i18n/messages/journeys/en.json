@@ -452,5 +452,15 @@
   "journeys.starters.language": "Language of the draft",
   "journeys.starters.draftNote": "The draft gets suggested words and notes in this language. You choose the templates.",
   "journeys.canvas.badge.marketing": "Marketing",
-  "journeys.canvas.badge.service": "Service"
+  "journeys.canvas.badge.service": "Service",
+  "journeys.test.result.branchDepends": "Depends on what they do (if nothing happens: the {way} way)",
+  "journeys.test.way.yes": "yes",
+  "journeys.test.way.no": "no",
+  "journeys.test.result.wouldBeSkipped": "Would be skipped",
+  "journeys.test.movedToWindow": "Waits for the allowed sending hours: {at}",
+  "journeys.test.factsSince": "Branches count what they did since they entered on {at}.",
+  "journeys.test.factsNever": "Not in this journey yet: branches on what they do depend on what happens after they enter.",
+  "journeys.outcome.waiting": "Waiting",
+  "journeys.outcome.alreadyDone": "Already done",
+  "journeys.outcome.alreadySent": "Already sent"
 }

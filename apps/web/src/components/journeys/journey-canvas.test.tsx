@@ -161,7 +161,13 @@ describe('Journey canvas (M09-01)', () => {
     expect(screen.queryByRole('group', { name: 'Steps to add' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Check before going live' })).toBeNull();
     expect(viewer.container.querySelectorAll('.mkt-flow-port')).toHaveLength(0);
+    // M09 fix round 1 (CW-1): no palette, so a two-column board (the canvas gets the wide column).
+    expect(viewer.container.querySelector('.journey-board.journey-board-readonly')).not.toBeNull();
     viewer.unmount();
+    const editor = show(detail());
+    expect(editor.container.querySelector('.journey-board')).not.toBeNull();
+    expect(editor.container.querySelector('.journey-board-readonly')).toBeNull();
+    editor.unmount();
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     const phone = show(detail());
     expect(screen.getByText(/On a small screen the steps show as a list/)).toBeInTheDocument();

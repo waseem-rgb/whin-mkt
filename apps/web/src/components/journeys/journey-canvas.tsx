@@ -205,7 +205,7 @@ export function JourneyCanvas(props: {
   const choices = (except: string) => [{ value: '', label: t('journeys.editor.endHere') }, ...definition.nodes.filter((item) => item.id !== except).map((item) => ({ value: item.id, label: `${definition.nodes.indexOf(item) + 1}. ${nodeLabel(t, item.type)}` }))];
 
   return (
-    <div className="journey-board">
+    <div className={readOnly ? 'journey-board journey-board-readonly' : 'journey-board'}>
       {!readOnly && (
         <div className="journey-palette" role="group" aria-label={t('journeys.canvas.palette')}>
           <h3>{t('journeys.canvas.palette')}</h3>

@@ -453,7 +453,11 @@ function TestModal(props: { journey: Detail; timeZone: string; onClose: () => vo
     if (!answer.ok) return setError(answer.problem.message);
     setResult(answer.data);
   }
-  const resultText = (step: TestResult['path'][number]) => (step.result === 'would_wait' ? t('journeys.test.result.wouldWait', { at: formatDateTime(t, step.at, props.timeZone) }) : t(k(`journeys.test.result.${camel(step.result)}`)));
+  const resultText = (step: TestResult['path'][number]) => {
+    if (step.result === 'would_wait') return t('journeys.test.result.wouldWait', { at: formatDateTime(t, step.at, props.timeZone) });
+    if (step.result === 'branch_depends') return t('journeys.test.result.branchDepends', { way: t(step.ifNothing === 'yes' ? 'journeys.test.way.yes' : 'journeys.test.way.no') });
+    return t(k(`journeys.test.result.${camel(step.result)}`));
+  };
   return (
     <Modal
       open
@@ -480,6 +484,7 @@ function TestModal(props: { journey: Detail; timeZone: string; onClose: () => vo
               </strong>{' '}
               · {result.entry === 'would_enter' ? t('journeys.test.entry.wouldEnter') : textOr(t, `journeys.outcome.${camel(result.entry)}`, result.entry)}
             </p>
+            <p className="muted">{result.factsSince ? t('journeys.test.factsSince', { at: formatDateTime(t, result.factsSince, props.timeZone) }) : t('journeys.test.factsNever')}</p>
             {result.goalMetNow && <p className="muted">{t('journeys.test.goalNow')}</p>}
             <ol className="journey-runlog">
               {result.path.map((step) => (
@@ -488,6 +493,7 @@ function TestModal(props: { journey: Detail; timeZone: string; onClose: () => vo
                     <strong>{nodeLabel(t, step.type)}</strong>
                     <span>{resultText(step)}</span>
                   </div>
+                  {step.movedToWindow && step.type !== 'wait' && <div className="muted">{t('journeys.test.movedToWindow', { at: formatDateTime(t, step.at, props.timeZone) })}</div>}
                   {step.reasons.filter((reason) => reason.outcome !== 'pass').map((reason) => (
                     <div className="muted" key={reason.code}>
                       {reason.message}

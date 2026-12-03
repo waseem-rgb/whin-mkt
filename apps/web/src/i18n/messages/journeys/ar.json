@@ -452,5 +452,15 @@
   "journeys.starters.language": "لغة المسودة",
   "journeys.starters.draftNote": "تحصل المسودة على كلمات وملاحظات مقترحة بهذه اللغة. أنت تختار القوالب.",
   "journeys.canvas.badge.marketing": "تسويقية",
-  "journeys.canvas.badge.service": "خدمة"
+  "journeys.canvas.badge.service": "خدمة",
+  "journeys.test.result.branchDepends": "يعتمد على ما سيفعله (إن لم يحدث شيء: مسار {way})",
+  "journeys.test.way.yes": "نعم",
+  "journeys.test.way.no": "لا",
+  "journeys.test.result.wouldBeSkipped": "سيتم تخطيه",
+  "journeys.test.movedToWindow": "ينتظر ساعات الإرسال المسموح بها: {at}",
+  "journeys.test.factsSince": "تحسب التفرعات ما فعله منذ دخوله في {at}.",
+  "journeys.test.factsNever": "ليس في هذه الرحلة بعد: التفرعات المبنية على ما يفعله تعتمد على ما يحدث بعد دخوله.",
+  "journeys.outcome.waiting": "قيد الانتظار",
+  "journeys.outcome.alreadyDone": "تم بالفعل",
+  "journeys.outcome.alreadySent": "أُرسلت بالفعل"
 }

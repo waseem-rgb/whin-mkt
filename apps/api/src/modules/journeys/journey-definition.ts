@@ -189,20 +189,41 @@ export function parseDefinition(raw: unknown, strict: boolean): { definition: De
   if (input.start !== undefined && input.start !== null && !start) bad('start');
   const definition: Definition = { trigger, entry, goal, start, nodes, edges };
 
+  // CW-6 (WD-106): no loop anywhere, even among steps the start does not reach. Each step has at
+  // most one way in, so following the ways in backwards from any step must end.
+  const into = new Map<string, string[]>();
+  for (const edge of edges) into.set(edge.to, [...(into.get(edge.to) ?? []), edge.from]);
+  const looped = nodes.some((node) => {
+    const visited = new Set<string>([node.id]);
+    let at = node.id;
+    for (;;) {
+      const from = into.get(at);
+      if (!from || from.length !== 1) return false;
+      at = from[0]!;
+      if (visited.has(at)) return true;
+      visited.add(at);
+    }
+  });
+  let loopFound = false;
+  const loop = (field: string) => {
+    if (!loopFound) bad(field, 'journey_has_loop');
+    loopFound = true;
+  };
+
   // The shape: from the start step, every step is reached once (no loops, nothing left over).
   if (nodes.length) {
     if (!start) bad('start', strict ? 'journey_no_start' : 'field_invalid');
     else {
-      if (edges.some((edge) => edge.to === start)) bad('start', 'journey_has_loop');
+      if (edges.some((edge) => edge.to === start)) loop('start');
       const incoming = new Map<string, number>();
       for (const edge of edges) incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
-      if ([...incoming.values()].some((count) => count > 1)) bad('edges', 'journey_has_loop');
+      if ([...incoming.values()].some((count) => count > 1)) loop('edges');
       const seen = new Set<string>();
       const stack = [start];
       while (stack.length) {
         const id = stack.pop()!;
         if (seen.has(id)) {
-          bad('edges', 'journey_has_loop');
+          loop('edges');
           break;
         }
         seen.add(id);
@@ -211,6 +232,7 @@ export function parseDefinition(raw: unknown, strict: boolean): { definition: De
       if (strict && seen.size !== nodes.length) bad('nodes', 'journey_unreachable_step');
     }
   } else if (strict) bad('nodes', 'journey_no_steps');
+  if (looped) loop('edges');
   if (strict && trigger.kind !== 'manual' && trigger.kind !== 'date' && !(TRIGGER_KINDS as readonly string[]).includes(trigger.kind)) bad('trigger.kind', 'invalid_choice');
   return { definition, problems };
 }

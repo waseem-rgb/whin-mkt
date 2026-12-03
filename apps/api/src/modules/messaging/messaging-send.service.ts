@@ -117,7 +117,20 @@ export class MessagingSendService {
     return this.send(company.tenantId, { brandId, channel, kind: 'test', ...input }, company.userId, language);
   }
 
-  async send(tenantId: string, request: SendRequest, actorId: string | null, language: Language = 'en', now = new Date()): Promise<SendResult> {
+  /**
+   * M09 fix round 1: what the Compliance guard would say about this message now, without sending or
+   * recording anything. The very same inputs as `send` (stored sender, Meta's template, DLT ids, text),
+   * so a journey can wait for the window before it claims the message, and "Test with a contact"
+   * gives the answer the real send would get. `deferUntil`: only the promotional window blocks it.
+   */
+  async check(tenantId: string, request: SendRequest, language: Language = 'en', now = new Date()): Promise<{ compliance: GuardResult; deferUntil: Date | null }> {
+    const { compliance } = await this.prepare(tenantId, request, language, now);
+    const move = compliance.decision === 'block' ? windowMove(compliance) : null;
+    return { compliance, deferUntil: move?.next && !move.blocked ? move.next : null };
+  }
+
+  /** The guard's answer for a message, with the set-up it was checked against (one path for check and send). */
+  private async prepare(tenantId: string, request: SendRequest, language: Language, now: Date) {
     const { sender: stored, configs, company, template } = await this.database.inTenant(tenantId, async (client) => ({
       sender: await this.channels.sender(client, request.brandId, request.channel),
       configs: await this.channels.configs(client, request.brandId, request.channel),
@@ -161,6 +174,11 @@ export class MessagingSendService {
       compliance.reasons.push({ code: 'whatsapp_window_closed', rule: 'guard.whatsapp_window', outcome: 'block', params: {}, text, message: text[language] });
       compliance.decision = 'block';
     }
+    return { compliance, sender, configs, company, request };
+  }
+
+  async send(tenantId: string, input: SendRequest, actorId: string | null, language: Language = 'en', now = new Date()): Promise<SendResult> {
+    const { compliance, sender, configs, company, request } = await this.prepare(tenantId, input, language, now);
     const to = compliance.address;
     if (request.deferOutsideWindow && compliance.decision === 'block') {
       const move = windowMove(compliance);

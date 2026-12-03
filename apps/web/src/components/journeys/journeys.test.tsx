@@ -131,6 +131,36 @@ describe('Journeys screens (M09)', () => {
     for (const name of ['Edit steps', 'Pause', 'Stop for good', 'Add a contact', 'Test with a contact']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
+  it('Test with a contact: "depends on what they do", the window move and the real reasons (M09 fix round 1, MF-2)', async () => {
+    const contact = { id: 'c1', displayName: 'Priya Shah', email: 'priya@journeys.example' };
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith('/api/v1/contacts')) return answer(200, { items: [contact], total: 1 });
+      return answer(200, {
+        contact: { id: 'c1', name: 'Priya Shah' },
+        version: 1,
+        entry: 'would_enter',
+        factsSince: null,
+        goalMetNow: false,
+        path: [
+          { nodeId: 'opened', type: 'branch', result: 'branch_depends', ifNothing: 'no', at: '2026-12-03T16:00:00Z', reasons: [] },
+          { nodeId: 'offer', type: 'send_whatsapp', result: 'would_send', at: '2026-12-04T04:30:00Z', movedToWindow: true, reasons: [] },
+          { nodeId: 'reminder', type: 'send_email', result: 'would_be_blocked', at: '2026-12-04T04:30:00Z', reasons: [{ code: 'compliance:consent_missing', outcome: 'block', message: 'This person has not agreed to get email.' }] },
+        ],
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <JourneyDetail initial={detail()} options={options} canViewContacts showMocks={false} timeZone="Asia/Kolkata" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Test with a contact' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Find a contact'), { target: { value: 'Priya' } });
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Priya Shah/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run the test' }));
+    expect(await within(dialog).findByText('Depends on what they do (if nothing happens: the no way)')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Not in this journey yet/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Waits for the allowed sending hours: /)).toBeInTheDocument();
+    expect(within(dialog).getByText('This person has not agreed to get email.')).toBeInTheDocument();
+  });
+
   it('the step editor adds a step and saves a laid-out definition (a new version when live)', async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => answer(200, { ...detail(), definition: JSON.parse(String(init?.body)).definition }));
     vi.stubGlobal('fetch', fetchMock);

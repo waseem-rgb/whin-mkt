@@ -3,7 +3,8 @@
 // journeys:activate starts, pauses, resumes and stops journeys and changes live ones (a change to a
 // live journey is a new version: running enrolments stay on theirs). Agency: their brands only;
 // another company's journey is "not found". Every change is in the audit log.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -13,18 +14,16 @@ import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { type Language, LANGUAGES, messageIn } from '../../errors/messages.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
 import { asAgent, AuditService } from '../audit/audit.service.js';
-import { ComplianceGuardService } from '../compliance/compliance-guard.service.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
-import type { Category, Channel } from '../country-packs/pack-types.js';
 import { checkLimits } from '../identity/request-limits.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { IntegrationsService } from '../integrations/integrations.service.js';
 import { lastFour } from '../integrations/secret-box.js';
 import { verifyWebhookSignature } from '../integrations/webhook-signature.js';
 import { WhatsAppTemplatesService } from '../messaging/whatsapp-templates.service.js';
-import { JourneyActions } from './journey-actions.js';
-import { type Definition, emptyDefinition, evaluate, isUuid, nextNode, nodeOf, OFFER_KEYS, orderedNodes, parseDefinition, problemNodeId, SEND_TYPES, waitUntil } from './journey-definition.js';
+import { JourneyActions, type PlanContext } from './journey-actions.js';
+import { type Condition, type Definition, emptyDefinition, evaluate, isUuid, nextNode, nodeOf, OFFER_KEYS, orderedNodes, parseDefinition, problemNodeId, SEND_TYPES } from './journey-definition.js';
 import { buildStarter, type StarterContext, starterOf, startersFor, starterView } from './journey-starters.js';
 import { JourneyEngine, type JourneyRow } from './journey-engine.js';
 import { loadFacts } from './journey-facts.js';
@@ -92,7 +91,6 @@ export class JourneysService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(JourneyEngine) private readonly engine: JourneyEngine,
     @Inject(JourneyActions) private readonly actions: JourneyActions,
-    @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
@@ -604,8 +602,13 @@ export class JourneysService {
 
   /**
    * POST /v1/journeys/:id/test { contactId }: "Test with a contact" — what would happen to this
-   * contact now, step by step, without sending or changing anything: whether they could enter, which
-   * way each branch goes and what the Compliance guard says about each message.
+   * contact, step by step, without sending or changing anything: whether they could enter, which
+   * way each branch goes and what each message would meet. The waits and sends are worked out by
+   * the engine's own code (JourneyActions.waitEnd and previewSend: the same from-address and
+   * unsubscribe link, stored WhatsApp template, SMS DLT ids and text, promotional window and
+   * frequency cap as the real send; MF-2). Branches read what the contact did since they really
+   * entered this journey; for a contact who never entered, a branch on what they do says
+   * "depends on what they do" and the test follows the way taken if they do nothing.
    */
   async test(company: CompanyContext, id: string, body: unknown, language: Language, now = new Date()) {
     if (!can(company, 'journeys:view')) throw ApiError.forbidden();
@@ -616,60 +619,58 @@ export class JourneysService {
       const contact = (await client.query<{ id: string; display_name: string; brand_ids: string[]; status: string; erased_at: Date | null }>('SELECT id, display_name, brand_ids, status, erased_at FROM contacts.contacts WHERE id = $1', [input.contactId])).rows[0];
       if (!contact || (company.brandIds !== null && !contact.brand_ids.some((brand) => company.brandIds!.includes(brand)))) throw ApiError.invalidFields([{ field: 'contactId', code: 'invalid_choice' }]);
       const definition = await this.versionDefinition(client, row.id, row.latest_version);
-      const past = (await client.query<{ active: number; total: number; last: Date | null }>(`SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total, max(entered_at) AS last FROM journeys.enrolments WHERE journey_id = $1 AND contact_id = $2`, [row.id, contact.id])).rows[0]!;
+      const past = (await client.query<{ active: number; total: number; last: Date | null; entered: Date | null }>(
+        `SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total, max(entered_at) AS last,
+                coalesce(max(entered_at) FILTER (WHERE status = 'active'), max(entered_at)) AS entered
+           FROM journeys.enrolments WHERE journey_id = $1 AND contact_id = $2`,
+        [row.id, contact.id],
+      )).rows[0]!;
       let entry = 'would_enter';
       if (contact.status !== 'active' || contact.erased_at) entry = 'contact_not_active';
       else if (!contact.brand_ids.includes(row.brand_id)) entry = 'not_brand_contact';
       else if (past.active) entry = 'already_in';
       else if (definition.entry.reEntry === 'never' && past.total) entry = 'not_again';
       else if (definition.entry.reEntry === 'after_days' && past.last && past.last.getTime() > now.getTime() - (definition.entry.days ?? 1) * 86_400_000) entry = 'too_soon';
-      const facts = await loadFacts(client, contact.id, now);
-      const time = (await client.query<{ time_zone: string }>(`SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.time_zone;
-      return { row, contact, definition, entry, facts, time };
+      // What they did since they really entered (the active enrolment, else the last one); never entered: nothing yet.
+      const facts = await loadFacts(client, contact.id, past.entered ?? now, row.brand_id);
+      if (!past.entered) facts.events.clear();
+      const place = (await client.query<{ time_zone: string; country: string }>(`SELECT time_zone, country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!;
+      return { row, contact, definition, entry, facts, place, entered: past.entered };
     });
-    const { row, contact, definition, facts } = prepared;
-    const path: { nodeId: string; type: string; result: string; at: string; reasons: { code: string; outcome: string; message: string }[] }[] = [];
+    const { row, contact, definition, facts, entered } = prepared;
+    const plan: PlanContext = { tenantId: company.tenantId, journey: { id: row.id, name: row.name, brand_id: row.brand_id, brand_name: row.brand_name, created_by: row.created_by }, definition, company: { timeZone: prepared.place.time_zone, country: prepared.place.country } };
+    type Step = { nodeId: string; type: string; result: string; at: string; reasons: { code: string; outcome: string; message: string }[]; movedToWindow?: boolean; ifNothing?: 'yes' | 'no' };
+    const path: Step[] = [];
     let at = now;
+    let marketingSent = 0;
     let current = definition.start;
     const seen = new Set<string>();
     while (current && !seen.has(current) && path.length < 60) {
       seen.add(current);
       const node = nodeOf(definition, current)!;
-      let result = 'would_run';
-      let reasons: { code: string; outcome: string; message: string }[] = [];
+      const step: Step = { nodeId: node.id, type: node.type, result: 'would_run', at: at.toISOString(), reasons: [] };
       let branch: 'yes' | 'no' | undefined;
       if (node.type === 'wait') {
-        at = waitUntil(node.config, at, prepared.time);
-        result = 'would_wait';
+        const end = await this.actions.waitEnd(plan, node, contact.id, at);
+        at = end.until;
+        Object.assign(step, { result: 'would_wait', at: at.toISOString(), movedToWindow: end.moved });
       } else if (node.type === 'branch') {
-        branch = evaluate(node.config.condition as Parameters<typeof evaluate>[0], facts) ? 'yes' : 'no';
-        result = `branch_${branch}`;
+        const condition = node.config.condition as Condition;
+        branch = evaluate(condition, facts) ? 'yes' : 'no';
+        if (!entered && condition.kind === 'event') Object.assign(step, { result: 'branch_depends', ifNothing: branch });
+        else step.result = `branch_${branch}`;
       } else if ((SEND_TYPES as readonly string[]).includes(node.type)) {
-        const plan = await this.plan(company.tenantId, row.brand_id, node);
-        if (!plan) result = 'template_missing';
-        else {
-          const guard = await this.guard.check(company.tenantId, { channel: plan.channel, category: plan.category, stage: 'check', scheduledAt: at.toISOString() }, { contactId: contact.id }, language, now);
-          reasons = guard.reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome, message: reason.message }));
-          result = guard.decision === 'block' ? 'would_be_blocked' : guard.decision === 'warn' ? 'would_send_with_warning' : 'would_send';
-        }
-      } else if (node.type === 'exit') result = 'would_exit';
-      path.push({ nodeId: node.id, type: node.type, result, at: at.toISOString(), reasons });
+        const preview = await this.actions.previewSend(plan, node, contact.id, at, language, marketingSent);
+        at = preview.at;
+        if (preview.marketing && preview.result.startsWith('would_send')) marketingSent++;
+        Object.assign(step, { result: preview.result, at: at.toISOString(), reasons: preview.reasons, movedToWindow: preview.movedToWindow });
+      } else if (node.type === 'exit') step.result = 'would_exit';
+      path.push(step);
       if (node.type === 'exit') break;
       current = nextNode(definition, node.id, branch);
     }
-    return { contact: { id: contact.id, name: contact.display_name }, version: row.latest_version, entry: prepared.entry, goalMetNow: definition.goal ? evaluate(definition.goal.condition, facts) : false, path };
-  }
-
-  private async plan(tenantId: string, brandId: string, node: ReturnType<typeof nodeOf> & object): Promise<{ channel: Channel; category: Category } | null> {
-    return this.database.inTenant(tenantId, async (client) => {
-      if (node.type === 'send_push') return { channel: 'push', category: node.config.category as Category };
-      if (node.type === 'send_whatsapp') {
-        const stored = await this.templates.forSend(client, brandId, node.config.template as string, node.config.language as string);
-        return stored ? { channel: 'whatsapp', category: (stored.whatsappCategory ?? 'utility') as Category } : null;
-      }
-      const item = (await client.query<{ category: Category }>('SELECT category FROM content.items WHERE id = $1 AND brand_id = $2', [node.config.templateId, brandId])).rows[0];
-      return item ? { channel: node.type === 'send_email' ? 'email' : 'sms', category: item.category } : null;
-    });
+    const goal = definition.goal ? (!entered && definition.goal.condition.kind === 'event' ? false : evaluate(definition.goal.condition, facts)) : false;
+    return { contact: { id: contact.id, name: contact.display_name }, version: row.latest_version, entry: prepared.entry, factsSince: entered?.toISOString() ?? null, goalMetNow: goal, path };
   }
 
   // ------------------------------------------------------------ starters (M09-06)
@@ -742,7 +743,10 @@ export class JourneysService {
     const clean: string[] = [];
     for (const [index, host] of hosts.entries()) {
       const value = typeof host === 'string' ? host.trim().toLowerCase() : '';
-      if (!/^(?=.{1,253}(:\d{1,5})?$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(:\d{1,5})?$/.test(value)) problems.push({ field: `webhookHosts.${index}`, code: 'field_invalid' });
+      // CW-5: names only, never an IP address (127.0.0.1, 169.254.169.254…): a real top-level domain is never all digits.
+      const hostname = value.replace(/:\d{1,5}$/, '');
+      const ipLiteral = isIP(hostname) !== 0 || /^\d+$/.test(hostname.split('.').at(-1) ?? '') || /(^|\.)0x[0-9a-f]*(\.|$)/.test(hostname);
+      if (ipLiteral || !/^(?=.{1,253}(:\d{1,5})?$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(:\d{1,5})?$/.test(value)) problems.push({ field: `webhookHosts.${index}`, code: 'field_invalid' });
       else if (!clean.includes(value)) clean.push(value);
     }
     if (problems.length) throw ApiError.invalidFields(problems);
@@ -798,7 +802,8 @@ export class JourneysService {
   /**
    * POST /v1/public/journeys/:id/enrol (no session): another system enrols one of the brand's
    * contacts (by contactId or email) into a live journey. Signed like our own webhooks
-   * (Whinora-Signature over "t.body", 5 minutes), with an Idempotency-Key: the same key twice enrols once.
+   * (Whinora-Signature over "t.body", 5 minutes), with an Idempotency-Key: the same key twice enrols
+   * once, and the same signature twice (a replayed request, whatever its key) is a repeat (WD-107).
    */
   async receiveApi(journeyId: string, raw: Buffer, headers: { signature?: string; idempotencyKey?: string }, now = new Date()) {
     if (!isUuid(journeyId)) throw new ApiError(401, 'webhook_signature_invalid');
@@ -828,6 +833,14 @@ export class JourneysService {
     const key = typeof headers.idempotencyKey === 'string' && /^[\w.:-]{1,100}$/.test(headers.idempotencyKey) ? headers.idempotencyKey : null;
     if (!key) throw ApiError.invalidFields([{ field: 'Idempotency-Key', code: 'field_required' }]);
     return this.database.inTenant(journey.tenant_id, async (client) => {
+      // CW-4: the key is not signed, so a captured request could be replayed with fresh keys inside
+      // the 5 minutes. A signature (time and body) already used is a repeat, whatever the key.
+      const signatureId = createHash('sha256').update(headers.signature ?? '').digest('hex');
+      const signatureSeen = await client.query(
+        `INSERT INTO journeys.events (source, source_id, type, contact_id, data, occurred_at, processed_at) VALUES ('api_signature', $1, 'api', NULL, '{}', $2, $2) ON CONFLICT DO NOTHING RETURNING id`,
+        [`${journey.id}:${signatureId}`, now],
+      );
+      if (!signatureSeen.rows[0]) return { status: 'repeat' as const };
       const contactId = isUuid(payload.contactId)
         ? payload.contactId
         : typeof payload.email === 'string'

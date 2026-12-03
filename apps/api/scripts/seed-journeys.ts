@@ -94,6 +94,7 @@ export async function seedJourneySamples(client: pg.Client, country: 'IN' | 'AE'
   await client.query('INSERT INTO journeys.versions (journey_id, version, definition, created_by_name, published_at, created_at) VALUES ($1, 1, $2, $3, $4, $4)', [journeyId, JSON.stringify(definition), owner.name, hoursAgo(24 * 9)]);
   await seedAiDraft(client, brand, owner, hoursAgo(5));
 
+  // Outcome codes as the engine writes them (branch_yes / branch_no, compliance:<reason> for a gate block).
   type Step = { node: string; type: string; status: string; outcome: string | null; at: number; next?: string | null; message?: { channel: string; category: string; marketing: boolean; status: string; template: string; reasons?: string[] } };
   const welcome = (at: number): Step => ({ node: 'welcome', type: 'send_email', status: 'done', outcome: 'sent', at, next: 'wait-2d', message: { channel: 'email', category: 'service', marketing: false, status: 'sent', template: 'Thanks for your enquiry (EN)' } });
   const waited = (at: number): Step => ({ node: 'wait-2d', type: 'wait', status: 'done', outcome: 'waited', at, next: 'opened' });
@@ -104,7 +105,7 @@ export async function seedJourneySamples(client: pg.Client, country: 'IN' | 'AE'
       status: 'completed',
       current: null,
       opened: true,
-      steps: [welcome(24 * 6), waited(24 * 4), { node: 'opened', type: 'branch', status: 'done', outcome: 'yes', at: 24 * 4, next: 'offer' }, { node: 'offer', type: 'send_whatsapp', status: 'done', outcome: 'sent', at: 24 * 4 - 0.1, next: null, message: { channel: 'whatsapp', category: 'marketing', marketing: true, status: 'sent', template: 'diwali_whatsapp_greeting_en' } }],
+      steps: [welcome(24 * 6), waited(24 * 4), { node: 'opened', type: 'branch', status: 'done', outcome: 'branch_yes', at: 24 * 4, next: 'offer' }, { node: 'offer', type: 'send_whatsapp', status: 'done', outcome: 'sent', at: 24 * 4 - 0.1, next: null, message: { channel: 'whatsapp', category: 'marketing', marketing: true, status: 'sent', template: 'diwali_whatsapp_greeting_en' } }],
     },
     {
       contact: SEED_LEADS.rahul,
@@ -112,7 +113,7 @@ export async function seedJourneySamples(client: pg.Client, country: 'IN' | 'AE'
       status: 'completed',
       current: null,
       opened: false,
-      steps: [welcome(24 * 3), waited(24), { node: 'opened', type: 'branch', status: 'done', outcome: 'no', at: 24, next: 'reminder' }, { node: 'reminder', type: 'send_email', status: 'done', outcome: 'sent', at: 23.9, next: null, message: { channel: 'email', category: 'promotional', marketing: true, status: 'sent', template: 'Winter sale preview email (EN)' } }],
+      steps: [welcome(24 * 3), waited(24), { node: 'opened', type: 'branch', status: 'done', outcome: 'branch_no', at: 24, next: 'reminder' }, { node: 'reminder', type: 'send_email', status: 'done', outcome: 'sent', at: 23.9, next: null, message: { channel: 'email', category: 'promotional', marketing: true, status: 'sent', template: 'Winter sale preview email (EN)' } }],
     },
     {
       contact: SEED_LEADS.anjali,
@@ -129,18 +130,19 @@ export async function seedJourneySamples(client: pg.Client, country: 'IN' | 'AE'
       status: 'completed',
       current: null,
       opened: false,
-      steps: [welcome(24 * 8), waited(24 * 6), { node: 'opened', type: 'branch', status: 'done', outcome: 'no', at: 24 * 6, next: 'reminder' }, { node: 'reminder', type: 'send_email', status: 'blocked', outcome: 'consent_missing', at: 24 * 6 - 0.1, next: null, message: { channel: 'email', category: 'promotional', marketing: true, status: 'blocked', template: 'Winter sale preview email (EN)', reasons: ['consent_missing'] } }],
+      steps: [welcome(24 * 8), waited(24 * 6), { node: 'opened', type: 'branch', status: 'done', outcome: 'branch_no', at: 24 * 6, next: 'reminder' }, { node: 'reminder', type: 'send_email', status: 'blocked', outcome: 'compliance:consent_missing', at: 24 * 6 - 0.1, next: null, message: { channel: 'email', category: 'promotional', marketing: true, status: 'blocked', template: 'Winter sale preview email (EN)', reasons: ['compliance:consent_missing'] } }],
     },
   ];
   for (const person of people) {
     const exists = await client.query<{ brand_ids: string[] }>('SELECT brand_ids FROM contacts.contacts WHERE id = $1', [person.contact]);
     if (!exists.rows[0]?.brand_ids.includes(brand)) continue;
     const event = await client.query<{ id: string }>(
-      `INSERT INTO journeys.events (source, source_id, type, contact_id, data, occurred_at, received_at, processed_at) VALUES ('sample', $1, 'form_submitted', $2, $3, $4, $4, $4) RETURNING id`,
-      [`diwali-welcome:${person.contact}`, person.contact, JSON.stringify({ summary: { formId: SEED_LEADS.lotusForm } }), hoursAgo(person.enteredHours)],
+      `INSERT INTO journeys.events (source, source_id, type, contact_id, data, occurred_at, received_at, processed_at, brand_id) VALUES ('sample', $1, 'form_submitted', $2, $3, $4, $4, $4, $5) RETURNING id`,
+      [`diwali-welcome:${person.contact}`, person.contact, JSON.stringify({ summary: { formId: SEED_LEADS.lotusForm }, brandId: brand }), hoursAgo(person.enteredHours), brand],
     );
     if (person.opened) {
-      await client.query(`INSERT INTO journeys.events (source, source_id, type, contact_id, data, occurred_at, received_at, processed_at) VALUES ('sample', $1, 'email_opened', $2, '{}', $3, $3, $3)`, [`diwali-welcome-open:${person.contact}`, person.contact, hoursAgo(person.enteredHours - 3)]);
+      // The welcome email opened (Lotus Home's own email: branches count only the journey's brand's events).
+      await client.query(`INSERT INTO journeys.events (source, source_id, type, contact_id, data, occurred_at, received_at, processed_at, brand_id) VALUES ('sample', $1, 'email_opened', $2, $3, $4, $4, $4, $5)`, [`diwali-welcome-open:${person.contact}`, person.contact, JSON.stringify({ brandId: brand }), hoursAgo(person.enteredHours - 3), brand]);
     }
     const finished = person.status === 'active' ? null : hoursAgo(person.steps.at(-1)!.at);
     const enrolment = await client.query<{ id: string }>(

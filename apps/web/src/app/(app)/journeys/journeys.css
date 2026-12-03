@@ -245,6 +245,11 @@
   align-items: start;
 }
 
+/* M09 fix round 1 (CW-1): read only, there is no palette; the canvas takes the wide column. */
+.journey-board-readonly {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
 .journey-palette {
   display: grid;
   gap: var(--sp-2);
@@ -303,6 +308,9 @@
 @media (max-width: 1200px) {
   .journey-board {
     grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .journey-board-readonly {
+    grid-template-columns: minmax(0, 1fr);
   }
   .journey-inspector {
     grid-column: 1 / -1;
