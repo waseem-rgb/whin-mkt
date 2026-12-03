@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 53 of 106 stories done (50%) · To do: 52 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 53
+**Progress:** 53 of 106 stories done (50%) · To do: 51 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 53
 
 ## Modules
 
@@ -135,7 +135,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-02 | WhatsApp templates | Must | M | Done | `story/M07-02-whatsapp-templates` | 2026-12-03 |
 | M07-03 | WhatsApp broadcast and cost estimate | Must | M | In progress | `story/M07-03-whatsapp-broadcast-and-cost-estimate` |  |
 | M07-04 | Shared inbox for replies | Should | M | To do |  |  |
-| M07-05 | SMS India (DLT) | Must | M | To do |  |  |
+| M07-05 | SMS India (DLT) | Must | M | In progress | `story/M07-05-sms-india-dlt` |  |
 | M07-06 | SMS UAE (TDRA) | Must | M | To do |  |  |
 | M07-07 | Push notifications | Should | M | To do |  |  |
 | M07-08 | Compliance guard on every send | Must | M | Done | `story/M07-08-compliance-guard-on-every-send` | 2026-12-03 |
