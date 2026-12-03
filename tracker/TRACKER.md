@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 81 of 106 stories done (76%) · To do: 24 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 81
+**Progress:** 81 of 106 stories done (76%) · To do: 24 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 81
 
 ## Modules
 
@@ -191,7 +191,7 @@ Tracking script, visitor identity, UTM builder, page analytics, SEO checks, cook
 | --- | --- | --- | --- | --- | --- | --- |
 | M11-01 | Tracking script | Must | M | Done | `story/M11-01-tracking-script` | 2026-12-03 |
 | M11-02 | Cookie consent banner | Must | M | Done | `story/M11-02-cookie-consent-banner` | 2026-12-03 |
-| M11-03 | UTM builder and link manager | Must | S | In progress | `story/M11-03-utm-builder-and-link-manager` |  |
+| M11-03 | UTM builder and link manager | Must | S | Built | `story/M11-03-utm-builder-and-link-manager` |  |
 | M11-04 | Page analytics | Should | M | To do |  |  |
 | M11-05 | SEO checks | Could | M | To do |  |  |
 
