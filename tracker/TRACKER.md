@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 55 of 106 stories done (52%) · To do: 50 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 55
+**Progress:** 55 of 106 stories done (52%) · To do: 50 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 55
 
 ## Modules
 
@@ -136,7 +136,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-03 | WhatsApp broadcast and cost estimate | Must | M | Done | `story/M07-03-whatsapp-broadcast-and-cost-estimate` | 2026-12-03 |
 | M07-04 | Shared inbox for replies | Should | M | To do |  |  |
 | M07-05 | SMS India (DLT) | Must | M | Done | `story/M07-05-sms-india-dlt` | 2026-12-03 |
-| M07-06 | SMS UAE (TDRA) | Must | M | In progress | `story/M07-06-sms-uae-tdra` |  |
+| M07-06 | SMS UAE (TDRA) | Must | M | Built | `story/M07-06-sms-uae-tdra` |  |
 | M07-07 | Push notifications | Should | M | To do |  |  |
 | M07-08 | Compliance guard on every send | Must | M | Done | `story/M07-08-compliance-guard-on-every-send` | 2026-12-03 |
 | M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | Done | `story/M07-09-third-party-whatsapp-and-sms-providers-b` | 2026-12-03 |
