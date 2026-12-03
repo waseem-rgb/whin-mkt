@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 52 of 106 stories done (49%) · To do: 53 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 52
+**Progress:** 53 of 106 stories done (50%) · To do: 53 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 53
 
 ## Modules
 
@@ -15,7 +15,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
-| M07 | WhatsApp, SMS and push [7] | MVP | Building | 3/9 | ███░░░░░░░ 33% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
+| M07 | WhatsApp, SMS and push [7] | MVP | Building | 4/9 | ████░░░░░░ 44% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -132,7 +132,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M07-01 | WhatsApp Business connection | Must | L | Done | `story/M07-01-whatsapp-business-connection` | 2026-12-03 |
-| M07-02 | WhatsApp templates | Must | M | Built | `story/M07-02-whatsapp-templates` |  |
+| M07-02 | WhatsApp templates | Must | M | Done | `story/M07-02-whatsapp-templates` | 2026-12-03 |
 | M07-03 | WhatsApp broadcast and cost estimate | Must | M | To do |  |  |
 | M07-04 | Shared inbox for replies | Should | M | To do |  |  |
 | M07-05 | SMS India (DLT) | Must | M | To do |  |  |
