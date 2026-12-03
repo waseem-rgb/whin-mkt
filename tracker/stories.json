@@ -116,8 +116,8 @@
    ],
    "phase": "MVP",
    "summary": "WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gateway, push, Compliance guard, cost estimate.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M07-review.md",
    "handTest": "docs/testing/M07-whatsapp-sms-and-push.md",
    "closedAt": null
   },

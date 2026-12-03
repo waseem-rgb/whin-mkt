@@ -15,7 +15,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
-| M07 | WhatsApp, SMS and push [7] | MVP | Building | 9/9 | ██████████ 100% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
+| M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -125,7 +125,7 @@ Drag-and-drop builder, sending, scheduling, bounces, unsubscribes, deliverabilit
 | M06-05 | Email reports | Must | S | Done | `story/M06-05-email-reports` | 2026-12-02 |
 | M06-06 | Third-party email providers (bring your own) | Must | M | Done | `story/M06-06-third-party-email-providers-bring-your-o` | 2026-12-02 |
 
-## M07 · WhatsApp, SMS and push — Building
+## M07 · WhatsApp, SMS and push — In review
 
 WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gateway, push, Compliance guard, cost estimate.
 
