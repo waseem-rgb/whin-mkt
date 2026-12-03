@@ -30,6 +30,8 @@ export const AD_LEAD_WEBHOOK_ROUTE = '/v1/public/ad-leads/:id';
 export const MISSED_CALL_WEBHOOK_ROUTE = '/v1/public/missed-calls/:id';
 /** M08-07: a lead site's signed webhook (enquiries and forwarded notification emails): same exemption. */
 export const SITE_LEAD_WEBHOOK_ROUTE = '/v1/public/site-leads/:id';
+/** M09-02: another system enrols a contact into a live journey, signed over the raw body: same exemption. */
+export const JOURNEY_API_ROUTE = '/v1/public/journeys/:id/enrol';
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
@@ -51,6 +53,7 @@ const EMAIL_WEBHOOK_PATH = /^\/v1\/email\/webhooks\/[0-9a-f-]{36}$/;
 const MESSAGING_WEBHOOK_PATH = /^\/v1\/messaging\/webhooks\/[0-9a-f-]{36}$/;
 const LEAD_WEBHOOK_PATH = /^\/v1\/public\/lead-sources\/[0-9a-f-]{36}$/;
 const AD_LEAD_WEBHOOK_PATH = /^\/v1\/public\/(ad-leads|missed-calls|site-leads)\/[0-9a-f-]{36}$/;
+const JOURNEY_API_PATH = /^\/v1\/public\/journeys\/[0-9a-f-]{36}\/enrol$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
@@ -70,7 +73,7 @@ function hasBody(request: Request): boolean {
 export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
-    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path))) return next();
+    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path))) return next();
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();

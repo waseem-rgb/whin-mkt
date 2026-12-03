@@ -250,7 +250,7 @@ export class FormsPublicService {
         identity: 'unverified',
         ip: proof.ip,
         userAgent: proof.userAgent,
-        event: { type: 'form_submitted', summary: { form: found.name.slice(0, 120), version: found.published_version, ...(tracking.utm.utm_campaign ? { utmCampaign: tracking.utm.utm_campaign } : {}) } },
+        event: { type: 'form_submitted', summary: { form: found.name.slice(0, 120), /* M09-02: journeys match the form */ formId: found.id, version: found.published_version, ...(tracking.utm.utm_campaign ? { utmCampaign: tracking.utm.utm_campaign } : {}) } },
         occurredAt: now,
       };
       const result = await this.intake.intake(client, found.tenant_id, intakeInput);

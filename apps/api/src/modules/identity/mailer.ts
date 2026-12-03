@@ -29,7 +29,7 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm' | 'form_confirm_enquiry';
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm' | 'form_confirm_enquiry' | /* M09-03 */ 'journey_notify';
 
 const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
@@ -278,6 +278,30 @@ const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
       body: 'इस ईमेल पते से फ़ॉर्म "{form}" द्वारा {brand} को एक पूछताछ भेजी गई है। अगर यह आप थे, तो बटन से पुष्टि करें ताकि {brand} आपको जवाब दे सके। तब तक आपकी जानकारी में कुछ नहीं जोड़ा जाएगा। लिंक एक बार, 7 दिन तक काम करता है।',
       button: 'मेरी पूछताछ की पुष्टि करें',
       footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: आपके बारे में कुछ नहीं बदलेगा और इस पूछताछ के बारे में आपसे संपर्क नहीं किया जाएगा।',
+    },
+  },
+  // M09-03: "Notify a team member" from a journey step (to a member of the company only).
+  journey_notify: {
+    en: {
+      subject: 'Journey "{journey}": {contact} needs you',
+      greeting: 'Hello {name},',
+      body: '{contact} reached the step "{step}" of the journey "{journey}". {note}',
+      button: 'Open the contact',
+      footer: 'You get this because the journey names you. Ask the journey owner to change it if it should go to someone else.',
+    },
+    ar: {
+      subject: 'الرحلة "{journey}": {contact} يحتاج إليك',
+      greeting: 'مرحبًا {name}،',
+      body: 'وصل {contact} إلى الخطوة "{step}" في الرحلة "{journey}". {note}',
+      button: 'فتح جهة الاتصال',
+      footer: 'وصلتك هذه الرسالة لأن الرحلة تذكر اسمك. اطلب من مسؤول الرحلة تغيير ذلك إن كان يجب أن تصل إلى شخص آخر.',
+    },
+    hi: {
+      subject: 'जर्नी "{journey}": {contact} को आपकी ज़रूरत है',
+      greeting: 'नमस्ते {name},',
+      body: '{contact} जर्नी "{journey}" के चरण "{step}" तक पहुँचे। {note}',
+      button: 'संपर्क खोलें',
+      footer: 'आपको यह इसलिए मिला क्योंकि जर्नी में आपका नाम है। अगर यह किसी और को जाना चाहिए, तो जर्नी के ज़िम्मेदार से बदलने को कहें।',
     },
   },
 };

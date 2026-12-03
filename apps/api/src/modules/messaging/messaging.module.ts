@@ -59,6 +59,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
         new DefaultMessagingDelivery({ production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests() || config.nodeEnv === 'test'),
     },
   ],
-  exports: [MessagingChannelsService, MessagingSendService, WhatsAppNumbersService, WhatsAppTemplatesService, BroadcastsService, BroadcastDispatcher, RateCardService, ConversationsService],
+  exports: [MessagingChannelsService, MessagingSendService, WhatsAppNumbersService, WhatsAppTemplatesService, BroadcastsService, BroadcastDispatcher, RateCardService, ConversationsService, /* M09-03 */ PipelineService],
 })
 export class MessagingModule {}

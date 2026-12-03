@@ -1871,6 +1871,102 @@ const MESSAGES = {
     ar: 'تعذّرت قراءة عميل محتمل من هذه الرسالة: يلزم بريد إلكتروني أو رقم هاتف بالتنسيق المعتاد للموقع.',
     hi: 'इस संदेश से कोई लीड नहीं पढ़ी जा सकी: इसमें साइट के सामान्य ढाँचे में ईमेल पता या फ़ोन नंबर होना चाहिए।',
   },
+  // M09-02, M09-03, M09-04: journeys.
+  journey_no_steps: {
+    en: 'Add at least one step before the journey can go live.',
+    ar: 'أضف خطوة واحدة على الأقل قبل تشغيل الرحلة.',
+    hi: 'जर्नी लाइव करने से पहले कम से कम एक चरण जोड़ें।',
+  },
+  journey_no_start: {
+    en: 'Choose the first step of the journey.',
+    ar: 'اختر الخطوة الأولى في الرحلة.',
+    hi: 'जर्नी का पहला चरण चुनें।',
+  },
+  journey_too_many_steps: {
+    en: 'A journey can have at most 60 steps.',
+    ar: 'يمكن أن تضم الرحلة 60 خطوة على الأكثر.',
+    hi: 'एक जर्नी में अधिकतम 60 चरण हो सकते हैं।',
+  },
+  journey_edge_duplicate: {
+    en: 'This step already has a next step on this path.',
+    ar: 'هذه الخطوة لها خطوة تالية بالفعل في هذا المسار.',
+    hi: 'इस रास्ते पर इस चरण का अगला चरण पहले से है।',
+  },
+  journey_has_loop: {
+    en: 'The steps go round in a loop. A journey must always move forward.',
+    ar: 'الخطوات تدور في حلقة. يجب أن تتقدم الرحلة دائمًا إلى الأمام.',
+    hi: 'चरण एक घेरे में घूमते हैं। जर्नी को हमेशा आगे बढ़ना चाहिए।',
+  },
+  journey_unreachable_step: {
+    en: 'No path leads to this step. Connect it or remove it.',
+    ar: 'لا يوجد مسار يؤدي إلى هذه الخطوة. اربطها أو احذفها.',
+    hi: 'कोई रास्ता इस चरण तक नहीं जाता। इसे जोड़ें या हटाएँ।',
+  },
+  journey_template_not_approved: {
+    en: "Choose an approved template of this journey's brand.",
+    ar: 'اختر قالبًا معتمدًا للعلامة التجارية لهذه الرحلة.',
+    hi: 'इस जर्नी के ब्रांड का स्वीकृत टेम्पलेट चुनें।',
+  },
+  journey_webhook_not_allowed: {
+    en: "This web address is not on the company's webhook allow-list. An admin can add its host in journey settings.",
+    ar: 'عنوان الويب هذا ليس ضمن قائمة الويب هوك المسموح بها للشركة. يمكن للمسؤول إضافة المضيف في إعدادات الرحلات.',
+    hi: 'यह वेब पता कंपनी की वेबहुक अनुमति सूची में नहीं है। एडमिन जर्नी सेटिंग में इसका होस्ट जोड़ सकते हैं।',
+  },
+  journey_not_ready: {
+    en: 'The journey is not ready to go live yet. Fix the steps marked below.',
+    ar: 'الرحلة ليست جاهزة للتشغيل بعد. أصلح الخطوات المحددة أدناه.',
+    hi: 'जर्नी अभी लाइव होने के लिए तैयार नहीं है। नीचे चिह्नित चरण ठीक करें।',
+  },
+  journey_not_draft: {
+    en: 'Only a draft journey can go live. This one has already started.',
+    ar: 'لا يمكن تشغيل إلا رحلة في حالة مسودة. هذه الرحلة بدأت بالفعل.',
+    hi: 'केवल ड्राफ़्ट जर्नी लाइव हो सकती है। यह पहले ही शुरू हो चुकी है।',
+  },
+  journey_not_live: {
+    en: 'The journey is not live, so no one can be enrolled now.',
+    ar: 'الرحلة ليست قيد التشغيل، لذا لا يمكن تسجيل أحد الآن.',
+    hi: 'जर्नी लाइव नहीं है, इसलिए अभी किसी को नामांकित नहीं किया जा सकता।',
+  },
+  journey_stopped: {
+    en: 'This journey has been stopped and can no longer be changed. Make a new journey instead.',
+    ar: 'تم إيقاف هذه الرحلة نهائيًا ولا يمكن تغييرها. أنشئ رحلة جديدة بدلًا منها.',
+    hi: 'यह जर्नी बंद कर दी गई है और अब बदली नहीं जा सकती। इसके बजाय नई जर्नी बनाएँ।',
+  },
+  journey_status_invalid: {
+    en: 'The journey is not in a state where this can be done. Refresh the page.',
+    ar: 'حالة الرحلة لا تسمح بهذا الإجراء. حدّث الصفحة.',
+    hi: 'जर्नी ऐसी स्थिति में नहीं है कि यह किया जा सके। पेज रीफ़्रेश करें।',
+  },
+  journey_nothing_waiting: {
+    en: 'This contact has no waiting step to skip.',
+    ar: 'لا توجد خطوة انتظار لهذا العميل لتخطيها.',
+    hi: 'इस संपर्क का कोई प्रतीक्षा चरण छोड़ने के लिए नहीं है।',
+  },
+  journey_enrol_already_in: {
+    en: 'This contact is already in the journey.',
+    ar: 'هذا العميل موجود بالفعل في الرحلة.',
+    hi: 'यह संपर्क पहले से जर्नी में है।',
+  },
+  journey_enrol_not_again: {
+    en: 'This contact has been through the journey before, and the journey does not let people enter twice.',
+    ar: 'مرّ هذا العميل بالرحلة من قبل، والرحلة لا تسمح بالدخول مرتين.',
+    hi: 'यह संपर्क पहले इस जर्नी से गुज़र चुका है, और जर्नी दोबारा प्रवेश की अनुमति नहीं देती।',
+  },
+  journey_enrol_too_soon: {
+    en: 'This contact entered the journey recently. They can enter again after the waiting days set in the journey.',
+    ar: 'دخل هذا العميل الرحلة مؤخرًا. يمكنه الدخول مجددًا بعد أيام الانتظار المحددة في الرحلة.',
+    hi: 'यह संपर्क हाल ही में जर्नी में आया था। जर्नी में तय दिनों के बाद वह फिर से आ सकता है।',
+  },
+  journey_enrol_contact_not_active: {
+    en: 'This contact is archived or erased and cannot enter a journey.',
+    ar: 'هذا العميل مؤرشف أو محذوف ولا يمكنه دخول رحلة.',
+    hi: 'यह संपर्क संग्रहीत या मिटाया गया है और जर्नी में नहीं आ सकता।',
+  },
+  journey_enrol_not_brand_contact: {
+    en: "This contact does not belong to the journey's brand.",
+    ar: 'هذا العميل لا ينتمي إلى العلامة التجارية لهذه الرحلة.',
+    hi: 'यह संपर्क जर्नी के ब्रांड का नहीं है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

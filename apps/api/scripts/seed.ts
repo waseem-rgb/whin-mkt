@@ -22,6 +22,7 @@ import { seedSiteRoiSamples } from './seed-sites-roi.ts';
 import { seedLeadPipeline } from './seed-lead-pipeline.ts';
 import { seedLeadSamples } from './seed-leads.ts';
 import { seedPageSamples } from './seed-pages.ts';
+import { seedJourneySamples } from './seed-journeys.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -193,6 +194,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedPageSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
       // M08-07, M08-10, M08-08: lead sites (Lotus Home on IndiaMART by email with two leads, one won ₹72,000; Desert Bloom on Bayut with one won lead, AED 9,500), the IndiaMART subscription cost and Lotus Home's WhatsApp qualifying flow.
       await seedSiteRoiSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
+      // M09-02, M09-03, M09-04: Lotus Home's live "Diwali welcome" journey with four enrolments at different steps and journey settings; Desert Bloom's Arabic birthday journey in draft (with a Birthday date field).
+      await seedJourneySamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

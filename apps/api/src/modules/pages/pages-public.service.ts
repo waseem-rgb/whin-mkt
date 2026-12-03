@@ -231,7 +231,7 @@ export class PagesPublicService implements OnModuleInit {
         proof: `Landing page "${page.name}" (${page.id}) version ${page.live_version}`,
         after: async (inner, outcome) => {
           await this.bump(inner, 'page', page.id, now, 'conversions');
-          if (outcome.contactId) await this.events.record(inner, { contactId: outcome.contactId, type: 'page_visit', occurredAt: now, summary: { page: page.name.slice(0, 120), version: page.live_version }, source: 'landing_page' });
+          if (outcome.contactId) await this.events.record(inner, { contactId: outcome.contactId, type: 'page_visit', occurredAt: now, summary: { page: page.name.slice(0, 120), /* M09-02 */ pageId: page.id, version: page.live_version }, source: 'landing_page' });
         },
       };
     }

@@ -136,6 +136,8 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/form-confirm/:token',
         // M08-09: the lead webhook / Zapier / Make (signed with the source's secret, plus its API key).
         'POST /v1/public/lead-sources/:id',
+        // M09-02: signed API enrolment into a live journey (the journey's secret is the key).
+        'POST /v1/public/journeys/:id/enrol',
         // M08-06 / M08-08: ad platform lead webhooks (signed by Meta / Google / LinkedIn) with Meta's and
         // LinkedIn's subscription check, and the telephony provider's signed missed calls.
         'GET /v1/public/ad-leads/:id',

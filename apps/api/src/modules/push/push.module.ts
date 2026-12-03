@@ -34,6 +34,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
       useFactory: (config: AppConfig) => new DefaultPushDelivery({ production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests() || config.nodeEnv === 'test'),
     },
   ],
-  exports: [PushSendsService, PushDispatcher, PUSH_DELIVERY],
+  exports: [PushSendsService, PushDispatcher, PUSH_DELIVERY, /* M09-03 */ PushSettingsService],
 })
 export class PushModule {}

@@ -24,6 +24,7 @@ import { MessagingModule } from './modules/messaging/messaging.module.js';
 import { PushModule } from './modules/push/push.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { PagesModule } from './modules/pages/pages.module.js';
+import { JourneysModule } from './modules/journeys/journeys.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -72,6 +73,8 @@ import { PagesModule } from './modules/pages/pages.module.js';
     LeadsModule,
     // M08-02, M08-03: landing pages (blocks, versions, custom domains) and pop-ups with the site script.
     PagesModule,
+    // M09-04, M09-02, M09-03: journeys (durable engine, triggers from the journey outbox, actions).
+    JourneysModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

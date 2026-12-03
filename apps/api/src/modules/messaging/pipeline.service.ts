@@ -48,7 +48,7 @@ export type NewRecord = {
   kind: RecordKind;
   brandId: string;
   contactId: string | null;
-  conversationId: string;
+  conversationId: string | null;
   title: string;
   note: string | null;
   owner: { id: string; name: string; email: string | null } | null;
