@@ -134,6 +134,8 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/forms/:key',
         'POST /v1/public/forms/:key/submit',
         'POST /v1/public/form-confirm/:token',
+        // M08-09: the lead webhook / Zapier / Make (signed with the source's secret, plus its API key).
+        'POST /v1/public/lead-sources/:id',
       ].sort());
     });
 
