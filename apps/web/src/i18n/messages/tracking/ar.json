@@ -57,7 +57,7 @@
   "tracking.install.checkedAt": "فُحص {at} · {host}",
   "tracking.install.checkNote": "يبحث الفحص عن تقارير السكربت نفسه في آخر 7 أيام؛ ولا يزور موقعك.",
   "tracking.install.domains": "النطاقات المسموح بها",
-  "tracking.install.domainsHelp": "نطاق في كل سطر، مثل www.lotus-home.example أو ‎*.lotus-home.example‎ لكل النطاقات الفرعية. تُرفض الزيارات من مواقع أخرى. فارغ: أي موقع.",
+  "tracking.install.domainsHelp": "نطاق في كل سطر، مثل www.your-brand.example أو ‎*.your-brand.example‎ لكل النطاقات الفرعية. تُرفض الزيارات من مواقع أخرى. فارغ: أي موقع.",
   "tracking.install.pageDomains": "مسموح أيضاً: نطاقات صفحات الهبوط للعلامة ({domains}).",
   "tracking.install.saveDomains": "حفظ النطاقات",
   "tracking.install.domainsSaved": "تم حفظ النطاقات المسموح بها.",

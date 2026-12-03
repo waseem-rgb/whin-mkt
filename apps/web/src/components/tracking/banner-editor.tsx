@@ -126,7 +126,6 @@ export function BannerEditor(props: { initial: BannerAnswer; timeZone: string; o
               <div className="tracking-stack" dir={code === 'ar' ? 'rtl' : 'ltr'} lang={code}>
                 {BANNER_TEXT_KEYS.map((key) => {
                   const common = {
-                    key,
                     label: t(`tracking.banner.text.${key}` as MessageKey),
                     required: true,
                     readOnly,
@@ -135,9 +134,9 @@ export function BannerEditor(props: { initial: BannerAnswer; timeZone: string; o
                     value: textsOf(code)[key],
                   };
                   return LONG.includes(key) ? (
-                    <TextAreaField {...common} rows={key === 'body' ? 4 : 2} onChange={(event) => setText(key, event.target.value)} />
+                    <TextAreaField key={key} {...common} rows={key === 'body' ? 4 : 2} onChange={(event) => setText(key, event.target.value)} />
                   ) : (
-                    <TextField {...common} onChange={(event) => setText(key, event.target.value)} />
+                    <TextField key={key} {...common} onChange={(event) => setText(key, event.target.value)} />
                   );
                 })}
               </div>

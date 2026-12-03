@@ -57,7 +57,7 @@
   "tracking.install.checkedAt": "{at} को जाँचा · {host}",
   "tracking.install.checkNote": "जाँच पिछले 7 दिनों की स्क्रिप्ट की अपनी रिपोर्ट देखती है; यह आपकी वेबसाइट पर नहीं जाती।",
   "tracking.install.domains": "अनुमत डोमेन",
-  "tracking.install.domainsHelp": "हर लाइन में एक, जैसे www.lotus-home.example या हर सब-डोमेन के लिए *.lotus-home.example। दूसरी वेबसाइटों से आई हिट नकार दी जाती हैं। खाली: कोई भी वेबसाइट।",
+  "tracking.install.domainsHelp": "हर लाइन में एक, जैसे www.your-brand.example या हर सब-डोमेन के लिए *.your-brand.example। दूसरी वेबसाइटों से आई हिट नकार दी जाती हैं। खाली: कोई भी वेबसाइट।",
   "tracking.install.pageDomains": "यह भी अनुमत: ब्रांड के लैंडिंग पेज डोमेन ({domains})।",
   "tracking.install.saveDomains": "डोमेन सहेजें",
   "tracking.install.domainsSaved": "अनुमत डोमेन सहेजे गए।",

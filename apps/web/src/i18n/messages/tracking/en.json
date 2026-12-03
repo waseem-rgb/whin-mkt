@@ -57,7 +57,7 @@
   "tracking.install.checkedAt": "Checked {at} · {host}",
   "tracking.install.checkNote": "The check looks for the script's own reports from the last 7 days; it does not visit your website.",
   "tracking.install.domains": "Allowed domains",
-  "tracking.install.domainsHelp": "One per line, e.g. www.lotus-home.example or *.lotus-home.example for every sub-domain. Hits from other websites are refused. Empty: any website.",
+  "tracking.install.domainsHelp": "One per line, e.g. www.your-brand.example or *.your-brand.example for every sub-domain. Hits from other websites are refused. Empty: any website.",
   "tracking.install.pageDomains": "Also allowed: the brand's landing page domains ({domains}).",
   "tracking.install.saveDomains": "Save domains",
   "tracking.install.domainsSaved": "Allowed domains saved.",
