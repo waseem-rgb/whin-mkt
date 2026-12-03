@@ -1476,13 +1476,13 @@
    ],
    "priority": "Should",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M07-07-push-notifications",
    "startedAt": "2026-12-03",
    "builtAt": "2026-12-03",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-03",
+   "commit": "b7ff156",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06 closed (--force)."
   },
   {

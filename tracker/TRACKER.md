@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 57 of 106 stories done (54%) · To do: 48 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 57
+**Progress:** 58 of 106 stories done (55%) · To do: 48 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 58
 
 ## Modules
 
@@ -15,7 +15,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
-| M07 | WhatsApp, SMS and push [7] | MVP | Building | 8/9 | █████████░ 89% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
+| M07 | WhatsApp, SMS and push [7] | MVP | Building | 9/9 | ██████████ 100% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -137,7 +137,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-04 | Shared inbox for replies | Should | M | Done | `story/M07-04-shared-inbox-for-replies` | 2026-12-03 |
 | M07-05 | SMS India (DLT) | Must | M | Done | `story/M07-05-sms-india-dlt` | 2026-12-03 |
 | M07-06 | SMS UAE (TDRA) | Must | M | Done | `story/M07-06-sms-uae-tdra` | 2026-12-03 |
-| M07-07 | Push notifications | Should | M | Built | `story/M07-07-push-notifications` |  |
+| M07-07 | Push notifications | Should | M | Done | `story/M07-07-push-notifications` | 2026-12-03 |
 | M07-08 | Compliance guard on every send | Must | M | Done | `story/M07-08-compliance-guard-on-every-send` | 2026-12-03 |
 | M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | Done | `story/M07-09-third-party-whatsapp-and-sms-providers-b` | 2026-12-03 |
 
