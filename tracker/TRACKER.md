@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 65 of 106 stories done (61%) · To do: 40 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 65
+**Progress:** 66 of 106 stories done (62%) · To do: 40 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 66
 
 ## Modules
 
@@ -16,7 +16,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
-| M08 | Lead generation, capture and scoring [5] | MVP | Building | 7/10 | ███████░░░ 70% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
+| M08 | Lead generation, capture and scoring [5] | MVP | Building | 8/10 | ████████░░ 80% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -154,7 +154,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | Done | `story/M08-05-mql-sql-hand-off-built-in-pipeline-crm-w` | 2026-12-03 |
 | M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | Done | `story/M08-06-ad-lead-forms-synced-in-real-time-meta-g` | 2026-12-03 |
 | M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
-| M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | Built | `story/M08-08-click-to-whatsapp-and-missed-call-leads` |  |
+| M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | Done | `story/M08-08-click-to-whatsapp-and-missed-call-leads` | 2026-12-03 |
 | M08-09 | One lead inbox with instant auto-reply | Must | L | Done | `story/M08-09-one-lead-inbox-with-instant-auto-reply` | 2026-12-03 |
 | M08-10 | Cost per lead and ROI by lead source | Should | M | To do |  |  |
 
