@@ -1,0 +1,46 @@
+/* M08-04: Settings › Lead scoring. Tokens and logical properties only. */
+.scoring-models,
+.scoring-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.scoring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+  margin-block-start: var(--sp-3);
+}
+.scoring-rules {
+  list-style: none;
+  margin: var(--sp-3) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+.scoring-rule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-2);
+  align-items: end;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--sp-3);
+}
+.scoring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+}
+.scoring-weights,
+.scoring-problems {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+}
+.settings-stack .muted {
+  color: var(--ink-2);
+  margin: 0;
+}

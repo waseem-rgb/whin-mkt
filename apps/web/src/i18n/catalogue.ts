@@ -51,6 +51,9 @@ import emailBuilderHi from './messages/email-builder/hi.json';
 import emailReportsAr from './messages/email-reports/ar.json';
 import emailReportsEn from './messages/email-reports/en.json';
 import emailReportsHi from './messages/email-reports/hi.json';
+import formsAr from './messages/forms/ar.json';
+import formsEn from './messages/forms/en.json';
+import formsHi from './messages/forms/hi.json';
 import inboxAr from './messages/inbox/ar.json';
 import inboxEn from './messages/inbox/en.json';
 import inboxHi from './messages/inbox/hi.json';
@@ -81,6 +84,9 @@ import pushHi from './messages/push/hi.json';
 import rolesAr from './messages/roles/ar.json';
 import rolesEn from './messages/roles/en.json';
 import rolesHi from './messages/roles/hi.json';
+import scoringAr from './messages/scoring/ar.json';
+import scoringEn from './messages/scoring/en.json';
+import scoringHi from './messages/scoring/hi.json';
 import segmentDraftAr from './messages/segment-draft/ar.json';
 import segmentDraftEn from './messages/segment-draft/en.json';
 import segmentDraftHi from './messages/segment-draft/hi.json';
@@ -130,6 +136,7 @@ const NAMESPACES = {
   countryPacks: { en: countryPacksEn, ar: countryPacksAr, hi: countryPacksHi },
   emailBuilder: { en: emailBuilderEn, ar: emailBuilderAr, hi: emailBuilderHi },
   emailReports: { en: emailReportsEn, ar: emailReportsAr, hi: emailReportsHi },
+  forms: { en: formsEn, ar: formsAr, hi: formsHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
   imports: { en: importsEn, ar: importsAr, hi: importsHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
@@ -140,6 +147,7 @@ const NAMESPACES = {
   privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },
   push: { en: pushEn, ar: pushAr, hi: pushHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
+  scoring: { en: scoringEn, ar: scoringAr, hi: scoringHi },
   segmentDraft: { en: segmentDraftEn, ar: segmentDraftAr, hi: segmentDraftHi },
   segments: { en: segmentsEn, ar: segmentsAr, hi: segmentsHi },
   broadcasts: { en: broadcastsEn, ar: broadcastsAr, hi: broadcastsHi },

@@ -1,0 +1,80 @@
+/* M08-01: the hosted and embedded public form. Tokens and logical properties only. */
+.form-page {
+  min-block-size: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  padding: var(--sp-6) var(--sp-4);
+}
+.form-page.is-embedded {
+  min-block-size: 0;
+  background: transparent;
+  padding: var(--sp-2);
+}
+.form-sheet {
+  max-inline-size: 640px;
+  margin-inline: auto;
+  display: grid;
+  gap: var(--sp-4);
+}
+.form-brand {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.public-form {
+  display: grid;
+  gap: var(--sp-4);
+}
+.public-form h1 {
+  margin: 0;
+  font-size: var(--fs-h2, 1.5rem);
+}
+.public-form p {
+  margin: 0;
+}
+.public-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.public-form legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.public-form-consents {
+  border-block-start: 1px solid var(--border) !important;
+  padding-block-start: var(--sp-3) !important;
+}
+.public-form-notice {
+  font-size: var(--fs-small);
+}
+.public-form-trap {
+  position: absolute;
+  inset-inline-start: -10000px;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+}
+.public-form-done {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface);
+}
+.public-form-thanks {
+  font-weight: 600;
+  margin: 0;
+}
+.public-form .field-error {
+  color: var(--error);
+  font-size: var(--fs-small);
+  margin: 0;
+}
+.public-form .muted,
+.public-form-done .muted {
+  color: var(--ink-2);
+}

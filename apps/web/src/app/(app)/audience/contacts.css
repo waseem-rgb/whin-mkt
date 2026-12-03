@@ -106,3 +106,48 @@
     min-block-size: 44px;
   }
 }
+
+/* M08-04: the lead score card on a contact. */
+.contact-score-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp-4);
+}
+.contact-score-model p {
+  margin: 0;
+}
+.contact-score-number {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: baseline;
+}
+.contact-score-number strong {
+  font-size: var(--fs-h2, 1.5rem);
+}
+.contact-score-parts {
+  margin: var(--sp-2) 0 0;
+  padding-inline-start: var(--sp-4);
+}
+.contact-score-history-title {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: var(--fs-body, 1rem);
+}
+.contact-score-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.contact-score-history li {
+  display: grid;
+  gap: var(--sp-1);
+  border-block-end: 1px solid var(--border);
+  padding-block-end: var(--sp-2);
+}
+.contact-score-when,
+.contact-score .muted {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}

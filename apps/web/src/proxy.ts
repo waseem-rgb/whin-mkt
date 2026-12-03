@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { contentSecurityPolicy, newNonce, NONCE_HEADER } from './lib/csp';
+import { contentSecurityPolicy, isEmbeddablePage, newNonce, NONCE_HEADER } from './lib/csp';
 import { isPublicPage, PATH_HEADER, sessionCookieNames } from './lib/session';
 
 /**
@@ -13,7 +13,7 @@ export function proxy(request: NextRequest) {
   headers.set(PATH_HEADER, pathname + search);
   // R1 CW-3: every page answer carries a Content-Security-Policy with a new nonce.
   const nonce = newNonce();
-  const policy = contentSecurityPolicy({ nonce, development: process.env.NODE_ENV !== 'production' });
+  const policy = contentSecurityPolicy({ nonce, development: process.env.NODE_ENV !== 'production', embeddable: isEmbeddablePage(pathname) });
   headers.set(NONCE_HEADER, nonce);
   headers.set('content-security-policy', policy);
   const answer = (response: NextResponse) => {

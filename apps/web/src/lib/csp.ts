@@ -10,7 +10,15 @@ export function newNonce(): string {
   return btoa(crypto.randomUUID());
 }
 
-export function contentSecurityPolicy(options: { nonce: string; development: boolean }): string {
+/**
+ * M08-01: the public form pages (/f/...) may be framed by any site (the brand's own pages embed
+ * them); every other page only by this site.
+ */
+export function isEmbeddablePage(pathname: string): boolean {
+  return pathname.startsWith('/f/') && !pathname.startsWith('/f/confirm/');
+}
+
+export function contentSecurityPolicy(options: { nonce: string; development: boolean; embeddable?: boolean }): string {
   const dev = options.development;
   return [
     "default-src 'self'",
@@ -25,6 +33,6 @@ export function contentSecurityPolicy(options: { nonce: string; development: boo
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'self'",
+    options.embeddable ? 'frame-ancestors *' : "frame-ancestors 'self'",
   ].join('; ');
 }

@@ -103,6 +103,9 @@ export class PublicFormsController {
   @Public()
   async submit(@Req() request: Request, @Param('key') key: string, @Body() body: unknown, @Headers('user-agent') userAgent?: string) {
     const ip = clientIp(request);
+    // Errors come back in the form's language, whatever the browser says.
+    const language = (body as { language?: unknown } | null)?.language;
+    if (language === 'en' || language === 'ar' || language === 'hi') request.headers['accept-language'] = language;
     // Per address and per form (WD-64): a person sends a few; a flood stops here.
     await checkLimits(this.database.pool, [
       { key: `form-submit:form:${String(key).slice(0, 48)}`, max: 300, seconds: 10 * 60 },
