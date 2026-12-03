@@ -98,6 +98,8 @@ describe('Lead pipeline and lead inbox (M08-05, M08-09)', () => {
       await client.query('DELETE FROM pipeline.records WHERE id = ANY($1::uuid[])', [leads]);
       await client.query('DELETE FROM leads.sources WHERE id = ANY($1::uuid[])', [sources]);
       await client.query('DELETE FROM leads.auto_replies WHERE brand_id = $1', [brand]);
+      // The brand this file made is archived (its timeline and audit rows stay), so brand lists elsewhere are as seeded.
+      await client.query(`UPDATE tenant.brands SET status = 'archived' WHERE id = $1`, [brand]);
       await client.query('DELETE FROM scoring.history WHERE contact_id = ANY($1::uuid[])', [contacts]);
       await client.query('DELETE FROM scoring.scores WHERE contact_id = ANY($1::uuid[])', [contacts]);
       // Put the company's pipeline settings and CRM link back as they were.
