@@ -5,8 +5,8 @@
 // is stored once (a replay is acknowledged, never processed twice).
 // - Status (sent, delivered, read, failed) updates our message; it never goes backwards.
 // - Inbound messages go to the STOP / START keyword check (M01-08, InboundKeywordsService): STOP
-//   withdraws that channel's consent at once. The text itself is not stored (the inbox, M07-04,
-//   will keep conversations).
+//   withdraws that channel's consent at once. Replies are kept (M07-01) and open their conversation
+//   in the shared inbox (M07-04).
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
@@ -24,6 +24,7 @@ import type { AccountUpdate, MessageEventType, MessagingChannel, MessagingEvent,
 import { WhatsAppNumbersService } from './whatsapp-numbers.service.js';
 import { isOptOutText, OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
+import { ConversationsService } from './conversations.service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -47,6 +48,7 @@ export class MessagingEventsService {
     @Inject(InboundKeywordsService) private readonly keywords: InboundKeywordsService,
     @Inject(WhatsAppNumbersService) private readonly numbers: WhatsAppNumbersService,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
+    @Inject(ConversationsService) private readonly conversations: ConversationsService,
   ) {}
 
   private async configRow(configId: string): Promise<ConfigRow | null> {
@@ -198,6 +200,11 @@ export class MessagingEventsService {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15::timestamptz, now())) ON CONFLICT (tenant_id, event_id) DO NOTHING RETURNING id`,
         [config.brand_id, config.channel, config.id, number?.id ?? null, eventRowId, event.messageId, event.phone, contact?.id ?? null, kind, event.text, event.payload ?? null, event.mediaType ?? null, event.mediaId, replyTo?.id ?? null, event.occurredAt],
       );
+      // M07-04: the reply opens (or reopens) its conversation in the shared inbox.
+      if (rows[0] && event.phone) {
+        const at = event.occurredAt ? new Date(event.occurredAt) : new Date();
+        await this.conversations.fromInbound(client, { brandId: config.brand_id, channel: config.channel, phone: event.phone, contactId: contact?.id ?? null, at: Number.isNaN(at.getTime()) ? new Date() : at });
+      }
       return rows[0]?.id ?? null;
     });
   }

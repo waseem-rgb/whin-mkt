@@ -13,6 +13,7 @@ import {
   type ConsentState,
   type ContactLanguage,
   isUuid,
+  type LedgerPurpose,
   objectWithOnly,
   PURPOSES,
   type Purpose,
@@ -20,9 +21,10 @@ import {
 
 export type ConsentInput = {
   contactId: string;
-  purpose: Purpose;
+  /** M07-07: "push" only from the push subscribe prompt. */
+  purpose: LedgerPurpose;
   status: ConsentState;
-  source: ConsentSource;
+  source: ConsentSource | 'push_prompt';
   occurredAt?: string | Date;
   noticeVersionId?: string | null;
   language?: ContactLanguage | null;
@@ -35,9 +37,9 @@ export type ConsentInput = {
 
 export type ConsentRecord = {
   id: string;
-  purpose: Purpose;
+  purpose: LedgerPurpose;
   status: ConsentState;
-  source: ConsentSource;
+  source: ConsentSource | 'push_prompt';
   occurredAt: string;
   recordedAt: string;
   notice: { id: string; language: ContactLanguage; version: number } | null;
@@ -55,7 +57,7 @@ export type ConsentSummary = Record<Purpose, ConsentState | null>;
 export const emptySummary = (): ConsentSummary => ({ email: null, whatsapp: null, sms: null, calls: null, profiling: null });
 
 /** Which consent purpose a send on a channel needs (the packs' rules call it "marketing"). */
-export const PURPOSE_OF_CHANNEL: Partial<Record<Channel | 'voice', Purpose>> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', voice: 'calls' };
+export const PURPOSE_OF_CHANNEL: Partial<Record<Channel | 'voice', LedgerPurpose>> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', voice: 'calls', push: 'push' };
 
 type RecordRow = {
   id: string;
@@ -155,7 +157,8 @@ export class ConsentService {
       'SELECT contact_id, purpose, status FROM contacts.consent_current WHERE contact_id = ANY($1::uuid[])',
       [contactIds],
     );
-    for (const row of rows) result.get(row.contact_id)![row.purpose] = row.status;
+    // M07-07: push consent stays in the ledger (and its history), not in the purposes people pick.
+    for (const row of rows) if ((PURPOSES as readonly string[]).includes(row.purpose)) result.get(row.contact_id)![row.purpose] = row.status;
     return result;
   }
 

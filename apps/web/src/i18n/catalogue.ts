@@ -36,6 +36,9 @@ import contentHi from './messages/content/hi.json';
 import contactsAr from './messages/contacts/ar.json';
 import contactsEn from './messages/contacts/en.json';
 import contactsHi from './messages/contacts/hi.json';
+import conversationsAr from './messages/conversations/ar.json';
+import conversationsEn from './messages/conversations/en.json';
+import conversationsHi from './messages/conversations/hi.json';
 import copilotAr from './messages/copilot/ar.json';
 import copilotEn from './messages/copilot/en.json';
 import copilotHi from './messages/copilot/hi.json';
@@ -72,6 +75,9 @@ import preferencesHi from './messages/preferences/hi.json';
 import privacyAr from './messages/privacy/ar.json';
 import privacyEn from './messages/privacy/en.json';
 import privacyHi from './messages/privacy/hi.json';
+import pushAr from './messages/push/ar.json';
+import pushEn from './messages/push/en.json';
+import pushHi from './messages/push/hi.json';
 import rolesAr from './messages/roles/ar.json';
 import rolesEn from './messages/roles/en.json';
 import rolesHi from './messages/roles/hi.json';
@@ -119,6 +125,7 @@ const NAMESPACES = {
   common: { en: commonEn, ar: commonAr, hi: commonHi },
   contacts: { en: contactsEn, ar: contactsAr, hi: contactsHi },
   content: { en: contentEn, ar: contentAr, hi: contentHi },
+  conversations: { en: conversationsEn, ar: conversationsAr, hi: conversationsHi },
   copilot: { en: copilotEn, ar: copilotAr, hi: copilotHi },
   countryPacks: { en: countryPacksEn, ar: countryPacksAr, hi: countryPacksHi },
   emailBuilder: { en: emailBuilderEn, ar: emailBuilderAr, hi: emailBuilderHi },
@@ -131,6 +138,7 @@ const NAMESPACES = {
   planning: { en: planningEn, ar: planningAr, hi: planningHi },
   preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
   privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },
+  push: { en: pushEn, ar: pushAr, hi: pushHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
   segmentDraft: { en: segmentDraftEn, ar: segmentDraftAr, hi: segmentDraftHi },
   segments: { en: segmentsEn, ar: segmentsAr, hi: segmentsHi },

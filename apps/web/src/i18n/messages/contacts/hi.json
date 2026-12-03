@@ -217,5 +217,7 @@
   "contacts.linkCopied": "प्राथमिकता लिंक कॉपी हो गया। इसे सिर्फ़ इसी व्यक्ति को भेजें: यह बिना पासवर्ड के उसकी प्राथमिकताएँ खोलता है।",
   "contacts.linkFailed": "लिंक कॉपी नहीं हो सका।",
   "contacts.event.email-suppressed": "ईमेल रोक सूची में जोड़ा गया",
-  "contacts.consentSource.list-unsubscribe": "ईमेल में सदस्यता छोड़ने का लिंक"
+  "contacts.consentSource.list-unsubscribe": "ईमेल में सदस्यता छोड़ने का लिंक",
+  "contacts.purpose.push": "पुश सूचनाएँ",
+  "contacts.consentSource.push-prompt": "पुश सदस्यता संदेश"
 }

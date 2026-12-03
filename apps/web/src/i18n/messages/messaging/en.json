@@ -161,5 +161,6 @@
   "messaging.simulate.done": "Event received.",
   "messaging.simulate.optedOut": "STOP received: the person's consent for this channel is withdrawn.",
   "messaging.simulate.duplicate": "Already received (stored once).",
-  "messaging.simulate.inbound": "Simulate a reply or STOP"
+  "messaging.simulate.inbound": "Simulate a reply or STOP",
+  "messaging.tab.push": "Push"
 }

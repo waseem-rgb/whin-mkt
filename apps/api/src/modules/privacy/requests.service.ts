@@ -639,6 +639,15 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       const replies = await client.query('DELETE FROM messaging.inbound_messages WHERE contact_id = $1', [row.contact_id]);
       // M07-03: the number a broadcast went to is blanked (the delivery row itself stays for the report).
       await client.query('UPDATE messaging.broadcast_recipients SET phone = NULL WHERE contact_id = $1', [row.contact_id]);
+      // M07-04: their conversations (with notes) go; the text of messages sent to them is blanked;
+      // leads and tasks made from their chats keep only the fact that they existed.
+      const phones = [...new Set([contact.phone, contact.whatsapp].filter((phone): phone is string => !!phone))];
+      const conversations = await client.query('DELETE FROM messaging.conversations WHERE contact_id = $1 OR phone = ANY($2::text[])', [row.contact_id, phones]);
+      await client.query('DELETE FROM messaging.inbound_messages WHERE from_phone = ANY($1::text[])', [phones]);
+      await client.query('UPDATE messaging.messages SET body = NULL WHERE contact_id = $1 AND body IS NOT NULL', [row.contact_id]);
+      await client.query(`UPDATE pipeline.records SET title = 'erased', note = NULL, updated_at = now() WHERE contact_id = $1`, [row.contact_id]);
+      // M07-07: their push subscriptions stop and lose the device address and keys.
+      await client.query(`UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, now()), endpoint = 'https://erased.invalid/' || id, p256dh = NULL, auth = NULL WHERE contact_id = $1`, [row.contact_id]);
       await this.history(client, row.id, 'erased', null, company.userName);
       // The audit entry says what was erased, never the erased values.
       await this.audit.record(client, {
@@ -649,6 +658,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
           fieldsErased: ['firstName', 'lastName', 'displayName', 'email', 'phone', 'whatsapp', 'city', 'companyName', 'custom', 'tags'],
           eventsBlanked: blanked.rowCount ?? 0,
           repliesDeleted: replies.rowCount ?? 0,
+          conversationsDeleted: conversations.rowCount ?? 0,
           tombstones,
           consentRecordsKept: true,
         },

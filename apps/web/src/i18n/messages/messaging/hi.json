@@ -161,5 +161,6 @@
   "messaging.simulate.done": "घटना प्राप्त हुई।",
   "messaging.simulate.optedOut": "STOP प्राप्त: इस चैनल पर व्यक्ति की सहमति वापस ली गई।",
   "messaging.simulate.duplicate": "पहले ही प्राप्त हुआ (केवल एक बार रखा जाता है)।",
-  "messaging.simulate.inbound": "उत्तर या STOP सिम्युलेट करें"
+  "messaging.simulate.inbound": "उत्तर या STOP सिम्युलेट करें",
+  "messaging.tab.push": "पुश"
 }

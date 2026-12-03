@@ -21,6 +21,7 @@ import { ContentModule } from './modules/content/content.module.js';
 import { EmailModule } from './modules/email/email.module.js';
 import { ComplianceModule } from './modules/compliance/compliance.module.js';
 import { MessagingModule } from './modules/messaging/messaging.module.js';
+import { PushModule } from './modules/push/push.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -63,6 +64,8 @@ import { MessagingModule } from './modules/messaging/messaging.module.js';
     ComplianceModule,
     // M07-09: WhatsApp and SMS providers (bring your own), sender, rates, failover, webhooks.
     MessagingModule,
+    // M07-07: push notifications (VAPID / FCM / APNs set-up, subscribe prompt, pushes and their report).
+    PushModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

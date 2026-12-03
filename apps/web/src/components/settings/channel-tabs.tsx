@@ -6,10 +6,11 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { CHANNEL_TABS, type ChannelTab } from './channel-tab-list';
 import { type MessagingBrand, MessagingSettings } from './messaging-settings';
 
-/** Settings › Channels: Email (M06) | WhatsApp | SMS (M07-09). The tab is kept in the address (?tab=). */
+/** Settings › Channels: Email (M06) | WhatsApp | SMS (M07-09) | Push (M07-07). The tab is kept in the address (?tab=). */
 export function ChannelTabs(props: {
   initial: ChannelTab;
   email: ReactNode;
+  push: ReactNode;
   messaging: MessagingBrand[];
   canManage: boolean;
   canSend: boolean;
@@ -33,6 +34,8 @@ export function ChannelTabs(props: {
         <TabPanel key={id} tabsId="channel-tabs" id={id} selected={tab === id}>
           {id === 'email' ? (
             props.email
+          ) : id === 'push' ? (
+            props.push
           ) : (
             <MessagingSettings
               brands={props.messaging}

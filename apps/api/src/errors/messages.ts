@@ -1476,6 +1476,43 @@ const MESSAGES = {
     ar: 'أبلغ هذا الشخص عن رسالتك كرسالة مزعجة. أكّد أن لديك إذنه من جديد قبل رفع الحظر.',
     hi: 'इस व्यक्ति ने आपका ईमेल स्पैम बताया था। हटाने से पहले पुष्टि करें कि आपके पास उनकी नई अनुमति है।',
   },
+  // M07-04: Conversations (WhatsApp and SMS replies)
+  conversation_window_closed: {
+    en: 'More than 24 hours have passed since the customer last wrote. Only an approved WhatsApp template can be sent now.',
+    ar: 'مرّت أكثر من 24 ساعة منذ آخر رسالة من العميل. يمكن الآن إرسال قالب واتساب معتمد فقط.',
+    hi: 'ग्राहक के आख़िरी संदेश को 24 घंटे से ज़्यादा हो गए हैं। अब केवल स्वीकृत WhatsApp टेम्पलेट भेजा जा सकता है।',
+  },
+  conversation_template_not_approved: {
+    en: 'This template is not approved for this brand and language. Pick another one.',
+    ar: 'هذا القالب غير معتمد لهذه العلامة التجارية وهذه اللغة. اختر قالبًا آخر.',
+    hi: 'यह टेम्पलेट इस ब्रांड और भाषा के लिए स्वीकृत नहीं है। कोई दूसरा चुनें।',
+  },
+  conversation_nothing_to_answer: {
+    en: 'There is no message from the customer to answer yet.',
+    ar: 'لا توجد رسالة من العميل للرد عليها بعد.',
+    hi: 'अभी ग्राहक का कोई संदेश नहीं है जिसका जवाब दिया जाए।',
+  },
+  conversation_crm_failed: {
+    en: 'WHIN-CRM did not accept this. Nothing was created; try again or turn the CRM link off to keep it here.',
+    ar: 'لم يقبل WHIN-CRM هذا الطلب. لم يُنشأ شيء؛ حاول مرة أخرى أو أوقف ربط CRM لحفظه هنا.',
+    hi: 'WHIN-CRM ने इसे स्वीकार नहीं किया। कुछ नहीं बना; फिर से कोशिश करें या इसे यहीं रखने के लिए CRM लिंक बंद करें।',
+  },
+  // M07-07: push notifications
+  push_site_unknown: {
+    en: 'This notification sign-up page is not set up.',
+    ar: 'صفحة الاشتراك في الإشعارات هذه غير مُعدّة.',
+    hi: 'यह सूचना सदस्यता पेज सेट नहीं है।',
+  },
+  push_not_configured: {
+    en: 'This brand has no push set-up yet. Create its keys in Settings › Channels › Push first.',
+    ar: 'لا يوجد إعداد إشعارات لهذه العلامة التجارية بعد. أنشئ مفاتيحها أولًا في الإعدادات › القنوات › الإشعارات.',
+    hi: 'इस ब्रांड का पुश सेट-अप अभी नहीं है। पहले सेटिंग्स › चैनल › पुश में इसकी कुंजियाँ बनाएँ।',
+  },
+  push_no_subscribers: {
+    en: 'Nobody in this list or segment has subscribed to this brand\'s notifications with consent.',
+    ar: 'لم يشترك أحد في هذه القائمة أو الشريحة في إشعارات هذه العلامة التجارية بموافقته.',
+    hi: 'इस सूची या सेगमेंट में किसी ने भी सहमति के साथ इस ब्रांड की सूचनाओं की सदस्यता नहीं ली है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

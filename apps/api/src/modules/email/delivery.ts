@@ -83,7 +83,7 @@ export class DefaultEmailDelivery implements EmailDelivery {
 }
 
 /** A request to the checked address only (the approach of url-policy.ts's pinnedGet, with a body). */
-export function pinnedRequest(target: CheckedTarget, method: string, path: string, headers: Record<string, string>, body: string | null, timeoutMs: number): Promise<DeliveryResult> {
+export function pinnedRequest(target: CheckedTarget, method: string, path: string, headers: Record<string, string>, body: string | Buffer | null, timeoutMs: number): Promise<DeliveryResult> {
   const pinned: LookupFunction = (_hostname, options, callback) => {
     if ((options as { all?: boolean }).all) (callback as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address: target.address, family: target.family }]);
     else callback(null, target.address, target.family);

@@ -1,0 +1,138 @@
+/* M07-04: Conversations (the shared inbox for WhatsApp and SMS replies). Tokens and logical properties only. */
+.conv-intro {
+  margin-block-end: var(--sp-3);
+}
+.conv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+  margin-block-end: var(--sp-3);
+}
+.conv-muted {
+  color: var(--ink-2);
+  margin: 0;
+}
+.conv-error {
+  color: var(--error);
+}
+.conv-person {
+  display: grid;
+  gap: var(--sp-1);
+}
+.conv-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.conv-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+.conv-tag {
+  display: inline-block;
+  margin-inline-end: var(--sp-1);
+  padding-inline: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-small);
+}
+.conv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+.conv-main,
+.conv-side {
+  display: grid;
+  gap: var(--sp-4);
+  min-inline-size: 0;
+}
+.conv-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-3);
+  max-block-size: 36rem;
+  overflow-y: auto;
+}
+.conv-item {
+  display: flex;
+}
+.conv-item-out {
+  justify-content: flex-end;
+}
+.conv-item-note {
+  justify-content: center;
+}
+.conv-bubble {
+  display: grid;
+  gap: var(--sp-1);
+  max-inline-size: min(36rem, 85%);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.conv-item-out .conv-bubble {
+  background: var(--surface-2, var(--surface));
+  border-color: var(--brand);
+}
+.conv-item-note .conv-bubble {
+  background: var(--warning-bg, var(--surface-2));
+  border-style: dashed;
+}
+.conv-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conv-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.conv-meta {
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
+.conv-preview-box {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2, var(--surface));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conv-spacer {
+  flex: 1;
+}
+.conv-manage {
+  margin-block-start: var(--sp-3);
+}
+.conv-records {
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.conv-records li {
+  display: grid;
+  gap: var(--sp-1);
+}
+@media (max-width: 900px) {
+  .conv-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conv-bubble {
+    max-inline-size: 100%;
+  }
+}

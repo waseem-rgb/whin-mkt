@@ -1,0 +1,28 @@
+/* M07-07: push notifications (the send pages' layout, plus these). Tokens and logical properties only. */
+.push-muted {
+  color: var(--ink-2);
+  margin: 0;
+}
+.push-code {
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.push-h3 {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-body);
+}
+.push-form {
+  margin-block-start: var(--sp-3);
+}
+.push-preview {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2, var(--surface));
+  overflow-wrap: anywhere;
+  margin-block-end: var(--sp-3);
+}

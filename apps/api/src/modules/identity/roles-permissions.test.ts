@@ -108,10 +108,14 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/notices/:companyId/:language',
         // M01-08: the preference centre and one-click unsubscribe (the signed link is the key).
         'GET /v1/public/preferences/:token',
+        // M07-07: the push subscribe prompt (the public site key names the brand).
+        'GET /v1/public/push/:siteKey',
         'GET /v1/sign-up',
         'POST /v1/public/preferences/:token',
         'POST /v1/public/preferences/:token/requests',
         'POST /v1/public/privacy-confirm/:token',
+        'POST /v1/public/push/:siteKey/subscribe',
+        'POST /v1/public/push/:siteKey/unsubscribe',
         'POST /v1/public/unsubscribe/:token',
         'POST /v1/sign-up',
         'POST /v1/sign-up/confirm',

@@ -21,6 +21,10 @@ import { DltTemplatesService } from './dlt-templates.service.js';
 import { RateCardService } from './rate-card.service.js';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { SegmentsModule } from '../segments/segments.module.js';
+import { IntegrationsModule } from '../integrations/integrations.module.js';
+import { ConversationsController } from './conversations.controller.js';
+import { ConversationsService } from './conversations.service.js';
+import { PipelineService } from './pipeline.service.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -31,8 +35,8 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * (M07-03), templates (M07-02) and the inbox (M07-04) build on MessagingSendService and the adapters.
  */
 @Module({
-  imports: [AiModule, ComplianceModule, ContactsModule, ContentModule, CountryPacksModule, PrivacyModule, SegmentsModule],
-  controllers: [MessagingController, WhatsAppController, BroadcastsController],
+  imports: [AiModule, ComplianceModule, ContactsModule, ContentModule, CountryPacksModule, IntegrationsModule, PrivacyModule, SegmentsModule],
+  controllers: [MessagingController, WhatsAppController, BroadcastsController, ConversationsController],
   providers: [
     MessagingChannelsService,
     MessagingSendService,
@@ -45,6 +49,9 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     BroadcastsService,
     BroadcastDispatcher,
     DltTemplatesService,
+    // M07-04: the shared inbox (Conversations) and the built-in pipeline (or WHIN-CRM when linked).
+    ConversationsService,
+    PipelineService,
     {
       provide: MESSAGING_DELIVERY,
       inject: [APP_CONFIG],
@@ -52,6 +59,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
         new DefaultMessagingDelivery({ production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests() || config.nodeEnv === 'test'),
     },
   ],
-  exports: [MessagingChannelsService, MessagingSendService, WhatsAppNumbersService, WhatsAppTemplatesService, BroadcastsService, BroadcastDispatcher, RateCardService],
+  exports: [MessagingChannelsService, MessagingSendService, WhatsAppNumbersService, WhatsAppTemplatesService, BroadcastsService, BroadcastDispatcher, RateCardService, ConversationsService],
 })
 export class MessagingModule {}

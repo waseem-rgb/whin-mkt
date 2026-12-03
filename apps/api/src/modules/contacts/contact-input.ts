@@ -8,6 +8,12 @@ export type ContactLanguage = (typeof CONTACT_LANGUAGES)[number];
 
 export const PURPOSES = ['email', 'whatsapp', 'sms', 'calls', 'profiling'] as const;
 export type Purpose = (typeof PURPOSES)[number];
+/**
+ * M07-07: what the consent ledger can hold. Push consent is asked only by a brand's subscribe prompt
+ * (and withdrawn by unsubscribing), so it is not one of the purposes people pick, import or filter on.
+ */
+export const LEDGER_PURPOSES = [...PURPOSES, 'push'] as const;
+export type LedgerPurpose = (typeof LEDGER_PURPOSES)[number];
 export const CONSENT_STATES = ['given', 'withdrawn', 'objected'] as const;
 export type ConsentState = (typeof CONSENT_STATES)[number];
 export const CONSENT_SOURCES = ['form', 'import', 'api', 'preference_centre', 'stop_keyword', 'manual', 'crm', 'email_provider', 'list_unsubscribe'] as const;

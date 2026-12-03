@@ -9,6 +9,7 @@
 // click address records the click and answers the address recorded for that link of that send.
 import { randomUUID } from 'node:crypto';
 import { recordBroadcastClick } from '../messaging/broadcast-clicks.js';
+import { recordPushClick } from '../push/push-clicks.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -178,7 +179,9 @@ export class EmailReportsService {
       if (!row) {
         // M07-03: the same address on a WhatsApp / SMS broadcast's tracked link.
         const broadcast = await recordBroadcastClick(client, parts.messageId, parts.linkId, now);
-        const target = broadcast ? landingAddress(broadcast.url, broadcast.clickId) : null;
+        // M07-07: then a push's tracked link (the delivery and the push).
+        const push = broadcast ? null : await recordPushClick(client, parts.messageId, parts.linkId, now);
+        const target = broadcast ? landingAddress(broadcast.url, broadcast.clickId) : push?.url ? landingAddress(push.url, parts.messageId) : null;
         if (!target) throw new ApiError(404, 'email_click_link_invalid');
         return { url: target };
       }

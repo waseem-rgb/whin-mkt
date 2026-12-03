@@ -1,0 +1,172 @@
+// M07-07: the push dispatcher, the broadcast dispatcher's twin. Runs inside the API every few
+// seconds (not under tests: they call runCompany with a clock and `only` their own sends).
+// 1. a delivery left "sending" by a stopped process is failed (interrupted), never sent twice;
+// 2. a scheduled push whose time has come lists its deliveries once (one per active subscription
+//    of a consented person in the list or segment), each due at the time asked or — outside the
+//    promotional window — at its next opening (moved);
+// 3. due deliveries go out in batches: the Compliance guard again for each person, then the push
+//    service (the mock here; web push live only with PUSH_PROVIDER_LIVE=on). A subscription the
+//    push service says is gone (404 / 410) is marked expired;
+// 4. a push with nothing left to do is Sent.
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Database } from '../../database/database.js';
+import { AuditService, SYSTEM } from '../audit/audit.service.js';
+import { ComplianceGuardService, storedResult } from '../compliance/compliance-guard.service.js';
+import { NO_COMPANY } from '../email/channels.service.js';
+import { windowMove } from '../messaging/broadcast-rules.js';
+import { webPushRequest } from './push-crypto.js';
+import { PUSH_DELIVERY, type PushDelivery, type PushOutcome } from './push-delivery.js';
+import { pushPayload } from './push-rules.js';
+import { type SendRow, PushSendsService } from './push-sends.service.js';
+import { PushSettingsService, type SettingsRow } from './push-settings.service.js';
+
+export const PUSH_TICK_SECONDS = 5;
+const INTERRUPTED_AFTER_MS = 10 * 60_000;
+const BATCH = 500;
+
+export type PushDispatchOptions = { now?: Date; only?: string[] };
+
+type DeliveryRow = { id: string; send_id: string; subscription_id: string; contact_id: string; platform: 'web' | 'android' | 'ios'; endpoint: string; p256dh: string | null; auth: string | null };
+
+@Injectable()
+export class PushDispatcher implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('Push');
+  private timer: NodeJS.Timeout | null = null;
+  private running: Promise<unknown> | null = null;
+
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
+    @Inject(PushSendsService) private readonly sends: PushSendsService,
+    @Inject(PushSettingsService) private readonly settings: PushSettingsService,
+    @Inject(PUSH_DELIVERY) private readonly delivery: PushDelivery,
+  ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      const run = () => {
+        if (this.running) return;
+        this.running = this.runEverywhere()
+          .catch((error: Error) => this.logger.warn(`Push dispatch failed: ${error.message.split('\n')[0]}`))
+          .finally(() => (this.running = null));
+      };
+      setTimeout(run, 7_000).unref();
+      this.timer = setInterval(run, PUSH_TICK_SECONDS * 1000);
+      this.timer.unref();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async runEverywhere(options: PushDispatchOptions = {}): Promise<number> {
+    const now = options.now ?? new Date();
+    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT push.companies_with_due_sends($1) AS id', [now]));
+    let sent = 0;
+    for (const { id } of rows) sent += await this.runCompany(id, options);
+    return sent;
+  }
+
+  /** One run for a company: start what is due, send what is due, finish what is done. Returns pushes sent. */
+  async runCompany(tenantId: string, options: PushDispatchOptions = {}): Promise<number> {
+    const now = options.now ?? new Date();
+    const only = options.only ?? null;
+    await this.database.inTenant(tenantId, (client) =>
+      client.query(`UPDATE push.deliveries SET status = 'failed', reason = 'interrupted', updated_at = now() WHERE status = 'sending' AND claimed_at < $1 AND ($2::uuid[] IS NULL OR send_id = ANY($2))`, [new Date(now.getTime() - INTERRUPTED_AFTER_MS), only]),
+    );
+    const due = await this.database.inTenant(tenantId, (client) => client.query<SendRow>(`SELECT * FROM push.sends WHERE status = 'scheduled' AND scheduled_at <= $1 AND ($2::uuid[] IS NULL OR id = ANY($2)) ORDER BY scheduled_at`, [now, only]));
+    for (const row of due.rows) await this.start(tenantId, row, now);
+    const sending = await this.database.inTenant(tenantId, (client) => client.query<SendRow>(`SELECT * FROM push.sends WHERE status = 'sending' AND ($1::uuid[] IS NULL OR id = ANY($1)) ORDER BY started_at, id`, [only]));
+    let total = 0;
+    for (const row of sending.rows) {
+      total += await this.sendDue(tenantId, row, now);
+      await this.finishIfDone(tenantId, row, now);
+    }
+    return total;
+  }
+
+  private async start(tenantId: string, row: SendRow, now: Date): Promise<void> {
+    const requested = row.requested_at ?? row.scheduled_at ?? now;
+    const audience = await this.sends.audience(tenantId, row, requested, 'en', now);
+    await this.database.inTenant(tenantId, async (client) => {
+      const locked = await client.query<{ status: string }>('SELECT status FROM push.sends WHERE id = $1 FOR UPDATE', [row.id]);
+      if (locked.rows[0]?.status !== 'scheduled') return;
+      for (let index = 0; index < audience.targets.length; index += 1000) {
+        const chunk = audience.targets.slice(index, index + 1000);
+        await client.query(
+          `INSERT INTO push.deliveries (send_id, subscription_id, contact_id, due_at, moved)
+           SELECT $1, u.subscription_id, u.contact_id, u.due_at, u.moved FROM unnest($2::uuid[], $3::uuid[], $4::timestamptz[], $5::boolean[]) AS u(subscription_id, contact_id, due_at, moved)
+           ON CONFLICT (tenant_id, send_id, subscription_id) DO NOTHING`,
+          [row.id, chunk.map((item) => item.subscriptionId), chunk.map((item) => item.contactId), chunk.map((item) => item.dueAt), chunk.map((item) => item.moved)],
+        );
+      }
+      await client.query(`UPDATE push.sends SET status = 'sending', started_at = $2, audience = $3, compliance_summary = $4, updated_at = now() WHERE id = $1`, [row.id, now, JSON.stringify(audience.breakdown), JSON.stringify(audience.summary)]);
+      await this.audit.record(client, { action: 'send', actor: SYSTEM, record: { type: 'push_send', id: row.id, label: row.name }, after: { status: 'sending', recipients: audience.targets.length, moved: audience.breakdown.moved } });
+    });
+  }
+
+  private async sendDue(tenantId: string, row: SendRow, now: Date): Promise<number> {
+    const claimed = await this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<DeliveryRow>(
+        `UPDATE push.deliveries d SET status = 'sending', claimed_at = $3, updated_at = now()
+           FROM push.subscriptions s
+          WHERE d.id IN (SELECT id FROM push.deliveries WHERE send_id = $1 AND status = 'queued' AND due_at <= $3 ORDER BY due_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)
+            AND s.id = d.subscription_id
+        RETURNING d.id, d.send_id, d.subscription_id, d.contact_id, s.platform, s.endpoint, s.p256dh, s.auth`,
+        [row.id, BATCH, now],
+      );
+      return rows;
+    });
+    if (!claimed.length) return 0;
+    const settings = await this.database.inTenant(tenantId, (client) => this.settings.row(client, row.brand_id));
+    const results = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), claimed.map((item) => ({ contactId: item.contact_id })), 'en', now);
+    let sent = 0;
+    for (const [index, item] of claimed.entries()) {
+      const result = results[index]!;
+      const move = windowMove(result);
+      if (result.decision === 'block') {
+        // The window closed while it waited: to the next opening again. Anything else: skipped.
+        await this.database.inTenant(tenantId, (client) =>
+          move.next && !move.blocked
+            ? client.query(`UPDATE push.deliveries SET status = 'queued', due_at = $2, moved = true, claimed_at = NULL, updated_at = now() WHERE id = $1`, [item.id, move.next])
+            : client.query(`UPDATE push.deliveries SET status = 'skipped', reason = $2, compliance = $3, updated_at = now() WHERE id = $1`, [item.id, result.reasons.filter((reason) => reason.outcome === 'block').map((reason) => reason.code).join(', ').slice(0, 300), JSON.stringify(storedResult(result))]),
+        );
+        continue;
+      }
+      const outcome = await this.push(tenantId, row, item, settings, now);
+      await this.database.inTenant(tenantId, async (client) => {
+        if (outcome.ok) {
+          await client.query(`UPDATE push.deliveries SET status = 'sent', sent_at = $2, provider = $3, provider_message_id = $4, compliance = $5, updated_at = now() WHERE id = $1`, [item.id, now, settings?.mode === 'live' ? 'web_push' : 'mock', outcome.id, JSON.stringify(storedResult(result))]);
+        } else {
+          await client.query(`UPDATE push.deliveries SET status = 'failed', reason = $2, compliance = $3, updated_at = now() WHERE id = $1`, [item.id, outcome.failure, JSON.stringify(storedResult(result))]);
+          if (outcome.failure === 'subscription_gone') await client.query(`UPDATE push.subscriptions SET status = 'expired', unsubscribed_at = now() WHERE id = $1 AND status = 'active'`, [item.subscription_id]);
+        }
+      });
+      if (outcome.ok) sent += 1;
+    }
+    return sent;
+  }
+
+  private async push(tenantId: string, row: SendRow, item: DeliveryRow, settings: SettingsRow | null, now: Date): Promise<PushOutcome> {
+    const url = row.link ? this.sends.trackedLink(tenantId, item.id, row.id) : null;
+    const message = { title: row.title, body: row.body, url, icon: row.icon, tag: row.id };
+    const target = { platform: item.platform, endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth };
+    if (!settings || settings.mode !== 'live') return this.delivery.mock(target, message);
+    if (item.platform !== 'web') return { ok: false, failure: 'platform_not_built' };
+    if (!this.delivery.liveAllowed()) return { ok: false, failure: 'live_calls_off' };
+    const vapid = this.settings.vapidOf(settings);
+    if (!vapid || !item.p256dh || !item.auth) return { ok: false, failure: 'provider_rejected' };
+    return this.delivery.live(webPushRequest({ endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth }, pushPayload({ ...message, language: row.language }), vapid, now));
+  }
+
+  private async finishIfDone(tenantId: string, row: SendRow, now: Date): Promise<void> {
+    await this.database.inTenant(tenantId, async (client) => {
+      const left = await client.query<{ count: number }>(`SELECT count(*)::int AS count FROM push.deliveries WHERE send_id = $1 AND status IN ('queued', 'sending')`, [row.id]);
+      if (left.rows[0]!.count > 0) return;
+      const { rowCount } = await client.query(`UPDATE push.sends SET status = 'sent', finished_at = $2, updated_at = now() WHERE id = $1 AND status = 'sending'`, [row.id, now]);
+      if (rowCount) await this.audit.record(client, { action: 'send', actor: SYSTEM, record: { type: 'push_send', id: row.id, label: row.name }, after: { status: 'sent' } });
+    });
+  }
+}

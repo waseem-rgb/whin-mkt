@@ -16,6 +16,7 @@ import { seedPlanSamples } from './seed-plans.ts';
 import { seedSpendSamples } from './seed-spend.ts';
 import { seedEmailReportSamples, seedEmailSamples, seedSendSamples } from './seed-email.ts';
 import { seedMessagingSamples, seedWhatsAppSamples, seedBroadcastSamples } from './seed-messaging.ts';
+import { seedConversationPushSamples } from './seed-conversations-push.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -175,6 +176,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedWhatsAppSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'), company.country === 'IN' ? person('manager@lotusretail.test') : null);
       // M07-03, M07-05, M07-06: broadcasts (Lotus Home: a sent WhatsApp broadcast with stats and its cost charged, a scheduled India promotional SMS; Desert Bloom: a UAE SMS asked for after 18:00, moved to 09:00).
       await seedBroadcastSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
+      // M07-04, M07-07: Lotus Home conversations (inside / outside the 24-hour window, one assigned with a note and a tag, a built-in lead) and push (VAPID made now, subscribers, a sent push with stats).
+      if (company.country === 'IN') await seedConversationPushSamples(client, company.country, person('owner@lotusretail.test'), person('marketer@lotusretail.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

@@ -170,7 +170,30 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     const guess = guessCategory(facts.text ?? '', facts.optOutButton === true);
     return { category: guess.category, confidence: guess.confidence, reasons: guess.reasons.map((code) => ({ code })) };
   }
+  // M07-04: a reply draft for a conversation (deterministic, in the asked language).
+  if (request.purpose === 'suggest.conversation_reply') return fakeConversationReply((request.meta?.facts ?? {}) as { lastCustomer?: string; language?: string; windowOpen?: boolean | null });
   return { answer: 'Fake provider answer' };
+}
+
+const FAKE_REPLIES = {
+  question: {
+    en: 'Thank you for asking! Let me check this for you and get back to you shortly.',
+    ar: 'شكرًا على سؤالك! سأتحقق من ذلك وأعود إليك قريبًا.',
+    hi: 'पूछने के लिए धन्यवाद! मैं इसे आपके लिए देखकर जल्द ही बताता हूँ।',
+  },
+  thanks: {
+    en: 'Thank you for your message! We are happy to help with anything else you need.',
+    ar: 'شكرًا على رسالتك! يسعدنا مساعدتك في أي شيء آخر تحتاجه.',
+    hi: 'आपके संदेश के लिए धन्यवाद! आपको और कुछ चाहिए तो हमें बताइए।',
+  },
+} as const;
+
+/** M07-04: a fixed reply — a question gets "let me check", anything else a thank-you. */
+function fakeConversationReply(facts: { lastCustomer?: string; language?: string; windowOpen?: boolean | null }): Record<string, unknown> {
+  const language = facts.language === 'ar' || facts.language === 'hi' ? facts.language : 'en';
+  const question = /[?؟]/.test(facts.lastCustomer ?? '');
+  const reasons = [{ code: question ? 'answers_question' : 'thanks' }, { code: 'brand_voice' }, ...(facts.windowOpen === false ? [{ code: 'window_closed' }] : facts.windowOpen ? [{ code: 'window_open' }] : [])];
+  return { reply: FAKE_REPLIES[question ? 'question' : 'thanks'][language], confidence: question ? 0.78 : 0.86, reasons };
 }
 
 const FAKE_RULES = { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN', 'AE'] }] } };
