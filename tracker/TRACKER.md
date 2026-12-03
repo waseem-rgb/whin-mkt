@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 77 of 106 stories done (73%) · To do: 27 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 77
+**Progress:** 78 of 106 stories done (74%) · To do: 27 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 78
 
 ## Modules
 
@@ -18,7 +18,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
-| M10 | Analytics, attribution and ROI [6] | MVP | Building | 3/5 | ██████░░░░ 60% | — | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
+| M10 | Analytics, attribution and ROI [6] | MVP | Building | 4/5 | ████████░░ 80% | — | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -177,7 +177,7 @@ Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Anal
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M10-01 | Home figures and dashboards | Must | M | Built | `story/M10-01-home-figures-and-dashboards` |  |
+| M10-01 | Home figures and dashboards | Must | M | Done | `story/M10-01-home-figures-and-dashboards` | 2026-12-03 |
 | M10-02 | Funnel report | Must | M | Done | `story/M10-02-funnel-report` | 2026-12-03 |
 | M10-03 | Campaign ROI (built-in records, Finance when linked) | Must | L | Done | `story/M10-03-campaign-roi-built-in-records-finance-wh` | 2026-12-03 |
 | M10-04 | Attribution models | Should | L | Done | `story/M10-04-attribution-models` | 2026-12-03 |

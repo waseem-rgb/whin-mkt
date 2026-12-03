@@ -1897,13 +1897,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M10-01-home-figures-and-dashboards",
    "startedAt": "2026-12-03",
    "builtAt": "2026-12-03",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-03",
+   "commit": "70f8cc6",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09 closed (--force)."
   },
   {
