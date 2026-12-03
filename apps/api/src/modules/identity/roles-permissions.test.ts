@@ -136,6 +136,14 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/form-confirm/:token',
         // M08-09: the lead webhook / Zapier / Make (signed with the source's secret, plus its API key).
         'POST /v1/public/lead-sources/:id',
+        // M08-02 / M08-03: published landing pages, the site script and its hits, pop-up frames, and
+        // the unguessable public picture addresses (the public key / token is the key; nothing private).
+        'GET /v1/public/assets/:token',
+        'GET /v1/public/pages/:site/:page',
+        'GET /v1/public/popups/:id/:variant',
+        'GET /v1/public/sites/:siteKey/hit',
+        'GET /v1/public/sites/:siteKey/script',
+        'GET /v1/public/sites/by-host',
       ].sort());
     });
 
