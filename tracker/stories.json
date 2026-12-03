@@ -1654,13 +1654,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M08-06-ad-lead-forms-synced-in-real-time-meta-g",
    "startedAt": "2026-12-03",
    "builtAt": "2026-12-03",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-03",
+   "commit": "648b6ca",
    "notes": "CHANGE-001 | Started before M00, M01, M02, M03, M04, M05, M06, M07 closed (--force)."
   },
   {
