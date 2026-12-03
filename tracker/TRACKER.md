@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 86 of 106 stories done (81%) · To do: 20 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 86
+**Progress:** 86 of 106 stories done (81%) · To do: 19 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 86
 
 ## Modules
 
@@ -203,7 +203,7 @@ Account connections, post scheduler, unified inbox, basic listening.
 | --- | --- | --- | --- | --- | --- | --- |
 | M12-01 | Connect social accounts | Must | M | Done | `story/M12-01-connect-social-accounts` | 2026-12-03 |
 | M12-02 | Post scheduler | Must | M | Done | `story/M12-02-post-scheduler` | 2026-12-03 |
-| M12-03 | Unified social inbox | Should | L | To do |  |  |
+| M12-03 | Unified social inbox | Should | L | In progress | `story/M12-03-unified-social-inbox` |  |
 | M12-04 | Basic listening | Could | M | To do |  |  |
 
 ## M13 · Ads integration — Not started
