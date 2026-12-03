@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 50 of 106 stories done (47%) · To do: 55 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 50
+**Progress:** 50 of 106 stories done (47%) · To do: 55 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 50
 
 ## Modules
 
@@ -139,7 +139,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-06 | SMS UAE (TDRA) | Must | M | To do |  |  |
 | M07-07 | Push notifications | Should | M | To do |  |  |
 | M07-08 | Compliance guard on every send | Must | M | Done | `story/M07-08-compliance-guard-on-every-send` | 2026-12-03 |
-| M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | In progress | `story/M07-09-third-party-whatsapp-and-sms-providers-b` |  |
+| M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | Built | `story/M07-09-third-party-whatsapp-and-sms-providers-b` |  |
 
 ## M08 · Lead generation, capture and scoring — Not started
 
