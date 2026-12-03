@@ -12,12 +12,12 @@ import { api } from '@/lib/api-client';
 import { useCopilot } from '../copilot/copilot';
 import { AnalyticsNav, keyPart } from './analytics-bits';
 
-const OUTCOMES = ['agent_off', 'agent_daily_cap', 'ai_budget_reached', 'ai_unavailable', 'ai_invalid_output', 'invalid_answer', 'agent_step_limit'];
+const OUTCOMES = ['agent_off', 'agent_daily_cap', 'ai_budget_reached', 'ai_unavailable', 'ai_invalid_output', 'invalid_answer', 'agent_step_limit', 'instruction_like'];
 
 /** Keeps a date (2026-11-23) left to right inside Arabic text. */
 const isolate = (text: string) => `\u2066${text}\u2069`;
 
-const STATUS_TONES = { ready: 'success', running: 'info', failed: 'error', skipped: 'warning' } as const;
+const STATUS_TONES = { ready: 'success', running: 'info', failed: 'error', skipped: 'warning', held: 'warning' } as const;
 
 function StatusOf(props: { item: ReportItem }) {
   const { t } = useI18n();
@@ -146,7 +146,7 @@ export function WeeklyReportsPage(props: { first: ReportsOverview }) {
                     <td>{item.sample ? t('report.sample') : t(`report.trigger.${item.trigger}` as MessageKey)}</td>
                     <td className="ltr">{item.emailed}</td>
                     <td>
-                      {item.status === 'ready' && (
+                      {(item.status === 'ready' || item.status === 'held') && (
                         <Link href={`/analytics/reports/${item.id}`} className={buttonClass('outline', 'sm')}>
                           {t('report.open')}
                         </Link>
@@ -164,10 +164,23 @@ export function WeeklyReportsPage(props: { first: ReportsOverview }) {
 }
 
 /** M10-05: one weekly report, in my language when it was written in it, with the AI chip. */
-export function WeeklyReportPage(props: { report: WeeklyReport }) {
+export function WeeklyReportPage(props: { report: WeeklyReport; canRelease?: boolean }) {
   const { t, locale } = useI18n();
+  const toast = useToast();
   const copilot = useCopilot();
-  const { report } = props;
+  const [report, setReport] = useState(props.report);
+  const [releasing, setReleasing] = useState(false);
+
+  /** CW-2 (WD-130): a person checked the held report and releases it (Inbox notice and emails). */
+  async function release() {
+    setReleasing(true);
+    const result = await api<WeeklyReport>(`/v1/analytics/weekly-reports/${report.id}/release`, { method: 'POST' });
+    setReleasing(false);
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
+    setReport(result.data);
+    toast.show({ tone: 'success', message: t('report.releasedToast') });
+  }
+
   const texts = report.texts;
   const sections: [MessageKey, string[]][] = texts
     ? [
@@ -196,6 +209,16 @@ export function WeeklyReportPage(props: { report: WeeklyReport }) {
         }
       />
       <AnalyticsNav current="reports" />
+      {report.status === 'held' && (
+        <Card title={t('report.heldTitle')} icon="warning">
+          <p role="alert">{t('report.heldText')}</p>
+          {props.canRelease && (
+            <Button variant="primary" loading={releasing} onClick={() => void release()}>
+              {t('report.release')}
+            </Button>
+          )}
+        </Card>
+      )}
       {report.shownLanguage !== locale && <p className="muted">{t('report.otherLanguage', { language: t(`report.language.${report.shownLanguage}` as MessageKey) })}</p>}
       {!texts ? (
         <EmptyState title={t('report.notReady')} />

@@ -56,7 +56,7 @@ const figures: HomeFigures = {
   },
   money: [
     { currency: 'INR', spend: fig('25000.00', '10000.00', '150.0', 'up', 'money'), costPerLead: fig('2083.33', '2500.00', '-16.7', 'down', 'money'), revenue: fig('101250.00', '0.00', null, 'up', 'money'), roi: fig('305.0', null, null, null, 'percent'), budget: '180000.00', budgetUsed: fig('13.9', null, null, null, 'percent') },
-    { currency: 'AED', spend: fig('500.00', '0.00', null, 'up', 'money'), costPerLead: fig(null, null, null, null, 'money'), revenue: fig('0.00', '0.00', '0.0', 'flat', 'money'), roi: fig(null, null, null, null, 'percent'), budget: null, budgetUsed: fig(null, null, null, null, 'percent') },
+    { currency: 'AED', spend: fig('500.00', '0.00', null, 'up', 'money'), costPerLead: null, revenue: fig('0.00', '0.00', '0.0', 'flat', 'money'), roi: fig(null, null, null, null, 'percent'), budget: null, budgetUsed: fig(null, null, null, null, 'percent') },
   ],
   cached: false,
   tookMs: 12,

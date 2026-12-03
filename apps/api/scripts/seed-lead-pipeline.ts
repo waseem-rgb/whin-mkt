@@ -105,7 +105,8 @@ export async function seedLeadPipeline(client: pg.Client, country: 'IN' | 'AE', 
       const crmLeadId = 'lead-seed-priya-0001';
       await client.query(
         `UPDATE pipeline.records SET contacted_at = $2, status = 'qualified', stage = 'sql', sales_status = 'accepted', sql_at = $3::timestamptz, accepted_at = $4, handed_by_name = $5,
-           system = 'crm', crm_id = $6, crm_status = 'accepted', crm_synced_at = $3::timestamptz, sla_due_at = $3::timestamptz + interval '8 hours', mql_at = coalesce(mql_at, $3::timestamptz) WHERE id = $1`,
+           -- M10 fix round 1 (CW-8): MQL never after SQL (scoring may have marked the MQL later).
+           system = 'crm', crm_id = $6, crm_status = 'accepted', crm_synced_at = $3::timestamptz, sla_due_at = $3::timestamptz + interval '8 hours', mql_at = least(coalesce(mql_at, $3::timestamptz), $3::timestamptz) WHERE id = $1`,
         [leadId, contacted, handed, new Date(handed.getTime() + 3_600_000), marketer.name, crmLeadId],
       );
       await client.query(

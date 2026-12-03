@@ -6,7 +6,8 @@ export type Brand = { id: string; name: string };
 
 export type AnalyticsSettings = { lookbackDays: number; includeSends: boolean; defaultModel: Model; halfLifeDays: number; updatedBy: string | null; updatedAt: string | null; canEdit: boolean };
 
-export type CreditRow = { key: string; leads: string; mqls: string; sqls: string; won: Record<string, string>; revenue: Record<string, string> };
+/** MF-1: `revenue` is left out by the API without budget:view. */
+export type CreditRow = { key: string; leads: string; mqls: string; sqls: string; won: Record<string, string>; revenue?: Record<string, string> };
 export type AttributionPath = {
   id: string;
   name: string | null;
@@ -37,23 +38,25 @@ export type AttributionReport = {
   models: { model: Model; rows: CreditRow[]; total: Omit<CreditRow, 'key'> }[];
   paths: AttributionPath[];
   masked: boolean;
+  moneyVisible: boolean;
 };
 
+/** MF-1: the money fields (budget … roas) and the chart are left out by the API without budget:view. */
 export type CampaignRoiRow = {
   key: string;
   label: string | null;
-  budget: string | null;
-  spend: string;
-  budgetUsed: string | null;
+  budget?: string | null;
+  spend?: string;
+  budgetUsed?: string | null;
   leads: string;
   mqls: string;
   sqls: string;
   won: string;
-  revenue: string;
-  roi: string | null;
-  roas: string | null;
+  revenue?: string;
+  roi?: string | null;
+  roas?: string | null;
 };
-export type CampaignRoiTable = { currency: string; rows: CampaignRoiRow[]; total: CampaignRoiRow; chart: { max: string; items: { key: string; label: string | null; spend: string; revenue: string; spendLevel: string; revenueLevel: string }[] } };
+export type CampaignRoiTable = { currency: string; rows: CampaignRoiRow[]; total: CampaignRoiRow; chart: { max: string; items: { key: string; label: string | null; spend: string; revenue: string; spendLevel: string; revenueLevel: string }[] } | null };
 export type CampaignRoiReport = {
   from: string;
   to: string;
@@ -70,10 +73,12 @@ export type CampaignRoiReport = {
   crmConnected: boolean;
   wonWithoutAmount: number;
   countsAllCurrencies: boolean;
+  moneyVisible: boolean;
   tables: CampaignRoiTable[];
 };
 
-export type FunnelStage = { key: 'visitors' | 'leads' | 'mqls' | 'sqls' | 'won' | 'paid'; count: number | null; source: 'mkt' | 'crm' | 'finance'; rate: string | null; dropOff: number | null; medianDays: string | null; level: string };
+/** `skipped`: leads that reached this stage without the one before it (WD-128; not in the rate). */
+export type FunnelStage = { key: 'visitors' | 'leads' | 'mqls' | 'sqls' | 'won' | 'paid'; count: number | null; source: 'mkt' | 'crm' | 'finance'; rate: string | null; dropOff: number | null; medianDays: string | null; level: string; skipped?: number };
 export type FunnelReport = {
   from: string;
   to: string;
@@ -119,7 +124,8 @@ export async function downloadCsv(path: string, fallbackName: string): Promise<b
 // ------------------------------------------------------------ M10-01 Home figures and dashboards
 
 export type Figure = { value: string | null; previous: string | null; change: string | null; direction: 'up' | 'down' | 'flat' | null; unit: 'count' | 'money' | 'percent' };
-export type MoneyBlock = { currency: string; spend: Figure; costPerLead: Figure; revenue: Figure; roi: Figure; budget: string | null; budgetUsed: Figure };
+/** CW-9 (WD-129): cost per lead is given only in the company currency (null in the others). */
+export type MoneyBlock = { currency: string; spend: Figure; costPerLead: Figure | null; revenue: Figure; roi: Figure; budget: string | null; budgetUsed: Figure };
 export type HomeFigures = {
   from: string;
   to: string;
@@ -172,7 +178,7 @@ export const ACTION_LINKS: Record<string, string> = {
   budget: '/budget',
 };
 export type ReportTexts = { summary: string; changes: string[]; best: string[]; worst: string[]; anomalies: string[]; actions: { title: string; why: string; link: string }[]; reasons: string[] };
-export type ReportItem = { id: string; from: string; to: string; trigger: 'schedule' | 'manual'; status: 'running' | 'ready' | 'failed' | 'skipped'; outcomeCode: string | null; language: 'en' | 'ar' | 'hi'; languages: string[]; confidence: string | null; emailed: number; sample: boolean; createdAt: string; onBehalfOf: string | null };
+export type ReportItem = { id: string; from: string; to: string; trigger: 'schedule' | 'manual'; status: 'running' | 'ready' | 'failed' | 'skipped' | 'held'; outcomeCode: string | null; language: 'en' | 'ar' | 'hi'; languages: string[]; confidence: string | null; emailed: number; sample: boolean; createdAt: string; onBehalfOf: string | null };
 export type ReportSettings = { enabled: boolean; weekday: number; hour: number; language: 'en' | 'ar' | 'hi'; updatedBy: string | null; updatedAt: string | null };
 export type ReportsOverview = { settings: ReportSettings; timeZone: string; subscribed: boolean; canEditSettings: boolean; canRunNow: boolean; items: ReportItem[] };
 export type WeeklyReport = ReportItem & { shownLanguage: 'en' | 'ar' | 'hi'; texts: ReportTexts | null; inboxRequestId: string | null };

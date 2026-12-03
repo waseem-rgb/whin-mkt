@@ -332,5 +332,12 @@
   "report.link.leads": "लीड खोलें",
   "report.link.leadsRoi": "लीड स्रोत ROI खोलें",
   "report.link.journeys": "जर्नी खोलें",
-  "report.link.budget": "बजट खोलें"
+  "report.link.budget": "बजट खोलें",
+  "analytics.funnel.skipped": "{count} पिछले चरण के बिना “{stage}” तक पहुँचे (जैसे MQL या SQL बने बिना जीती गई डील)। वे “{stage}” में गिने जाते हैं पर उसकी रूपांतरण दर में नहीं, इसलिए कोई दर 100% से ऊपर नहीं जाती।",
+  "report.status.held": "रोकी गई",
+  "report.outcome.instructionLike": "एक नाम AI के लिए निर्देश जैसा लगा",
+  "report.heldTitle": "जाँच के लिए रोकी गई",
+  "report.heldText": "यह रिपोर्ट नहीं भेजी गई: आँकड़ों में किसी अभियान या स्रोत का नाम AI के लिए निर्देश जैसा लगता है। रिपोर्ट पढ़ें; ठीक हो तो इनबॉक्स सूचना और ईमेल भेजने के लिए इसे जारी करें।",
+  "report.release": "जारी करें और भेजें",
+  "report.releasedToast": "रिपोर्ट जारी करके भेज दी गई।"
 }

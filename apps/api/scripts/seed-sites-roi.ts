@@ -77,7 +77,11 @@ export async function seedSiteRoiSamples(client: pg.Client, country: 'IN' | 'AE'
       [item.contact, first, rest.join(' '), item.name, item.email, item.phone, country, item.city, item.source, brand, at],
     );
     await client.query(`INSERT INTO contacts.events (contact_id, type, occurred_at, summary, source) VALUES ($1, 'lead_received', $2, $3, $4)`, [item.contact, at, JSON.stringify({ via: `${item.siteName}: ${item.listing}`, source: item.source }), item.source]);
-    const closed = item.won ? new Date(at.getTime() + 4 * 86_400_000) : null;
+    // M10 fix round 1 (CW-8): the stages of a won sample lead are in the past and in order, even
+    // for a lead that came in only hours ago (up to 2 days to SQL, up to 4 days to won).
+    const span = item.hours * 3_600_000;
+    const handed = new Date(at.getTime() + Math.min(2 * 86_400_000, Math.floor(span * 0.4)));
+    const closed = item.won ? new Date(at.getTime() + Math.min(4 * 86_400_000, Math.floor(span * 0.8))) : null;
     await client.query(
       `INSERT INTO pipeline.records (id, kind, brand_id, contact_id, title, status, stage, sales_status, source, system, consent_basis, owner_id, owner_name, assigned_at, sla_due_at, contacted_at, details, channel, external_ref, utm, ad,
          mql_at, sql_at, accepted_at, closed_at, won_amount, won_currency, last_activity_at, sample, created_at, updated_at)
@@ -101,7 +105,7 @@ export async function seedSiteRoiSamples(client: pg.Client, country: 'IN' | 'AE'
         `${item.site}:${item.enquiry}`,
         JSON.stringify({ utm_source: item.site, utm_medium: 'directory' }),
         JSON.stringify({ platform: 'site', kind: 'site', site: item.site, siteName: item.siteName, enquiryId: item.enquiry, listing: item.listing, connection: country === 'IN' ? 'Lotus Home on IndiaMART' : 'Desert Bloom on Bayut' }),
-        item.won ? new Date(at.getTime() + 2 * 86_400_000) : null,
+        item.won ? handed : null,
         closed,
         item.won?.amount ?? null,
         item.won?.currency ?? null,
@@ -112,7 +116,7 @@ export async function seedSiteRoiSamples(client: pg.Client, country: 'IN' | 'AE'
       ['assigned', { owner: marketer.name, rule: 'fallback' }, at],
     ];
     if (item.won && closed) {
-      events.push(['hand_off', { from: 'mql', to: 'sql' }, new Date(at.getTime() + 2 * 86_400_000)], ['won', { from: 'accepted', to: 'won' }, closed], ['won_amount', { amount: item.won.amount, currency: item.won.currency }, closed]);
+      events.push(['hand_off', { from: 'mql', to: 'sql' }, handed], ['won', { from: 'accepted', to: 'won' }, closed], ['won_amount', { amount: item.won.amount, currency: item.won.currency }, closed]);
     }
     for (const [type, data, when] of events) await client.query('INSERT INTO pipeline.lead_events (lead_id, type, data, actor_name, occurred_at) VALUES ($1, $2, $3, $4, $5)', [item.lead, type, JSON.stringify(data), type === 'created' ? null : marketer.name, when]);
     await client.query(`INSERT INTO leads.site_lead_log (connection_id, kind, via, enquiry_id, lead_id, outcome, listing, consent, occurred_at) VALUES ($1, 'lead', 'email', $2, $3, 'created', $4, $5, $6)`, [connection, item.enquiry, item.lead, item.listing, item.basis === 'consent', at]);

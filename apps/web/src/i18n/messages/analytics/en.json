@@ -332,5 +332,12 @@
   "report.link.leads": "Open leads",
   "report.link.leadsRoi": "Open lead source ROI",
   "report.link.journeys": "Open journeys",
-  "report.link.budget": "Open the budget"
+  "report.link.budget": "Open the budget",
+  "analytics.funnel.skipped": "{count} reached “{stage}” without the stage before it (for example won without being MQL or SQL). They count in “{stage}” but not in its conversion rate, so no rate passes 100%.",
+  "report.status.held": "Held",
+  "report.outcome.instructionLike": "A name looked like an instruction to the AI",
+  "report.heldTitle": "Held for a check",
+  "report.heldText": "This report was not sent: a campaign or source name in the figures looks like an instruction to the AI. Read the report; if it is fine, release it to send the Inbox notice and the emails.",
+  "report.release": "Release and send",
+  "report.releasedToast": "The report was released and sent."
 }

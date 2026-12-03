@@ -112,13 +112,40 @@ export function per(cost: bigint, count: number, currency: string): string | nul
   return moneyText(cost / BigInt(count), currency);
 }
 
-/** ROI % = (revenue − cost) / cost × 100 (2 decimals). Null without cost or without revenue (never −100 % for "not yet"). */
+/** ROI % = (revenue − cost) / cost × 100 (2 decimals, rounded half up as WD-87). Null without cost or without revenue (never −100 % for "not yet"). */
 export function roiOf(revenue: bigint, cost: bigint): string | null {
   if (cost <= 0n || revenue <= 0n) return null;
-  const hundredths = ((revenue - cost) * 10_000n) / cost;
-  const negative = hundredths < 0n;
-  const abs = negative ? -hundredths : hundredths;
-  return `${negative ? '-' : ''}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`;
+  const diff = revenue - cost;
+  const negative = diff < 0n;
+  const abs = ((negative ? -diff : diff) * 20_000n + cost) / (2n * cost);
+  return `${negative && abs > 0n ? '-' : ''}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`;
+}
+
+/** The local date (YYYY-MM-DD) of an instant in a time zone. */
+export function localDate(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+/**
+ * MF-1 (M10 fix round 1, WD-125): the report without any amount, for people without budget:view.
+ * Counts (leads, MQL, SQL, won, SQL rate) stay; the tables and won deals keep their shape.
+ */
+export function withoutMoney<R extends { tables: { currency: string; rows: object[]; total: object; chart: object }[]; wonDeals: object[]; canEditCosts: boolean }>(report: R, moneyVisible: boolean) {
+  if (moneyVisible) return { ...report, moneyVisible: true };
+  const counts = (row: object) => {
+    const { cost: _c, revenue: _r, costPerLead: _l, costPerMql: _m, costPerSql: _s, costPerWon: _w, roi: _roi, ...rest } = row as Record<string, unknown>;
+    return rest;
+  };
+  return {
+    ...report,
+    moneyVisible: false,
+    canEditCosts: false,
+    tables: report.tables.map((table) => ({ currency: table.currency, rows: table.rows.map(counts), total: counts(table.total), chart: null })),
+    wonDeals: report.wonDeals.map((deal) => {
+      const { amount: _a, currency: _c, ...rest } = deal as Record<string, unknown>;
+      return rest;
+    }),
+  };
 }
 
 /** Shares `total` among `weights` exactly (the remainder goes to the largest, then the first). */
@@ -172,9 +199,14 @@ export class LeadRoiService {
     return { from, to };
   }
 
-  /** GET /v1/lead-roi?from&to&brandId&by=source|campaign */
+  /**
+   * GET /v1/lead-roi?from&to&brandId&by=source|campaign. MF-1 (M10 fix round 1): without
+   * budget:view the API leaves out every amount (cost, revenue, cost per lead / MQL / SQL / won,
+   * ROI, the chart and the won deals' amounts), not just the screen; counts stay (WD-125).
+   */
   async report(company: CompanyContext, query: Record<string, unknown>) {
-    return this.database.inTenant(company.tenantId, (client) => this.build(client, company, query));
+    const report = await this.database.inTenant(company.tenantId, (client) => this.build(client, company, query));
+    return withoutMoney(report, can(company, 'budget:view'));
   }
 
   /** The cohort and its revenue, for a range and brand (no grouping yet). */
@@ -305,20 +337,39 @@ export class LeadRoiService {
       add(bucket(key, by === 'campaign' ? message.campaign_name : null).cost, message.currency, units(message.cost));
     }
 
-    // 3c. Campaign spend (actual entries tagged to a campaign of these brands).
+    // 3c. Campaign spend (actual entries tagged to a campaign of these brands, or to a campaign for
+    // every brand). WD-126: when the report does not cover every brand (Agency, or one brand
+    // chosen), the spend of a campaign for every brand is shared pro rata: the part of its leads
+    // created in the range that belong to the brands shown (none of its leads here: none of its
+    // spend). Spend and revenue credit of such a campaign are so treated the same way.
     const everyBrand = brandIds.length === brands.length && company.brandIds === null;
     const spend = (
-      await client.query<{ campaign_id: string; campaign_name: string; amount: string; currency: string }>(
-        `SELECT e.campaign_id, c.name AS campaign_name, sum(e.amount)::text AS amount, e.currency
+      await client.query<{ campaign_id: string; campaign_name: string; amount: string; currency: string; every_brand: boolean }>(
+        `SELECT e.campaign_id, c.name AS campaign_name, sum(e.amount)::text AS amount, e.currency, (c.brand_id IS NULL) AS every_brand
            FROM spend.entries e JOIN campaigns.campaigns c ON c.id = e.campaign_id
           WHERE e.status = 'actual' AND NOT e.removed AND e.entry_date BETWEEN $1::date AND $2::date
-            AND (c.brand_id = ANY($3::uuid[]) OR ($4::boolean AND c.brand_id IS NULL))
-          GROUP BY e.campaign_id, c.name, e.currency`,
-        [from, to, brandIds, everyBrand],
+            AND (c.brand_id = ANY($3::uuid[]) OR c.brand_id IS NULL)
+          GROUP BY e.campaign_id, c.name, e.currency, c.brand_id`,
+        [from, to, brandIds],
       )
     ).rows;
+    const shared = everyBrand ? [] : [...new Set(spend.filter((entry) => entry.every_brand).map((entry) => entry.campaign_id))];
+    const allLeadsOf = new Map<string, number>();
+    if (shared.length) {
+      const { rows } = await client.query<{ campaign_id: string; n: number }>(
+        `SELECT campaign_id, count(*)::int AS n FROM pipeline.records WHERE kind = 'lead' AND campaign_id = ANY($3::uuid[]) AND created_at >= ${start} AND created_at < ${end} GROUP BY campaign_id`,
+        [from, to, shared],
+      );
+      for (const row of rows) allLeadsOf.set(row.campaign_id, row.n);
+    }
     for (const entry of spend) {
-      const total = units(entry.amount);
+      let total = units(entry.amount);
+      if (entry.every_brand && !everyBrand) {
+        const all = allLeadsOf.get(entry.campaign_id) ?? 0;
+        const ours = leads.filter((lead) => lead.campaign_id === entry.campaign_id).length;
+        if (!all || !ours) continue;
+        total = (total * BigInt(ours)) / BigInt(all);
+      }
       if (by === 'campaign') {
         add(bucket(entry.campaign_id, entry.campaign_name).cost, entry.currency, total);
         continue;
@@ -426,18 +477,26 @@ export class LeadRoiService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const report = await this.build(client, company, query);
       const masked = !can(company, 'contacts:view');
+      // MF-1: no amount at all without budget:view (WD-125).
+      const money = can(company, 'budget:view');
       const lines: string[] = [];
       const row = (cells: (string | number | null)[]) => lines.push(cells.map((cell) => csvCell(cell ?? '')).join(','));
-      row([report.by, 'name', 'currency', 'leads', 'mqls', 'sqls', 'won', 'sql_rate_percent', 'cost', 'revenue', 'cost_per_lead', 'cost_per_mql', 'cost_per_sql', 'cost_per_won', 'roi_percent']);
+      const countHeads = [report.by, 'name', 'currency', 'leads', 'mqls', 'sqls', 'won', 'sql_rate_percent'];
+      row(money ? [...countHeads, 'cost', 'revenue', 'cost_per_lead', 'cost_per_mql', 'cost_per_sql', 'cost_per_won', 'roi_percent'] : countHeads);
       for (const table of report.tables) {
         for (const item of [...table.rows, table.total]) {
-          row([item.key, item.label ?? '', table.currency, item.leads, item.mqls, item.sqls, item.won, item.sqlRate, item.cost, item.revenue, item.costPerLead, item.costPerMql, item.costPerSql, item.costPerWon, item.roi]);
+          const counts = [item.key, item.label ?? '', table.currency, item.leads, item.mqls, item.sqls, item.won, item.sqlRate];
+          row(money ? [...counts, item.cost, item.revenue, item.costPerLead, item.costPerMql, item.costPerSql, item.costPerWon, item.roi] : counts);
         }
       }
       lines.push('');
-      row(['won_deal', 'lead_created', 'source', 'campaign', 'name', 'amount', 'currency']);
-      for (const deal of report.wonDeals) row([deal.id, deal.at.slice(0, 10), deal.source, deal.campaign ?? '', masked ? '•••' : (deal.name ?? ''), deal.amount ?? '', deal.currency ?? '']);
-      await this.audit.record(client, { action: 'export', record: { type: 'lead_roi', id: null, label: `${report.by} ${report.from}..${report.to}` }, after: { by: report.by, from: report.from, to: report.to, brandId: report.brandId, rows: report.tables.reduce((n, table) => n + table.rows.length, 0), masked } });
+      row(money ? ['won_deal', 'lead_created', 'source', 'campaign', 'name', 'amount', 'currency'] : ['won_deal', 'lead_created', 'source', 'campaign', 'name']);
+      for (const deal of report.wonDeals) {
+        // CW-5: the day the lead came in, in the company's time zone (not UTC).
+        const cells = [deal.id, localDate(new Date(deal.at), report.timeZone), deal.source, deal.campaign ?? '', masked ? '•••' : (deal.name ?? '')];
+        row(money ? [...cells, deal.amount ?? '', deal.currency ?? ''] : cells);
+      }
+      await this.audit.record(client, { action: 'export', record: { type: 'lead_roi', id: null, label: `${report.by} ${report.from}..${report.to}` }, after: { by: report.by, from: report.from, to: report.to, brandId: report.brandId, rows: report.tables.reduce((n, table) => n + table.rows.length, 0), masked, money } });
       return { csv: `﻿${lines.join('\r\n')}\r\n`, filename: `lead-roi-${report.by}-${report.from}-${report.to}.csv` };
     });
   }
@@ -450,6 +509,8 @@ export class LeadRoiService {
 
   /** GET /v1/lead-roi/costs?brandId: the costs typed per source and month (not removed), newest month first. */
   async costs(company: CompanyContext, query: Record<string, unknown>) {
+    // MF-1: the typed costs are amounts: budget:view only (WD-125).
+    if (!can(company, 'budget:view')) return { items: [], canEdit: false, moneyVisible: false };
     return this.database.inTenant(company.tenantId, async (client) => {
       const { brandIds } = await this.scope(client, company, query.brandId);
       const { rows } = await client.query(
@@ -457,7 +518,7 @@ export class LeadRoiService {
            FROM leads.source_costs s JOIN tenant.brands b ON b.id = s.brand_id WHERE NOT s.removed AND s.brand_id = ANY($1::uuid[]) ORDER BY s.month DESC, s.created_at DESC LIMIT 500`,
         [brandIds],
       );
-      return { items: rows.map((row) => this.costView(row)), canEdit: can(company, 'budget:edit') };
+      return { items: rows.map((row) => this.costView(row)), canEdit: can(company, 'budget:edit'), moneyVisible: true };
     });
   }
 

@@ -80,6 +80,14 @@ export class DashboardsController {
     return this.reports.runNow(company);
   }
 
+  /** CW-2 (WD-130): release a report held because a name looked like an instruction to the AI. */
+  @Post('weekly-reports/:id/release')
+  @HttpCode(200)
+  @RequirePermission('company:edit')
+  release(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.reports.release(company, id);
+  }
+
   @Get('weekly-reports/:id')
   @RequirePermission('budget:view')
   report(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string) {

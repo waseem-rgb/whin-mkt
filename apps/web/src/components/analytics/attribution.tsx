@@ -1,6 +1,6 @@
 'use client';
 
-import { Amount, BarChart, Button, Card, CheckboxField, PageHeader, SegmentedControl, SelectField, TextField, useToast } from '@whinora/whin-ui';
+import { Amount, Button, Card, CheckboxField, PageHeader, SegmentedControl, SelectField, TextField, useToast } from '@whinora/whin-ui';
 import { useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDate } from '@/i18n/dates';
@@ -8,7 +8,7 @@ import { amountDigits, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type AnalyticsSettings, type AttributionReport, type CreditRow, MODELS, type Model, queryOf } from '@/lib/analytics';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
-import { AnalyticsNav, ModelField, RangeFields, useChannelLabel, useKeyLabel, useModelLabel, keyPart } from './analytics-bits';
+import { AnalyticsBarChart, AnalyticsNav, ModelField, RangeFields, useChannelLabel, useKeyLabel, useModelLabel, keyPart } from './analytics-bits';
 
 type Filters = { from: string; to: string; brandId: string; by: 'campaign' | 'channel'; model: Model; lookbackDays: string };
 type Metric = 'leads' | 'mqls' | 'sqls' | 'won' | 'revenue';
@@ -25,7 +25,9 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
   const channelLabel = useChannelLabel();
   const [report, setReport] = useState(props.first);
   const [filters, setFilters] = useState<Filters>({ from: props.first.from, to: props.first.to, brandId: props.first.brandId ?? '', by: props.first.by, model: props.first.model, lookbackDays: String(props.first.lookbackDays) });
-  const [metric, setMetric] = useState<Metric>('revenue');
+  // MF-1: without budget:view the API sends no revenue: the page compares counts only.
+  const moneyVisible = props.first.moneyVisible !== false;
+  const [metric, setMetric] = useState<Metric>(moneyVisible ? 'revenue' : 'leads');
   const [currency, setCurrency] = useState(props.first.companyCurrency);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -42,9 +44,10 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
 
   const selected = report.models.find((item) => item.model === report.model)!;
   const money = (value: string | undefined, code: string) => <Amount value={amountDigits(value ?? '0', code, props.grouping)} currency={code} showCurrency={false} />;
-  const value = (row: Omit<CreditRow, 'key'>, which: Metric) => (which === 'revenue' ? money(row.revenue[currency], currency) : which === 'won' ? <span className="ltr">{row.won[currency] ?? '0.00'}</span> : <span className="ltr">{row[which]}</span>);
-  const chartRows = selected.rows.filter((row) => cents(row.revenue[report.companyCurrency] ?? '0') > 0n);
-  const max = chartRows.reduce((top, row) => (cents(row.revenue[report.companyCurrency]!) > top ? cents(row.revenue[report.companyCurrency]!) : top), 0n);
+  const revenueOf = (row: Omit<CreditRow, 'key'>, code: string) => row.revenue?.[code];
+  const value = (row: Omit<CreditRow, 'key'>, which: Metric) => (which === 'revenue' ? money(revenueOf(row, currency), currency) : which === 'won' ? <span className="ltr">{row.won[currency] ?? '0.00'}</span> : <span className="ltr">{row[which]}</span>);
+  const chartRows = moneyVisible ? selected.rows.filter((row) => cents(revenueOf(row, report.companyCurrency) ?? '0') > 0n) : [];
+  const max = chartRows.reduce((top, row) => (cents(revenueOf(row, report.companyCurrency)!) > top ? cents(revenueOf(row, report.companyCurrency)!) : top), 0n);
 
   return (
     <div className="analytics-page">
@@ -73,7 +76,7 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
             {t('analytics.failed')}
           </p>
         )}
-        <p className="muted">{report.revenueSource === 'finance' ? t('analytics.revenueFinance') : t('analytics.revenueMkt')}</p>
+        {moneyVisible ? <p className="muted">{report.revenueSource === 'finance' ? t('analytics.revenueFinance') : t('analytics.revenueMkt')}</p> : <p className="muted">{t('home.figures.noMoney')}</p>}
         {report.financeNote && <p className="field-error">{t('analytics.financeUnavailable')}</p>}
         {report.includeSends && <p className="muted">{t('analytics.attribution.sendsCounted')}</p>}
       </Card>
@@ -105,11 +108,12 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
                     {t('analytics.col.wonIn', { currency: code })}
                   </th>
                 ))}
-                {report.currencies.map((code) => (
-                  <th scope="col" key={`rev-${code}`}>
-                    {t('analytics.col.revenue', { currency: code })}
-                  </th>
-                ))}
+                {moneyVisible &&
+                  report.currencies.map((code) => (
+                    <th scope="col" key={`rev-${code}`}>
+                      {t('analytics.col.revenue', { currency: code })}
+                    </th>
+                  ))}
               </tr>
             </thead>
             <tbody>
@@ -126,16 +130,14 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
                       {row.won[code] ?? '0.00'}
                     </td>
                   ))}
-                  {report.currencies.map((code) => (
-                    <td key={`rev-${code}`}>{money(row.revenue[code], code)}</td>
-                  ))}
+                  {moneyVisible && report.currencies.map((code) => <td key={`rev-${code}`}>{money(revenueOf(row, code), code)}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {chartRows.length > 0 ? (
-          <BarChart
+        {!moneyVisible ? null : chartRows.length > 0 ? (
+          <AnalyticsBarChart
             label={t('analytics.attribution.chartLabel', { currency: report.companyCurrency, model: modelLabel(report.model) })}
             tableLabel={report.by === 'campaign' ? t('analytics.col.campaign') : t('analytics.col.channel')}
             categories={chartRows.slice(0, 8).map((row) => ({ id: row.key, label: keyLabel(row.key) }))}
@@ -144,7 +146,7 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
                 id: 'revenue',
                 label: t('analytics.chart.revenue'),
                 tone: 'brand',
-                points: chartRows.slice(0, 8).map((row) => ({ level: level(cents(row.revenue[report.companyCurrency]!), max), valueText: `${report.companyCurrency} ${amountDigits(row.revenue[report.companyCurrency]!, report.companyCurrency, props.grouping)}` })),
+                points: chartRows.slice(0, 8).map((row) => ({ level: level(cents(revenueOf(row, report.companyCurrency)!), max), valueText: `${report.companyCurrency} ${amountDigits(revenueOf(row, report.companyCurrency)!, report.companyCurrency, props.grouping)}` })),
               },
             ]}
             highText={`${report.companyCurrency} ${amountDigits(fromCents(max), report.companyCurrency, props.grouping)}`}
@@ -161,7 +163,7 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
           <SegmentedControl
             label={t('analytics.attribution.metric')}
             value={metric}
-            options={(['leads', 'mqls', 'sqls', 'won', 'revenue'] as const).map((item) => ({ value: item, label: t(`analytics.metric.${item}` as MessageKey) }))}
+            options={(moneyVisible ? (['leads', 'mqls', 'sqls', 'won', 'revenue'] as const) : (['leads', 'mqls', 'sqls', 'won'] as const)).map((item) => ({ value: item, label: t(`analytics.metric.${item}` as MessageKey) }))}
             onChange={setMetric}
           />
         }

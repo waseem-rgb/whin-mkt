@@ -1,6 +1,7 @@
 'use client';
 
-import { buttonClass, DateField, SelectField } from '@whinora/whin-ui';
+import { BarChart, buttonClass, DateField, SelectField } from '@whinora/whin-ui';
+import type { ComponentProps } from 'react';
 import Link from 'next/link';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -78,4 +79,23 @@ export function useKeyLabel(by: 'campaign' | 'channel', labels: Record<string, s
 export function useSourceText() {
   const { t } = useI18n();
   return (source: 'mkt' | 'crm' | 'finance') => t(`analytics.origin.${source}` as MessageKey);
+}
+
+/** Longest category label under a chart (characters); longer names end in "…". */
+export const CHART_LABEL_MAX = 14;
+
+/** A category label short enough to sit under its own bars (CW-6): clipped with "…", never wrapped into the next group. */
+export function clipLabel(text: string, max = CHART_LABEL_MAX): string {
+  const chars = [...text.trim()];
+  if (chars.slice(0, max).length === chars.length) return text.trim();
+  return `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
+/**
+ * M10 fix round 1 (CW-6): the WHIN bar chart with category labels clipped, so a long campaign name
+ * never shifts the labels under the other groups. The full names stay in the report's table.
+ * (The copied Finance chart itself is not changed.)
+ */
+export function AnalyticsBarChart(props: ComponentProps<typeof BarChart>) {
+  return <BarChart {...props} categories={props.categories.map((category) => ({ ...category, label: clipLabel(category.label) }))} />;
 }

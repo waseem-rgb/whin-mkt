@@ -52,15 +52,16 @@ export type RoiRow = {
   sqls: number;
   won: number;
   sqlRate: string | null;
-  cost: string;
-  revenue: string;
-  costPerLead: string | null;
-  costPerMql: string | null;
-  costPerSql: string | null;
-  costPerWon: string | null;
-  roi: string | null;
+  /** MF-1: the amounts are left out by the API without budget:view. */
+  cost?: string;
+  revenue?: string;
+  costPerLead?: string | null;
+  costPerMql?: string | null;
+  costPerSql?: string | null;
+  costPerWon?: string | null;
+  roi?: string | null;
 };
-export type RoiTable = { currency: string; rows: RoiRow[]; total: RoiRow; chart: { max: string; items: { key: string; label: string | null; cost: string; revenue: string; costLevel: string; revenueLevel: string }[] } };
+export type RoiTable = { currency: string; rows: RoiRow[]; total: RoiRow; chart: { max: string; items: { key: string; label: string | null; cost: string; revenue: string; costLevel: string; revenueLevel: string }[] } | null };
 export type RoiReport = {
   from: string;
   to: string;
@@ -76,9 +77,11 @@ export type RoiReport = {
   /** CW-4: more than one currency table: leads, MQL and SQL are every lead; won deals are per currency. */
   countsAllCurrencies?: boolean;
   tables: RoiTable[];
-  wonDeals: { id: string; at: string; source: string; campaign: string | null; name: string; amount: string | null; currency: string | null }[];
+  wonDeals: { id: string; at: string; source: string; campaign: string | null; name: string; amount?: string | null; currency?: string | null }[];
   sources: string[];
   canEditCosts: boolean;
+  /** MF-1: false without budget:view (no amounts in the answer). */
+  moneyVisible?: boolean;
 };
 export type SourceCost = { id: string; brand: { id: string; name: string }; source: string; month: string; amount: string; currency: string; note: string; createdBy: string; updatedBy: string; updatedAt: string };
 

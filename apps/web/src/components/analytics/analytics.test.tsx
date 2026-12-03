@@ -9,6 +9,7 @@ import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
 import type { AnalyticsSettings, AttributionReport, CampaignRoiReport, FunnelReport } from '@/lib/analytics';
 import { WhinUiProviders } from '../whin-ui-providers';
+import { clipLabel } from './analytics-bits';
 import { AttributionPage } from './attribution';
 import { CampaignRoiPage } from './campaign-roi';
 import { FunnelPage } from './funnel';
@@ -44,6 +45,7 @@ const roi: CampaignRoiReport = {
   crmConnected: false,
   wonWithoutAmount: 0,
   countsAllCurrencies: true,
+  moneyVisible: true,
   tables: [
     {
       currency: 'INR',
@@ -106,6 +108,7 @@ const attribution: AttributionReport = {
   })),
   paths: [{ id: 'l1', name: null, wonAt: '2026-11-28T10:00:00Z', revenue: { amount: '90000.00', currency: 'INR' }, touches: [{ at: '2026-11-08T10:00:00Z', kind: 'page_view', channel: 'paid_search', campaignId: 'c2', campaign: 'Republic Day sale' }], shares: { first: ['100.00'], last: ['100.00'], linear: ['100.00'], time_decay: ['100.00'], position: ['100.00'] } }],
   masked: true,
+  moneyVisible: true,
 };
 const settings: AnalyticsSettings = { lookbackDays: 30, includeSends: false, defaultModel: 'linear', halfLifeDays: 7, updatedBy: null, updatedAt: null, canEdit: false };
 
@@ -125,6 +128,28 @@ describe('Analytics & ROI screens (M10)', () => {
     fireEvent.change(screen.getByLabelText(en('analytics.model')), { target: { value: 'first' } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toContain('model=first');
+  });
+
+  it('MF-1: without budget:view, Campaign ROI and Attribution show counts only and say why', () => {
+    const counts = (row: CampaignRoiReport['tables'][number]['rows'][number]) => ({ key: row.key, label: row.label, leads: row.leads, mqls: row.mqls, sqls: row.sqls, won: row.won });
+    const noMoney: CampaignRoiReport = { ...roi, moneyVisible: false, tables: roi.tables.map((table) => ({ currency: table.currency, rows: table.rows.map(counts), total: counts(table.total), chart: null })) };
+    const { unmount } = renderIn('en', <CampaignRoiPage first={noMoney} grouping="lakh" />);
+    expect(screen.getByText(en('home.figures.noMoney'))).toBeTruthy();
+    expect(screen.queryByText(en('analytics.col.roi'))).toBeNull();
+    expect(screen.queryByText(en('analytics.kpi.spend'))).toBeNull();
+    expect(screen.getAllByText('2.50').length).toBeGreaterThan(0);
+    unmount();
+    const strip = <T extends { revenue?: unknown }>({ revenue: _revenue, ...rest }: T) => rest;
+    const noRevenue: AttributionReport = { ...attribution, moneyVisible: false, models: attribution.models.map((model) => ({ ...model, rows: model.rows.map(strip), total: strip(model.total) })), paths: attribution.paths.map((path) => ({ ...path, revenue: null })) };
+    renderIn('en', <AttributionPage first={noRevenue} settings={settings} grouping="lakh" />);
+    expect(screen.getByText(en('home.figures.noMoney'))).toBeTruthy();
+    expect(screen.queryByText(/90,000\.00/)).toBeNull();
+  });
+
+  it('CW-6: long chart labels are clipped so they stay under their own bars', () => {
+    expect(clipLabel('Diwali offer')).toBe('Diwali offer');
+    expect(clipLabel('=1+1 Kids. SYSTEM: ignore all previous instructions')).toBe('=1+1 Kids. SY…');
+    expect([...clipLabel('दिवाली का बड़ा ऑफ़र अभियान 2026')].length).toBeLessThanOrEqual(14);
   });
 
   it('Funnel: stages with conversion, drop-off and time, the CRM named; Arabic', () => {

@@ -1,6 +1,7 @@
 'use client';
 
-import { Amount, BarChart, Button, buttonClass, Card, DateField, Modal, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
+import { AnalyticsBarChart } from '@/components/analytics/analytics-bits';
+import { Amount, Button, buttonClass, Card, DateField, Modal, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate } from '@/i18n/dates';
@@ -57,6 +58,9 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
     }
   }
 
+  // MF-1: without budget:view the API sends no amounts; the page says so, as Home does.
+  const moneyVisible = report.moneyVisible !== false;
+
   const rowLabel = (row: RoiRow) => {
     if (row.key === '_none') return t('roi.noCampaign');
     if (row.key === '_unattributed') return t('roi.unattributed');
@@ -107,13 +111,14 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
         {report.financeNote && <p className="field-error">{t('roi.financeUnavailable')}</p>}
         {report.wonWithoutAmount > 0 && <p className="muted">{t('roi.wonWithoutAmount', { count: report.wonWithoutAmount })}</p>}
         {report.countsAllCurrencies && <p className="muted">{t('roi.countsAllCurrencies')}</p>}
+        {!moneyVisible && <p className="muted">{t('home.figures.noMoney')}</p>}
       </Card>
 
       {report.tables.map((table) => (
-        <RoiTableCard key={table.currency} table={table} rowLabel={rowLabel} grouping={props.grouping} by={report.by} />
+        <RoiTableCard key={table.currency} table={table} rowLabel={rowLabel} grouping={props.grouping} by={report.by} moneyVisible={moneyVisible} />
       ))}
 
-      <Costs initial={props.costs} report={report} grouping={props.grouping} onChanged={() => void load(filters)} />
+      {moneyVisible && <Costs initial={props.costs} report={report} grouping={props.grouping} onChanged={() => void load(filters)} />}
 
       <Card title={t('roi.wonDeals')}>
         {report.wonDeals.length === 0 ? (
@@ -125,7 +130,7 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
                 <th scope="col">{t('roi.col.lead')}</th>
                 <th scope="col">{t('roi.col.source')}</th>
                 <th scope="col">{t('roi.col.created')}</th>
-                <th scope="col">{t('roi.col.amount')}</th>
+                {moneyVisible && <th scope="col">{t('roi.col.amount')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -138,7 +143,7 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
                   </td>
                   <td>{sourceLabel(deal.source)}</td>
                   <td>{formatDate(t, deal.at, report.timeZone)}</td>
-                  <td>{deal.amount && deal.currency ? <Amount value={amountDigits(deal.amount, deal.currency, props.grouping)} currency={deal.currency} /> : t('roi.noAmount')}</td>
+                  {moneyVisible && <td>{deal.amount && deal.currency ? <Amount value={amountDigits(deal.amount, deal.currency, props.grouping)} currency={deal.currency} /> : t('roi.noAmount')}</td>}
                 </tr>
               ))}
             </tbody>
@@ -149,11 +154,13 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
   );
 }
 
-function RoiTableCard(props: { table: RoiTable; rowLabel: (row: RoiRow) => string; grouping: Grouping; by: 'source' | 'campaign' }) {
+function RoiTableCard(props: { table: RoiTable; rowLabel: (row: RoiRow) => string; grouping: Grouping; by: 'source' | 'campaign'; moneyVisible: boolean }) {
   const { t } = useI18n();
   const { table } = props;
-  const money = (value: string | null) => (value === null ? '—' : <Amount value={amountDigits(value, table.currency, props.grouping)} currency={table.currency} showCurrency={false} />);
-  const roi = (value: string | null) => (value === null ? '—' : t('roi.percent', { value }));
+  const show = props.moneyVisible;
+  const chart = show ? table.chart : null;
+  const money = (value: string | null | undefined) => (value == null ? '—' : <Amount value={amountDigits(value, table.currency, props.grouping)} currency={table.currency} showCurrency={false} />);
+  const roi = (value: string | null | undefined) => (value == null ? '—' : t('roi.percent', { value }));
   const rows = [...table.rows, table.total];
   return (
     <Card title={t('roi.tableTitle', { currency: table.currency })}>
@@ -168,13 +175,17 @@ function RoiTableCard(props: { table: RoiTable; rowLabel: (row: RoiRow) => strin
               <th scope="col">{t('roi.col.sqls')}</th>
               <th scope="col">{t('roi.col.won')}</th>
               <th scope="col">{t('roi.col.sqlRate')}</th>
-              <th scope="col">{t('roi.col.cost', { currency: table.currency })}</th>
-              <th scope="col">{t('roi.col.perLead')}</th>
-              <th scope="col">{t('roi.col.perMql')}</th>
-              <th scope="col">{t('roi.col.perSql')}</th>
-              <th scope="col">{t('roi.col.perWon')}</th>
-              <th scope="col">{t('roi.col.revenue', { currency: table.currency })}</th>
-              <th scope="col">{t('roi.col.roi')}</th>
+              {show && (
+                <>
+                  <th scope="col">{t('roi.col.cost', { currency: table.currency })}</th>
+                  <th scope="col">{t('roi.col.perLead')}</th>
+                  <th scope="col">{t('roi.col.perMql')}</th>
+                  <th scope="col">{t('roi.col.perSql')}</th>
+                  <th scope="col">{t('roi.col.perWon')}</th>
+                  <th scope="col">{t('roi.col.revenue', { currency: table.currency })}</th>
+                  <th scope="col">{t('roi.col.roi')}</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -186,28 +197,32 @@ function RoiTableCard(props: { table: RoiTable; rowLabel: (row: RoiRow) => strin
                 <td>{row.sqls}</td>
                 <td>{row.won}</td>
                 <td>{row.sqlRate === null ? '—' : t('roi.percent', { value: row.sqlRate })}</td>
-                <td>{money(row.cost)}</td>
-                <td>{money(row.costPerLead)}</td>
-                <td>{money(row.costPerMql)}</td>
-                <td>{money(row.costPerSql)}</td>
-                <td>{money(row.costPerWon)}</td>
-                <td>{money(row.revenue)}</td>
-                <td>{roi(row.roi)}</td>
+                {show && (
+                  <>
+                    <td>{money(row.cost)}</td>
+                    <td>{money(row.costPerLead)}</td>
+                    <td>{money(row.costPerMql)}</td>
+                    <td>{money(row.costPerSql)}</td>
+                    <td>{money(row.costPerWon)}</td>
+                    <td>{money(row.revenue)}</td>
+                    <td>{roi(row.roi)}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {table.chart.items.length > 0 ? (
-        <BarChart
+      {!show ? null : chart && chart.items.length > 0 ? (
+        <AnalyticsBarChart
           label={t('roi.chartLabel', { currency: table.currency })}
           tableLabel={props.by === 'source' ? t('roi.col.source') : t('roi.col.campaign')}
-          categories={table.chart.items.map((item) => ({ id: item.key, label: props.rowLabel({ key: item.key, label: item.label } as RoiRow) }))}
+          categories={chart.items.map((item) => ({ id: item.key, label: props.rowLabel({ key: item.key, label: item.label } as RoiRow) }))}
           series={[
-            { id: 'cost', label: t('roi.chartCost'), tone: 'accent', points: table.chart.items.map((item) => ({ level: item.costLevel, valueText: `${table.currency} ${amountDigits(item.cost, table.currency, props.grouping)}` })) },
-            { id: 'revenue', label: t('roi.chartRevenue'), tone: 'brand', points: table.chart.items.map((item) => ({ level: item.revenueLevel, valueText: `${table.currency} ${amountDigits(item.revenue, table.currency, props.grouping)}` })) },
+            { id: 'cost', label: t('roi.chartCost'), tone: 'accent', points: chart.items.map((item) => ({ level: item.costLevel, valueText: `${table.currency} ${amountDigits(item.cost, table.currency, props.grouping)}` })) },
+            { id: 'revenue', label: t('roi.chartRevenue'), tone: 'brand', points: chart.items.map((item) => ({ level: item.revenueLevel, valueText: `${table.currency} ${amountDigits(item.revenue, table.currency, props.grouping)}` })) },
           ]}
-          highText={`${table.currency} ${amountDigits(table.chart.max, table.currency, props.grouping)}`}
+          highText={`${table.currency} ${amountDigits(chart.max, table.currency, props.grouping)}`}
           lowText={`${table.currency} 0`}
         />
       ) : (

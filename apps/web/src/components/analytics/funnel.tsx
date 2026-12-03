@@ -118,6 +118,13 @@ export function FunnelPage(props: { first: FunnelReport; grouping: Grouping }) {
           </table>
         </div>
         <p className="muted">{t('analytics.funnel.overall', { value: report.overall ?? '—' })}</p>
+        {report.stages
+          .filter((stage) => (stage.skipped ?? 0) > 0)
+          .map((stage) => (
+            <p key={`skipped-${stage.key}`} className="muted">
+              {t('analytics.funnel.skipped', { count: stage.skipped ?? 0, stage: stageName(stage.key) })}
+            </p>
+          ))}
       </Card>
 
       <Card

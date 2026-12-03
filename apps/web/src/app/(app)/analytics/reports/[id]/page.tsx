@@ -19,5 +19,5 @@ export default async function WeeklyReportRoute(props: { params: Promise<{ id: s
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const report = await serverGet<WeeklyReport>(`/v1/analytics/weekly-reports/${id}`);
   if (!report) notFound();
-  return <WeeklyReportPage report={report} />;
+  return <WeeklyReportPage report={report} canRelease={can(session, 'company:edit')} />;
 }

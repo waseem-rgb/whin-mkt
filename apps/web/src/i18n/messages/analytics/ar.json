@@ -332,5 +332,12 @@
   "report.link.leads": "فتح العملاء المحتملين",
   "report.link.leadsRoi": "فتح عائد مصادر العملاء",
   "report.link.journeys": "فتح الرحلات",
-  "report.link.budget": "فتح الميزانية"
+  "report.link.budget": "فتح الميزانية",
+  "analytics.funnel.skipped": "{count} وصلوا إلى «{stage}» دون المرور بالمرحلة السابقة (مثل صفقة مربوحة دون أن تكون MQL أو SQL). يُحسبون في «{stage}» لكن ليس في معدل التحويل، فلا يتجاوز أي معدل 100%.",
+  "report.status.held": "محجوز",
+  "report.outcome.instructionLike": "بدا اسمٌ كأنه تعليمات للذكاء الاصطناعي",
+  "report.heldTitle": "محجوز للمراجعة",
+  "report.heldText": "لم يُرسل هذا التقرير: يبدو اسم حملة أو مصدر في الأرقام كأنه تعليمات للذكاء الاصطناعي. اقرأ التقرير، وإن كان سليمًا فأفرج عنه لإرسال إشعار البريد الوارد والرسائل.",
+  "report.release": "الإفراج والإرسال",
+  "report.releasedToast": "تم الإفراج عن التقرير وإرساله."
 }

@@ -63,7 +63,9 @@ describe('ROI arithmetic (M08-10)', () => {
     expect(per(units('100'), 3, 'INR')).toBe('33.33');
     expect(per(units('100'), 0, 'INR')).toBeNull();
     expect(roiOf(units('72000'), units('15000'))).toBe('380.00');
-    expect(roiOf(units('5000'), units('15000'))).toBe('-66.66');
+    // M10 fix round 1 (CW-10): rounded half up (away from zero), as WD-87 says.
+    expect(roiOf(units('5000'), units('15000'))).toBe('-66.67');
+    expect(roiOf(units('82500'), units('25004.32'))).toBe('229.94');
     expect(roiOf(0n, units('15000'))).toBeNull();
     expect(roiOf(units('10'), 0n)).toBeNull();
   });

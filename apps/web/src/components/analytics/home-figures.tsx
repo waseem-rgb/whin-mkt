@@ -117,7 +117,7 @@ export function MoneyFigures(props: { data: HomeFigures; grouping: Grouping }) {
           <h3 className="figure-currency-title">{t(block.currency === props.data.companyCurrency ? 'home.figures.amountsInCompany' : 'home.figures.amountsIn', { currency: block.currency })}</h3>
           <KpiStrip label={t('home.figures.amountsIn', { currency: block.currency })}>
             <FigureCard id="spend" figure={block.spend} currency={block.currency} grouping={props.grouping} />
-            <FigureCard id="costPerLead" figure={block.costPerLead} currency={block.currency} grouping={props.grouping} />
+            {block.costPerLead && <FigureCard id="costPerLead" figure={block.costPerLead} currency={block.currency} grouping={props.grouping} />}
             <FigureCard id="revenue" figure={block.revenue} currency={block.currency} grouping={props.grouping} />
             <FigureCard id="roi" figure={block.roi} grouping={props.grouping} />
             <FigureCard id="budgetUsed" figure={block.budgetUsed} grouping={props.grouping} extra={block.budget === null ? t('home.figures.noBudget') : t('home.figures.ofBudget', { amount: `${block.currency} ${amountDigits(block.budget, block.currency, props.grouping)}` })} />

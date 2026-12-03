@@ -1,13 +1,13 @@
 'use client';
 
-import { Amount, BarChart, Button, Card, CheckboxField, ConfirmDialog, EmptyState, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
+import { Amount, Button, Card, CheckboxField, ConfirmDialog, EmptyState, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
 import { useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type Dashboard, type DashboardList, type HomeFigures, partsOf, type Widget, WIDGET_TYPES, type WidgetType } from '@/lib/analytics';
 import { api } from '@/lib/api-client';
-import { AnalyticsNav, keyPart, useChannelLabel } from './analytics-bits';
+import { AnalyticsBarChart, AnalyticsNav, keyPart, useChannelLabel } from './analytics-bits';
 import { FunnelFigures, MoneyFigures, RangeBar, ReachFigures, useFigures } from './home-figures';
 
 const DEFAULT_SIZE: Record<WidgetType, Widget['size']> = { figures: 'wide', money: 'wide', reach: 'wide', spend_revenue: 'wide', top_campaigns: 'small', funnel: 'small', attribution: 'small' };
@@ -312,7 +312,7 @@ function WidgetView(props: { widget: Widget; data: HomeFigures; grouping: Groupi
           {rows.length === 0 ? (
             <p className="muted">{t('dash.noData')}</p>
           ) : (
-            <BarChart
+            <AnalyticsBarChart
               label={t('dash.spendRevenueTitle', { currency })}
               tableLabel={t('analytics.col.campaign')}
               categories={rows.map((row) => ({ id: row.key, label: row.label ?? row.key }))}

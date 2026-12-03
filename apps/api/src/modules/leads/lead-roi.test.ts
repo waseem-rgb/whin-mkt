@@ -120,7 +120,8 @@ describe('Cost per lead and ROI by lead source (M08-10)', () => {
     expect(report.tables.map((table: { currency: string }) => table.currency)).toEqual(['INR', 'AED']);
     const inr = report.tables[0].rows.find((row: { key: string }) => row.key === 'site_justdial');
     expect(inr).toMatchObject({ leads: 3, mqls: 2, sqls: 1, won: 1, sqlRate: '33.3', cost: '15000.00', costPerLead: '5000.00', costPerMql: '7500.00', costPerSql: '15000.00', costPerWon: '15000.00' });
-    if (!report.financeConnected) expect(inr).toMatchObject({ revenue: '50000.50', roi: '233.33' });
+    // M10 fix round 1 (CW-10): ROI is rounded half up (233.336… → 233.34), as WD-87 says.
+    if (!report.financeConnected) expect(inr).toMatchObject({ revenue: '50000.50', roi: '233.34' });
     const aed = report.tables[1].rows.find((row: { key: string }) => row.key === 'site_justdial');
     // CW-4: the INR deal is not counted in the AED table; leads have no currency and are in both.
     expect(aed).toMatchObject({ leads: 3, won: 0, cost: '100.00', revenue: '0.00', costPerLead: '33.33', costPerWon: null, roi: null });

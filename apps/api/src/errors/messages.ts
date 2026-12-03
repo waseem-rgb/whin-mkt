@@ -1994,6 +1994,12 @@ const MESSAGES = {
     ar: 'يُكتب تقرير أسبوعي الآن. يرجى الانتظار قليلًا.',
     hi: 'अभी एक साप्ताहिक रिपोर्ट लिखी जा रही है। कृपया थोड़ा इंतज़ार करें।',
   },
+  // M10 fix round 1 (CW-2): only a held report can be released.
+  analyst_report_not_held: {
+    en: 'This report is not held, so there is nothing to release.',
+    ar: 'هذا التقرير غير محجوز، فلا يوجد ما يُفرج عنه.',
+    hi: 'यह रिपोर्ट रोकी नहीं गई है, इसलिए जारी करने को कुछ नहीं है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

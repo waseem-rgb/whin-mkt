@@ -15,7 +15,7 @@ import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
-import { LeadRoiService, moneyText, units } from '../leads/lead-roi.service.js';
+import { LeadRoiService, moneyText, roiOf, units } from '../leads/lead-roi.service.js';
 import { AnalyticsService, percent } from './analytics.service.js';
 
 const DAY_MS = 86_400_000;
@@ -44,9 +44,13 @@ export function changePercent(now: bigint, before: bigint): string | null {
   return `${negative && tenths > 0n ? '-' : ''}${tenths / 10n}.${tenths % 10n}`;
 }
 
-/** The difference between two percentages ("12.5" − "10.0" → "2.5" points). */
+/**
+ * The difference between two percentages ("12.5" − "10.0" → "2.5" points), with as many decimals
+ * as the values themselves (CW-10: a rate with one decimal changes by one decimal, ROI by two).
+ */
 export function changePoints(now: string | null, before: string | null): string | null {
   if (now === null || before === null) return null;
+  const decimals = Math.min(2, Math.max(now.split('.')[1]?.length ?? 0, before.split('.')[1]?.length ?? 0));
   const hundredths = (text: string) => {
     const [whole = '0', fraction = ''] = text.replace('-', '').split('.');
     const value = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
@@ -55,7 +59,8 @@ export function changePoints(now: string | null, before: string | null): string 
   const diff = hundredths(now) - hundredths(before);
   const negative = diff < 0n;
   const abs = negative ? -diff : diff;
-  return `${negative ? '-' : ''}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`;
+  const fraction = (abs % 100n).toString().padStart(2, '0').slice(0, decimals);
+  return `${negative ? '-' : ''}${abs / 100n}${decimals ? `.${fraction}` : ''}`;
 }
 
 const directionOf = (change: string | null): Figure['direction'] => (change === null ? null : /^-/.test(change) ? 'down' : /^0(\.0+)?$/.test(change) ? 'flat' : 'up');
@@ -75,7 +80,8 @@ function percentFigure(now: string | null, before: string | null): Figure {
   return { value: now, previous: before, change, direction: directionOf(change), unit: 'percent' };
 }
 
-type PeriodCounts = { leads: number; mqls: number; sqls: number; won: number; emailSent: number; emailOpened: number; emailClicked: number; whatsappSent: number; whatsappRead: number };
+/** `won`: won deals among the period's leads (the cohort, WD-87); `closedWon`: deals closed as won in the period (CW-7). */
+type PeriodCounts = { leads: number; mqls: number; sqls: number; won: number; closedWon: number; emailSent: number; emailOpened: number; emailClicked: number; whatsappSent: number; whatsappRead: number };
 type PeriodMoney = Map<string, { spend: bigint; revenue: bigint; budget: bigint | null; budgetSpent: bigint }>;
 type Period = { from: string; to: string; counts: PeriodCounts; money: PeriodMoney; revenueSource: 'mkt' | 'finance'; financeNote: string | null };
 
@@ -149,14 +155,15 @@ export class HomeFiguresService {
             const leadsA = now.period.counts.leads;
             const leadsB = before.period.counts.leads;
             const cpl = (spend: bigint, leads: number) => (spend > 0n && leads > 0 ? spend / BigInt(leads) : null);
-            const roiValue = (revenue: bigint, spend: bigint) => (spend > 0n && revenue > 0n ? ((revenue - spend) * 10_000n) / spend : null);
-            const pointsText = (value: bigint | null) => (value === null ? null : `${value < 0n ? '-' : ''}${(value < 0n ? -value : value) / 100n}.${((value < 0n ? -value : value) % 100n).toString().padStart(2, '0')}`);
             return {
               currency,
               spend: moneyFigure(a.spend, b.spend, currency),
-              costPerLead: moneyFigure(cpl(a.spend, leadsA), cpl(b.spend, leadsB), currency),
+              // CW-9 (WD-129): leads have no currency (WD-91), so cost per lead is the company
+              // currency's spend ÷ every lead of the period, shown only in the company currency.
+              costPerLead: currency === now.companyCurrency ? moneyFigure(cpl(a.spend, leadsA), cpl(b.spend, leadsB), currency) : null,
               revenue: moneyFigure(a.revenue, b.revenue, currency),
-              roi: percentFigure(pointsText(roiValue(a.revenue, a.spend)), pointsText(roiValue(b.revenue, b.spend))),
+              // CW-10: ROI rounded half up, as everywhere else (WD-87).
+              roi: percentFigure(roiOf(a.revenue, a.spend), roiOf(b.revenue, b.spend)),
               budget: a.budget === null ? null : moneyText(a.budget, currency),
               budgetUsed: percentFigure(a.budget === null ? null : percent(a.budgetSpent, a.budget), b.budget === null ? null : percent(b.budgetSpent, b.budget)),
               active: a.spend > 0n || a.revenue > 0n || b.spend > 0n || b.revenue > 0n || a.budget !== null,
@@ -263,11 +270,20 @@ export class HomeFiguresService {
         [query.from, query.to, cohort.brandIds],
       )
     ).rows[0]!;
+    const closedWon = Number(
+      (
+        await client.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM pipeline.records WHERE kind = 'lead' AND status = 'won' AND brand_id = ANY($3::uuid[]) AND coalesce(closed_at, updated_at) >= ${start} AND coalesce(closed_at, updated_at) < ${end}`,
+          [query.from, query.to, cohort.brandIds],
+        )
+      ).rows[0]!.n,
+    );
     const counts: PeriodCounts = {
       leads: cohort.leads.length,
       mqls: cohort.leads.filter((lead) => lead.mql).length,
       sqls: cohort.leads.filter((lead) => lead.sql).length,
       won: cohort.leads.filter((lead) => lead.won).length,
+      closedWon,
       emailSent: email.sent,
       emailOpened: email.opened,
       emailClicked: email.clicked,

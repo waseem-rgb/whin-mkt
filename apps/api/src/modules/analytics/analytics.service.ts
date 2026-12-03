@@ -16,7 +16,7 @@ import { csvCell } from '../../security/csv-cell.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
-import { type Cohort, type CohortLead, LeadRoiService, moneyText, roiOf, units } from '../leads/lead-roi.service.js';
+import { type Cohort, type CohortLead, LeadRoiService, localDate, moneyText, roiOf, units } from '../leads/lead-roi.service.js';
 import { SOURCES } from '../leads/pipeline-rules.js';
 import { allocate, COUNT_UNIT, countText, HALF_LIFE_DAYS, inWindow, isModel, type Model, MODELS, weightsOf } from './attribution-rules.js';
 import { CHANNELS, channelOfLead, loadTouches, type Touch } from './touchpoints.js';
@@ -70,11 +70,6 @@ function medianDays(values: number[]): string | null {
   const ms = sorted.length % 2 ? sorted[middle]! : Math.floor((sorted[middle - 1]! + sorted[middle]!) / 2);
   const tenths = Math.round(ms / (DAY_MS / 10));
   return `${Math.floor(tenths / 10)}.${tenths % 10}`;
-}
-
-/** The local date (YYYY-MM-DD) of an instant in a time zone. */
-function localDate(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
 /** The Monday of a date's week (ISO week). */
@@ -266,12 +261,14 @@ export class AnalyticsService {
       const currencies = new Set<string>([cohort.companyCurrency]);
       for (const result of results.values()) for (const item of result.values()) for (const currency of [...item.won.keys(), ...item.revenue.keys()]) currencies.add(currency);
       const order = [...keys].sort((a, b) => (a.startsWith('_') ? 1 : 0) - (b.startsWith('_') ? 1 : 0) || (by === 'channel' ? CHANNELS.indexOf(a as never) - CHANNELS.indexOf(b as never) : (names.get(a)?.name ?? a).localeCompare(names.get(b)?.name ?? b)));
+      // MF-1 (WD-125): revenue only with budget:view; counts and won-deal credits for everyone.
+      const moneyVisible = can(company, 'budget:view');
       const view = (item: Credits) => ({
         leads: countText(item.leads),
         mqls: countText(item.mqls),
         sqls: countText(item.sqls),
         won: Object.fromEntries([...currencies].map((currency) => [currency, countText(item.won.get(currency) ?? 0n)])),
-        revenue: Object.fromEntries([...currencies].map((currency) => [currency, moneyText(item.revenue.get(currency) ?? 0n, currency)])),
+        ...(moneyVisible ? { revenue: Object.fromEntries([...currencies].map((currency) => [currency, moneyText(item.revenue.get(currency) ?? 0n, currency)])) } : {}),
       });
       const models = MODELS.map((each) => {
         const result = results.get(each)!;
@@ -298,7 +295,7 @@ export class AnalyticsService {
             id: lead.id,
             name: masked ? null : lead.display_name,
             wonAt: new Date(at).toISOString(),
-            revenue: revenue ? { amount: moneyText(revenue.amount, revenue.currency), currency: revenue.currency } : null,
+            revenue: revenue && moneyVisible ? { amount: moneyText(revenue.amount, revenue.currency), currency: revenue.currency } : null,
             touches: window.map((touch) => ({ at: new Date(touch.at).toISOString(), kind: touch.kind, channel: touch.channel, campaignId: touch.campaignId })),
             shares: Object.fromEntries(
               MODELS.filter((each) => each !== 'recorded').map((each) => [each, window.length ? allocate(10_000n, weightsOf(each as Exclude<Model, 'recorded'>, window, at)).map((part) => countText(part)) : []]),
@@ -332,6 +329,7 @@ export class AnalyticsService {
         models,
         paths: paths.map((path) => ({ ...path, touches: path.touches.map((touch) => ({ ...touch, campaign: touch.campaignId ? (pathCampaigns.get(touch.campaignId)?.name ?? null) : null })) })),
         masked,
+        moneyVisible,
       };
     });
   }
@@ -350,11 +348,25 @@ export class AnalyticsService {
     const credited = this.attribute(cohort, perLead, model, 'campaign', lookbackDays);
     const cost = new Map<string, Map<string, bigint>>();
     for (const table of base.tables) for (const row of table.rows) if (units(row.cost) > 0n) addTo(cost.get(row.key) ?? (cost.set(row.key, new Map()), cost.get(row.key)!), table.currency, units(row.cost));
-    const keys = new Set<string>([...cost.keys(), ...credited.keys()]);
+    // CW-4 (WD-127): a budget belongs to the campaigns that ran in the range (not drafts or
+    // archived, dates overlapping it, in the brands shown) or had spend in it. Those campaigns always
+    // have a row, under every model, so the total budget and budget used never move with the model.
+    const everyBrand = cohort.brandIds.length === cohort.brands.length && company.brandIds === null;
+    const running = (
+      await client.query<{ id: string }>(
+        `SELECT id FROM campaigns.campaigns
+          WHERE status NOT IN ('draft', 'archived') AND (starts_on IS NULL OR starts_on <= $2::date) AND (ends_on IS NULL OR ends_on >= $1::date)
+            AND (brand_id = ANY($3::uuid[]) OR ($4::boolean AND brand_id IS NULL))`,
+        [cohort.from, cohort.to, cohort.brandIds, everyBrand],
+      )
+    ).rows.map((row) => row.id);
+    const budgeted = new Set<string>([...cost.keys(), ...running]);
+    const keys = new Set<string>([...cost.keys(), ...credited.keys(), ...running]);
     const info = await this.campaigns(client, [...keys].filter(isUuid));
+    const moneyVisible = can(company, 'budget:view');
     const currencies = new Set<string>(base.tables.map((table) => table.currency));
     for (const item of credited.values()) for (const currency of [...item.revenue.keys(), ...item.won.keys()]) currencies.add(currency);
-    for (const key of keys) if (info.get(key)?.budget) currencies.add(info.get(key)!.currency);
+    for (const key of budgeted) if (info.get(key)?.budget) currencies.add(info.get(key)!.currency);
     const order = [...keys].sort((a, b) => (a.startsWith('_') ? 1 : 0) - (b.startsWith('_') ? 1 : 0) || (info.get(a)?.name ?? a).localeCompare(info.get(b)?.name ?? b));
     const tables = [...currencies].map((currency) => {
       const rowOf = (key: string, item: Credits, spent: bigint, budget: bigint | null) => {
@@ -377,7 +389,7 @@ export class AnalyticsService {
       };
       const all = order.map((key) => {
         const campaign = info.get(key);
-        const budget = campaign?.budget && campaign.currency === currency ? units(campaign.budget) : null;
+        const budget = campaign?.budget && campaign.currency === currency && budgeted.has(key) ? units(campaign.budget) : null;
         return rowOf(key, credited.get(key) ?? emptyCredits(), cost.get(key)?.get(currency) ?? 0n, budget);
       });
       const rows = all.filter((row) => currencies.size === 1 || row.raw.spent > 0n || row.raw.revenue > 0n || row.budget !== null || Number(row.leads) > 0);
@@ -399,12 +411,15 @@ export class AnalyticsService {
         const hundredths = (value * 10_000n) / max;
         return `${hundredths / 100n}.${(hundredths % 100n).toString().padStart(2, '0')}`;
       };
-      const strip = ({ raw: _raw, ...rest }: ReturnType<typeof rowOf>) => rest;
+      const full = ({ raw: _raw, ...rest }: ReturnType<typeof rowOf>) => rest;
+      // MF-1 (WD-125): without budget:view, no budget, spend, budget used, revenue, ROI, ROAS or chart.
+      const counts = ({ key, label, leads, mqls, sqls, won }: ReturnType<typeof rowOf>) => ({ key, label, leads, mqls, sqls, won });
+      const strip = moneyVisible ? full : counts;
       return {
         currency,
         rows: rows.map(strip),
         total: strip(rowOf('_total', total, totalSpent, totalBudget)),
-        chart: { max: moneyText(max, currency), items: charted.map((row) => ({ key: row.key, label: row.label, spend: row.spend, revenue: row.revenue, spendLevel: level(row.raw.spent), revenueLevel: level(row.raw.revenue) })) },
+        chart: moneyVisible ? { max: moneyText(max, currency), items: charted.map((row) => ({ key: row.key, label: row.label, spend: row.spend, revenue: row.revenue, spendLevel: level(row.raw.spent), revenueLevel: level(row.raw.revenue) })) } : null,
       };
     });
     const crm = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'crm'`)).rows[0]?.status === 'connected';
@@ -427,6 +442,7 @@ export class AnalyticsService {
         crmConnected: crm,
         wonWithoutAmount: base.wonWithoutAmount,
         countsAllCurrencies: currencies.size > 1,
+        moneyVisible,
         tables,
       },
     };
@@ -442,21 +458,27 @@ export class AnalyticsService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const { cohort, report } = await this.roiReport(client, company, query);
       const masked = !can(company, 'contacts:view');
+      const visible = report.moneyVisible;
       const lines: string[] = [];
       const row = (cells: (string | number | null)[]) => lines.push(cells.map((cell) => csvCell(cell ?? '')).join(','));
-      row(['model', report.model, 'revenue_source', report.sources.revenue, 'spend_source', report.sources.spend, 'from', report.from, 'to', report.to]);
-      row(['campaign', 'name', 'currency', 'budget', 'spend', 'budget_used_percent', 'leads', 'mqls', 'sqls', 'won', 'revenue', 'roi_percent', 'roas']);
+      row(visible ? ['model', report.model, 'revenue_source', report.sources.revenue, 'spend_source', report.sources.spend, 'from', report.from, 'to', report.to] : ['model', report.model, 'from', report.from, 'to', report.to]);
+      // MF-1 (WD-125): without budget:view the CSV holds counts only.
+      row(visible ? ['campaign', 'name', 'currency', 'budget', 'spend', 'budget_used_percent', 'leads', 'mqls', 'sqls', 'won', 'revenue', 'roi_percent', 'roas'] : ['campaign', 'name', 'currency', 'leads', 'mqls', 'sqls', 'won']);
       for (const table of report.tables) {
-        for (const item of [...table.rows, table.total]) row([item.key, item.label ?? '', table.currency, item.budget, item.spend, item.budgetUsed, item.leads, item.mqls, item.sqls, item.won, item.revenue, item.roi, item.roas]);
+        for (const item of [...table.rows, table.total] as Record<string, string | null>[]) {
+          row(visible ? [item.key!, item.label ?? '', table.currency, item.budget!, item.spend!, item.budgetUsed!, item.leads!, item.mqls!, item.sqls!, item.won!, item.revenue!, item.roi!, item.roas!] : [item.key!, item.label ?? '', table.currency, item.leads!, item.mqls!, item.sqls!, item.won!]);
+        }
       }
       lines.push('');
-      row(['won_deal', 'lead_created', 'source', 'campaign', 'name', 'revenue', 'currency']);
+      row(visible ? ['won_deal', 'lead_created', 'source', 'campaign', 'name', 'revenue', 'currency'] : ['won_deal', 'lead_created', 'source', 'campaign', 'name']);
       for (const lead of cohort.leads.filter((each) => each.won)) {
-        const money = cohort.revenueOf(lead);
-        if (!money.length) row([lead.id, lead.created_at.toISOString().slice(0, 10), lead.source, lead.campaign_name ?? '', masked ? '•••' : (lead.display_name ?? ''), '', '']);
-        for (const each of money) row([lead.id, lead.created_at.toISOString().slice(0, 10), lead.source, lead.campaign_name ?? '', masked ? '•••' : (lead.display_name ?? ''), moneyText(each.amount, each.currency), each.currency]);
+        // CW-5: the day the lead came in, in the company's time zone (not UTC).
+        const cells = [lead.id, localDate(lead.created_at, cohort.tz), lead.source, lead.campaign_name ?? '', masked ? '•••' : (lead.display_name ?? '')];
+        const money = visible ? cohort.revenueOf(lead) : [];
+        if (!money.length) row(visible ? [...cells, '', ''] : cells);
+        for (const each of money) row([...cells, moneyText(each.amount, each.currency), each.currency]);
       }
-      await this.audit.record(client, { action: 'export', record: { type: 'campaign_roi', id: null, label: `${report.model} ${report.from}..${report.to}` }, after: { model: report.model, from: report.from, to: report.to, brandId: report.brandId, rows: report.tables.reduce((n, table) => n + table.rows.length, 0), masked } });
+      await this.audit.record(client, { action: 'export', record: { type: 'campaign_roi', id: null, label: `${report.model} ${report.from}..${report.to}` }, after: { model: report.model, from: report.from, to: report.to, brandId: report.brandId, rows: report.tables.reduce((n, table) => n + table.rows.length, 0), masked, money: visible } });
       return { csv: `﻿${lines.join('\r\n')}\r\n`, filename: `campaign-roi-${report.model}-${report.from}-${report.to}.csv` };
     });
   }
@@ -503,24 +525,34 @@ export class AnalyticsService {
     const paidStage = cohort.revenueSource === 'finance';
     const times = leads.map((lead) => ({ lead, ...stageTimes(lead) }));
     const count = { leads: leads.length, mqls: times.filter((t) => t.mql !== null).length, sqls: times.filter((t) => t.sql !== null).length, won: times.filter((t) => t.won !== null).length, paid: paidStage ? leads.filter((lead) => lead.won && cohort.revenueOf(lead).length > 0).length : 0 };
+    // CW-8 (WD-128): a stage reached "before" the one before it (dirty data) counts as 0 days.
     const gaps = {
-      mqls: times.filter((t) => t.mql !== null).map((t) => t.mql! - t.created),
-      sqls: times.filter((t) => t.sql !== null).map((t) => t.sql! - (t.mql ?? t.created)),
-      won: times.filter((t) => t.won !== null && t.sql !== null).map((t) => t.won! - t.sql!),
+      mqls: times.filter((t) => t.mql !== null).map((t) => Math.max(0, t.mql! - t.created)),
+      sqls: times.filter((t) => t.sql !== null).map((t) => Math.max(0, t.sql! - (t.mql ?? t.created))),
+      won: times.filter((t) => t.won !== null && t.sql !== null).map((t) => Math.max(0, t.won! - t.sql!)),
     };
-    type Stage = { key: string; count: number | null; source: 'mkt' | 'crm' | 'finance'; rate: string | null; dropOff: number | null; medianDays: string | null };
+    // WD-128: a stage's conversion and drop-off count only the leads that reached it AND the stage
+    // before it, so no rate passes 100 %. Leads that reached a stage without the one before (won
+    // without ever being MQL or SQL) still count in the stage, and are shown as "skipped".
+    const through = {
+      mqls: count.mqls,
+      sqls: times.filter((t) => t.sql !== null && t.mql !== null).length,
+      won: times.filter((t) => t.won !== null && t.sql !== null).length,
+      paid: count.paid,
+    };
+    type Stage = { key: string; count: number | null; source: 'mkt' | 'crm' | 'finance'; rate: string | null; dropOff: number | null; medianDays: string | null; skipped: number };
     const stages: Stage[] = [];
-    const push = (key: string, value: number | null, stageSource: Stage['source'], median: string | null) => {
+    const push = (key: string, value: number | null, stageSource: Stage['source'], median: string | null, reached: number | null = value) => {
       const previous = stages[stages.length - 1];
-      const comparable = previous && previous.count !== null && value !== null && !(previous.key === 'visitors' && filtered);
-      stages.push({ key, count: value, source: stageSource, rate: comparable ? percent(value!, previous.count!) : null, dropOff: comparable ? previous.count! - value! : null, medianDays: median });
+      const comparable = previous && previous.count !== null && value !== null && reached !== null && !(previous.key === 'visitors' && filtered);
+      stages.push({ key, count: value, source: stageSource, rate: comparable ? percent(reached!, previous.count!) : null, dropOff: comparable ? Math.max(0, previous.count! - reached!) : null, medianDays: median, skipped: value !== null && reached !== null ? value - reached : 0 });
     };
     push('visitors', views, 'mkt', null);
     push('leads', count.leads, 'mkt', null);
-    push('mqls', count.mqls, 'mkt', medianDays(gaps.mqls));
-    push('sqls', count.sqls, crm ? 'crm' : 'mkt', medianDays(gaps.sqls));
-    push('won', count.won, crm ? 'crm' : 'mkt', medianDays(gaps.won));
-    if (paidStage) push('paid', count.paid, 'finance', null);
+    push('mqls', count.mqls, 'mkt', medianDays(gaps.mqls), through.mqls);
+    push('sqls', count.sqls, crm ? 'crm' : 'mkt', medianDays(gaps.sqls), through.sqls);
+    push('won', count.won, crm ? 'crm' : 'mkt', medianDays(gaps.won), through.won);
+    if (paidStage) push('paid', count.paid, 'finance', null, through.paid);
     // Cohorts by the week or month the lead came in (company time zone).
     const cohorts = new Map<string, { leads: number; mqls: number; sqls: number; won: number; paid: number }>();
     for (const t of times) {
@@ -570,8 +602,8 @@ export class AnalyticsService {
       const report = await this.funnelReport(client, company, query);
       const lines: string[] = [];
       const row = (cells: (string | number | null)[]) => lines.push(cells.map((cell) => csvCell(cell ?? '')).join(','));
-      row(['stage', 'count', 'source', 'conversion_percent', 'drop_off', 'median_days_from_previous']);
-      for (const stage of report.stages) row([stage.key, stage.count, stage.source, stage.rate, stage.dropOff, stage.medianDays]);
+      row(['stage', 'count', 'source', 'conversion_percent', 'drop_off', 'median_days_from_previous', 'skipped_previous_stage']);
+      for (const stage of report.stages) row([stage.key, stage.count, stage.source, stage.rate, stage.dropOff, stage.medianDays, stage.skipped]);
       lines.push('');
       row([`cohort_${report.filters.cohort}`, 'leads', 'mqls', 'sqls', 'won', 'paid', 'won_percent']);
       for (const item of report.cohorts) row([item.period, item.leads, item.mqls, item.sqls, item.won, report.paidStage ? item.paid : '', item.wonRate]);

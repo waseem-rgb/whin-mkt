@@ -25,7 +25,8 @@ const WORDS = {
     summary: (leads: number, before: number, from: string, to: string) => `From ${from} to ${to} you got ${leads} leads (the week before: ${before}).`,
     leads: (now: number, before: number) => `Leads: ${now} this week, ${before} the week before.`,
     sqls: (now: number, before: number) => `Sales-ready leads (SQL): ${now} this week, ${before} the week before.`,
-    won: (now: number, before: number) => `Won deals: ${now} this week, ${before} the week before.`,
+    won: (now: number, before: number) => `Won from this week's leads: ${now} (from the week before's leads: ${before}).`,
+    closed: (now: number, before: number) => `Deals closed this week: ${now} (the week before: ${before}).`,
     best: (name: string) => `Best: ${name}`,
     worst: (name: string) => `Needs attention: ${name}`,
     signal: {
@@ -49,7 +50,8 @@ const WORDS = {
     summary: (leads: number, before: number, from: string, to: string) => `من ${from} إلى ${to} حصلت على ${leads} من العملاء المحتملين (الأسبوع السابق: ${before}).`,
     leads: (now: number, before: number) => `العملاء المحتملون: ${now} هذا الأسبوع، و${before} في الأسبوع السابق.`,
     sqls: (now: number, before: number) => `العملاء الجاهزون للمبيعات: ${now} هذا الأسبوع، و${before} في الأسبوع السابق.`,
-    won: (now: number, before: number) => `الصفقات المربوحة: ${now} هذا الأسبوع، و${before} في الأسبوع السابق.`,
+    won: (now: number, before: number) => `صفقات مربوحة من عملاء هذا الأسبوع: ${now} (من عملاء الأسبوع السابق: ${before}).`,
+    closed: (now: number, before: number) => `صفقات أُغلقت هذا الأسبوع: ${now} (الأسبوع السابق: ${before}).`,
     best: (name: string) => `الأفضل: ${name}`,
     worst: (name: string) => `يحتاج إلى متابعة: ${name}`,
     signal: {
@@ -73,7 +75,8 @@ const WORDS = {
     summary: (leads: number, before: number, from: string, to: string) => `${from} से ${to} तक आपको ${leads} लीड मिलीं (पिछले हफ़्ते: ${before})।`,
     leads: (now: number, before: number) => `लीड: इस हफ़्ते ${now}, पिछले हफ़्ते ${before}।`,
     sqls: (now: number, before: number) => `बिक्री के लिए तैयार लीड: इस हफ़्ते ${now}, पिछले हफ़्ते ${before}।`,
-    won: (now: number, before: number) => `जीती गई डील: इस हफ़्ते ${now}, पिछले हफ़्ते ${before}।`,
+    won: (now: number, before: number) => `इस हफ़्ते की लीड में से जीती गई डील: ${now} (पिछले हफ़्ते की लीड में से: ${before})।`,
+    closed: (now: number, before: number) => `इस हफ़्ते बंद हुई डील: ${now} (पिछले हफ़्ते: ${before})।`,
     best: (name: string) => `सबसे अच्छा: ${name}`,
     worst: (name: string) => `ध्यान देना है: ${name}`,
     signal: {
@@ -127,7 +130,7 @@ export function fakeAnalystStep(request: ProviderRequest, step: number): Record<
     action: 'final',
     answer: {
       summary: words.summary(n(now.leads), n(before.leads), figures.period?.from ?? '', figures.period?.to ?? ''),
-      changes: [words.leads(n(now.leads), n(before.leads)), words.sqls(n(now.sqls), n(before.sqls)), words.won(n(now.won), n(before.won))],
+      changes: [words.leads(n(now.leads), n(before.leads)), words.sqls(n(now.sqls), n(before.sqls)), words.won(n(now.won), n(before.won)), words.closed(n(now.closedWon), n(before.closedWon))],
       best,
       worst,
       anomalies: anomalies.length ? anomalies : [words.none],
