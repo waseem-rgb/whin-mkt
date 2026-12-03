@@ -1765,14 +1765,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M09-01-journey-canvas",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08 closed (--force)."
   },
   {
    "id": "M09-02",
