@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 67 of 106 stories done (63%) · To do: 38 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 67
+**Progress:** 68 of 106 stories done (64%) · To do: 38 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 68
 
 ## Modules
 
@@ -16,7 +16,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
-| M08 | Lead generation, capture and scoring [5] | MVP | Building | 9/10 | █████████░ 90% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
+| M08 | Lead generation, capture and scoring [5] | MVP | Building | 10/10 | ██████████ 100% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -156,7 +156,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-07 | Leads from directory and property sites | Must | L | Done | `story/M08-07-leads-from-directory-and-property-sites` | 2026-12-03 |
 | M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | Done | `story/M08-08-click-to-whatsapp-and-missed-call-leads` | 2026-12-03 |
 | M08-09 | One lead inbox with instant auto-reply | Must | L | Done | `story/M08-09-one-lead-inbox-with-instant-auto-reply` | 2026-12-03 |
-| M08-10 | Cost per lead and ROI by lead source | Should | M | Built | `story/M08-10-cost-per-lead-and-roi-by-lead-source` |  |
+| M08-10 | Cost per lead and ROI by lead source | Should | M | Done | `story/M08-10-cost-per-lead-and-roi-by-lead-source` | 2026-12-03 |
 
 ## M09 · Journeys and automation — Not started
 
