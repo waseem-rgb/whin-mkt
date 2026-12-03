@@ -12,7 +12,16 @@ import { codePart, LINK_TONES, type LinkDetail, type LinkOptions, type LinksAnsw
 
 type Draft = { brandId: string; campaignId: string; activityId: string; name: string; destination: string; source: string; medium: string; campaign: string; content: string; term: string; expiresAt: string; otherDomainOk: boolean };
 
-const isoEnd = (day: string) => (day ? `${day}T23:59:59.000Z` : '');
+/** An end date is sent as the day itself: the API ends it at midnight in the company's time zone (CW7). */
+const isoEnd = (day: string) => day;
+/** The day (YYYY-MM-DD) of a time in the company's time zone. */
+const dayIn = (iso: string, timeZone: string) => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+};
 
 /** The words of one UTM issue ("Facebok" is not an allowed source; did you mean "facebook"?). */
 export function useIssueText() {
@@ -430,13 +439,13 @@ function LinkDetails(props: { id: string; canEdit: boolean; timeZone: string; gr
       if (!live) return;
       if (result.ok) {
         setLink(result.data);
-        setExpires(result.data.expiresAt?.slice(0, 10) ?? '');
+        setExpires(result.data.expiresAt ? dayIn(result.data.expiresAt, props.timeZone) : '');
       } else setProblem(result.problem);
     });
     return () => {
       live = false;
     };
-  }, [props.id]);
+  }, [props.id, props.timeZone]);
 
   async function change(body: Record<string, unknown>) {
     if (!link) return;
