@@ -127,6 +127,13 @@ describe('page views (M08-02, M11-01)', () => {
     expect(fetches).toEqual([]);
   });
 
+  it('an automated browser (webdriver) is marked, so the server counts it as a bot', () => {
+    Object.defineProperty(window.navigator, 'webdriver', { value: true, configurable: true });
+    run(config({ tracking: { anonymousCount: true, props: [] } }));
+    expect(collects()).toEqual([{ e: 'pv', en: '1', wd: '1' }]);
+    Object.defineProperty(window.navigator, 'webdriver', { value: false, configurable: true });
+  });
+
   it('custom events: a name and only the allowed fields', () => {
     run(config({ consentRequired: false, tracking: { anonymousCount: true, props: ['value', 'item_id'] } }));
     whin().track('add_to_cart', { value: 1499, item_id: 'LAMP-7', email: 'x@y.example' });

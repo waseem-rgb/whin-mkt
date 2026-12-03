@@ -25,6 +25,7 @@ import { seedPageSamples } from './seed-pages.ts';
 import { seedJourneySamples } from './seed-journeys.ts';
 import { seedAnalyticsSamples } from './seed-analytics.ts';
 import { seedReportSamples } from './seed-reports.ts';
+import { seedTrackingSamples } from './seed-tracking.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -200,6 +201,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedJourneySamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
       // M10-02, M10-03, M10-04: touchpoints the attribution models disagree on (Lotus Home: Republic Day search ad, Diwali Meta ad lead, Diwali email and WhatsApp clicks, two won deals; Desert Bloom: an AED won deal after a Ramadan Instagram ad) and campaign spend.
       await seedAnalyticsSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
+      // M11-01, M11-02, M11-03: Lotus Home's site script installed with 14 days of page views and custom events, the India cookie banner (EN/HI) and Diwali short links with clicks; Desert Bloom's Arabic banner.
+      await seedTrackingSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
       // M10-01, M10-05: Lotus Retail's shared "Weekly overview" dashboard and one earlier Analyst weekly report per company (Lotus in English, Desert Bloom in Arabic) in the Inbox.
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }

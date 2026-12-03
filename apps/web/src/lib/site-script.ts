@@ -91,6 +91,8 @@ const SITE_RUNTIME = `(function (config) {
     return !!(g && g.marketing === true);
   }
   function send(path, params) {
+    // An automated browser says so: the server counts it as a bot and keeps nothing.
+    if (path === 'collect' && navigator.webdriver) params.wd = '1';
     var query = Object.keys(params).filter(function (key) { return params[key] !== '' && params[key] !== undefined && params[key] !== null; }).map(function (key) { return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]); }).join('&');
     try { window.fetch(origin + '/api/v1/public/sites/' + encodeURIComponent(K) + '/' + path + '?' + query, { mode: 'cors', keepalive: true, credentials: 'omit' }); } catch (error) { /* nothing to do */ }
   }

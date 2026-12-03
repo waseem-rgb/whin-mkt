@@ -73,6 +73,7 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       await client.query('DELETE FROM tracking.events WHERE site_id = ANY($1::uuid[])', [sites]);
       await client.query('DELETE FROM tracking.visitors WHERE site_id = ANY($1::uuid[])', [sites]);
       await client.query('DELETE FROM tracking.daily_stats WHERE site_id = ANY($1::uuid[])', [sites]);
+      await client.query('DELETE FROM pages.site_stats WHERE site_id = ANY($1::uuid[])', [sites]);
       await client.query('DELETE FROM tracking.site_settings WHERE site_id = ANY($1::uuid[])', [sites]);
       await client.query('DELETE FROM tracking.banners WHERE brand_id = $1', [brand]);
       await client.query('DELETE FROM tracking.utm_rules WHERE tenant_id = $1', [LOTUS_ID]);
@@ -135,6 +136,8 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
 
   describe('M11-01 hits', () => {
     it('without consent: only an anonymous count (no visitor, no page, no UTM kept); bots and other sites are not counted', async () => {
+      const siteViews = async () => (await asAdmin((client) => client.query('SELECT coalesce(sum(views), 0)::int AS n FROM pages.site_stats WHERE site_id = $1', [siteId]))).rows[0].n as number;
+      const startSite = await siteViews();
       const start = await stats();
       await hit({ e: 'pv', p: '/diwali?email=a@b.example', us: 'email', en: '1' }).expect(204);
       await hit({ e: 'pv', p: '/diwali' }).expect(204);
@@ -150,6 +153,8 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       expect(end.bots - start.bots).toBe(2);
       expect(end.events - start.events).toBe(1);
       expect(end.consented - start.consented).toBe(0);
+      // The M08 per-day counter the funnel reads (WD-119) counts the same views.
+      expect((await siteViews()) - startSite).toBe(2);
       const kept = await asAdmin((client) => client.query('SELECT count(*)::int AS n FROM tracking.events WHERE site_id = $1', [siteId]));
       expect(kept.rows[0].n).toBe(0);
     });

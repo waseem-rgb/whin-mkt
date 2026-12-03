@@ -291,6 +291,9 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
         // lc=1: consent came after this page's anonymous count (the view is not counted twice).
         const counted = query.lc === '1' ? 0 : 1;
         const entries = counted && query.en === '1' ? 1 : 0;
+        // The M08 per-day counter (the funnel's site-script page views, WD-119) keeps counting.
+        if (counted)
+          await client.query(`INSERT INTO pages.site_stats (site_id, day, views) VALUES ($1, $2::date, 1) ON CONFLICT (site_id, day) DO UPDATE SET views = pages.site_stats.views + 1`, [site.id, now.toISOString().slice(0, 10)]);
         if (!visitor) {
           await bumpStats(client, site.id, now, { views: counted, entries });
           return;

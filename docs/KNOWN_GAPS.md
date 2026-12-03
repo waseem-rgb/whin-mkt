@@ -184,8 +184,6 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M08-02 | Only subdomains are checked (a CNAME); a main domain (`yourbrand.com`) needs an ALIAS / ANAME record at the DNS host, which the check does not understand yet | Later |
 | M08-02 | Domains are checked only when someone presses "Check now": no periodic re-check, and a certificate is renewed only by a check in its last 30 days | Jobs/outbox story |
 | M08-02 | Pictures used by landing pages and pop-ups are not listed under the asset's "Used in", and archiving a picture leaves it on pages already published (its public address works until the picture is deleted) | Content follow-up |
-| M08-02 | Site-script page views of the brand's own website are stored per day (`pages.site_stats`) but not shown on any screen yet | Website & UTM app |
-| M08-02 | Only visits that end in a form answer reach a contact's timeline (page_visit); known-visitor tracking (a returning, identified visitor's page views) is not built | Website & UTM app |
 | M08-03 | Pop-up results are totals per version (shown, answers, rate); no day-by-day chart and no statistical-significance hint before a person picks the winner | Later |
 | M08-02 / M08-03 | The builder previews show forms and videos as boxes (the preview frame runs no scripts) | By design |
 | M08-06 | Live Meta / LinkedIn connections verify real webhooks but cannot read the lead (Graph / LinkedIn API calls are not built), and the backfill poll does not call any platform; the health page says "live calls are off" (WD-80). Only a live Google lead (whole in its webhook) is taken | When the owner turns on live ad platforms (app review, tokens) |
@@ -223,7 +221,6 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M09-04 | Per-step stats are counts only (reached, waiting, done, blocked, failed, yes/no); there is no chart over time and no revenue per journey | M10 analytics |
 | M09-02 | Triggers that arrive while a journey is paused start nothing and are not replayed after Resume (WD-101) | By design (owner may change) |
 | M10-04 | No "data-driven" attribution model (the story names it): the models are first, last, linear, time decay (7-day half-life), position-based 40/20/40 and "lead's campaign as recorded" (WD-114) | When companies have enough conversions; M17 |
-| M10-04 | Page-view touchpoints come only from `page_view` events on a contact's timeline (the seed and imports make them); the landing-page and site-script counters are per day and not linked to a person, so a known visitor's visits are not yet touchpoints (WD-116) | M11 website tracking (per-visitor tracking with consent) |
 | M10-04 | Touchpoints are read live for each report (no summary table); not measured on a large company yet (WD-116) | Hosting phase load test; nightly summary if a report takes more than 2 s |
 | M10-04 | No attribution CSV export (Campaign ROI and Funnel have one); journey messages are not "send" touchpoints (only entering a journey is) | Later |
 | M10-03 | Campaign spend is WHIN-MKT's spend records only: WHIN-Finance bills and card spend are not yet allocated to campaigns, so with Finance linked spend still comes from WHIN-MKT (the page says so) (WD-118) | Finance bill allocation story |
@@ -236,3 +233,13 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M10-05 | Report emails go to members as internal notices: no unsubscribe link in the email (members stop them on the report page) and no Compliance guard check (WD-124) | Notifications story |
 | M10-05 | Anomalies are simple rules (big week-on-week changes, spend with no leads, falling open rate); no seasonality or statistical test | M17 (AI) |
 | M10-05 | Only checked with the fake AI provider; wording and quality with a real model are not reviewed | Before real AI is switched on |
+| M11-01 | "Check install" is a mock: it reports whether the script itself sent a hit in the last 7 days; it never fetches the website (WD-131) | Hosting phase (a real fetch from a server with an allow-list) |
+| M11-01 | The script's origin check reads the Origin / Referer header the browser sends; a script copied to another site by hand that strips them, or a server faking them, is still counted (only counts, no person) | Accepted (no secret can live in a public script) |
+| M11-01 | Known visitors come only from our own email / WhatsApp / SMS broadcast clicks and our forms (WD-132); journey messages' clicks, push clicks and CRM-known logins do not identify a visitor yet | When those clicks carry a click id (`wmc`) |
+| M11-01 | The funnel's first stage still counts page views (anonymous counts included), not unique visitors; visitor counts exist only for visitors with consent (WD-119, WD-131) | Later (unique visitors need consent anyway) |
+| M11-01 | Per-day website numbers (`tracking.daily_stats`) are kept without a time limit (they name no one); only visits, clicks and proofs follow the pack's retention days | Privacy/retention story, with the advisor's answer |
+| M11-02 | The banner shows on the brand's own pages through the site script; this app's own landing pages (`/p/…`) show it too because they load the same script, but the public form pages (`/f/…`) and the preference centre do not show a banner (they set no cookies) | By design |
+| M11-02 | No banner A/B test, no "legitimate interest" toggles and no Global Privacy Control signal shown to the visitor (GPC and Do Not Track simply stop all tracking) | Later, if the owner wants them |
+| M11-03 | Short links live on this app's own address (`/l/<code>`); a brand's own short domain is not built | With custom domains for links (later wave) |
+| M11-03 | Short-link clicks keep only the time and the referring host: no country, device or unique-clicker counts | Later (would need consent for anything per person) |
+| M11-03 | Bulk links are typed as lines or filled from a campaign's activities; no CSV upload | Later, if testers ask |
