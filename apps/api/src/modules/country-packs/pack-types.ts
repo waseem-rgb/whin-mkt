@@ -98,6 +98,17 @@ export type CountryPack = {
   laws: Law[];
   jurisdictions: Array<{ code: string; name: LocalText; lawIds: string[] }>;
   consent: { purposes: Array<{ purpose: string; label: LocalText; basis: string; note: string }> };
+  /**
+   * M08-01: the words of a form's consent boxes (`{brand}`, `{channel}`), the privacy-notice link,
+   * each channel's name, and whether new forms confirm consent by email first (double opt-in).
+   */
+  forms?: {
+    consentText: LocalText;
+    noticeLinkText: LocalText;
+    channelNames: Record<string, LocalText>;
+    doubleOptInDefault: boolean;
+    note: string;
+  };
   /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */
   privacy?: {
     rightsResponseDays: number;

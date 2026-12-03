@@ -29,7 +29,7 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm';
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm';
 
 const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
@@ -230,6 +230,30 @@ const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
       body: 'किसी ने इस ईमेल पते से किसी डिवाइस पर {brand} की सूचनाएँ चालू की हैं। अगर यह आप थे, तो बटन से पुष्टि करें। तब तक कुछ भी चालू नहीं होगा। लिंक एक बार, 24 घंटे तक काम करता है।',
       button: 'सूचनाओं की पुष्टि करें',
       footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कोई सूचना नहीं भेजी जाएगी और आपके बारे में कुछ नहीं बदलेगा।',
+    },
+  },
+  // M08-01: double opt-in for consent ticked in a form (WD-63).
+  form_confirm: {
+    en: {
+      subject: 'Confirm that {brand} may send you offers',
+      greeting: 'Hello,',
+      body: 'This email address was used in the form "{form}" to agree that {brand} may send offers and news by {channels}. If it was you, confirm with the button. No marketing messages are sent until you do. The link works once, for 7 days.',
+      button: 'Confirm my consent',
+      footer: 'If it was not you, ignore this email: no consent is recorded and you will get no marketing messages from this form.',
+    },
+    ar: {
+      subject: 'أكّد موافقتك على تلقي العروض من {brand}',
+      greeting: 'مرحبًا،',
+      body: 'استُخدم عنوان البريد هذا في النموذج "{form}" للموافقة على أن ترسل {brand} العروض والأخبار عبر {channels}. إذا كنت أنت، فأكّد بالزر. لن تُرسل أي رسائل تسويقية قبل ذلك. يصلح الرابط لمرة واحدة ولمدة 7 أيام.',
+      button: 'تأكيد موافقتي',
+      footer: 'إذا لم تكن أنت، فتجاهل هذه الرسالة: لن تُسجَّل أي موافقة ولن تصلك رسائل تسويقية من هذا النموذج.',
+    },
+    hi: {
+      subject: 'पुष्टि करें कि {brand} आपको ऑफ़र भेज सकता है',
+      greeting: 'नमस्ते,',
+      body: 'इस ईमेल पते से फ़ॉर्म "{form}" में सहमति दी गई है कि {brand} आपको {channels} पर ऑफ़र और ख़बरें भेज सकता है। अगर यह आप थे, तो बटन से पुष्टि करें। तब तक कोई मार्केटिंग संदेश नहीं भेजा जाएगा। लिंक एक बार, 7 दिन तक काम करता है।',
+      button: 'मेरी सहमति की पुष्टि करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कोई सहमति दर्ज नहीं होगी और इस फ़ॉर्म से आपको कोई मार्केटिंग संदेश नहीं मिलेगा।',
     },
   },
 };

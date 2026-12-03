@@ -25,6 +25,8 @@ export const EVENT_TYPES = [
   'segment_left',
   // M06-04: the address was put on the email suppression list (bounce, complaint, unsubscribe, by hand).
   'email_suppressed',
+  // M08-04: the contact's lead score crossed the MQL threshold.
+  'lead_mql',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

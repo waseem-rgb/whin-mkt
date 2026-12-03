@@ -1523,6 +1523,157 @@ const MESSAGES = {
     ar: 'لم يشترك أحد في هذه القائمة أو الشريحة في إشعارات هذه العلامة التجارية بموافقته.',
     hi: 'इस सूची या सेगमेंट में किसी ने भी सहमति के साथ इस ब्रांड की सूचनाओं की सदस्यता नहीं ली है।',
   },
+  // M08-01 forms, M08-04 lead scoring
+  form_too_many_fields: {
+    en: 'A form can have at most 30 fields.',
+    ar: 'يمكن أن يحتوي النموذج على 30 حقلًا كحد أقصى.',
+    hi: 'एक फ़ॉर्म में अधिकतम 30 फ़ील्ड हो सकते हैं।',
+  },
+  form_field_key_taken: {
+    en: 'Two fields have the same key. Give each field its own key.',
+    ar: 'يوجد حقلان بالمفتاح نفسه. أعطِ كل حقل مفتاحًا خاصًا به.',
+    hi: 'दो फ़ील्ड की कुंजी एक जैसी है। हर फ़ील्ड को अपनी अलग कुंजी दें।',
+  },
+  form_field_map_taken: {
+    en: 'Only one field can fill this contact field.',
+    ar: 'يمكن لحقل واحد فقط أن يملأ حقل جهة الاتصال هذا.',
+    hi: 'संपर्क के इस फ़ील्ड को सिर्फ़ एक फ़ील्ड भर सकता है।',
+  },
+  form_pattern_invalid: {
+    en: 'This pattern cannot be used. Use a simple pattern of at most 200 characters, without repeated groups.',
+    ar: 'لا يمكن استخدام هذا النمط. استخدم نمطًا بسيطًا لا يزيد على 200 حرف ومن دون مجموعات مكررة.',
+    hi: 'यह पैटर्न इस्तेमाल नहीं हो सकता। अधिकतम 200 अक्षरों का सरल पैटर्न दें, बिना दोहराए गए समूहों के।',
+  },
+  form_redirect_not_https: {
+    en: 'The page after sending must be a full https:// address.',
+    ar: 'يجب أن تكون الصفحة بعد الإرسال عنوانًا كاملًا يبدأ بـ https://.',
+    hi: 'भेजने के बाद का पेज पूरा https:// पता होना चाहिए।',
+  },
+  form_text_missing: {
+    en: 'This text is missing in one of the form\'s languages.',
+    ar: 'هذا النص غير موجود في إحدى لغات النموذج.',
+    hi: 'यह लेख फ़ॉर्म की किसी एक भाषा में नहीं है।',
+  },
+  form_no_fields: {
+    en: 'Add at least one field before publishing.',
+    ar: 'أضف حقلًا واحدًا على الأقل قبل النشر.',
+    hi: 'प्रकाशित करने से पहले कम से कम एक फ़ील्ड जोड़ें।',
+  },
+  form_needs_contact_field: {
+    en: 'Add an email or phone field that fills the contact, so the lead can be reached.',
+    ar: 'أضف حقل بريد إلكتروني أو هاتف يملأ بيانات جهة الاتصال، حتى يمكن التواصل مع العميل المحتمل.',
+    hi: 'संपर्क भरने वाला ईमेल या फ़ोन फ़ील्ड जोड़ें, ताकि लीड से संपर्क हो सके।',
+  },
+  form_consent_needs_email: {
+    en: 'Email consent needs an email field that fills the contact.',
+    ar: 'تحتاج الموافقة على البريد الإلكتروني إلى حقل بريد يملأ بيانات جهة الاتصال.',
+    hi: 'ईमेल सहमति के लिए संपर्क भरने वाला ईमेल फ़ील्ड ज़रूरी है।',
+  },
+  form_consent_needs_phone: {
+    en: 'WhatsApp, SMS or call consent needs a phone field that fills the contact.',
+    ar: 'تحتاج الموافقة على واتساب أو الرسائل النصية أو المكالمات إلى حقل هاتف يملأ بيانات جهة الاتصال.',
+    hi: 'व्हाट्सऐप, SMS या कॉल की सहमति के लिए संपर्क भरने वाला फ़ोन फ़ील्ड ज़रूरी है।',
+  },
+  form_double_opt_in_needs_email: {
+    en: 'Confirming consent by email needs a required email field.',
+    ar: 'يتطلب تأكيد الموافقة عبر البريد حقل بريد إلكتروني إلزاميًا.',
+    hi: 'ईमेल से सहमति की पुष्टि के लिए ज़रूरी ईमेल फ़ील्ड चाहिए।',
+  },
+  form_number_out_of_range: {
+    en: 'Enter a number in the allowed range.',
+    ar: 'أدخل رقمًا ضمن النطاق المسموح.',
+    hi: 'अनुमत सीमा में कोई संख्या दर्ज करें।',
+  },
+  form_too_short: {
+    en: 'This answer is too short.',
+    ar: 'هذه الإجابة قصيرة جدًا.',
+    hi: 'यह जवाब बहुत छोटा है।',
+  },
+  form_pattern_mismatch: {
+    en: 'This answer is not in the expected format.',
+    ar: 'هذه الإجابة ليست بالصيغة المتوقعة.',
+    hi: 'यह जवाब अपेक्षित प्रारूप में नहीं है।',
+  },
+  form_archived: {
+    en: 'This form is archived and cannot be changed.',
+    ar: 'هذا النموذج مؤرشف ولا يمكن تغييره.',
+    hi: 'यह फ़ॉर्म संग्रहीत है और बदला नहीं जा सकता।',
+  },
+  form_captcha_not_live: {
+    en: 'hCaptcha and Turnstile are not switched on in this installation. Use the built-in protection instead.',
+    ar: 'لم يتم تفعيل hCaptcha وTurnstile في هذا التثبيت. استخدم الحماية المدمجة بدلًا منهما.',
+    hi: 'इस इंस्टॉलेशन में hCaptcha और Turnstile चालू नहीं हैं। इसकी जगह अंतर्निहित सुरक्षा इस्तेमाल करें।',
+  },
+  form_not_published: {
+    en: 'Publish the form first.',
+    ar: 'انشر النموذج أولًا.',
+    hi: 'पहले फ़ॉर्म प्रकाशित करें।',
+  },
+  form_unknown: {
+    en: 'This form does not exist or is no longer available.',
+    ar: 'هذا النموذج غير موجود أو لم يعد متاحًا.',
+    hi: 'यह फ़ॉर्म मौजूद नहीं है या अब उपलब्ध नहीं है।',
+  },
+  form_closed: {
+    en: 'This form is not taking answers at the moment.',
+    ar: 'لا يستقبل هذا النموذج إجابات في الوقت الحالي.',
+    hi: 'यह फ़ॉर्म अभी जवाब नहीं ले रहा है।',
+  },
+  form_token_expired: {
+    en: 'This page was open too long. Reload it and send your answers again.',
+    ar: 'ظلت هذه الصفحة مفتوحة لفترة طويلة. أعد تحميلها وأرسل إجاباتك مرة أخرى.',
+    hi: 'यह पेज बहुत देर तक खुला रहा। इसे फिर से लोड करें और अपने जवाब दोबारा भेजें।',
+  },
+  form_too_fast: {
+    en: 'That was very quick. Please check your answers and send again.',
+    ar: 'كان ذلك سريعًا جدًا. يرجى مراجعة إجاباتك ثم الإرسال مرة أخرى.',
+    hi: 'यह बहुत जल्दी हुआ। कृपया अपने जवाब जाँचें और फिर से भेजें।',
+  },
+  form_challenge_failed: {
+    en: 'The page could not check that you are a person. Reload it and try again.',
+    ar: 'تعذّر على الصفحة التحقق من أنك شخص حقيقي. أعد تحميلها وحاول مرة أخرى.',
+    hi: 'पेज यह जाँच नहीं सका कि आप इंसान हैं। इसे फिर से लोड करें और दोबारा कोशिश करें।',
+  },
+  form_captcha_failed: {
+    en: 'Please complete the check that you are a person.',
+    ar: 'يرجى إكمال التحقق من أنك شخص حقيقي.',
+    hi: 'कृपया यह जाँच पूरी करें कि आप इंसान हैं।',
+  },
+  form_confirm_invalid: {
+    en: 'This confirmation link is not valid or has expired. Send the form again to get a new one.',
+    ar: 'رابط التأكيد هذا غير صالح أو منتهي الصلاحية. أرسل النموذج مرة أخرى للحصول على رابط جديد.',
+    hi: 'यह पुष्टि लिंक मान्य नहीं है या इसकी अवधि ख़त्म हो गई है। नया लिंक पाने के लिए फ़ॉर्म फिर से भेजें।',
+  },
+  scoring_too_many_rules: {
+    en: 'A scoring model can have at most 50 rules.',
+    ar: 'يمكن أن يحتوي نموذج التقييم على 50 قاعدة كحد أقصى.',
+    hi: 'स्कोरिंग मॉडल में अधिकतम 50 नियम हो सकते हैं।',
+  },
+  scoring_points_invalid: {
+    en: 'Points must be a whole number from -100 to 100, not 0.',
+    ar: 'يجب أن تكون النقاط عددًا صحيحًا من -100 إلى 100، وليست 0.',
+    hi: 'अंक -100 से 100 तक की पूर्ण संख्या होने चाहिए, 0 नहीं।',
+  },
+  scoring_model_exists: {
+    en: 'There is already a scoring model for this company or brand.',
+    ar: 'يوجد بالفعل نموذج تقييم لهذه الشركة أو العلامة التجارية.',
+    hi: 'इस कंपनी या ब्रांड के लिए स्कोरिंग मॉडल पहले से है।',
+  },
+  scoring_model_outdated: {
+    en: 'Someone changed this model while you were editing. Reload it and make your change again.',
+    ar: 'غيّر شخص آخر هذا النموذج أثناء تعديلك. أعد تحميله وأجرِ تغييرك مرة أخرى.',
+    hi: 'आपके बदलाव करते समय किसी और ने यह मॉडल बदल दिया। इसे फिर से लोड करें और अपना बदलाव दोबारा करें।',
+  },
+  scoring_threshold_invalid: {
+    en: 'The MQL threshold must be a whole number from 1 to 1000.',
+    ar: 'يجب أن يكون حد العميل المؤهل تسويقيًا عددًا صحيحًا من 1 إلى 1000.',
+    hi: 'MQL सीमा 1 से 1000 तक की पूर्ण संख्या होनी चाहिए।',
+  },
+  scoring_not_enough_deals: {
+    en: 'There are not enough won and lost deals yet to suggest weights (at least 2 of each).',
+    ar: 'لا توجد صفقات رابحة وخاسرة كافية بعد لاقتراح الأوزان (صفقتان على الأقل من كل نوع).',
+    hi: 'वज़न सुझाने के लिए अभी जीती और हारी हुई डील पर्याप्त नहीं हैं (हर तरह की कम से कम 2)।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

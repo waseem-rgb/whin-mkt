@@ -220,5 +220,7 @@
   "contacts.consentSource.list-unsubscribe": "رابط إلغاء الاشتراك في بريد",
   "contacts.purpose.push": "الإشعارات",
   "contacts.consentSource.push-prompt": "نافذة الاشتراك في الإشعارات",
-  "contacts.consentSource.push-double-opt-in": "اشتراك الإشعارات مؤكَّد بالبريد"
+  "contacts.consentSource.push-double-opt-in": "اشتراك الإشعارات مؤكَّد بالبريد",
+  "contacts.consentSource.form-double-opt-in": "نموذج مؤكَّد بالبريد",
+  "contacts.event.lead-mql": "أصبح عميلًا محتملًا مؤهلًا تسويقيًا (MQL)"
 }

@@ -7,6 +7,7 @@ import { normaliseText } from './content-checks.js';
 import { guessCategory } from '../messaging/whatsapp-template-rules.js';
 import { fakeContentDraftStep } from './fake-content-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
+import { fakeScoringWeights } from '../leads/scoring-weights-fake.js';
 
 export type AiMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -171,6 +172,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     return { category: guess.category, confidence: guess.confidence, reasons: guess.reasons.map((code) => ({ code })) };
   }
   // M07-04: a reply draft for a conversation (deterministic, in the asked language).
+  // M08-04: scoring weights from won vs lost deal statistics (deterministic).
+  if (request.purpose === 'suggest.scoring_weights') return fakeScoringWeights(request.meta as Parameters<typeof fakeScoringWeights>[0]);
   if (request.purpose === 'suggest.conversation_reply') return fakeConversationReply((request.meta?.facts ?? {}) as { lastCustomer?: string; language?: string; windowOpen?: boolean | null });
   return { answer: 'Fake provider answer' };
 }

@@ -174,6 +174,42 @@
       }
     ]
   },
+  "forms": {
+    "consentText": {
+      "en": "Yes, I agree that {brand} may send me offers and news by {channel}. I can withdraw my consent or object to direct marketing at any time.",
+      "ar": "نعم، أوافق على أن ترسل {brand} العروض والأخبار إليّ عبر {channel}. يمكنني سحب موافقتي أو الاعتراض على التسويق المباشر في أي وقت.",
+      "hi": "हाँ, मैं सहमत हूँ कि {brand} मुझे {channel} पर ऑफ़र और ख़बरें भेज सकता है। मैं कभी भी अपनी सहमति वापस ले सकता/सकती हूँ या सीधे मार्केटिंग पर आपत्ति कर सकता/सकती हूँ।"
+    },
+    "noticeLinkText": {
+      "en": "Read our privacy notice",
+      "ar": "اقرأ إشعار الخصوصية",
+      "hi": "हमारी गोपनीयता सूचना पढ़ें"
+    },
+    "channelNames": {
+      "email": {
+        "en": "email",
+        "ar": "البريد الإلكتروني",
+        "hi": "ईमेल"
+      },
+      "whatsapp": {
+        "en": "WhatsApp",
+        "ar": "واتساب",
+        "hi": "व्हाट्सऐप"
+      },
+      "sms": {
+        "en": "SMS",
+        "ar": "الرسائل النصية",
+        "hi": "SMS"
+      },
+      "calls": {
+        "en": "phone calls",
+        "ar": "المكالمات الهاتفية",
+        "hi": "फ़ोन कॉल"
+      }
+    },
+    "doubleOptInDefault": true,
+    "note": "Federal PDPL (Decree-Law 45/2021): consent is the basis for marketing, specific and clear, with the right to object to direct marketing; one box per purpose, unticked by default (WD-63)."
+  },
   "privacy": {
     "rightsResponseDays": 30,
     "rightsResponseNote": "UAE PDPL (Federal Decree-Law 45/2021): the executive regulations that set response times are not yet issued. 30 calendar days is the working value; change it here when they are (WD-21).",

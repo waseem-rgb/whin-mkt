@@ -220,5 +220,7 @@
   "contacts.consentSource.list-unsubscribe": "Unsubscribe link in an email",
   "contacts.purpose.push": "Push notifications",
   "contacts.consentSource.push-prompt": "Push sign-up prompt",
-  "contacts.consentSource.push-double-opt-in": "Push sign-up confirmed by email"
+  "contacts.consentSource.push-double-opt-in": "Push sign-up confirmed by email",
+  "contacts.consentSource.form-double-opt-in": "Form, confirmed by email",
+  "contacts.event.lead-mql": "Became a marketing-qualified lead (MQL)"
 }

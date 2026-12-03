@@ -118,6 +118,42 @@
       }
     ]
   },
+  "forms": {
+    "consentText": {
+      "en": "Yes, {brand} may use my contact details to send me offers and news by {channel}, as described in the privacy notice. I can withdraw this consent at any time, as easily as I gave it.",
+      "ar": "نعم، يمكن لـ{brand} استخدام بيانات الاتصال الخاصة بي لإرسال العروض والأخبار إليّ عبر {channel}، كما هو موضح في إشعار الخصوصية. يمكنني سحب هذه الموافقة في أي وقت وبالسهولة نفسها التي أعطيتها بها.",
+      "hi": "हाँ, {brand} गोपनीयता सूचना में बताए अनुसार मेरे संपर्क विवरण का उपयोग करके मुझे {channel} पर ऑफ़र और ख़बरें भेज सकता है। मैं यह सहमति कभी भी, उतनी ही आसानी से वापस ले सकता/सकती हूँ जितनी आसानी से दी है।"
+    },
+    "noticeLinkText": {
+      "en": "Read our privacy notice",
+      "ar": "اقرأ إشعار الخصوصية",
+      "hi": "हमारी गोपनीयता सूचना पढ़ें"
+    },
+    "channelNames": {
+      "email": {
+        "en": "email",
+        "ar": "البريد الإلكتروني",
+        "hi": "ईमेल"
+      },
+      "whatsapp": {
+        "en": "WhatsApp",
+        "ar": "واتساب",
+        "hi": "व्हाट्सऐप"
+      },
+      "sms": {
+        "en": "SMS",
+        "ar": "الرسائل النصية",
+        "hi": "SMS"
+      },
+      "calls": {
+        "en": "phone calls",
+        "ar": "المكالمات الهاتفية",
+        "hi": "फ़ोन कॉल"
+      }
+    },
+    "doubleOptInDefault": true,
+    "note": "DPDP Act 2023 and Rules 2025: consent is free, specific, informed and unambiguous, one box per purpose, unticked by default, with an itemised notice and withdrawal as easy as giving (WD-63)."
+  },
   "privacy": {
     "rightsResponseDays": 30,
     "rightsResponseNote": "DPDP Rules 2025, rule 14(3): grievances answered within at most 90 days. WHIN-MKT uses 30 calendar days for every rights request as the conservative working value (WD-21).",

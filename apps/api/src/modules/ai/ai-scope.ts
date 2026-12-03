@@ -38,6 +38,8 @@ export const AI_LIMITS = {
   'templates.category': 20,
   // M07-04: the Content agent's reply draft in a conversation.
   'conversations.draft': 20,
+  // M08-04: the Lead agent's scoring weights from won deals.
+  'scoring.weights': 10,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

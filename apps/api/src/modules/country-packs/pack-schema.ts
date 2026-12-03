@@ -112,6 +112,17 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     purpose.string('note');
   }
 
+  // M08-01: the words of form consent boxes and the notice link.
+  const forms = pack.object('forms', { optional: true });
+  if (forms) {
+    checkLocalText(forms.object('consentText'));
+    checkLocalText(forms.object('noticeLinkText'));
+    const names = forms.object('channelNames');
+    for (const channel of ['email', 'whatsapp', 'sms', 'calls']) checkLocalText(names?.object(channel));
+    forms.boolean('doubleOptInDefault');
+    forms.string('note');
+  }
+
   const quietHours = pack.object('quietHours');
   for (const key of Object.keys(quietHours?.value ?? {})) {
     const window = quietHours?.object(key);
