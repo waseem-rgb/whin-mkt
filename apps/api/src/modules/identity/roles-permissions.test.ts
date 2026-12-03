@@ -130,6 +130,10 @@ describe('roles and permissions (M00-05)', () => {
         // M07-09: WhatsApp / SMS provider events (signed by the provider) and Meta's verify-token handshake.
         'GET /v1/messaging/webhooks/:configId',
         'POST /v1/messaging/webhooks/:configId',
+        // M08-01: the public form and its double opt-in link (the public key / signed link is the key).
+        'GET /v1/public/forms/:key',
+        'POST /v1/public/forms/:key/submit',
+        'POST /v1/public/form-confirm/:token',
       ].sort());
     });
 
