@@ -201,3 +201,183 @@ export async function seedWhatsAppSamples(client: pg.Client, country: 'IN' | 'AE
     });
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// M07-03, M07-05, M07-06 (seedBroadcastSamples): broadcasts. Runs after seedWhatsAppSamples.
+// - Lotus Home (India): the SMS set-up gets its DLT headers (LOTUSH transactional, LOTUSH-P
+//   promotional) and an approved "Diwali sale SMS (EN)" with its DLT template id and registered
+//   wording; the WhatsApp rate card is synced (mock); a SENT WhatsApp broadcast of the Diwali
+//   greeting (Diwali offer campaign, its WhatsApp activity) to six people: delivered, read, one
+//   failed, one skipped (DND), two clicks, one reply, one opt-out, its actual cost charged to the
+//   campaign as a spend entry; and a SCHEDULED promotional SMS tomorrow 11:00 IST.
+// - Desert Bloom (UAE): SMS senders AD-DESERT (promotional) and DESERTBLOOM (transactional), a
+//   verified local entity (mock), an approved "Weekend offer SMS (EN)" without opt-out words (the
+//   pack's line is added when sent), and a promotional SMS asked for tomorrow 19:30 Dubai time:
+//   after 18:00, so it is shown moved to the next opening, 09:00 the day after.
+export const SEED_BROADCASTS = { lotusWhatsApp: id(31), lotusSms: id(32), desertSms: id(33), lotusSmsTemplate: id(41), desertSmsTemplate: id(42) };
+export const SEED_DLT_PROMO = { headerId: '1105000000000067891', templateId: '1107000000000022222' };
+export const SEED_LOTUS_SMS_DLT_TEXT = 'Hi {#var#}, Diwali sale at Lotus Home: 20% off with code {#var#}. Shop {#var#} -LOTUSH';
+
+/** The instant a wall-clock time has in a zone with a fixed offset (IST +05:30, GST +04:00). */
+function zoned(dayOffset: number, hhmm: string, offsetMinutes: number): Date {
+  const local = new Date(Date.now() + offsetMinutes * 60_000);
+  const day = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + dayOffset));
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Date(day.getTime() + (h! * 60 + m!) * 60_000 - offsetMinutes * 60_000);
+}
+
+export async function seedBroadcastSamples(client: pg.Client, country: 'IN' | 'AE', owner: { id: string; name: string }): Promise<void> {
+  const first = country === 'IN' ? SEED_BROADCASTS.lotusWhatsApp : SEED_BROADCASTS.desertSms;
+  if ((await client.query('SELECT 1 FROM messaging.broadcasts WHERE id = $1', [first])).rowCount) return;
+  const brandId = async (name: string) => (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE name = $1 AND tenant_id = current_setting('app.tenant_id')::uuid`, [name])).rows[0]?.id ?? null;
+  const smsTemplate = async (t: { id: string; brand: string; name: string; body: string; dlt: { id: string; text: string } | null }) => {
+    const brand = await brandId(t.brand);
+    if (!brand || (await client.query('SELECT 1 FROM content.items WHERE id = $1', [t.id])).rowCount) return;
+    await client.query(
+      `INSERT INTO content.items (id, kind, brand_id, name, channel, language, category, dlt_template_id, dlt_template_text, sample, created_by, created_by_name, created_at, updated_by, updated_at)
+       VALUES ($1, 'template', $2, $3, 'sms', 'en', 'promotional', $4, $5, true, $6, $7, now() - interval '6 days', $6, now() - interval '6 days')`,
+      [t.id, brand, t.name, t.dlt?.id ?? null, t.dlt?.text ?? null, owner.id, owner.name],
+    );
+    await client.query(
+      `INSERT INTO content.item_versions (item_id, version, body, status, submitted_by, submitted_by_name, submitted_at, decided_by, decided_by_name, decided_at, sample, created_by, created_by_name, created_at)
+       VALUES ($1, 1, $2, 'approved', $3, $4, now() - interval '6 days', $3, $4, now() - interval '5 days', true, $3, $4, now() - interval '6 days')`,
+      [t.id, JSON.stringify({ body: t.body }), owner.id, owner.name],
+    );
+  };
+
+  if (country === 'IN') {
+    const home = await brandId('Lotus Home');
+    if (!home) return;
+    await client.query(
+      `UPDATE messaging.channel_settings SET sender = sender || $2::jsonb WHERE brand_id = $1 AND channel = 'sms' AND NOT (sender ? 'headers')`,
+      [home, JSON.stringify({ headers: [{ name: 'LOTUSH', type: 'transactional', dltHeaderId: SEED_DLT.headerId }, { name: 'LOTUSH-P', type: 'promotional', dltHeaderId: SEED_DLT_PROMO.headerId }] })],
+    );
+    await smsTemplate({ id: SEED_BROADCASTS.lotusSmsTemplate, brand: 'Lotus Home', name: 'Diwali sale SMS (EN)', body: 'Hi {{first_name|there}}, Diwali sale at Lotus Home: 20% off with code {{offer_code}}. Shop {{store_link}} -LOTUSH', dlt: { id: SEED_DLT_PROMO.templateId, text: SEED_LOTUS_SMS_DLT_TEXT } });
+    // The WhatsApp rate card, synced (mock) a day ago.
+    for (const [rateCountry, category, price, currency] of [
+      ['IN', 'marketing', '0.8631', 'INR'], ['IN', 'utility', '0.1150', 'INR'], ['IN', 'authentication', '0.1150', 'INR'], ['IN', 'service', '0.0000', 'INR'],
+      ['AE', 'marketing', '0.1600', 'AED'], ['AE', 'utility', '0.0600', 'AED'], ['AE', 'authentication', '0.0600', 'AED'], ['AE', 'service', '0.0000', 'AED'],
+    ]) {
+      await client.query(
+        `INSERT INTO messaging.rate_card (channel, country, category, price, currency, effective_from, source, synced_at, synced_by) VALUES ('whatsapp', $1, $2, $3::numeric, $4, '2026-01-01', 'mock', now() - interval '1 day', $5) ON CONFLICT DO NOTHING`,
+        [rateCountry, category, price, currency, owner.id],
+      );
+    }
+
+    // The sent WhatsApp broadcast (Diwali offer campaign, its WhatsApp activity).
+    const campaign = 'ca400000-0000-4000-8000-100000000001';
+    const activity = 'ac700000-0000-4000-8000-100000000001';
+    const hasCampaign = (await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [campaign])).rowCount;
+    const hasActivity = (await client.query('SELECT 1 FROM campaigns.activities WHERE id = $1', [activity])).rowCount;
+    const segment = '5e900000-0000-4000-8000-100000000002';
+    const offer = { offer_code: 'FEST20', offer_end_date: '15 December', store_link: 'https://lotus-home.example/diwali' };
+    const sentAt = zoned(-3, '11:00', 330);
+    const people = (
+      await client.query<{ id: string; phone: string }>(
+        `SELECT c.id, coalesce(c.whatsapp, c.phone) AS phone FROM contacts.contacts c
+          WHERE c.sample AND c.tenant_id = current_setting('app.tenant_id')::uuid AND $1::uuid = ANY(c.brand_ids) AND coalesce(c.whatsapp, c.phone) IS NOT NULL AND c.status = 'active'
+            AND EXISTS (SELECT 1 FROM contacts.consent_current x WHERE x.contact_id = c.id AND x.purpose = 'whatsapp' AND x.status = 'given')
+          ORDER BY c.seq LIMIT 6`,
+        [home],
+      )
+    ).rows;
+    await client.query(
+      `INSERT INTO messaging.broadcasts (id, brand_id, channel, campaign_id, activity_id, name, template_id, template_version, language, category, number_id, segment_id, offer_values, status,
+                                         requested_at, scheduled_at, time_zone, estimate, audience, started_at, finished_at, sample, created_by, created_by_name, updated_by, created_at)
+       VALUES ($1, $2, 'whatsapp', $3, $4, 'Diwali greeting broadcast', $5, 1, 'en', 'marketing', $6, $7, $8, 'sent', $9, $9, 'Asia/Kolkata', $10, $11, $9, $9::timestamptz + interval '2 minutes', true, $12, $13, $12, $9::timestamptz - interval '1 day')`,
+      [
+        SEED_BROADCASTS.lotusWhatsApp, home, hasCampaign ? campaign : null, hasCampaign && hasActivity ? activity : null, SEED_WHATSAPP_TEMPLATES.lotusDiwali, SEED_MESSAGING.lotusNumber, segment, JSON.stringify(offer), sentAt,
+        JSON.stringify({ lines: [{ currency: 'INR', amount: (people.length * 0.8631).toFixed(4), messages: people.length }], unpriced: 0, recipients: people.length, parts: people.length, source: 'meta_rate_card', rateCardSyncedAt: null }),
+        JSON.stringify({ members: people.length + 2, noConsent: 2, notThisBrand: 0, noNumber: 0, dnd: 0, sender: 0, template: 0, optOut: 0, window: 0, other: 0, willSend: people.length, moved: 0 }),
+        owner.id, owner.name,
+      ],
+    );
+    const link = (await client.query<{ id: string }>(`INSERT INTO messaging.broadcast_links (broadcast_id, url, created_at) VALUES ($1, $2, $3) RETURNING id`, [SEED_BROADCASTS.lotusWhatsApp, offer.store_link, sentAt])).rows[0]!.id;
+    const outcomes = ['read', 'read', 'delivered', 'delivered', 'failed', 'skipped'] as const;
+    const compliance = (decision: string, reasons: object[]) => JSON.stringify({ decision, pack: 'IN', stage: 'send', at: sentAt.toISOString(), checkedAt: sentAt.toISOString(), dnd: null, reasons });
+    for (const [index, person] of people.entries()) {
+      const outcome = outcomes[index] ?? 'delivered';
+      const at = new Date(sentAt.getTime() + index * 1000);
+      if (outcome === 'skipped') {
+        await client.query(
+          `INSERT INTO messaging.broadcast_recipients (broadcast_id, brand_id, contact_id, phone, country, status, reason, due_at, attempts, sample, created_at)
+           VALUES ($1, $2, $3, $4, 'IN', 'skipped', 'consent_withdrawn', $5, 1, true, $5)`,
+          [SEED_BROADCASTS.lotusWhatsApp, home, person.id, person.phone, at],
+        );
+        continue;
+      }
+      const message = (
+        await client.query<{ id: string }>(
+          `INSERT INTO messaging.messages (brand_id, channel, kind, category, contact_id, to_phone, campaign_id, status, compliance, config_id, provider, attempts, provider_message_id, failure, cost, currency, broadcast_id, created_at, updated_at)
+           VALUES ($1, 'whatsapp', 'campaign', 'marketing', $2, $3, $4, $5, $6, $7, 'mock', $8, $9, $10, 0.8631, 'INR', $11, $12::timestamptz, $12::timestamptz + interval '1 minute') RETURNING id`,
+          [home, person.id, person.phone, hasCampaign ? campaign : null, outcome, compliance('allow', []), SEED_MESSAGING.lotusWhatsApp, JSON.stringify([{ provider: 'mock', role: 'primary', mode: 'mock', result: 'sent' }]), `mock.seed-broadcast-${index}`, outcome === 'failed' ? 'provider_reported_failure' : null, SEED_BROADCASTS.lotusWhatsApp, at],
+        )
+      ).rows[0]!.id;
+      const recipient = (
+        await client.query<{ id: string }>(
+          `INSERT INTO messaging.broadcast_recipients (broadcast_id, brand_id, contact_id, phone, country, status, due_at, attempts, sent_at, message_id, cost, currency, clicked_at, sample, created_at)
+           VALUES ($1, $2, $3, $4, 'IN', 'sent', $5, 1, $5, $6, 0.8631, 'INR', $7, true, $5) RETURNING id`,
+          [SEED_BROADCASTS.lotusWhatsApp, home, person.id, person.phone, at, message, index < 2 ? new Date(at.getTime() + 20 * 60_000) : null],
+        )
+      ).rows[0]!.id;
+      if (index < 2) await client.query(`INSERT INTO messaging.broadcast_clicks (broadcast_id, recipient_id, link_id, clicked_at, sample) VALUES ($1, $2, $3, $4, true)`, [SEED_BROADCASTS.lotusWhatsApp, recipient, link, new Date(at.getTime() + 20 * 60_000)]);
+      // A reply (to the first) and an opt-out button press (from the third).
+      if (index === 0 || index === 2) {
+        const event = (
+          await client.query<{ id: string }>(
+            `INSERT INTO messaging.provider_events (config_id, provider, event_id, type, phone, provider_message_id, keyword, outcome, occurred_at, received_at)
+             VALUES ($1, 'mock', $2, 'inbound', $3, $4, $5, $6, $7, $7) RETURNING id`,
+            [SEED_MESSAGING.lotusWhatsApp, `seed-broadcast-reply-${index}`, person.phone, `mock.seed-in-${index}`, index === 2 ? 'stop' : null, index === 2 ? 'opted_out' : 'stored', new Date(at.getTime() + 45 * 60_000)],
+          )
+        ).rows[0]!.id;
+        await client.query(
+          `INSERT INTO messaging.inbound_messages (brand_id, channel, config_id, number_id, event_id, provider_message_id, from_phone, contact_id, kind, text, button_payload, reply_to_message_id, keyword, received_at)
+           VALUES ($1, 'whatsapp', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [home, SEED_MESSAGING.lotusWhatsApp, SEED_MESSAGING.lotusNumber, event, `mock.seed-in-${index}`, person.phone, person.id, index === 2 ? 'button' : 'text', index === 2 ? 'Stop offers' : 'Thank you! Do you deliver to Pune before Diwali?', index === 2 ? 'WHIN_OPT_OUT' : null, message, index === 2 ? 'stop' : null, new Date(at.getTime() + 45 * 60_000)],
+        );
+      }
+    }
+    // The actual cost, charged to the campaign (one spend entry for the broadcast).
+    const sent = people.filter((_, index) => (outcomes[index] ?? 'delivered') !== 'skipped').length;
+    if (hasCampaign && sent > 0) {
+      const slot = (await client.query<{ plan_id: string | null; slot_id: string | null }>('SELECT plan_id, slot_id FROM campaigns.campaigns WHERE id = $1', [campaign])).rows[0]!;
+      await client.query(
+        `INSERT INTO spend.entries (entry_date, amount, currency, vendor, description, channel, plan_id, slot_id, status, campaign_id, broadcast_id, sample, created_by_name)
+         VALUES (($1::timestamptz AT TIME ZONE 'Asia/Kolkata')::date, $2::numeric, 'INR', 'WhatsApp messages', $3, 'whatsapp', $4, $5, 'actual', $6, $7, true, 'WHIN-MKT')`,
+        [sentAt, (sent * 0.8631).toFixed(4), `WhatsApp broadcast "Diwali greeting broadcast": ${sent} messages`, slot.slot_id ? slot.plan_id : null, slot.slot_id, campaign, SEED_BROADCASTS.lotusWhatsApp],
+      );
+    }
+
+    // The scheduled India promotional SMS: tomorrow 11:00 IST (inside the 10:00–21:00 window).
+    const at = zoned(1, '11:00', 330);
+    await client.query(
+      `INSERT INTO messaging.broadcasts (id, brand_id, channel, name, template_id, template_version, language, category, sender, segment_id, offer_values, status, requested_at, scheduled_at, time_zone, estimate, sample, created_by, created_by_name, updated_by)
+       VALUES ($1, $2, 'sms', 'Diwali sale SMS to showroom guests', $3, 1, 'en', 'promotional', 'LOTUSH-P', $4, $5, 'scheduled', $6, $6, 'Asia/Kolkata', $7, true, $8, $9, $8)`,
+      [
+        SEED_BROADCASTS.lotusSms, home, SEED_BROADCASTS.lotusSmsTemplate, '5e900000-0000-4000-8000-100000000010', JSON.stringify({ offer_code: 'DIWALI20', store_link: 'https://lotus.example/diwali' }), at,
+        JSON.stringify({ lines: [{ currency: 'INR', amount: '1.0800', messages: 6 }], unpriced: 0, recipients: 6, parts: 6, source: 'provider_rate', rateCardSyncedAt: null }),
+        owner.id, owner.name,
+      ],
+    );
+  } else {
+    const desert = await brandId('Desert Bloom');
+    if (!desert) return;
+    await client.query(
+      `UPDATE messaging.channel_settings SET sender = sender || $2::jsonb WHERE brand_id = $1 AND channel = 'sms' AND NOT (sender ? 'headers')`,
+      [desert, JSON.stringify({ headers: [{ name: 'AD-DESERT', type: 'promotional' }, { name: 'DESERTBLOOM', type: 'transactional' }], localEntity: { entityName: 'Desert Bloom Trading LLC', tradeLicence: 'DED-1234567', status: 'verified', checkedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() } })],
+    );
+    await smsTemplate({ id: SEED_BROADCASTS.desertSmsTemplate, brand: 'Desert Bloom', name: 'Weekend offer SMS (EN)', body: 'Weekend offer at Desert Bloom: 15% off home decor with code {{offer_code}} until {{offer_end_date}}.', dlt: null });
+    // Asked for tomorrow 19:30 Dubai time: after 18:00 (WD-15), so it starts at 09:00 the day after.
+    const requested = zoned(1, '19:30', 240);
+    const opening = zoned(2, '09:00', 240);
+    await client.query(
+      `INSERT INTO messaging.broadcasts (id, brand_id, channel, name, template_id, template_version, language, category, sender, segment_id, offer_values, status, requested_at, scheduled_at, time_zone, estimate, sample, created_by, created_by_name, updated_by)
+       VALUES ($1, $2, 'sms', 'Weekend offer SMS', $3, 1, 'en', 'promotional', 'AD-DESERT', $4, $5, 'scheduled', $6, $7, 'Asia/Dubai', $8, true, $9, $10, $9)`,
+      [
+        SEED_BROADCASTS.desertSms, desert, SEED_BROADCASTS.desertSmsTemplate, '5e900000-0000-4000-8000-200000000003', JSON.stringify({ offer_code: 'WEEKEND15', offer_end_date: 'Sunday' }), requested, opening,
+        JSON.stringify({ lines: [{ currency: 'AED', amount: '0.8700', messages: 6 }], unpriced: 0, recipients: 6, parts: 6, source: 'provider_rate', rateCardSyncedAt: null }),
+        owner.id, owner.name,
+      ],
+    );
+  }
+}

@@ -14,6 +14,13 @@ import { MessagingSendService } from './messaging-send.service.js';
 import { WhatsAppController } from './whatsapp.controller.js';
 import { WhatsAppNumbersService } from './whatsapp-numbers.service.js';
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
+import { BroadcastDispatcher } from './broadcast-dispatcher.js';
+import { BroadcastsController } from './broadcasts.controller.js';
+import { BroadcastsService } from './broadcasts.service.js';
+import { DltTemplatesService } from './dlt-templates.service.js';
+import { RateCardService } from './rate-card.service.js';
+import { CountryPacksModule } from '../country-packs/country-packs.module.js';
+import { SegmentsModule } from '../segments/segments.module.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -24,8 +31,8 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * (M07-03), templates (M07-02) and the inbox (M07-04) build on MessagingSendService and the adapters.
  */
 @Module({
-  imports: [AiModule, ComplianceModule, ContactsModule, ContentModule, PrivacyModule],
-  controllers: [MessagingController, WhatsAppController],
+  imports: [AiModule, ComplianceModule, ContactsModule, ContentModule, CountryPacksModule, PrivacyModule, SegmentsModule],
+  controllers: [MessagingController, WhatsAppController, BroadcastsController],
   providers: [
     MessagingChannelsService,
     MessagingSendService,
@@ -33,6 +40,11 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     // M07-01, M07-02: WhatsApp numbers (embedded signup, health) and templates at Meta.
     WhatsAppNumbersService,
     WhatsAppTemplatesService,
+    // M07-03, M07-05, M07-06: broadcasts, their dispatcher, the rate card, DLT registrations.
+    RateCardService,
+    BroadcastsService,
+    BroadcastDispatcher,
+    DltTemplatesService,
     {
       provide: MESSAGING_DELIVERY,
       inject: [APP_CONFIG],
@@ -40,6 +52,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
         new DefaultMessagingDelivery({ production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests() || config.nodeEnv === 'test'),
     },
   ],
-  exports: [MessagingChannelsService, MessagingSendService, WhatsAppNumbersService, WhatsAppTemplatesService],
+  exports: [MessagingChannelsService, MessagingSendService, WhatsAppNumbersService, WhatsAppTemplatesService, BroadcastsService, BroadcastDispatcher, RateCardService],
 })
 export class MessagingModule {}

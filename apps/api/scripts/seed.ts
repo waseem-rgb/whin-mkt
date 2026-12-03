@@ -15,7 +15,7 @@ import { seedTemplateSamples } from './seed-templates.ts';
 import { seedPlanSamples } from './seed-plans.ts';
 import { seedSpendSamples } from './seed-spend.ts';
 import { seedEmailReportSamples, seedEmailSamples, seedSendSamples } from './seed-email.ts';
-import { seedMessagingSamples, seedWhatsAppSamples } from './seed-messaging.ts';
+import { seedMessagingSamples, seedWhatsAppSamples, seedBroadcastSamples } from './seed-messaging.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -173,6 +173,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedMessagingSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       // M07-01, M07-02: WhatsApp numbers (Lotus Home: two, GREEN and YELLOW; Desert Bloom: one) and templates at Meta (approved, pending, rejected; Desert Bloom: an approved Arabic one).
       await seedWhatsAppSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'), company.country === 'IN' ? person('manager@lotusretail.test') : null);
+      // M07-03, M07-05, M07-06: broadcasts (Lotus Home: a sent WhatsApp broadcast with stats and its cost charged, a scheduled India promotional SMS; Desert Bloom: a UAE SMS asked for after 18:00, moved to 09:00).
+      await seedBroadcastSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

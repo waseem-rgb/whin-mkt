@@ -1,0 +1,17 @@
+/* M07-03, M07-05, M07-06: WhatsApp broadcasts and SMS campaigns (the send pages' layout, plus these). */
+.broadcast-bubble {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2, var(--surface));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.broadcast-reasons {
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}

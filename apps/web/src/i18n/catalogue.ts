@@ -81,6 +81,9 @@ import segmentDraftHi from './messages/segment-draft/hi.json';
 import segmentsAr from './messages/segments/ar.json';
 import segmentsEn from './messages/segments/en.json';
 import segmentsHi from './messages/segments/hi.json';
+import broadcastsAr from './messages/broadcasts/ar.json';
+import broadcastsEn from './messages/broadcasts/en.json';
+import broadcastsHi from './messages/broadcasts/hi.json';
 import sendsAr from './messages/sends/ar.json';
 import sendsEn from './messages/sends/en.json';
 import sendsHi from './messages/sends/hi.json';
@@ -131,6 +134,7 @@ const NAMESPACES = {
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
   segmentDraft: { en: segmentDraftEn, ar: segmentDraftAr, hi: segmentDraftHi },
   segments: { en: segmentsEn, ar: segmentsAr, hi: segmentsHi },
+  broadcasts: { en: broadcastsEn, ar: broadcastsAr, hi: broadcastsHi },
   sends: { en: sendsEn, ar: sendsAr, hi: sendsHi },
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },

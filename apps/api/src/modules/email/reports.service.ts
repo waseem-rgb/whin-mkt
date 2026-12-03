@@ -8,6 +8,7 @@
 // Click tracking: the dispatcher rewrites each https link of an email to /r/<token>; the public
 // click address records the click and answers the address recorded for that link of that send.
 import { randomUUID } from 'node:crypto';
+import { recordBroadcastClick } from '../messaging/broadcast-clicks.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -174,7 +175,13 @@ export class EmailReportsService {
         [parts.linkId, parts.messageId],
       );
       const row = found.rows[0];
-      if (!row) throw new ApiError(404, 'email_click_link_invalid');
+      if (!row) {
+        // M07-03: the same address on a WhatsApp / SMS broadcast's tracked link.
+        const broadcast = await recordBroadcastClick(client, parts.messageId, parts.linkId, now);
+        const target = broadcast ? landingAddress(broadcast.url, broadcast.clickId) : null;
+        if (!target) throw new ApiError(404, 'email_click_link_invalid');
+        return { url: target };
+      }
       const clickId = await this.recordClick(client, row.send_id, parts.messageId, parts.linkId, now);
       const url = landingAddress(row.url, clickId);
       if (!url) throw new ApiError(404, 'email_click_link_invalid');

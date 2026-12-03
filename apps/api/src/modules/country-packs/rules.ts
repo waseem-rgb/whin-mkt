@@ -172,8 +172,9 @@ export const RULE_TYPES = {
     outcome: 'block',
     codes: ['local_entity_required'],
     params: () => ({}),
+    // M07-06: a set-up that says the local entity is not verified blocks, even for a local company.
     check: ({ pack, send }) =>
-      send.company.country === pack.code || send.company.hasLocalEntity === true ? [] : [{ code: 'local_entity_required' }],
+      send.company.hasLocalEntity === true || (send.company.hasLocalEntity !== false && send.company.country === pack.code) ? [] : [{ code: 'local_entity_required' }],
   }),
 
   /**

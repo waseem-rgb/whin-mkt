@@ -25,6 +25,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
+import { DltTemplatesCard, RateCardCard, SmsSenderCard } from './sms-registration';
 import { WhatsAppNumbersCard, WhatsAppRepliesCard } from './whatsapp-numbers';
 
 export type MessagingChannel = 'whatsapp' | 'sms';
@@ -47,7 +48,7 @@ export type MessagingProviderView = {
 };
 export type MessagingSender = Partial<{ senderId: string; dltEntityId: string; dltHeaderId: string; displayNumber: string }>;
 export type MessagingSetup = { sender: MessagingSender; primary: MessagingProviderView | null; failover: MessagingProviderView | null };
-export type MessagingBrand = { brand: { id: string; name: string }; whatsapp: MessagingSetup; sms: MessagingSetup };
+export type MessagingBrand = { brand: { id: string; name: string }; country: string; whatsapp: MessagingSetup; sms: MessagingSetup };
 
 type MetaTemplateOption = { id: string; templateName: string; metaName: string; language: string; status: string; category: string; metaCategory: string | null; hasOptOutButton: boolean };
 type GuardReason = { code: string; outcome: string; message?: string };
@@ -133,9 +134,15 @@ export function MessagingSettings(props: Props) {
       {props.channel === 'whatsapp' && (
         <WhatsAppNumbersCard key={`numbers-${brandId}`} brandId={brandId} brandName={brand.brand.name} canManage={props.canManage} devTools={props.devTools} timeZone={props.timeZone} onConnected={() => void reload()} />
       )}
-      <SenderCard key={`sender-${brandId}`} {...props} brand={brand} onChange={replace} />
+      {props.channel === 'sms' ? (
+        <SmsSenderCard key={`sms-sender-${brandId}`} brand={brand} canManage={props.canManage} timeZone={props.timeZone} onChange={replace} />
+      ) : (
+        <SenderCard key={`sender-${brandId}`} {...props} brand={brand} onChange={replace} />
+      )}
+      {props.channel === 'sms' && brand.country === 'IN' && <DltTemplatesCard key={`dlt-${brandId}`} brandId={brandId} brandName={brand.brand.name} canManage={props.canManage} />}
       <ProvidersCard key={`providers-${brandId}`} {...props} brand={brand} onChange={replace} />
       {setup.primary && <RatesCard key={`rates-${brandId}`} {...props} brand={brand} onChange={replace} />}
+      {props.channel === 'whatsapp' && <RateCardCard canManage={props.canManage} timeZone={props.timeZone} />}
       {props.canSend && setup.primary && <TrySendCard key={`try-${brandId}`} {...props} brand={brand} />}
       <MessagesCard key={`messages-${brandId}-${props.channel}`} {...props} brand={brand} />
       {props.channel === 'whatsapp' && <WhatsAppRepliesCard key={`replies-${brandId}`} brandId={brandId} timeZone={props.timeZone} />}

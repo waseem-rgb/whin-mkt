@@ -26,6 +26,8 @@ import { type ConfigRow, MessagingChannelsService } from './messaging-channels.s
 import { parseTestSend } from './messaging-input.js';
 import { FAILOVER_ON, type MessagingChannel, type OutgoingMessage, type SendFailure } from './providers/types.js';
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
+import { RateCardService } from './rate-card.service.js';
+import { smsParts, windowMove } from './broadcast-rules.js';
 
 export type SendRequest = {
   brandId: string;
@@ -39,12 +41,25 @@ export type SendRequest = {
   template: (GuardTemplate & { name?: string; parameters: string[] }) | null;
   dltTemplateId: string | null;
   campaignId: string | null;
+  /** M07-03: the broadcast the message belongs to. */
+  broadcastId?: string | null;
+  /** M07-03: the WhatsApp number it goes from (Meta's phone number id); default: the provider's. */
+  fromPhoneNumberId?: string | null;
+  /**
+   * M07-03: when the promotional window is the ONLY thing that blocks the message, answer
+   * "deferred" with the next opening instead of recording a blocked message (the dispatcher waits).
+   */
+  deferOutsideWindow?: boolean;
+  /** M07-05 / M07-06: the SMS sender name (DLT header) a broadcast picked; default: the set-up's. */
+  smsSender?: { senderId: string; dltHeaderId?: string };
 };
 
 export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' };
 export type SendResult = {
   messageId: string;
-  status: 'blocked' | 'sent' | 'failed';
+  status: 'blocked' | 'sent' | 'failed' | 'deferred';
+  /** Deferred: when the window opens next. */
+  nextAllowedAt?: string;
   compliance: GuardResult;
   attempts: Attempt[];
   failover: boolean;
@@ -66,6 +81,7 @@ export class MessagingSendService {
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
+    @Inject(RateCardService) private readonly rateCard: RateCardService,
   ) {}
 
   /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
@@ -100,12 +116,13 @@ export class MessagingSendService {
   }
 
   async send(tenantId: string, request: SendRequest, actorId: string | null, language: Language = 'en', now = new Date()): Promise<SendResult> {
-    const { sender, configs, company, template } = await this.database.inTenant(tenantId, async (client) => ({
+    const { sender: stored, configs, company, template } = await this.database.inTenant(tenantId, async (client) => ({
       sender: await this.channels.sender(client, request.brandId, request.channel),
       configs: await this.channels.configs(client, request.brandId, request.channel),
       company: (await client.query<{ country: string; currency: string }>(`SELECT country, currency FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
       template: await this.whatsappTemplate(client, request),
     }));
+    const sender = request.smsSender ? { ...stored, senderId: request.smsSender.senderId, dltHeaderId: request.smsSender.dltHeaderId ?? stored.dltHeaderId } : stored;
     // M07-02: a WhatsApp template's status, category and opt-out button are Meta's (as synced), never the caller's.
     if (template !== undefined) request = { ...request, template };
 
@@ -128,12 +145,18 @@ export class MessagingSendService {
         sender: guardSender,
         template: request.template,
         content: { ...(request.text ? { text: request.text } : {}), ...(request.language ? { language: request.language } : {}) },
+        // M07-06: the set-up's local-entity check (UAE promotional SMS need a verified one).
+        ...(request.channel === 'sms' && sender.localEntity ? { company: { hasLocalEntity: sender.localEntity.status === 'verified' } } : {}),
       },
       { contactId: request.contactId, phone: request.phone },
       language,
       now,
     );
     const to = compliance.address;
+    if (request.deferOutsideWindow && compliance.decision === 'block') {
+      const move = windowMove(compliance);
+      if (move.next && !move.blocked) return { messageId: '', status: 'deferred', nextAllowedAt: move.next.toISOString(), compliance, attempts: [], failover: false, providerMessageId: null, failure: null, cost: null, to };
+    }
     const attempts: Attempt[] = [];
     let status: SendResult['status'] = 'blocked';
     let failure: string | null = null;
@@ -157,7 +180,7 @@ export class MessagingSendService {
           ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters } } : { text: request.text ?? '' }),
           ...(request.channel === 'sms' ? { sender: { ...(sender.senderId ? { senderId: sender.senderId } : {}), ...(sender.dltEntityId ? { dltEntityId: sender.dltEntityId } : {}), ...(sender.dltHeaderId ? { dltHeaderId: sender.dltHeaderId } : {}), ...(request.dltTemplateId ? { dltTemplateId: request.dltTemplateId } : {}) } } : {}),
         };
-        const result = await this.attempt(config, outgoing);
+        const result = await this.attempt(config, outgoing, request.fromPhoneNumberId ?? null);
         attempts.push({ provider: config.provider, role: config.role, mode: config.mode, result: result.id ? 'sent' : result.failure! });
         if (result.id) {
           status = 'sent';
@@ -176,11 +199,14 @@ export class MessagingSendService {
     // 3. The cost (only for a message the provider took) and the record.
     const recipientCountry = (to && parsePhoneNumberFromString(to)?.country) || company.country;
     return this.database.inTenant(tenantId, async (client) => {
-      const rate = status === 'sent' && used ? await this.channels.rateFor(client, used.id, recipientCountry, request.category) : null;
+      // WhatsApp: Meta's rate card (synced), else the provider's rate; SMS: the rate per part × parts.
+      const price = status === 'sent' && used ? await this.rateCard.priceFor(client, { channel: request.channel, configId: used.id, country: recipientCountry, category: request.category }) : null;
+      const cost = price ? RateCardService.costOf(price, request.channel === 'sms' ? smsParts(request.text ?? '') : 1) : null;
+      const rate = cost ? { price: cost.amount, currency: cost.currency } : null;
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO messaging.messages (brand_id, channel, kind, category, contact_id, to_phone, campaign_id, status, compliance, config_id, provider, failover, attempts,
-                                         provider_message_id, failure, cost, currency, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18) RETURNING id`,
+                                         provider_message_id, failure, cost, currency, created_by, broadcast_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18, $19) RETURNING id`,
         [
           request.brandId,
           request.channel,
@@ -200,13 +226,15 @@ export class MessagingSendService {
           rate?.price ?? null,
           rate?.currency ?? null,
           actorId,
+          request.broadcastId ?? null,
         ],
       );
       const id = rows[0]!.id;
       if (status === 'sent' && request.contactId) {
         await this.events.record(client, { contactId: request.contactId, type: 'message_sent', channel: request.channel, summary: { kind: request.kind, ...(request.template?.name ? { template: request.template.name } : {}) }, source: request.channel });
       }
-      await this.audit.record(client, {
+      // A broadcast's messages are audited once per broadcast (start and finish), not one by one.
+      if (!request.broadcastId) await this.audit.record(client, {
         action: 'send',
         record: { type: 'messaging_message', id, label: `${request.channel} · ${maskPhone(to ?? request.phone)}` },
         after: {
@@ -251,7 +279,7 @@ export class MessagingSendService {
   }
 
   /** One provider try. Mock: answered in-process. Live: only with the live switch on. */
-  private async attempt(config: ConfigRow, outgoing: OutgoingMessage): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | null }> {
+  private async attempt(config: ConfigRow, outgoing: OutgoingMessage, fromPhoneNumberId: string | null): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | null }> {
     const adapter = this.channels.adapterOf(config);
     let credentials;
     try {
@@ -259,6 +287,8 @@ export class MessagingSendService {
     } catch {
       return { id: null, failure: 'credential_rejected' };
     }
+    // M07-03: a broadcast picks its WhatsApp number (WD-46): Meta sends from that phone number id.
+    if (fromPhoneNumberId && config.channel === 'whatsapp' && config.provider === 'meta_cloud') credentials = { ...credentials, settings: { ...credentials.settings, phoneNumberId: fromPhoneNumberId } };
     const spec = adapter.buildSend(outgoing, credentials);
     let answer;
     try {

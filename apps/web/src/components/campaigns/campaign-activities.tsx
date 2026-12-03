@@ -295,6 +295,11 @@ function ActivitySheet(props: { page: ActivitiesPage; activity: Activity | null;
               {t('sends.fromActivity')}
             </Link>
           )}
+          {activity && (activity.type === 'whatsapp' || activity.type === 'sms') && (
+            <Link className="btn btn-outline" href={`/campaigns/broadcasts/new?activity=${activity.id}`}>
+              {t('broadcasts.fromActivity')}
+            </Link>
+          )}
           {activity && activity.type === 'email' && (
             <Link className="btn btn-outline" href={`/campaigns/sends/reports?campaignId=${page.campaign.id}`}>
               {t('emailReports.campaignReports')}

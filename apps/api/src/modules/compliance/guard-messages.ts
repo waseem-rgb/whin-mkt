@@ -24,6 +24,11 @@ const GUARD_MESSAGES = {
     ar: 'معرّف قالب DLT في الإرسال ({sent}) ليس المعرّف المسجّل لهذا القالب ({registered}).',
     hi: 'भेजने पर DLT टेम्पलेट आईडी ({sent}) इस टेम्पलेट के लिए पंजीकृत आईडी ({registered}) नहीं है।',
   },
+  dlt_text_mismatch: {
+    en: 'The message does not match the wording registered at DLT for this template. Send the registered text, with only the {#var#} parts filled in.',
+    ar: 'الرسالة لا تطابق الصياغة المسجّلة في DLT لهذا القالب. أرسل النص المسجّل مع ملء أجزاء {#var#} فقط.',
+    hi: 'संदेश इस टेम्पलेट के लिए DLT पर पंजीकृत शब्दों से मेल नहीं खाता। पंजीकृत टेक्स्ट भेजें, सिर्फ़ {#var#} वाले हिस्से भरें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type GuardCode = keyof typeof GUARD_MESSAGES;

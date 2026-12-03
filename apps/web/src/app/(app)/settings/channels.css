@@ -173,3 +173,24 @@
   gap: var(--sp-2) var(--sp-3);
   overflow-wrap: anywhere;
 }
+
+/* M07-05 / M07-06: SMS sender names (with type and, in India, the DLT header id) and the UAE local entity. */
+.settings-fieldset {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  min-inline-size: 0;
+}
+.settings-fieldset > legend {
+  padding-inline: var(--sp-1);
+  font-weight: 600;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)) auto;
+  align-items: end;
+  gap: var(--sp-2);
+}

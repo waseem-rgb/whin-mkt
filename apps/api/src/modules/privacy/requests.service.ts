@@ -637,6 +637,8 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       await client.query('UPDATE privacy.requests SET details = NULL WHERE contact_id = $1', [row.contact_id]);
       // M07-01: their WhatsApp / SMS replies (kept for the shared inbox) go too.
       const replies = await client.query('DELETE FROM messaging.inbound_messages WHERE contact_id = $1', [row.contact_id]);
+      // M07-03: the number a broadcast went to is blanked (the delivery row itself stays for the report).
+      await client.query('UPDATE messaging.broadcast_recipients SET phone = NULL WHERE contact_id = $1', [row.contact_id]);
       await this.history(client, row.id, 'erased', null, company.userName);
       // The audit entry says what was erased, never the erased values.
       await this.audit.record(client, {

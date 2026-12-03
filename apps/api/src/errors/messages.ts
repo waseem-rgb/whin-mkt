@@ -1318,6 +1318,52 @@ const MESSAGES = {
     ar: 'لهذا البلد وهذه الفئة سعر موجود بالفعل في القائمة.',
     hi: 'इस देश और श्रेणी की दर सूची में पहले से है।',
   },
+  // M07-03, M07-05, M07-06: broadcasts and SMS set-ups
+  messaging_rate_card_live_not_ready: {
+    en: "Fetching Meta's live rate card is not built yet. Switch live calls off to use the sample rate card on this computer.",
+    ar: 'جلب جدول أسعار Meta المباشر غير متاح بعد. أوقف الاتصالات المباشرة لاستخدام جدول الأسعار التجريبي على هذا الجهاز.',
+    hi: 'Meta का लाइव रेट कार्ड लाना अभी नहीं बना है। इस कंप्यूटर पर सैंपल रेट कार्ड के लिए लाइव कॉल बंद करें।',
+  },
+  messaging_broadcast_template_not_at_meta: {
+    en: 'This WhatsApp template is not approved by Meta in its language yet. Submit it in Content › Templates and wait for Meta to approve it.',
+    ar: 'قالب واتساب هذا لم تعتمده Meta بلغته بعد. أرسله من المحتوى › القوالب وانتظر اعتماد Meta.',
+    hi: 'यह WhatsApp टेम्पलेट अपनी भाषा में अभी Meta से स्वीकृत नहीं है। कंटेंट › टेम्पलेट से इसे भेजें और Meta की स्वीकृति का इंतज़ार करें।',
+  },
+  messaging_dlt_template_missing: {
+    en: 'In India every SMS must use a DLT-registered template. Add the DLT template id and the registered wording to this template in Settings › Channels › SMS first.',
+    ar: 'في الهند يجب أن تستخدم كل رسالة قصيرة قالبًا مسجّلًا في DLT. أضف معرّف قالب DLT والصياغة المسجّلة لهذا القالب أولًا في الإعدادات › القنوات › الرسائل القصيرة.',
+    hi: 'भारत में हर SMS को DLT में पंजीकृत टेम्पलेट इस्तेमाल करना होता है। पहले सेटिंग्स › चैनल › SMS में इस टेम्पलेट की DLT टेम्पलेट आईडी और पंजीकृत शब्द जोड़ें।',
+  },
+  messaging_broadcast_no_recipients: {
+    en: 'Nobody in this audience can receive the message (consent, number, brand). Check the audience breakdown.',
+    ar: 'لا يمكن لأحد في هذا الجمهور تلقي الرسالة (الموافقة، الرقم، العلامة). راجع تفاصيل الجمهور.',
+    hi: 'इस ऑडियंस में कोई भी संदेश नहीं पा सकता (सहमति, नंबर, ब्रांड)। ऑडियंस का ब्योरा देखें।',
+  },
+  messaging_broadcast_over_budget: {
+    en: "The cost estimate is more than what is left of the campaign's budget. Make the audience smaller or raise the campaign budget (it then needs approval again).",
+    ar: 'تقدير التكلفة أكبر من المتبقي في ميزانية الحملة. صغّر الجمهور أو ارفع ميزانية الحملة (وستحتاج إلى اعتماد جديد).',
+    hi: 'लागत का अनुमान कैंपेन के बचे बजट से ज़्यादा है। ऑडियंस छोटी करें या कैंपेन का बजट बढ़ाएँ (तब फिर से स्वीकृति चाहिए)।',
+  },
+  sms_sender_ad_prefix: {
+    en: 'In the UAE a promotional SMS sender name must start with AD- (for example AD-DESERT).',
+    ar: 'في الإمارات يجب أن يبدأ اسم مرسل الرسائل الترويجية بـ AD- (مثل AD-DESERT).',
+    hi: 'UAE में प्रचार SMS के भेजने वाले का नाम AD- से शुरू होना चाहिए (जैसे AD-DESERT)।',
+  },
+  sms_sender_too_long: {
+    en: 'A sender name may have at most 11 characters, AD- included.',
+    ar: 'يمكن أن يتكون اسم المرسل من 11 حرفًا كحد أقصى، بما في ذلك AD-.',
+    hi: 'भेजने वाले के नाम में ज़्यादा से ज़्यादा 11 अक्षर हो सकते हैं, AD- समेत।',
+  },
+  sms_sender_duplicate: {
+    en: 'This sender name is already in the list.',
+    ar: 'اسم المرسل هذا موجود في القائمة بالفعل.',
+    hi: 'भेजने वाले का यह नाम सूची में पहले से है।',
+  },
+  sms_sender_wrong_type: {
+    en: 'This sender name is registered for another kind of message. Pick a sender of the message’s type (promotional, transactional or service).',
+    ar: 'اسم المرسل هذا مسجّل لنوع آخر من الرسائل. اختر مرسلًا من نوع الرسالة (ترويجية أو معاملات أو خدمة).',
+    hi: 'भेजने वाले का यह नाम दूसरी तरह के संदेशों के लिए पंजीकृत है। संदेश के प्रकार (प्रचार, लेन-देन या सेवा) वाला भेजने वाला चुनें।',
+  },
   // M07-01: WhatsApp numbers
   messaging_live_off: {
     en: 'Live calls to Meta are switched off on this computer. Use the mock sign-up, or ask your administrator to switch live calls on.',

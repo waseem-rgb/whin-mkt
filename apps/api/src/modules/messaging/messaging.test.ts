@@ -75,7 +75,7 @@ describe('WhatsApp and SMS providers (M07-09)', () => {
     expect(lotusHome.brand.name).toBe('Lotus Home');
     expect(lotusHome.whatsapp.primary).toMatchObject({ id: SEED_MESSAGING.lotusWhatsApp, provider: 'mock', mode: 'mock', status: 'connected', secretLast4: null });
     expect(lotusHome.whatsapp.sender).toEqual({ displayNumber: '+912255550100' });
-    expect(lotusHome.sms.sender).toEqual({ senderId: 'LOTUSH', dltEntityId: SEED_DLT.entityId, dltHeaderId: SEED_DLT.headerId });
+    expect(lotusHome.sms.sender).toMatchObject({ senderId: 'LOTUSH', dltEntityId: SEED_DLT.entityId, dltHeaderId: SEED_DLT.headerId });
     expect(lotusHome.sms.primary.rates).toContainEqual({ country: 'IN', category: 'promotional', price: '0.1800', currency: 'INR' });
     expect(lotusHome.sms.primary.webhookUrl).toMatch(new RegExp(`/v1/messaging/webhooks/${SEED_MESSAGING.lotusSms}$`));
     expect(lotusHome.sms.failover).toBeNull();
@@ -83,7 +83,7 @@ describe('WhatsApp and SMS providers (M07-09)', () => {
     expect(JSON.stringify(body)).not.toMatch(/secrets|webhook_secret|whsec_/);
     // Desert Bloom: SMS with the AD- sender.
     const desertView = (await desert.get('/v1/messaging/channels').expect(200)).body.items[0];
-    expect(desertView.sms.sender).toEqual({ senderId: 'AD-DESERT' });
+    expect(desertView.sms.sender).toMatchObject({ senderId: 'AD-DESERT' });
   });
 
   it('roles: viewers read but cannot change; marketers cannot set up providers; agency sees its brands only; other companies get 404', async () => {

@@ -52,7 +52,8 @@ export type ProviderView = {
   updatedAt: string;
 };
 export type ChannelSetupView = { sender: ChannelSender; primary: ProviderView | null; failover: ProviderView | null };
-export type BrandMessagingView = { brand: { id: string; name: string }; whatsapp: ChannelSetupView; sms: ChannelSetupView };
+/** `country`: the company's (India set-ups show DLT fields; UAE ones the AD- senders and the local entity). */
+export type BrandMessagingView = { brand: { id: string; name: string }; country: string; whatsapp: ChannelSetupView; sms: ChannelSetupView };
 
 export const secretContext = (tenantId: string, configId: string, purpose: 'credentials' | 'webhook') => `${tenantId}/messaging/${configId}/${purpose}`;
 export const newWebhookSecret = () => `whsec_${randomBytes(24).toString('base64url')}`;
@@ -122,7 +123,8 @@ export class MessagingChannelsService {
   private async viewOf(client: pg.PoolClient, brand: { id: string; name: string }): Promise<BrandMessagingView> {
     const { rows } = await client.query<ConfigRow>('SELECT * FROM messaging.provider_configs WHERE brand_id = $1', [brand.id]);
     const rates = await this.rates(client, rows.map((row) => row.id));
-    const view: Partial<BrandMessagingView> = { brand };
+    const country = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.country;
+    const view: Partial<BrandMessagingView> = { brand, country };
     for (const channel of MESSAGING_CHANNELS) {
       const find = (role: ProviderRole) => rows.find((row) => row.channel === channel && row.role === role);
       const primary = find('primary');
@@ -159,16 +161,48 @@ export class MessagingChannelsService {
 
   // ------------------------------------------------------------ the sender
 
-  async saveSender(company: CompanyContext, brandId: string, channel: MessagingChannel, sender: ChannelSender): Promise<BrandMessagingView> {
+  async saveSender(company: CompanyContext, brandId: string, channel: MessagingChannel, input: ChannelSender): Promise<BrandMessagingView> {
     await this.database.inTenant(company.tenantId, async (client) => {
+      let sender = input;
       const brand = await this.brand(client, company, brandId);
       const before = await this.sender(client, brandId, channel);
+      // M07-06: an unchanged local entity keeps its check's answer; a changed one is checked again.
+      const entity = sender.localEntity;
+      if (entity && before.localEntity && entity.entityName === before.localEntity.entityName && entity.tradeLicence === before.localEntity.tradeLicence) {
+        sender = { ...sender, localEntity: before.localEntity };
+      }
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO messaging.channel_settings (brand_id, channel, sender, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)
          ON CONFLICT (tenant_id, brand_id, channel) DO UPDATE SET sender = EXCLUDED.sender, updated_by = EXCLUDED.updated_by, updated_at = now() RETURNING id`,
         [brandId, channel, JSON.stringify(sender), company.userId],
       );
-      await this.audit.record(client, { action: 'update', record: { type: 'messaging_sender', id: rows[0]!.id, label: `${brand.name} · ${channel}` }, before: { ...before }, after: { ...sender } });
+      await this.audit.record(client, { action: 'update', record: { type: 'messaging_sender', id: rows[0]!.id, label: `${brand.name} · ${channel}` }, before: senderAudit(before), after: senderAudit(sender) });
+    });
+    return this.get(company, brandId);
+  }
+
+  /**
+   * M07-06: checks the UAE local entity (trade licence + entity name) of a brand's SMS set-up. On
+   * this computer a mock register answers (WD-53): a licence starting "0000" is not found, any
+   * other well-formed one is verified. Promotional SMS need a verified entity (Compliance guard).
+   */
+  async verifyLocalEntity(company: CompanyContext, brandId: string, now = new Date()): Promise<BrandMessagingView> {
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const brand = await this.brand(client, company, brandId);
+      const sender = await this.sender(client, brandId, 'sms');
+      if (!sender.localEntity) throw ApiError.invalidFields([{ field: 'localEntity.tradeLicence', code: 'field_required' }]);
+      const status = sender.localEntity.tradeLicence.startsWith('0000') ? 'failed' : 'verified';
+      const next = { ...sender, localEntity: { ...sender.localEntity, status, checkedAt: now.toISOString() } } as ChannelSender;
+      const { rows } = await client.query<{ id: string }>(
+        `UPDATE messaging.channel_settings SET sender = $3, updated_by = $4, updated_at = now() WHERE brand_id = $1 AND channel = $2 RETURNING id`,
+        [brandId, 'sms', JSON.stringify(next), company.userId],
+      );
+      await this.audit.record(client, {
+        action: 'test',
+        record: { type: 'messaging_sender', id: rows[0]!.id, label: `${brand.name} · sms` },
+        before: { localEntity: sender.localEntity.status },
+        after: { localEntity: status, tradeLicence: sender.localEntity.tradeLicence, entityName: sender.localEntity.entityName, register: 'mock' },
+      });
     });
     return this.get(company, brandId);
   }
@@ -337,6 +371,16 @@ export class MessagingChannelsService {
       return 'provider_unreachable';
     }
   }
+}
+
+/** A sender as flat audit values (headers and the local entity as one line each). */
+function senderAudit(sender: ChannelSender): Record<string, string | null> {
+  const { headers, localEntity, ...rest } = sender;
+  return {
+    ...Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value ?? null])),
+    ...(headers ? { headers: headers.map((header) => `${header.name}:${header.type}${header.dltHeaderId ? `:${header.dltHeaderId}` : ''}`).join(', ') } : {}),
+    ...(localEntity ? { localEntity: `${localEntity.entityName} · ${localEntity.tradeLicence} · ${localEntity.status}` } : {}),
+  };
 }
 
 /** Settings as flat audit values. */

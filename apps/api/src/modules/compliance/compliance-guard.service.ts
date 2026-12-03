@@ -17,6 +17,7 @@ import { PURPOSE_OF_CHANNEL } from '../contacts/consent.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import type { Category, Channel, ConsentStatus, LoadedPack, Send } from '../country-packs/pack-types.js';
 import { DND_REGISTRY, type DndRegistry, dndStatusOf } from './dnd-registry.js';
+import { matchesDlt } from './dlt-match.js';
 import { type GuardCode, guardTexts } from './guard-messages.js';
 
 export type GuardDecision = 'allow' | 'warn' | 'block';
@@ -32,6 +33,8 @@ export type GuardTemplate = {
   whatsappCategory?: Category | null;
   language?: string | null;
   hasOptOutButton?: boolean;
+  /** M07-05, India SMS: the wording registered at DLT ({#var#} placeholders); the text must match it. */
+  dltText?: string | null;
 };
 
 export type GuardContext = {
@@ -43,6 +46,8 @@ export type GuardContext = {
   sender?: Send['sender'];
   template?: GuardTemplate | null;
   content?: { text?: string; language?: string };
+  /** M07-06: what the brand's set-up says about the sending company (UAE: a verified local entity). */
+  company?: { hasLocalEntity?: boolean };
 };
 
 /** A contact (preferred: consent is read from the ledger), or a bare number / address. */
@@ -166,6 +171,10 @@ export class ComplianceGuardService {
           if (!sender.dltTemplateId) sender.dltTemplateId = template.dltTemplateId;
           else if (sender.dltTemplateId !== template.dltTemplateId) own('dlt_template_mismatch', 'guard.template', { sent: sender.dltTemplateId, registered: template.dltTemplateId });
         }
+        // M07-05: the message must be the registered DLT wording, variables filled in.
+        if (context.channel === 'sms' && template.dltText && context.content?.text !== undefined && !matchesDlt(context.content.text, template.dltText)) {
+          own('dlt_text_mismatch', 'guard.template');
+        }
         if (context.channel === 'whatsapp') {
           if (!sender.whatsappTemplateId && template.id) sender.whatsappTemplateId = template.id;
           if (!sender.whatsappTemplateCategory && template.whatsappCategory) sender.whatsappTemplateCategory = template.whatsappCategory;
@@ -188,7 +197,11 @@ export class ComplianceGuardService {
         },
         sender,
         ...(context.content ? { content: context.content } : {}),
-        company: { country: company.country, ...(company.jurisdiction ? { jurisdiction: company.jurisdiction } : {}) },
+        company: {
+          country: company.country,
+          ...(company.jurisdiction ? { jurisdiction: company.jurisdiction } : {}),
+          ...(context.company?.hasLocalEntity !== undefined ? { hasLocalEntity: context.company.hasLocalEntity } : {}),
+        },
       };
       const result = this.packs.checkAllLanguages(pack, send, now);
       for (const reason of result.reasons) reasons.push({ code: reason.code, rule: reason.rule, outcome: reason.outcome, params: reason.params, text: reason.text, message: reason.text[language] });

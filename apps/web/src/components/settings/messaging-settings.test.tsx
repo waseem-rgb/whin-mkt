@@ -37,6 +37,7 @@ const mockSms = (id: string, role: 'primary' | 'failover'): MessagingProviderVie
 
 const home: MessagingBrand = {
   brand: { id: 'b1', name: 'Lotus Home' },
+  country: 'IN',
   whatsapp: { sender: { displayNumber: '+912255550100' }, primary: null, failover: null },
   sms: { sender: { senderId: 'LOTUSH', dltEntityId: '1101000000000012345', dltHeaderId: '1105000000000067890' }, primary: mockSms('p1', 'primary'), failover: null },
 };
@@ -54,7 +55,7 @@ describe('Settings › Channels › WhatsApp and SMS (M07-09)', () => {
 
   it('SMS: DLT sender, primary provider with its webhook, rates as decimal text, set up a failover', () => {
     renderIn('en', <MessagingSettings {...base} channel="sms" />);
-    expect(screen.getByText('LOTUSH')).toBeInTheDocument();
+    expect(screen.getAllByText('LOTUSH').length).toBeGreaterThan(0);
     expect(screen.getByText('1101000000000012345')).toBeInTheDocument();
     const primary = screen.getByRole('region', { name: 'Main provider' });
     expect(within(primary).getByText('Connected')).toBeInTheDocument();

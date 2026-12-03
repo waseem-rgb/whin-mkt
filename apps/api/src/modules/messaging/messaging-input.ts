@@ -21,35 +21,100 @@ export function parseRole(value: string): ProviderRole {
 
 // ---------------------------------------------------------------- the sender
 
-export type SmsSender = { senderId?: string; dltEntityId?: string; dltHeaderId?: string };
+/** M07-05 / M07-06: an SMS sender name (India: a DLT header) and the messages it may carry. */
+export const HEADER_TYPES = ['promotional', 'transactional', 'service'] as const;
+export type HeaderType = (typeof HEADER_TYPES)[number];
+export type SmsHeader = { name: string; type: HeaderType; dltHeaderId?: string };
+/** M07-06 (UAE): the locally licensed company promotional SMS go out for, and its (mock) check. */
+export type LocalEntity = { entityName: string; tradeLicence: string; status: 'not_verified' | 'verified' | 'failed'; checkedAt?: string };
+export type SmsSender = { senderId?: string; dltEntityId?: string; dltHeaderId?: string; headers?: SmsHeader[]; localEntity?: LocalEntity };
 export type WhatsAppSender = { displayNumber?: string };
 export type ChannelSender = SmsSender & WhatsAppSender;
 
-export function parseSender(channel: MessagingChannel, body: unknown, defaultCountry: string): ChannelSender {
+/** UAE promotional sender names: "AD-" and at most 11 characters in all (the pack's rule). */
+export const UAE_PROMO_PREFIX = 'AD-';
+export const UAE_SENDER_MAX = 11;
+
+/**
+ * The sender of a channel. `country` is the company's: India set-ups take DLT ids (entity, headers
+ * with their DLT header id and type); UAE set-ups take sender names (promotional ones "AD-…", at
+ * most 11 characters) and the local entity (name + trade licence), and never DLT fields.
+ */
+export function parseSender(channel: MessagingChannel, body: unknown, country: string): ChannelSender {
   const input = asObject(body);
   const problems: FieldProblem[] = [];
   const out: ChannelSender = {};
-  const allowed = channel === 'sms' ? ['senderId', 'dltEntityId', 'dltHeaderId'] : ['displayNumber'];
-  for (const key of Object.keys(input)) if (!allowed.includes(key)) problems.push({ field: key, code: 'field_invalid' });
-  const text = (key: keyof SmsSender, pattern: RegExp) => {
+  const india = country === 'IN';
+  const uae = country === 'AE';
+  const allowed = channel === 'sms' ? ['senderId', 'headers', ...(uae ? ['localEntity'] : ['dltEntityId', 'dltHeaderId'])] : ['displayNumber'];
+  for (const key of Object.keys(input)) {
     const value = input[key];
-    if (value === undefined || value === null || value === '') return;
+    if (!allowed.includes(key) && value !== undefined && value !== null && value !== '') problems.push({ field: key, code: 'field_invalid' });
+  }
+  const text = (key: 'senderId' | 'dltEntityId' | 'dltHeaderId', pattern: RegExp) => {
+    const value = input[key];
+    if (value === undefined || value === null || value === '' || !allowed.includes(key)) return;
     if (typeof value !== 'string' || !pattern.test(value.trim())) problems.push({ field: key, code: 'field_invalid' });
     else out[key] = value.trim();
   };
   if (channel === 'sms') {
     // Alphanumeric sender name (≤ 11, e.g. AD-DESERT, LOTUSH) or a number. The AD- prefix and
-    // length rules are the country pack's, checked by the Compliance guard on every send.
+    // length rules are the country pack's, checked by the Compliance guard on every send too.
     text('senderId', /^([A-Za-z0-9-]{2,15}|\+?[0-9]{3,15})$/);
     text('dltEntityId', /^[0-9]{10,25}$/);
     text('dltHeaderId', /^[A-Za-z0-9-]{1,30}$/);
+    if (uae && out.senderId?.toUpperCase().startsWith(UAE_PROMO_PREFIX) && out.senderId.length > UAE_SENDER_MAX) problems.push({ field: 'senderId', code: 'sms_sender_too_long' });
+    if (input.headers !== undefined && input.headers !== null) {
+      if (!Array.isArray(input.headers) || input.headers.length > 20) problems.push({ field: 'headers', code: 'field_invalid' });
+      else {
+        const headers: SmsHeader[] = [];
+        const seen = new Set<string>();
+        input.headers.forEach((item, index) => {
+          const row = asObject(item);
+          const at = `headers[${index}]`;
+          const name = typeof row.name === 'string' ? row.name.trim() : '';
+          const type = row.type as HeaderType;
+          const dltHeaderId = typeof row.dltHeaderId === 'string' ? row.dltHeaderId.trim() : '';
+          if (!/^[A-Za-z0-9-]{2,15}$/.test(name)) problems.push({ field: `${at}.name`, code: name ? 'field_invalid' : 'field_required' });
+          if (!(HEADER_TYPES as readonly unknown[]).includes(type)) problems.push({ field: `${at}.type`, code: row.type === undefined ? 'field_required' : 'invalid_choice' });
+          if (uae) {
+            if (type === 'promotional' && !name.toUpperCase().startsWith(UAE_PROMO_PREFIX)) problems.push({ field: `${at}.name`, code: 'sms_sender_ad_prefix' });
+            if (name.length > UAE_SENDER_MAX) problems.push({ field: `${at}.name`, code: 'sms_sender_too_long' });
+            if (row.dltHeaderId !== undefined && row.dltHeaderId !== null && row.dltHeaderId !== '') problems.push({ field: `${at}.dltHeaderId`, code: 'field_invalid' });
+          } else if (name.length > UAE_SENDER_MAX) problems.push({ field: `${at}.name`, code: 'sms_sender_too_long' });
+          if (india && !/^[A-Za-z0-9-]{1,30}$/.test(dltHeaderId)) problems.push({ field: `${at}.dltHeaderId`, code: dltHeaderId ? 'field_invalid' : 'field_required' });
+          if (seen.has(name.toUpperCase())) problems.push({ field: `${at}.name`, code: 'sms_sender_duplicate' });
+          seen.add(name.toUpperCase());
+          headers.push({ name, type, ...(dltHeaderId && !uae ? { dltHeaderId } : {}) });
+        });
+        if (headers.length) out.headers = headers;
+      }
+    }
+    if (uae && input.localEntity !== undefined && input.localEntity !== null) {
+      const raw = asObject(input.localEntity);
+      const entityName = typeof raw.entityName === 'string' ? raw.entityName.replace(/\s+/g, ' ').trim() : '';
+      const tradeLicence = typeof raw.tradeLicence === 'string' ? raw.tradeLicence.trim().toUpperCase() : '';
+      if (entityName || tradeLicence) {
+        if (entityName.length < 2 || entityName.length > 120 || /[<>]/.test(entityName)) problems.push({ field: 'localEntity.entityName', code: entityName ? 'field_invalid' : 'field_required' });
+        if (!/^[A-Z0-9][A-Z0-9/-]{3,29}$/.test(tradeLicence)) problems.push({ field: 'localEntity.tradeLicence', code: tradeLicence ? 'field_invalid' : 'field_required' });
+        // The check's answer is never the caller's: a saved entity starts "not verified".
+        out.localEntity = { entityName, tradeLicence, status: 'not_verified' };
+      }
+    }
   } else if (input.displayNumber !== undefined && input.displayNumber !== null && input.displayNumber !== '') {
-    const phone = typeof input.displayNumber === 'string' ? toE164(input.displayNumber, defaultCountry) : null;
+    const phone = typeof input.displayNumber === 'string' ? toE164(input.displayNumber, country) : null;
     if (!phone) problems.push({ field: 'displayNumber', code: 'phone_invalid' });
     else out.displayNumber = phone;
   }
   if (problems.length) throw ApiError.invalidFields(problems);
   return out;
+}
+
+/** The header that carries a category: promotional → promotional; transactional → transactional; the rest → service. */
+export function headerTypeFor(category: string): HeaderType {
+  if (category === 'promotional') return 'promotional';
+  if (category === 'transactional') return 'transactional';
+  return 'service';
 }
 
 // ---------------------------------------------------------------- a provider set-up
