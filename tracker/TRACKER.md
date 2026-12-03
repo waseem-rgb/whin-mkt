@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 60 of 106 stories done (57%) · To do: 44 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 60
+**Progress:** 60 of 106 stories done (57%) · To do: 44 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 60
 
 ## Modules
 
@@ -151,7 +151,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-02 | Landing page builder | Must | L | To do |  |  |
 | M08-03 | Pop-ups | Could | S | To do |  |  |
 | M08-04 | Lead scoring model | Must | M | Done | `story/M08-04-lead-scoring-model` | 2026-12-03 |
-| M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | In progress | `story/M08-05-mql-sql-hand-off-built-in-pipeline-crm-w` |  |
+| M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | Built | `story/M08-05-mql-sql-hand-off-built-in-pipeline-crm-w` |  |
 | M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | To do |  |  |
 | M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
 | M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | To do |  |  |
