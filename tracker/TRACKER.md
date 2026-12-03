@@ -17,7 +17,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
-| M09 | Journeys and automation [4] | MVP | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M09-journeys-and-automation.md) |
+| M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -158,7 +158,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-09 | One lead inbox with instant auto-reply | Must | L | Done | `story/M08-09-one-lead-inbox-with-instant-auto-reply` | 2026-12-03 |
 | M08-10 | Cost per lead and ROI by lead source | Should | M | Done | `story/M08-10-cost-per-lead-and-roi-by-lead-source` | 2026-12-03 |
 
-## M09 · Journeys and automation — Building
+## M09 · Journeys and automation — In review
 
 Visual journey builder, triggers, waits, splits, drips, journey agent.
 

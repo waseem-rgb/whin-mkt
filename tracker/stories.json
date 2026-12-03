@@ -142,8 +142,8 @@
    ],
    "phase": "MVP",
    "summary": "Visual journey builder, triggers, waits, splits, drips, journey agent.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M09-review.md",
    "handTest": "docs/testing/M09-journeys-and-automation.md",
    "closedAt": null
   },
