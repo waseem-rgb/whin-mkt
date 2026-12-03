@@ -49,6 +49,10 @@ describe('email providers and sending domains (M06-06, M06-01)', () => {
     const list = (await owner.get('/v1/brands').expect(200)).body.items as { id: string; name: string }[];
     const desertList = (await desert.get('/v1/brands').expect(200)).body.items as { id: string; name: string }[];
     brands = Object.fromEntries([...list, ...desertList].map((brand) => [brand.name, brand.id]));
+    // The seed stores the warm-up start as a UTC calendar date when the test database is made; a run
+    // that crosses UTC midnight would then see day 7. Pin it to "5 days before today" by this test's clock.
+    const startedOn = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+    await asAdmin((client) => client.query(`UPDATE email.sending_domains SET warmup_started_on = $1 WHERE domain = 'mail.lotus-home.example'`, [startedOn]));
   });
   afterAll(async () => {
     await app.close();
