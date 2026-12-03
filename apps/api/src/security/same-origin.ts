@@ -28,6 +28,8 @@ export const LEAD_WEBHOOK_ROUTE = '/v1/public/lead-sources/:sourceId';
 export const AD_LEAD_WEBHOOK_ROUTE = '/v1/public/ad-leads/:id';
 /** M08-08: the telephony provider's signed missed-call webhook: same exemption. */
 export const MISSED_CALL_WEBHOOK_ROUTE = '/v1/public/missed-calls/:id';
+/** M08-07: a lead site's signed webhook (enquiries and forwarded notification emails): same exemption. */
+export const SITE_LEAD_WEBHOOK_ROUTE = '/v1/public/site-leads/:id';
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
@@ -48,7 +50,7 @@ const WEBHOOK_PATH = /^\/v1\/integrations\/(finance|crm)\/webhooks\/?$/;
 const EMAIL_WEBHOOK_PATH = /^\/v1\/email\/webhooks\/[0-9a-f-]{36}$/;
 const MESSAGING_WEBHOOK_PATH = /^\/v1\/messaging\/webhooks\/[0-9a-f-]{36}$/;
 const LEAD_WEBHOOK_PATH = /^\/v1\/public\/lead-sources\/[0-9a-f-]{36}$/;
-const AD_LEAD_WEBHOOK_PATH = /^\/v1\/public\/(ad-leads|missed-calls)\/[0-9a-f-]{36}$/;
+const AD_LEAD_WEBHOOK_PATH = /^\/v1\/public\/(ad-leads|missed-calls|site-leads)\/[0-9a-f-]{36}$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);

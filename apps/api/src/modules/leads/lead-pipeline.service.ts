@@ -15,7 +15,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
-import { ApiError } from '../../errors/api-error.js';
+import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { maskEmail } from '../audit/audit-values.js';
 import { maskName } from '../ai/redaction.js';
@@ -108,12 +108,15 @@ export type LeadRow = {
   handed_by_name: string | null;
   /** M08-06 / M08-08: the ad that brought the lead. */
   ad: Record<string, string> | null;
+  /** M08-10: the amount of a won deal (its own currency). */
+  won_amount: string | null;
+  won_currency: string | null;
 };
 
 export const LEAD_SELECT = `SELECT r.id, r.brand_id, b.name AS brand_name, r.contact_id, c.display_name, c.email, c.phone, c.whatsapp, c.city, c.country, c.language AS contact_language, c.crm_id AS crm_contact_id,
   r.title, r.status, r.stage, r.sales_status, r.status_reason, r.owner_id, r.owner_name, r.source, r.system, r.crm_id, r.crm_status, r.crm_error, r.crm_synced_at,
   r.utm, r.campaign_id, cm.name AS campaign_name, r.consent_basis, r.score, r.mql_at, r.sql_at, r.accepted_at, r.contacted_at, r.sla_due_at, r.sla_alerted_at, r.sla_request_id,
-  r.auto_reply, r.auto_reply_due_at, r.ai_line, r.ai_summary, r.details, r.channel, r.created_at, r.updated_at, r.closed_at, r.last_activity_at, r.handed_by_name, r.ad
+  r.auto_reply, r.auto_reply_due_at, r.ai_line, r.ai_summary, r.details, r.channel, r.created_at, r.updated_at, r.closed_at, r.last_activity_at, r.handed_by_name, r.ad, r.won_amount::text AS won_amount, r.won_currency
   FROM pipeline.records r JOIN tenant.brands b ON b.id = r.brand_id LEFT JOIN contacts.contacts c ON c.id = r.contact_id LEFT JOIN campaigns.campaigns cm ON cm.id = r.campaign_id`;
 
 type SettingsRow = { owner_rules: OwnerRule[]; fallback_owner_id: string | null; round_robin: Record<string, number>; sla: SlaSettings; auto_handoff: AutoHandoff; updated_by_name: string; updated_at: Date | null };
@@ -514,6 +517,8 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
         acceptedAt: iso(row.accepted_at),
         contactedAt: iso(row.contacted_at),
         closedAt: iso(row.closed_at),
+        won: row.won_amount !== null && row.won_currency ? { amount: row.won_amount.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''), currency: row.won_currency } : null,
+        companyCurrency: (await client.query<{ currency: string }>(`SELECT currency FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.currency,
         autoReply: reply ? { ...lead.autoReply, template: reply.template ?? null, reasons: reply.reasons ?? [], failure: reply.failure ?? null } : lead.autoReply,
         summary: summary ? { text: summary.text, at: summary.at } : null,
         history,
@@ -543,7 +548,7 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
   /** POST /v1/leads/:id/move { action | column, reason? }: hand to sales, accept, reject, won, lost, mark MQL. */
   async move(company: CompanyContext, id: string, body: unknown, language: Language, now = new Date()) {
     if (!can(company, 'contacts:edit')) throw ApiError.forbidden();
-    const input = objectWithOnly(body, ['action', 'column', 'reason', 'ownerId']);
+    const input = objectWithOnly(body, ['action', 'column', 'reason', 'ownerId', 'amount', 'currency']);
     const action = (typeof input.action === 'string' && (ACTIONS as readonly string[]).includes(input.action) ? input.action : typeof input.column === 'string' && (COLUMNS as readonly string[]).includes(input.column) ? actionForColumn(input.column as Column) : null) as Action | null;
     if (!action) throw ApiError.invalidFields([{ field: 'action', code: 'invalid_choice' }]);
     const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim().slice(0, 300) : null;
@@ -554,9 +559,46 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
       if (row.system === 'crm' && ['accept', 'reject', 'won', 'lost'].includes(action)) throw new ApiError(409, 'lead_crm_owned');
       if (action === 'hand_off' && input.ownerId !== undefined && input.ownerId !== null) await this.setOwner(client, company, row, input.ownerId, now);
       await this.applyMove(client, row, action, reason, { name: company.userName, system: false }, now);
+      // M08-10: the deal's amount, typed on "Won" (optional; can be added later).
+      if (action === 'won' && input.amount !== undefined && input.amount !== null && input.amount !== '') await this.saveWonAmount(client, row, input.amount, input.currency, company.userName, now);
       handedOff = action === 'hand_off';
     });
     if (handedOff) await this.syncCrm(company.tenantId, now, id);
+    return this.get(company, id, language, now);
+  }
+
+  /** M08-10: checks an amount ("125000.50", up to the currency's decimals) and its currency. */
+  private readMoney(amount: unknown, currency: unknown): { amount: string; currency: string } {
+    const problems: FieldProblem[] = [];
+    const text = typeof amount === 'number' ? String(amount) : typeof amount === 'string' ? amount.trim().replace(/,/g, '') : '';
+    const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+    if (!/^[A-Z]{3}$/.test(code) || !Intl.supportedValuesOf('currency').includes(code)) problems.push({ field: 'currency', code: 'invalid_choice' });
+    const match = /^(\d{1,14})(?:\.(\d{1,4}))?$/.exec(text);
+    if (!match) problems.push({ field: 'amount', code: 'field_invalid' });
+    else if (!problems.length) {
+      const decimals = new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits ?? 2;
+      if (/[1-9]/.test((match[2] ?? '').slice(decimals))) problems.push({ field: 'amount', code: 'field_invalid' });
+    }
+    if (problems.length) throw ApiError.invalidFields(problems);
+    return { amount: text, currency: code };
+  }
+
+  private async saveWonAmount(client: pg.PoolClient, row: LeadRow, amount: unknown, currency: unknown, by: string, now: Date): Promise<void> {
+    const money = this.readMoney(amount, currency);
+    await client.query('UPDATE pipeline.records SET won_amount = $2::numeric, won_currency = $3, updated_at = $4 WHERE id = $1', [row.id, money.amount, money.currency, now]);
+    await this.event(client, row.id, 'won_amount', { amount: money.amount, currency: money.currency }, by, now);
+    await this.audit.record(client, { action: 'update', record: { type: 'pipeline_record', id: row.id, label: 'lead' }, before: { wonAmount: row.won_amount, wonCurrency: row.won_currency }, after: { wonAmount: money.amount, wonCurrency: money.currency } });
+  }
+
+  /** POST /v1/leads/:id/won-amount { amount, currency }: the amount of a won deal (typed later, or corrected). */
+  async setWonAmount(company: CompanyContext, id: string, body: unknown, language: Language, now = new Date()) {
+    if (!can(company, 'contacts:edit')) throw ApiError.forbidden();
+    const input = objectWithOnly(body, ['amount', 'currency']);
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.visibleLead(client, company, id, true);
+      if (row.status !== 'won') throw new ApiError(409, 'lead_move_not_allowed');
+      await this.saveWonAmount(client, row, input.amount, input.currency, company.userName, now);
+    });
     return this.get(company, id, language, now);
   }
 
@@ -811,6 +853,16 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
          closed_at = CASE WHEN $7 THEN coalesce(closed_at, $6) ELSE NULL END, contacted_at = coalesce(contacted_at, $6), updated_at = $6 WHERE id = $1`,
       [lead.id, next.status, next.sales, outcome, reason, now, closed],
     );
+    // M08-10: WHIN-CRM may send the deal's amount with "won" ({ amount, currency }).
+    const money = event.data.amount && typeof event.data.amount === 'object' ? (event.data.amount as Record<string, unknown>) : null;
+    if (outcome === 'won' && money) {
+      try {
+        const checked = this.readMoney(money.amount, money.currency);
+        await client.query('UPDATE pipeline.records SET won_amount = $2::numeric, won_currency = $3 WHERE id = $1', [lead.id, checked.amount, checked.currency]);
+      } catch {
+        // A malformed amount is ignored (the status still applies); a person can type it on the lead.
+      }
+    }
     await this.withdrawAlert(client, lead);
     await this.event(client, lead.id, 'crm_status', { status: outcome, ...(reason ? { reason } : {}) }, 'WHIN-CRM', now);
     await this.audit.record(client, {

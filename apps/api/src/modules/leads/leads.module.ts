@@ -22,6 +22,10 @@ import { LeadIntakeService } from './lead-intake.service.js';
 import { ContactScoreController, FormsController, PublicFormConfirmController, PublicFormsController, ScoringController, ScoringWeightsController } from './leads.controller.js';
 import { ScoringWeightsSuggestions } from './scoring-weights.js';
 import { ScoringService } from './scoring.service.js';
+import { LeadRoiService } from './lead-roi.service.js';
+import { QualifyingService } from './qualifying.service.js';
+import { LeadRoiController, PublicSiteLeadsController, QualifyingController, SiteLeadsController } from './site-leads.controller.js';
+import { SiteLeadsService } from './site-leads.service.js';
 
 /**
  * M08: lead generation, capture and scoring. LeadIntakeService is the one way every lead source
@@ -33,8 +37,8 @@ import { ScoringService } from './scoring.service.js';
  */
 @Module({
   imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule, InboxModule, EmailModule, MessagingModule],
-  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController, /* M08-06, M08-08 */ AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController],
-  providers: [AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
+  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController, /* M08-06, M08-08 */ AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController, /* M08-07, M08-10, M08-08 */ SiteLeadsController, PublicSiteLeadsController, LeadRoiController, QualifyingController],
+  providers: [SiteLeadsService, LeadRoiService, QualifyingService, AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
   exports: [LeadIntakeService, ScoringService, LeadPipelineService, /* M08-02 */ FormsPublicService],
 })
 export class LeadsModule {}

@@ -18,6 +18,7 @@ import { seedEmailReportSamples, seedEmailSamples, seedSendSamples } from './see
 import { seedMessagingSamples, seedWhatsAppSamples, seedBroadcastSamples } from './seed-messaging.ts';
 import { seedConversationPushSamples } from './seed-conversations-push.ts';
 import { seedAdLeadSamples } from './seed-ad-leads.ts';
+import { seedSiteRoiSamples } from './seed-sites-roi.ts';
 import { seedLeadPipeline } from './seed-lead-pipeline.ts';
 import { seedLeadSamples } from './seed-leads.ts';
 import { seedPageSamples } from './seed-pages.ts';
@@ -190,6 +191,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       if (company.country === 'IN') await seedAdLeadSamples(client, company.country, { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test'), manager: person('manager@lotusretail.test') });
       // M08-02, M08-03: landing pages (Lotus Home's Diwali gift guide, published v2 on diwali.lotus-home.example; Desert Bloom's Arabic draft) and an A/B pop-up with results.
       await seedPageSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
+      // M08-07, M08-10, M08-08: lead sites (Lotus Home on IndiaMART by email with two leads, one won ₹72,000; Desert Bloom on Bayut with one won lead, AED 9,500), the IndiaMART subscription cost and Lotus Home's WhatsApp qualifying flow.
+      await seedSiteRoiSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

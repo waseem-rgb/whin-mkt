@@ -59,7 +59,7 @@ export type IntakeInput = {
   consentPending: boolean;
   /** Where the proof says it came from ("Form "X" v2 on https://…"). */
   proof: string;
-  ledgerSource: 'form' | 'form_double_opt_in' | 'api' | 'import' | 'lead_webhook' | 'ad_lead_form';
+  ledgerSource: 'form' | 'form_double_opt_in' | 'api' | 'import' | 'lead_webhook' | 'ad_lead_form' | 'lead_site';
   /** M08-06 / M08-08: the ad that brought the lead (platform, campaign, ad set, ad, form; CTWA headline). */
   ad?: Record<string, string> | null;
   /** M08-09: with no consent given, what the source allows (default: service reply only). */

@@ -35,6 +35,16 @@ export const SOURCES = [
   'click_to_whatsapp',
   'missed_call',
   'website_chat',
+  // M08-07: one source per lead site ('directory' is "Other directory").
+  'site_indiamart',
+  'site_justdial',
+  'site_sulekha',
+  'site_ninetynineacres',
+  'site_magicbricks',
+  'site_housing',
+  'site_bayut',
+  'site_propertyfinder',
+  'site_dubizzle',
 ] as const;
 export type LeadSource = (typeof SOURCES)[number];
 

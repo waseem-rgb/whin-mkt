@@ -143,6 +143,14 @@ export class LeadInboxController {
   crmMockStatus(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown) {
     return this.pipeline.crmMockStatus(company, id, body, auth.user.language);
   }
+
+  /** M08-10: the amount of a won deal (typed after "Won", or corrected). */
+  @Post(':id/won-amount')
+  @HttpCode(200)
+  @RequirePermission('contacts:edit')
+  wonAmount(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown) {
+    return this.pipeline.setWonAmount(company, id, body, auth.user.language);
+  }
 }
 
 /** M08-09: the brands' webhook / Zapier / Make lead sources (Settings › Lead pipeline). */

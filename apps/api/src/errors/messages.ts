@@ -1866,6 +1866,11 @@ const MESSAGES = {
     ar: 'هذا الرقم معدّ بالفعل كرقم للمكالمات الفائتة.',
     hi: 'यह नंबर पहले से मिस्ड-कॉल नंबर के रूप में सेट है।',
   },
+  site_lead_parse_failed: {
+    en: 'No lead could be read from this message: it needs an email address or a phone number in the site\'s usual layout.',
+    ar: 'تعذّرت قراءة عميل محتمل من هذه الرسالة: يلزم بريد إلكتروني أو رقم هاتف بالتنسيق المعتاد للموقع.',
+    hi: 'इस संदेश से कोई लीड नहीं पढ़ी जा सकी: इसमें साइट के सामान्य ढाँचे में ईमेल पता या फ़ोन नंबर होना चाहिए।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
