@@ -243,3 +243,12 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M11-03 | Short links live on this app's own address (`/l/<code>`); a brand's own short domain is not built | With custom domains for links (later wave) |
 | M11-03 | Short-link clicks keep only the time and the referring host: no country, device or unique-clicker counts | Later (would need consent for anything per person) |
 | M11-03 | Bulk links are typed as lines or filled from a campaign's activities; no CSV upload | Later, if testers ask |
+| M11-04 | Page, source and campaign numbers count only visitors who agreed to analytics; anonymous views are a per-day total only (no page, no source), so pages of a site with few consents look small (WD-137) | By design (consent first) |
+| M11-04 | The "all page views" total uses UTC days while the tables use the company's days (WD-137) | When the anonymous counts are kept per company day |
+| M11-04 | Live polls every 15 seconds (no push); it shows only visitors with consent | Later, if real time is needed |
+| M11-04 | Goal events are matched by name only (no rule on a page or a value); no goal value or revenue per page | Later (revenue per page would need budget:view, WD-125) |
+| M11-04 | Form answers are credited to the page path the form recorded (any host): two sites of one brand with the same path are added together | Later, per site host |
+| M11-05 | The SEO check never fetches a real website: on this computer and in tests the crawler and link checker are mocks with sample pages (WD-140) | Hosting phase (a real crawler with robots.txt, an allow-list and time limits) |
+| M11-05 | Speed is an estimate from page weight, not a measured load (no Lighthouse / Core Web Vitals); image sizes of our own pages are estimated at 120 KB each (WD-139) | With a real crawler |
+| M11-05 | AI titles and descriptions can be saved only into this app's own landing pages; for the brand's own website the issue list says what to change by hand | When a CMS connection exists |
+| M11-05 | No sitemap, robots.txt, canonical, structured data or search-console checks; no scheduled re-check (only "Check again") | Later wave |

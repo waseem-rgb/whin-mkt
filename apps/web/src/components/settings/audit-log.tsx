@@ -112,6 +112,8 @@ const RECORD_TYPES = [
   "consent_banner",
   "utm_rules",
   "tracked_link",
+  "page_analytics",
+  "seo_check",
 ];
 
 function camel(code: string): string {

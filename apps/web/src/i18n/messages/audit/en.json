@@ -125,5 +125,7 @@
   "audit.type.siteTracking": "Website tracking",
   "audit.type.consentBanner": "Cookie banner",
   "audit.type.utmRules": "UTM naming rules",
-  "audit.type.trackedLink": "Short link"
+  "audit.type.trackedLink": "Short link",
+  "audit.type.pageAnalytics": "Page analytics",
+  "audit.type.seoCheck": "SEO check"
 }

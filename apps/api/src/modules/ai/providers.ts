@@ -172,6 +172,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   if (request.purpose === 'suggest.contact_tags') return fakeTagSuggestion(request.meta?.signals as Record<string, number> | undefined);
   // M05-02: alt text from the image's facts.
   if (request.purpose === 'suggest.asset_alt_text') return fakeAltText(request.meta?.facts as { name?: string; tags?: string[] } | undefined);
+  // M11-05: an SEO title and description from the page's heading and words (deterministic).
+  if (request.purpose === 'suggest.page_seo') return fakePageSeo(request.meta?.facts as Parameters<typeof fakePageSeo>[0]);
   // M07-02: the Meta category from the template's words (deterministic).
   if (request.purpose === 'suggest.whatsapp_category') {
     const facts = (request.meta?.facts ?? {}) as { text?: string; optOutButton?: boolean };
@@ -477,6 +479,31 @@ export class AnthropicProvider implements AiProvider {
 }
 
 /** M05-02: a fixed alt text built from the asset's name (the fake provider never sees a picture). */
+const SEO_ENDINGS = {
+  en: (brand: string) => ` Shop online with ${brand}.`,
+  ar: (brand: string) => ` تسوّق الآن عبر الإنترنت من ${brand}.`,
+  hi: (brand: string) => ` ${brand} से अभी ऑनलाइन खरीदें।`,
+} as const;
+
+/** Cuts a text at a word boundary, at most `max` characters. */
+function cutWords(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > max / 2 ? cut.slice(0, space) : text.slice(0, max)).replace(/[\s,;:–-]+$/, '');
+}
+
+function fakePageSeo(facts: { language?: string; brand?: string; pageName?: string; h1?: string | null; text?: string } | undefined): Record<string, unknown> {
+  const brand = (facts?.brand ?? 'our brand').slice(0, 40);
+  const language = facts?.language === 'ar' || facts?.language === 'hi' ? facts.language : 'en';
+  const subject = (facts?.h1 || facts?.pageName || brand).replace(/\s+/g, ' ').trim();
+  const title = cutWords(`${cutWords(subject, 60 - brand.length - 3)} | ${brand}`, 60);
+  const words = (facts?.text ?? '').replace(/\s+/g, ' ').trim();
+  let description = cutWords(words.startsWith(subject) ? words.slice(subject.length).trim() || words : words, 150);
+  if (description.length < 70) description = cutWords(`${description || subject}.${SEO_ENDINGS[language](brand)}`.replace(/\.\./g, '.'), 158);
+  return { title, description, confidence: 0.78, reasons: [{ code: 'heading' }, { code: 'page_text' }, { code: 'length' }] };
+}
+
 function fakeAltText(facts: { name?: string; tags?: string[] } | undefined): Record<string, unknown> {
   const name = (facts?.name ?? 'image').slice(0, 60);
   return {

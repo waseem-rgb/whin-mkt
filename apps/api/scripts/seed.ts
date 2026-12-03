@@ -25,6 +25,7 @@ import { seedPageSamples } from './seed-pages.ts';
 import { seedJourneySamples } from './seed-journeys.ts';
 import { seedAnalyticsSamples } from './seed-analytics.ts';
 import { seedReportSamples } from './seed-reports.ts';
+import { seedPageAnalyticsSeo } from './seed-page-analytics-seo.ts';
 import { seedTrackingSamples } from './seed-tracking.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
@@ -203,6 +204,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedAnalyticsSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       // M11-01, M11-02, M11-03: Lotus Home's site script installed with 14 days of page views and custom events, the India cookie banner (EN/HI) and Diwali short links with clicks; Desert Bloom's Arabic banner.
       await seedTrackingSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
+      // M11-04, M11-05: Lotus Home's page analytics (twelve more visitors with consent, three in the last 20 minutes, newsletter sign-ups) and yesterday's SEO check of the Diwali gift guide and www.lotus-home.example / lotusretail.example (mock crawler).
+      await seedPageAnalyticsSeo(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
       // M10-01, M10-05: Lotus Retail's shared "Weekly overview" dashboard and one earlier Analyst weekly report per company (Lotus in English, Desert Bloom in Arabic) in the Inbox.
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }

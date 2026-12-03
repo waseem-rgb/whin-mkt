@@ -10,7 +10,7 @@ import type { LinkOptions, LinksAnswer, SitesAnswer, SiteStats, UtmRulesAnswer }
 
 export const dynamic = 'force-dynamic';
 
-const TABS: readonly WebsiteTab[] = ['overview', 'links', 'rules'];
+const TABS: readonly WebsiteTab[] = ['overview', 'pages', 'live', 'seo', 'links', 'rules'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

@@ -193,3 +193,36 @@
   cursor: pointer;
   flex: 1 1 auto;
 }
+
+/* M11-04 Pages, M11-05 SEO */
+.tracking-grid-wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+.tracking-url {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+.tracking-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+.tracking-issues li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-3);
+  align-items: start;
+}
+.tracking-issues li p {
+  margin: 0;
+}
+.tracking-issue-title {
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .tracking-issues li {
+    grid-template-columns: 1fr;
+  }
+}

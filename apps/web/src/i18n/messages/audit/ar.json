@@ -125,5 +125,7 @@
   "audit.type.siteTracking": "تتبع الموقع",
   "audit.type.consentBanner": "شريط ملفات تعريف الارتباط",
   "audit.type.utmRules": "قواعد تسمية UTM",
-  "audit.type.trackedLink": "رابط مختصر"
+  "audit.type.trackedLink": "رابط مختصر",
+  "audit.type.pageAnalytics": "تحليلات الصفحات",
+  "audit.type.seoCheck": "فحص تحسين محركات البحث"
 }

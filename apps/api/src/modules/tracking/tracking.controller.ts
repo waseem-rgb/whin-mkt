@@ -4,6 +4,8 @@ import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { ConsentBannerService } from './consent-banner.service.js';
 import { LinksService } from './links.service.js';
+import { PageAnalyticsService } from './page-analytics.service.js';
+import { SeoService } from './seo.service.js';
 import { SiteTrackingService } from './site-tracking.service.js';
 
 function clientIp(request: Request): string | null {
@@ -22,6 +24,8 @@ export class TrackingController {
     @Inject(SiteTrackingService) private readonly sites: SiteTrackingService,
     @Inject(ConsentBannerService) private readonly banners: ConsentBannerService,
     @Inject(LinksService) private readonly links: LinksService,
+    @Inject(PageAnalyticsService) private readonly pageAnalytics: PageAnalyticsService,
+    @Inject(SeoService) private readonly seo: SeoService,
   ) {}
 
   @Get('sites')
@@ -54,6 +58,64 @@ export class TrackingController {
   @RequirePermission('analytics:view')
   stats(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Query('days') days?: string) {
     return this.sites.stats(company, brandId, days);
+  }
+
+  // ------------------------------------------------------------------ M11-04 page analytics
+
+  @Get('sites/:brandId/pages')
+  @RequirePermission('analytics:view')
+  pages(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Query() query: Record<string, unknown>) {
+    return this.pageAnalytics.report(company, brandId, query);
+  }
+
+  @Get('sites/:brandId/pages/export.csv')
+  @RequirePermission('analytics:view')
+  async pagesCsv(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Query() query: Record<string, unknown>, @Res({ passthrough: true }) response: Response) {
+    const result = await this.pageAnalytics.exportCsv(company, brandId, query);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    return result.csv;
+  }
+
+  @Get('sites/:brandId/live')
+  @RequirePermission('analytics:view')
+  live(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string) {
+    return this.pageAnalytics.live(company, brandId);
+  }
+
+  @Get('sites/:brandId/goals')
+  @RequirePermission('analytics:view')
+  goals(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string) {
+    return this.pageAnalytics.goals(company, brandId);
+  }
+
+  @Put('sites/:brandId/goals')
+  @RequirePermission('content:edit')
+  saveGoals(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Body() body: unknown) {
+    return this.pageAnalytics.saveGoals(company, brandId, body);
+  }
+
+  // ------------------------------------------------------------------ M11-05 SEO checks
+
+  @Get('seo/:brandId')
+  @RequirePermission('content:view')
+  seoLatest(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string) {
+    return this.seo.latest(company, brandId);
+  }
+
+  @Post('seo/:brandId/check')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  seoCheck(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string) {
+    return this.seo.check(company, brandId);
+  }
+
+  @Post('seo/pages/:pageId/suggest')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  seoSuggest(@CurrentCompany() company: CompanyContext, @Param('pageId') pageId: string) {
+    return this.seo.suggest(company, pageId);
   }
 
   @Get('banners/:brandId')

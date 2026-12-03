@@ -288,6 +288,31 @@ export class PagesService {
     return this.get(company, id);
   }
 
+  /** M11-05: the page's name, brand, language, status and draft SEO texts (throws not found out of reach). */
+  async seoOf(client: pg.PoolClient, company: CompanyContext, id: string): Promise<{ id: string; name: string; brandId: string; brandName: string; language: PageLanguage; status: PageStatus; title: string; description: string }> {
+    const row = await this.row(client, company, id);
+    return { id: row.id, name: row.name, brandId: row.brand_id, brandName: row.brand_name, language: row.language, status: row.status, title: row.draft.seo?.title ?? '', description: row.draft.seo?.description ?? '' };
+  }
+
+  /**
+   * M11-05: saves an SEO title and description into the page's draft (an accepted AI suggestion or
+   * its Undo), in the caller's transaction; audited as a page change. Publishing stays a separate step.
+   */
+  async setSeo(client: pg.PoolClient, company: CompanyContext, id: string, seo: { title: string; description: string }, note: { suggestedBy?: string; undoneSuggestionOf?: string }): Promise<{ title: string; description: string }> {
+    const row = await this.row(client, company, id, true);
+    if (row.status === 'archived') throw new ApiError(409, 'page_archived');
+    const before = { title: row.draft.seo?.title ?? '', description: row.draft.seo?.description ?? '' };
+    const document: PageDocument = { ...row.draft, seo: { ...row.draft.seo, title: seo.title, description: seo.description } };
+    await client.query(`UPDATE pages.pages SET draft = $2, draft_changed = true, updated_by = $3, updated_at = now() WHERE id = $1`, [row.id, JSON.stringify(document), company.userId]);
+    await this.audit.record(client, {
+      action: 'update',
+      record: { type: 'landing_page', id: row.id, label: row.name },
+      before: { seoTitle: before.title, seoDescription: before.description },
+      after: { seoTitle: seo.title, seoDescription: seo.description, ...(note.suggestedBy && { suggestedBy: note.suggestedBy }), ...(note.undoneSuggestionOf && { undoneSuggestionOf: note.undoneSuggestionOf }) },
+    });
+    return before;
+  }
+
   /** POST /v1/pages/:id/preview { document? }: the HTML the builder shows (the draft by default). */
   async preview(company: CompanyContext, id: string, body: unknown): Promise<{ html: string; problems: FieldProblem[] }> {
     const input = body === undefined || body === null ? {} : objectWithOnly(body, ['document']);

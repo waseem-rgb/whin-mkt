@@ -34,6 +34,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     { provide: CERT_ISSUER, useFactory: () => (!underTests() && process.env.PAGES_ACME_LIVE === 'on' ? new UnavailableAcmeIssuer() : new MockCertificateIssuer()) },
   ],
   // M11-01 / M11-02: the tracking module adds to the site script and makes a brand's site key.
-  exports: [PagesPublicService, PageRenderService],
+  exports: [PagesPublicService, PageRenderService, /* M11-05 SEO */ PagesService],
 })
 export class PagesModule {}

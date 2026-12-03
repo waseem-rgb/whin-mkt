@@ -47,6 +47,8 @@ export const AI_LIMITS = {
   'journeys.draft': 10,
   // M10-05: the Analyst agent's weekly report, "Run now" (each run writes up to 3 languages).
   'analytics.weekly_report': 2,
+  // M11-05: the Content agent's SEO title and description for a landing page.
+  'seo.suggest': 20,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

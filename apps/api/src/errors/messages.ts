@@ -2041,6 +2041,32 @@ const MESSAGES = {
     ar: 'انتهت صلاحية هذا الرابط.',
     hi: 'यह लिंक समाप्त हो गया है।',
   },
+  // M11-04, M11-05: page analytics goals and SEO checks.
+  tracking_event_name_invalid: {
+    en: 'Use an event name such as newsletter_signup: lower-case letters, digits and “_”, starting with a letter (at most 40).',
+    ar: 'استخدم اسم حدث مثل newsletter_signup: أحرف لاتينية صغيرة وأرقام و«_»، ويبدأ بحرف (40 حرفًا كحد أقصى).',
+    hi: 'newsletter_signup जैसा इवेंट नाम लिखें: छोटे अक्षर, अंक और “_”, अक्षर से शुरू (ज़्यादा से ज़्यादा 40)।',
+  },
+  tracking_no_site: {
+    en: 'This brand has no site key yet. Make it in Settings › Website tracking first.',
+    ar: 'لا يوجد مفتاح موقع لهذه العلامة بعد. أنشئه أولًا من الإعدادات › تتبع الموقع.',
+    hi: 'इस ब्रांड की साइट की अभी नहीं है। पहले सेटिंग्स › वेबसाइट ट्रैकिंग में बनाएँ।',
+  },
+  seo_check_too_often: {
+    en: 'The SEO check was run a short while ago. Wait a few minutes before checking again.',
+    ar: 'تم تشغيل فحص تحسين محركات البحث قبل قليل. انتظر بضع دقائق قبل الفحص مرة أخرى.',
+    hi: 'SEO जाँच अभी कुछ देर पहले चलाई गई थी। दोबारा जाँचने से पहले कुछ मिनट रुकें।',
+  },
+  seo_nothing_to_check: {
+    en: 'There is nothing to check yet: publish a landing page of this brand or add its website in Settings › Website tracking (allowed domains).',
+    ar: 'لا يوجد ما يُفحص بعد: انشر صفحة هبوط لهذه العلامة أو أضف موقعها في الإعدادات › تتبع الموقع (النطاقات المسموح بها).',
+    hi: 'अभी जाँचने को कुछ नहीं है: इस ब्रांड का कोई लैंडिंग पेज पब्लिश करें या सेटिंग्स › वेबसाइट ट्रैकिंग (अनुमत डोमेन) में उसकी वेबसाइट जोड़ें।',
+  },
+  seo_page_not_hosted: {
+    en: 'AI suggestions can be saved only into this app’s own landing pages.',
+    ar: 'يمكن حفظ اقتراحات الذكاء الاصطناعي في صفحات الهبوط الخاصة بهذا التطبيق فقط.',
+    hi: 'AI सुझाव सिर्फ़ इसी ऐप के अपने लैंडिंग पेज में सहेजे जा सकते हैं।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

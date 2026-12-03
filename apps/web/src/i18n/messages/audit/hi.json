@@ -125,5 +125,7 @@
   "audit.type.siteTracking": "वेबसाइट ट्रैकिंग",
   "audit.type.consentBanner": "कुकी बैनर",
   "audit.type.utmRules": "UTM नामकरण नियम",
-  "audit.type.trackedLink": "छोटा लिंक"
+  "audit.type.trackedLink": "छोटा लिंक",
+  "audit.type.pageAnalytics": "पेज एनालिटिक्स",
+  "audit.type.seoCheck": "SEO जाँच"
 }

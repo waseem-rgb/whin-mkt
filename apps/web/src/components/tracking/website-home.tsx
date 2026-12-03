@@ -10,14 +10,19 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { codePart, INSTALL_TONES, type LinkOptions, type LinksAnswer, type SitesAnswer, type SiteStats, type UtmRulesAnswer } from '@/lib/tracking';
 import { LinksPanel } from './links-panel';
+import { LivePanel } from './live-panel';
+import { PagesPanel } from './pages-panel';
+import { SeoPanel } from './seo-panel';
 import { UtmRulesPanel } from './utm-rules-panel';
 
-export type WebsiteTab = 'overview' | 'links' | 'rules';
+export type WebsiteTab = 'overview' | 'pages' | 'live' | 'seo' | 'links' | 'rules';
 
 /**
  * M11: Website & UTM. Overview: the brand's site numbers from the tracking script (no person is
- * shown); Links: short links with UTM tags per campaign, their clicks and QR codes; UTM rules: the
- * company's naming rules and a checker for typed tags. analytics:view opens the app; the links
+ * shown); Pages (M11-04): pages, sources and campaigns with conversions, export; Live (M11-04): the
+ * last 30 minutes; SEO (M11-05): the latest SEO check with fixes and AI titles; Links: short links
+ * with UTM tags per campaign, their clicks and QR codes; UTM rules: the company's naming rules and a
+ * checker for typed tags. analytics:view opens the app; the site tabs need content:view; the links
  * need campaigns:view (campaigns:edit makes them).
  */
 export function WebsiteHome(props: {
@@ -33,8 +38,12 @@ export function WebsiteHome(props: {
 }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<WebsiteTab>(props.tab);
+  // The brand chosen on Pages, Live and SEO (one choice for the three).
+  const [brandId, setBrandId] = useState(props.stats?.brand.id ?? props.sites?.items[0]?.brand.id ?? '');
+  const sites = props.sites && props.sites.items.length > 0;
   const tabs = [
     { id: 'overview', label: t('tracking.tab.overview') },
+    ...(sites ? [{ id: 'pages', label: t('tracking.tab.pages') }, { id: 'live', label: t('tracking.tab.live') }, { id: 'seo', label: t('tracking.tab.seo') }] : []),
     ...(props.links && props.options ? [{ id: 'links', label: t('tracking.tab.links'), count: props.links.items.length }] : []),
     ...(props.rules ? [{ id: 'rules', label: t('tracking.tab.rules') }] : []),
   ];
@@ -45,6 +54,19 @@ export function WebsiteHome(props: {
       <TabPanel tabsId="website" id="overview" selected={tab === 'overview'}>
         <Overview sites={props.sites} first={props.stats} timeZone={props.timeZone} grouping={props.grouping} />
       </TabPanel>
+      {sites && (
+        <>
+          <TabPanel tabsId="website" id="pages" selected={tab === 'pages'}>
+            {tab === 'pages' && <PagesPanel sites={props.sites} brandId={brandId} onBrand={setBrandId} grouping={props.grouping} />}
+          </TabPanel>
+          <TabPanel tabsId="website" id="live" selected={tab === 'live'}>
+            {tab === 'live' && <LivePanel sites={props.sites} brandId={brandId} onBrand={setBrandId} timeZone={props.timeZone} grouping={props.grouping} />}
+          </TabPanel>
+          <TabPanel tabsId="website" id="seo" selected={tab === 'seo'}>
+            {tab === 'seo' && <SeoPanel sites={props.sites} brandId={brandId} onBrand={setBrandId} timeZone={props.timeZone} grouping={props.grouping} />}
+          </TabPanel>
+        </>
+      )}
       {props.links && props.options && (
         <TabPanel tabsId="website" id="links" selected={tab === 'links'}>
           <LinksPanel initial={props.links} options={props.options} campaignId={props.campaignId} timeZone={props.timeZone} grouping={props.grouping} />
