@@ -46,8 +46,15 @@
 }
 .lead-sla {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--sp-1);
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+.lead-sla .chip {
+  white-space: normal;
+  max-width: 100%;
 }
 .lead-sla-alert {
   color: var(--error);

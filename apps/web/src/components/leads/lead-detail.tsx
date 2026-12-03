@@ -9,7 +9,7 @@ import { amountDigits, formatMoney } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { type Action, CONTACT_KINDS, type LeadDetail as Lead, ltrText, needsReason, REPLY_TONE, type TimelineEvent, keyPart } from '@/lib/leads';
+import { type Action, CONTACT_KINDS, type LeadDetail as Lead, ltrText, needsReason, PHONE_LIKE, REPLY_TONE, type TimelineEvent, keyPart } from '@/lib/leads';
 import { AdCard, ColumnChip, SiteCard, SlaTimer, useSourceLabel } from './lead-bits';
 import { QualifyingRunCard } from './qualifying-flow';
 
@@ -199,7 +199,7 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
           <Card title={t('leads.detail.contact')}>
             <FactList
               facts={[
-                { id: 'name', label: t('leads.field.name'), value: lead.contact?.name },
+                { id: 'name', label: t('leads.field.name'), value: lead.contact?.name, ltr: PHONE_LIKE.test(lead.contact?.name ?? '') },
                 { id: 'email', label: t('leads.field.email'), value: lead.contact?.email, ltr: true },
                 { id: 'phone', label: t('leads.field.phone'), value: lead.contact?.phone, ltr: true },
                 { id: 'city', label: t('leads.field.city'), value: lead.contact?.city },
