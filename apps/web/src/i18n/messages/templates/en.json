@@ -91,7 +91,7 @@
   "templates.variables.help": "Insert a variable where you type. Add a fallback after a bar, e.g. {{first_name|there}}. Only these variables work.",
   "templates.variables.insert": "Insert {name}",
   "templates.counter": "{n} of {max} characters",
-  "templates.buttons.help": "Up to 3 buttons. Promotional WhatsApp messages should have a “Stop offers” quick reply.",
+  "templates.buttons.help": "Up to 10 buttons: at most 2 links and 1 phone number; quick replies side by side. Marketing templates need an opt-out quick reply.",
   "templates.buttons.type": "Button type",
   "templates.buttons.quickReply": "Quick reply",
   "templates.buttons.url": "Link",

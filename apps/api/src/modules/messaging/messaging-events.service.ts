@@ -19,17 +19,20 @@ import { countCall, peekCalls, WEBHOOK_LIMITS } from '../integrations/webhook-li
 import { InboundKeywordsService } from '../privacy/inbound-keywords.service.js';
 import { type ConfigRow, MessagingChannelsService } from './messaging-channels.service.js';
 import { maskPhone } from './messaging-send.service.js';
-import { signedGenericEvent } from './providers/mock.js';
-import type { MessageEventType, MessagingChannel, MessagingEvent, WhatsAppAdapter } from './providers/types.js';
+import { signedAccountUpdate, signedGenericEvent } from './providers/mock.js';
+import type { AccountUpdate, MessageEventType, MessagingChannel, MessagingEvent, WhatsAppAdapter } from './providers/types.js';
+import { WhatsAppNumbersService } from './whatsapp-numbers.service.js';
+import { isOptOutText, OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
+import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 /** A status never goes backwards (a late "sent" after "read" changes nothing). */
 const RANK: Record<string, number> = { queued: 0, sent: 1, delivered: 2, read: 3, failed: 4, blocked: 5 };
 
-export type IngestResult = { received: number; stored: number; duplicates: number; optedOut: number };
+export type IngestResult = { received: number; stored: number; duplicates: number; optedOut: number; accountUpdates?: number };
 
-const SIMULATIONS: Record<string, MessageEventType> = { sent: 'sent', delivered: 'delivered', read: 'read', failed: 'failed', reply: 'inbound', stop: 'inbound' };
+const SIMULATIONS: Record<string, MessageEventType> = { sent: 'sent', delivered: 'delivered', read: 'read', failed: 'failed', reply: 'inbound', stop: 'inbound', button: 'inbound', media: 'inbound' };
 export const MESSAGING_SIMULATIONS = Object.keys(SIMULATIONS);
 
 @Injectable()
@@ -42,6 +45,8 @@ export class MessagingEventsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(InboundKeywordsService) private readonly keywords: InboundKeywordsService,
+    @Inject(WhatsAppNumbersService) private readonly numbers: WhatsAppNumbersService,
+    @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
   ) {}
 
   private async configRow(configId: string): Promise<ConfigRow | null> {
@@ -88,7 +93,33 @@ export class MessagingEventsService {
       throw new ApiError(401, check.reason === 'too_old' ? 'webhook_signature_expired' : 'webhook_signature_invalid');
     }
     await this.limit(`messaging-webhook-config:${config.id}`, WEBHOOK_LIMITS.perConnection);
-    return this.ingest(config, adapter.parseWebhook(request));
+    const result = await this.ingest(config, adapter.parseWebhook(request));
+    // M07-01 / M07-02: account updates (quality rating, display name review, template status).
+    if (adapter.channel === 'whatsapp') {
+      const updates = adapter.parseAccountUpdates(request);
+      if (updates.length) result.accountUpdates = await this.ingestAccount(config, updates);
+      // Health: the last time this set-up's numbers heard from the provider.
+      await this.database.inTenant(config.tenant_id, (client) => client.query('UPDATE messaging.whatsapp_numbers SET last_webhook_at = now() WHERE config_id = $1', [config.id]));
+    }
+    return result;
+  }
+
+  /** Each account update once (a replay is acknowledged, never applied twice). */
+  private async ingestAccount(config: ConfigRow, updates: AccountUpdate[]): Promise<number> {
+    let applied = 0;
+    for (const update of updates) {
+      await this.database.inTenant(config.tenant_id, async (client) => {
+        const { rows } = await client.query<{ id: string }>(
+          `INSERT INTO messaging.provider_events (config_id, provider, event_id, type, error) VALUES ($1, $2, $3, 'account', $4) ON CONFLICT (tenant_id, provider, event_id) DO NOTHING RETURNING id`,
+          [config.id, config.mode === 'mock' ? 'mock' : config.provider, update.eventId, update.kind === 'template' ? (update.reason?.slice(0, 200) ?? null) : null],
+        );
+        if (!rows[0]) return;
+        const outcome = update.kind === 'template' ? await this.templates.applyWebhook(client, update) : await this.numbers.applyAccountUpdate(client, config, update);
+        await client.query('UPDATE messaging.provider_events SET outcome = $2 WHERE id = $1', [rows[0].id, outcome]);
+        applied += 1;
+      });
+    }
+    return applied;
   }
 
   private async ingest(config: ConfigRow, events: MessagingEvent[]): Promise<IngestResult> {
@@ -115,11 +146,16 @@ export class MessagingEventsService {
         continue;
       }
       result.stored += 1;
-      if (event.type === 'inbound' && event.phone && event.text) {
+      // M07-01: replies are kept for the shared inbox (M07-04).
+      const replyId = event.type === 'inbound' && event.phone ? await this.storeReply(config, inserted, event) : null;
+      // An opt-out quick reply ("Stop promotions", or our opt-out payload) counts as STOP.
+      const optOutButton = event.type === 'inbound' && event.inboundKind === 'button' && (event.payload === OPT_OUT_PAYLOAD || isOptOutText(event.text ?? ''));
+      const keywordText = optOutButton ? 'stop' : event.text;
+      if (event.type === 'inbound' && event.phone && keywordText) {
         let outcome = 'none';
         let keyword: 'stop' | 'start' | null = null;
         try {
-          const answer = await this.keywords.handle({ tenantId: config.tenant_id, channel: config.channel, from: event.phone, text: event.text, brandId: config.brand_id });
+          const answer = await this.keywords.handle({ tenantId: config.tenant_id, channel: config.channel, from: event.phone, text: keywordText, brandId: config.brand_id });
           outcome = answer.result;
           keyword = answer.keyword;
         } catch (error) {
@@ -129,6 +165,7 @@ export class MessagingEventsService {
         if (outcome === 'opted_out') result.optedOut += 1;
         await this.database.inTenant(config.tenant_id, async (client) => {
           await client.query('UPDATE messaging.provider_events SET keyword = $2, outcome = $3 WHERE id = $1', [inserted, keyword, outcome]);
+          if (replyId && keyword) await client.query('UPDATE messaging.inbound_messages SET keyword = $2 WHERE id = $1', [replyId, keyword]);
           if (keyword) {
             await this.audit.record(client, {
               action: 'receive',
@@ -143,9 +180,84 @@ export class MessagingEventsService {
     return result;
   }
 
+  /**
+   * The seam for the shared inbox (M07-04): one row per inbound message — text, a button reply
+   * (with its payload) or a media placeholder (the media id; the file is fetched later), the
+   * contact it came from (by number, in the set-up's brand), the number it reached and the message
+   * of ours it answers.
+   */
+  private async storeReply(config: ConfigRow, eventRowId: string, event: MessagingEvent): Promise<string | null> {
+    return this.database.inTenant(config.tenant_id, async (client) => {
+      const column = config.channel === 'whatsapp' ? 'coalesce(whatsapp, phone)' : 'phone';
+      const contact = (await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE ${column} = $1 AND $2::uuid = ANY(brand_ids) AND erased_at IS NULL AND merged_into IS NULL ORDER BY status = 'active' DESC LIMIT 1`, [event.phone, config.brand_id])).rows[0];
+      const number = config.channel === 'whatsapp' ? (await client.query<{ id: string }>(`SELECT id FROM messaging.whatsapp_numbers WHERE config_id = $1 AND status = 'connected' ORDER BY ($2::text IS NOT NULL AND phone_number_id = $2) DESC, is_default DESC LIMIT 1`, [config.id, event.businessNumberId ?? null])).rows[0] : undefined;
+      const replyTo = event.replyTo ? (await client.query<{ id: string }>('SELECT id FROM messaging.messages WHERE provider_message_id = $1 AND config_id = $2 LIMIT 1', [event.replyTo, config.id])).rows[0] : undefined;
+      const kind = event.inboundKind ?? (event.mediaId ? 'media' : event.text ? 'text' : 'other');
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO messaging.inbound_messages (brand_id, channel, config_id, number_id, event_id, provider_message_id, from_phone, contact_id, kind, text, button_payload, media_type, media_id, reply_to_message_id, received_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15::timestamptz, now())) ON CONFLICT (tenant_id, event_id) DO NOTHING RETURNING id`,
+        [config.brand_id, config.channel, config.id, number?.id ?? null, eventRowId, event.messageId, event.phone, contact?.id ?? null, kind, event.text, event.payload ?? null, event.mediaType ?? null, event.mediaId, replyTo?.id ?? null, event.occurredAt],
+      );
+      return rows[0]?.id ?? null;
+    });
+  }
+
+  /** The newest replies on a brand's channel (numbers masked unless the person may see contacts). */
+  async recentReplies(company: CompanyContext, brandId: string, seeNumbers: boolean) {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      await this.channels.brand(client, company, brandId);
+      const { rows } = await client.query<{ id: string; channel: string; from_phone: string; contact_id: string | null; kind: string; text: string | null; button_payload: string | null; media_type: string | null; keyword: string | null; reply_to_message_id: string | null; number_phone: string | null; received_at: Date }>(
+        `SELECT r.id, r.channel, r.from_phone, r.contact_id, r.kind, r.text, r.button_payload, r.media_type, r.keyword, r.reply_to_message_id, n.display_phone AS number_phone, r.received_at
+           FROM messaging.inbound_messages r LEFT JOIN messaging.whatsapp_numbers n ON n.id = r.number_id
+          WHERE r.brand_id = $1 AND r.channel = 'whatsapp' ORDER BY r.received_at DESC LIMIT 20`,
+        [brandId],
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        from: seeNumbers ? row.from_phone : maskPhone(row.from_phone),
+        contactId: seeNumbers ? row.contact_id : null,
+        kind: row.kind,
+        // The words of a reply are personal data: only for people who may see contacts.
+        text: seeNumbers ? row.text : null,
+        mediaType: row.media_type,
+        keyword: row.keyword,
+        answersMessage: row.reply_to_message_id,
+        toNumber: row.number_phone,
+        receivedAt: row.received_at.toISOString(),
+      }));
+    });
+  }
+
   private async limit(key: string, max: number, count = true): Promise<void> {
     const check = count ? await countCall(this.database.pool, key, max) : await peekCalls(this.database.pool, key, max);
     if (!check.allowed) throw new ApiError(429, 'too_many_requests', [], { 'Retry-After': String(check.retryAfterSeconds) });
+  }
+
+  /**
+   * M07-01, this computer only: the mock "Meta" changes a number — its quality rating (and
+   * messaging tier) or the display name review — through the same webhook path a real one uses.
+   */
+  async simulateNumber(company: CompanyContext, numberId: string, body: unknown): Promise<IngestResult> {
+    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const { row, config } = await this.database.inTenant(company.tenantId, async (client) => {
+      const found = await this.numbers.row(client, company, numberId);
+      const configRow = found.config_id ? (await client.query<ConfigRow>('SELECT * FROM messaging.provider_configs WHERE id = $1', [found.config_id])).rows[0] : undefined;
+      return { row: found, config: configRow ?? null };
+    });
+    if (row.mode !== 'mock' || !config || config.mode !== 'mock') throw new ApiError(409, 'messaging_mock_only');
+    const secret = this.channels.keysOf(config).sharedSecret;
+    if (!secret) throw new ApiError(409, 'messaging_mock_only');
+    const eventId = `sim_${randomUUID()}`;
+    let update: AccountUpdate;
+    if (input.kind === 'quality' && ['GREEN', 'YELLOW', 'RED'].includes(String(input.quality))) {
+      const limit = typeof input.limit === 'string' && /^TIER_(50|250|1K|10K|100K|UNLIMITED)$/.test(input.limit) ? (input.limit as 'TIER_1K') : null;
+      update = { eventId, kind: 'quality', wabaId: row.waba_id, phone: row.display_phone, phoneNumberId: row.phone_number_id, quality: input.quality as 'GREEN', limit };
+    } else if (input.kind === 'name' && ['approved', 'declined'].includes(String(input.nameStatus))) {
+      update = { eventId, kind: 'name', wabaId: row.waba_id, phone: row.display_phone, phoneNumberId: row.phone_number_id, nameStatus: input.nameStatus as 'approved', displayName: row.display_name, reason: input.nameStatus === 'declined' ? 'The display name does not match the business name.' : null };
+    } else throw ApiError.invalidFields([{ field: 'kind', code: 'invalid_choice' }]);
+    const request = signedAccountUpdate(secret, update, this.channels.webhookUrl(config.id));
+    return this.receive(config.id, Buffer.from(request.rawBody), request.headers, null);
   }
 
   /**
@@ -182,9 +294,16 @@ export class MessagingEventsService {
     const secret = this.channels.keysOf(config).sharedSecret;
     if (!secret) throw new ApiError(409, 'messaging_mock_only');
     const eventId = `sim_${randomUUID()}`;
+    // M07-01: a button reply (the opt-out button by default) or a photo (a media placeholder).
+    const inbound =
+      input.type === 'button'
+        ? { kind: 'button' as const, text: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 100) : 'Stop promotions', payload: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 100) : OPT_OUT_PAYLOAD }
+        : input.type === 'media'
+          ? { kind: 'media' as const, mediaType: 'image' as const, mediaId: `mock-media-${randomUUID().slice(0, 8)}`, text: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 1000) : '' }
+          : { kind: 'text' as const, text };
     const request = signedGenericEvent(
       secret,
-      { id: eventId, type, phone, ...(message?.provider_message_id ? { messageId: message.provider_message_id } : {}), ...(type === 'failed' ? { error: 'simulated failure' } : {}), ...(type === 'inbound' ? { text } : {}) },
+      { id: eventId, type, phone, ...(message?.provider_message_id ? { messageId: message.provider_message_id } : {}), ...(type === 'failed' ? { error: 'simulated failure' } : {}), ...(type === 'inbound' ? inbound : {}) },
       this.channels.webhookUrl(config.id),
     );
     await this.database.inTenant(company.tenantId, (client) =>

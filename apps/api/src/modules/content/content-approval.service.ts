@@ -33,6 +33,8 @@ export type ItemRow = {
   channel: string;
   language: string;
   category: string;
+  /** M07-02: WhatsApp only — Meta's category (marketing, utility, authentication). */
+  whatsapp_category: string | null;
   season: string | null;
   starter_key: string | null;
   copied_from: string | null;
@@ -80,7 +82,7 @@ export type UnapprovedItem = { itemId: string; name: string; version: number; st
 /** M05 system test: something already scheduled or running that uses a version not approved. */
 export type FlaggedUsage = UnapprovedItem & { type: 'activity' | 'ab_variant'; targetId: string; label: string; variant: string; targetStatus: string; campaign: { id: string; name: string } };
 
-export const ITEM_COLUMNS = `i.id, i.kind, i.brand_id, b.name AS brand_name, i.name, i.channel, i.language, i.category, i.season, i.starter_key, i.copied_from,
+export const ITEM_COLUMNS = `i.id, i.kind, i.brand_id, b.name AS brand_name, i.name, i.channel, i.language, i.category, i.whatsapp_category, i.season, i.starter_key, i.copied_from,
   i.archived_at, i.sample, i.created_by, i.created_by_name, i.created_at, i.updated_at`;
 
 export function versionView(row: VersionRow) {

@@ -1,0 +1,21 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "display_phone_number": "15550001234", "phone_number_id": "106540352242922" },
+            "contacts": [{ "profile": { "name": "Sample Person" }, "wa_id": "919820031676" }],
+            "messages": [
+              { "context": { "from": "15550001234", "id": "wamid.HBgMOTE5ODIwMDMxNjc2FQIAERgSQzVGMTRBRTQ4RDZBMzA1QTAA" }, "from": "919820031676", "id": "wamid.HBgMOTE5ODIwMDMxNjc2FQIAEhggRDFCMkMzRDRFNUY2QTdCOEM5RDBFMUYyQTNCNEM1RDgA", "timestamp": "1764806700", "type": "button", "button": { "payload": "Stop promotions", "text": "Stop promotions" } }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

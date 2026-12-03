@@ -1091,9 +1091,9 @@ const MESSAGES = {
     hi: 'WhatsApp हेडर में ज़्यादा से ज़्यादा एक वेरिएबल हो सकता है।',
   },
   template_whatsapp_buttons: {
-    en: 'A WhatsApp template can have up to 3 buttons.',
-    ar: 'يمكن أن يحتوي قالب واتساب على 3 أزرار كحد أقصى.',
-    hi: 'WhatsApp टेम्पलेट में ज़्यादा से ज़्यादा 3 बटन हो सकते हैं।',
+    en: 'A WhatsApp template can have up to 10 buttons: at most 2 links and 1 phone number, with the quick replies next to each other.',
+    ar: 'يمكن أن يحتوي قالب واتساب على 10 أزرار كحد أقصى: رابطان على الأكثر ورقم هاتف واحد، مع وضع الردود السريعة متجاورة.',
+    hi: 'WhatsApp टेम्पलेट में ज़्यादा से ज़्यादा 10 बटन हो सकते हैं: अधिकतम 2 लिंक और 1 फ़ोन नंबर, और क्विक रिप्लाई एक साथ।',
   },
   template_sms_too_long: {
     en: 'This SMS is longer than 10 parts. Shorten it.',
@@ -1317,6 +1317,83 @@ const MESSAGES = {
     en: 'This country and category already have a rate in the list.',
     ar: 'لهذا البلد وهذه الفئة سعر موجود بالفعل في القائمة.',
     hi: 'इस देश और श्रेणी की दर सूची में पहले से है।',
+  },
+  // M07-01: WhatsApp numbers
+  messaging_live_off: {
+    en: 'Live calls to Meta are switched off on this computer. Use the mock sign-up, or ask your administrator to switch live calls on.',
+    ar: 'الاتصالات المباشرة مع Meta متوقفة على هذا الجهاز. استخدم التسجيل التجريبي، أو اطلب من المسؤول تشغيل الاتصالات المباشرة.',
+    hi: 'इस कंप्यूटर पर Meta से लाइव कॉल बंद हैं। मॉक साइन-अप इस्तेमाल करें, या अपने एडमिनिस्ट्रेटर से लाइव कॉल चालू करने को कहें।',
+  },
+  whatsapp_signup_code_invalid: {
+    en: 'That code is not right. Check the 6 digits and try again.',
+    ar: 'هذا الرمز غير صحيح. تحقق من الأرقام الستة وحاول مرة أخرى.',
+    hi: 'यह कोड सही नहीं है। 6 अंक जाँचें और फिर कोशिश करें।',
+  },
+  whatsapp_signup_expired: {
+    en: 'This sign-up has expired or used all its tries. Start again.',
+    ar: 'انتهت صلاحية هذا التسجيل أو استُنفدت محاولاته. ابدأ من جديد.',
+    hi: 'यह साइन-अप समाप्त हो गया है या इसकी सभी कोशिशें खत्म हो गई हैं। फिर से शुरू करें।',
+  },
+  whatsapp_number_taken: {
+    en: 'This number is already connected in your company.',
+    ar: 'هذا الرقم متصل بالفعل في شركتك.',
+    hi: 'यह नंबर आपकी कंपनी में पहले से जुड़ा है।',
+  },
+  whatsapp_number_disconnected: {
+    en: 'This number is disconnected. Connect it again first.',
+    ar: 'هذا الرقم غير متصل. أعد توصيله أولًا.',
+    hi: 'यह नंबर डिस्कनेक्ट है। पहले इसे फिर से जोड़ें।',
+  },
+  whatsapp_meta_unreachable: {
+    en: 'Meta did not answer as expected. Try again in a few minutes.',
+    ar: 'لم تُجب Meta كما هو متوقع. حاول مرة أخرى بعد بضع دقائق.',
+    hi: 'Meta ने उम्मीद के मुताबिक जवाब नहीं दिया। कुछ मिनट बाद फिर कोशिश करें।',
+  },
+  whatsapp_number_needed: {
+    en: 'Connect a WhatsApp number for this brand first (Settings › Channels › WhatsApp).',
+    ar: 'صِل رقم واتساب لهذه العلامة أولًا (الإعدادات › القنوات › واتساب).',
+    hi: 'पहले इस ब्रांड के लिए WhatsApp नंबर जोड़ें (सेटिंग्स › चैनल › WhatsApp)।',
+  },
+  // M07-02: WhatsApp templates at Meta
+  template_whatsapp_header_media: {
+    en: 'A WhatsApp template has a text header or a media header, not both.',
+    ar: 'لقالب واتساب ترويسة نصية أو ترويسة وسائط، وليس كلتيهما.',
+    hi: 'WhatsApp टेम्पलेट में या तो टेक्स्ट हेडर होता है या मीडिया हेडर, दोनों नहीं।',
+  },
+  whatsapp_template_not_whatsapp: {
+    en: 'Only WhatsApp templates are submitted to Meta.',
+    ar: 'تُرسل قوالب واتساب فقط إلى Meta.',
+    hi: 'केवल WhatsApp टेम्पलेट Meta को भेजे जाते हैं।',
+  },
+  whatsapp_template_not_approved: {
+    en: 'Only an approved version can be submitted to Meta. Get this version approved first.',
+    ar: 'يمكن إرسال نسخة معتمدة فقط إلى Meta. اعتمد هذه النسخة أولًا.',
+    hi: 'Meta को केवल स्वीकृत संस्करण भेजा जा सकता है। पहले यह संस्करण स्वीकृत कराएँ।',
+  },
+  whatsapp_template_opt_out_required: {
+    en: 'A marketing template needs a "Stop promotions" quick reply before it goes to Meta. Add the opt-out button, then get the new version approved.',
+    ar: 'يحتاج القالب التسويقي إلى زر رد سريع "إيقاف العروض" قبل إرساله إلى Meta. أضف زر إلغاء الاشتراك ثم اعتمد النسخة الجديدة.',
+    hi: 'मार्केटिंग टेम्पलेट को Meta भेजने से पहले "प्रचार बंद करें" क्विक रिप्लाई चाहिए। ऑप्ट-आउट बटन जोड़ें, फिर नया संस्करण स्वीकृत कराएँ।',
+  },
+  whatsapp_template_in_review: {
+    en: 'This template is already at Meta in this language (waiting for review or approved). Wait for the answer, or submit a newer approved version.',
+    ar: 'هذا القالب موجود بالفعل لدى Meta بهذه اللغة (بانتظار المراجعة أو معتمد). انتظر الرد أو أرسل نسخة معتمدة أحدث.',
+    hi: 'यह टेम्पलेट इस भाषा में पहले से Meta के पास है (समीक्षा की प्रतीक्षा में या स्वीकृत)। जवाब की प्रतीक्षा करें, या नया स्वीकृत संस्करण भेजें।',
+  },
+  whatsapp_template_name_taken: {
+    en: 'This name is already used for this language in the WhatsApp Business Account. Pick another name.',
+    ar: 'هذا الاسم مستخدم بالفعل لهذه اللغة في حساب واتساب للأعمال. اختر اسمًا آخر.',
+    hi: 'यह नाम इस भाषा के लिए WhatsApp बिज़नेस अकाउंट में पहले से इस्तेमाल है। कोई दूसरा नाम चुनें।',
+  },
+  whatsapp_template_media_invalid: {
+    en: 'Pick an image, video or document of this brand from the asset library for the header.',
+    ar: 'اختر صورة أو فيديو أو مستندًا لهذه العلامة من مكتبة الملفات للترويسة.',
+    hi: 'हेडर के लिए एसेट लाइब्रेरी से इस ब्रांड की इमेज, वीडियो या दस्तावेज़ चुनें।',
+  },
+  whatsapp_template_media_live: {
+    en: 'Media headers can be submitted to Meta only with the mock provider for now. Use a text header for a live account.',
+    ar: 'يمكن حاليًا إرسال ترويسات الوسائط إلى Meta مع المزوّد التجريبي فقط. استخدم ترويسة نصية للحساب المباشر.',
+    hi: 'अभी मीडिया हेडर केवल मॉक प्रदाता के साथ Meta को भेजे जा सकते हैं। लाइव अकाउंट के लिए टेक्स्ट हेडर इस्तेमाल करें।',
   },
   email_send_blocked: {
     en: 'This brand cannot send yet: check the provider and the sending domain in Settings › Channels.',

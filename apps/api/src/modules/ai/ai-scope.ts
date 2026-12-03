@@ -34,6 +34,8 @@ export const AI_LIMITS = {
   'assets.alt_text': 20,
   // M05-05: the Content agent's drafts (one use per language drafted).
   'content.draft': 10,
+  // M07-02: the AI chip that suggests a WhatsApp template's Meta category.
+  'templates.category': 20,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

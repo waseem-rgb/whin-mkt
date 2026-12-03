@@ -1,0 +1,31 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "time": 1764806600,
+      "changes": [
+        {
+          "field": "message_template_status_update",
+          "value": { "event": "REJECTED", "message_template_id": 1122334455667788, "message_template_name": "diwali_offer_2026", "message_template_language": "en", "reason": "INCORRECT_CATEGORY" }
+        },
+        {
+          "field": "message_template_status_update",
+          "value": { "event": "APPROVED", "message_template_id": 1122334455667799, "message_template_name": "order_update", "message_template_language": "hi", "reason": "NONE" }
+        },
+        {
+          "field": "phone_number_quality_update",
+          "value": { "display_phone_number": "15550001234", "event": "FLAGGED", "current_limit": "TIER_1K" }
+        },
+        {
+          "field": "phone_number_name_update",
+          "value": { "display_phone_number": "15550001234", "decision": "APPROVED", "requested_verified_name": "Lotus Home", "rejection_reason": null }
+        },
+        {
+          "field": "template_category_update",
+          "value": { "message_template_id": 1122334455667799, "message_template_name": "order_update", "message_template_language": "hi", "previous_category": "UTILITY", "new_category": "MARKETING" }
+        }
+      ]
+    }
+  ]
+}

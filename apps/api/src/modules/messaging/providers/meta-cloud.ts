@@ -8,13 +8,23 @@
 // Tested with recorded fixtures (./fixtures/meta-*.json); no real call is made in tests.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
+  type AccountUpdate,
   cut,
   e164,
   header,
   type HttpRequestSpec,
   isoFrom,
+  type InboundKind,
+  type InboundMediaType,
   type MessagingEvent,
+  type MessagingLimit,
+  MESSAGING_LIMITS,
+  type MetaTemplateStatus,
+  type NameStatus,
+  type NumberStatus,
   type OutgoingMessage,
+  QUALITY_RATINGS,
+  type QualityRating,
   type ProviderCredentials,
   type ProviderTemplate,
   parseJson,
@@ -139,8 +149,26 @@ export const metaCloudAdapter: WhatsAppAdapter = {
             const media = (typeof kind === 'string' ? message[kind] : undefined) as { caption?: unknown } | undefined;
             return cut(media?.caption, 1000);
           };
-          const media = typeof kind === 'string' && ['image', 'document', 'video', 'audio', 'sticker'].includes(kind) ? (message[kind] as { id?: unknown } | undefined) : undefined;
-          out.push({ eventId: message.id.slice(0, 200), type: 'inbound', phone: e164(message.from), messageId: cut(message.id, 200), occurredAt: isoFrom(message.timestamp), error: null, text: textOf(), mediaId: cut(media?.id, 200) });
+          const isMedia = typeof kind === 'string' && ['image', 'document', 'video', 'audio', 'sticker'].includes(kind);
+          const media = isMedia ? (message[kind as string] as { id?: unknown } | undefined) : undefined;
+          const inboundKind: InboundKind = kind === 'text' ? 'text' : kind === 'button' || kind === 'interactive' ? 'button' : isMedia ? 'media' : 'other';
+          const interactive = message.interactive as { button_reply?: { id?: unknown } } | undefined;
+          const payload = kind === 'button' ? cut((message.button as { payload?: unknown } | undefined)?.payload, 200) : kind === 'interactive' ? cut(interactive?.button_reply?.id, 200) : null;
+          out.push({
+            eventId: message.id.slice(0, 200),
+            type: 'inbound',
+            phone: e164(message.from),
+            messageId: cut(message.id, 200),
+            occurredAt: isoFrom(message.timestamp),
+            error: null,
+            text: textOf(),
+            mediaId: cut(media?.id, 200),
+            inboundKind,
+            payload,
+            mediaType: isMedia ? (kind as InboundMediaType) : null,
+            replyTo: cut((message.context as { id?: unknown } | undefined)?.id, 200),
+            businessNumberId: cut((change.value.metadata as { phone_number_id?: unknown } | undefined)?.phone_number_id, 40),
+          });
         }
       }
     }
@@ -175,6 +203,78 @@ export const metaCloudAdapter: WhatsAppAdapter = {
     return { method: 'POST', url: `${base(credentials)}/${credentials.settings.phoneNumberId}/media`, headers: { ...auth(credentials), 'content-type': `multipart/form-data; boundary=${boundary}` }, body: `${head}${media.data.toString('latin1')}\r\n--${boundary}--\r\n` };
   },
 
+  parseTemplateCreate(answer: SendAnswer) {
+    if (answer.status < 200 || answer.status >= 300) return null;
+    const body = parseJson(answer.body) as { id?: unknown; status?: unknown; category?: unknown } | null;
+    if (!body) return null;
+    return { id: cut(body.id, 100), status: templateStatus(body.status) ?? 'pending', category: typeof body.category === 'string' ? body.category.toLowerCase() : null };
+  },
+
+  parseAccountUpdates(request: WebhookRequest): AccountUpdate[] {
+    const parsed = parseJson(request.rawBody) as { object?: unknown; entry?: unknown } | null;
+    if (!parsed || parsed.object !== 'whatsapp_business_account' || !Array.isArray(parsed.entry)) return [];
+    const out: AccountUpdate[] = [];
+    for (const entry of parsed.entry as { id?: unknown; time?: unknown; changes?: unknown }[]) {
+      const wabaId = cut(entry?.id, 40);
+      const time = typeof entry?.time === 'number' || typeof entry?.time === 'string' ? String(entry.time) : '0';
+      for (const change of (Array.isArray(entry?.changes) ? entry.changes : []) as { field?: unknown; value?: Record<string, unknown> }[]) {
+        const value = change?.value;
+        if (!value || typeof value !== 'object') continue;
+        if (change.field === 'message_template_status_update') {
+          const status = templateStatus(value.event);
+          if (!status) continue;
+          const templateId = cut(value.message_template_id, 100);
+          const reason = typeof value.reason === 'string' && value.reason !== 'NONE' ? value.reason.slice(0, 500) : null;
+          out.push({ eventId: `tpl:${templateId ?? value.message_template_name}:${String(value.event)}:${time}`.slice(0, 200), kind: 'template', wabaId, templateId, name: cut(value.message_template_name, 512), language: cut(value.message_template_language, 10), status, reason, category: null });
+        } else if (change.field === 'template_category_update') {
+          // Meta moved a template to another category.
+          const templateId = cut(value.message_template_id, 100);
+          out.push({ eventId: `cat:${templateId}:${String(value.new_category)}:${time}`.slice(0, 200), kind: 'template', wabaId, templateId, name: cut(value.message_template_name, 512), language: cut(value.message_template_language, 10), status: 'approved', reason: null, category: typeof value.new_category === 'string' ? value.new_category.toLowerCase() : null });
+        } else if (change.field === 'phone_number_quality_update') {
+          const event = String(value.event ?? '');
+          // FLAGGED: the rating dropped to low (red); UNFLAGGED: no longer low — taken as medium (yellow) until a health check reads the exact rating (WD-43).
+          const quality: QualityRating | null = event === 'FLAGGED' ? 'RED' : event === 'UNFLAGGED' ? 'YELLOW' : null;
+          out.push({ eventId: `quality:${String(value.display_phone_number)}:${event}:${time}`.slice(0, 200), kind: 'quality', wabaId, phone: e164(value.display_phone_number), phoneNumberId: null, quality, limit: limitOf(value.current_limit) });
+        } else if (change.field === 'phone_number_name_update') {
+          const decision = String(value.decision ?? '');
+          const nameStatus: NameStatus = decision === 'APPROVED' ? 'approved' : decision === 'REJECTED' ? 'declined' : 'pending_review';
+          out.push({ eventId: `name:${String(value.display_phone_number)}:${decision}:${time}`.slice(0, 200), kind: 'name', wabaId, phone: e164(value.display_phone_number), phoneNumberId: null, nameStatus, displayName: cut(value.requested_verified_name, 120), reason: cut(value.rejection_reason, 300) });
+        }
+      }
+    }
+    return out;
+  },
+
+  buildNumberStatus(credentials: ProviderCredentials): HttpRequestSpec {
+    return { method: 'GET', url: `${base(credentials)}/${credentials.settings.phoneNumberId}?fields=${NUMBER_FIELDS}`, headers: auth(credentials), body: null };
+  },
+
+  parseNumberStatus(answer: SendAnswer): NumberStatus | null {
+    if (answer.status < 200 || answer.status >= 300) return null;
+    return numberOf(parseJson(answer.body));
+  },
+
+  buildPhoneNumbers(credentials: ProviderCredentials): HttpRequestSpec {
+    return { method: 'GET', url: `${base(credentials)}/${credentials.settings.wabaId}/phone_numbers?fields=${NUMBER_FIELDS}`, headers: auth(credentials), body: null };
+  },
+
+  parsePhoneNumbers(answer: SendAnswer): NumberStatus[] {
+    if (answer.status < 200 || answer.status >= 300) return [];
+    const body = parseJson(answer.body) as { data?: unknown } | null;
+    return Array.isArray(body?.data) ? (body.data as unknown[]).map(numberOf).filter((item): item is NumberStatus => item !== null) : [];
+  },
+
+  buildTokenExchange(input: { code: string; appId: string; appSecret: string }): HttpRequestSpec {
+    const form = new URLSearchParams({ client_id: input.appId, client_secret: input.appSecret, code: input.code });
+    return { method: 'POST', url: `${META_GRAPH}/${META_DEFAULT_VERSION}/oauth/access_token`, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString() };
+  },
+
+  parseTokenExchange(answer: SendAnswer): string | null {
+    if (answer.status < 200 || answer.status >= 300) return null;
+    const token = (parseJson(answer.body) as { access_token?: unknown } | null)?.access_token;
+    return typeof token === 'string' && token.length >= 10 ? token : null;
+  },
+
   webhookChallenge(query: Record<string, unknown>, keys: WebhookKeys): string | null {
     if (query['hub.mode'] !== 'subscribe' || !keys.verifyToken || typeof query['hub.verify_token'] !== 'string') return null;
     const given = Buffer.from(query['hub.verify_token']);
@@ -184,3 +284,60 @@ export const metaCloudAdapter: WhatsAppAdapter = {
     return typeof challenge === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(challenge) ? challenge : null;
   },
 };
+
+const NUMBER_FIELDS = 'id,display_phone_number,verified_name,name_status,quality_rating,messaging_limit_tier';
+
+export function templateStatus(value: unknown): MetaTemplateStatus | null {
+  switch (String(value ?? '').toUpperCase()) {
+    case 'APPROVED':
+    case 'REINSTATED':
+      return 'approved';
+    case 'PENDING':
+    case 'IN_APPEAL':
+      return 'pending';
+    case 'REJECTED':
+      return 'rejected';
+    case 'PAUSED':
+    case 'FLAGGED':
+      return 'paused';
+    case 'DISABLED':
+    case 'PENDING_DELETION':
+    case 'DELETED':
+      return 'disabled';
+    default:
+      return null;
+  }
+}
+
+function limitOf(value: unknown): MessagingLimit | null {
+  return typeof value === 'string' && (MESSAGING_LIMITS as readonly string[]).includes(value) ? (value as MessagingLimit) : null;
+}
+
+function nameStatusOf(value: unknown): NameStatus {
+  switch (String(value ?? '').toUpperCase()) {
+    case 'APPROVED':
+    case 'AVAILABLE_WITHOUT_REVIEW':
+      return 'approved';
+    case 'DECLINED':
+    case 'EXPIRED':
+      return 'declined';
+    case 'NONE':
+      return 'none';
+    default:
+      return 'pending_review';
+  }
+}
+
+function numberOf(value: unknown): NumberStatus | null {
+  const item = value as Record<string, unknown> | null;
+  if (!item || typeof item !== 'object' || typeof item.id !== 'string') return null;
+  const quality = String(item.quality_rating ?? '').toUpperCase();
+  return {
+    phoneNumberId: item.id.slice(0, 40),
+    displayPhone: e164(item.display_phone_number),
+    displayName: cut(item.verified_name, 120),
+    nameStatus: nameStatusOf(item.name_status),
+    quality: (QUALITY_RATINGS as readonly string[]).includes(quality) ? (quality as QualityRating) : 'UNKNOWN',
+    limit: limitOf(item.messaging_limit_tier),
+  };
+}

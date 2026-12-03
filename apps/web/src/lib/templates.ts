@@ -42,9 +42,56 @@ export const VARIABLES = ['first_name', 'last_name', 'name', 'company', 'city', 
 /** Allowed in public content (social posts, landing pages): nothing about a person. */
 export const PUBLIC_VARIABLES = ['brand_name', 'offer_code', 'offer_end_date', 'store_link'] as const;
 
-export type Button = { type: 'quick_reply' | 'url'; text: string; url: string };
+export type Button = { type: 'quick_reply' | 'url' | 'phone'; text: string; url: string; phone?: string };
+/** M07-02: a WhatsApp media header, from the asset library. */
+export type HeaderMedia = { type: 'image' | 'video' | 'document'; assetId: string };
 /** M06-02: an email built from blocks keeps its document in "blocks" (its "body" is then the blocks' words). */
-export type TemplateBody = { body: string; buttons?: Button[]; blocks?: EmailDocument; [field: string]: string | Button[] | EmailDocument | undefined };
+export type TemplateBody = { body: string; buttons?: Button[]; blocks?: EmailDocument; headerMedia?: HeaderMedia; [field: string]: string | Button[] | EmailDocument | HeaderMedia | undefined };
+
+/** M07-02: Meta's WhatsApp template categories, and the M05 category each one follows. */
+export const WHATSAPP_CATEGORIES = ['marketing', 'utility', 'authentication'] as const;
+export type WhatsAppCategory = (typeof WHATSAPP_CATEGORIES)[number];
+export const WHATSAPP_CONTENT_CATEGORY: Record<WhatsAppCategory, Category> = { marketing: 'promotional', utility: 'transactional', authentication: 'transactional' };
+/** Meta's caps: 10 buttons in all, at most 2 links and 1 phone number. */
+export const WHATSAPP_BUTTON_CAPS = { all: 10, url: 2, phone: 1 } as const;
+/** The opt-out quick reply of a marketing template, in the template's language (the API knows the same words). */
+export const OPT_OUT_BUTTON_TEXT: Record<Lang, string> = { en: 'Stop promotions', ar: 'إيقاف العروض', hi: 'प्रचार बंद करें' };
+export const META_STATUSES = ['pending', 'approved', 'rejected', 'paused', 'disabled', 'failed'] as const;
+export type MetaStatus = (typeof META_STATUSES)[number];
+export const META_STATUS_TONES: Record<MetaStatus, Tone> = { pending: 'warning', approved: 'success', rejected: 'error', paused: 'warning', disabled: 'error', failed: 'error' };
+export type MetaSubmission = {
+  id: string;
+  version: number;
+  mode: 'mock' | 'live';
+  wabaId: string;
+  metaName: string;
+  language: Lang;
+  category: WhatsAppCategory;
+  metaCategory: WhatsAppCategory | null;
+  metaTemplateId: string | null;
+  hasOptOutButton: boolean;
+  status: MetaStatus;
+  reason: string | null;
+  statusChangedAt: string;
+  lastSyncedAt: string | null;
+  submittedBy: string | null;
+  submittedAt: string;
+  sample: boolean;
+};
+export type WhatsAppAtMeta = {
+  category: WhatsAppCategory;
+  categoryLocked: boolean;
+  language: Lang;
+  approvedVersion: number | null;
+  number: { id: string; displayPhone: string; displayName: string; wabaId: string; mode: 'mock' | 'live' } | null;
+  suggestedName: string;
+  samples: { variable: string; value: string }[];
+  hasOptOutButton: boolean;
+  needsOptOutButton: boolean;
+  submissions: MetaSubmission[];
+  can: { submit: boolean; sync: boolean; suggestCategory: boolean; simulate: boolean };
+};
+export type CategorySuggestion = { category: WhatsAppCategory; current: WhatsAppCategory; confidence: string; reasons: string[]; callId: string | null; agentName: string };
 
 export type Violation = { code: string; severity: 'block' | 'warn'; term: string };
 export type Warning = { code: string; field?: string; params?: Record<string, string | number> };
@@ -136,6 +183,8 @@ export type TemplateDetail = {
   channel: Channel;
   language: Lang;
   category: Category;
+  /** M07-02: Meta's category (WhatsApp templates only). */
+  whatsappCategory?: WhatsAppCategory | null;
   season: string | null;
   starterKey: string | null;
   copiedFrom: string | null;

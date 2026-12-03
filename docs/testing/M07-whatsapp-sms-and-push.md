@@ -30,7 +30,9 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
    - **Lotus Home WhatsApp**: mock provider, number `+912255550100`, rates (INR): marketing 0.8631, utility 0.1150, authentication 0.1150.
    - **Lotus Home SMS (India)**: mock provider, sender `LOTUSH`, DLT entity id `1101000000000012345`, DLT header id `1105000000000067890`; rates (INR): promotional 0.1800, service-explicit 0.1600, service-implicit 0.1400, transactional 0.1400. The sample DLT **template** id to type is `1107000000000011111`.
    - **Desert Bloom SMS (UAE)**: mock provider, sender `AD-DESERT`; rates (AED): promotional 0.1450, transactional 0.1100.
-   - **Lotus Kids**: nothing set up (used for the failover steps).
+   - **Lotus Kids**: nothing set up (used for the failover steps and to connect a new WhatsApp number).
+   - **WhatsApp numbers (M07-01)**: Lotus Home `+912255550100` "Lotus Home" (sending number, quality high/green, 10,000 people a day) and `+912255550101` "Lotus Home Care" (quality medium/yellow, 1,000 a day); Desert Bloom `+97145550100` (green). All mock.
+   - **Templates at Meta (M07-02)**: Lotus Home "Diwali WhatsApp greeting (EN)" → `diwali_whatsapp_greeting_en`, marketing, **approved by Meta**, with the opt-out button; "Order shipped (EN)" → `order_shipped_en`, utility, **in review at Meta**; "Payment reminder (EN)" → `payment_reminder_en`, utility, **rejected by Meta** (INCORRECT_CATEGORY …). Desert Bloom "عيد مبارك · واتساب" → `eid_greeting_ar`, marketing, Arabic, **approved by Meta**. "Holi WhatsApp (EN)" is a Draft (used to submit one yourself).
    - Sample numbers (all fake): Lotus Home SMS consent `+919820079190` (allowed) and `+919820174218` (on the mock NCPR do-not-disturb list); Lotus Home WhatsApp consent `+919820023757`; Lotus Kids SMS consent `+919820031676`; Desert Bloom `+971501031676` (allowed), `+971501079190` (on the mock DNCR list), `+971501126704` (never checked against DNCR).
 6. **Clock.** Promotional messages have quiet hours (India 10:00–21:00 IST, UAE 09:00–18:00 Dubai time). Outside those hours every promotional test is blocked for that reason too: the steps say what to expect at any hour.
 7. Write `Pass` or `Fail` (with what you saw) for each step.
@@ -45,15 +47,58 @@ The guard is one check that every channel uses. It answers **Allowed**, **Allowe
 | 2 | Same, but leave the **DLT template id** empty. | "Blocked by the Compliance guard. Nothing was sent." with the reason "Registered DLT details are missing: dltTemplateId." Recent messages shows **Blocked**, no provider, no cost. | | |
 | 3 | Phone `+919820174218`, category **Promotional**, DLT template id `1107000000000011111`, message `Sale this weekend`. Send. | Blocked, with "This number is on the NCPR do-not-disturb list, so promotional messages cannot be sent to it." (and, outside 10:00–21:00, the quiet-hours reason with the next allowed time). | | |
 | 4 | Phone `+919820079190`, **Promotional**, same template id and text. | Between 10:00 and 21:00 IST: **Sent** (0.1800 INR). Outside those hours: blocked with only the quiet-hours reason ("Promotional messages may only go out between 10:00 and 21:00 (Asia/Kolkata) … Next allowed time …"). | | |
-| 5 | Open **WhatsApp** tab. Phone `+919820023757`, category **Utility**, template name `order_update`, keep **The template is approved by Meta** ticked. Send. | **Sent**, Allowed, cost 0.1150 INR. | | |
-| 6 | Same, but untick **approved**. Send. | Blocked: "The template is not approved yet (waiting for approval). Only approved templates can be sent." | | |
-| 7 | Phone `+919820079190` (no WhatsApp consent), category **Marketing**, template `diwali_sale`, approved, no "Stop" button. Send. | Blocked with "There is no consent from this person for marketing messages." The list also says "WhatsApp marketing templates must have an opt-out button." (a warning on its own; the message is blocked because of the missing consent). | | |
+| 5 | Open **WhatsApp** tab. Phone `+919820023757`, category **Marketing**, template **Diwali WhatsApp greeting (EN) · diwali_whatsapp_greeting_en · EN · Approved by Meta** (since M07-02 the template is picked from the brand's templates at Meta, not typed). Send. | Between 10:00 and 21:00 IST: **Sent**, cost 0.8631 INR. Outside those hours: blocked with only the quiet-hours reason. | | |
+| 6 | Same phone, category **Utility**, template **Order shipped (EN) · order_shipped_en · … In review at Meta**. Send. | Blocked: "The template is not approved yet (waiting for approval). Only approved templates can be sent." (Meta's stored status decides, not anything typed.) | | |
+| 7 | Phone `+919820079190` (no WhatsApp consent), category **Marketing**, template **Diwali WhatsApp greeting**. Send. | Blocked with "There is no consent from this person for marketing messages." | | |
 | 8 | Sign out; sign in as Layla. **Settings → Channels → SMS** (Desert Bloom). Phone `+971501079190`, **Promotional**, message `Sale. To stop, send B to 7726`. Send. | Blocked: "This number is on the DNCR do-not-disturb list …" (and the UAE quiet hours outside 09:00–18:00). | | |
 | 9 | Phone `+971501126704`, **Promotional**, message `Sale`. Send. | Blocked with three reasons: no opt-out text (with the 7726 example in English and Arabic), "This number has not been checked against the DNCR do-not-disturb list yet." and (outside 09:00–18:00) quiet hours. A number never checked is treated as blocked (WD-41). | | |
 | 10 | **Edit sender** → sender `DESERTBLOOM` → Save. Send phone `+971501031676`, **Promotional**, message `Sale. To stop, send B to 7726`. Then put the sender back to `AD-DESERT`. | Blocked with 'Promotional SMS sender names must start with "AD-".' After you restore `AD-DESERT`, a **Transactional** test to `+971501031676` is **Sent** (0.1100 AED). | | |
 | 11 | Email uses the same guard. As Priya, open **Campaigns → (a campaign with an email send) → its email send** and **Schedule** it (as in M06-03). | Scheduling works as before. (Developer check, optional: `GET /v1/email/sends/<id>` now has `compliance` with allowed / warned / blocked counts, and each sent recipient row keeps its own guard result.) The page does not show the summary yet (known gap). | | |
 | 12 | **Settings → Audit log**. | A **Send** entry for each WhatsApp / SMS test (blocked ones too), with the guard's decision. | | |
 | 13 | Switch to **Arabic**, then **Hindi**, and repeat step 2. | The block reason is in Arabic / Hindi; the page reads right to left in Arabic; phone numbers and ids stay left to right. | | |
+
+## M07-01 · WhatsApp Business numbers and their health
+
+Nothing here talks to Meta: "Connect with Meta" is a mock signup on this computer that walks the same steps (business, number and display name, a 6-digit code) and shows the code on screen. Meta's later updates (quality rating, display name review) are simulated with signed webhooks through the same webhook address a real one uses.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, **Settings → Channels → WhatsApp**, brand **Lotus Home**. | A **WhatsApp numbers** card above the sender: `+912255550100` with **Healthy**, **Sending number**, "Mock (this computer)"; display name "Lotus Home" **Approved**; quality **High (green)**; messaging limit "10,000 people a day"; access key **Working (ends ….)** (only the last 4 characters); last update from Meta about an hour ago. `+912255550101` "Lotus Home Care" with **Needs attention**: "Quality is medium: people block or report some messages." | | |
+| 2 | On `+912255550101` click **Check now**. | "Checked." The last-checked time updates. Audit log: a **Check** entry on the WhatsApp number. | | |
+| 3 | On `+912255550101` click **Make sending number**. Then make `+912255550100` the sending number again. | The star chip **Sending number** moves; the **Sender** card's WhatsApp number follows it. Only one number per brand is the sending number. | | |
+| 4 | On `+912255550100`, **Simulate an update from Meta** → "Quality becomes low" → **Simulate**. | "Meta's update came in." Quality **Low (red)**, health **Not working**, "Quality is low: Meta may limit or block this number …". Then simulate "Quality becomes high" to put it back (**Healthy**). | | |
+| 5 | Simulate "Display name declined" on `+912255550101`, then "Display name approved". | **Declined** with Meta's reason and health **Not working**; then **Approved** again. | | |
+| 6 | Switch brand to **Lotus Kids** → **Connect with Meta**. Business name `Lotus Retail Pvt Ltd` → **Next**. Number `+912255550177`, display name `Lotus Kids` → **Next**. | Step 3 "Code": "A 6-digit code went to +912255550177." and "Code on this computer: ……" (nothing is sent). | | |
+| 7 | Type a wrong code (e.g. `000000`, or `111111` if the shown code is 000000) → **Verify and connect**. Then type the shown code. | Wrong code: refused next to the field. Right code: "The number is connected." It is listed **Needs attention** ("Meta is reviewing the display name.", "No update from Meta yet."), quality high, and is the **Sending number** (first number of the brand). A mock **Main provider** now shows for Lotus Kids WhatsApp. | | |
+| 8 | Connect `+912255550100` to Lotus Kids. | Refused: that number is already connected. | | |
+| 9 | Lotus Kids: **Disconnect** the new number → confirm. | "Disconnected." The list says "No WhatsApp number yet." The access key is deleted; the audit log keeps the connect and disconnect entries. | | |
+| 10 | Lotus Home: **Replies** card at the bottom. In **Recent messages → Simulate a reply or STOP**, choose **Button reply: “Stop promotions”**, from number `+919820023757` → Send event. | The **Replies** card (reload the page) shows the number, "Stop promotions" and **Opted out**. **Contacts** → that contact → Consent: WhatsApp **Withdrawn** (the opt-out button works like STOP). Put the consent back afterwards if you need it for other steps. | | |
+| 11 | Sign in as Arjun (Marketer). | He sees the numbers and their health but no **Connect with Meta**, **Check now**, **Make sending number** or **Disconnect**. | | |
+| 12 | Sign in as Rohan (Viewer). | Read only. The Replies card shows masked numbers and "A text reply" / "A button reply" instead of the words (he may not see contacts). | | |
+| 13 | Sign in as Layla. | Only Desert Bloom's `+97145550100`; no Lotus numbers. | | |
+| 14 | Arabic, Hindi, and 390 px wide. | Translated; Arabic right to left; phone numbers and the account id stay left to right; nothing runs off the screen. | | |
+
+## M07-02 · WhatsApp templates at Meta
+
+The templates are the M05 templates (Content → Templates). A WhatsApp template has Meta's category (Marketing, Utility, Authentication); an approved version can be submitted to Meta in its language; Meta's answer (approved, or rejected with a reason) comes back by webhook or with **Sync now**. On this computer "Meta" is a mock: you decide its review with the **Simulate** buttons.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, **Content → Templates** → "Diwali WhatsApp greeting (EN)". | The category field is **WhatsApp category (Meta)**: Marketing, locked ("The category is fixed …"). Side card **At Meta**: "Goes to the account of Lotus Home · +912255550100 · Mock", one line `diwali_whatsapp_greeting_en` · English · version 1 · **Approved by Meta**. | | |
+| 2 | Open "Payment reminder (EN)". | **At Meta**: `payment_reminder_en` **Rejected by Meta**, "Reason: INCORRECT_CATEGORY: the message offers a discount code …". **Submit to Meta** is offered again (a rejected name can be reused). | | |
+| 3 | Open "Order shipped (EN)". | **In review at Meta**, with **Simulate: Meta approves** / **Simulate: Meta rejects**. No Submit button while it is in review. | | |
+| 4 | Click **Simulate: Meta approves**. | **Approved by Meta**. Audit log: an **Update** entry by the system on the WhatsApp template. | | |
+| 5 | Open "Holi WhatsApp (EN)" (a Draft). Click **Suggest a category**. | An AI chip "Suggested category: Marketing" with a confidence and **Why?** reasons (offer words …). **Accept** fills the field; **Save** keeps it. (The AI is the fake provider on this computer.) | | |
+| 6 | In **Buttons** click **Add the opt-out button**; add a **Call a phone number** button `Call us`, `+912255550199`; try adding a third link button after two links. | The quick reply "Stop promotions" appears. The phone button needs a valid number. More than 2 links, more than 1 phone button or more than 10 buttons are refused on Save, as are quick replies that are not side by side. | | |
+| 7 | **Header picture, video or file** → Picture → choose an image of the library. Save. | Saved as a new version; the text header must be empty when a picture is chosen. | | |
+| 8 | Remove the opt-out button, Save, **Submit for approval**; as Priya approve it in the **Inbox**; back on the template. | **At Meta**: red note "A marketing template needs an opt-out quick reply …"; no **Submit to Meta** (blocked by product policy, WD-43). | | |
+| 9 | Add the opt-out button again, save, submit, approve in the Inbox. Then **Submit to Meta**. | A sheet: **Name at Meta** (`holi_whatsapp`, small letters, digits and _), and an example for every variable (prefilled). Clear one example → **Submit to Meta** → refused next to the field. Fill it → submitted: **In review at Meta**. | | |
+| 10 | **Simulate: Meta rejects**. | **Rejected by Meta**, reason INVALID_FORMAT. **Submit to Meta** is offered again under the same name. | | |
+| 11 | Submit again, then **Simulate: Meta approves**, then **Sync now**. | **Approved by Meta**; Sync now says "Synced: 0 changed." and shows the synced time. | | |
+| 12 | **Settings → Channels → WhatsApp** → **Send a test message**: the template list now has `holi_whatsapp`. | Only templates approved by Meta in that language pass the template check; the others are blocked with "The template is not approved yet …". | | |
+| 13 | Sign in as Layla → Content → Templates → "عيد مبارك · واتساب". | Arabic template, right to left; **At Meta**: `eid_greeting_ar` · Arabic · **Approved by Meta** (in Arabic when the app is in Arabic). | | |
+| 14 | Sign in as Rohan (Viewer). | He sees the **At Meta** card with statuses, but no Submit, Sync or Simulate, and no Suggest a category. | | |
+| 15 | Arabic, Hindi, 390 px wide. | Translated; the Meta names and phone numbers stay left to right. | | |
 
 ## M07-09 · WhatsApp and SMS providers (bring your own)
 

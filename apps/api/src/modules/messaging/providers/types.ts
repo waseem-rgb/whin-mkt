@@ -37,6 +37,42 @@ export type MessagingEvent = {
   text: string | null;
   /** Inbound only: a media id the provider gave (download later, M07-04). */
   mediaId: string | null;
+  /** M07-01, inbound only: what came in (a button reply carries its payload), the media type, and our message it answers. */
+  inboundKind?: InboundKind;
+  payload?: string | null;
+  mediaType?: InboundMediaType | null;
+  replyTo?: string | null;
+  /** The provider's id of our number the message reached (Meta: metadata.phone_number_id). */
+  businessNumberId?: string | null;
+};
+
+export const INBOUND_KINDS = ['text', 'button', 'media', 'other'] as const;
+export type InboundKind = (typeof INBOUND_KINDS)[number];
+export const INBOUND_MEDIA_TYPES = ['image', 'video', 'document', 'audio', 'sticker'] as const;
+export type InboundMediaType = (typeof INBOUND_MEDIA_TYPES)[number];
+
+/** M07-01 / M07-02: a WhatsApp account update from a webhook (not about one message). */
+export const QUALITY_RATINGS = ['GREEN', 'YELLOW', 'RED', 'UNKNOWN'] as const;
+export type QualityRating = (typeof QUALITY_RATINGS)[number];
+export const MESSAGING_LIMITS = ['TIER_50', 'TIER_250', 'TIER_1K', 'TIER_10K', 'TIER_100K', 'TIER_UNLIMITED'] as const;
+export type MessagingLimit = (typeof MESSAGING_LIMITS)[number];
+export const META_TEMPLATE_STATUSES = ['pending', 'approved', 'rejected', 'paused', 'disabled'] as const;
+export type MetaTemplateStatus = (typeof META_TEMPLATE_STATUSES)[number];
+export type NameStatus = 'approved' | 'pending_review' | 'declined' | 'none';
+
+export type AccountUpdate =
+  | { eventId: string; kind: 'quality'; wabaId: string | null; phone: string | null; phoneNumberId: string | null; quality: QualityRating | null; limit: MessagingLimit | null }
+  | { eventId: string; kind: 'name'; wabaId: string | null; phone: string | null; phoneNumberId: string | null; nameStatus: NameStatus; displayName: string | null; reason: string | null }
+  | { eventId: string; kind: 'template'; wabaId: string | null; templateId: string | null; name: string | null; language: string | null; status: MetaTemplateStatus; reason: string | null; category: string | null };
+
+/** M07-01: what the provider says about one number (the health check and the signup). */
+export type NumberStatus = {
+  phoneNumberId: string;
+  displayPhone: string | null;
+  displayName: string | null;
+  nameStatus: NameStatus;
+  quality: QualityRating;
+  limit: MessagingLimit | null;
 };
 
 /** One outgoing message. Exactly one of text, template, media. */
@@ -152,6 +188,19 @@ export interface WhatsAppAdapter extends AdapterBase {
   buildMediaUpload(media: { mimeType: string; filename: string; data: Buffer }, credentials: ProviderCredentials, boundary?: string): HttpRequestSpec;
   /** The GET subscription handshake (Meta): the challenge to echo, or null to refuse. */
   webhookChallenge(query: Record<string, unknown>, keys: WebhookKeys): string | null;
+  /** M07-02: Meta's id and first status from a template-create answer (null: refused). */
+  parseTemplateCreate(answer: SendAnswer): { id: string | null; status: MetaTemplateStatus; category: string | null } | null;
+  /** M07-01: account updates in a webhook (quality, display name review, template status). */
+  parseAccountUpdates(request: WebhookRequest): AccountUpdate[];
+  /** M07-01: one number's status (health check). */
+  buildNumberStatus(credentials: ProviderCredentials): HttpRequestSpec;
+  parseNumberStatus(answer: SendAnswer): NumberStatus | null;
+  /** M07-01: the numbers of a WhatsApp Business Account (embedded signup). */
+  buildPhoneNumbers(credentials: ProviderCredentials): HttpRequestSpec;
+  parsePhoneNumbers(answer: SendAnswer): NumberStatus[];
+  /** M07-01: embedded signup — the code from Meta's popup exchanged for a business token (POST, secret in the body). */
+  buildTokenExchange(input: { code: string; appId: string; appSecret: string }): HttpRequestSpec;
+  parseTokenExchange(answer: SendAnswer): string | null;
 }
 
 export type MessagingAdapter = SmsAdapter | WhatsAppAdapter;

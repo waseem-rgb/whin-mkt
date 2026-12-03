@@ -1,0 +1,4 @@
+{ "data": [
+  { "id": "106540352242922", "display_phone_number": "+91 22 5555 0100", "verified_name": "Lotus Home", "name_status": "APPROVED", "quality_rating": "GREEN", "messaging_limit_tier": "TIER_10K" },
+  { "id": "106540352242923", "display_phone_number": "+91 22 5555 0101", "verified_name": "Lotus Home Care", "name_status": "PENDING_REVIEW", "quality_rating": "YELLOW", "messaging_limit_tier": "TIER_1K" }
+], "paging": { "cursors": { "before": "QVFIUk", "after": "QVFIUl" } } }

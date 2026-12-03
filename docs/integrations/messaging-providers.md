@@ -55,7 +55,26 @@ under tests; otherwise the test says "Live test is off" and a message fails with
 address: no session, raw body kept for the signature, limits per address and per set-up, each event
 stored once (`messaging.provider_events`), a status never goes backwards. An inbound message goes to
 the STOP / START check (`InboundKeywordsService`, M01-08): STOP withdraws the channel's consent at
-once. The text itself is not kept (the inbox, M07-04, will).
+once. Since M07-01 WhatsApp replies (text, button reply, media placeholder) are kept in
+`messaging.inbound_messages` for the inbox (WD-48); an opt-out button reply (`WHIN_OPT_OUT` or stop
+words) withdraws WhatsApp consent like STOP. Meta's account updates (template status, quality rating,
+display name review) are stored as `account` events and applied once: `WhatsAppTemplatesService.applyWebhook`
+and `WhatsAppNumbersService.applyAccountUpdate`. The mock signs the same updates in its generic format
+(`signedAccountUpdate`).
+
+## WhatsApp numbers and templates (M07-01, M07-02)
+
+- `messaging.whatsapp_numbers`: several per brand, one sending number (WD-46); WABA id, phone number
+  id, display name and its review, quality rating, messaging tier, the access key (SecretBox, last 4
+  only) and health (`healthOf`, WD-47). Routes under `/v1/messaging/whatsapp/numbers` (channels:view to
+  read, integrations:manage to change). The signup is a mock (`/signup`, `/signup/:id/verify`) unless
+  live calls are on and `META_APP_ID` / `META_APP_SECRET` are set (`/signup/live`: token exchange and
+  the account's numbers, from Meta's documents, fixture-tested).
+- `messaging.whatsapp_template_submissions`: one row per template, Meta account, Meta name and
+  language, with Meta's id, status (pending, approved, rejected with reason, paused, disabled, failed),
+  components sent (fixture-tested shape) and the variable mapping. `GET/POST /v1/templates/:id/whatsapp`
+  (`/submit`, `/sync`, `/category-suggestion`); sends read Meta's stored status (`forSend`), never
+  what the caller says.
 
 ## The Compliance guard
 
@@ -74,9 +93,7 @@ a 3-day-old check (stale, so "not checked"). Every other number is "not register
 
 ## Seams for later stories
 
-- M07-01 (embedded sign-up) fills a Meta Cloud set-up's settings and keys.
-- M07-02 (templates) uses `WhatsAppAdapter.buildTemplateList / buildTemplateCreate` and passes the
-  template (status, DLT id, category, opt-out button) into the guard context.
 - M07-03 (broadcasts) calls `ComplianceGuardService.checkAudience` at schedule and
   `MessagingSendService.send` per message (kind `campaign`, with the campaign id for costs).
-- M07-04 (inbox) reads `messaging.provider_events` (inbound) and will keep the text.
+- M07-04 (inbox) reads `messaging.inbound_messages` (`MessagingEventsService.recentReplies` is the
+  current reader).

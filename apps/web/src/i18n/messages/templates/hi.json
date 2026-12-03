@@ -91,7 +91,7 @@
   "templates.variables.help": "जहाँ लिख रहे हैं वहाँ वेरिएबल जोड़ें। बार के बाद विकल्प दें, जैसे {{first_name|जी}}। केवल ये वेरिएबल काम करते हैं।",
   "templates.variables.insert": "{name} जोड़ें",
   "templates.counter": "{max} में से {n} अक्षर",
-  "templates.buttons.help": "ज़्यादा से ज़्यादा 3 बटन। प्रमोशनल WhatsApp संदेशों में “ऑफ़र बंद करें” क्विक रिप्लाई होना चाहिए।",
+  "templates.buttons.help": "अधिकतम 10 बटन: ज़्यादा से ज़्यादा 2 लिंक और 1 फ़ोन नंबर; क्विक रिप्लाई साथ-साथ। मार्केटिंग टेम्पलेट में ऑप्ट-आउट क्विक रिप्लाई ज़रूरी है।",
   "templates.buttons.type": "बटन का प्रकार",
   "templates.buttons.quickReply": "क्विक रिप्लाई",
   "templates.buttons.url": "लिंक",

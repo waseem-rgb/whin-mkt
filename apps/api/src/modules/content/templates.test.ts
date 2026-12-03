@@ -90,7 +90,15 @@ describe('Template rules (M05-03)', () => {
     const codes = (body: unknown) => parseBody('whatsapp', body).problems.map((problem) => `${problem.field}:${problem.code}`);
     expect(codes({ body: 'Hi', footer: 'Bye {{first_name}}' })).toEqual(['body.footer:template_variables_not_here']);
     expect(codes({ body: 'Hi', header: '{{first_name}} {{city}}' })).toEqual(['body.header:template_whatsapp_header_variables']);
-    expect(codes({ body: 'Hi', buttons: [1, 2, 3, 4].map(() => ({ type: 'quick_reply', text: 'Ok' })) })).toEqual(['body.buttons:template_whatsapp_buttons']);
+    expect(codes({ body: 'Hi', buttons: Array.from({ length: 11 }, () => ({ type: 'quick_reply', text: 'Ok' })) })).toEqual(['body.buttons:template_whatsapp_buttons']);
+    // M07-02: Meta's caps — 10 buttons, at most 2 links and 1 phone, quick replies side by side.
+    expect(codes({ body: 'Hi', buttons: Array.from({ length: 4 }, () => ({ type: 'quick_reply', text: 'Ok' })) })).toEqual([]);
+    const link = { type: 'url', text: 'Shop', url: 'https://shop.example' };
+    expect(codes({ body: 'Hi', buttons: [link, link, link] })).toEqual(['body.buttons:template_whatsapp_buttons']);
+    expect(codes({ body: 'Hi', buttons: [{ type: 'phone', text: 'Call', phone: '+912255550100' }, { type: 'phone', text: 'Call 2', phone: '+912255550101' }] })).toEqual(['body.buttons:template_whatsapp_buttons']);
+    expect(codes({ body: 'Hi', buttons: [{ type: 'quick_reply', text: 'Yes' }, link, { type: 'quick_reply', text: 'No' }] })).toEqual(['body.buttons:template_whatsapp_buttons']);
+    expect(codes({ body: 'Hi', buttons: [{ type: 'phone', text: 'Call', phone: '12' }] })).toEqual(['body.buttons.0.phone:phone_invalid']);
+    expect(codes({ body: 'Hi', header: 'Sale', headerMedia: { type: 'image', assetId: '00000000-0000-4000-8000-000000000001' } })).toEqual(['body.header:template_whatsapp_header_media']);
     expect(codes({ body: 'Hi', buttons: [{ type: 'url', text: 'Shop', url: 'http://x.example' }] })).toEqual(['body.buttons.0.url:field_invalid']);
     expect(codes({ body: 'x'.repeat(1025) })).toEqual(['body.body:field_too_long']);
     expect(codes({ body: 'Hi', script: 'x' })).toEqual(['body.script:field_invalid']);

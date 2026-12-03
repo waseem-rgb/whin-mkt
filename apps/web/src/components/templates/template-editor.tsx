@@ -27,12 +27,17 @@ import {
   type TemplateBody,
   type TemplateDetail,
   type UsageOption,
+  OPT_OUT_BUTTON_TEXT,
   VARIABLES,
   variableKey,
+  WHATSAPP_BUTTON_CAPS,
+  WHATSAPP_CONTENT_CATEGORY,
+  type WhatsAppCategory,
 } from '@/lib/templates';
 import { AiRunLog } from './ai-run-log';
 import { TemplateComments } from './template-comments';
 import { TemplateChecks, TemplatePreview } from './template-preview';
+import { HeaderMediaField, WhatsAppCategoryField, WhatsAppMetaCard } from './whatsapp-meta';
 
 export type NewTarget = { brandId: string; brandName: string; channel: Channel; language: Lang; category: Category; name: string };
 
@@ -66,6 +71,10 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
   const editable = template ? template.can.edit : props.canEditContent;
   const [name, setName] = useState(template?.name ?? props.target?.name ?? '');
   const [category, setCategory] = useState<Category>((template?.category ?? props.target?.category ?? 'promotional') as Category);
+  // M07-02: a WhatsApp template has Meta's category; the M05 category follows it.
+  const initialWhatsApp: WhatsAppCategory = template?.whatsappCategory ?? (category === 'promotional' ? 'marketing' : 'utility');
+  const [whatsappCategory, setWhatsAppCategory] = useState<WhatsAppCategory>(initialWhatsApp);
+  const effectiveCategory: Category = channel === 'whatsapp' ? WHATSAPP_CONTENT_CATEGORY[whatsappCategory] : category;
   const [body, setBody] = useState<TemplateBody>(template ? { ...emptyBody(channel), ...template.latest.body } : emptyBody(channel));
   const [note, setNote] = useState('');
   const [preview, setPreview] = useState<Preview | null>(template?.preview ?? null);
@@ -81,13 +90,13 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
   const blockBuilt = channel === 'email' && Boolean(template?.latest.body.blocks);
 
   const savedBody = useMemo(() => (template ? JSON.stringify({ ...emptyBody(channel), ...template.latest.body }) : ''), [template, channel]);
-  const dirty = !template || JSON.stringify(body) !== savedBody || name !== template.name || category !== template.category;
+  const dirty = !template || JSON.stringify(body) !== savedBody || name !== template.name || category !== template.category || (channel === 'whatsapp' && whatsappCategory !== initialWhatsApp);
 
   // The live preview: the API renders and checks what is typed (nothing is saved).
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(() => {
-      void api<Preview>('/v1/templates/preview', { method: 'POST', body: { brandId, channel, language, category, body } }).then((result) => {
+      void api<Preview>('/v1/templates/preview', { method: 'POST', body: { brandId, channel, language, category: effectiveCategory, body } }).then((result) => {
         if (live && result.ok) setPreview(result.data);
       });
     }, 400);
@@ -95,7 +104,7 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
       live = false;
       window.clearTimeout(timer);
     };
-  }, [body, brandId, channel, language, category]);
+  }, [body, brandId, channel, language, effectiveCategory]);
 
   function setField(field: string, value: string) {
     setBody((current) => ({ ...current, [field]: value }));
@@ -124,7 +133,7 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
   async function save() {
     setBusy('save');
     setProblem(null);
-    const payload = { name, category, body, ...(note.trim() && { note: note.trim() }) };
+    const payload = { name, category: effectiveCategory, ...(channel === 'whatsapp' && { whatsappCategory }), body, ...(note.trim() && { note: note.trim() }) };
     const result = template
       ? await api<TemplateDetail>(`/v1/templates/${template.id}`, { method: 'PUT', body: payload })
       : await api<TemplateDetail>('/v1/templates', { method: 'POST', body: { ...payload, brandId, channel, language } });
@@ -298,14 +307,25 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           <Card title={t('templates.content')} icon="edit">
             <div className="content-form">
               <TextField label={t('templates.field.name')} value={name} readOnly={!editable} error={errors.name} maxLength={120} onChange={(event) => setName(event.target.value)} />
-              <SelectField
-                label={t('templates.field.category')}
-                help={template && template.can.changeCategory === false && editable ? t('templates.categoryLocked') : t('templates.categoryHelp')}
-                value={category}
-                disabled={!editable || (Boolean(template) && template?.can.changeCategory === false)}
-                options={CATEGORIES.map((value) => ({ value, label: t(`templates.category.${value}` as MessageKey) }))}
-                onChange={(event) => setCategory(event.target.value as Category)}
-              />
+              {channel === 'whatsapp' ? (
+                <WhatsAppCategoryField
+                  templateId={template?.id ?? null}
+                  value={whatsappCategory}
+                  locked={Boolean(template) && template?.can.changeCategory === false}
+                  editable={editable}
+                  canSuggest={props.canEditContent}
+                  onChange={setWhatsAppCategory}
+                />
+              ) : (
+                <SelectField
+                  label={t('templates.field.category')}
+                  help={template && template.can.changeCategory === false && editable ? t('templates.categoryLocked') : t('templates.categoryHelp')}
+                  value={category}
+                  disabled={!editable || (Boolean(template) && template?.can.changeCategory === false)}
+                  options={CATEGORIES.map((value) => ({ value, label: t(`templates.category.${value}` as MessageKey) }))}
+                  onChange={(event) => setCategory(event.target.value as Category)}
+                />
+              )}
               {editable && (
                 <div className="tpl-variables">
                   <p className="content-muted">{t('templates.variables.help')}</p>
@@ -342,6 +362,7 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
                     <TextField key={spec.field} {...common} dir={spec.field === 'buttonUrl' ? 'ltr' : undefined} {...({ ref: (element: HTMLInputElement | null) => void (inputs.current[spec.field] = element) } as object)} onChange={(event) => setField(spec.field, event.target.value)} />
                   );
                 })}
+                {channel === 'whatsapp' && <HeaderMediaField brandId={brandId} value={body.headerMedia} editable={editable} onChange={(headerMedia) => setBody((current) => ({ ...current, headerMedia }))} />}
                 {channel === 'whatsapp' && (
                   <fieldset className="tpl-buttons">
                     <legend>{t('templates.field.buttons')}</legend>
@@ -355,18 +376,29 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
                           options={[
                             { value: 'quick_reply', label: t('templates.buttons.quickReply') },
                             { value: 'url', label: t('templates.buttons.url') },
+                            { value: 'phone', label: t('whatsapp.button.phone') },
                           ]}
                           onChange={(event) => setButton(index, { type: event.target.value as TemplateButton['type'] })}
                         />
                         <TextField label={t('templates.buttons.text')} value={button.text} readOnly={!editable} maxLength={25} error={errors[`body.buttons.${index}.text`] || undefined} onChange={(event) => setButton(index, { text: event.target.value })} />
+                        {button.type === 'phone' && <TextField label={t('whatsapp.button.phoneNumber')} dir="ltr" inputMode="tel" value={button.phone ?? ''} readOnly={!editable} error={errors[`body.buttons.${index}.phone`] || undefined} onChange={(event) => setButton(index, { phone: event.target.value })} />}
                         {button.type === 'url' && <TextField label={t('templates.buttons.link')} dir="ltr" value={button.url} readOnly={!editable} error={errors[`body.buttons.${index}.url`] || undefined} onChange={(event) => setButton(index, { url: event.target.value })} />}
                         {editable && <IconButton icon="delete" label={t('templates.buttons.remove', { n: index + 1 })} onClick={() => setBody((current) => ({ ...current, buttons: (current.buttons ?? []).filter((_, i) => i !== index) }))} />}
                       </div>
                     ))}
-                    {editable && (body.buttons ?? []).length < 3 && (
-                      <Button size="sm" icon="add" onClick={() => setBody((current) => ({ ...current, buttons: [...(current.buttons ?? []), { type: 'quick_reply', text: '', url: '' }] }))}>
-                        {t('templates.buttons.add')}
-                      </Button>
+                    {editable && (
+                      <div className="tpl-draft-actions">
+                        {(body.buttons ?? []).length < WHATSAPP_BUTTON_CAPS.all && (
+                          <Button size="sm" icon="add" onClick={() => setBody((current) => ({ ...current, buttons: [...(current.buttons ?? []), { type: 'quick_reply', text: '', url: '' }] }))}>
+                            {t('templates.buttons.add')}
+                          </Button>
+                        )}
+                        {whatsappCategory === 'marketing' && !(body.buttons ?? []).some((button) => button.type === 'quick_reply' && button.text === OPT_OUT_BUTTON_TEXT[language]) && (body.buttons ?? []).length < WHATSAPP_BUTTON_CAPS.all && (
+                          <Button size="sm" variant="tertiary" icon="add" onClick={() => setBody((current) => ({ ...current, buttons: [...(current.buttons ?? []), { type: 'quick_reply', text: OPT_OUT_BUTTON_TEXT[language], url: '' }] }))}>
+                            {t('whatsapp.button.addOptOut')}
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </fieldset>
                 )}
@@ -417,6 +449,7 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           <Card title={t('templates.check.title')} icon="security">
             {preview ? <TemplateChecks channel={channel} preview={preview} /> : null}
           </Card>
+          {template && channel === 'whatsapp' && <WhatsAppMetaCard templateId={template.id} timeZone={props.timeZone} dirty={dirty} />}
           {template && (
             <Card title={t('templates.details')} icon="info">
               <FactList facts={facts} />

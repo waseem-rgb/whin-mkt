@@ -25,6 +25,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
+import { WhatsAppNumbersCard, WhatsAppRepliesCard } from './whatsapp-numbers';
 
 export type MessagingChannel = 'whatsapp' | 'sms';
 export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio';
@@ -48,6 +49,7 @@ export type MessagingSender = Partial<{ senderId: string; dltEntityId: string; d
 export type MessagingSetup = { sender: MessagingSender; primary: MessagingProviderView | null; failover: MessagingProviderView | null };
 export type MessagingBrand = { brand: { id: string; name: string }; whatsapp: MessagingSetup; sms: MessagingSetup };
 
+type MetaTemplateOption = { id: string; templateName: string; metaName: string; language: string; status: string; category: string; metaCategory: string | null; hasOptOutButton: boolean };
 type GuardReason = { code: string; outcome: string; message?: string };
 type SendResult = {
   messageId: string;
@@ -115,6 +117,11 @@ export function MessagingSettings(props: Props) {
   const [brandId, setBrandId] = useState(props.brands[0]?.brand.id ?? '');
   const brand = brands.find((item) => item.brand.id === brandId);
   const replace = (next: MessagingBrand) => setBrands((list) => list.map((item) => (item.brand.id === next.brand.id ? next : item)));
+  // M07-01: connecting a number can add the brand's WhatsApp provider; read the setup again.
+  const reload = async () => {
+    const answer = await api<{ items: MessagingBrand[] }>('/v1/messaging/channels');
+    if (answer.ok) setBrands(answer.data.items);
+  };
   if (!brand) return <p className="muted settings-note">{t('channels.noBrands')}</p>;
   const setup = brand[props.channel];
   return (
@@ -123,11 +130,15 @@ export function MessagingSettings(props: Props) {
       {brands.length > 1 && (
         <SegmentedControl label={t('messaging.brand')} value={brandId} onChange={setBrandId} options={brands.map((item) => ({ value: item.brand.id, label: item.brand.name }))} />
       )}
+      {props.channel === 'whatsapp' && (
+        <WhatsAppNumbersCard key={`numbers-${brandId}`} brandId={brandId} brandName={brand.brand.name} canManage={props.canManage} devTools={props.devTools} timeZone={props.timeZone} onConnected={() => void reload()} />
+      )}
       <SenderCard key={`sender-${brandId}`} {...props} brand={brand} onChange={replace} />
       <ProvidersCard key={`providers-${brandId}`} {...props} brand={brand} onChange={replace} />
       {setup.primary && <RatesCard key={`rates-${brandId}`} {...props} brand={brand} onChange={replace} />}
       {props.canSend && setup.primary && <TrySendCard key={`try-${brandId}`} {...props} brand={brand} />}
       <MessagesCard key={`messages-${brandId}-${props.channel}`} {...props} brand={brand} />
+      {props.channel === 'whatsapp' && <WhatsAppRepliesCard key={`replies-${brandId}`} brandId={brandId} timeZone={props.timeZone} />}
     </div>
   );
 }
@@ -639,9 +650,13 @@ function TrySendCard(props: Props & { brand: MessagingBrand }) {
   const [category, setCategory] = useState(whatsapp ? 'utility' : 'transactional');
   const [text, setText] = useState('');
   const [dltTemplateId, setDltTemplateId] = useState('');
-  const [templateName, setTemplateName] = useState('');
-  const [templateApproved, setTemplateApproved] = useState(true);
-  const [optOutButton, setOptOutButton] = useState(false);
+  // M07-02: the brand's templates at Meta (their status there decides; nothing is typed by hand).
+  const [templates, setTemplates] = useState<MetaTemplateOption[]>([]);
+  const [templateId, setTemplateId] = useState('');
+  useEffect(() => {
+    if (!whatsapp) return;
+    void api<{ items: MetaTemplateOption[] }>(`/v1/messaging/whatsapp/templates?brandId=${props.brand.brand.id}`).then((answer) => setTemplates(answer.ok ? answer.data.items : []));
+  }, [whatsapp, props.brand.brand.id]);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
@@ -652,9 +667,8 @@ function TrySendCard(props: Props & { brand: MessagingBrand }) {
     const body: Record<string, unknown> = { phone: phone.trim(), category };
     if (text.trim()) body.text = text.trim();
     if (!whatsapp && dltTemplateId.trim()) body.dltTemplateId = dltTemplateId.trim();
-    if (whatsapp && templateName.trim()) {
-      body.template = { name: templateName.trim(), status: templateApproved ? 'approved' : 'pending', whatsappCategory: category, hasOptOutButton: optOutButton };
-    }
+    const picked = templates.find((item) => item.id === templateId);
+    if (whatsapp && picked) body.template = { name: picked.metaName, language: picked.language, status: picked.status, whatsappCategory: picked.metaCategory ?? picked.category, hasOptOutButton: picked.hasOptOutButton };
     const answer = await api<SendResult>(`/v1/messaging/channels/${props.brand.brand.id}/${props.channel}/test-send`, { method: 'POST', body });
     setBusy(false);
     if (!answer.ok) {
@@ -691,9 +705,17 @@ function TrySendCard(props: Props & { brand: MessagingBrand }) {
         />
         {whatsapp && (
           <>
-            <TextField label={t('messaging.try.templateName')} dir="ltr" value={templateName} error={errors['template.name']} onChange={(event) => setTemplateName(event.target.value)} />
-            <CheckboxField label={t('messaging.try.templateApproved')} checked={templateApproved} onChange={(event) => setTemplateApproved(event.target.checked)} />
-            <CheckboxField label={t('messaging.try.optOutButton')} checked={optOutButton} onChange={(event) => setOptOutButton(event.target.checked)} />
+            <SelectField
+              label={t('messaging.try.templateName')}
+              help={t('whatsapp.try.templateHelp')}
+              value={templateId}
+              error={errors['template.name']}
+              options={[
+                { value: '', label: t('whatsapp.try.noTemplate') },
+                ...templates.map((item) => ({ value: item.id, label: `${item.templateName} · ${item.metaName} · ${item.language.toUpperCase()} · ${t(`whatsapp.meta.status.${item.status}` as MessageKey)}` })),
+              ]}
+              onChange={(event) => setTemplateId(event.target.value)}
+            />
           </>
         )}
         {!whatsapp && (
@@ -829,7 +851,9 @@ function SimulateModal(props: { brandId: string; channel: MessagingChannel; mess
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const types = inbound ? ['stop', 'reply'] : [...SIMULATIONS];
+  // M07-01: WhatsApp also has an opt-out button reply and a photo/file reply.
+  const types = inbound ? (props.channel === 'whatsapp' ? ['stop', 'reply', 'button', 'media'] : ['stop', 'reply']) : [...SIMULATIONS];
+  const typeLabel = (value: string) => t((value === 'button' || value === 'media' ? `whatsapp.simulate.${value}` : `messaging.simulate.${value}`) as MessageKey);
 
   async function send() {
     setBusy(true);
@@ -860,7 +884,7 @@ function SimulateModal(props: { brandId: string; channel: MessagingChannel; mess
       }
     >
       <p className="muted settings-note">{t('messaging.simulate.intro')}</p>
-      <SelectField label={t('messaging.simulate.type')} value={type} options={types.map((value) => ({ value, label: t(`messaging.simulate.${value}` as MessageKey) }))} onChange={(event) => setType(event.target.value)} />
+      <SelectField label={t('messaging.simulate.type')} value={type} options={types.map((value) => ({ value, label: typeLabel(value) }))} onChange={(event) => setType(event.target.value)} />
       {inbound && <TextField label={t('messaging.simulate.phone')} dir="ltr" inputMode="tel" value={phone} error={error} onChange={(event) => setPhone(event.target.value)} />}
       {!inbound && error && (
         <p className="settings-problem" role="alert">

@@ -43,6 +43,9 @@ import {
   VARIABLE_NAMES,
   VARIABLES,
   variablesOf,
+  WHATSAPP_CATEGORIES,
+  WHATSAPP_CONTENT_CATEGORY,
+  type WhatsAppCategory,
   whatsappMapping,
 } from './template-rules.js';
 
@@ -350,6 +353,7 @@ export class TemplatesService {
           channel: row.channel,
           language: row.language,
           category: row.category,
+          whatsappCategory: row.whatsapp_category,
           season: row.season,
           version: row.version,
           status: row.status,
@@ -485,14 +489,17 @@ export class TemplatesService {
   /** POST /v1/templates { brandId, name, channel, language, category, season?, body, note? }: version 1, a Draft. */
   async create(company: CompanyContext, body: unknown) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
-    const input = objectWithOnly(body, ['brandId', 'name', 'channel', 'language', 'category', 'season', 'body', 'note']);
+    const input = objectWithOnly(body, ['brandId', 'name', 'channel', 'language', 'category', 'whatsappCategory', 'season', 'body', 'note']);
     const problems: FieldProblem[] = [];
+    // M07-02: a WhatsApp template may name Meta's category; the template's own category follows it.
+    const whatsappCategory = this.readWhatsAppCategory(input, problems);
+    if (whatsappCategory) input.category = WHATSAPP_CONTENT_CATEGORY[whatsappCategory];
     const target = this.readTarget(input, problems);
     const name = this.readName(input.name, problems, true);
     const season = this.readSeason(input.season, problems);
     const note = this.readNote(input.note, problems);
     if (problems.length) throw ApiError.invalidFields(problems);
-    return this.createItem(company, { target: target as Target, name: name!, season: season ?? null, starterKey: null, copiedFrom: null, body: input.body ?? {}, note });
+    return this.createItem(company, { target: target as Target, name: name!, season: season ?? null, starterKey: null, copiedFrom: null, body: input.body ?? {}, note, whatsappCategory });
   }
 
   /**
@@ -504,7 +511,17 @@ export class TemplatesService {
     return this.createItem(company, { target: input.target, name: input.name, season: null, starterKey: null, copiedFrom: null, body: input.body, note: '', ai: { runId: input.runId, marker: input.marker, agentName: input.agentName } });
   }
 
-  private async createItem(company: CompanyContext, input: { target: Target; name: string; season: string | null; starterKey: string | null; copiedFrom: string | null; body: unknown; note: string; ai?: { runId: string; marker: AiDraftMarker; agentName: string } }) {
+  /** M07-02: `whatsappCategory` (WhatsApp templates only): Meta's category; null = from the template's own category. */
+  private readWhatsAppCategory(input: Record<string, unknown>, problems: FieldProblem[]): WhatsAppCategory | null {
+    if (input.whatsappCategory === undefined || input.whatsappCategory === null) return null;
+    if (!(WHATSAPP_CATEGORIES as readonly unknown[]).includes(input.whatsappCategory)) {
+      problems.push({ field: 'whatsappCategory', code: 'invalid_choice' });
+      return null;
+    }
+    return input.whatsappCategory as WhatsAppCategory;
+  }
+
+  private async createItem(company: CompanyContext, input: { target: Target; name: string; season: string | null; starterKey: string | null; copiedFrom: string | null; body: unknown; note: string; whatsappCategory?: WhatsAppCategory | null; ai?: { runId: string; marker: AiDraftMarker; agentName: string } }) {
     if (!mayUseBrand(company, input.target.brandId)) throw ApiError.invalidFields([{ field: 'brandId', code: 'field_invalid' }]);
     const evaluation = await this.evaluate(company, input.target, input.body);
     this.refuseIfBad(evaluation);
@@ -513,9 +530,9 @@ export class TemplatesService {
     const id = await this.database.inTenant(company.tenantId, async (client) => {
       await this.activeBrand(client, company, input.target.brandId);
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO content.items (kind, brand_id, name, channel, language, category, season, starter_key, copied_from, created_by, created_by_name, updated_by)
-         VALUES ('template', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9) RETURNING id`,
-        [input.target.brandId, input.name, input.target.channel, input.target.language, input.target.category, input.season, input.starterKey, input.copiedFrom, company.userId, company.userName],
+        `INSERT INTO content.items (kind, brand_id, name, channel, language, category, whatsapp_category, season, starter_key, copied_from, created_by, created_by_name, updated_by)
+         VALUES ('template', $1, $2, $3, $4, $5, $11, $6, $7, $8, $9, $10, $9) RETURNING id`,
+        [input.target.brandId, input.name, input.target.channel, input.target.language, input.target.category, input.season, input.starterKey, input.copiedFrom, company.userId, company.userName, input.target.channel === 'whatsapp' ? (input.whatsappCategory ?? null) : null],
       );
       const itemId = rows[0]!.id;
       await client.query(
@@ -532,6 +549,7 @@ export class TemplatesService {
           channel: input.target.channel,
           language: input.target.language,
           category: input.target.category,
+          ...(input.target.channel === 'whatsapp' && input.whatsappCategory && { whatsappCategory: input.whatsappCategory }),
           version: 1,
           status: 'draft',
           ...(input.starterKey && { starter: input.starterKey }),
@@ -553,20 +571,30 @@ export class TemplatesService {
    */
   async save(company: CompanyContext, id: string, body: unknown) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
-    const input = objectWithOnly(body, ['name', 'season', 'category', 'body', 'note']);
+    const input = objectWithOnly(body, ['name', 'season', 'category', 'whatsappCategory', 'body', 'note']);
     const problems: FieldProblem[] = [];
     const name = this.readName(input.name, problems, false);
     const season = this.readSeason(input.season, problems);
     const note = this.readNote(input.note, problems);
+    const whatsappIn = this.readWhatsAppCategory(input, problems);
     if (input.category !== undefined && !(TEMPLATE_CATEGORIES as readonly unknown[]).includes(input.category)) problems.push({ field: 'category', code: 'invalid_choice' });
     if (problems.length) throw ApiError.invalidFields(problems);
     const current = await this.database.inTenant(company.tenantId, async (client) => {
       const item = await this.approval.item(client, company, id);
       return { item, latest: await this.approval.latest(client, item.id) };
     });
-    const category = (input.category as TemplateCategory | undefined) ?? (current.item.category as TemplateCategory);
+    const isWhatsApp = current.item.channel === 'whatsapp';
+    if (whatsappIn && !isWhatsApp) throw ApiError.invalidFields([{ field: 'whatsappCategory', code: 'invalid_choice' }]);
+    // M07-02: for WhatsApp, Meta's category leads and the template's own category follows it.
+    const currentWhatsApp = (current.item.whatsapp_category as WhatsAppCategory | null) ?? null;
+    const whatsappCategory: WhatsAppCategory | null = !isWhatsApp
+      ? null
+      : (whatsappIn ??
+        (input.category === undefined ? currentWhatsApp : input.category === 'promotional' ? 'marketing' : currentWhatsApp === 'authentication' ? 'authentication' : 'utility'));
+    const category = whatsappIn ? WHATSAPP_CONTENT_CATEGORY[whatsappIn] : ((input.category as TemplateCategory | undefined) ?? (current.item.category as TemplateCategory));
+    const whatsappChanged = isWhatsApp && whatsappCategory !== currentWhatsApp;
     const bodyChanged = input.body !== undefined && bodyDiff(current.latest.body, parseAnyBody(current.item.channel as TemplateChannel, current.item.language as Language, input.body).body).length > 0;
-    const newVersion = bodyChanged || category !== current.item.category;
+    const newVersion = bodyChanged || category !== current.item.category || whatsappChanged;
     const evaluation = newVersion
       ? await this.evaluate(company, { brandId: current.item.brand_id, channel: current.item.channel as TemplateChannel, language: current.item.language as Language, category }, input.body ?? current.latest.body)
       : null;
@@ -579,15 +607,16 @@ export class TemplatesService {
       if (latest.version !== current.latest.version) throw new ApiError(409, 'content_changed_meanwhile');
       // M05 system test (WD-35): the category was checked and approved with the text (opt-out and
       // consent rules follow it), so it cannot change once a version is approved; duplicate instead.
-      if (category !== item.category && (await this.hasApprovedVersion(client, item.id))) throw new ApiError(409, 'template_category_locked');
+      if ((category !== item.category || whatsappChanged) && (await this.hasApprovedVersion(client, item.id))) throw new ApiError(409, 'template_category_locked');
       const itemChanges: Record<string, unknown> = {};
       if (name !== undefined && name !== item.name) itemChanges.name = name;
       if (season !== undefined && season !== item.season) itemChanges.season = season;
       if (category !== item.category) itemChanges.category = category;
+      if (whatsappChanged) itemChanges.whatsapp_category = whatsappCategory;
       if (Object.keys(itemChanges).length) {
         await client.query(
-          `UPDATE content.items SET name = $2, season = $3, category = $4, updated_by = $5, updated_at = now() WHERE id = $1`,
-          [item.id, itemChanges.name ?? item.name, 'season' in itemChanges ? itemChanges.season : item.season, category, company.userId],
+          `UPDATE content.items SET name = $2, season = $3, category = $4, whatsapp_category = coalesce($6, whatsapp_category), updated_by = $5, updated_at = now() WHERE id = $1`,
+          [item.id, itemChanges.name ?? item.name, 'season' in itemChanges ? itemChanges.season : item.season, category, company.userId, whatsappCategory],
         );
       }
       if (evaluation) {
@@ -642,6 +671,7 @@ export class TemplatesService {
       copiedFrom: item.id,
       body: latest.body,
       note: '',
+      whatsappCategory: item.whatsapp_category as WhatsAppCategory | null,
     });
   }
 
@@ -725,6 +755,7 @@ export class TemplatesService {
       channel: item.channel,
       language: item.language,
       category: item.category,
+      whatsappCategory: item.whatsapp_category,
       season: item.season,
       starterKey: item.starter_key,
       copiedFrom: item.copied_from,

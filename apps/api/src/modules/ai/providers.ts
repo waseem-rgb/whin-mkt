@@ -4,6 +4,7 @@
 // or a key.
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
+import { guessCategory } from '../messaging/whatsapp-template-rules.js';
 import { fakeContentDraftStep } from './fake-content-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
 
@@ -163,6 +164,12 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   if (request.purpose === 'suggest.contact_tags') return fakeTagSuggestion(request.meta?.signals as Record<string, number> | undefined);
   // M05-02: alt text from the image's facts.
   if (request.purpose === 'suggest.asset_alt_text') return fakeAltText(request.meta?.facts as { name?: string; tags?: string[] } | undefined);
+  // M07-02: the Meta category from the template's words (deterministic).
+  if (request.purpose === 'suggest.whatsapp_category') {
+    const facts = (request.meta?.facts ?? {}) as { text?: string; optOutButton?: boolean };
+    const guess = guessCategory(facts.text ?? '', facts.optOutButton === true);
+    return { category: guess.category, confidence: guess.confidence, reasons: guess.reasons.map((code) => ({ code })) };
+  }
   return { answer: 'Fake provider answer' };
 }
 

@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import type { Language } from '../../errors/messages.js';
@@ -24,6 +25,7 @@ import { LIVE_OFF, MESSAGING_DELIVERY, type MessagingDelivery } from './delivery
 import { type ConfigRow, MessagingChannelsService } from './messaging-channels.service.js';
 import { parseTestSend } from './messaging-input.js';
 import { FAILOVER_ON, type MessagingChannel, type OutgoingMessage, type SendFailure } from './providers/types.js';
+import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
 
 export type SendRequest = {
   brandId: string;
@@ -63,6 +65,7 @@ export class MessagingSendService {
     @Inject(ContactEventsService) private readonly events: ContactEventsService,
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
+    @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
   ) {}
 
   /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
@@ -97,11 +100,14 @@ export class MessagingSendService {
   }
 
   async send(tenantId: string, request: SendRequest, actorId: string | null, language: Language = 'en', now = new Date()): Promise<SendResult> {
-    const { sender, configs, company } = await this.database.inTenant(tenantId, async (client) => ({
+    const { sender, configs, company, template } = await this.database.inTenant(tenantId, async (client) => ({
       sender: await this.channels.sender(client, request.brandId, request.channel),
       configs: await this.channels.configs(client, request.brandId, request.channel),
       company: (await client.query<{ country: string; currency: string }>(`SELECT country, currency FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
+      template: await this.whatsappTemplate(client, request),
     }));
+    // M07-02: a WhatsApp template's status, category and opt-out button are Meta's (as synced), never the caller's.
+    if (template !== undefined) request = { ...request, template };
 
     // 1. The Compliance guard, for this message, now.
     const guardSender =
@@ -228,6 +234,20 @@ export class MessagingSendService {
         to,
       };
     });
+  }
+
+  /**
+   * M07-02: the WhatsApp template by Meta name in the message's language, from the brand's Meta
+   * submissions. Not submitted in that language: "draft" (the guard blocks it). No template: undefined.
+   */
+  private async whatsappTemplate(client: pg.PoolClient, request: SendRequest): Promise<SendRequest['template'] | undefined> {
+    if (request.channel !== 'whatsapp' || !request.template?.name) return undefined;
+    const language = request.template.language ?? request.language ?? 'en';
+    const stored = await this.templates.forSend(client, request.brandId, request.template.name, language);
+    if (!stored) return { id: request.template.name, name: request.template.name, status: 'draft', language, parameters: request.template.parameters };
+    const brand = (await client.query<{ name: string }>('SELECT name FROM tenant.brands WHERE id = $1', [request.brandId])).rows[0]?.name ?? '';
+    const { mapping, ...guard } = stored;
+    return { ...guard, parameters: request.template.parameters.length ? request.template.parameters : WhatsAppTemplatesService.testParameters(mapping, language, brand) };
   }
 
   /** One provider try. Mock: answered in-process. Live: only with the live switch on. */

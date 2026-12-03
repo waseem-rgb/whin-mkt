@@ -121,3 +121,55 @@
   justify-content: flex-end;
   gap: var(--sp-2);
 }
+
+/* M07-01: WhatsApp numbers and their health; replies. */
+.wa-numbers,
+.wa-replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-number {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-block-start: var(--sp-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.wa-number:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.wa-number-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.wa-simulate {
+  align-items: flex-end;
+}
+
+.wa-simulate > :first-child {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.wa-replies {
+  gap: var(--sp-2);
+}
+
+.wa-replies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  overflow-wrap: anywhere;
+}

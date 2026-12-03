@@ -635,6 +635,8 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       await client.query('UPDATE contacts.preference_tokens SET revoked_at = now() WHERE contact_id = $1 AND revoked_at IS NULL', [row.contact_id]);
       // Request notes may name the person: cleared on every request about them.
       await client.query('UPDATE privacy.requests SET details = NULL WHERE contact_id = $1', [row.contact_id]);
+      // M07-01: their WhatsApp / SMS replies (kept for the shared inbox) go too.
+      const replies = await client.query('DELETE FROM messaging.inbound_messages WHERE contact_id = $1', [row.contact_id]);
       await this.history(client, row.id, 'erased', null, company.userName);
       // The audit entry says what was erased, never the erased values.
       await this.audit.record(client, {
@@ -644,6 +646,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
           request: `#${row.seq}`,
           fieldsErased: ['firstName', 'lastName', 'displayName', 'email', 'phone', 'whatsapp', 'city', 'companyName', 'custom', 'tags'],
           eventsBlanked: blanked.rowCount ?? 0,
+          repliesDeleted: replies.rowCount ?? 0,
           tombstones,
           consentRecordsKept: true,
         },

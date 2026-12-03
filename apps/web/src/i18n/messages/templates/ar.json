@@ -91,7 +91,7 @@
   "templates.variables.help": "أدرج متغيّرًا حيث تكتب. أضف قيمة بديلة بعد شريط، مثل {{first_name|بك}}. تعمل هذه المتغيّرات فقط.",
   "templates.variables.insert": "أدرج {name}",
   "templates.counter": "{n} من {max} حرفًا",
-  "templates.buttons.help": "حتى 3 أزرار. يجب أن تحتوي رسائل واتساب الترويجية على رد سريع «إيقاف العروض».",
+  "templates.buttons.help": "حتى 10 أزرار: رابطان كحد أقصى ورقم هاتف واحد، والردود السريعة متجاورة. قوالب التسويق تحتاج إلى رد سريع لإلغاء الاشتراك.",
   "templates.buttons.type": "نوع الزر",
   "templates.buttons.quickReply": "رد سريع",
   "templates.buttons.url": "رابط",

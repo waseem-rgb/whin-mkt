@@ -8,7 +8,7 @@ export type MessagePreviewProps = {
   channel: MessageChannel;
   /** The template's fields, already filled in with sample data (plain text: shown as text, never HTML). */
   fields: Record<string, string>;
-  buttons?: { type: 'quick_reply' | 'url'; text: string }[];
+  buttons?: { type: 'quick_reply' | 'url' | 'phone'; text: string }[];
   brandName: string;
   logoUrl?: string | null;
   logoAlt?: string;

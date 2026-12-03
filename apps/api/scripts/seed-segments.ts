@@ -6,7 +6,9 @@
 import type pg from 'pg';
 
 const id = (company: 'a' | 'b', n: number) => `5e900000-0000-4000-8000-${company === 'a' ? '1' : '2'}${String(n).padStart(11, '0')}`;
-const contactId = (company: 'a' | 'b', n: number) => `c0c00000-0000-4000-8000-${company === 'a' ? '1' : '2'}${String(n).padStart(11, '0')}`;
+// Contact ids (seed-contacts.ts) number Lotus Retail (IN) as block "2" and Desert Bloom (AE) as "1",
+// the other way round from the segment ids here: the list members use the contacts' own numbering.
+const contactId = (country: 'IN' | 'AE', n: number) => `c0c00000-0000-4000-8000-${country === 'IN' ? '2' : '1'}${String(n).padStart(11, '0')}`;
 
 const field = (name: string, operator: string, value?: unknown) => ({ type: 'field', field: name, operator, ...(value === undefined ? {} : { value }) });
 
@@ -46,7 +48,7 @@ export async function seedSegmentSamples(client: pg.Client, country: 'IN' | 'AE'
     await client.query(
       `INSERT INTO segments.list_members (list_id, contact_id) SELECT $1, c.id FROM contacts.contacts c
         WHERE c.id = ANY($2::uuid[]) AND c.tenant_id = current_setting('app.tenant_id')::uuid ON CONFLICT DO NOTHING`,
-      [id(c, 10), [1, 4, 6, 9, 12, 15].map((n) => contactId(c, n))],
+      [id(c, 10), [1, 4, 6, 9, 12, 15].map((n) => contactId(country, n))],
     );
   }
   if (added) {

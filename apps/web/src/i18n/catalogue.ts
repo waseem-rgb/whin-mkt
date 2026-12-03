@@ -99,6 +99,9 @@ import strategyHi from './messages/strategy/hi.json';
 import templatesAr from './messages/templates/ar.json';
 import templatesEn from './messages/templates/en.json';
 import templatesHi from './messages/templates/hi.json';
+import whatsappAr from './messages/whatsapp/ar.json';
+import whatsappEn from './messages/whatsapp/en.json';
+import whatsappHi from './messages/whatsapp/hi.json';
 import type { Locale } from './locale-basics';
 
 const NAMESPACES = {
@@ -134,6 +137,7 @@ const NAMESPACES = {
   spend: { en: spendEn, ar: spendAr, hi: spendHi },
   strategy: { en: strategyEn, ar: strategyAr, hi: strategyHi },
   templates: { en: templatesEn, ar: templatesAr, hi: templatesHi },
+  whatsapp: { en: whatsappEn, ar: whatsappAr, hi: whatsappHi },
 } as const;
 
 type EnglishOf<N> = N extends { en: infer E } ? E : never;

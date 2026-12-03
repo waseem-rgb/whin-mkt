@@ -13,6 +13,10 @@ export type TemplateChannel = (typeof TEMPLATE_CHANNELS)[number];
 export const TEMPLATE_LANGUAGES: readonly Language[] = ['en', 'ar', 'hi'];
 export const TEMPLATE_CATEGORIES = ['promotional', 'transactional', 'service'] as const;
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
+/** M07-02: Meta's WhatsApp template categories, and the template's own category each one means (consent and opt-out rules follow it). */
+export const WHATSAPP_CATEGORIES = ['marketing', 'utility', 'authentication'] as const;
+export type WhatsAppCategory = (typeof WHATSAPP_CATEGORIES)[number];
+export const WHATSAPP_CONTENT_CATEGORY: Record<WhatsAppCategory, TemplateCategory> = { marketing: 'promotional', utility: 'transactional', authentication: 'transactional' };
 export const CONTENT_STATUSES = ['draft', 'awaiting_approval', 'approved', 'rejected'] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 
@@ -177,7 +181,11 @@ export const SMS_WARN_SEGMENTS = 2;
 
 // ------------------------------------------------------------ channel fields
 
-export type Button = { type: 'quick_reply' | 'url'; text: string; url: string };
+/** M07-02: a WhatsApp button — a quick reply, a link (https) or a phone number (E.164). */
+export type Button = { type: 'quick_reply' | 'url' | 'phone'; text: string; url: string; phone?: string };
+/** M07-02: a WhatsApp media header from the asset library (instead of a text header). */
+export type HeaderMedia = { type: 'image' | 'video' | 'document'; assetId: string };
+export const HEADER_MEDIA_TYPES = ['image', 'video', 'document'] as const;
 export type TemplateBody = {
   subject?: string;
   preheader?: string;
@@ -187,6 +195,7 @@ export type TemplateBody = {
   body: string;
   footer?: string;
   buttons?: Button[];
+  headerMedia?: HeaderMedia;
   buttonText?: string;
   buttonUrl?: string;
   /** M06-02: an email built from blocks (its "body" is then the blocks' words). */
@@ -231,8 +240,15 @@ export function textFields(channel: TemplateChannel): string[] {
   return Object.keys(CHANNEL_FIELDS[channel]);
 }
 
-export const MAX_BUTTONS = 3;
+// M07-02 (WD-43): Meta's current caps — up to 10 buttons, at most 2 links and 1 phone number, and
+// the quick replies side by side (not split by a link or phone button). M05 allowed 3.
+export const MAX_BUTTONS = 10;
+export const MAX_URL_BUTTONS = 2;
+export const MAX_PHONE_BUTTONS = 1;
 export const BUTTON_TEXT_MAX = 25;
+
+/** The stop button a marketing WhatsApp template gets (the inbound reply withdraws WhatsApp consent). */
+export const OPT_OUT_BUTTON_TEXT: Record<Language, string> = { en: 'Stop promotions', ar: 'إيقاف العروض', hi: 'प्रचार बंद करें' };
 
 function readUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -257,7 +273,7 @@ export function parseBody(channel: TemplateChannel, input: unknown): { body: Tem
   const problems: FieldProblem[] = [];
   const warnings: TemplateWarning[] = [];
   const rules = CHANNEL_FIELDS[channel];
-  const allowed = [...Object.keys(rules), ...(channel === 'whatsapp' ? ['buttons'] : []), ...(channel === 'landing_page' ? ['buttonUrl'] : [])];
+  const allowed = [...Object.keys(rules), ...(channel === 'whatsapp' ? ['buttons', 'headerMedia'] : []), ...(channel === 'landing_page' ? ['buttonUrl'] : [])];
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return { body: { body: '' }, problems: [{ field: 'body', code: 'field_invalid' }], warnings };
   const raw = input as Record<string, unknown>;
   for (const key of Object.keys(raw)) if (!allowed.includes(key)) problems.push({ field: `body.${key}`, code: 'field_invalid' });
@@ -293,15 +309,34 @@ export function parseBody(channel: TemplateChannel, input: unknown): { body: Tem
         const item = (typeof button === 'object' && button !== null ? button : {}) as Record<string, unknown>;
         const type = item.type;
         const text = typeof item.text === 'string' ? item.text.trim() : '';
-        if (type !== 'quick_reply' && type !== 'url') problems.push({ field: `body.buttons.${index}.type`, code: 'invalid_choice' });
+        if (type !== 'quick_reply' && type !== 'url' && type !== 'phone') problems.push({ field: `body.buttons.${index}.type`, code: 'invalid_choice' });
         if (!text) problems.push({ field: `body.buttons.${index}.text`, code: 'field_required' });
         else if (text.length > BUTTON_TEXT_MAX) problems.push({ field: `body.buttons.${index}.text`, code: 'field_too_long' });
         else if (/[{}<>]/.test(text)) problems.push({ field: `body.buttons.${index}.text`, code: 'template_variables_not_here' });
         const url = type === 'url' ? readUrl(item.url) : '';
         if (type === 'url' && !url) problems.push({ field: `body.buttons.${index}.url`, code: 'field_invalid' });
-        out.push({ type: type === 'url' ? 'url' : 'quick_reply', text, url: url ?? '' });
+        const phone = type === 'phone' && typeof item.phone === 'string' ? item.phone.replace(/[\s()-]/g, '') : '';
+        if (type === 'phone' && !/^\+[1-9][0-9]{6,14}$/.test(phone)) problems.push({ field: `body.buttons.${index}.phone`, code: 'phone_invalid' });
+        out.push(type === 'phone' ? { type: 'phone', text, url: '', phone } : { type: type === 'url' ? 'url' : 'quick_reply', text, url: url ?? '' });
       });
+    // Meta's caps: at most 2 links and 1 phone number; the quick replies side by side.
+    const kinds = out.map((button) => button.type);
+    const replies = kinds.map((kind, index) => (kind === 'quick_reply' ? index : -1)).filter((index) => index >= 0);
+    const split = replies.length > 1 && replies.at(-1)! - replies[0]! + 1 !== replies.length;
+    if (kinds.filter((kind) => kind === 'url').length > MAX_URL_BUTTONS || kinds.filter((kind) => kind === 'phone').length > MAX_PHONE_BUTTONS || split) {
+      if (!problems.some((problem) => problem.field === 'body.buttons')) problems.push({ field: 'body.buttons', code: 'template_whatsapp_buttons' });
+    }
     body.buttons = out;
+    // M07-02: a media header (image, video or document from the brand's asset library) replaces the text header.
+    if (raw.headerMedia !== undefined && raw.headerMedia !== null && raw.headerMedia !== '') {
+      const media = (typeof raw.headerMedia === 'object' ? raw.headerMedia : {}) as Record<string, unknown>;
+      const mediaType = media.type;
+      const assetId = typeof media.assetId === 'string' && /^[0-9a-f-]{36}$/i.test(media.assetId) ? media.assetId : null;
+      if (!(HEADER_MEDIA_TYPES as readonly unknown[]).includes(mediaType)) problems.push({ field: 'body.headerMedia.type', code: 'invalid_choice' });
+      if (!assetId) problems.push({ field: 'body.headerMedia.assetId', code: 'field_required' });
+      if (body.header) problems.push({ field: 'body.header', code: 'template_whatsapp_header_media' });
+      if (assetId && (HEADER_MEDIA_TYPES as readonly unknown[]).includes(mediaType)) body.headerMedia = { type: mediaType as HeaderMedia['type'], assetId };
+    }
     // Meta refuses a body that starts or ends with a placeholder.
     const text = (body.body as string) ?? '';
     if (/^\s*\{\{/.test(text) || /\}\}[\s.!?،。]*$/.test(text)) warnings.push({ code: 'whatsapp_variable_at_edge', field: 'body.body' });
@@ -379,7 +414,8 @@ export function bodyDiff(before: TemplateBody | null, after: TemplateBody): Body
     if (!body) return {};
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(body)) {
-      if (key === 'buttons') (value as Button[]).forEach((button, index) => (out[`buttons.${index}`] = button.url ? `${button.text} → ${button.url}` : button.text));
+      if (key === 'buttons') (value as Button[]).forEach((button, index) => (out[`buttons.${index}`] = button.url ? `${button.text} → ${button.url}` : button.phone ? `${button.text} → ${button.phone}` : button.text));
+      else if (key === 'headerMedia' && value && typeof value === 'object') out.headerMedia = `${(value as HeaderMedia).type} · ${(value as HeaderMedia).assetId}`;
       // M06-02: each block as one line ("button · label=Shop now · url={{store_link}} · …").
       else if (key === 'blocks' && value && typeof value === 'object') ((value as { blocks?: unknown[] }).blocks ?? []).forEach((block, index) => (out[`blocks.${index}`] = describeBlock(block)));
       else if (typeof value === 'string' && value) out[key] = value;
