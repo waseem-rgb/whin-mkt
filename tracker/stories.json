@@ -1388,14 +1388,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M07-03-whatsapp-broadcast-and-cost-estimate",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06 closed (--force)."
   },
   {
    "id": "M07-04",
