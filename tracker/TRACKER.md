@@ -16,7 +16,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
-| M08 | Lead generation, capture and scoring [5] | MVP | Building | 10/10 | ██████████ 100% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
+| M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -141,7 +141,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-08 | Compliance guard on every send | Must | M | Done | `story/M07-08-compliance-guard-on-every-send` | 2026-12-03 |
 | M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | Done | `story/M07-09-third-party-whatsapp-and-sms-providers-b` | 2026-12-03 |
 
-## M08 · Lead generation, capture and scoring — Building
+## M08 · Lead generation, capture and scoring — In review
 
 Lead generation from every source (forms, pages, ad lead forms, portals, click-to-WhatsApp, missed calls, webhooks), one lead inbox with instant reply, scoring, MQL to SQL hand-off, ROI by source.
 

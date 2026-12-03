@@ -129,8 +129,8 @@
    ],
    "phase": "MVP",
    "summary": "Lead generation from every source (forms, pages, ad lead forms, portals, click-to-WhatsApp, missed calls, webhooks), one lead inbox with instant reply, scoring, MQL to SQL hand-off, ROI by source.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M08-review.md",
    "handTest": "docs/testing/M08-lead-generation-capture-and-scoring.md",
    "closedAt": null
   },
