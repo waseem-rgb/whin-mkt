@@ -155,8 +155,8 @@
    ],
    "phase": "MVP",
    "summary": "Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Analyst agent.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M10-review.md",
    "handTest": "docs/testing/M10-analytics-attribution-and-roi.md",
    "closedAt": null
   },

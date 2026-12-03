@@ -18,7 +18,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
-| M10 | Analytics, attribution and ROI [6] | MVP | Building | 5/5 | ██████████ 100% | — | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
+| M10 | Analytics, attribution and ROI [6] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M10-review.md) | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -171,7 +171,7 @@ Visual journey builder, triggers, waits, splits, drips, journey agent.
 | M09-05 | Journey from a sentence (Journey agent) | Should | M | Done | `story/M09-05-journey-from-a-sentence-journey-agent` | 2026-12-03 |
 | M09-06 | Starter journeys | Should | S | Done | `story/M09-06-starter-journeys` | 2026-12-03 |
 
-## M10 · Analytics, attribution and ROI — Building
+## M10 · Analytics, attribution and ROI — In review
 
 Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Analyst agent.
 
