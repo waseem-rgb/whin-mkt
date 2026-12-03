@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 60 of 106 stories done (57%) · To do: 45 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 60
+**Progress:** 60 of 106 stories done (57%) · To do: 44 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 60
 
 ## Modules
 
@@ -155,7 +155,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | To do |  |  |
 | M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
 | M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | To do |  |  |
-| M08-09 | One lead inbox with instant auto-reply | Must | L | To do |  |  |
+| M08-09 | One lead inbox with instant auto-reply | Must | L | In progress | `story/M08-09-one-lead-inbox-with-instant-auto-reply` |  |
 | M08-10 | Cost per lead and ROI by lead source | Should | M | To do |  |  |
 
 ## M09 · Journeys and automation — Not started
