@@ -28,9 +28,10 @@ const ACTIVE_MINUTES = 5;
 const MAX_DAYS = 366;
 const ROWS = 50;
 
-type Counts = { views: number; visitors: number; visits: number; entries: number; goals: number; forms: number };
-const zero = (): Counts => ({ views: 0, visitors: 0, visits: 0, entries: 0, goals: 0, forms: 0 });
-const withTotals = (row: Counts) => ({ ...row, conversions: row.goals + row.forms, goalRate: row.visits ? Math.round((row.goals * 1000) / row.visits) / 10 : null });
+type Counts = { views: number; visitors: number; visits: number; entries: number; goals: number; goalVisits: number; forms: number };
+const zero = (): Counts => ({ views: 0, visitors: 0, visits: 0, entries: 0, goals: 0, goalVisits: 0, forms: 0 });
+/** Goal rate = visits with at least one goal event ÷ visits (never over 100 %; M11 system test CW11, WD-137 as changed by WD-146). */
+const withTotals = (row: Counts) => ({ ...row, conversions: row.goals + row.forms, goalRate: row.visits ? Math.min(100, Math.round((row.goalVisits * 1000) / row.visits) / 10) : null });
 
 /** The address's path (no query), or null. */
 function pathOf(page: string | null): string | null {
@@ -145,20 +146,20 @@ export class PageAnalyticsService {
           FROM ev LEFT JOIN entry USING (visit)
          WHERE $6::text IS NULL OR entry.campaign = $6::text`;
       const per = (group: string) =>
-        client.query<{ key: string | null; views: number; visitors: number; visits: number; goals: number }>(
+        client.query<{ key: string | null; views: number; visitors: number; visits: number; goals: number; goal_visits: number }>(
           `SELECT ${group} AS key, count(*) FILTER (WHERE kind = 'page_view')::int AS views, count(DISTINCT visitor_id) FILTER (WHERE kind = 'page_view')::int AS visitors,
-                  count(DISTINCT visit) FILTER (WHERE kind = 'page_view')::int AS visits, count(*) FILTER (WHERE goal)::int AS goals
+                  count(DISTINCT visit) FILTER (WHERE kind = 'page_view')::int AS visits, count(*) FILTER (WHERE goal)::int AS goals, count(DISTINCT visit) FILTER (WHERE goal)::int AS goal_visits
              FROM (${visits}) v GROUP BY 1`,
           params,
         );
-      for (const row of (await per('path')).rows) Object.assign(at(pages, row.key!, zero), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals });
-      for (const row of (await per('source')).rows) Object.assign(at(sources, row.key!, zero), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals });
-      for (const row of (await per(`coalesce(campaign, '')`)).rows) Object.assign(at(campaigns, row.key!, () => ({ ...zero(), linkClicks: 0 })), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals });
-      for (const row of (await per('day')).rows) Object.assign(at(days, row.key!, zero), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals });
+      for (const row of (await per('path')).rows) Object.assign(at(pages, row.key!, zero), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals, goalVisits: row.goal_visits });
+      for (const row of (await per('source')).rows) Object.assign(at(sources, row.key!, zero), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals, goalVisits: row.goal_visits });
+      for (const row of (await per(`coalesce(campaign, '')`)).rows) Object.assign(at(campaigns, row.key!, () => ({ ...zero(), linkClicks: 0 })), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals, goalVisits: row.goal_visits });
+      for (const row of (await per('day')).rows) Object.assign(at(days, row.key!, zero), { views: row.views, visitors: row.visitors, visits: row.visits, goals: row.goals, goalVisits: row.goal_visits });
       const entries = await client.query<{ landing: string; entries: number }>(`SELECT landing, count(DISTINCT visit)::int AS entries FROM (${visits}) v WHERE landing IS NOT NULL GROUP BY landing`, params);
       for (const row of entries.rows) at(pages, row.landing, zero).entries = row.entries;
-      const all = (await client.query<{ views: number; visitors: number; visits: number; goals: number }>(`SELECT count(*) FILTER (WHERE kind = 'page_view')::int AS views, count(DISTINCT visitor_id) FILTER (WHERE kind = 'page_view')::int AS visitors, count(DISTINCT visit) FILTER (WHERE kind = 'page_view')::int AS visits, count(*) FILTER (WHERE goal)::int AS goals FROM (${visits}) v`, params)).rows[0]!;
-      Object.assign(totals, { views: all.views, visitors: all.visitors, visits: all.visits, entries: all.visits, goals: all.goals });
+      const all = (await client.query<{ views: number; visitors: number; visits: number; goals: number; goal_visits: number }>(`SELECT count(*) FILTER (WHERE kind = 'page_view')::int AS views, count(DISTINCT visitor_id) FILTER (WHERE kind = 'page_view')::int AS visitors, count(DISTINCT visit) FILTER (WHERE kind = 'page_view')::int AS visits, count(*) FILTER (WHERE goal)::int AS goals, count(DISTINCT visit) FILTER (WHERE goal)::int AS goal_visits FROM (${visits}) v`, params)).rows[0]!;
+      Object.assign(totals, { views: all.views, visitors: all.visitors, visits: all.visits, entries: all.visits, goals: all.goals, goalVisits: all.goal_visits });
       // Every counted view (with and without consent), by the site's UTC days (WD-137).
       if (!campaign) allViews = (await client.query<{ views: number }>('SELECT coalesce(sum(views), 0)::int AS views FROM tracking.daily_stats WHERE site_id = $1 AND day BETWEEN $2::date AND $3::date', [site.id, range.from, range.to])).rows[0]!.views;
       // Short-link clicks of each campaign in the range.

@@ -78,15 +78,16 @@ export async function seedTrackingSamples(client: pg.Client, country: 'IN' | 'AE
     [bannerId, brandId, JSON.stringify({ en: packWords('IN', 'en'), hi: packWords('IN', 'hi') }), `${SITE}/privacy`, owner.id, ago(7)],
   );
 
-  // ---- 14 days of numbers: anonymous counts plus the views with consent ----
+  // ---- 14 days of numbers: all counted views (mostly anonymous counts), bots and blocked hits.
+  // The numbers with consent (views, visits, new visitors, events) are worked out below from the
+  // sample visitors' own events, so Overview and Pages agree (M11 system test CW10).
   for (let day = 13; day >= 0; day -= 1) {
     const wave = 1 + ((13 - day) % 7) / 10 + (day < 5 ? 0.6 : 0); // busier as Diwali comes closer
     const views = Math.round(140 * wave);
-    const consented = Math.round(views * 0.42);
     await client.query(
-      `INSERT INTO tracking.daily_stats (site_id, day, views, entries, consented_views, sessions, new_visitors, events, bots, blocked)
-       VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (site_id, day) DO NOTHING`,
-      [siteId, ago(day).toISOString().slice(0, 10), views, Math.round(views * 0.38), consented, Math.round(consented * 0.45), Math.round(consented * 0.3), Math.round(consented * 0.12), 9 + (day % 4), day % 5 === 0 ? 2 : 0],
+      `INSERT INTO tracking.daily_stats (site_id, day, views, entries, bots, blocked)
+       VALUES ($1, $2::date, $3, $4, $5, $6) ON CONFLICT (site_id, day) DO NOTHING`,
+      [siteId, ago(day).toISOString().slice(0, 10), views, Math.round(views * 0.38), 9 + (day % 4), day % 5 === 0 ? 2 : 0],
     );
   }
 
@@ -164,4 +165,27 @@ export async function seedTrackingSamples(client: pg.Client, country: 'IN' | 'AE
       [siteId, bannerId, consentRef, hash('seed-proof', consentRef), ago(index - 3, 4)],
     );
   }
+}
+
+/**
+ * The site's daily numbers with consent (views, visits, new visitors, events), worked out from the
+ * sample visitors' own events (UTC days, like every hit), so Overview and Pages agree (M11 system
+ * test CW10). Run after every sample event is in (M11-01 and M11-04 samples); safe to run again.
+ */
+export async function syncSampleConsentedStats(client: pg.Client, siteId: string): Promise<void> {
+  await client.query(
+    `WITH ev AS (
+       SELECT (e.occurred_at AT TIME ZONE 'UTC')::date AS day, e.kind, e.session_hash FROM tracking.events e WHERE e.site_id = $1
+     ), fresh AS (
+       SELECT (first_seen_at AT TIME ZONE 'UTC')::date AS day, count(*)::int AS n FROM tracking.visitors WHERE site_id = $1 GROUP BY 1
+     ), per_day AS (
+       SELECT day, count(*) FILTER (WHERE kind = 'page_view')::int AS views, count(DISTINCT session_hash) FILTER (WHERE kind = 'page_view')::int AS sessions,
+              count(*) FILTER (WHERE kind = 'event')::int AS events FROM ev GROUP BY day
+     )
+     INSERT INTO tracking.daily_stats (site_id, day, views, consented_views, sessions, new_visitors, events)
+     SELECT $1, p.day, p.views, p.views, p.sessions, coalesce(f.n, 0), p.events FROM per_day p LEFT JOIN fresh f USING (day)
+     ON CONFLICT (site_id, day) DO UPDATE SET consented_views = EXCLUDED.consented_views, sessions = EXCLUDED.sessions, new_visitors = EXCLUDED.new_visitors, events = EXCLUDED.events,
+       views = greatest(tracking.daily_stats.views, EXCLUDED.views)`,
+    [siteId],
+  );
 }

@@ -250,7 +250,7 @@
   "tracking.pages.linkClicks": "Short-link clicks",
   "tracking.pages.allViewsNote": "All page views in these days, with and without consent: {views}. The tables count only visitors who agreed to analytics.",
   "tracking.pages.campaignNote": "Only visits that started from this campaign, and its form answers.",
-  "tracking.pages.conversionsNote": "Conversions are form answers (counted for everyone) plus goal events (visitors with consent). Goal rate = goal events per 100 visits.",
+  "tracking.pages.conversionsNote": "Conversions are form answers (counted for everyone) plus goal events (visitors with consent). Goal rate = the share of visits with at least one goal event.",
   "tracking.pages.topPages": "Top pages",
   "tracking.pages.unknownPage": "Page not known",
   "tracking.pages.sources": "Sources",

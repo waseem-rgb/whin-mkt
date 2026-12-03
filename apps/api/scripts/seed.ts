@@ -21,12 +21,12 @@ import { seedAdLeadSamples } from './seed-ad-leads.ts';
 import { seedSiteRoiSamples } from './seed-sites-roi.ts';
 import { seedLeadPipeline } from './seed-lead-pipeline.ts';
 import { seedLeadSamples } from './seed-leads.ts';
-import { seedPageSamples } from './seed-pages.ts';
+import { SEED_PAGES, seedPageSamples } from './seed-pages.ts';
 import { seedJourneySamples } from './seed-journeys.ts';
 import { seedAnalyticsSamples } from './seed-analytics.ts';
 import { seedReportSamples } from './seed-reports.ts';
 import { seedPageAnalyticsSeo } from './seed-page-analytics-seo.ts';
-import { seedTrackingSamples } from './seed-tracking.ts';
+import { seedTrackingSamples, syncSampleConsentedStats } from './seed-tracking.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -206,6 +206,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedTrackingSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
       // M11-04, M11-05: Lotus Home's page analytics (twelve more visitors with consent, three in the last 20 minutes, newsletter sign-ups) and yesterday's SEO check of the Diwali gift guide and www.lotus-home.example / lotusretail.example (mock crawler).
       await seedPageAnalyticsSeo(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
+      // M11 system test CW10: Lotus Home's numbers with consent from those sample events (Overview and Pages agree).
+      if (company.country === 'IN') await syncSampleConsentedStats(client, SEED_PAGES.lotusSite);
       // M10-01, M10-05: Lotus Retail's shared "Weekly overview" dashboard and one earlier Analyst weekly report per company (Lotus in English, Desert Bloom in Arabic) in the Inbox.
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
