@@ -24,7 +24,7 @@ Result: Pending
 | M08-09 | One lead inbox with instant auto-reply | Done |
 | M08-10 | Cost per lead and ROI by lead source | Done |
 
-Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick each line; write anything that fails in the Issues table.
+Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. System test report: [M08-system-test/report.md](M08-system-test/report.md); fix round 1 on branch `m08/fix-round1`. Tick each line; write anything that fails in the Issues table.
 
 ## A. Requirements
 - [ ] Every story's acceptance criteria met (check one by one against `tracker/stories.json`)
@@ -68,7 +68,15 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| MF-1 | M08-01/02/03 | Blocker | A public form / landing page / pop-up answer attached to an existing contact found by the typed phone or email (brand added, auto-reply to them, the attacker's confirmation recorded email + WhatsApp consent on the victim). Fixed (WD-89): a known person's answer is held on the submission until the emailed link is confirmed, then matched by the confirmed email only (brand added with audit); only email consent is recorded; no reply to an unconfirmed known address. Tests: `forms.test.ts` (MF-1 repro, known person, email-only, phone-only), `pages.test.ts` (landing page). | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| MF-2 | M08-09 | Blocker | An Agency CSV upload linked contacts of other brands and recorded consent on them. Fixed (WD-90): such a row is skipped ("matches a contact you cannot see"), counted, and audited as `refuse`; no brand, consent or lead. Non-Agency roles unchanged (decision in WD-90). Test: `lead-inbox.test.ts` (Agency CSV). | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-1 | M08-01/02 | Minor | Per-IP limits on public forms, pages and webhooks are one shared ceiling behind the proxy. Recorded in KNOWN_GAPS (hosting phase, trusted proxy). | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-2 | M08-01 | Minor | Concurrent first answers with the same new email gave a 500. Fixed: advisory lock on the email / phone in the intake, plus a retry on a unique violation. Test: `forms.test.ts` (CW-2). | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-3 | M08-06/07 | Minor | A bad-signature POST set a connection's last error and health. Fixed (WD-92): counted separately (`signature_failures`), shown as "Unsigned posts refused"; health and log unchanged. Tests: `ad-leads.test.ts`, `site-leads.test.ts`. | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-4 | M08-10 | Minor | ROI repeated won deals in every currency table. Fixed (WD-91): won and cost per won counted only in the deal's own currency; the screen says leads, MQL and SQL cover all currencies. Test: `lead-roi.test.ts`. | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-5 | M08-01 | Minor | Hosted form `<html lang dir>` did not follow the form's language. Fixed: the root layout uses the form's language on `/f/<key>` and `?lang=` on `/f/confirm/…` (checked with curl). | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-6 | M08-02 | Minor | Bad links in hero text were not refused at publish. Fixed: `checkTextLinks` on the hero text. Test: `page-blocks.test.ts`. | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
+| CW-7 | M08-02 | Minor | `/_next/static/<missing>` on a custom domain redirected to sign-in. Fixed: requests the proxy never sees get a plain 404 in the app layout (checked with curl on both hosts). | `b3c2c56` (branch `m08/fix-round1`) | Fixed |
 
 ## Decision
 
