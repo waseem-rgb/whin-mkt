@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 79 of 106 stories done (75%) · To do: 27 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 79
+**Progress:** 79 of 106 stories done (75%) · To do: 26 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 79
 
 ## Modules
 
@@ -19,7 +19,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
 | M10 | Analytics, attribution and ROI [6] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M10-review.md) | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
-| M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M11 | Website tracking, UTM and SEO [11] | P2 | Building | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M14 | Events and webinars [10] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -183,13 +183,13 @@ Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Anal
 | M10-04 | Attribution models | Should | L | Done | `story/M10-04-attribution-models` | 2026-12-03 |
 | M10-05 | Analyst agent weekly report | Should | M | Done | `story/M10-05-analyst-agent-weekly-report` | 2026-12-03 |
 
-## M11 · Website tracking, UTM and SEO — Not started
+## M11 · Website tracking, UTM and SEO — Building
 
 Tracking script, visitor identity, UTM builder, page analytics, SEO checks, cookie consent.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M11-01 | Tracking script | Must | M | To do |  |  |
+| M11-01 | Tracking script | Must | M | In progress | `story/M11-01-tracking-script` |  |
 | M11-02 | Cookie consent banner | Must | M | To do |  |  |
 | M11-03 | UTM builder and link manager | Must | S | To do |  |  |
 | M11-04 | Page analytics | Should | M | To do |  |  |
