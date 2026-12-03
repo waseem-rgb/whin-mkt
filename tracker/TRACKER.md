@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 50 of 106 stories done (47%) · To do: 55 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 50
+**Progress:** 51 of 106 stories done (48%) · To do: 55 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 51
 
 ## Modules
 
@@ -15,7 +15,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
-| M07 | WhatsApp, SMS and push [7] | MVP | Building | 1/9 | █░░░░░░░░░ 11% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
+| M07 | WhatsApp, SMS and push [7] | MVP | Building | 2/9 | ██░░░░░░░░ 22% | — | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -139,7 +139,7 @@ WhatsApp Cloud API or third-party BSP, templates, SMS (DLT / TDRA) via any gatew
 | M07-06 | SMS UAE (TDRA) | Must | M | To do |  |  |
 | M07-07 | Push notifications | Should | M | To do |  |  |
 | M07-08 | Compliance guard on every send | Must | M | Done | `story/M07-08-compliance-guard-on-every-send` | 2026-12-03 |
-| M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | Built | `story/M07-09-third-party-whatsapp-and-sms-providers-b` |  |
+| M07-09 | Third-party WhatsApp and SMS providers (bring your own) | Must | L | Done | `story/M07-09-third-party-whatsapp-and-sms-providers-b` | 2026-12-03 |
 
 ## M08 · Lead generation, capture and scoring — Not started
 
