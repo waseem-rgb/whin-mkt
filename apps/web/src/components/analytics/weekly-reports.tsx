@@ -14,6 +14,9 @@ import { AnalyticsNav, keyPart } from './analytics-bits';
 
 const OUTCOMES = ['agent_off', 'agent_daily_cap', 'ai_budget_reached', 'ai_unavailable', 'ai_invalid_output', 'invalid_answer', 'agent_step_limit'];
 
+/** Keeps a date (2026-11-23) left to right inside Arabic text. */
+const isolate = (text: string) => `\u2066${text}\u2069`;
+
 const STATUS_TONES = { ready: 'success', running: 'info', failed: 'error', skipped: 'warning' } as const;
 
 function StatusOf(props: { item: ReportItem }) {
@@ -177,7 +180,7 @@ export function WeeklyReportPage(props: { report: WeeklyReport }) {
   return (
     <div className="analytics-page">
       <PageHeader
-        title={t('report.title', { from: report.from, to: report.to })}
+        title={t('report.title', { from: isolate(report.from), to: isolate(report.to) })}
         subtitle={t('report.byAgent', { name: report.onBehalfOf ?? '—' })}
         actions={
           <>

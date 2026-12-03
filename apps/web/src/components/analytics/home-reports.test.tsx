@@ -124,7 +124,7 @@ describe('Home figures, dashboards and the weekly report (M10-01, M10-05)', () =
     expect(screen.getAllByRole('link', { name: en('home.figures.openReport', { figure: en('home.figure.budgetUsed') }) }).map((link) => link.getAttribute('href'))).toEqual(['/budget', '/budget']);
     expect(screen.getByText(en('home.figures.amountsInCompany', { currency: 'INR' }))).toBeTruthy();
     expect(screen.getByText(en('home.figures.amountsIn', { currency: 'AED' }))).toBeTruthy();
-    expect(screen.getByText(en('home.figures.compared', { from: '2026-10-05', to: '2026-11-03', zone: 'Asia/Kolkata' }))).toBeTruthy();
+    expect(screen.getByText(en('home.figures.compared', { from: '\u20662026-10-05\u2069', to: '\u20662026-11-03\u2069', zone: '\u2066Asia/Kolkata\u2069' }))).toBeTruthy();
   });
 
   it('Home: no money without budget:view, an empty state for a new company, Arabic, Refresh skips the cache', async () => {

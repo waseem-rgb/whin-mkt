@@ -162,7 +162,7 @@ export function RangeBar(props: { range: Range; data: HomeFigures; busy: boolean
         </Button>
       </div>
       <p className="muted" role="status" aria-live="polite">
-        {props.busy ? t('analytics.loading') : t('home.figures.compared', { from: data.previous.from, to: data.previous.to, zone: data.timeZone })}
+        {props.busy ? t('analytics.loading') : t('home.figures.compared', { from: `\u2066${data.previous.from}\u2069`, to: `\u2066${data.previous.to}\u2069`, zone: `\u2066${data.timeZone}\u2069` })}
       </p>
       {props.failed && (
         <p className="field-error" role="alert">
