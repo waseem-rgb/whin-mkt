@@ -48,6 +48,7 @@ import {
   recipientStatusKey,
 } from '@/lib/broadcasts';
 
+const MOVED_CODES = ['outside_promotional_window', 'outside_recipient_window'];
 const ZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Riyadh', 'Europe/London', 'UTC'];
 
 /** A reason code in words (the code itself when there is no sentence for it). */
@@ -342,7 +343,8 @@ function AudienceCard(props: { broadcast: Broadcast; grouping: Grouping }) {
       ['broadcasts.breakdown.other', b.other],
     ] as [string, number][]
   ).filter(([, value], index) => value > 0 || index < 2);
-  const reasons = props.broadcast.compliance?.reasons.filter((reason) => reason.outcome === 'block') ?? [];
+  // The promotional window moves people (the banner above says when); it does not leave them out.
+  const reasons = props.broadcast.compliance?.reasons.filter((reason) => reason.outcome === 'block' && !MOVED_CODES.includes(reason.code)) ?? [];
   return (
     <Card title={t('broadcasts.breakdown.title')} titleAs="h2">
       <KpiStrip label={t('broadcasts.breakdown.title')}>

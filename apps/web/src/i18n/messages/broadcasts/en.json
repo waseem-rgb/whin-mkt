@@ -143,7 +143,7 @@
   "broadcasts.preview.title": "The message",
   "broadcasts.preview.optOutAdded": "The opt-out line was added at the end (UAE promotional SMS).",
   "broadcasts.preview.dltRegistered": "Registered at DLT:",
-  "broadcasts.window.title": "{count} people wait for the promotional window",
+  "broadcasts.window.title": "People waiting for the promotional window: {count}",
   "broadcasts.window.text": "Promotional messages go only between {start} and {end} ({zone}). The send moves to the next opening: {first}.",
   "broadcasts.schedule.title": "Send",
   "broadcasts.schedule.when": "When",

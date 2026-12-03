@@ -348,14 +348,24 @@ export async function seedBroadcastSamples(client: pg.Client, country: 'IN' | 'A
       );
     }
 
+    // A small list of Lotus Home people with SMS consent (one allowed, one on the mock NCPR list).
+    const smsList = '5e900000-0000-4000-8000-100000000011';
+    await client.query(
+      `INSERT INTO segments.segments (id, kind, name, description, brand_id, marketable_for, member_count, sample) VALUES ($1, 'list', 'Diwali SMS guests', 'Showroom guests who asked for SMS offers', $2, '{sms}', 2, true) ON CONFLICT (id) DO NOTHING`,
+      [smsList, home],
+    );
+    await client.query(
+      `INSERT INTO segments.list_members (list_id, contact_id) SELECT $1, c.id FROM contacts.contacts c WHERE c.id = ANY($2::uuid[]) ON CONFLICT DO NOTHING`,
+      [smsList, ['c0c00000-0000-4000-8000-200000000010', 'c0c00000-0000-4000-8000-200000000022']],
+    );
     // The scheduled India promotional SMS: tomorrow 11:00 IST (inside the 10:00–21:00 window).
     const at = zoned(1, '11:00', 330);
     await client.query(
       `INSERT INTO messaging.broadcasts (id, brand_id, channel, name, template_id, template_version, language, category, sender, segment_id, offer_values, status, requested_at, scheduled_at, time_zone, estimate, sample, created_by, created_by_name, updated_by)
        VALUES ($1, $2, 'sms', 'Diwali sale SMS to showroom guests', $3, 1, 'en', 'promotional', 'LOTUSH-P', $4, $5, 'scheduled', $6, $6, 'Asia/Kolkata', $7, true, $8, $9, $8)`,
       [
-        SEED_BROADCASTS.lotusSms, home, SEED_BROADCASTS.lotusSmsTemplate, '5e900000-0000-4000-8000-100000000010', JSON.stringify({ offer_code: 'DIWALI20', store_link: 'https://lotus.example/diwali' }), at,
-        JSON.stringify({ lines: [{ currency: 'INR', amount: '1.0800', messages: 6 }], unpriced: 0, recipients: 6, parts: 6, source: 'provider_rate', rateCardSyncedAt: null }),
+        SEED_BROADCASTS.lotusSms, home, SEED_BROADCASTS.lotusSmsTemplate, smsList, JSON.stringify({ offer_code: 'DIWALI20', store_link: 'https://lotus.example/diwali' }), at,
+        JSON.stringify({ lines: [{ currency: 'INR', amount: '0.1800', messages: 1 }], unpriced: 0, recipients: 1, parts: 1, source: 'provider_rate', rateCardSyncedAt: null }),
         owner.id, owner.name,
       ],
     );
@@ -375,7 +385,7 @@ export async function seedBroadcastSamples(client: pg.Client, country: 'IN' | 'A
        VALUES ($1, $2, 'sms', 'Weekend offer SMS', $3, 1, 'en', 'promotional', 'AD-DESERT', $4, $5, 'scheduled', $6, $7, 'Asia/Dubai', $8, true, $9, $10, $9)`,
       [
         SEED_BROADCASTS.desertSms, desert, SEED_BROADCASTS.desertSmsTemplate, '5e900000-0000-4000-8000-200000000003', JSON.stringify({ offer_code: 'WEEKEND15', offer_end_date: 'Sunday' }), requested, opening,
-        JSON.stringify({ lines: [{ currency: 'AED', amount: '0.8700', messages: 6 }], unpriced: 0, recipients: 6, parts: 6, source: 'provider_rate', rateCardSyncedAt: null }),
+        JSON.stringify({ lines: [{ currency: 'AED', amount: '0.1450', messages: 1 }], unpriced: 0, recipients: 1, parts: 1, source: 'provider_rate', rateCardSyncedAt: null }),
         owner.id, owner.name,
       ],
     );

@@ -143,7 +143,7 @@
   "broadcasts.preview.title": "संदेश",
   "broadcasts.preview.optOutAdded": "अंत में ऑप्ट-आउट पंक्ति जोड़ी गई (UAE प्रचार SMS)।",
   "broadcasts.preview.dltRegistered": "DLT पर पंजीकृत:",
-  "broadcasts.window.title": "{count} लोग प्रचार समय-सीमा की प्रतीक्षा में",
+  "broadcasts.window.title": "प्रचार समय-सीमा की प्रतीक्षा में लोग: {count}",
   "broadcasts.window.text": "प्रचार संदेश सिर्फ़ {start} से {end} ({zone}) के बीच जाते हैं। भेजना अगले खुलने पर खिसकता है: {first}।",
   "broadcasts.schedule.title": "भेजें",
   "broadcasts.schedule.when": "कब",

@@ -143,7 +143,7 @@
   "broadcasts.preview.title": "الرسالة",
   "broadcasts.preview.optOutAdded": "أُضيف سطر إلغاء الاشتراك في النهاية (رسالة ترويجية في الإمارات).",
   "broadcasts.preview.dltRegistered": "المسجل في DLT:",
-  "broadcasts.window.title": "{count} شخصًا ينتظرون نافذة الترويج",
+  "broadcasts.window.title": "أشخاص ينتظرون نافذة الترويج: {count}",
   "broadcasts.window.text": "تُرسل الرسائل الترويجية فقط بين {start} و{end} ({zone}). يُنقل الإرسال إلى أقرب فتح: {first}.",
   "broadcasts.schedule.title": "الإرسال",
   "broadcasts.schedule.when": "متى",
