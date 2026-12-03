@@ -69,7 +69,7 @@ export function AccountsPanel(props: { initial: AccountsAnswer; timeZone: string
           rowKey={(row) => row.id}
           onRowOpen={(row) => setOpenId(row.id)}
           columns={[
-            { id: 'account', header: t('social.account.name'), value: (row) => `${row.displayName} ${row.handle}`, render: (row) => <span><bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.handle}</bdi></span>, mobile: 'title', sortable: true },
+            { id: 'account', header: t('social.account.name'), value: (row) => `${row.displayName} · ${row.handle}`, render: (row) => <span><bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.handle}</bdi></span>, mobile: 'title', sortable: true },
             { id: 'network', header: t('social.account.network'), value: (row) => networkName(row.network), mobile: 'subtitle', sortable: true },
             { id: 'brand', header: t('social.brand'), value: (row) => row.brand.name, sortable: true, desktopOnly: true },
             { id: 'language', header: t('social.account.language'), value: (row) => t(`social.language.${row.language}` as MessageKey), desktopOnly: true },
