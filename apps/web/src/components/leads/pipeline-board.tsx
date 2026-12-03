@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { type Action, cardActions, type Column, dropAction, type LeadBoard, type LeadItem, needsReason, type PipelineSettings, keyPart } from '@/lib/leads';
+import { type Action, cardActions, type Column, dropAction, type LeadBoard, type LeadItem, ltrText, needsReason, type PipelineSettings, keyPart } from '@/lib/leads';
 import { SlaTimer, useSourceLabel } from './lead-bits';
 
 /**
@@ -58,7 +58,7 @@ export function PipelineBoard(props: { initial: LeadBoard; settings: PipelineSet
       toast.show({ tone: 'error', message: result.problem.message || t('leads.failed') });
       return;
     }
-    toast.show({ tone: 'success', message: t('leads.moved', { name: lead.contact?.name || lead.title, action: t(`leads.action.${keyPart(action)}` as MessageKey) }) });
+    toast.show({ tone: 'success', message: t('leads.moved', { name: ltrText(lead.contact?.name || lead.title), action: t(`leads.action.${keyPart(action)}` as MessageKey) }) });
     await load(filters);
   }
 
@@ -138,7 +138,9 @@ export function PipelineBoard(props: { initial: LeadBoard; settings: PipelineSet
                       onDragEnd={() => setDragging(null)}
                     >
                       <div className="leads-card-top">
-                        <Link href={`/leads/${lead.id}`}>{lead.contact?.name || lead.title}</Link>
+                        <Link href={`/leads/${lead.id}`}>
+                          <bdi>{lead.contact?.name || lead.title}</bdi>
+                        </Link>
                         <span className="leads-card-score" title={t('leads.col.score')}>
                           {lead.score}
                         </span>

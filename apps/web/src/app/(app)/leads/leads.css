@@ -238,3 +238,32 @@
     padding: 0;
   }
 }
+
+/* M08-10: cost per lead & ROI — the wide table scrolls sideways on small screens (labels stay). */
+.roi-scroll {
+  overflow-x: auto;
+  margin-block-end: var(--sp-4);
+}
+.roi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.roi-table th,
+.roi-table td {
+  text-align: end;
+  padding: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+  white-space: nowrap;
+}
+.roi-table th:first-child {
+  text-align: start;
+  white-space: normal;
+  min-width: 10rem;
+}
+.roi-total th,
+.roi-total td {
+  font-weight: 600;
+  border-block-start: 2px solid var(--line);
+}

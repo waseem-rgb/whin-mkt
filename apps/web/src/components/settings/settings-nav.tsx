@@ -36,6 +36,7 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'lead-pipeline', label: t('leads.settings.nav'), href: '/settings/lead-pipeline', permission: 'campaigns:view' },
     // M08-06 / M08-08: ad lead form connections and missed-call numbers (campaigns:view reads; company:edit changes).
     { id: 'ad-leads', label: t('adleads.nav'), href: '/settings/ad-leads', permission: 'campaigns:view' },
+    { id: 'lead-sites', label: t('sites.nav'), href: '/settings/lead-sites', permission: 'campaigns:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

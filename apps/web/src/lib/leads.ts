@@ -7,7 +7,7 @@ export const ACTIONS = ['hand_off', 'accept', 'reject', 'won', 'lost', 'mark_mql
 export type Action = (typeof ACTIONS)[number];
 export const CONTACT_KINDS = ['call', 'email', 'whatsapp', 'sms', 'meeting', 'other'] as const;
 /** Sources wired now; the others are registered seams (shown in filters and rules, marked "coming"). */
-export const WIRED_SOURCES = ['form', 'webhook', 'zapier', 'make', 'csv', 'whatsapp', 'conversation', 'score', 'manual', /* M08-06, M08-08 */ 'ad_meta', 'ad_google', 'ad_linkedin', 'click_to_whatsapp', 'missed_call'] as const;
+export const WIRED_SOURCES = ['form', 'webhook', 'zapier', 'make', 'csv', 'whatsapp', 'conversation', 'score', 'manual', /* M08-06, M08-08 */ 'ad_meta', 'ad_google', 'ad_linkedin', 'click_to_whatsapp', 'missed_call', /* M08-07 */ 'site_indiamart', 'site_justdial', 'site_sulekha', 'site_ninetynineacres', 'site_magicbricks', 'site_housing', 'site_bayut', 'site_propertyfinder', 'site_dubizzle', 'directory'] as const;
 export const SLA_STATES = ['running', 'due_soon', 'breached', 'met', 'none'] as const;
 export type SlaState = (typeof SLA_STATES)[number];
 export const BASES = ['consent', 'consent_pending', 'service_reply_only'] as const;
@@ -65,6 +65,9 @@ export type LeadDetail = LeadItem & {
   timeline: TimelineEvent[];
   actions: Action[];
   crmLink: { connected: boolean; mock: boolean };
+  /** M08-10: the amount entered on Won (exact decimal text), and the company's currency for the Won box. */
+  won?: { amount: string; currency: string } | null;
+  companyCurrency?: string;
   masked: boolean;
   canEdit: boolean;
 };
@@ -177,3 +180,7 @@ export async function fileToBase64(file: File): Promise<string> {
 
 /** A value as a message-key part (keys use - where the API uses _). */
 export const keyPart = (value: string) => value.replace(/_/g, '-');
+
+/** A phone number (or a name that is one) kept left to right inside Arabic text: "+971 50…" never shows its "+" at the wrong end. */
+export const PHONE_LIKE = /^\+?[\d\s().-]{6,}$/;
+export const ltrText = (text: string) => (PHONE_LIKE.test(text.trim()) ? `\u2066${text}\u2069` : text);

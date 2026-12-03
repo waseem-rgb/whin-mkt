@@ -1,15 +1,17 @@
 'use client';
 
-import { Button, Card, FactList, HistoryList, Modal, PageHeader, SelectField, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
+import { Amount, Button, Card, FactList, HistoryList, Modal, PageHeader, SelectField, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDateTime } from '@/i18n/dates';
+import { amountDigits, formatMoney } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { type Action, CONTACT_KINDS, type LeadDetail as Lead, needsReason, REPLY_TONE, type TimelineEvent, keyPart } from '@/lib/leads';
-import { AdCard, ColumnChip, SlaTimer, useSourceLabel } from './lead-bits';
+import { type Action, CONTACT_KINDS, type LeadDetail as Lead, ltrText, needsReason, REPLY_TONE, type TimelineEvent, keyPart } from '@/lib/leads';
+import { AdCard, ColumnChip, SiteCard, SlaTimer, useSourceLabel } from './lead-bits';
+import { QualifyingRunCard } from './qualifying-flow';
 
 const CRM_STATUSES = ['accepted', 'rejected', 'won', 'lost'] as const;
 const REPLY_REASONS = ['lead_no_contact', 'lead_no_basis', 'lead_no_channel', 'lead_no_template', 'lead_auto_reply_not_allowed', 'email_no_domain'];
@@ -33,6 +35,8 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
   const [note, setNote] = useState('');
   const [summary, setSummary] = useState(lead.summary);
   const [summaryProblem, setSummaryProblem] = useState<string | null>(null);
+  const [wonOpen, setWonOpen] = useState<'move' | 'edit' | null>(null);
+  const [wonDraft, setWonDraft] = useState({ amount: '', currency: '' });
 
   async function call(key: string, path: string, body: unknown = {}, done?: string) {
     setBusy(key);
@@ -47,7 +51,26 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
     return true;
   }
 
+  /** M08-10: Won asks for the deal's amount (optional; it feeds Cost per lead & ROI). */
+  function askWon(mode: 'move' | 'edit') {
+    setWonDraft({ amount: lead.won?.amount ?? '', currency: lead.won?.currency ?? lead.companyCurrency ?? '' });
+    setWonOpen(mode);
+  }
+
+  async function saveWon() {
+    const money = wonDraft.amount.trim() ? { amount: wonDraft.amount.trim(), currency: wonDraft.currency.trim().toUpperCase() } : {};
+    const ok =
+      wonOpen === 'edit'
+        ? await call('won-amount', `/v1/leads/${lead.id}/won-amount`, money, t('leads.won.saved'))
+        : await call('won', `/v1/leads/${lead.id}/move`, { action: 'won', ...money }, t('leads.movedOne', { action: t('leads.action.won') }));
+    if (ok) setWonOpen(null);
+  }
+
   async function move(action: Action, why: string | null) {
+    if (action === 'won' && wonOpen === null) {
+      askWon('move');
+      return;
+    }
     if (needsReason(action) && !why) {
       setReason('');
       setAsking(action);
@@ -68,7 +91,8 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
     setSummary({ text: result.data.text, at: result.data.at });
   }
 
-  const name = lead.contact?.name || lead.title;
+  // A name that is a phone number keeps its "+" at the start in Arabic (left-to-right isolate).
+  const name = ltrText(lead.contact?.name || lead.title);
   const reply = lead.autoReply;
   const chipLabels = { level: { high: t('copilot.chip.level.high'), medium: t('copilot.chip.level.medium'), low: t('copilot.chip.level.low') }, why: t('copilot.chip.why') };
 
@@ -84,6 +108,8 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
       hours: data.hours ?? '',
       channel: data.channel ? t(`leads.channel.${keyPart(String(data.channel))}` as MessageKey) : '',
     };
+    if (event.type === 'qualifying') values.status = data.status ? t(`leads.qualifying.event.${keyPart(String(data.status))}` as MessageKey) : '';
+    if (event.type === 'won_amount') values.amount = data.amount && data.currency ? formatMoney(String(data.amount), String(data.currency), 'international') : t('leads.won.none');
     if (event.type === 'auto_reply') values.status = data.status ? t(`leads.reply.${keyPart(String(data.status))}` as MessageKey) : '';
     const text = t(`leads.event.${keyPart(event.type)}` as MessageKey, values);
     return data.reason && event.type !== 'reject' && event.type !== 'lost' && event.type !== 'crm_status' ? `${text} — ${data.reason}` : text;
@@ -149,7 +175,18 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
               ]}
             />
           </Card>
-          {lead.ad && <AdCard ad={lead.ad} />}
+          {lead.ad && (lead.ad.kind === 'site' ? <SiteCard ad={lead.ad} /> : <AdCard ad={lead.ad} />)}
+          {lead.column === 'won' && (
+            <Card title={t('leads.won.title')}>
+              <p>{lead.won ? <Amount value={amountDigits(lead.won.amount, lead.won.currency, 'international')} currency={lead.won.currency} /> : t('leads.won.none')}</p>
+              <p className="muted">{t('leads.won.help')}</p>
+              {lead.canEdit && (
+                <Button size="sm" icon="edit" onClick={() => askWon('edit')}>
+                  {lead.won ? t('leads.won.edit') : t('leads.won.add')}
+                </Button>
+              )}
+            </Card>
+          )}
           <Card title={t('leads.detail.timeline')}>
             {lead.timeline.length ? (
               <HistoryList label={t('leads.detail.timeline')} entries={lead.timeline.map((event) => ({ id: event.id, who: event.by ?? t('leads.system'), what: eventText(event), when: formatDateTime(t, event.at, props.timeZone), comment: typeof event.data.note === 'string' ? event.data.note : undefined }))} />
@@ -220,6 +257,7 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
               <p className="muted">{t('leads.detail.noReply')}</p>
             )}
           </Card>
+          <QualifyingRunCard leadId={lead.id} />
           <Card title={t('leads.detail.crm')}>
             {lead.system === 'crm' && lead.crm ? (
               <>
@@ -314,6 +352,25 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
         <div className="leads-stack">
           <SelectField label={t('leads.detail.how')} value={kind} options={CONTACT_KINDS.map((item) => ({ value: item, label: t(`leads.contactKind.${keyPart(item)}` as MessageKey) }))} onChange={(event) => setKind(event.target.value)} />
           <TextAreaField label={t('leads.detail.note')} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+        </div>
+      </Modal>
+      <Modal
+        open={wonOpen !== null}
+        onClose={() => setWonOpen(null)}
+        title={wonOpen === 'edit' ? t('leads.won.title') : t('leads.action.won')}
+        footer={
+          <>
+            <Button onClick={() => setWonOpen(null)}>{t('leads.cancel')}</Button>
+            <Button variant="primary" loading={busy === 'won' || busy === 'won-amount'} disabled={wonOpen === 'edit' && !wonDraft.amount.trim()} onClick={() => void saveWon()}>
+              {wonOpen === 'edit' ? t('leads.save') : t('leads.action.won')}
+            </Button>
+          </>
+        }
+      >
+        <div className="leads-stack">
+          <p className="muted">{t('leads.won.help')}</p>
+          <TextField label={t('leads.won.amount')} inputMode="decimal" dir="ltr" value={wonDraft.amount} onChange={(event) => setWonDraft({ ...wonDraft, amount: event.target.value })} />
+          <TextField label={t('leads.won.currency')} dir="ltr" maxLength={3} value={wonDraft.currency} onChange={(event) => setWonDraft({ ...wonDraft, currency: event.target.value.toUpperCase() })} />
         </div>
       </Modal>
     </div>

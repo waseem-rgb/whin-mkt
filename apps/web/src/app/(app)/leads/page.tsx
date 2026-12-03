@@ -27,6 +27,7 @@ export default async function LeadsPage() {
       settings={settings}
       campaigns={(campaigns?.items ?? []).map((campaign) => ({ id: campaign.id, name: campaign.name }))}
       canAi={can(session, 'agents:use')}
+      canRoi={can(session, 'analytics:view')}
       timeZone={session.company?.timeZone ?? 'UTC'}
     />
   );

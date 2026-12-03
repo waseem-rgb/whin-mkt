@@ -37,6 +37,8 @@ describe('Cost per lead and ROI by lead source (M08-10)', () => {
     return asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM pipeline.records WHERE external_ref = $1`, [`justdial:${result.body.enquiryId}`])).rows[0]!.id);
   };
 
+  let crmBefore: string | null = null;
+
   beforeAll(async () => {
     await resetSignInLimits();
     app = await createTestApp(mailer);
@@ -50,6 +52,10 @@ describe('Cost per lead and ROI by lead source (M08-10)', () => {
     brand = (await owner.post('/v1/brands').send({ name: `Lotus ROI ${unique()}`, defaultLanguage: 'en' }).expect(201)).body.id;
     const made = (await owner.post('/v1/site-leads/connections').send({ brandId: brand, site: 'justdial', name: 'JustDial ROI', method: 'webhook' }).expect(201)).body;
     connection = { id: made.id, secret: made.secret };
+    // A CRM linked by an earlier test file would own hand-offs (accept / won come from it): unlink it
+    // for this file, put back afterwards (as lead-inbox.test.ts does).
+    crmBefore = await asAdmin(async (client) => (await client.query(`SELECT status FROM integrations.connections WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID])).rows[0]?.status ?? null);
+    if (crmBefore) await asAdmin((client) => client.query(`UPDATE integrations.connections SET status = 'not_connected' WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID]));
     today = await asAdmin(async (client) => (await client.query<{ d: string }>(`SELECT (now() AT TIME ZONE time_zone)::date::text AS d FROM tenant.companies WHERE id = $1`, [LOTUS_ID])).rows[0]!.d);
     month = today.slice(0, 7);
   }, 60_000);
@@ -65,6 +71,7 @@ describe('Cost per lead and ROI by lead source (M08-10)', () => {
       await client.query('DELETE FROM scoring.scores WHERE contact_id = ANY($1::uuid[])', [contacts]);
       await client.query(`UPDATE contacts.contacts SET status = 'archived' WHERE id = ANY($1::uuid[])`, [contacts]);
       await client.query(`UPDATE tenant.brands SET status = 'archived' WHERE id = $1`, [brand]);
+      if (crmBefore) await client.query(`UPDATE integrations.connections SET status = $2 WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID, crmBefore]);
     });
     await app.close();
   }, 60_000);

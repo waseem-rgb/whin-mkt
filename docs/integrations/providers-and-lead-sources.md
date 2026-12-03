@@ -36,11 +36,12 @@ Every provider and source is optional (ADR-0002, standalone first): WHIN-MKT wor
 | Google Ads lead forms | IN, AE | Webhook | Mock built (M08-06); live webhook leads taken (WD-80) | Webhook key |
 | LinkedIn Lead Gen Forms | IN, AE | Webhook + API | Mock built (M08-06); live verifies webhooks, reading leads not built (WD-80) | X-LI-Signature + challenge |
 | Click-to-WhatsApp ads | IN, AE | WhatsApp inbound | Built (M08-08, WD-82) | Meta `referral` on inbound messages |
-| IndiaMART | IN | API / email | Candidate | B2B |
-| JustDial | IN | API / email | Candidate | Local services |
-| Sulekha | IN | Email / CSV | Candidate | |
-| 99acres / MagicBricks / Housing.com | IN | API / email | Candidate | Real estate |
-| Bayut / Property Finder / Dubizzle | AE | API / email | Candidate | Real estate, classifieds |
+| IndiaMART | IN | Email / webhook / CSV | Mock built (M08-07, WD-85/86); to confirm with owner | B2B; sample emails only, no calls |
+| JustDial | IN | Email / webhook / CSV | Mock built (M08-07); to confirm with owner | Local services |
+| Sulekha | IN | Email / webhook / CSV | Mock built (M08-07); to confirm with owner | Local services |
+| 99acres / MagicBricks / Housing.com | IN | Email / webhook / CSV | Mock built (M08-07); to confirm with owner | Real estate; 99acres source code `site_ninetynineacres` |
+| Bayut / Property Finder / Dubizzle | AE | Email / webhook / CSV | Mock built (M08-07); to confirm with owner | Real estate, classifieds |
+| Other directory site | Any | Email / webhook / CSV | Mock built (M08-07) | Generic labels (Name, Email, Mobile…) |
 | Missed call (Exotel, Knowlarity, Ozonetel) | IN | Webhook | Mock provider built (M08-08, WD-83); real providers not chosen | Signed webhook per number |
 | Website chat | IN, AE | Native | Seam only (M08-09): a registered source type for filters, owner rules and SLA hours; no intake yet | |
 | Signed webhook / Zapier / Make | Any | Webhook | Built (M08-09) | [lead-webhook.md](lead-webhook.md): HMAC signature, Idempotency-Key, API key for Zapier / Make |

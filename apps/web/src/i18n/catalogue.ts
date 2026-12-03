@@ -90,6 +90,9 @@ import privacyHi from './messages/privacy/hi.json';
 import pushAr from './messages/push/ar.json';
 import pushEn from './messages/push/en.json';
 import pushHi from './messages/push/hi.json';
+import roiAr from './messages/roi/ar.json';
+import roiEn from './messages/roi/en.json';
+import roiHi from './messages/roi/hi.json';
 import rolesAr from './messages/roles/ar.json';
 import rolesEn from './messages/roles/en.json';
 import rolesHi from './messages/roles/hi.json';
@@ -114,6 +117,9 @@ import settingsHi from './messages/settings/hi.json';
 import shellAr from './messages/shell/ar.json';
 import shellEn from './messages/shell/en.json';
 import shellHi from './messages/shell/hi.json';
+import sitesAr from './messages/sites/ar.json';
+import sitesEn from './messages/sites/en.json';
+import sitesHi from './messages/sites/hi.json';
 import spendAr from './messages/spend/ar.json';
 import spendEn from './messages/spend/en.json';
 import spendHi from './messages/spend/hi.json';
@@ -158,6 +164,7 @@ const NAMESPACES = {
   preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
   privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },
   push: { en: pushEn, ar: pushAr, hi: pushHi },
+  roi: { en: roiEn, ar: roiAr, hi: roiHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
   scoring: { en: scoringEn, ar: scoringAr, hi: scoringHi },
   segmentDraft: { en: segmentDraftEn, ar: segmentDraftAr, hi: segmentDraftHi },
@@ -166,6 +173,7 @@ const NAMESPACES = {
   sends: { en: sendsEn, ar: sendsAr, hi: sendsHi },
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
+  sites: { en: sitesEn, ar: sitesAr, hi: sitesHi },
   spend: { en: spendEn, ar: spendAr, hi: spendHi },
   strategy: { en: strategyEn, ar: strategyAr, hi: strategyHi },
   templates: { en: templatesEn, ar: templatesAr, hi: templatesHi },

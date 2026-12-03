@@ -85,3 +85,21 @@ export function AdCard(props: { ad: Record<string, string> }) {
     </Card>
   );
 }
+
+/** M08-07: the directory or property site enquiry that brought the lead (site, enquiry number, listing). */
+export function SiteCard(props: { ad: Record<string, string> }) {
+  const { t } = useI18n();
+  const ad = props.ad;
+  return (
+    <Card title={t('sites.lead.title')}>
+      <FactList
+        facts={[
+          { id: 'site', label: t('sites.site'), value: ad.siteName },
+          { id: 'enquiry', label: t('sites.field.enquiryId'), value: ad.enquiryId, ltr: true },
+          { id: 'listing', label: t('sites.field.listing'), value: ad.listing },
+        ].filter((fact) => fact.value)}
+      />
+      {ad.connection && <a href={`/settings/lead-sites/${ad.connection}`}>{t('sites.lead.openConnection')}</a>}
+    </Card>
+  );
+}

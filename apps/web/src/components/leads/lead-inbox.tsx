@@ -32,6 +32,8 @@ export function LeadInbox(props: {
   settings: PipelineSettings;
   campaigns: { id: string; name: string }[];
   canAi: boolean;
+  /** M08-10: analytics:view opens Cost per lead & ROI. */
+  canRoi?: boolean;
   timeZone: string;
 }) {
   const { t, locale } = useI18n();
@@ -109,6 +111,11 @@ export function LeadInbox(props: {
           <Link className={buttonClass()} href="/leads/board">
             {t('leads.board.open')}
           </Link>
+          {props.canRoi && (
+            <Link className={buttonClass()} href="/leads/roi">
+              {t('leads.roi.open')}
+            </Link>
+          )}
           {list.canEdit && (
             <Button icon="upload" onClick={() => setCsvOpen(true)}>
               {t('leads.csv.open')}
@@ -180,8 +187,12 @@ export function LeadInbox(props: {
               value: (row) => row.contact?.name || row.title,
               render: (row) => (
                 <span className="lead-cell-name">
-                  <Link href={`/leads/${row.id}`}>{row.contact?.name || row.title}</Link>
-                  <span className="muted">{row.contact?.email ?? row.contact?.phone ?? ''}</span>
+                  <Link href={`/leads/${row.id}`}>
+                    <bdi>{row.contact?.name || row.title}</bdi>
+                  </Link>
+                  <span className="muted" dir="ltr">
+                    {row.contact?.email ?? row.contact?.phone ?? ''}
+                  </span>
                 </span>
               ),
               mobile: 'title',

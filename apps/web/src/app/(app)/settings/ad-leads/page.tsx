@@ -6,6 +6,7 @@ import { getI18n } from '@/i18n/server';
 import type { AdConnection, MissedCallNumber } from '@/lib/ad-leads';
 import type { PipelineSettings } from '@/lib/leads';
 import { can } from '@/lib/permissions';
+import type { QualifyingFlow } from '@/lib/site-leads';
 import { loadSession, serverGet } from '@/lib/request-context';
 
 export const dynamic = 'force-dynamic';
@@ -22,5 +23,8 @@ export default async function AdLeadsPage() {
     serverGet<PipelineSettings>('/v1/leads/settings'),
   ]);
   if (!connections || !numbers) return <ErrorState title={t('settings.error.loadFailed')} />;
-  return <AdLeadsSettings connections={connections.items} numbers={numbers.items} brands={settings?.brands ?? []} canEdit={connections.canEdit} canTest={numbers.canTest} timeZone={session.company?.timeZone ?? 'UTC'} />;
+  const brands = settings?.brands ?? [];
+  // M08-08 follow-up: the first brand's WhatsApp qualifying questions (another brand is picked on the page).
+  const flow = brands[0] ? await serverGet<QualifyingFlow>(`/v1/qualifying-flows/${brands[0].id}`) : null;
+  return <AdLeadsSettings connections={connections.items} numbers={numbers.items} brands={brands} canEdit={connections.canEdit} canTest={numbers.canTest} timeZone={session.company?.timeZone ?? 'UTC'} flow={flow} />;
 }

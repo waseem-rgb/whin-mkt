@@ -8,9 +8,11 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { AD_PLATFORMS, type AdConnection, CALL_BASES, CALLBACKS, codeKey, HEALTH_TONE, type MissedCallNumber } from '@/lib/ad-leads';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
+import type { QualifyingFlow } from '@/lib/site-leads';
+import { QualifyingFlowCard } from './qualifying-flow';
 
 type Brand = { id: string; name: string };
-type Shown = { title: string; values: { label: string; value: string }[] };
+export type Shown = { title: string; values: { label: string; value: string }[] };
 
 /** A known error code's words, else the code itself. */
 export function useCodeText() {
@@ -23,7 +25,7 @@ export function useCodeText() {
 }
 
 /** The values shown once (secret, verify token, address): copy now, never again. */
-function ShownOnce(props: { shown: Shown | null; onClose: () => void }) {
+export function ShownOnce(props: { shown: Shown | null; onClose: () => void }) {
   const { t } = useI18n();
   return (
     <Modal
@@ -49,7 +51,7 @@ function ShownOnce(props: { shown: Shown | null; onClose: () => void }) {
  * connections with their health, and the missed-call numbers with their latest calls (callers
  * masked for people who may not see contacts). Everyone with campaigns:view reads; Owners change.
  */
-export function AdLeadsSettings(props: { connections: AdConnection[]; numbers: MissedCallNumber[]; brands: Brand[]; canEdit: boolean; canTest: boolean; timeZone: string }) {
+export function AdLeadsSettings(props: { connections: AdConnection[]; numbers: MissedCallNumber[]; brands: Brand[]; canEdit: boolean; canTest: boolean; timeZone: string; flow?: QualifyingFlow | null }) {
   const { t } = useI18n();
   return (
     <div className="leads-settings">
@@ -60,6 +62,7 @@ export function AdLeadsSettings(props: { connections: AdConnection[]; numbers: M
       </header>
       <Connections initial={props.connections} brands={props.brands} canEdit={props.canEdit} timeZone={props.timeZone} />
       <Numbers initial={props.numbers} brands={props.brands} canEdit={props.canEdit} canTest={props.canTest} timeZone={props.timeZone} />
+      {props.flow && <QualifyingFlowCard brands={props.brands} first={props.flow} timeZone={props.timeZone} />}
     </div>
   );
 }
@@ -277,7 +280,9 @@ function Numbers(props: { initial: MissedCallNumber[]; brands: Brand[]; canEdit:
                     {item.calls.map((call) => (
                       <tr key={call.id}>
                         <td>{formatDateTime(t, call.at, props.timeZone)}</td>
-                        <td className="ltr">{call.from}</td>
+                        <td className="ltr" dir="ltr">
+                          {call.from}
+                        </td>
                         <td>{call.leadId ? <Link href={`/leads/${call.leadId}`}>{codeText(call.outcome)}</Link> : codeText(call.outcome)}</td>
                         <td>{call.callback ? codeText(`reply_${call.callback}`) : t(`adleads.callback.off`)}</td>
                       </tr>
