@@ -117,5 +117,9 @@
   "audit.action.stop": "إيقاف نهائي",
   "audit.type.journey": "رحلة",
   "audit.type.journeyEnrolment": "تسجيل في رحلة",
-  "audit.type.journeySettings": "إعدادات الرحلات"
+  "audit.type.journeySettings": "إعدادات الرحلات",
+  "audit.type.dashboard": "لوحة معلومات",
+  "audit.type.analystReport": "التقرير الأسبوعي",
+  "audit.type.analystReportSettings": "جدول التقرير الأسبوعي",
+  "audit.type.analystSubscription": "بريد التقرير الأسبوعي"
 }

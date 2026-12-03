@@ -117,5 +117,9 @@
   "audit.action.stop": "बंद किया",
   "audit.type.journey": "जर्नी",
   "audit.type.journeyEnrolment": "जर्नी नामांकन",
-  "audit.type.journeySettings": "जर्नी सेटिंग"
+  "audit.type.journeySettings": "जर्नी सेटिंग",
+  "audit.type.dashboard": "डैशबोर्ड",
+  "audit.type.analystReport": "साप्ताहिक रिपोर्ट",
+  "audit.type.analystReportSettings": "साप्ताहिक रिपोर्ट शेड्यूल",
+  "audit.type.analystSubscription": "साप्ताहिक रिपोर्ट ईमेल"
 }

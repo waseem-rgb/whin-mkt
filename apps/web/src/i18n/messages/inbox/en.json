@@ -96,5 +96,7 @@
   "inbox.agentForYou": "Your AI agent proposed this for you: agents propose, people approve.",
   "inbox.waitingForYou": "Waiting for you",
   "inbox.reason": "Reason",
-  "inbox.reasonRequired": "Say why it is rejected."
+  "inbox.reasonRequired": "Say why it is rejected.",
+  "inbox.weeklyReport": "Weekly report",
+  "inbox.openWeeklyReport": "Open the full report"
 }

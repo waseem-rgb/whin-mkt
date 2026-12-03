@@ -96,5 +96,7 @@
   "inbox.agentForYou": "اقترح وكيلك الذكي هذا نيابةً عنك: الوكلاء يقترحون والأشخاص يوافقون.",
   "inbox.waitingForYou": "بانتظارك",
   "inbox.reason": "السبب",
-  "inbox.reasonRequired": "اذكر سبب الرفض."
+  "inbox.reasonRequired": "اذكر سبب الرفض.",
+  "inbox.weeklyReport": "التقرير الأسبوعي",
+  "inbox.openWeeklyReport": "فتح التقرير الكامل"
 }

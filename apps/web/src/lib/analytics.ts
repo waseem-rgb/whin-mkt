@@ -115,3 +115,64 @@ export async function downloadCsv(path: string, fallbackName: string): Promise<b
     return false;
   }
 }
+
+// ------------------------------------------------------------ M10-01 Home figures and dashboards
+
+export type Figure = { value: string | null; previous: string | null; change: string | null; direction: 'up' | 'down' | 'flat' | null; unit: 'count' | 'money' | 'percent' };
+export type MoneyBlock = { currency: string; spend: Figure; costPerLead: Figure; revenue: Figure; roi: Figure; budget: string | null; budgetUsed: Figure };
+export type HomeFigures = {
+  from: string;
+  to: string;
+  days: number;
+  previous: { from: string; to: string };
+  brandId: string | null;
+  brands: Brand[];
+  timeZone: string;
+  companyCurrency: string;
+  moneyVisible: boolean;
+  revenueSource: 'mkt' | 'finance';
+  financeNote: string | null;
+  empty: boolean;
+  counts: Record<'leads' | 'mqls' | 'sqls' | 'mqlToSql' | 'won' | 'emailSent' | 'emailOpenRate' | 'emailClickRate' | 'whatsappSent' | 'whatsappReadRate' | 'activeJourneys', Figure>;
+  money: MoneyBlock[];
+  campaigns?: { currency: string | null; rows: { key: string; label: string | null; leads: number; sqls: number; won: number; level: string; spend?: string; revenue?: string; roi?: string | null }[] };
+  funnel?: { stages: { key: string; count: number | null; rate: string | null; level: string }[]; overall: string | null };
+  attribution?: { model: Model; total: string; rows: { key: string; leads: string; level: string }[] };
+  cached: boolean;
+  tookMs: number;
+};
+
+export const WIDGET_TYPES = ['figures', 'money', 'reach', 'spend_revenue', 'top_campaigns', 'funnel', 'attribution'] as const;
+export type WidgetType = (typeof WIDGET_TYPES)[number];
+export type Widget = { id: string; type: WidgetType; size: 'small' | 'wide' };
+export type Dashboard = { id: string; name: string; widgets: Widget[]; shared: boolean; sample: boolean; owner: { id: string; name: string }; mine: boolean; canEdit: boolean; createdAt: string; updatedAt: string; updatedBy: string | null };
+export type DashboardList = { items: Dashboard[]; widgetTypes: WidgetType[]; maxWidgets: number; canCreate: boolean; canShare: boolean };
+
+/** The data parts a set of widgets needs from /v1/analytics/home. */
+export function partsOf(widgets: Widget[]): string {
+  const parts = new Set<string>();
+  for (const widget of widgets) {
+    if (widget.type === 'top_campaigns' || widget.type === 'spend_revenue') parts.add('campaigns');
+    if (widget.type === 'funnel') parts.add('funnel');
+    if (widget.type === 'attribution') parts.add('attribution');
+  }
+  return [...parts].sort().join(',');
+}
+
+// ------------------------------------------------------------ M10-05 Analyst weekly report
+
+export const ACTION_LINKS: Record<string, string> = {
+  campaigns: '/campaigns',
+  analytics: '/analytics',
+  funnel: '/analytics/funnel',
+  attribution: '/analytics/attribution',
+  leads: '/leads',
+  leadsRoi: '/leads/roi',
+  journeys: '/journeys',
+  budget: '/budget',
+};
+export type ReportTexts = { summary: string; changes: string[]; best: string[]; worst: string[]; anomalies: string[]; actions: { title: string; why: string; link: string }[]; reasons: string[] };
+export type ReportItem = { id: string; from: string; to: string; trigger: 'schedule' | 'manual'; status: 'running' | 'ready' | 'failed' | 'skipped'; outcomeCode: string | null; language: 'en' | 'ar' | 'hi'; languages: string[]; confidence: string | null; emailed: number; sample: boolean; createdAt: string; onBehalfOf: string | null };
+export type ReportSettings = { enabled: boolean; weekday: number; hour: number; language: 'en' | 'ar' | 'hi'; updatedBy: string | null; updatedAt: string | null };
+export type ReportsOverview = { settings: ReportSettings; timeZone: string; subscribed: boolean; canEditSettings: boolean; canRunNow: boolean; items: ReportItem[] };
+export type WeeklyReport = ReportItem & { shownLanguage: 'en' | 'ar' | 'hi'; texts: ReportTexts | null; inboxRequestId: string | null };

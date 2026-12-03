@@ -6,13 +6,16 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type Brand, MODELS, type Model } from '@/lib/analytics';
 
-/** Analytics › Campaign ROI | Funnel | Attribution: the three reports, as links (each its own address). */
-export function AnalyticsNav(props: { current: 'roi' | 'funnel' | 'attribution' }) {
+/** Analytics › Campaign ROI | Funnel | Attribution | Dashboards | Weekly report, as links (each its own address). */
+export function AnalyticsNav(props: { current: 'roi' | 'funnel' | 'attribution' | 'dashboards' | 'reports' }) {
   const { t } = useI18n();
   const items = [
     { id: 'roi', href: '/analytics', label: t('analytics.nav.roi') },
     { id: 'funnel', href: '/analytics/funnel', label: t('analytics.nav.funnel') },
     { id: 'attribution', href: '/analytics/attribution', label: t('analytics.nav.attribution') },
+    // M10-01, M10-05.
+    { id: 'dashboards', href: '/analytics/dashboards', label: t('analytics.nav.dashboards') },
+    { id: 'reports', href: '/analytics/reports', label: t('analytics.nav.reports') },
   ] as const;
   return (
     <nav className="analytics-nav" aria-label={t('analytics.nav.label')}>

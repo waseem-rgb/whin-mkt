@@ -104,6 +104,10 @@ const RECORD_TYPES = [
   "journey",
   "journey_enrolment",
   "journey_settings",
+  "dashboard",
+  "analyst_report",
+  "analyst_report_settings",
+  "analyst_subscription",
 ];
 
 function camel(code: string): string {

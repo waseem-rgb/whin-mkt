@@ -96,5 +96,7 @@
   "inbox.agentForYou": "आपके AI एजेंट ने यह आपके लिए प्रस्तावित किया है: एजेंट प्रस्ताव देते हैं, लोग मंज़ूरी देते हैं।",
   "inbox.waitingForYou": "आपके फ़ैसले के लिए",
   "inbox.reason": "कारण",
-  "inbox.reasonRequired": "बताएँ कि इसे क्यों अस्वीकार किया गया।"
+  "inbox.reasonRequired": "बताएँ कि इसे क्यों अस्वीकार किया गया।",
+  "inbox.weeklyReport": "साप्ताहिक रिपोर्ट",
+  "inbox.openWeeklyReport": "पूरी रिपोर्ट खोलें"
 }

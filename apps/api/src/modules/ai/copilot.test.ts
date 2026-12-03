@@ -67,7 +67,7 @@ describe('M02-02 copilot', () => {
     const settings = await owner.get('/v1/ai/settings').expect(200);
     expect(settings.body.agents.find((agent: { agent: string }) => agent.agent === 'copilot')).toMatchObject({ autonomy: 'suggest' });
     const request = fake.requests[0]!;
-    expect((request.meta?.tools as string[]).sort()).toEqual(['app.navigate', 'contacts.count', 'contacts.search', 'countryPacks.check', 'segments.preview']);
+    expect((request.meta?.tools as string[]).sort()).toEqual(['analytics.weeklyFigures', 'app.navigate', 'contacts.count', 'contacts.search', 'countryPacks.check', 'segments.preview']);
 
     // Saved: listed for the person, readable by them only.
     const id = asked.body.conversation.id;
@@ -263,5 +263,7 @@ describe('M02-03 AI suggestions (contact tags)', () => {
     await asAdmin((client) => client.query(`INSERT INTO ai.company_settings (tenant_id, monthly_budget) VALUES ($1, 0)`, [LOTUS_ID]));
     const refused = await marketer.post('/v1/ai/suggestions/contact-tags').send({ contactId: await contactWith(0) }).expect(409);
     expect(refused.body.error.code).toBe('ai_budget_reached');
+    // Leave the AI settings as they were: later files run agents for Lotus Retail.
+    await asAdmin((client) => client.query(`DELETE FROM ai.company_settings WHERE tenant_id = $1`, [LOTUS_ID]));
   });
 });

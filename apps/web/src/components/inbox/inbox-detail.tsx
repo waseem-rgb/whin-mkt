@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, Chip, FactList, HistoryList, Icon, Modal, PageHeader, SideSheet, StatusChip, TextAreaField, useToast } from '@whinora/whin-ui';
+import { Button, buttonClass, Card, Chip, FactList, HistoryList, Icon, Modal, PageHeader, SideSheet, StatusChip, TextAreaField, useToast } from '@whinora/whin-ui';
 import { AiProposalChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -193,6 +193,14 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
           )}
           {/* M05-04: a content approval shows the content itself: preview, checks, changes. */}
           {request.type === 'content.approval' && request.record.id && typeof request.after?.version === 'number' && <ContentReview templateId={request.record.id} version={request.after.version} />}
+          {/* M10-05: the Analyst agent's weekly report opens in full under Analytics. */}
+          {request.type === 'analytics.weekly-report' && request.record.id && (
+            <Card title={t('inbox.weeklyReport')} icon="reports">
+              <Link href={`/analytics/reports/${request.record.id}`} className={buttonClass('primary', 'sm')}>
+                {t('inbox.openWeeklyReport')}
+              </Link>
+            </Card>
+          )}
           <Card title={t('inbox.changes')} icon="document">
             {request.fields.length === 0 ? (
               <p className="muted">{t('inbox.noChanges')}</p>

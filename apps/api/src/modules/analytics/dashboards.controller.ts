@@ -6,8 +6,9 @@ import { WeeklyReportService } from './weekly-report.service.js';
 
 /**
  * M10-01: Home figures and saved dashboards; M10-05: the Analyst agent's weekly report. Reading
- * needs analytics:view; the services check the rest (saving dashboards: campaigns:edit; sharing: every
- * brand; reports: budget:view and not Agency; settings: company:edit; Run now: company:edit and agents:use).
+ * figures and dashboards needs analytics:view; saving dashboards campaigns:edit; reports budget:view;
+ * the schedule and Run now company:edit. The services check the rest (analytics:view everywhere;
+ * sharing: every brand; reports: not brand-scoped; Run now: agents:use too).
  */
 @Controller('analytics')
 export class DashboardsController {
@@ -30,7 +31,7 @@ export class DashboardsController {
   }
 
   @Post('dashboards')
-  @RequirePermission('analytics:view')
+  @RequirePermission('campaigns:edit')
   create(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.dashboards.create(company, body);
   }
@@ -42,45 +43,45 @@ export class DashboardsController {
   }
 
   @Put('dashboards/:id')
-  @RequirePermission('analytics:view')
+  @RequirePermission('campaigns:edit')
   update(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
     return this.dashboards.update(company, id, body);
   }
 
   @Delete('dashboards/:id')
   @HttpCode(204)
-  @RequirePermission('analytics:view')
+  @RequirePermission('campaigns:edit')
   async remove(@CurrentCompany() company: CompanyContext, @Param('id') id: string): Promise<void> {
     await this.dashboards.remove(company, id);
   }
 
   @Get('weekly-reports')
-  @RequirePermission('analytics:view')
+  @RequirePermission('budget:view')
   reportsOverview(@CurrentCompany() company: CompanyContext) {
     return this.reports.overview(company);
   }
 
   @Put('weekly-reports/settings')
-  @RequirePermission('analytics:view')
+  @RequirePermission('company:edit')
   reportSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.reports.updateSettings(company, body);
   }
 
   @Put('weekly-reports/subscription')
-  @RequirePermission('analytics:view')
+  @RequirePermission('budget:view')
   subscription(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.reports.subscribe(company, body);
   }
 
   @Post('weekly-reports/run')
   @HttpCode(200)
-  @RequirePermission('analytics:view')
+  @RequirePermission('company:edit')
   runNow(@CurrentCompany() company: CompanyContext) {
     return this.reports.runNow(company);
   }
 
   @Get('weekly-reports/:id')
-  @RequirePermission('analytics:view')
+  @RequirePermission('budget:view')
   report(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string) {
     return this.reports.get(company, id, auth.user.language);
   }

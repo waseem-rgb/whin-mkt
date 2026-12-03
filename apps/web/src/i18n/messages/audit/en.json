@@ -117,5 +117,9 @@
   "audit.action.stop": "Stopped",
   "audit.type.journey": "Journey",
   "audit.type.journeyEnrolment": "Journey enrolment",
-  "audit.type.journeySettings": "Journey settings"
+  "audit.type.journeySettings": "Journey settings",
+  "audit.type.dashboard": "Dashboard",
+  "audit.type.analystReport": "Weekly report",
+  "audit.type.analystReportSettings": "Weekly report schedule",
+  "audit.type.analystSubscription": "Weekly report email"
 }

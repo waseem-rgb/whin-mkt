@@ -10,7 +10,7 @@ Result: Pending
 | Browser / device | |
 | Companies used | India (Lotus Retail Pvt Ltd), UAE (Desert Bloom Trading LLC) |
 
-Wave 1 covers M10-04 (attribution models), M10-03 (Campaign ROI) and M10-02 (the funnel report). All three are under the app menu → **Analytics**, with three tabs: **Campaign ROI**, **Funnel** and **Attribution**.
+Wave 1 covers M10-04 (attribution models), M10-03 (Campaign ROI) and M10-02 (the funnel report). All three are under the app menu → **Analytics**, with tabs **Campaign ROI**, **Funnel** and **Attribution**. Wave 2 adds M10-01 (Home key figures and saved dashboards, tab **Dashboards**) and M10-05 (the Analyst agent's weekly report, tab **Weekly report**).
 
 ## Before you start
 
@@ -82,3 +82,43 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | 7 | As **Sam** (Agency). | Only Lotus Home in the brand list; the counts are only Lotus Home's. | | |
 | 8 | As **Layla** (Desert Bloom). | Only Desert Bloom numbers; the **Campaign** list has only Desert Bloom campaigns (Ramadan showroom …), never Lotus ones. (Asking the API for a Lotus campaign answers "not found"; covered by the automated tests in `analytics.test.ts`.) | | |
 | 9 | Switch to **العربية**. | Right to left; stage names and percentages in Arabic. | | |
+
+## M10-01 · Home key figures and dashboards
+
+Sample data: Lotus Retail has the shared dashboard **Weekly overview** (made by Priya). Nothing in this part calls an AI provider.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, open **Home** (http://localhost:3200, copy B :3220). | A **Key figures** card above the system status: the last 30 days, with "Compared with … to … (Asia/Kolkata time)". Three groups: **Leads and deals** (Leads, MQLs, SQLs, MQL → SQL, Won deals), **Amounts in INR (company currency)** (Spend, Cost per lead, Revenue, ROI, Budget used "of INR …"), **Reach and engagement** (Emails sent, open rate, click rate, WhatsApp sent, read rate, Active journeys). Each card shows the change ("… % more than before", "… points less than before", "New this period" or "No figure for the period before"). | | |
+| 2 | Click **Details** on Leads, Spend, Cost per lead, Budget used, Emails sent and Active journeys. | They open Funnel, Campaign ROI, Lead source ROI, Budget, Email sends and Journeys. | | |
+| 3 | Change **From** to the first day of last month, then pick **Brand** = Lotus Home, then **Refresh**. | The figures change with each choice; the comparison line moves to the same number of days before. Refresh reloads (nothing is kept from the minute before). | | |
+| 4 | Sign in as **Rohan** (Viewer). | The same figures with money (Viewer has budget:view). No way to change anything. | | |
+| 5 | Sign in as **Sam** (Agency). | Only **Lotus Home** in the brand list; no money group, instead "Spend, revenue and ROI are shown only to people who can see budgets." | | |
+| 6 | Sign in as **Layla** (Desert Bloom). | Desert Bloom's own figures, money in **AED**. No Lotus numbers. | | |
+| 7 | Sign up a new company (or use one with no activity) and open Home. | "No figures yet" with a **Create a campaign** button. | | |
+| 8 | As Priya, **Analytics** → tab **Dashboards**. | **Weekly overview** is listed as "Mine, shared with the company", with its widgets in a two-column grid (figures, money, reach, spend and revenue chart, top campaigns, funnel, attribution). | | |
+| 9 | **New dashboard**: name "My test view", add a widget **Top campaigns** (half width) and **Funnel**, move one **Up**, leave **Share** off, **Save dashboard**. | "Dashboard "My test view" saved". It shows the two widgets in that order and says "Mine, only I see it". | | |
+| 10 | As **Arjun** (Marketer) open **Dashboards**. | He sees **Weekly overview** ("Shared by Priya Sharma"), not "My test view". He cannot edit Weekly overview. | | |
+| 11 | As **Sam** (Agency) open **Weekly overview**. | It shows only Lotus Home's numbers and no money. **New dashboard** has no Share box ("Only people who see all brands can share a dashboard."). | | |
+| 12 | As **Rohan** (Viewer). | He can read the shared dashboard; there is no New dashboard button. | | |
+| 13 | As Priya, delete "My test view". | A confirmation, then "Dashboard "My test view" deleted". **Settings → Audit log** shows the dashboard created, changed and deleted. | | |
+| 14 | Switch to **العربية**, and try a phone width (390 px). | Right to left; figures and labels in Arabic; cards wrap into one column. | | |
+
+## M10-05 · Analyst agent weekly report
+
+Sample data: Lotus Retail has one earlier report in English, Desert Bloom one in Arabic (marked **Sample**). In this copy the AI provider is the fake one (`AI_PROVIDER=fake`), so the wording is a fixed pattern built from the real figures.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, open the **Inbox**. | A notice "Weekly report" from the **Analyst** agent with a summary, the reasons and confidence, and **Open the full report**. | | |
+| 2 | Click **Open the full report**. | The report for last week: the AI chip with summary, confidence and **Why**, then **What changed**, **Best campaigns and sources**, **Weakest campaigns and sources**, **Worth a look**, and **Three things to try**, each with a link (e.g. "Open campaign ROI"). The page says "Suggestions only. Nothing has been changed". No person's name, email or phone anywhere. | | |
+| 3 | **Analytics** → tab **Weekly report**. | Schedule (day Monday, hour 08:00, language English, "Write the report every week" on, "… company time zone (Asia/Kolkata)"), Email ("You get the report by email, in your language." for Priya) and the list of reports. | | |
+| 4 | Change the day and hour, **Save schedule**. | "Report schedule saved"; the audit log shows "Weekly report schedule". | | |
+| 5 | **Run now**. | After a moment the new report opens. In Mailpit (http://localhost:8026) an email "Lotus Retail Pvt Ltd: your weekly marketing report (… – …)" to Priya with a link back to the report. The Inbox has a new notice. Nothing else changed (campaigns, budgets, contacts). | | |
+| 6 | Press **Run now** three times quickly. | The third press within a minute says to wait (rate limit). | | |
+| 7 | As Rohan (Viewer) open **Weekly report**. | He can read reports and **Email it to me** (subscribe), but the schedule is read-only and there is no Run now. Subscribe, then as Priya Run now: Rohan also gets the email. Rohan stops the emails again. | | |
+| 8 | As Sam (Agency) open `/analytics/reports`. | "No access": the report holds every brand's money. | | |
+| 9 | As Priya: **Settings → AI & agents**, turn the **Analyst** agent off, then Run now. | It refuses ("agent is off"); the list shows a **Skipped** row "The Analyst agent is off". Turn the agent back on. | | |
+| 10 | As Layla (Desert Bloom), open the Inbox and the report. | The sample report is in **Arabic**, right to left. Her schedule language is Arabic. No Lotus figures. | | |
+| 11 | As Priya with the language switched to **हिन्दी**, set her subscription on and Run now. | The email to her is in Hindi; the Inbox copy stays in the company report language. | | |
+| 12 | **Ask the copilot** on a report. | The copilot opens with the question about that week (only when the copilot is on). | | |

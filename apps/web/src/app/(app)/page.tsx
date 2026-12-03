@@ -1,15 +1,21 @@
+import './analytics/analytics.css';
 import { HomeHero } from '@whinora/whin-ui';
+import { HomeFiguresCard } from '@/components/analytics/home-figures';
 import { HomeTopApps } from '@/components/home-top-apps';
-import { readHealth, SampleFigures, SystemStatus } from '@/components/system-status';
+import { readHealth, SystemStatus } from '@/components/system-status';
 import { getI18n } from '@/i18n/server';
-import { serverGet } from '@/lib/request-context';
+import type { HomeFigures } from '@/lib/analytics';
+import { can } from '@/lib/permissions';
+import { loadSession, serverGet } from '@/lib/request-context';
 
 export const dynamic = 'force-dynamic';
 
-// Home (handbook §6): the hero, then Top apps (your Favourites). The system status and sample
-// figures stay until real Home figures arrive (M10-01).
+// Home (handbook §6): the hero, then Top apps (your Favourites), then the key figures (M10-01) for
+// the last 30 days with the change against the 30 days before. The system status stays below.
 export default async function HomePage() {
-  const [{ t }, health, inbox] = await Promise.all([getI18n(), readHealth(), serverGet<{ count: number }>('/v1/inbox/count')]);
+  const [{ t }, health, inbox, session] = await Promise.all([getI18n(), readHealth(), serverGet<{ count: number }>('/v1/inbox/count'), loadSession()]);
+  const signedIn = session.status === 'signed-in' ? session.session : null;
+  const figures = signedIn && can(signedIn, 'analytics:view') ? await serverGet<HomeFigures>('/v1/analytics/home') : null;
   return (
     <>
       <HomeHero
@@ -21,8 +27,8 @@ export default async function HomePage() {
         count={inbox ? { label: t('inbox.waitingForYou'), value: inbox.count, href: '/inbox' } : undefined}
       />
       <HomeTopApps />
+      {figures && <HomeFiguresCard first={figures} grouping={signedIn?.company?.numberFormat ?? 'international'} />}
       <SystemStatus t={t} api={health.api} database={health.database} />
-      <SampleFigures t={t} />
     </>
   );
 }
