@@ -27,6 +27,8 @@ export const EVENT_TYPES = [
   'email_suppressed',
   // M08-04: the contact's lead score crossed the MQL threshold.
   'lead_mql',
+  // M08-09: a lead came in from a webhook, Zapier / Make, a CSV upload or WhatsApp.
+  'lead_received',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -99,6 +99,9 @@ const CONNECTION_SELECT = `
     (SELECT count(*) FROM integrations.inbox_events e WHERE e.connection_id = c.id) AS events_received,
     (SELECT max(received_at) FROM integrations.inbox_events e WHERE e.connection_id = c.id) AS last_event_at
   FROM integrations.connections c`;
+
+/** M08-05: applies one inbound event inside the transaction that stores it. */
+export type InboundHandler = (client: pg.PoolClient, tenantId: string, event: { id: string; type: string; data: Record<string, unknown> }, now: Date) => Promise<void>;
 
 /** "No company": the webhook lookup runs with no company open (see the webhook_lookup policy). */
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -442,10 +445,33 @@ export class IntegrationsService {
           record: { type: 'integration', id: found.id, label: SYSTEM_NAMES[system] },
           after: { eventType: event.type, eventId: event.id, inboxStatus: status },
         });
+        // M08-05: a story that handles this event type applies it now, once (the event id is
+        // unique). A failure keeps the event as "failed" without undoing that it was received.
+        const handler = status === 'received' ? this.handlers.get(`${system}:${event.type}`) : undefined;
+        if (handler) {
+          await client.query('SAVEPOINT inbound_event');
+          let outcome: 'processed' | 'failed' = 'processed';
+          try {
+            await handler(client, found.tenant_id, { id: event.id, type: event.type, data: (event.data ?? {}) as Record<string, unknown> }, now);
+            await client.query('RELEASE SAVEPOINT inbound_event');
+          } catch (error) {
+            await client.query('ROLLBACK TO SAVEPOINT inbound_event');
+            this.logger.warn(`Inbound ${system} ${event.type} not applied (${(error as Error).name})`);
+            outcome = 'failed';
+          }
+          await client.query(`UPDATE integrations.inbox_events SET status = $3, processed_at = now() WHERE system = $1 AND event_id = $2`, [system, event.id, outcome]);
+        }
       }
       return result;
     });
     return { received: true, duplicate: inserted.rowCount === 0 };
+  }
+
+  private readonly handlers = new Map<string, InboundHandler>();
+
+  /** M08-05: a story applies an event type it understands (e.g. crm lead.accepted) as it arrives. */
+  onInbound(system: System, type: string, handler: InboundHandler): void {
+    this.handlers.set(`${system}:${type}`, handler);
   }
 
   /** Counts one call under `key` (or, with count = false, only checks it). Over `max`: 429. */
@@ -477,13 +503,13 @@ export class IntegrationsService {
    * Mock mode only: the mock service sends one signed sample event through the same checks a real
    * webhook goes through (signature, replay, inbox), so the whole path can be tried on localhost.
    */
-  async sendMockEvent(tenantId: string, system: System): Promise<{ eventId: string; type: string; duplicate: boolean }> {
+  async sendMockEvent(tenantId: string, system: System, custom?: { type: string; data: Record<string, unknown> }): Promise<{ eventId: string; type: string; duplicate: boolean }> {
     const row = await this.row(tenantId, system);
     if (!row) throw new ApiError(409, 'integration_not_saved');
     if (row.mode !== 'mock') throw new ApiError(409, 'integration_mock_only');
     if (!row.webhook_secret_encrypted) throw new ApiError(409, 'integration_not_saved');
     const secret = this.box.open(row.webhook_secret_encrypted, secretContext(tenantId, system, 'webhook'));
-    const event = await mockEvent(system, await this.link(tenantId, system));
+    const event = custom ? { id: `evt_mock_${randomUUID()}`, apiVersion: 'v1' as const, createdAt: new Date().toISOString(), type: custom.type, data: custom.data } : await mockEvent(system, await this.link(tenantId, system));
     const body = JSON.stringify(event);
     await this.database.inTenant(tenantId, (client) =>
       this.audit.record(client, {

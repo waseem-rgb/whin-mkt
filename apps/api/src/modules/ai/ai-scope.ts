@@ -40,6 +40,9 @@ export const AI_LIMITS = {
   'conversations.draft': 20,
   // M08-04: the Lead agent's scoring weights from won deals.
   'scoring.weights': 10,
+  // M08-05 / M08-09: the Lead agent's lead summary and its one-line summaries (one use per batch).
+  'leads.summary': 20,
+  'leads.line': 30,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

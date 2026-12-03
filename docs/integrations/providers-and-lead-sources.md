@@ -42,9 +42,10 @@ Every provider and source is optional (ADR-0002, standalone first): WHIN-MKT wor
 | 99acres / MagicBricks / Housing.com | IN | API / email | Candidate | Real estate |
 | Bayut / Property Finder / Dubizzle | AE | API / email | Candidate | Real estate, classifieds |
 | Missed call (Exotel, Knowlarity, Ozonetel) | IN | Webhook | Candidate | |
-| Website chat | IN, AE | Native | Planned (M08-09) | |
-| Signed webhook / Zapier / Make | Any | Webhook | Planned (M08-09) | |
-| CSV upload | Any | Upload | Planned (M08-09) | |
+| Website chat | IN, AE | Native | Seam only (M08-09): a registered source type for filters, owner rules and SLA hours; no intake yet | |
+| Signed webhook / Zapier / Make | Any | Webhook | Built (M08-09) | [lead-webhook.md](lead-webhook.md): HMAC signature, Idempotency-Key, API key for Zapier / Make |
+| CSV upload | Any | Upload | Built (M08-09) | Column mapping, dedupe, consent basis column; consent only with confirmed proof |
+| WhatsApp inbound (first message) | IN, AE | WhatsApp inbound | Built (M08-09) | Per brand switch; service-reply-only leads |
 
 ## Rules for every adapter and connector
 1. Implements the shared interface; no channel logic outside the adapter.

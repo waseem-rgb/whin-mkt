@@ -25,6 +25,7 @@ import type {
   Invoice,
   LeadHandOff,
   LeadHandOffInput,
+  LeadUpdateInput,
   Page,
   Payment,
   PaymentLink,
@@ -200,6 +201,14 @@ export class MockFinanceLink implements FinanceLink {
   }
 }
 
+/** The mock CRM refused a call (e.g. an update for a lead it never received). */
+export class MockCrmRefused extends Error {
+  constructor(readonly reason: string) {
+    super(`Mock CRM refused: ${reason}`);
+    this.name = 'MockCrmRefused';
+  }
+}
+
 export class MockCrmLink implements CrmLink {
   readonly system = 'crm' as const;
   readonly mode = 'mock' as const;
@@ -239,6 +248,12 @@ export class MockCrmLink implements CrmLink {
       status: 'accepted' as const,
       createdAt: now(),
     }));
+  }
+
+  async updateLead(marketingLeadId: string, input: LeadUpdateInput): Promise<LeadHandOff> {
+    const existing = await this.store.find<LeadHandOff>('lead', marketingLeadId);
+    if (!existing) throw new MockCrmRefused('lead_not_found');
+    return this.store.put('lead', marketingLeadId, { ...existing, score: input.score, note: input.note, ownerEmail: input.ownerEmail, updatedAt: now() });
   }
 
   listDealStageChanges(since: Cursor, limit?: number) {

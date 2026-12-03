@@ -203,7 +203,7 @@ export class MessagingEventsService {
       // M07-04: the reply opens (or reopens) its conversation in the shared inbox.
       if (rows[0] && event.phone) {
         const at = event.occurredAt ? new Date(event.occurredAt) : new Date();
-        await this.conversations.fromInbound(client, { brandId: config.brand_id, channel: config.channel, phone: event.phone, contactId: contact?.id ?? null, at: Number.isNaN(at.getTime()) ? new Date() : at });
+        await this.conversations.fromInbound(client, { brandId: config.brand_id, channel: config.channel, phone: event.phone, contactId: contact?.id ?? null, at: Number.isNaN(at.getTime()) ? new Date() : at, text: kind === 'text' ? event.text : null });
       }
       return rows[0]?.id ?? null;
     });

@@ -145,6 +145,8 @@ export type LeadHandOffInput = {
   note: string | null;
 };
 export type LeadHandOff = LeadHandOffInput & { id: string; dealId: string; status: 'accepted'; createdAt: string };
+/** M08-05: what WHIN-MKT updates on a lead it handed over (new activity, score, owner, summary). */
+export type LeadUpdateInput = { score: number; note: string | null; ownerEmail: string | null };
 
 /** A deal moved to a stage (or was won / lost): the outcome side of attribution and ROI. */
 export type DealStageChange = {
@@ -175,6 +177,8 @@ export interface CrmLink extends IntegrationLink {
   upsertCompany(input: CrmCompanyInput): Promise<CrmCompany>;
   listCompanies(since: Cursor, limit?: number): Promise<Page<CrmCompany>>;
   handOffLead(input: LeadHandOffInput): Promise<LeadHandOff>;
+  /** M08-05: updates a lead handed over before (by our lead id); idempotent. */
+  updateLead(marketingLeadId: string, input: LeadUpdateInput): Promise<LeadHandOff>;
   listDealStageChanges(since: Cursor, limit?: number): Promise<Page<DealStageChange>>;
   createTask(input: CrmTaskInput): Promise<CrmTask>;
 }

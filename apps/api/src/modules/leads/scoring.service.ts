@@ -336,13 +336,15 @@ export class ScoringService implements OnModuleInit, OnModuleDestroy {
         if (made) leadIds = [made];
       }
     }
-    if (leadIds.length) await client.query('UPDATE pipeline.records SET mql_at = $2, updated_at = $2 WHERE id = ANY($1::uuid[]) AND mql_at IS NULL', [leadIds, now]);
+    if (leadIds.length) await client.query(`UPDATE pipeline.records SET mql_at = $2, stage = CASE WHEN stage = 'new' THEN 'mql' ELSE stage END, updated_at = $2 WHERE id = ANY($1::uuid[]) AND mql_at IS NULL`, [leadIds, now]);
     await this.audit.record(client, {
       action: 'update',
       actor: SYSTEM,
       record: { type: 'lead_score', id: contactId, label: model.name },
       after: { contactId, modelId: model.id, score, mqlThreshold: model.mql_threshold, mql: true, leads: leadIds.join(', ') },
     });
+    // M08-05: the pipeline's MQL step (timeline, automatic hand-off to sales when its rules hold).
+    if (leadIds.length) await this.intake.markedMql(client, (await client.query<{ id: string }>(`SELECT current_setting('app.tenant_id') AS id`)).rows[0]!.id, leadIds, now);
   }
 
   /** A lead's score: the score in its brand's model, else in the company model. */

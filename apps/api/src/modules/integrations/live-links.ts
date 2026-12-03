@@ -103,6 +103,7 @@ export class LiveCrmLink implements CrmLink {
   upsertCompany = notYet;
   listCompanies = notYet;
   handOffLead = notYet;
+  updateLead = notYet;
   listDealStageChanges = notYet;
   createTask = notYet;
 }

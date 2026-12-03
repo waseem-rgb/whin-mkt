@@ -1,0 +1,200 @@
+/* M08-05 / M08-09: the lead inbox, pipeline board, a lead's page and Settings › Lead pipeline.
+   Tokens and logical properties only (Arabic mirrors by itself). */
+.leads-page,
+.leads-settings {
+  display: grid;
+  gap: var(--sp-4);
+}
+.leads-stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+.leads-bulk,
+.leads-more-filters,
+.leads-board-filters,
+.leads-card-actions,
+.leads-source-actions,
+.leads-crm-mock,
+.lead-head-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.leads-more-filters {
+  align-items: end;
+}
+.lead-cell-name {
+  display: grid;
+  gap: var(--sp-1);
+}
+.lead-cell-name .muted {
+  font-size: var(--fs-small);
+}
+.lead-ai-line {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: flex-start;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  max-inline-size: 36ch;
+}
+.lead-ai-line svg {
+  color: var(--accent);
+  flex: none;
+  margin-block-start: 2px;
+}
+.lead-sla {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+.lead-sla-alert {
+  color: var(--error);
+  display: inline-flex;
+}
+.lead-sla-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block: var(--sp-3);
+}
+
+/* The board: columns side by side, scrolling sideways on narrow screens. */
+.leads-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(240px, 1fr);
+  gap: var(--sp-3);
+  overflow-x: auto;
+  padding-block-end: var(--sp-2);
+}
+.leads-board-column {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--sp-3);
+  display: grid;
+  align-content: start;
+  gap: var(--sp-2);
+  min-block-size: 240px;
+}
+.leads-board-column[data-over] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.leads-board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.leads-board-head h2 {
+  font-size: var(--fs-body);
+  margin: 0;
+}
+.leads-board-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.leads-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-1);
+  box-shadow: var(--shadow-1);
+}
+.leads-card[draggable='true'] {
+  cursor: grab;
+}
+.leads-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+.leads-card-score {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.leads-card-meta {
+  font-size: var(--fs-small);
+}
+.leads-board-empty {
+  font-size: var(--fs-small);
+}
+
+/* A lead's page: the story on the start side, the facts and actions on the end side. */
+.lead-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+.lead-detail-main,
+.lead-detail-side {
+  display: grid;
+  gap: var(--sp-4);
+}
+.leads-problems,
+.leads-score-history {
+  margin: var(--sp-2) 0;
+  padding-inline-start: var(--sp-4);
+}
+
+/* Settings. */
+.leads-rules,
+.leads-sources {
+  list-style: none;
+  margin: var(--sp-3) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+.leads-rule,
+.leads-source {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+}
+.leads-rule {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+}
+.leads-source-head {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.leads-source-url {
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.leads-grid,
+.leads-mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+  margin-block: var(--sp-3);
+}
+.leads-save {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .lead-detail {
+    grid-template-columns: 1fr;
+  }
+  .leads-board {
+    grid-auto-columns: minmax(78vw, 1fr);
+  }
+}

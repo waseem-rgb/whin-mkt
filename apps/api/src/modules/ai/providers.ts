@@ -7,6 +7,7 @@ import { normaliseText } from './content-checks.js';
 import { guessCategory } from '../messaging/whatsapp-template-rules.js';
 import { fakeContentDraftStep } from './fake-content-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
+import { fakeLeadLine, fakeLeadSummary } from '../leads/lead-summary-fake.js';
 import { fakeScoringWeights } from '../leads/scoring-weights-fake.js';
 
 export type AiMessage = { role: 'user' | 'assistant'; content: string };
@@ -173,6 +174,9 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   }
   // M07-04: a reply draft for a conversation (deterministic, in the asked language).
   // M08-04: scoring weights from won vs lost deal statistics (deterministic).
+  // M08-05 / M08-09: the Lead agent's summary and one-line summary (deterministic, in the asked language).
+  if (request.purpose === 'summarise.lead') return fakeLeadSummary(request.meta as Parameters<typeof fakeLeadSummary>[0]);
+  if (request.purpose === 'summarise.lead_line') return fakeLeadLine(request.meta as Parameters<typeof fakeLeadLine>[0]);
   if (request.purpose === 'suggest.scoring_weights') return fakeScoringWeights(request.meta as Parameters<typeof fakeScoringWeights>[0]);
   if (request.purpose === 'suggest.conversation_reply') return fakeConversationReply((request.meta?.facts ?? {}) as { lastCustomer?: string; language?: string; windowOpen?: boolean | null });
   return { answer: 'Fake provider answer' };

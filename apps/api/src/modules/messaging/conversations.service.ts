@@ -115,6 +115,11 @@ const DRAFT_SYSTEM =
 
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ar: 'Arabic', hi: 'Hindi' };
 
+/** M08-09: an inbound message opened (or added to) a conversation. */
+export type InboundHook = (client: pg.PoolClient, input: { brandId: string; channel: 'whatsapp' | 'sms'; phone: string; contactId: string | null; at: Date; conversationId: string; opened: boolean; text: string | null }) => Promise<void>;
+/** M08-05: a person sent a reply from Conversations. */
+export type ReplyHook = (client: pg.PoolClient, input: { contactId: string | null; brandId: string; channel: string; by: string; now: Date }) => Promise<void>;
+
 @Injectable()
 export class ConversationsService {
   constructor(
@@ -132,7 +137,22 @@ export class ConversationsService {
   // ------------------------------------------------------------ from the webhook
 
   /** A reply arrived: open (or reopen) the conversation and count it unread. Inside the webhook's company. */
-  async fromInbound(client: pg.PoolClient, input: { brandId: string; channel: 'whatsapp' | 'sms'; phone: string; contactId: string | null; at: Date }): Promise<string> {
+  private readonly inboundHooks: InboundHook[] = [];
+  private readonly replyHooks: ReplyHook[] = [];
+
+  /** M08-09: the lead inbox registers here (a WhatsApp message from a new person can become a lead). */
+  onInbound(hook: InboundHook): void {
+    this.inboundHooks.push(hook);
+  }
+
+  /** M08-05: the pipeline registers here (a person's reply counts as contacting the lead). */
+  onReplySent(hook: ReplyHook): void {
+    this.replyHooks.push(hook);
+  }
+
+  async fromInbound(client: pg.PoolClient, input: { brandId: string; channel: 'whatsapp' | 'sms'; phone: string; contactId: string | null; at: Date; text?: string | null }): Promise<string> {
+    const previous = await client.query<{ status: string }>('SELECT status FROM messaging.conversations WHERE brand_id = $1 AND channel = $2 AND phone = $3', [input.brandId, input.channel, input.phone]);
+    const opened = previous.rows[0]?.status !== 'open';
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO messaging.conversations (brand_id, channel, phone, contact_id, last_inbound_at, last_message_at, unread)
        VALUES ($1, $2, $3, $4, $5, $5, 1)
@@ -145,6 +165,7 @@ export class ConversationsService {
        RETURNING id`,
       [input.brandId, input.channel, input.phone, input.contactId, input.at],
     );
+    for (const hook of this.inboundHooks) await hook(client, { ...input, conversationId: rows[0]!.id, opened, text: input.text ?? null });
     return rows[0]!.id;
   }
 
@@ -544,6 +565,7 @@ export class ConversationsService {
       await client.query('UPDATE messaging.messages SET body = $2, conversation_id = $3 WHERE id = $1', [result.messageId, request.text.slice(0, 4096), row.id]);
       if (result.status === 'sent') {
         await client.query(`UPDATE messaging.conversations SET last_outbound_at = $2, last_message_at = greatest(last_message_at, $2), unread = 0, updated_at = now() WHERE id = $1`, [row.id, now]);
+        for (const hook of this.replyHooks) await hook(client, { contactId: row.contact_id, brandId: row.brand_id, channel: row.channel, by: company.userName, now });
       }
     });
     return {

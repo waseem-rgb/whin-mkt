@@ -1679,6 +1679,46 @@ const MESSAGES = {
     ar: 'لا توجد صفقات رابحة وخاسرة كافية بعد لاقتراح الأوزان (صفقتان على الأقل من كل نوع).',
     hi: 'वज़न सुझाने के लिए अभी जीती और हारी हुई डील पर्याप्त नहीं हैं (हर तरह की कम से कम 2)।',
   },
+  lead_move_not_allowed: {
+    en: 'This lead cannot move there from where it is now. Reload to see its latest status.',
+    ar: 'لا يمكن نقل هذا العميل المحتمل إلى هناك من حالته الحالية. أعد التحميل لرؤية آخر حالة.',
+    hi: 'इस लीड को इसकी मौजूदा स्थिति से वहाँ नहीं ले जाया जा सकता। नई स्थिति देखने के लिए पेज फिर से खोलें।',
+  },
+  lead_crm_owned: {
+    en: 'This lead is in WHIN-CRM: its sales status comes from the CRM. Change it there.',
+    ar: 'هذا العميل المحتمل موجود في WHIN-CRM: تأتي حالة المبيعات من CRM. غيّرها هناك.',
+    hi: 'यह लीड WHIN-CRM में है: इसकी सेल्स स्थिति CRM से आती है। इसे वहीं बदलें।',
+  },
+  lead_not_in_crm: {
+    en: 'This lead has not been handed to WHIN-CRM yet.',
+    ar: 'لم يُسلَّم هذا العميل المحتمل إلى WHIN-CRM بعد.',
+    hi: 'यह लीड अभी WHIN-CRM को नहीं सौंपी गई है।',
+  },
+  lead_source_key_invalid: {
+    en: 'The API key is missing or wrong for this lead source.',
+    ar: 'مفتاح API مفقود أو غير صحيح لمصدر العملاء المحتملين هذا.',
+    hi: 'इस लीड स्रोत के लिए API कुंजी नहीं है या गलत है।',
+  },
+  lead_source_paused: {
+    en: 'This lead source is paused: it takes no leads until it is turned on again.',
+    ar: 'مصدر العملاء المحتملين هذا متوقف مؤقتًا: لا يستقبل عملاء حتى يُعاد تشغيله.',
+    hi: 'यह लीड स्रोत रुका हुआ है: फिर से चालू होने तक यह कोई लीड नहीं लेगा।',
+  },
+  lead_auto_reply_not_allowed: {
+    en: 'This template cannot be used here: leads without marketing consent (and every email auto-reply) may only get a service or transactional template.',
+    ar: 'لا يمكن استخدام هذا القالب هنا: العملاء المحتملون بدون موافقة تسويقية (وكل رد آلي بالبريد) يتلقون قالب خدمة أو معاملات فقط.',
+    hi: 'यह टेम्पलेट यहाँ इस्तेमाल नहीं हो सकता: बिना मार्केटिंग सहमति वाली लीड (और हर ईमेल ऑटो-जवाब) को केवल सेवा या लेन-देन टेम्पलेट मिल सकता है।',
+  },
+  lead_auto_reply_dlt_missing: {
+    en: 'In India an SMS auto-reply needs a template registered on DLT. Add its DLT template id first.',
+    ar: 'في الهند يحتاج الرد الآلي بالرسائل النصية إلى قالب مسجل في DLT. أضف معرّف قالب DLT أولًا.',
+    hi: 'भारत में SMS ऑटो-जवाब के लिए DLT पर पंजीकृत टेम्पलेट चाहिए। पहले उसका DLT टेम्पलेट आईडी जोड़ें।',
+  },
+  lead_auto_reply_done: {
+    en: "This lead's auto-reply was already sent.",
+    ar: 'تم إرسال الرد الآلي لهذا العميل المحتمل بالفعل.',
+    hi: 'इस लीड का ऑटो-जवाब पहले ही भेजा जा चुका है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

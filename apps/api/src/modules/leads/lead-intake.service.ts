@@ -15,7 +15,8 @@
 //      updated, else a new one is made — with the source, UTM tags, the WHIN campaign whose UTM
 //      campaign matches, and the consent basis;
 //   7. the scoring hook works the contact's score out again (M08-04).
-// Handing the lead to WHIN-CRM is M08-05; the lead inbox page is M08-09.
+// M08-05 / M08-09: then the lead hooks run (owner rules, SLA timer, queued auto-reply — the
+// pipeline registers them), and a lead that becomes MQL runs the MQL hooks (automatic hand-off).
 import { Inject, Injectable } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type pg from 'pg';
@@ -58,7 +59,15 @@ export type IntakeInput = {
   consentPending: boolean;
   /** Where the proof says it came from ("Form "X" v2 on https://…"). */
   proof: string;
-  ledgerSource: 'form' | 'form_double_opt_in' | 'api';
+  ledgerSource: 'form' | 'form_double_opt_in' | 'api' | 'import' | 'lead_webhook';
+  /** M08-09: with no consent given, what the source allows (default: service reply only). */
+  noConsentBasis?: 'service_reply_only' | 'none';
+  /** M08-09: what the person told the source (need, budget, urgency, message): for the Lead agent's line. */
+  details?: LeadDetails;
+  /** M08-09: the channel the lead used (its auto-reply goes back by it). */
+  channel?: 'email' | 'whatsapp' | 'sms' | null;
+  /** M08-09: a WHIN campaign named by the source itself (else matched by the UTM campaign). */
+  campaignId?: string | null;
   ip: string | null;
   userAgent: string | null;
   event: Pick<ContactEventInput, 'type' | 'summary' | 'channel'>;
@@ -71,9 +80,18 @@ export type IntakeResult =
 
 type ActivityHook = (client: pg.PoolClient, tenantId: string, contactId: string, now: Date) => Promise<void>;
 
+export type LeadDetails = { need?: string; budget?: string; urgency?: string; message?: string };
+/** M08-05 / M08-09: a lead was made or got new activity (the pipeline assigns, times and answers it). */
+export type LeadEvent = { leadId: string; created: boolean; contactId: string; brandId: string; source: string };
+type LeadHook = (client: pg.PoolClient, tenantId: string, lead: LeadEvent, now: Date) => Promise<void>;
+/** M08-05: these leads just became MQL. */
+type MqlHook = (client: pg.PoolClient, tenantId: string, leadIds: string[], now: Date) => Promise<void>;
+
 @Injectable()
 export class LeadIntakeService {
   private readonly hooks: ActivityHook[] = [];
+  private readonly leadHooks: LeadHook[] = [];
+  private readonly mqlHooks: MqlHook[] = [];
 
   constructor(
     @Inject(AuditService) private readonly audit: AuditService,
@@ -86,8 +104,22 @@ export class LeadIntakeService {
     this.hooks.push(hook);
   }
 
+  /** The pipeline (M08-05 / M08-09) registers here: called for the lead after every intake. */
+  onLead(hook: LeadHook): void {
+    this.leadHooks.push(hook);
+  }
+
+  /** The pipeline registers here: leads that just became MQL (scoring calls `markedMql`). */
+  onMql(hook: MqlHook): void {
+    this.mqlHooks.push(hook);
+  }
+
+  async markedMql(client: pg.PoolClient, tenantId: string, leadIds: string[], now: Date): Promise<void> {
+    for (const hook of this.mqlHooks) await hook(client, tenantId, leadIds, now);
+  }
+
   async intake(client: pg.PoolClient, tenantId: string, input: IntakeInput): Promise<IntakeResult> {
-    const campaignId = await this.campaignOf(client, input.brandId, input.utm.utm_campaign);
+    const campaignId = input.campaignId ?? (await this.campaignOf(client, input.brandId, input.utm.utm_campaign));
     if (input.externalRef) {
       const seen = await client.query<{ id: string; contact_id: string }>(`SELECT id, contact_id FROM pipeline.records WHERE source = $1 AND external_ref = $2`, [input.source, input.externalRef]);
       if (seen.rows[0]) return { status: 'repeat', contactId: seen.rows[0].contact_id, contactCreated: false, leadId: seen.rows[0].id, leadCreated: false, campaignId };
@@ -120,8 +152,9 @@ export class LeadIntakeService {
         input.title,
       );
     }
-    const basis = input.consents.length ? 'consent' : input.consentPending ? 'consent_pending' : 'service_reply_only';
+    const basis = input.consents.length ? 'consent' : input.consentPending ? 'consent_pending' : (input.noConsentBasis ?? 'service_reply_only');
     const lead = await this.leadFor(client, contactId, input, campaignId, basis);
+    for (const hook of this.leadHooks) await hook(client, tenantId, { leadId: lead.id, created: lead.created, contactId, brandId: input.brandId, source: input.source }, input.occurredAt);
     for (const hook of this.hooks) await hook(client, tenantId, contactId, input.occurredAt);
     return { status: lead.created ? 'created' : 'updated', contactId, contactCreated, leadId: lead.id, leadCreated: lead.created, campaignId };
   }
@@ -229,13 +262,15 @@ export class LeadIntakeService {
       [contactId, input.brandId],
     );
     const row = open.rows[0];
-    const rank = { service_reply_only: 0, consent_pending: 1, consent: 2 } as Record<string, number>;
+    const rank = { none: -1, service_reply_only: 0, consent_pending: 1, consent: 2 } as Record<string, number>;
     if (row) {
       const newBasis = (rank[basis] ?? 0) > (rank[row.consent_basis] ?? 0) ? basis : row.consent_basis;
       await client.query(
         `UPDATE pipeline.records SET last_activity_at = $2, utm = CASE WHEN utm = '{}'::jsonb THEN $3::jsonb ELSE utm END, campaign_id = coalesce(campaign_id, $4),
-           consent_basis = $5, external_ref = coalesce(external_ref, $6), updated_at = $2 WHERE id = $1`,
-        [row.id, input.occurredAt, JSON.stringify(input.utm), campaignId, newBasis, input.externalRef ?? null],
+           consent_basis = $5, external_ref = coalesce(external_ref, $6), details = details || $7::jsonb, channel = coalesce(channel, $8),
+           -- New activity: the Lead agent's texts are worked out again; a CRM lead is updated there.
+           ai_line = '{}', ai_summary = '{}', crm_synced_at = CASE WHEN crm_id IS NOT NULL THEN NULL ELSE crm_synced_at END, updated_at = $2 WHERE id = $1`,
+        [row.id, input.occurredAt, JSON.stringify(input.utm), campaignId, newBasis, input.externalRef ?? null, JSON.stringify(input.details ?? {}), input.channel ?? null],
       );
       await this.audit.record(client, {
         action: 'update',
@@ -246,9 +281,9 @@ export class LeadIntakeService {
       return { id: row.id, created: false };
     }
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO pipeline.records (kind, brand_id, contact_id, title, status, source, system, utm, campaign_id, form_id, submission_id, external_ref, consent_basis, last_activity_at, created_at, updated_at)
-       VALUES ('lead', $1, $2, $3, 'new', $4, 'built_in', $5, $6, $7, $8, $9, $10, $11, $11, $11) RETURNING id`,
-      [input.brandId, contactId, input.title.slice(0, 200), input.source, JSON.stringify(input.utm), campaignId, input.formId ?? null, input.submissionId ?? null, input.externalRef ?? null, basis, input.occurredAt],
+      `INSERT INTO pipeline.records (kind, brand_id, contact_id, title, status, source, system, utm, campaign_id, form_id, submission_id, external_ref, consent_basis, last_activity_at, created_at, updated_at, details, channel)
+       VALUES ('lead', $1, $2, $3, 'new', $4, 'built_in', $5, $6, $7, $8, $9, $10, $11, $11, $11, $12, $13) RETURNING id`,
+      [input.brandId, contactId, input.title.slice(0, 200), input.source, JSON.stringify(input.utm), campaignId, input.formId ?? null, input.submissionId ?? null, input.externalRef ?? null, basis, input.occurredAt, JSON.stringify(input.details ?? {}), input.channel ?? null],
     );
     const id = rows[0]!.id;
     await this.audit.record(client, {
@@ -273,6 +308,8 @@ export class LeadIntakeService {
       [brandId, input.contactId, input.title.slice(0, 200), basis, input.now],
     );
     await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'pipeline_record', id: rows[0]!.id, label: 'lead' }, after: { kind: 'lead', system: 'built_in', source: 'score', contactId: input.contactId, consentBasis: basis } });
+    const tenantId = (await client.query<{ id: string }>(`SELECT current_setting('app.tenant_id') AS id`)).rows[0]!.id;
+    for (const hook of this.leadHooks) await hook(client, tenantId, { leadId: rows[0]!.id, created: true, contactId: input.contactId, brandId, source: 'score' }, input.now);
     return rows[0]!.id;
   }
 }

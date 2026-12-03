@@ -1,0 +1,33 @@
+import './leads.css';
+import { ErrorState } from '@whinora/whin-ui';
+import { LeadInbox } from '@/components/leads/lead-inbox';
+import { NoAccess } from '@/components/no-access';
+import { getI18n } from '@/i18n/server';
+import type { LeadList, PipelineSettings } from '@/lib/leads';
+import { can } from '@/lib/permissions';
+import { loadSession, serverGet } from '@/lib/request-context';
+
+export const dynamic = 'force-dynamic';
+
+/** The lead inbox (M08-09): campaigns:view reads (masked without contacts:view); contacts:edit assigns and uploads. */
+export default async function LeadsPage() {
+  const [{ t }, result] = await Promise.all([getI18n(), loadSession()]);
+  if (result.status !== 'signed-in') return <ErrorState title={t('leads.failed')} />;
+  const session = result.session;
+  if (!can(session, 'campaigns:view')) return <NoAccess session={session} />;
+  const [list, settings, campaigns] = await Promise.all([
+    serverGet<LeadList>('/v1/leads'),
+    serverGet<PipelineSettings>('/v1/leads/settings'),
+    serverGet<{ items: { id: string; name: string }[] }>('/v1/campaigns'),
+  ]);
+  if (!list || !settings) return <ErrorState title={t('leads.failed')} />;
+  return (
+    <LeadInbox
+      initial={list}
+      settings={settings}
+      campaigns={(campaigns?.items ?? []).map((campaign) => ({ id: campaign.id, name: campaign.name }))}
+      canAi={can(session, 'agents:use')}
+      timeZone={session.company?.timeZone ?? 'UTC'}
+    />
+  );
+}

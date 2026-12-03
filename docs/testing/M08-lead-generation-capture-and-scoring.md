@@ -23,6 +23,7 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
    | Priya Sharma | `owner@lotusretail.test` | Owner, Lotus Retail (India) |
    | Arjun Mehta | `marketer@lotusretail.test` | Marketer, Lotus Retail |
    | Rohan Gupta | `viewer@lotusretail.test` | Viewer, Lotus Retail |
+   | Kavya Nair | `manager@lotusretail.test` | Marketing manager, Lotus Retail |
    | Sam | `agency@example.test` | Agency (Lotus Home only) |
    | Layla Haddad | `owner@desertbloom.test` | Owner, Desert Bloom (UAE) |
 
@@ -70,3 +71,44 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | 12 | Roles: Rohan (Viewer) and Arjun (Marketer) open Settings → Lead scoring; Rohan opens Priya Shah. | Both read the model only ("Only owners can change the scoring rules"), no Save, Score everyone or AI chip. Rohan's Viewer role cannot open contacts, so he sees no score card. | | |
 | 13 | Arabic and Hindi, 390 px wide, dark mode. | All words translated, Arabic right to left; numbers and keys stay left to right; nothing scrolls sideways. | | |
 | 14 | Developer check (optional): `pnpm --filter @whin-mkt/api test -- leads` | Form rules, spam helpers, scoring rules and the forms / scoring API tests pass (fixed clocks). | | |
+
+## M08-05 · MQL → SQL hand-off and the pipeline board
+
+Sample data: Lotus Home leads in every column — Rahul (MQL), Priya Shah (SQL, in the WHIN-CRM test link, status **Accepted** sent back by the CRM), Karan (Rejected, "Budget too low"), Vikram (past his SLA, with an Inbox alert), Meera (from the website webhook), Sanjay (CSV upload, contacted). New leads from the webhook, Zapier, Make, CSV and WhatsApp go in turn to Arjun and Kavya; anything else to Arjun. SLA: 24 h, SQL 8 h, webhook 2 h.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, open **Leads** (menu, under Automate) → **Pipeline board**. | Seven columns: New, MQL, SQL (with sales), Accepted, Won, Lost, Rejected, with a count each. Cards show name, score, brand · source, owner and the SLA timer; Priya Shah's card says "In WHIN-CRM"; Karan is under Rejected with his reason. | | |
+| 2 | Filter the board by brand **Lotus Home**, then owner **Kavya Nair**, then source **Webhook**. | The cards change each time to match. | | |
+| 3 | On Rahul's card press **Hand to sales** (or drag the card to SQL). | "Hand to sales done." Rahul moves to SQL (with sales); his SLA timer restarts at 8 hours for his owner. | | |
+| 4 | On Rahul's card press **Reject**. Leave the reason empty, then type `Wrong city` and confirm. | The button stays off without a reason; with it Rahul moves to Rejected and shows "Reason: Wrong city". | | |
+| 5 | Hand Meera to sales, then **Accept**, then **Mark won**. Try dragging a New lead straight to Won. | Meera goes SQL → Accepted → Won. The drag is refused ("A lead cannot move to that column from here"). | | |
+| 6 | Open **Priya Shah** (click her name). | Her page shows **WHIN-CRM link**: CRM lead id, status **Accepted**, "WHIN-CRM decides accepted, rejected, won and lost for this lead". There are no Accept / Won / Lost buttons. The timeline has "WHIN-CRM status: Accepted". | | |
+| 7 | On her page, under "Test link", press **Won**. | The page reloads with the lead **Won**; the timeline has "WHIN-CRM status: Won" by WHIN-CRM. | | |
+| 8 | Open **Vikram**. Then open the **Inbox** as Kavya (manager). | Vikram's SLA shows **Overdue by …** with a bell. Kavya's Inbox has one "Lead not contacted in time" request on behalf of his owner. | | |
+| 9 | On Vikram's page press **Log contact** → Call, note `Called, visiting Saturday` → Save. | "Contact logged. The SLA timer has stopped." SLA shows **Contacted**; the timeline has the call with the note; the Inbox request is withdrawn. | | |
+| 10 | On any lead change the **Owner** to Kavya. | "Owner changed."; the timeline has "Assigned to Kavya Nair"; the Audit log has the change. | | |
+| 11 | On Meera's page press **Summarise with AI**. Switch the language to Arabic and press **Write a new summary**. | An AI chip "Interest and activity" with 2–4 sentences about what she asked for and did, and **Why?** explaining it was written from masked facts. In Arabic the summary is in Arabic. Asking again without changes answers at once (kept). | | |
+| 12 | **Settings → Lead pipeline**: add a rule "UAE leads" for country `AE` → one person Kavya; set SQL hours to `4`; tick **Hand MQLs to sales automatically** with source Form → **Save**. | "Saved." Reload: the rule, hours and hand-off are kept. A form lead that reaches the MQL threshold now goes to SQL by itself (timeline "Handed to sales" by Lead agent). | | |
+| 13 | Settings → Integrations: switch WHIN-CRM off (or test on a company without it), then hand a lead to sales and accept it. | Everything works on the built-in pipeline; the lead's page says "WHIN-CRM is not linked: the built-in pipeline is used." | | |
+| 14 | Roles: Rohan (Viewer) opens Leads, the board and a lead; Sam (Agency) opens Leads; Layla (Desert Bloom) opens a Lotus lead's address. | Rohan reads only: names, emails and numbers are masked, no buttons or AI. Sam sees Lotus Home leads only. Layla gets "not found". | | |
+| 15 | Arabic and Hindi, 390 px wide, dark mode, on the board and a lead. | All words translated, Arabic right to left; the board scrolls sideways inside its frame only. | | |
+
+## M08-09 · One lead inbox with instant auto-reply
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya open **Leads**. | Counts: open, past their SLA, mine, unassigned. A list with lead, **Need · budget · urgency** (AI line with the AI mark, written in your language), status, SLA timer, owner, score, source, brand, campaign, received. | | |
+| 2 | Use the filters: status **Open**, source **CSV upload**, owner **Me**; under **More filters** brand, SLA **Past the SLA**, score at least `20`, campaign, dates. **Clear filters**. | The list follows each filter; Clear brings everything back. | | |
+| 3 | Tick two leads → New owner **Kavya Nair** → **Assign 2**. | "2 leads assigned."; both show Kavya as owner. | | |
+| 4 | **Settings → Lead pipeline → Webhook, Zapier and Make sources → Add source**: brand Lotus Home, kind Webhook, name `Expo stand` → Create. | A box shows the **signing secret once**; afterwards only "Secret ends in …" shows, with the address to post to. | | |
+| 5 | Press **Send a test lead** on it. | "Test lead received."; Leads has a new lead from Webhook with a fake .example address; it was given to Arjun or Kavya in turn and the timer shows 2 hours. | | |
+| 6 | Add a **Zapier** source. | Both a secret and an **API key** are shown once. Developer check: a delivery without the API key or with the wrong signature is refused; the same Idempotency-Key twice makes one lead (see `docs/integrations/lead-webhook.md`). | | |
+| 7 | Leads → **Upload CSV**: brand Lotus Home, a file with columns Name, Email, Mobile, Need, Budget, Consent basis (one row repeated, one with a bad email). Check the columns, leave "I hold proof" off → Import. | "N rows: X new leads, 1 updated, 1 not imported", and "Consent recorded for 0; … get service replies only". The bad row is listed. No automatic replies were sent. | | |
+| 8 | Open the new webhook lead. | **Automatic reply**: Sent (or Blocked by the Compliance guard, with the reason), channel Email, template "Thanks for your enquiry (EN)". The timeline has "Automatic reply: Sent". Mailpit (:8026) has the reply when sent. | | |
+| 9 | Settings → Lead pipeline → **Instant auto-reply**, brand Lotus Home: try choosing a promotional email template. | Promotional templates are not offered for email; service-reply-only bases offer only service templates. Saving a refused template shows why. | | |
+| 10 | Tick **Lotus Home** under **WhatsApp leads** → Save. A new number then writes to Lotus Home on WhatsApp (developer check: a mock inbound message, as the API test does). | A lead from WhatsApp appears, **Service replies only**, with the message as what they asked for. | | |
+| 11 | Roles: Rohan (Viewer) opens Leads. Arjun opens Settings → Lead pipeline. | Rohan: masked names and contacts, no Assign, Upload or AI line. Arjun reads the settings but cannot change them. | | |
+| 12 | Arabic and Hindi, 390 px wide. | Filters, columns and the AI line translated; Arabic right to left. | | |
+| 13 | Developer check (optional): `pnpm --filter @whin-mkt/api test -- leads` | Pipeline rules and the lead inbox API tests pass (fixed clocks). | | |
+

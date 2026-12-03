@@ -3,7 +3,15 @@ import { AiModule } from '../ai/ai.module.js';
 import { ContactsModule } from '../contacts/contacts.module.js';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { EmailModule } from '../email/email.module.js';
+import { InboxModule } from '../inbox/inbox.module.js';
 import { IntegrationsModule } from '../integrations/integrations.module.js';
+import { MessagingModule } from '../messaging/messaging.module.js';
+import { LeadAutoReplyService } from './lead-auto-reply.service.js';
+import { LeadInboxController, LeadSourcesController, PublicLeadSourcesController } from './lead-inbox.controller.js';
+import { LeadPipelineService } from './lead-pipeline.service.js';
+import { LeadSourcesService } from './lead-sources.service.js';
+import { LeadSummaryService } from './lead-summary.service.js';
 import { CAPTCHA_VERIFIER, MockCaptchaVerifier } from './form-spam.js';
 import { FormsPublicService } from './forms-public.service.js';
 import { FormsService } from './forms.service.js';
@@ -16,12 +24,14 @@ import { ScoringService } from './scoring.service.js';
  * M08: lead generation, capture and scoring. LeadIntakeService is the one way every lead source
  * (forms now; landing pages, pop-ups, ad lead forms, directory sites, click-to-WhatsApp later)
  * brings a lead in. M08-01 forms (builder, hosted page, embed, spam protection), M08-04 lead
- * scoring (models, scores and their history, MQL threshold, AI weights from won deals).
+ * scoring (models, scores and their history, MQL threshold, AI weights from won deals). M08-05 the
+ * built-in pipeline and MQL → SQL hand-off (WHIN-CRM when linked); M08-09 the lead inbox, lead
+ * sources (signed webhook, Zapier / Make, CSV, WhatsApp) and the instant auto-reply.
  */
 @Module({
-  imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule],
-  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController],
-  providers: [LeadIntakeService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
-  exports: [LeadIntakeService, ScoringService],
+  imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule, InboxModule, EmailModule, MessagingModule],
+  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController],
+  providers: [LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
+  exports: [LeadIntakeService, ScoringService, LeadPipelineService],
 })
 export class LeadsModule {}
