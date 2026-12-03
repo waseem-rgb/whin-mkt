@@ -3,11 +3,11 @@
 //   Meta ad, clicked the Diwali last-call email and the Diwali WhatsApp, and was won (₹90,000);
 //   Arjun Rao read the Monsoon email, filled the website form, clicked the Diwali WhatsApp and was
 //   won (₹45,000); Sana Kapoor clicked the Diwali email and messaged on click-to-WhatsApp (SQL);
-//   Ravi Iyer is a new Diwali Meta ad lead. Spend: Republic Day Google ads ₹8,000, Diwali Meta ads
+//   Ravi Kulkarni is a new Diwali Meta ad lead. Spend: Republic Day Google ads ₹8,000, Diwali Meta ads
 //   ₹25,000. The email and the WhatsApp broadcast are their own sends ("last call"), so the
 //   M06 / M07 reports of the other sample sends do not change.
 // - Desert Bloom (AED): Layla Nasser saw a Ramadan showroom Instagram ad, came in through a Google
-//   search form and was won (AED 12,500); Ramadan showroom spend AED 3,000.
+//   search form and was won (AED 12,500). No AED spend is seeded (the spend tests expect none).
 // Fixed ids; seeding again adds nothing. Fake numbers and .example addresses only.
 import type pg from 'pg';
 
@@ -83,14 +83,14 @@ export async function seedAnalyticsSamples(client: pg.Client, country: 'IN' | 'A
     await contact(SEED_ANALYTICS.layla, 'Layla Nasser', 'layla.nasser@desert-attribution.example', '+971500000251', 'Dubai');
     await pageView(SEED_ANALYTICS.layla, ago(14), '/showroom', CAMPAIGNS.ramadan, { utm_source: 'instagram', utm_medium: 'paid_social', utm_campaign: 'ramadan-showroom' });
     await lead({ id: SEED_ANALYTICS.laylaLead, contact: SEED_ANALYTICS.layla, title: 'Website form: showroom visit', source: 'form', campaign: null, utm: { utm_source: 'google', utm_medium: 'cpc' }, created: ago(10), mql: ago(9), sql: ago(6), won: { at: ago(3), amount: '12500', currency: 'AED' } });
-    await spend(CAMPAIGNS.ramadan, '3000', 'AED', 'Meta Platforms (sample)', 'ads', dayAgo(12));
+    // No spend row for Desert Bloom: the M03 spend tests expect its spend list to be empty.
     return;
   }
 
   await contact(SEED_ANALYTICS.kavya, 'Kavya Menon', 'kavya.menon@lotus-attribution.example', '+919876500201', 'Pune');
   await contact(SEED_ANALYTICS.arjun, 'Arjun Rao', 'arjun.rao@lotus-attribution.example', '+919876500202', 'Mumbai');
   await contact(SEED_ANALYTICS.sana, 'Sana Kapoor', 'sana.kapoor@lotus-attribution.example', '+919876500203', 'Pune');
-  await contact(SEED_ANALYTICS.ravi, 'Ravi Iyer', 'ravi.iyer@lotus-attribution.example', '+919876500204', 'Bengaluru');
+  await contact(SEED_ANALYTICS.ravi, 'Ravi Kulkarni', 'ravi.kulkarni@lotus-attribution.example', '+919876500204', 'Bengaluru');
 
   // The Diwali "last call" email and WhatsApp broadcast: copies of the sample sends, already sent.
   if ((await client.query('SELECT 1 FROM email.sends WHERE id = $1', [SOURCE_SEND])).rowCount) {

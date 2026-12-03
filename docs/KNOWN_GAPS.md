@@ -222,3 +222,11 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M09-04 | The engine runs every 5 s inside the API process (one API instance); there is no separate worker or queue yet. A send interrupted by a stop is not sent again and is marked `interrupted` (WD-93) | Jobs / hosting phase |
 | M09-04 | Per-step stats are counts only (reached, waiting, done, blocked, failed, yes/no); there is no chart over time and no revenue per journey | M10 analytics |
 | M09-02 | Triggers that arrive while a journey is paused start nothing and are not replayed after Resume (WD-101) | By design (owner may change) |
+| M10-04 | No "data-driven" attribution model (the story names it): the models are first, last, linear, time decay (7-day half-life), position-based 40/20/40 and "lead's campaign as recorded" (WD-114) | When companies have enough conversions; M17 |
+| M10-04 | Page-view touchpoints come only from `page_view` events on a contact's timeline (the seed and imports make them); the landing-page and site-script counters are per day and not linked to a person, so a known visitor's visits are not yet touchpoints (WD-116) | M11 website tracking (per-visitor tracking with consent) |
+| M10-04 | Touchpoints are read live for each report (no summary table); not measured on a large company yet (WD-116) | Hosting phase load test; nightly summary if a report takes more than 2 s |
+| M10-04 | No attribution CSV export (Campaign ROI and Funnel have one); journey messages are not "send" touchpoints (only entering a journey is) | Later |
+| M10-03 | Campaign spend is WHIN-MKT's spend records only: WHIN-Finance bills and card spend are not yet allocated to campaigns, so with Finance linked spend still comes from WHIN-MKT (the page says so) (WD-118) | Finance bill allocation story |
+| M10-03 | No Analyst agent note on the best and worst campaigns (and none on M08-10 sources) | M10-05 |
+| M10-02 | The funnel's first stage is page views (not unique visitors) and cannot be filtered by campaign, source, channel or country (WD-119) | M11 website tracking |
+| M10-02 | CRM stage names are not shown: with WHIN-CRM linked, SQL and won come from the CRM through the lead record (WD-68), and the funnel keeps the WHIN-MKT stage names | When live WHIN-CRM stages are mapped |

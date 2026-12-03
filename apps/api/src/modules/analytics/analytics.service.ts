@@ -502,7 +502,7 @@ export class AnalyticsService {
     const crm = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'crm'`)).rows[0]?.status === 'connected';
     const paidStage = cohort.revenueSource === 'finance';
     const times = leads.map((lead) => ({ lead, ...stageTimes(lead) }));
-    const count = { leads: leads.length, mqls: times.filter((t) => t.mql !== null).length, sqls: times.filter((t) => t.sql !== null).length, won: times.filter((t) => t.won !== null).length, paid: leads.filter((lead) => lead.won && cohort.revenueOf(lead).length > 0).length };
+    const count = { leads: leads.length, mqls: times.filter((t) => t.mql !== null).length, sqls: times.filter((t) => t.sql !== null).length, won: times.filter((t) => t.won !== null).length, paid: paidStage ? leads.filter((lead) => lead.won && cohort.revenueOf(lead).length > 0).length : 0 };
     const gaps = {
       mqls: times.filter((t) => t.mql !== null).map((t) => t.mql! - t.created),
       sqls: times.filter((t) => t.sql !== null).map((t) => t.sql! - (t.mql ?? t.created)),
@@ -531,7 +531,7 @@ export class AnalyticsService {
       if (t.mql !== null) item.mqls += 1;
       if (t.sql !== null) item.sqls += 1;
       if (t.won !== null) item.won += 1;
-      if (t.lead.won && cohort.revenueOf(t.lead).length) item.paid += 1;
+      if (paidStage && t.lead.won && cohort.revenueOf(t.lead).length) item.paid += 1;
       cohorts.set(key, item);
     }
     const max = Math.max(0, ...stages.map((stage) => stage.count ?? 0));
