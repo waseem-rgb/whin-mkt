@@ -32,16 +32,16 @@ Every provider and source is optional (ADR-0002, standalone first): WHIN-MKT wor
 
 | Source | Market | Method | Status | Notes |
 | --- | --- | --- | --- | --- |
-| Meta lead ads | IN, AE | Webhook | Planned (M08-06) | |
-| Google Ads lead forms | IN, AE | Webhook | Planned (M08-06) | |
-| LinkedIn Lead Gen Forms | IN, AE | API | Planned (M08-06) | |
-| Click-to-WhatsApp ads | IN, AE | WhatsApp inbound | Planned (M08-08) | |
+| Meta lead ads | IN, AE | Webhook | Mock built (M08-06); live verifies webhooks, reading leads not built (WD-80) | X-Hub-Signature-256 + verify handshake |
+| Google Ads lead forms | IN, AE | Webhook | Mock built (M08-06); live webhook leads taken (WD-80) | Webhook key |
+| LinkedIn Lead Gen Forms | IN, AE | Webhook + API | Mock built (M08-06); live verifies webhooks, reading leads not built (WD-80) | X-LI-Signature + challenge |
+| Click-to-WhatsApp ads | IN, AE | WhatsApp inbound | Built (M08-08, WD-82) | Meta `referral` on inbound messages |
 | IndiaMART | IN | API / email | Candidate | B2B |
 | JustDial | IN | API / email | Candidate | Local services |
 | Sulekha | IN | Email / CSV | Candidate | |
 | 99acres / MagicBricks / Housing.com | IN | API / email | Candidate | Real estate |
 | Bayut / Property Finder / Dubizzle | AE | API / email | Candidate | Real estate, classifieds |
-| Missed call (Exotel, Knowlarity, Ozonetel) | IN | Webhook | Candidate | |
+| Missed call (Exotel, Knowlarity, Ozonetel) | IN | Webhook | Mock provider built (M08-08, WD-83); real providers not chosen | Signed webhook per number |
 | Website chat | IN, AE | Native | Seam only (M08-09): a registered source type for filters, owner rules and SLA hours; no intake yet | |
 | Signed webhook / Zapier / Make | Any | Webhook | Built (M08-09) | [lead-webhook.md](lead-webhook.md): HMAC signature, Idempotency-Key, API key for Zapier / Make |
 | CSV upload | Any | Upload | Built (M08-09) | Column mapping, dedupe, consent basis column; consent only with confirmed proof |

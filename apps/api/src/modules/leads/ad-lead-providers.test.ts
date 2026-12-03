@@ -101,7 +101,7 @@ describe('mapping, tags and secrets', () => {
     expect(mapped.name).toBe('Sample Lead aaaaaa');
     expect(mapped.email).toBe('ad.lead.aaaaaa@example.in');
     expect(mapped.message).toContain('city: Pune');
-    expect(applyMapping(lead, AD_PROVIDERS.meta.defaultMapping)).toMatchObject({ phone: expect.stringMatching(/^\+9198765\d{5}$/), city: 'Pune', need: 'Sofa set for a new flat' });
+    expect(applyMapping(lead, AD_PROVIDERS.meta.defaultMapping)).toMatchObject({ phone: expect.stringMatching(/^\+9170000\d{5}$/), city: 'Pune', need: 'Sofa set for a new flat' });
   });
 
   it('UTM tags from the platform and campaign; the ad reference keeps ids and names only', () => {

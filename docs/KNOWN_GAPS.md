@@ -176,7 +176,7 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M08-05 | The SLA timer, auto-reply queue and CRM sync run every 30 s inside the API process (no outbox); a reply left `sending` by a restart stays so (shown on the lead; "Try the auto-reply now" is refused while sending) | Outbox / jobs story |
 | M08-05 | The live WHIN-CRM adapter's `handOffLead` / `updateLead` answer `integration_live_not_ready` (mock only) | When the live CRM link is built |
 | M08-05 | The board shows at most 50 cards per column and closed leads of the last 30 days; the lead inbox lists the newest 100 (filters reach older ones) | When companies have that many |
-| M08-09 | Landing pages, Meta / Google / LinkedIn lead forms, directory sites, click-to-WhatsApp, missed calls and website chat are registered source types (filters, owner rules, SLA hours) with no intake yet | M08 waves 3–5 |
+| M08-09 | Directory sites and website chat are registered source types (filters, owner rules, SLA hours) with no intake yet (landing pages, ad lead forms, click-to-WhatsApp and missed calls now have one) | M08 wave 5 |
 | M08-09 | Email auto-replies can only use service / transactional templates (WD-67), even for leads who gave email consent | Later, if the owner wants promotional welcome emails |
 | M08-05 | The sample data has no WHIN-CRM connection (the M00-10 tests start from "Not connected"), so Priya Shah's CRM lead and its "accepted" status are seeded on the lead only; the CRM "Test link" buttons appear after connecting WHIN-CRM in mock mode | Seed clean-up, if the M00-10 tests change |
 | M08-09 | The CSV upload takes at most 2,000 rows a file, in one request (no background job, no progress bar) | Imports framework follow-up |
@@ -188,3 +188,12 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M08-02 | Only visits that end in a form answer reach a contact's timeline (page_visit); known-visitor tracking (a returning, identified visitor's page views) is not built | Website & UTM app |
 | M08-03 | Pop-up results are totals per version (shown, answers, rate); no day-by-day chart and no statistical-significance hint before a person picks the winner | Later |
 | M08-02 / M08-03 | The builder previews show forms and videos as boxes (the preview frame runs no scripts) | By design |
+| M08-06 | Live Meta / LinkedIn connections verify real webhooks but cannot read the lead (Graph / LinkedIn API calls are not built), and the backfill poll does not call any platform; the health page says "live calls are off" (WD-80). Only a live Google lead (whole in its webhook) is taken | When the owner turns on live ad platforms (app review, tokens) |
+| M08-06 | The mock ad platform keeps its leads in the API's memory (WD-84): an API restart empties the list "Poll now" reads (leads already taken stay) | By design for the mock |
+| M08-06 | An ad connection's secret / webhook key cannot be rotated (make a new connection and archive the old one) | When a live connection is first used |
+| M08-06 | Ad leads land with source, ad, consent and service reply; there is no WhatsApp qualifying flow after the lead (questions by bot) | M08 qualifying / chat story |
+| M08-06 | The field mapping screen previews a built-in sample lead per platform, not the connection's real form questions (the live form-definition read is not built) | With live ad platforms |
+| M08-08 | Missed calls work with the **mock** provider only (WD-83): Exotel, Knowlarity, Ozonetel and a UAE provider are not built | When the owner picks a telephony provider |
+| M08-08 | A repeat missed call from someone with an open lead updates that lead but sends no second callback; the callback uses the brand's lead auto-reply service template (no separate callback template) | Later, if the owner wants it |
+| M08-08 | A click-to-WhatsApp or missed-call lead that matches an existing contact by email does not add the WhatsApp number to that contact | Contacts follow-up |
+| M08-08 | Settings › Channels has no button for the "reply from an ad" simulation; it is reached through the simulate API (`type: ad_reply`) and the tests | Later |

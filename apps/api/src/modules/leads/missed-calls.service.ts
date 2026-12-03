@@ -197,7 +197,7 @@ export class MissedCallsService {
       return { row: found, secret: this.box.open(found.secret_sealed, this.context(company.tenantId, id)), country: companyCountry };
     });
     if (row.provider !== 'mock') throw new ApiError(409, 'messaging_mock_only');
-    const phone = input.phone === undefined ? `+9198765${String(Math.floor(Math.random() * 100_000)).padStart(5, '0')}` : typeof input.phone === 'string' ? toE164(input.phone, country) : null;
+    const phone = input.phone === undefined ? `+9170000${String(Math.floor(Math.random() * 100_000)).padStart(5, '0')}` : typeof input.phone === 'string' ? toE164(input.phone, country) : null;
     if (!phone) throw ApiError.invalidFields([{ field: 'phone', code: 'phone_invalid' }]);
     const call = { callId: `mock-call-${randomBytes(6).toString('hex')}`, from: phone, to: row.number, calledAt: now.toISOString() };
     const request = MISSED_CALL_PROVIDER[row.provider].signedCall(call, secret, now);

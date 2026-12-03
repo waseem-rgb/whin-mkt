@@ -80,7 +80,7 @@ export function AdCard(props: { ad: Record<string, string> }) {
           { id: 'form', label: t('adleads.lead.form'), value: both(ad.formName, ad.formId), ltr: true },
           { id: 'headline', label: t('adleads.lead.headline'), value: ad.headline },
           { id: 'url', label: t('adleads.lead.url'), value: ad.sourceUrl, ltr: true },
-        ]}
+        ].filter((fact) => fact.value)}
       />
     </Card>
   );
