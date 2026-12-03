@@ -14,3 +14,5 @@ export { VariantResults, type VariantRow } from './variants';
 export { AssetGrid, AssetTile, ColourField, ContrastRow, FolderTree, type FolderNode } from './content';
 // M05-03: a template on its channel (WhatsApp, SMS, push, email, social post, landing page).
 export { type MessageChannel, MessagePreview, type MessagePreviewProps } from './message-preview';
+// M09-01: the journey flow canvas (positioned cards, SVG lines, yes / no ports, zoom / fit, keyboard).
+export { FLOW_NODE_HEIGHT, FLOW_NODE_WIDTH, FlowCanvas, type FlowCanvasLabels, type FlowCanvasProps, type FlowEdge, type FlowNode, type FlowPort } from './flow-canvas';

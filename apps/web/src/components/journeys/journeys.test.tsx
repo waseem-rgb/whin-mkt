@@ -74,6 +74,7 @@ const summary: JourneySummary = {
   counts: { active: 1, completed: 3, goalMet: 0, total: 4 },
   updatedAt: '2026-12-01T10:00:00Z',
   activatedAt: '2026-11-24T10:00:00Z',
+  origin: 'blank',
 };
 const detail = (change: Partial<Detail> = {}): Detail => ({
   ...summary,
@@ -94,6 +95,7 @@ const detail = (change: Partial<Detail> = {}): Detail => ({
   canEdit: true,
   canActivate: true,
   canEnrol: true,
+  originDetail: null,
   ...change,
 });
 
@@ -113,6 +115,7 @@ describe('Journeys screens (M09)', () => {
 
   it('shows the steps as a tree with counts and the yes / no paths', () => {
     renderIn('en', <JourneyDetail initial={detail()} options={options} canViewContacts showMocks={false} timeZone="Asia/Kolkata" />);
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByText('Thanks for your enquiry (EN)')).toBeInTheDocument();
     expect(within(panel).getByText('Opened an email?')).toBeInTheDocument();
@@ -159,6 +162,7 @@ describe('Journeys screens (M09)', () => {
   it('Arabic: right to left words from the catalogue', () => {
     renderIn('ar', <JourneyDetail initial={detail()} options={options} canViewContacts showMocks={false} timeZone="Asia/Dubai" />);
     expect(screen.getByRole('button', { name: 'إيقاف مؤقت' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'قائمة' }));
     expect(screen.getByText('نعم · 1')).toBeInTheDocument();
   });
 });

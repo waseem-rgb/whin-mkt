@@ -18,7 +18,8 @@ import {
   type JourneyDetail,
   type JourneyNode,
   type JourneyOptions,
-  layout,
+  keepPositions,
+  placedIds,
   LEAD_STAGES,
   newNodeId,
   nextOf,
@@ -33,7 +34,7 @@ import {
 import { nodeLabel, triggerLabel } from './journey-text';
 
 const k = (value: string) => value as MessageKey;
-type Errors = Record<string, string>;
+export type Errors = Record<string, string>;
 
 /**
  * The form-based step editor (M09-02, M09-03): the trigger, entry rule, goal and the steps, each
@@ -96,7 +97,7 @@ export function JourneyEditor(props: { journey: JourneyDetail; options: JourneyO
         node.type === 'tag' ? { ...node, config: { ...node.config, add: ((node.config.add as string[]) ?? []).filter(Boolean), remove: ((node.config.remove as string[]) ?? []).filter(Boolean) } } : node,
       ),
     };
-    const result = await api<JourneyDetail>(`/v1/journeys/${props.journey.id}`, { method: 'PUT', body: { definition: layout(clean) } });
+    const result = await api<JourneyDetail>(`/v1/journeys/${props.journey.id}`, { method: 'PUT', body: { definition: keepPositions(clean, placedIds(props.journey.definition)) } });
     setBusy(false);
     if (!result.ok) return setProblem(result.problem);
     toast.show({ tone: 'success', message: t('journeys.savedToast') });
@@ -195,7 +196,7 @@ export function JourneyEditor(props: { journey: JourneyDetail; options: JourneyO
   );
 }
 
-function TriggerEditor(props: { definition: Definition; options: JourneyOptions; brandId: string; errors: Errors; onChange: (definition: Definition) => void }) {
+export function TriggerEditor(props: { definition: Definition; options: JourneyOptions; brandId: string; errors: Errors; onChange: (definition: Definition) => void }) {
   const { t } = useI18n();
   const { trigger } = props.definition;
   const set = (patch: Partial<Definition['trigger']>) => props.onChange({ ...props.definition, trigger: { ...trigger, ...patch } });
@@ -242,7 +243,7 @@ function TriggerEditor(props: { definition: Definition; options: JourneyOptions;
   );
 }
 
-function ConditionEditor(props: { condition: Condition; options: JourneyOptions; errors: Errors; path: string; onChange: (condition: Condition) => void }) {
+export function ConditionEditor(props: { condition: Condition; options: JourneyOptions; errors: Errors; path: string; onChange: (condition: Condition) => void }) {
   const { t } = useI18n();
   const c = props.condition;
   const err = (field: string): string | undefined => {
@@ -297,7 +298,7 @@ function ConditionEditor(props: { condition: Condition; options: JourneyOptions;
   );
 }
 
-function StepConfig(props: { node: JourneyNode; index: number; options: JourneyOptions; brandId: string; errors: Errors; onConfig: (patch: Record<string, unknown>) => void }) {
+export function StepConfig(props: { node: JourneyNode; index: number; options: JourneyOptions; brandId: string; errors: Errors; onConfig: (patch: Record<string, unknown>) => void }) {
   const { t } = useI18n();
   const { node, options } = props;
   const c = node.config;

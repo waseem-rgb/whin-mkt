@@ -86,6 +86,10 @@ const ACTIONS = [
   "send_back",
   "resubmit",
   "withdraw",
+  "activate",
+  "pause",
+  "resume",
+  "stop",
 ];
 const RECORD_TYPES = [
   "company",
@@ -97,6 +101,9 @@ const RECORD_TYPES = [
   "audit_log",
   "integration",
   "approval_request",
+  "journey",
+  "journey_enrolment",
+  "journey_settings",
 ];
 
 function camel(code: string): string {

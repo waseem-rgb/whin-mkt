@@ -334,3 +334,229 @@
 .mkt-msg.is-compact .mkt-msg-card,
 .mkt-msg.is-compact .mkt-msg-landing { padding: var(--sp-2); }
 .mkt-msg.is-compact .mkt-msg-headline { font-size: 1.05rem; }
+
+/* M09-01: the flow canvas (journeys). Cards on a dotted grid, SVG lines, yes / no ports. */
+.mkt-flow {
+  display: grid;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.mkt-flow-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.mkt-flow-zoom {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.mkt-flow-viewport {
+  position: relative;
+  overflow: hidden;
+  block-size: 560px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-2);
+  background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+  background-size: 20px 20px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mkt-flow-viewport[data-panning] {
+  cursor: grabbing;
+}
+
+.mkt-flow-world {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.mkt-flow-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mkt-flow-lines marker path {
+  fill: var(--line-strong);
+}
+
+.mkt-flow-edge path {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.mkt-flow-edge.is-yes path {
+  stroke: var(--success);
+}
+
+.mkt-flow-edge.is-no path {
+  stroke: var(--warning);
+  stroke-dasharray: 6 4;
+}
+
+.mkt-flow-edge text {
+  fill: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--surface-2);
+  stroke-width: 4px;
+}
+
+.mkt-flow-wire {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.mkt-flow-node {
+  position: absolute;
+}
+
+.mkt-flow-card {
+  display: grid;
+  gap: 2px;
+  block-size: 84px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+
+.mkt-flow-node.is-trigger .mkt-flow-card {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  cursor: default;
+}
+
+.mkt-flow-node.is-selected .mkt-flow-card {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.mkt-flow-node.is-invalid .mkt-flow-card {
+  border-color: var(--error);
+  border-inline-start-width: 4px;
+}
+
+.mkt-flow-node.is-dragging .mkt-flow-card {
+  box-shadow: var(--shadow-2);
+  cursor: grabbing;
+}
+
+.mkt-flow-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.mkt-flow-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+  min-inline-size: 0;
+}
+
+.mkt-flow-title,
+.mkt-flow-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mkt-flow-sub {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+
+.mkt-flow-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.mkt-flow-badge {
+  padding-inline: var(--sp-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.mkt-flow-badge.is-error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.mkt-flow-badge.is-warning {
+  background: var(--warning-bg);
+  color: var(--ink);
+}
+
+.mkt-flow-badge.is-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.mkt-flow-stats {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mkt-flow-port {
+  position: absolute;
+  inset-block-start: 76px;
+  inset-inline-start: calc(50% - 8px);
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: crosshair;
+}
+
+.mkt-flow-port.is-yes {
+  inset-inline-start: calc(25% - 8px);
+  border-color: var(--success);
+}
+
+.mkt-flow-port.is-no {
+  inset-inline-start: calc(75% - 8px);
+  border-color: var(--warning);
+}
+
+.mkt-flow-overlay {
+  position: absolute;
+  inset-block-start: var(--sp-4);
+  inset-inline: var(--sp-4);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.mkt-flow-overlay > * {
+  pointer-events: auto;
+}

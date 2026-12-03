@@ -17,5 +17,5 @@ export default async function JourneysPage() {
   if (!can(session, 'journeys:view')) return <NoAccess session={session} />;
   const [list, options, settings] = await Promise.all([serverGet<{ items: JourneySummary[] }>('/v1/journeys'), serverGet<JourneyOptions>('/v1/journeys/options'), serverGet<JourneySettings>('/v1/journeys/settings')]);
   if (!list || !options || !settings) return <ErrorState title={t('journeys.loadFailed')} />;
-  return <JourneysList items={list.items} options={options} settings={settings} canEdit={can(session, 'journeys:edit')} timeZone={session.company?.timeZone ?? 'UTC'} />;
+  return <JourneysList items={list.items} options={options} settings={settings} canEdit={can(session, 'journeys:edit')} canDraft={can(session, 'journeys:edit') && can(session, 'agents:use')} timeZone={session.company?.timeZone ?? 'UTC'} />;
 }

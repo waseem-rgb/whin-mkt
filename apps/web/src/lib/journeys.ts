@@ -1,6 +1,6 @@
 // M09-02, M09-03, M09-04: journeys as the API sends them, and the helpers the screens share. A
 // definition is canvas-ready (nodes with positions, edges with yes / no for branches); the form-based
-// step editor keeps positions laid out by depth until the canvas (M09-01) lets people move them.
+// step editor lays out only new steps; the canvas (M09-01) lets people move them.
 import type { IconName, Tone } from '@whinora/whin-ui';
 
 export type JourneyStatus = 'draft' | 'live' | 'paused' | 'stopped';
@@ -66,6 +66,7 @@ export type JourneySummary = {
   counts: Counts;
   updatedAt: string;
   activatedAt: string | null;
+  origin: JourneyOrigin;
 };
 export type StepStats = { reached: number; waiting: number; done: number; blocked: number; skipped: number; failed: number; outcomes: { outcome: string; count: number }[] };
 export type JourneyDetail = JourneySummary & {
@@ -80,7 +81,46 @@ export type JourneyDetail = JourneySummary & {
   canEdit: boolean;
   canActivate: boolean;
   canEnrol: boolean;
+  originDetail: OriginDetail | null;
 };
+/** M09-05, M09-06: where a draft came from, its notes per step and what is left to fill. */
+export type JourneyOrigin = 'blank' | 'starter' | 'ai';
+export type OriginDetail = {
+  starter?: string;
+  language?: string;
+  runId?: string;
+  agent?: string;
+  prompt?: string;
+  explanation?: string;
+  confidence?: string;
+  reasons?: string[];
+  warnings?: string[];
+  steps?: Record<string, string>;
+  categories?: Record<string, 'marketing' | 'service'>;
+  fill?: string[];
+};
+/** POST /v1/journeys/:id/check: what stops the journey going live, each on its step when it has one. */
+export type CheckProblem = { field: string; code: string; message: string; nodeId: string | null };
+export type CheckResult = { ready: boolean; problems: CheckProblem[] };
+/** M09-06: a starter journey of the company's country pack. */
+export type Starter = {
+  key: string;
+  name: string;
+  summary: string;
+  expected: string;
+  fill: string[];
+  trigger: TriggerKind;
+  steps: { type: NodeType; category: 'marketing' | 'service' | null }[];
+  marketing: number;
+  service: number;
+  season: { name: string; startsOn: string; endsOn: string; approximate: boolean } | null;
+  sendTime: { time: string; window: string } | null;
+  needsFinance: boolean;
+  available: boolean;
+};
+export type StarterList = { country: string; financeLinked: boolean; canCreate: boolean; items: Starter[] };
+/** M09-05: POST /v1/journeys/draft answers the saved draft and the AI chip's facts. */
+export type JourneyDraftResult = { journeyId: string; runId: string; confidence: string; reasons: string[]; warnings: string[]; toFill: string[]; journey: JourneyDetail };
 export type Enrolment = { id: string; contact: { id: string; name: string }; status: EnrolmentStatus; version: number; currentNode: string | null; nextDueAt: string | null; source: string; enteredAt: string; finishedAt: string | null; exitReason: string | null };
 export type RunLog = Omit<Enrolment, 'currentNode' | 'nextDueAt'> & {
   steps: { id: string; nodeId: string; type: NodeType; status: StepStatus; outcome: string | null; attempts: number; dueAt: string; finishedAt: string | null; detail: Record<string, unknown>; message: { channel: string; status: string; template: string | null; reasons: string[] } | null }[];
@@ -214,6 +254,18 @@ export function layout(definition: Definition): Definition {
     ...definition,
     nodes: definition.nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? { x: 480, y: loose++ * 140 } })),
   };
+}
+
+/** Positions of steps that had one before are kept; new or unplaced steps are laid out (M09-01). */
+export function keepPositions(definition: Definition, placed: ReadonlySet<string>): Definition {
+  const laid = layout(definition);
+  return { ...definition, nodes: definition.nodes.map((node, index) => (placed.has(node.id) ? node : laid.nodes[index]!)) };
+}
+
+/** The steps that already have a place: all of them, unless every step sits on the same spot (never laid out). */
+export function placedIds(definition: Definition): Set<string> {
+  const spots = new Set(definition.nodes.map((node) => `${node.position.x},${node.position.y}`));
+  return new Set(definition.nodes.length > 1 && spots.size === 1 ? [] : definition.nodes.map((node) => node.id));
 }
 
 /** The text for a key, or the code in plain words when there is none (an outcome a later story added). */

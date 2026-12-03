@@ -9,10 +9,11 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
 import { type JourneyDetail, type JourneyOptions, type JourneySettings, type JourneySummary, STATUS_TONE } from '@/lib/journeys';
+import { JourneyAiDraft } from './journey-ai-draft';
 import { triggerLabel } from './journey-text';
 
 /** Journeys (M09): every journey of the brands the person sees, with its counts; New journey; settings. */
-export function JourneysList(props: { items: JourneySummary[]; options: JourneyOptions; settings: JourneySettings; canEdit: boolean; timeZone: string }) {
+export function JourneysList(props: { items: JourneySummary[]; options: JourneyOptions; settings: JourneySettings; canEdit: boolean; canDraft?: boolean; timeZone: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -35,6 +36,9 @@ export function JourneysList(props: { items: JourneySummary[]; options: JourneyO
 
   const actions = (
     <>
+      <Button icon="list" onClick={() => router.push('/journeys/starters')}>
+        {t('journeys.list.starters')}
+      </Button>
       <Button icon="settings" onClick={() => setSettingsOpen(true)}>
         {t('journeys.list.settings')}
       </Button>
@@ -49,6 +53,7 @@ export function JourneysList(props: { items: JourneySummary[]; options: JourneyO
   return (
     <>
       <PageHeader title={t('journeys.title')} subtitle={t('journeys.subtitle')} count={props.items.length} actions={actions} />
+      {props.canDraft && props.options.brands.length > 0 && <JourneyAiDraft options={props.options} />}
       {props.items.length === 0 ? (
         <EmptyState title={t('journeys.list.emptyTitle')} text={t('journeys.list.emptyText')} />
       ) : (
@@ -60,6 +65,7 @@ export function JourneysList(props: { items: JourneySummary[]; options: JourneyO
           columns={[
             { id: 'name', header: t('journeys.col.name'), value: (row) => row.name, render: (row) => <Link href={`/journeys/${row.id}`}><bdi>{row.name}</bdi></Link>, mobile: 'title', sortable: true },
             { id: 'brand', header: t('journeys.col.brand'), value: (row) => row.brand.name, mobile: 'subtitle', sortable: true },
+            { id: 'origin', header: t('journeys.col.origin'), value: (row) => t(`journeys.origin.${row.origin}` as MessageKey), desktopOnly: true },
             {
               id: 'status',
               header: t('journeys.col.status'),

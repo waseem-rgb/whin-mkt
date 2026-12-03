@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Card, ConfirmDialog, DataGrid, EmptyState, FactList, FilterSelect, Modal, PageHeader, SideSheet, StatusChip, SupportBanner, TabPanel, Tabs, TextField, useToast } from '@whinora/whin-ui';
+import { Button, Card, ConfirmDialog, DataGrid, EmptyState, FactList, FilterSelect, Modal, PageHeader, SegmentedControl, SideSheet, StatusChip, SupportBanner, TabPanel, Tabs, TextField, useToast } from '@whinora/whin-ui';
+import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,8 +10,9 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { Contact } from '@/lib/contacts';
-import { camel, type Enrolment, ENROLMENT_TONE, type JourneyDetail as Detail, type JourneyOptions, type RunLog, STATUS_TONE, STEP_TONE, type StepStats, type TestResult, textOr } from '@/lib/journeys';
+import { camel, type CheckProblem, type CheckResult, type Definition, type Enrolment, ENROLMENT_TONE, type JourneyDetail as Detail, type JourneyOptions, type RunLog, STATUS_TONE, STEP_TONE, type StepStats, type TestResult, textOr } from '@/lib/journeys';
 import { ContactPicker } from './contact-picker';
+import { JourneyCanvas } from './journey-canvas';
 import { JourneyEditor } from './journey-editor';
 import { JourneyFlow } from './journey-flow';
 import { conditionLabel, entryLabel, nodeLabel, triggerDetail, triggerLabel } from './journey-text';
@@ -36,7 +38,17 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
   const [enrolling, setEnrolling] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
-  useEffect(() => setDetail(props.initial), [props.initial]);
+  // M09-01: the canvas works on a copy of the definition; Save writes it (a live journey: a new version).
+  const [working, setWorking] = useState<Definition>(props.initial.definition);
+  const [dirty, setDirty] = useState(false);
+  const [checked, setChecked] = useState<CheckResult | null>(null);
+  const [view, setView] = useState<'canvas' | 'list'>('canvas');
+  const narrow = useNarrow();
+  useEffect(() => {
+    setDetail(props.initial);
+    setWorking(props.initial.definition);
+    setDirty(false);
+  }, [props.initial]);
 
   const stats = useMemo((): Map<string, StepStats> => {
     return new Map(detail.steps.map((step) => [step.node.id, step.stats] as const));
@@ -45,7 +57,40 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
   const statusText = t(k(`journeys.status.${detail.status}`));
   const olderVersion = detail.liveVersion !== null && detail.version !== detail.liveVersion;
 
+  const canChange = detail.canEdit && !olderVersion && detail.status !== 'stopped';
+  const nodeProblems: CheckProblem[] = checked?.problems ?? [];
+
+  async function save(): Promise<Detail | null> {
+    setBusy('save');
+    const result = await api<Detail>(`/v1/journeys/${detail.id}`, { method: 'PUT', body: { definition: working } });
+    setBusy(null);
+    if (!result.ok) {
+      toast.show({ tone: 'error', message: result.problem.message });
+      await check(working);
+      return null;
+    }
+    setDetail(result.data);
+    setWorking(result.data.definition);
+    setDirty(false);
+    toast.show({ tone: 'success', message: t('journeys.savedToast') });
+    if (checked) await check(result.data.definition);
+    router.replace(`/journeys/${detail.id}`);
+    router.refresh();
+    return result.data;
+  }
+
+  /** Check before Make live (M09-01): every problem, on its step. */
+  async function check(definition: Definition = working) {
+    setBusy((current) => current ?? 'check');
+    const result = await api<CheckResult>(`/v1/journeys/${detail.id}/check`, { method: 'POST', body: { definition } });
+    setBusy((current) => (current === 'check' ? null : current));
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
+    setChecked(result.data);
+    if (result.data.ready) toast.show({ tone: 'success', message: t('journeys.canvas.ready') });
+  }
+
   async function act(action: 'activate' | 'pause' | 'resume' | 'stop') {
+    if (action === 'activate' && dirty && !(await save())) return;
     setBusy(action);
     setProblems([]);
     const result = await api<Detail>(`/v1/journeys/${detail.id}/${action}`, { method: 'POST' });
@@ -53,16 +98,18 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
     setConfirmStop(false);
     if (!result.ok) {
       setProblems(result.problem.fields.length ? result.problem.fields.map((field) => field.message) : [result.problem.message]);
+      if (action === 'activate') void check(working);
       return toast.show({ tone: 'error', message: result.problem.message });
     }
     setDetail(result.data);
+    setChecked(null);
     toast.show({ tone: 'success', message: t(k(`journeys.detail.${action === 'activate' ? 'activated' : action === 'pause' ? 'paused' : action === 'resume' ? 'resumed' : 'stopped'}Toast`)) });
     router.refresh();
   }
 
   const actions = (
     <>
-      {detail.canEdit && (
+      {detail.canEdit && !dirty && (
         <Button icon="edit" onClick={() => setEditing(true)}>
           {t('journeys.detail.edit')}
         </Button>
@@ -130,7 +177,7 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
       )}
       <Tabs id="journey" label={detail.name} items={TABS.map((id) => ({ id, label: t(k(`journeys.tab.${id}`)), ...(id === 'contacts' ? { count: detail.counts.total } : {}) }))} selected={tab} onSelect={(id) => setTab(id as Tab)} />
       <TabPanel tabsId="journey" id="steps" selected={tab === 'steps'}>
-        <div className="journey-layout">
+        <div className={view === 'canvas' && !narrow ? 'journey-layout is-canvas' : 'journey-layout'}>
           <div className="journey-stack">
             {olderVersion && <SupportBanner title={t('journeys.detail.version', { n: detail.version })} text={t('journeys.detail.olderVersion', { n: detail.version, live: detail.liveVersion ?? '' })} />}
             {detail.versions.length > 1 && (
@@ -141,7 +188,60 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
                 onChange={(event) => router.push(`/journeys/${detail.id}?version=${event.target.value}`)}
               />
             )}
-            <JourneyFlow definition={detail.definition} stats={stats} options={props.options} entered={detail.counts.total} />
+            <OriginNote journey={detail} />
+            <div className="journey-toolbar">
+              {narrow ? (
+                <p className="muted">{t('journeys.canvas.phoneNote')}</p>
+              ) : (
+                <SegmentedControl
+                  label={t('journeys.canvas.viewLabel')}
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: 'canvas', label: t('journeys.canvas.viewCanvas') },
+                    { value: 'list', label: t('journeys.canvas.viewList') },
+                  ]}
+                />
+              )}
+              {detail.canEdit && !olderVersion && (
+                <Button icon="check" loading={busy === 'check'} onClick={() => void check()}>
+                  {t('journeys.canvas.check')}
+                </Button>
+              )}
+            </div>
+            {checked && (checked.ready ? <SupportBanner title={t('journeys.canvas.ready')} text={t('journeys.canvas.readyText')} /> : <ProblemList problems={checked.problems} definition={working} />)}
+            {dirty && (
+              <div className="journey-savebar" role="status">
+                <span>{t(detail.status === 'draft' ? 'journeys.canvas.unsaved' : 'journeys.canvas.unsavedLive')}</span>
+                <Button
+                  onClick={() => {
+                    setWorking(detail.definition);
+                    setDirty(false);
+                  }}
+                >
+                  {t('journeys.canvas.discard')}
+                </Button>
+                <Button variant="primary" loading={busy === 'save'} onClick={() => void save()}>
+                  {t('journeys.save')}
+                </Button>
+              </div>
+            )}
+            {view === 'canvas' && !narrow ? (
+              <JourneyCanvas
+                journey={detail}
+                options={props.options}
+                definition={working}
+                stats={stats}
+                readOnly={!canChange}
+                problems={nodeProblems}
+                onChange={(next) => {
+                  setWorking(next);
+                  setDirty(true);
+                }}
+              />
+            ) : (
+              <JourneyFlow definition={working} stats={stats} options={props.options} entered={detail.counts.total} />
+            )}
           </div>
           <Card title={detail.name}>
             <FactList
@@ -500,5 +600,82 @@ function ApiPanel(props: { journey: Detail }) {
         )}
       </div>
     </Card>
+  );
+}
+
+/** Phones (and narrow windows) show the steps as a list instead of the canvas (M09-01). */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width: 700px)');
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
+
+/** The problems "Check" found, each named with its step (M09-01). */
+function ProblemList(props: { problems: CheckProblem[]; definition: Definition }) {
+  const { t } = useI18n();
+  const where = (problem: CheckProblem) => {
+    const index = props.definition.nodes.findIndex((node) => node.id === problem.nodeId);
+    if (index >= 0) return t('journeys.canvas.onStep', { n: index + 1, type: nodeLabel(t, props.definition.nodes[index]!.type) });
+    return /^definition\.trigger/.test(problem.field) ? t('journeys.detail.trigger') : '';
+  };
+  return (
+    <SupportBanner
+      tone="warning"
+      title={t('journeys.canvas.problems', { n: props.problems.length })}
+      text={
+        <ul className="journey-problems">
+          {props.problems.map((problem) => (
+            <li key={problem.field + problem.code}>{where(problem) ? `${where(problem)}: ${problem.message}` : problem.message}</li>
+          ))}
+        </ul>
+      }
+    />
+  );
+}
+
+/** Where the draft came from (M09-05, M09-06): the Journey agent's chip, or the starter's list to fill. */
+function OriginNote(props: { journey: Detail }) {
+  const { t } = useI18n();
+  const origin = props.journey.originDetail;
+  if (!origin || props.journey.origin === 'blank') return null;
+  const fill = origin.fill ?? [];
+  if (props.journey.origin === 'starter') {
+    return (
+      <SupportBanner
+        icon="info"
+        title={t('journeys.origin.starterTitle')}
+        text={
+          <>
+            <p>{t('journeys.origin.starterText')}</p>
+            {fill.length > 0 && (
+              <ul className="journey-problems">
+                {fill.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </>
+        }
+      />
+    );
+  }
+  return (
+    <AiChip
+      title={t('journeys.origin.aiTitle')}
+      confidence={origin.confidence ?? null}
+      reasons={[...(origin.reasons ?? []), ...fill.map((item) => t('journeys.origin.toFill', { item }))]}
+      labels={{ level: { high: t('copilot.chip.level.high'), medium: t('copilot.chip.level.medium'), low: t('copilot.chip.level.low') }, why: t('copilot.chip.why') }}
+    >
+      {origin.prompt && <p className="journey-ai-prompt">{t('journeys.origin.prompt', { prompt: origin.prompt })}</p>}
+      {origin.explanation && <p>{origin.explanation}</p>}
+      <p className="muted">{t('journeys.origin.draftOnly')}</p>
+    </AiChip>
   );
 }

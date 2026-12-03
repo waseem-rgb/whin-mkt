@@ -205,3 +205,130 @@
 .journey-description {
   margin-block-start: var(--sp-3);
 }
+
+/* M09-01: the canvas view — palette, canvas and the selected step's settings side by side. */
+.journey-layout.is-canvas {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.journey-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.journey-savebar {
+  position: sticky;
+  inset-block-start: var(--sp-2);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-card);
+  background: var(--warning-bg);
+}
+
+.journey-savebar > span {
+  flex: 1;
+  font-weight: 600;
+}
+
+.journey-canvas {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 320px;
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.journey-palette {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.journey-palette h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.journey-palette-items {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.journey-palette-items .btn {
+  justify-content: flex-start;
+  cursor: grab;
+}
+
+.journey-canvas-main {
+  display: grid;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.journey-canvas-empty {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.journey-inspector {
+  display: grid;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+}
+
+.journey-note {
+  padding: var(--sp-2) var(--sp-3);
+  border-inline-start: 3px solid var(--brand);
+  background: var(--surface-2);
+  border-radius: var(--radius-input);
+}
+
+.journey-note p {
+  margin: var(--sp-1) 0 0;
+}
+
+.journey-ai-prompt {
+  font-style: italic;
+}
+
+@media (max-width: 1200px) {
+  .journey-canvas {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .journey-inspector {
+    grid-column: 1 / -1;
+  }
+}
+
+/* M09-06: the starter gallery. */
+.starter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--sp-4);
+  margin-block-start: var(--sp-4);
+}
+
+.starter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.starter-steps {
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 700px) {
+  .starter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
