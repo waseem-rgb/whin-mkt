@@ -28,6 +28,8 @@ export type AdConnection = {
   received: number;
   lastLeadAt: string | null;
   lastError: { code: string; at: string | null } | null;
+  /** CW-3: posts refused for a bad signature (they do not change the health). */
+  signatureFailures?: { count: number; lastAt: string | null };
   lastPolledAt: string | null;
   health: Health;
   url: string;

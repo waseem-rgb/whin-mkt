@@ -61,6 +61,8 @@ export const AUDIT_ACTIONS = [
   // M07-04: a conversation given to someone, reopened.
   'assign',
   'reopen',
+  // M08 fix round 1 (WD-90): a lead row refused because it matches a contact the person cannot see.
+  'refuse',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

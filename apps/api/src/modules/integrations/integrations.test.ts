@@ -271,6 +271,9 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
     expect(again.body.counts).toEqual({ purchaseOrders: 0, bills: 0, cardSpend: 0, invoices: 0, payments: 0 });
     expect(again.body.connection.totalCounts.invoices).toBe(6);
 
+    // The CRM mock seeds its samples only when it holds nothing for the company: other files (and the
+    // sample data's CRM lead) may have left records, so start it empty here (as contacts.test does).
+    await asAdmin((client) => client.query(`DELETE FROM integrations.mock_records WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID]));
     const crm = await owner.post('/v1/integrations/crm/sync').expect(200);
     expect(crm.body.counts).toEqual({ contacts: 5, companies: 3, dealStageChanges: 5 });
   });

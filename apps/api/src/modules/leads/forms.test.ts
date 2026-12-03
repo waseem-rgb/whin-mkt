@@ -205,15 +205,21 @@ describe('Forms (M08-01)', () => {
     expect((await leadsOf(contact.id))[0]!.consent_basis).toBe('consent_pending');
     const message = mailer.lastTo(email)!;
     expect(message.subject).toBe('Confirm that Lotus Kids may send you offers');
-    expect(message.text).toContain('email, WhatsApp');
+    // WD-89: only the email address can be confirmed: the link asks for email only.
+    expect(message.text).toContain('by email.');
+    expect(message.text).not.toContain('WhatsApp');
     const token = /\/f\/confirm\/([A-Za-z0-9_.-]+)/.exec(message.text)![1]!;
     await publicApi().post('/v1/public/form-confirm/AAAA.BBBB.CCCC').set('Origin', ORIGIN).expect(404);
     expect((await publicApi().post(`/v1/public/form-confirm/${token}`).set('Origin', ORIGIN).expect(200)).body).toMatchObject({ confirmed: true, brand: 'Lotus Kids' });
     const ledger = await ledgerOf(contact.id);
-    expect(ledger.map((record) => `${record.purpose}:${record.status}:${record.source}`)).toEqual(['email:given:form_double_opt_in', 'whatsapp:given:form_double_opt_in']);
-    expect(ledger[1]!.proof).toContain(`(${form.id}) version 1 on https://lotuskids.example/party`);
-    expect(ledger[1]!.proof).toContain('send me offers and news by WhatsApp');
-    expect(ledger[1]!.notice_version_id).not.toBeNull();
+    // WhatsApp consent ticked next to a typed phone is kept on the answer, not recorded (WD-89).
+    expect(ledger.map((record) => `${record.purpose}:${record.status}:${record.source}`)).toEqual(['email:given:form_double_opt_in']);
+    expect(ledger[0]!.proof).toContain(`(${form.id}) version 1 on https://lotuskids.example/party`);
+    expect(ledger[0]!.proof).toContain('send me offers and news by email');
+    expect(ledger[0]!.proof).toContain('Confirmed by the link emailed to this address.');
+    expect(ledger[0]!.notice_version_id).not.toBeNull();
+    const answer = (await owner.get(`/v1/forms/${form.id}/submissions`).expect(200)).body.items[0];
+    expect(answer).toMatchObject({ consents: ['email', 'whatsapp'], consentsNotRecorded: ['whatsapp'], consentStatus: 'confirmed', linkStatus: 'linked' });
     expect((await leadsOf(contact.id))[0]!.consent_basis).toBe('consent');
     // The link works once.
     await publicApi().post(`/v1/public/form-confirm/${token}`).set('Origin', ORIGIN).expect(404);
@@ -246,7 +252,7 @@ describe('Forms (M08-01)', () => {
     expect(current.email).toBe('withdrawn');
   });
 
-  it('the same person is found by email or phone, never overwritten, and their open lead is updated (one lead per contact and brand)', async () => {
+  it('a known person (WD-89): the answer waits for the emailed link; confirmed, it is matched by the confirmed email only, the brand added (audited)', async () => {
     const form = await publishedForm((definition) => (definition.doubleOptIn = false));
     // Someone already known in Lotus Home (made here, not a sample contact).
     const email = `ira.${unique()}@example.in`;
@@ -254,7 +260,17 @@ describe('Forms (M08-01)', () => {
     emails.push(email);
     const existing = (await owner.post('/v1/contacts').send({ firstName: 'Ira', lastName: 'Sen', email, phone, brandIds: [home] }).expect(201)).body;
     contacts.push(existing.id);
-    await submit(form.publicKey, { name: 'Somebody Else', email: email.toUpperCase() }).expect(201);
+    const sent = (await submit(form.publicKey, { name: 'Somebody Else', email: email.toUpperCase() }).expect(201)).body;
+    expect(sent.confirmByEmail).toBe(true);
+    // Nothing of hers changes yet: no brand, no lead, no timeline entry, no reply.
+    expect((await contactByEmail(email))!.brand_ids).toEqual([home]);
+    expect(await leadsOf(existing.id)).toEqual([]);
+    let answers = (await owner.get(`/v1/forms/${form.id}/submissions`).expect(200)).body.items;
+    expect(answers[0]).toMatchObject({ linkStatus: 'awaiting_confirmation', contact: null, lead: null });
+    const message = mailer.lastTo(email)!;
+    expect(message.subject).toBe('Confirm your enquiry to Lotus Kids');
+    const token = /\/f\/confirm\/([A-Za-z0-9_.-]+)/.exec(message.text)![1]!;
+    await publicApi().post(`/v1/public/form-confirm/${token}`).set('Origin', ORIGIN).expect(200);
     const after = (await contactByEmail(email))!;
     expect(after.id).toBe(existing.id);
     // The name is not changed by a public answer; Lotus Kids is added (audited).
@@ -262,15 +278,87 @@ describe('Forms (M08-01)', () => {
     expect(after.brand_ids.sort()).toEqual([home, kids].sort());
     const log = (await owner.get(`/v1/audit?recordType=contact&recordId=${existing.id}`).expect(200)).body.items as { action: string; after: Record<string, string> }[];
     expect(log.some((entry) => entry.action === 'update' && entry.after.reason?.startsWith('form:'))).toBe(true);
-    // A second answer from the same phone (another email) finds the same person and the same open lead.
+    const leads = await leadsOf(existing.id);
+    expect(leads).toEqual([expect.objectContaining({ source: 'form', status: 'new', form_id: form.id })]);
+    answers = (await owner.get(`/v1/forms/${form.id}/submissions`).expect(200)).body.items;
+    expect(answers[0]).toMatchObject({ linkStatus: 'linked', contact: { id: existing.id }, lead: { id: leads[0]!.id } });
+    await publicApi().post(`/v1/public/form-confirm/${token}`).set('Origin', ORIGIN).expect(404);
+
+    // Her phone with another email: held too; confirmed, it is that email's person (a new contact),
+    // not Ira, and her phone is not copied to it.
     const other = `ira.work.${unique()}@example.in`;
     await submit(form.publicKey, { name: 'Ira', email: other, phone: phone.replace('+91', '0') }).expect(201);
     expect(await contactByEmail(other)).toBeUndefined();
-    const leads = await leadsOf(existing.id);
-    expect(leads).toHaveLength(1);
-    const answers = (await owner.get(`/v1/forms/${form.id}/submissions`).expect(200)).body.items as { contact: { id: string } | null; lead: { id: string } | null }[];
-    expect(answers.filter((item) => item.contact?.id === existing.id)).toHaveLength(2);
-    expect(new Set(answers.map((item) => item.lead?.id)).size).toBe(1);
+    const second = /\/f\/confirm\/([A-Za-z0-9_.-]+)/.exec(mailer.lastTo(other)!.text)![1]!;
+    await publicApi().post(`/v1/public/form-confirm/${second}`).set('Origin', ORIGIN).expect(200);
+    const work = (await contactByEmail(other))!;
+    expect(work).toMatchObject({ phone: null, brand_ids: [kids], source: 'form' });
+    expect(await leadsOf(existing.id)).toHaveLength(1);
+    expect(await leadsOf(work.id)).toHaveLength(1);
+  });
+
+  it("MF-1 repro: a typed phone of another brand's contact reaches nobody; the attacker's own confirmation records email consent on the attacker only", async () => {
+    const form = await publishedForm((definition) => (definition.consents = ['email', 'whatsapp']), home);
+    // The victim: a Lotus Kids-only contact (made here), invisible to the Agency (Lotus Home only).
+    const victimEmail = `victim.${unique()}@example.in`;
+    const victimPhone = `+9195${String(Date.now()).slice(-8)}`;
+    emails.push(victimEmail);
+    const victim = (await owner.post('/v1/contacts').send({ firstName: 'Kavya', lastName: 'Victim', email: victimEmail, phone: victimPhone, brandIds: [kids] }).expect(201)).body;
+    contacts.push(victim.id);
+    const attacker = `mallory.${unique()}@attacker.example`;
+    const sent = (await submit(form.publicKey, { name: 'Mallory Attacker', email: attacker, phone: victimPhone }, { consents: ['email', 'whatsapp'] }).expect(201)).body;
+    expect(sent.confirmByEmail).toBe(true);
+    const untouched = async () => {
+      const row = (await contactByEmail(victimEmail))!;
+      expect(row.brand_ids).toEqual([kids]);
+      expect(await leadsOf(victim.id)).toEqual([]);
+      expect(await ledgerOf(victim.id)).toEqual([]);
+      await agency.get(`/v1/contacts/${victim.id}`).expect(404);
+    };
+    await untouched();
+    // No "thanks for your enquiry" (nor anything else) goes to the victim's address.
+    expect(mailer.lastTo(victimEmail)).toBeUndefined();
+    expect(await contactByEmail(attacker)).toBeUndefined();
+    const message = mailer.lastTo(attacker)!;
+    expect(message.subject).toBe('Confirm that Lotus Home may send you offers');
+    expect(message.text).not.toContain('WhatsApp');
+    const token = /\/f\/confirm\/([A-Za-z0-9_.-]+)/.exec(message.text)![1]!;
+    await publicApi().post(`/v1/public/form-confirm/${token}`).set('Origin', ORIGIN).expect(200);
+    await untouched();
+    const mallory = (await contactByEmail(attacker))!;
+    expect(mallory).toMatchObject({ phone: null, brand_ids: [home] });
+    expect((await ledgerOf(mallory.id)).map((record) => `${record.purpose}:${record.status}:${record.source}`)).toEqual(['email:given:form_double_opt_in']);
+    expect((await leadsOf(mallory.id))[0]).toMatchObject({ consent_basis: 'consent' });
+
+    // Email-only variant: the victim's own email typed by someone else, no consent: still nothing changes.
+    await submit(form.publicKey, { name: 'Anyone', email: victimEmail }).expect(201);
+    await untouched();
+    const answers = (await owner.get(`/v1/forms/${form.id}/submissions`).expect(200)).body.items;
+    expect(answers[0]).toMatchObject({ linkStatus: 'awaiting_confirmation', contact: null, lead: null, consentStatus: 'none' });
+    // The only email the victim gets is the link to confirm (or ignore) the enquiry.
+    expect(mailer.lastTo(victimEmail)!.subject).toBe('Confirm your enquiry to Lotus Home');
+
+    // A known phone and no email at all: not linked, nothing to confirm.
+    const noEmail = await publishedForm((definition) => {
+      definition.doubleOptIn = false;
+      (definition.fields as { key: string; required: boolean }[]).find((field) => field.key === 'email')!.required = false;
+    }, home);
+    expect((await submit(noEmail.publicKey, { name: 'Phone Only', phone: victimPhone }).expect(201)).body.confirmByEmail).toBe(false);
+    await untouched();
+    expect((await owner.get(`/v1/forms/${noEmail.id}/submissions`).expect(200)).body.items[0]).toMatchObject({ linkStatus: 'not_linked', contact: null, lead: null });
+  });
+
+  it('CW-2: two first answers at the same moment with the same new email: both kept, one contact, no error', async () => {
+    const form = await publishedForm((definition) => (definition.doubleOptIn = false));
+    const email = `race.twin.${unique()}@example.in`;
+    const [a, b] = await Promise.all([submit(form.publicKey, { name: 'Race Twin', email, message: 'First' }), submit(form.publicKey, { name: 'Race Twin', email, message: 'Second' })]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    const answers = (await owner.get(`/v1/forms/${form.id}/submissions`).expect(200)).body.items as { linkStatus: string }[];
+    expect(answers).toHaveLength(2);
+    // The first made the contact; the second found a known address and waits for the link (WD-89).
+    expect(answers.map((item) => item.linkStatus).sort()).toEqual(['awaiting_confirmation', 'linked']);
+    const count = await asAdmin((client) => client.query(`SELECT count(*)::int AS n FROM contacts.contacts WHERE tenant_id = $1 AND email = $2`, [LOTUS_ID, email]));
+    expect(count.rows[0].n).toBe(1);
   });
 
   it('a UTM campaign that matches a WHIN campaign activity links the lead to that campaign', async () => {

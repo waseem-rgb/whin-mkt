@@ -126,7 +126,7 @@ export type AutoReplyRules = {
 };
 
 export type CsvPreview = { headings: string[]; rows: number; sample: string[][]; suggested: Record<string, string>; fields: string[]; maxRows: number };
-export type CsvResult = { created: number; updated: number; repeat: number; held: number; invalid: number; consentRecorded: number; consentNotRecorded: number; rows: number; problems: { row: number; fields: string[] }[] };
+export type CsvResult = { created: number; updated: number; repeat: number; held: number; invalid: number; notVisible: number; consentRecorded: number; consentNotRecorded: number; rows: number; problems: { row: number; fields: string[] }[] };
 
 /** Where a card can be dropped on the board, and the action that does it (the API checks again). */
 export function dropAction(from: Column, to: Column, system: 'built_in' | 'crm'): Action | null {

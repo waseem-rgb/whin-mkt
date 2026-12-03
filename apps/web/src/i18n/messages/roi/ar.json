@@ -19,6 +19,7 @@
   "roi.revenueFinance": "الإيراد: الفواتير المدفوعة من WHIN-Finance لهؤلاء العملاء.",
   "roi.financeUnavailable": "تعذر الوصول إلى WHIN-Finance، لذا تُستخدم مبالغ الصفقات المكسوبة.",
   "roi.wonWithoutAmount": "{count} صفقات مكسوبة بلا مبلغ بعد.",
+  "roi.countsAllCurrencies": "العملاء المحتملون وMQL وSQL ليست لها عملة: يحسب كل جدول جميع العملاء المحتملين في الفترة. أما الصفقات الرابحة وإيراداتها فتُحسب فقط في جدول عملتها.",
   "roi.tableTitle": "المبالغ بعملة {currency}",
   "roi.col.source": "مصدر العميل",
   "roi.col.campaign": "الحملة",

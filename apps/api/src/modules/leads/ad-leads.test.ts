@@ -117,8 +117,13 @@ describe('Ad lead forms (M08-06)', () => {
     expect(detail.ad).toMatchObject({ platform: 'meta', formName: 'Diwali home makeover enquiry' });
 
     const health = (await viewer.get(`/v1/ad-leads/connections/${meta.id}`).expect(200)).body;
-    expect(health).toMatchObject({ received: 1, health: 'healthy', canEdit: false });
-    expect(health.log.map((entry: { kind: string; outcome: string }) => `${entry.kind}:${entry.outcome}`)).toEqual(['lead:created', 'error:webhook_signature_invalid']);
+    expect(health).toMatchObject({ received: 1, health: 'healthy', canEdit: false, lastError: null });
+    // CW-3: a bad signature is counted on its own; it does not change health or the log.
+    expect(health.signatureFailures).toMatchObject({ count: 1, lastAt: expect.any(String) });
+    expect(health.log.map((entry: { kind: string; outcome: string }) => `${entry.kind}:${entry.outcome}`)).toEqual(['lead:created']);
+    await post(meta.id, { ...delivery, headers: { ...delivery.headers, 'x-hub-signature-256': `sha256=${'1'.repeat(64)}` } }).expect(401);
+    const later = (await viewer.get(`/v1/ad-leads/connections/${meta.id}`).expect(200)).body;
+    expect(later).toMatchObject({ health: 'healthy', lastError: null, signatureFailures: { count: 2 } });
   });
 
   it('dedupes into an existing contact; a lead with no email or phone in the mapped fields is an error on the health page', async () => {

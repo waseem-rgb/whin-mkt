@@ -29,7 +29,7 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm';
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm' | 'form_confirm_enquiry';
 
 const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
@@ -254,6 +254,30 @@ const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
       body: 'इस ईमेल पते से फ़ॉर्म "{form}" में सहमति दी गई है कि {brand} आपको {channels} पर ऑफ़र और ख़बरें भेज सकता है। अगर यह आप थे, तो बटन से पुष्टि करें। तब तक कोई मार्केटिंग संदेश नहीं भेजा जाएगा। लिंक एक बार, 7 दिन तक काम करता है।',
       button: 'मेरी सहमति की पुष्टि करें',
       footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कोई सहमति दर्ज नहीं होगी और इस फ़ॉर्म से आपको कोई मार्केटिंग संदेश नहीं मिलेगा।',
+    },
+  },
+  // M08 fix round 1 (WD-89): an answer from an address we already know waits for this link.
+  form_confirm_enquiry: {
+    en: {
+      subject: 'Confirm your enquiry to {brand}',
+      greeting: 'Hello,',
+      body: 'This email address was used to send an enquiry to {brand} with the form "{form}". If it was you, confirm with the button so {brand} can answer you. Nothing is added to your details until you do. The link works once, for 7 days.',
+      button: 'Confirm my enquiry',
+      footer: 'If it was not you, ignore this email: nothing about you changes and you will not be contacted about this enquiry.',
+    },
+    ar: {
+      subject: 'أكّد استفسارك إلى {brand}',
+      greeting: 'مرحبًا،',
+      body: 'استُخدم عنوان البريد هذا لإرسال استفسار إلى {brand} عبر النموذج "{form}". إذا كنت أنت، فأكّد بالزر حتى تتمكن {brand} من الرد عليك. لن يُضاف شيء إلى بياناتك قبل ذلك. يصلح الرابط لمرة واحدة ولمدة 7 أيام.',
+      button: 'تأكيد استفساري',
+      footer: 'إذا لم تكن أنت، فتجاهل هذه الرسالة: لن يتغير شيء يخصك ولن يتواصل معك أحد بشأن هذا الاستفسار.',
+    },
+    hi: {
+      subject: '{brand} को भेजी अपनी पूछताछ की पुष्टि करें',
+      greeting: 'नमस्ते,',
+      body: 'इस ईमेल पते से फ़ॉर्म "{form}" द्वारा {brand} को एक पूछताछ भेजी गई है। अगर यह आप थे, तो बटन से पुष्टि करें ताकि {brand} आपको जवाब दे सके। तब तक आपकी जानकारी में कुछ नहीं जोड़ा जाएगा। लिंक एक बार, 7 दिन तक काम करता है।',
+      button: 'मेरी पूछताछ की पुष्टि करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: आपके बारे में कुछ नहीं बदलेगा और इस पूछताछ के बारे में आपसे संपर्क नहीं किया जाएगा।',
     },
   },
 };

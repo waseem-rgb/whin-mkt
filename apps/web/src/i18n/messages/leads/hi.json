@@ -153,6 +153,8 @@
   "leads.csv.result": "{rows} पंक्तियाँ: {created} नई लीड, {updated} अपडेट, {invalid} आयात नहीं हुईं।",
   "leads.csv.consentResult": "{recorded} के लिए सहमति दर्ज; {notRecorded} को केवल सेवा जवाब।",
   "leads.csv.problemRow": "पंक्ति {row}: {codes}",
+  "leads.csv.notVisible": "{count} पंक्तियाँ ऐसे संपर्क से मिलती हैं जिसे आप नहीं देख सकते। उन्हें छोड़ दिया गया: कोई ब्रांड नहीं जोड़ा गया, कोई सहमति दर्ज नहीं हुई।",
+  "leads.csv.contactNotVisible": "ऐसे संपर्क से मिलता है जिसे आप नहीं देख सकते",
   "leads.detail.summaryTitle": "लीड एजेंट सारांश",
   "leads.detail.summaryChip": "रुचि और गतिविधि",
   "leads.detail.summaryWhy": "AI ने इस लीड के स्रोत, फ़ॉर्म, ईमेल, जवाब और स्कोर बदलावों से लिखा। नाम, ईमेल और नंबर AI से छिपाए गए।",

@@ -164,11 +164,14 @@ function readBlock(reader: Reader, raw: unknown, path: string, allowed: readonly
     case 'hero': {
       const buttonLabel = readText(reader, f('buttonLabel'), input.buttonLabel, { max: PAGE_LIMITS.label });
       const assetId = readAsset(reader, f('assetId'), input.assetId, false);
+      const text = readText(reader, f('text'), input.text, { max: PAGE_LIMITS.short * 2, multiline: true });
+      // M08 fix round 1, CW-6: a bad link in the hero's text is refused too (as in a text block).
+      checkTextLinks(reader, f('text'), text);
       return {
         id,
         type,
         heading: readText(reader, f('heading'), input.heading, { max: PAGE_LIMITS.heading, required: true }),
-        text: readText(reader, f('text'), input.text, { max: PAGE_LIMITS.short * 2, multiline: true }),
+        text,
         buttonLabel,
         buttonUrl: readLinkField(reader, f('buttonUrl'), input.buttonUrl, Boolean(buttonLabel)),
         assetId,

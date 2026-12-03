@@ -1,18 +1,20 @@
 import './shell.css';
 import { ErrorState } from '@whinora/whin-ui';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { CompanyChoice } from '@/components/page-states';
 import { COMPANY_META } from '@/lib/api-client';
 import { getI18n } from '@/i18n/server';
 import { currentTheme } from '@/lib/appearance-server';
-import { currentPath, loadSession, serverGet } from '@/lib/request-context';
+import { currentPath, loadSession, seenByProxy, serverGet } from '@/lib/request-context';
 
 // Every app page sits in the WHIN shell (header, Menu, phone tab bar) and needs a session (M00-04):
 // without one, sign in first and come back. Sign-in pages live outside this group, in (auth).
 // The Inbox count (M00-08) comes from the Inbox API; the shell asks again on every page.
 export default async function AppLayout({ children }: { children: ReactNode }) {
+  // CW-7: a missing /_next/ file (also on a brand's own domain) answers 404 at once.
+  if (!(await seenByProxy())) notFound();
   const [result, theme] = await Promise.all([loadSession(), currentTheme()]);
   if (result.status === 'signed-out') {
     const path = await currentPath();

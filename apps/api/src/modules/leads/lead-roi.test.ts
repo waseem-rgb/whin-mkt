@@ -122,7 +122,10 @@ describe('Cost per lead and ROI by lead source (M08-10)', () => {
     expect(inr).toMatchObject({ leads: 3, mqls: 2, sqls: 1, won: 1, sqlRate: '33.3', cost: '15000.00', costPerLead: '5000.00', costPerMql: '7500.00', costPerSql: '15000.00', costPerWon: '15000.00' });
     if (!report.financeConnected) expect(inr).toMatchObject({ revenue: '50000.50', roi: '233.33' });
     const aed = report.tables[1].rows.find((row: { key: string }) => row.key === 'site_justdial');
-    expect(aed).toMatchObject({ leads: 3, cost: '100.00', revenue: '0.00', costPerLead: '33.33', roi: null });
+    // CW-4: the INR deal is not counted in the AED table; leads have no currency and are in both.
+    expect(aed).toMatchObject({ leads: 3, won: 0, cost: '100.00', revenue: '0.00', costPerLead: '33.33', costPerWon: null, roi: null });
+    expect(report.tables[1].total.won).toBe(0);
+    expect(report.countsAllCurrencies).toBe(true);
     expect(report.tables[0].chart.items[0]).toMatchObject({ key: 'site_justdial', costLevel: expect.any(String), revenueLevel: '100.00' });
 
     const byCampaign = (await owner.get('/v1/lead-roi').query({ brandId: brand, from: today, to: today, by: 'campaign' }).expect(200)).body;

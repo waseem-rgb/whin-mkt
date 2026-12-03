@@ -109,13 +109,16 @@ describe('Leads from directory and property sites (M08-07)', () => {
     const email = SITES.indiamart.sample(unique());
     expect((await deliver(indiamart.id, indiamart.secret, { type: 'email', ...email }).expect(200)).body).toMatchObject({ created: 1 });
     await deliver(indiamart.id, indiamart.secret, payload, 't=1,v1=00').expect(401);
+    // CW-3: an unsigned post is counted, but does not turn the connection red.
+    const afterBadSignature = (await viewer.get(`/v1/site-leads/connections/${indiamart.id}`).expect(200)).body;
+    expect(afterBadSignature).toMatchObject({ health: 'healthy', lastError: null, signatureFailures: { count: 1 } });
     await deliver(indiamart.id, indiamart.secret, { type: 'email', from: 'x@indiamart.example', subject: 'Hello', text: 'Nothing useful here' }).expect(400);
     await request(app.getHttpServer()).post('/v1/public/site-leads/not-a-uuid').send('{}').expect(403);
 
     const health = (await viewer.get(`/v1/site-leads/connections/${indiamart.id}`).expect(200)).body;
     expect(health.health).toBe('error');
     expect(health.lastError.code).toBe('site_lead_parse_failed');
-    expect(health.errors24h).toBeGreaterThanOrEqual(2);
+    expect(health.errors24h).toBeGreaterThanOrEqual(1);
     expect(health.received).toBe(4);
     expect(health.log.map((entry: { via: string }) => entry.via)).toEqual(expect.arrayContaining(['email', 'webhook', 'test']));
     expect(health.canEdit).toBe(false);

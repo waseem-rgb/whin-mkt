@@ -236,6 +236,20 @@ describe('Landing pages and pop-ups (M08-02, M08-03)', () => {
     const other = await submitVia(kidsForm.publicKey, SEED_PAGES.lotusPageKey);
     expect(other.lead.source).toBe('form');
     expect(other.events.some((event) => event.type === 'page_visit')).toBe(false);
+
+    // WD-89: a known person's email typed on the page: nothing of theirs changes until the emailed
+    // link is confirmed; then the lead comes from the landing page.
+    const known = `known.${unique()}@example.in`;
+    emails.push(known);
+    const contact = (await owner.post('/v1/contacts').send({ firstName: 'Known', email: known, brandIds: [home] }).expect(201)).body;
+    const form = (await publicApi().get(`/v1/public/forms/${kidsForm.publicKey}`).expect(200)).body;
+    await publicApi().post(`/v1/public/forms/${kidsForm.publicKey}/submit`).set('Origin', ORIGIN).send({ token: form.token, language: 'en', answers: { name: 'Not Known', email: known }, tracking: { via: key } }).expect(201);
+    const leadsOf = async () => (await asAdmin((client) => client.query<{ source: string }>(`SELECT source FROM pipeline.records WHERE contact_id = $1`, [contact.id]))).rows;
+    expect(await leadsOf()).toEqual([]);
+    expect(Number((await pageStats(page.id)).conversions)).toBe(2);
+    const token = /\/f\/confirm\/([A-Za-z0-9_.-]+)/.exec(mailer.lastTo(known)!.text)![1]!;
+    await publicApi().post(`/v1/public/form-confirm/${token}`).set('Origin', ORIGIN).expect(200);
+    expect(await leadsOf()).toEqual([{ source: 'landing_page' }]);
   }, 60_000);
 
   it('custom domains: records, Check now against the mock zone, the mock certificate, served by Host, one owner per domain', async () => {

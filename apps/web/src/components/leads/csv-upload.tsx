@@ -96,10 +96,11 @@ export function CsvUpload(props: { open: boolean; brands: { id: string; name: st
           <>
             <p role="status">{t('leads.csv.result', { created: result.created, updated: result.updated, invalid: result.invalid, rows: result.rows })}</p>
             <p className="muted">{t('leads.csv.consentResult', { recorded: result.consentRecorded, notRecorded: result.consentNotRecorded })}</p>
+            {result.notVisible > 0 && <p className="muted">{t('leads.csv.notVisible', { count: result.notVisible })}</p>}
             {result.problems.length > 0 && (
               <ul className="leads-problems">
                 {result.problems.map((item) => (
-                  <li key={item.row}>{t('leads.csv.problemRow', { row: item.row, codes: item.fields.join(', ') })}</li>
+                  <li key={item.row}>{t('leads.csv.problemRow', { row: item.row, codes: item.fields.map((code) => (code === 'contact_not_visible' ? t('leads.csv.contactNotVisible') : code)).join(', ') })}</li>
                 ))}
               </ul>
             )}

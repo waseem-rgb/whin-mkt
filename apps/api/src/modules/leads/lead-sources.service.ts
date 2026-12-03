@@ -479,7 +479,7 @@ export class LeadSourcesService implements OnModuleInit {
     const defaultBasis = input.defaultBasis === 'service_reply_only' ? 'service_reply_only' : 'none';
     const autoReply = input.autoReply === true;
     const fileName = (input.fileName as string).slice(0, 120);
-    const counts = { created: 0, updated: 0, repeat: 0, held: 0, invalid: 0, consentRecorded: 0, consentNotRecorded: 0 };
+    const counts = { created: 0, updated: 0, repeat: 0, held: 0, invalid: 0, notVisible: 0, consentRecorded: 0, consentNotRecorded: 0 };
     const problems: { row: number; fields: string[] }[] = [];
     await this.database.inTenant(company.tenantId, async (client) => {
       if (input.campaignId !== undefined && input.campaignId !== null && !(isUuid(input.campaignId) && (await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [input.campaignId])).rowCount)) {
@@ -501,7 +501,6 @@ export class LeadSourcesService implements OnModuleInit {
         // Consent from a file counts only when the uploader confirms they hold the proof (WD-69).
         const consents: IntakeConsent[] =
           basis === 'consent' && confirmProof ? purposes.map((purpose) => ({ purpose, wording: `Consent held by ${company.userName} (confirmed at upload of ${fileName})`, noticeVersionId: null })) : [];
-        if (basis === 'consent') counts[consents.length ? 'consentRecorded' : 'consentNotRecorded'] += 1;
         await client.query('SAVEPOINT lead_row');
         try {
           const result = await this.intake.intake(client, company.tenantId, {
@@ -523,9 +522,18 @@ export class LeadSourcesService implements OnModuleInit {
             details: parsed.details,
             channel: parsed.person.email ? 'email' : parsed.person.whatsapp ? 'whatsapp' : 'sms',
             campaignId: (input.campaignId as string | undefined) ?? null,
+            // WD-90: an Agency upload never reaches a contact of brands it cannot see.
+            visibleBrandIds: company.brandIds,
           });
           await client.query('RELEASE SAVEPOINT lead_row');
-          if (result.status === 'held_erased') counts.held += 1;
+          if (result.status === 'not_visible') {
+            // Skipped: no brand added, no consent, no lead (the refusal is in the audit log).
+            counts.notVisible += 1;
+            if (problems.length < 50) problems.push({ row: row.row, fields: ['contact_not_visible'] });
+            continue;
+          }
+          if (basis === 'consent') counts[consents.length ? 'consentRecorded' : 'consentNotRecorded'] += 1;
+          if (result.status === 'held_erased' || result.status === 'held_unverified') counts.held += 1;
           else counts[result.status] += 1;
           // An uploaded list is not answered automatically unless asked (WD-69).
           if (result.status === 'created' && !autoReply) await client.query('UPDATE pipeline.records SET auto_reply_due_at = NULL WHERE id = $1', [result.leadId]);

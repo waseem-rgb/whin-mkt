@@ -90,6 +90,10 @@ export type Submission = {
   referrer: string | null;
   consents: string[];
   consentStatus: 'none' | 'recorded' | 'pending' | 'confirmed' | 'expired';
+  /** WD-89: WhatsApp / SMS / call boxes ticked next to a typed phone (kept, not recorded). */
+  consentsNotRecorded: string[];
+  /** WD-89: whether the answer reached a contact. */
+  linkStatus: 'linked' | 'awaiting_confirmation' | 'not_confirmed' | 'not_linked';
   contact: { id: string; name: string } | null;
   lead: { id: string; status: string; score: number; mql: boolean } | null;
   campaign: { id: string; name: string } | null;

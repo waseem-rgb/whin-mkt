@@ -21,7 +21,7 @@ import { b64ToUuid, uuidToB64 } from '../privacy/preferences.service.js';
 import { channelName, consentWording, noticeLinkText } from './form-consent.js';
 import { type FormDefinition, checkAnswers, readTracking, textIn } from './form-rules.js';
 import { CAPTCHA_VERIFIER, type CaptchaVerifier, checkProofOfWork, DUPLICATE_WINDOW_MS, fingerprint, HONEYPOT, POW_BITS, readStartToken, startToken } from './form-spam.js';
-import { type IntakeConsent, LeadIntakeService } from './lead-intake.service.js';
+import { type IntakeConsent, type IntakeInput, LeadIntakeService } from './lead-intake.service.js';
 
 /** How long a double opt-in link works. */
 export const FORM_CONFIRM_DAYS = 7;
@@ -206,7 +206,11 @@ export class FormsPublicService {
     const pack = this.packs.get(found.country);
     const notice = await this.notices.currentNotice(found.tenant_id, language);
     const consents: IntakeConsent[] = (ticked as string[]).map((purpose) => ({ purpose: purpose as IntakeConsent['purpose'], wording: consentWording(pack, purpose, language, found.brand_name), noticeVersionId: notice?.id ?? null }));
-    const doubleOptIn = definition.doubleOptIn && consents.length > 0 && !!checked.person.email;
+    // WD-89: only the email address can be confirmed (by the emailed link). WhatsApp, SMS and call
+    // consent ticked next to a typed phone is kept on the answer but not recorded in the ledger.
+    const emailConsents = consents.filter((consent) => consent.purpose === 'email');
+    const email = checked.person.email;
+    const doubleOptIn = definition.doubleOptIn && emailConsents.length > 0 && !!email;
     const print = fingerprint(this.config.authSecret, found.id, { ...checked.answers, consents: ticked.sort() });
 
     const outcome = await this.database.inTenant(found.tenant_id, async (client) => {
@@ -226,12 +230,12 @@ export class FormsPublicService {
         page: tracking.page,
         referrer: tracking.referrer,
         consents,
-        consentStatus: consents.length ? (doubleOptIn ? 'pending' : 'recorded') : 'none',
+        consentStatus: emailConsents.length ? (doubleOptIn ? 'pending' : 'recorded') : 'none',
         fingerprint: print,
       });
       const via = tracking.via && this.viaResolver ? await this.viaResolver(client, { tenantId: found.tenant_id, brandId: found.brand_id, formId: found.id }, tracking.via, now) : null;
       const where = via?.proof ? ` on ${via.proof}` : tracking.page ? ` on ${tracking.page}` : '';
-      const result = await this.intake.intake(client, found.tenant_id, {
+      const intakeInput: IntakeInput = {
         brandId: found.brand_id,
         source: via?.source ?? 'form',
         title: via?.title ? `${via.title} · ${found.name}`.slice(0, 200) : found.name,
@@ -239,39 +243,63 @@ export class FormsPublicService {
         submissionId,
         person: { ...checked.person, language },
         utm: tracking.utm,
-        consents: doubleOptIn ? [] : consents,
+        consents: doubleOptIn ? [] : emailConsents,
         consentPending: doubleOptIn,
         proof: `Form "${found.name}" (${found.id}) version ${found.published_version}${where}`.slice(0, 500),
         ledgerSource: 'form',
+        identity: 'unverified',
         ip: proof.ip,
         userAgent: proof.userAgent,
         event: { type: 'form_submitted', summary: { form: found.name.slice(0, 120), version: found.published_version, ...(tracking.utm.utm_campaign ? { utmCampaign: tracking.utm.utm_campaign } : {}) } },
         occurredAt: now,
-      });
+      };
+      const result = await this.intake.intake(client, found.tenant_id, intakeInput);
+      // WD-89: the email or phone belongs to a contact we already have: nothing of theirs is touched
+      // (no brand, no lead, no reply). The answer waits here for the emailed link, or stays not linked.
+      const held = result.status === 'held_unverified';
       if (result.status === 'held_erased') {
         await client.query(`UPDATE forms.submissions SET status = 'held_erased', consent_status = 'none' WHERE id = $1`, [submissionId]);
+      } else if (held) {
+        await client.query(`UPDATE forms.submissions SET link_status = $2, held_intake = $3, consent_status = $4 WHERE id = $1`, [
+          submissionId,
+          email ? 'awaiting_confirmation' : 'not_linked',
+          JSON.stringify({ ...intakeInput, occurredAt: undefined }),
+          email && emailConsents.length ? 'pending' : 'none',
+        ]);
       } else {
         await client.query(`UPDATE forms.submissions SET contact_id = $2, lead_id = $3, campaign_id = $4 WHERE id = $1`, [submissionId, result.contactId, result.leadId, result.campaignId]);
       }
       if (via?.after) await via.after(client, { contactId: result.contactId, leadId: result.leadId });
+      const confirmBy = held ? (email ? 'email' : 'none') : doubleOptIn ? 'email' : 'none';
       await this.audit.record(client, {
         action: 'create',
         actor: SYSTEM,
         record: { type: 'form_submission', id: submissionId, label: found.name },
-        after: { formId: found.id, version: found.published_version, outcome: result.status, contactCreated: result.status !== 'held_erased' && result.contactCreated, leadId: result.leadId, consents: ticked.join(', '), consentConfirmation: doubleOptIn ? 'email' : 'none', ...tracking.utm },
+        after: {
+          formId: found.id,
+          version: found.published_version,
+          outcome: result.status,
+          contactCreated: 'contactCreated' in result && result.contactCreated,
+          leadId: result.leadId,
+          consents: ticked.join(', '),
+          consentsNotRecorded: consents.filter((consent) => consent.purpose !== 'email').map((consent) => consent.purpose).join(', '),
+          consentConfirmation: confirmBy,
+          ...tracking.utm,
+        },
       });
-      if (!doubleOptIn || result.status === 'held_erased') return { email: null, duplicate: false };
+      if (confirmBy !== 'email' || result.status === 'held_erased') return { email: null, duplicate: false };
       const secret = randomBytes(24).toString('base64url');
       await client.query(`UPDATE forms.submissions SET confirm_email = $2, confirm_hash = $3, confirm_expires_at = $4 WHERE id = $1`, [
         submissionId,
-        checked.person.email,
+        email,
         this.confirmHash(submissionId, secret),
         new Date(now.getTime() + FORM_CONFIRM_DAYS * 86_400_000),
       ]);
       const token = `${uuidToB64(found.tenant_id)}.${uuidToB64(submissionId)}.${secret}`;
       const url = `${this.config.webOrigin}/f/confirm/${token}?lang=${language}`;
-      const channels = consents.map((consent) => channelName(pack, consent.purpose, language)).join(language === 'ar' ? '، ' : ', ');
-      return { email: buildEmail('form_confirm', checked.person.email!, language, { brand: found.brand_name, form: found.name, channels }, url), duplicate: false };
+      // Consent ticked: "may send you offers by email"; otherwise only "confirm your enquiry".
+      if (emailConsents.length) return { email: buildEmail('form_confirm', email!, language, { brand: found.brand_name, form: found.name, channels: channelName(pack, 'email', language) }, url), duplicate: false };
+      return { email: buildEmail('form_confirm_enquiry', email!, language, { brand: found.brand_name, form: found.name }, url), duplicate: false };
     });
     if (outcome.email) await this.mailer.send(outcome.email).catch((error: Error) => this.logger.warn(`Form confirmation email failed: ${error.message.split('\n')[0]}`));
     return { received: true, thankYou, confirmByEmail: !!outcome.email };
@@ -325,7 +353,11 @@ export class FormsPublicService {
     return rows[0]!.id;
   }
 
-  /** POST /v1/public/form-confirm/:token: the person pressed "Confirm" on the emailed link's page. */
+  /**
+   * POST /v1/public/form-confirm/:token: the person pressed "Confirm" on the emailed link's page.
+   * WD-89: the contact is the one with the confirmed email (or a new one); only email consent is
+   * recorded. An answer that was waiting (`awaiting_confirmation`) goes through the lead intake now.
+   */
   async confirm(token: string, proof: Proof, now = new Date()) {
     const invalid = () => new ApiError(404, 'form_confirm_invalid');
     if (typeof token !== 'string' || token.length > 120) throw invalid();
@@ -334,29 +366,90 @@ export class FormsPublicService {
     const submissionId = submission ? b64ToUuid(submission) : null;
     if (extra !== undefined || !tenantId || !submissionId || !secret || !/^[A-Za-z0-9_-]{32}$/.test(secret)) throw invalid();
     return this.database.inTenant(tenantId, async (client) => {
-      const { rows } = await client.query<{ id: string; form_name: string; brand_name: string; version: number; language: ContactLanguage; consents: IntakeConsent[]; consent_status: string; confirm_hash: string | null; confirm_expires_at: Date | null; contact_id: string | null; lead_id: string | null; page: string | null; form_id: string }>(
-        `SELECT s.id, f.name AS form_name, b.name AS brand_name, s.version, s.language, s.consents, s.consent_status, s.confirm_hash, s.confirm_expires_at, s.contact_id, s.lead_id, s.page, s.form_id
+      const { rows } = await client.query<{
+        id: string;
+        form_name: string;
+        brand_name: string;
+        version: number;
+        language: ContactLanguage;
+        consents: IntakeConsent[];
+        consent_status: string;
+        link_status: string;
+        held_intake: Omit<IntakeInput, 'occurredAt'> | null;
+        confirm_email: string | null;
+        confirm_hash: string | null;
+        confirm_expires_at: Date | null;
+        contact_id: string | null;
+        lead_id: string | null;
+        page: string | null;
+        form_id: string;
+      }>(
+        `SELECT s.id, f.name AS form_name, b.name AS brand_name, s.version, s.language, s.consents, s.consent_status, s.link_status, s.held_intake, s.confirm_email, s.confirm_hash, s.confirm_expires_at,
+                s.contact_id, s.lead_id, s.page, s.form_id
            FROM forms.submissions s JOIN forms.forms f ON f.id = s.form_id JOIN tenant.brands b ON b.id = s.brand_id WHERE s.id = $1 FOR UPDATE OF s`,
         [submissionId],
       );
       const row = rows[0];
-      if (!row || row.consent_status !== 'pending' || !row.confirm_hash || !row.confirm_expires_at || row.confirm_expires_at.getTime() <= now.getTime() || !row.contact_id) throw invalid();
+      const waiting = row?.link_status === 'awaiting_confirmation' || row?.consent_status === 'pending';
+      if (!row || !waiting || !row.confirm_email || !row.confirm_hash || !row.confirm_expires_at || row.confirm_expires_at.getTime() <= now.getTime()) throw invalid();
       if (!timingSafeEqual(Buffer.from(row.confirm_hash), Buffer.from(this.confirmHash(submissionId, secret)))) throw invalid();
-      const contact = await client.query(`SELECT 1 FROM contacts.contacts WHERE id = $1 AND status = 'active' AND erased_at IS NULL`, [row.contact_id]);
-      if (!contact.rowCount) throw invalid();
+      const language = (CONTACT_LANGUAGES as readonly string[]).includes(row.language) ? row.language : 'en';
+      const emailConsents = row.consents.filter((consent) => consent.purpose === 'email');
+      const baseProof = `Form "${row.form_name}" (${row.form_id}) version ${row.version}${row.page ? ` on ${row.page}` : ''}`.slice(0, 500);
+
+      if (row.link_status === 'awaiting_confirmation') {
+        if (!row.held_intake) throw invalid();
+        const held = row.held_intake;
+        const result = await this.intake.intake(client, tenantId, {
+          ...held,
+          person: { ...held.person, email: row.confirm_email },
+          consents: emailConsents,
+          consentPending: false,
+          identity: 'confirmed_email',
+          ledgerSource: 'form_double_opt_in',
+          proof: `${held.proof} Confirmed by the link emailed to this address.`.slice(0, 600),
+          ip: proof.ip ?? held.ip,
+          userAgent: proof.userAgent ?? held.userAgent,
+          occurredAt: now,
+        });
+        if (result.status === 'held_erased') {
+          await client.query(`UPDATE forms.submissions SET status = 'held_erased', link_status = 'not_linked', consent_status = 'none', held_intake = NULL, confirm_hash = NULL WHERE id = $1`, [row.id]);
+        } else if (result.status === 'held_unverified' || result.status === 'not_visible') {
+          throw invalid();
+        } else {
+          await client.query(
+            `UPDATE forms.submissions SET contact_id = $2, lead_id = $3, campaign_id = $4, link_status = 'linked', held_intake = NULL, confirm_hash = NULL, confirmed_at = $5,
+               consent_status = CASE WHEN consent_status = 'pending' THEN 'confirmed' ELSE consent_status END WHERE id = $1`,
+            [row.id, result.contactId, result.leadId, result.campaignId, now],
+          );
+        }
+        await this.audit.record(client, {
+          action: 'update',
+          actor: SYSTEM,
+          record: { type: 'form_submission', id: row.id, label: row.form_name },
+          after: { linkStatus: 'linked', confirmedBy: 'email', outcome: result.status, leadId: result.leadId, consents: emailConsents.map((c) => c.purpose).join(', ') },
+        });
+        return { confirmed: true, brand: row.brand_name, language: row.language };
+      }
+
+      // The answer made a new contact when it came in; the consent is recorded for whoever holds the
+      // confirmed address now.
+      const owner = await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE email = $1 AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL`, [row.confirm_email]);
+      const contactId = owner.rows[0]?.id;
+      if (!contactId) throw invalid();
       await this.intake.confirmConsents(client, tenantId, {
-        contactId: row.contact_id,
-        leadId: row.lead_id,
-        consents: row.consents,
-        language: (CONTACT_LANGUAGES as readonly string[]).includes(row.language) ? row.language : 'en',
-        proof: `Form "${row.form_name}" (${row.form_id}) version ${row.version}${row.page ? ` on ${row.page}` : ''}`.slice(0, 500),
+        contactId,
+        leadId: contactId === row.contact_id ? row.lead_id : null,
+        consents: emailConsents,
+        language,
+        proof: baseProof,
         label: row.form_name,
         ip: proof.ip,
         userAgent: proof.userAgent,
         now,
       });
       await client.query(`UPDATE forms.submissions SET consent_status = 'confirmed', confirmed_at = $2, confirm_hash = NULL WHERE id = $1`, [row.id, now]);
-      await this.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'form_submission', id: row.id, label: row.form_name }, after: { consentStatus: 'confirmed', consents: row.consents.map((c) => c.purpose).join(', ') } });
+      await this.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'form_submission', id: row.id, label: row.form_name }, after: { consentStatus: 'confirmed', consents: emailConsents.map((c) => c.purpose).join(', ') } });
       return { confirmed: true, brand: row.brand_name, language: row.language };
     });
   }

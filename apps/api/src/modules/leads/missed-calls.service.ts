@@ -264,7 +264,8 @@ export class MissedCallsService {
         await client.query('INSERT INTO leads.missed_calls (number_id, call_id, from_phone, lead_id, outcome, called_at, received_at) VALUES ($1, $2, $3, $4, $5, $6, $7)', [row.id, call.callId, phone, result.leadId, result.status, calledAt, now]);
         await client.query('UPDATE leads.missed_call_numbers SET received = received + 1, last_call_at = greatest(coalesce(last_call_at, $2), $2) WHERE id = $1', [row.id, calledAt]);
         await this.audit.record(client, { action: 'receive', actor: SYSTEM, record: { type: 'missed_call_number', id: row.id, label: row.name }, after: { outcome: result.status, leadId: result.leadId, from: maskPhone(phone), callback: row.callback } });
-        return result.status === 'held_erased' ? ('held' as const) : result.status;
+        // A trusted source: only held_erased can hold it (the other held kinds are for public forms and Agency uploads).
+        return result.status === 'created' || result.status === 'updated' || result.status === 'repeat' ? result.status : ('held' as const);
       });
       counts[outcome] += 1;
     }

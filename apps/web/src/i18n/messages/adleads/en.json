@@ -45,6 +45,7 @@
   "adleads.receivedLabel": "Leads received",
   "adleads.lastLeadLabel": "Last lead",
   "adleads.lastErrorLabel": "Last error",
+  "adleads.signatureFailuresLabel": "Unsigned posts refused",
   "adleads.errors24h": "Errors in the last 24 hours",
   "adleads.lastPolled": "Last backfill",
   "adleads.never": "Never",

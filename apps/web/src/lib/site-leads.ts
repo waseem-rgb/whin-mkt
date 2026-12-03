@@ -27,6 +27,8 @@ export type SiteConnection = {
   received: number;
   lastLeadAt: string | null;
   lastError: { code: string; at: string | null } | null;
+  /** CW-3: posts refused for a bad signature (they do not change the health). */
+  signatureFailures?: { count: number; lastAt: string | null };
   health: Health;
   url: string;
   createdBy: string;
@@ -71,6 +73,8 @@ export type RoiReport = {
   financeConnected: boolean;
   financeNote: string | null;
   wonWithoutAmount: number;
+  /** CW-4: more than one currency table: leads, MQL and SQL are every lead; won deals are per currency. */
+  countsAllCurrencies?: boolean;
   tables: RoiTable[];
   wonDeals: { id: string; at: string; source: string; campaign: string | null; name: string; amount: string | null; currency: string | null }[];
   sources: string[];

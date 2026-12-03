@@ -6,7 +6,10 @@
 //   2. an email or phone of an erased person is held (nothing is made; WD-24);
 //   3. the contact is found by email, then phone / WhatsApp, else made (source = the lead source;
 //      country read from the phone). An existing contact's fields are never overwritten; the brand
-//      is added to it when missing (audited);
+//      is added to it when missing (audited). WD-89: an unconfirmed public answer (form, landing
+//      page, pop-up) never reaches an existing contact: it waits for the emailed link
+//      (`held_unverified`) and is then matched by the confirmed email only. WD-90: a caller limited
+//      to some brands never reaches a contact of other brands (`not_visible`, audited);
 //   4. the activity goes on the contact's timeline (a form answer: form_submitted);
 //   5. consent: only boxes the person ticked, each recorded "given" in the ledger with the exact
 //      words shown and the source (form id + version). An unticked box changes nothing. With double
@@ -70,6 +73,21 @@ export type IntakeInput = {
   channel?: 'email' | 'whatsapp' | 'sms' | null;
   /** M08-09: a WHIN campaign named by the source itself (else matched by the UTM campaign). */
   campaignId?: string | null;
+  /**
+   * WD-89: how far the person's details can be trusted.
+   *  - `trusted` (default): a signed source (webhook, ad platform, CSV): found by email, then phone.
+   *  - `unverified`: typed on a public form, landing page or pop-up. An existing contact is never
+   *    matched or changed: when the email or phone belongs to one, nothing is made
+   *    (`held_unverified`) and the answer waits for the emailed link. Only email consent counts.
+   *  - `confirmed_email`: the emailed link was confirmed: found by that email only; a phone held by
+   *    another contact is not copied. Only email consent counts.
+   */
+  identity?: 'trusted' | 'unverified' | 'confirmed_email';
+  /**
+   * WD-90: a signed-in caller limited to some brands (Agency): a match outside them is refused
+   * (`not_visible`): no brand added, no consent, no lead; the refusal is audited.
+   */
+  visibleBrandIds?: string[] | null;
   ip: string | null;
   userAgent: string | null;
   event: Pick<ContactEventInput, 'type' | 'summary' | 'channel'>;
@@ -77,7 +95,7 @@ export type IntakeInput = {
 };
 
 export type IntakeResult =
-  | { status: 'held_erased'; contactId: null; leadId: null; campaignId: string | null }
+  | { status: 'held_erased' | 'held_unverified' | 'not_visible'; contactId: null; leadId: null; campaignId: string | null }
   | { status: 'created' | 'updated' | 'repeat'; contactId: string; contactCreated: boolean; leadId: string; leadCreated: boolean; campaignId: string | null };
 
 type ActivityHook = (client: pg.PoolClient, tenantId: string, contactId: string, now: Date) => Promise<void>;
@@ -133,9 +151,13 @@ export class LeadIntakeService {
     ]);
     if (erased.size) return { status: 'held_erased', contactId: null, leadId: null, campaignId };
 
-    const { contactId, created: contactCreated } = await this.contactFor(client, input);
+    const found = await this.contactFor(client, input);
+    if (found.status !== 'ok') return { status: found.status, contactId: null, leadId: null, campaignId };
+    const { contactId, created: contactCreated } = found;
     await this.events.record(client, { contactId, ...input.event, occurredAt: input.occurredAt, source: input.source });
-    for (const item of input.consents) {
+    // WD-89: a typed phone proves nothing: WhatsApp / SMS / call consent is not recorded from it.
+    const consents = (input.identity ?? 'trusted') === 'trusted' ? input.consents : input.consents.filter((item) => item.purpose === 'email');
+    for (const item of consents) {
       await this.consent.record(
         client,
         {
@@ -154,7 +176,7 @@ export class LeadIntakeService {
         input.title,
       );
     }
-    const basis = input.consents.length ? 'consent' : input.consentPending ? 'consent_pending' : (input.noConsentBasis ?? 'service_reply_only');
+    const basis = consents.length ? 'consent' : input.consentPending ? 'consent_pending' : (input.noConsentBasis ?? 'service_reply_only');
     const lead = await this.leadFor(client, contactId, input, campaignId, basis);
     for (const hook of this.leadHooks) await hook(client, tenantId, { leadId: lead.id, created: lead.created, contactId, brandId: input.brandId, source: input.source }, input.occurredAt);
     for (const hook of this.hooks) await hook(client, tenantId, contactId, input.occurredAt);
@@ -203,19 +225,39 @@ export class LeadIntakeService {
     return rows[0]?.id ?? null;
   }
 
-  /** The company's contact with this email, else this phone / WhatsApp; else a new one. */
-  private async contactFor(client: pg.PoolClient, input: IntakeInput): Promise<{ contactId: string; created: boolean }> {
+  /**
+   * The company's contact with this email, else this phone / WhatsApp; else a new one (WD-89 /
+   * WD-90 decide what an unverified or brand-limited match may do).
+   */
+  private async contactFor(client: pg.PoolClient, input: IntakeInput, retried = false): Promise<{ status: 'ok'; contactId: string; created: boolean } | { status: 'held_unverified' | 'not_visible' }> {
     const person = input.person;
-    const phones = [person.phone, person.whatsapp].filter((phone): phone is string => !!phone);
+    const identity = input.identity ?? 'trusted';
+    let phones = [person.phone, person.whatsapp].filter((phone): phone is string => !!phone);
+    // CW-2: two first answers with the same new email or phone wait for each other here (the second
+    // then finds the first one's contact instead of failing on the unique email).
+    const keys = [...new Set([...(person.email ? [`email:${person.email}`] : []), ...phones.map((phone) => `phone:${phone}`)])].sort();
+    for (const key of keys) await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('contact-intake:' || current_setting('app.tenant_id') || ':' || $1, 0))`, [key]);
+    const byPhone = identity === 'confirmed_email' ? [] : phones;
     const { rows } = await client.query<{ id: string; brand_ids: string[]; display_name: string }>(
       `SELECT id, brand_ids, display_name FROM contacts.contacts
         WHERE status = 'active' AND erased_at IS NULL AND merged_into IS NULL
           AND (($1::text IS NOT NULL AND email = $1) OR phone = ANY($2::text[]) OR whatsapp = ANY($2::text[]))
         ORDER BY (email = $1) DESC NULLS LAST, seq LIMIT 1 FOR UPDATE`,
-      [person.email, phones],
+      [person.email, byPhone],
     );
     const found = rows[0];
     if (found) {
+      // WD-89: an unconfirmed public answer never reaches an existing contact.
+      if (identity === 'unverified') return { status: 'held_unverified' };
+      // WD-90: a caller limited to some brands may not reach a contact of other brands only.
+      if (input.visibleBrandIds && !found.brand_ids.some((id) => input.visibleBrandIds!.includes(id))) {
+        await this.audit.record(client, {
+          action: 'refuse',
+          record: { type: 'contact', id: found.id, label: found.display_name },
+          after: { reason: 'contact_not_visible', brandId: input.brandId, via: `${input.source}: ${input.title}`.slice(0, 200) },
+        });
+        return { status: 'not_visible' };
+      }
       if (!found.brand_ids.includes(input.brandId)) {
         await client.query('UPDATE contacts.contacts SET brand_ids = array_append(brand_ids, $2::uuid), updated_at = now() WHERE id = $1', [found.id, input.brandId]);
         await this.audit.record(client, {
@@ -226,13 +268,28 @@ export class LeadIntakeService {
           after: { brandIds: [...found.brand_ids, input.brandId].join(', '), reason: `${input.source}: ${input.title}`.slice(0, 200) },
         });
       }
-      return { contactId: found.id, created: false };
+      return { status: 'ok', contactId: found.id, created: false };
     }
+    if (identity === 'confirmed_email' && phones.length) {
+      // The phone was only typed: it is not copied when another contact already has it.
+      const taken = await client.query<{ value: string }>(
+        `SELECT unnest(ARRAY[phone, whatsapp]) AS value FROM contacts.contacts WHERE status = 'active' AND (phone = ANY($1::text[]) OR whatsapp = ANY($1::text[]))`,
+        [phones],
+      );
+      const held = new Set(taken.rows.map((row) => row.value));
+      phones = phones.filter((phone) => !held.has(phone));
+    }
+    const phone = person.phone && phones.includes(person.phone) ? person.phone : null;
+    const whatsapp = person.whatsapp && phones.includes(person.whatsapp) ? person.whatsapp : null;
     const fullName = [person.firstName, person.lastName].filter(Boolean).join(' ');
     const displayName = (person.name || fullName || person.email?.split('@')[0] || person.phone || person.whatsapp || input.title).slice(0, 200);
     const phoneCountry = (phones[0] && parsePhoneNumberFromString(phones[0])?.country) || null;
     const linked = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'crm'`)).rows[0]?.status === 'connected';
-    const created = await client.query<{ id: string }>(
+    // CW-2: a contact made at the same moment by another path (not through this lock): look again.
+    await client.query('SAVEPOINT intake_contact');
+    let created: pg.QueryResult<{ id: string }>;
+    try {
+      created = await client.query<{ id: string }>(
       `INSERT INTO contacts.contacts (first_name, last_name, display_name, email, phone, whatsapp, language, city, country, company_name, source, brand_ids, crm_status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ARRAY[$12::uuid], $13) RETURNING id`,
       [
@@ -240,8 +297,8 @@ export class LeadIntakeService {
         person.lastName,
         displayName,
         person.email,
-        person.phone,
-        person.whatsapp,
+        phone,
+        whatsapp,
         person.language,
         person.city,
         phoneCountry,
@@ -250,11 +307,17 @@ export class LeadIntakeService {
         input.brandId,
         linked ? 'pending' : 'not_linked',
       ],
-    );
+      );
+      await client.query('RELEASE SAVEPOINT intake_contact');
+    } catch (error) {
+      await client.query('ROLLBACK TO SAVEPOINT intake_contact');
+      if (retried || (error as { code?: string }).code !== '23505') throw error;
+      return this.contactFor(client, input, true);
+    }
     const contactId = created.rows[0]!.id;
     await this.events.record(client, { contactId, type: 'created', occurredAt: input.occurredAt, source: input.source, summary: { via: input.title.slice(0, 120) } });
     await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'contact', id: contactId, label: input.source }, after: { source: input.source, brandIds: input.brandId, via: input.title.slice(0, 120) } });
-    return { contactId, created: true };
+    return { status: 'ok', contactId, created: true };
   }
 
   /** The open lead of this contact in this brand (updated), else a new built-in lead. */

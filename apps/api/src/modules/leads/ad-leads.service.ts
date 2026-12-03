@@ -61,6 +61,8 @@ type ConnectionRow = {
   last_lead_at: Date | null;
   last_error: string | null;
   last_error_at: Date | null;
+  signature_failures: number;
+  last_signature_failure_at: Date | null;
   last_polled_at: Date | null;
   created_by_name: string;
   created_at: Date;
@@ -123,6 +125,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
       received: row.received,
       lastLeadAt: row.last_lead_at?.toISOString() ?? null,
       lastError: row.last_error ? { code: row.last_error, at: row.last_error_at?.toISOString() ?? null } : null,
+      signatureFailures: { count: row.signature_failures, lastAt: row.last_signature_failure_at?.toISOString() ?? null },
       lastPolledAt: row.last_polled_at?.toISOString() ?? null,
       health: healthOf(row),
       url: `${this.config.apiPublicUrl}/v1/public/ad-leads/${row.id}`,
@@ -441,7 +444,9 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
     const check = AD_PROVIDERS[row.platform].verify({ headers, rawBody }, secret);
     if (!check.ok) {
       await checkLimits(this.database.pool, [{ key: `ad-leads:failed:${row.id}`, max: 60, seconds: 10 * 60 }]);
-      await this.database.inTenant(row.tenant_id, (client) => this.logError(client, row.id, via, null, 'webhook_signature_invalid', now));
+      // CW-3: anyone who knows the address can send this: it is counted, but the connection's health
+      // and last error are not changed (only a signed delivery can turn it red).
+      await this.database.inTenant(row.tenant_id, (client) => client.query('UPDATE leads.ad_connections SET signature_failures = signature_failures + 1, last_signature_failure_at = $2 WHERE id = $1', [row.id, now]));
       throw new ApiError(401, 'webhook_signature_invalid');
     }
     await checkLimits(this.database.pool, [{ key: `ad-leads:connection:${row.id}`, max: 600, seconds: 10 * 60 }]);

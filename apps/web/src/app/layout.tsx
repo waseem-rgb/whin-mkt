@@ -16,6 +16,8 @@ import { currentLocale, getI18n } from '@/i18n/server';
 import { THEME_SCRIPT, themeAttributes } from '@/lib/appearance';
 import { currentTheme } from '@/lib/appearance-server';
 import { NONCE_HEADER } from '@/lib/csp';
+import { publicFormLocale } from '@/lib/public-form-server';
+import { PATH_HEADER } from '@/lib/session';
 
 // next/font downloads these at build time and serves them from our own server (no font CDN at run
 // time). The handbook's fonts: Inter for English, Noto Sans Arabic for Arabic, Noto Sans
@@ -35,7 +37,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [locale, theme, requestHeaders] = await Promise.all([currentLocale(), currentTheme(), headers()]);
+  const [deviceOrUser, theme, requestHeaders] = await Promise.all([currentLocale(), currentTheme(), headers()]);
+  // CW-5: a hosted form page is in the form's language (for screen readers too), not the device's.
+  const locale = (await publicFormLocale(requestHeaders.get(PATH_HEADER))) ?? deviceOrUser;
   // R1 CW-3: the proxy's per-request nonce lets this one inline script run under the CSP.
   const nonce = requestHeaders.get(NONCE_HEADER) ?? undefined;
   return (

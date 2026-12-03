@@ -174,6 +174,10 @@
   "forms.answers.score": "स्कोर {score}",
   "forms.answers.mql": "मार्केटिंग योग्य लीड",
   "forms.answers.heldErased": "रोका गया: व्यक्ति का डेटा मिटाया गया था",
+  "forms.answers.notRecorded": "दर्ज नहीं: {purposes} (लिखा गया फ़ोन नंबर जाँचा नहीं जाता)",
+  "forms.linkStatus.awaiting-confirmation": "ईमेल पुष्टि की प्रतीक्षा (किसी मौजूदा संपर्क का विवरण)",
+  "forms.linkStatus.not-confirmed": "नहीं जुड़ा: समय पर पुष्टि नहीं हुई",
+  "forms.linkStatus.not-linked": "नहीं जुड़ा: किसी मौजूदा संपर्क का फ़ोन, पुष्टि के लिए ईमेल नहीं",
   "forms.answers.contact": "संपर्क",
   "forms.answers.openContact": "संपर्क खोलें",
   "forms.answers.more": "और दिखाएँ",
@@ -191,7 +195,7 @@
   "forms.public.missingTitle": "फ़ॉर्म नहीं मिला",
   "forms.public.missingText": "लिंक गलत हो सकता है, या फ़ॉर्म अब प्रकाशित नहीं है।",
   "forms.confirm.title": "अपनी पसंद की पुष्टि करें",
-  "forms.confirm.text": "फ़ॉर्म पर टिक किए संदेशों के लिए सहमति देने को पुष्टि करें दबाएँ। तब तक कुछ नहीं बदलेगा।",
+  "forms.confirm.text": "अगर यह जवाब आपने भेजा है, तो पुष्टि करें दबाएँ (इससे फ़ॉर्म पर टिक किए संदेशों के लिए भी सहमति मिलेगी)। तब तक कुछ नहीं बदलेगा।",
   "forms.confirm.button": "पुष्टि करें",
   "forms.confirm.done": "धन्यवाद: आपकी पसंद की पुष्टि हो गई। आप हमारे संदेशों के लिंक से इसे कभी भी बदल सकते हैं।"
 }

@@ -661,11 +661,19 @@ function AnswersTab(props: { detail: FormDetail; canExport: boolean; timeZone: s
               header: t('forms.answers.consent'),
               value: (row) => tk(`forms.consentStatus.${row.consentStatus}`),
               render: (row) => (
-                <StatusChip tone={CONSENT_TONE[row.consentStatus]}>
-                  {tk(`forms.consentStatus.${row.consentStatus}`)}
-                  {row.consents.length > 0 && ` · ${row.consents.map((purpose) => tk(`forms.purpose.${purpose}`)).join(', ')}`}
-                </StatusChip>
+                <span className="forms-status">
+                  <StatusChip tone={CONSENT_TONE[row.consentStatus]}>
+                    {tk(`forms.consentStatus.${row.consentStatus}`)}
+                    {row.consents.length > 0 && ` · ${row.consents.map((purpose) => tk(`forms.purpose.${purpose}`)).join(', ')}`}
+                  </StatusChip>
+                  {/* WD-89: boxes ticked next to a typed phone are kept on the answer, not recorded. */}
+                  {row.consentsNotRecorded.length > 0 && (
+                    <span className="muted">{t('forms.answers.notRecorded', { purposes: row.consentsNotRecorded.map((purpose) => tk(`forms.purpose.${purpose}`)).join(', ') })}</span>
+                  )}
+                </span>
               ),
+              // WD-89: boxes ticked next to a typed phone are kept but not recorded.
+
             },
             {
               id: 'lead',
@@ -679,6 +687,8 @@ function AnswersTab(props: { detail: FormDetail; canExport: boolean; timeZone: s
                   </span>
                 ) : row.status === 'held_erased' ? (
                   <StatusChip tone="warning">{t('forms.answers.heldErased')}</StatusChip>
+                ) : row.linkStatus !== 'linked' ? (
+                  <StatusChip tone={row.linkStatus === 'awaiting_confirmation' ? 'warning' : 'neutral'}>{tk(`forms.linkStatus.${row.linkStatus}`)}</StatusChip>
                 ) : null,
             },
             { id: 'contact', header: t('forms.answers.contact'), value: (row) => row.contact?.name ?? '', render: (row) => (row.contact ? <Link href={`/audience/${row.contact.id}`}>{row.contact.name || t('forms.answers.openContact')}</Link> : null), desktopOnly: true },

@@ -45,6 +45,7 @@
   "adleads.receivedLabel": "मिली लीड",
   "adleads.lastLeadLabel": "आख़िरी लीड",
   "adleads.lastErrorLabel": "आख़िरी त्रुटि",
+  "adleads.signatureFailuresLabel": "बिना सही हस्ताक्षर के अनुरोध, अस्वीकार",
   "adleads.errors24h": "पिछले 24 घंटे में त्रुटियाँ",
   "adleads.lastPolled": "आख़िरी बैकफ़िल",
   "adleads.never": "कभी नहीं",

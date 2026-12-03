@@ -19,6 +19,7 @@
   "roi.revenueFinance": "आय: इन लीड के लिए WHIN-Finance के भुगतान हुए इनवॉइस।",
   "roi.financeUnavailable": "WHIN-Finance तक नहीं पहुँच सके, इसलिए जीती डील की रकम इस्तेमाल हुई।",
   "roi.wonWithoutAmount": "{count} जीती डील में अभी रकम नहीं है।",
+  "roi.countsAllCurrencies": "लीड, MQL और SQL की कोई मुद्रा नहीं होती: हर तालिका अवधि की सभी लीड गिनती है। जीती गई डील और उनकी आय केवल अपनी मुद्रा की तालिका में गिनी जाती हैं।",
   "roi.tableTitle": "{currency} में रकम",
   "roi.col.source": "लीड स्रोत",
   "roi.col.campaign": "अभियान",

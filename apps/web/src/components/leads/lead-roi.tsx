@@ -106,6 +106,7 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
         <p className="muted">{report.revenueSource === 'finance' ? t('roi.revenueFinance') : t('roi.revenueMkt')}</p>
         {report.financeNote && <p className="field-error">{t('roi.financeUnavailable')}</p>}
         {report.wonWithoutAmount > 0 && <p className="muted">{t('roi.wonWithoutAmount', { count: report.wonWithoutAmount })}</p>}
+        {report.countsAllCurrencies && <p className="muted">{t('roi.countsAllCurrencies')}</p>}
       </Card>
 
       {report.tables.map((table) => (

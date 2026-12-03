@@ -153,6 +153,8 @@
   "leads.csv.result": "{rows} rows: {created} new leads, {updated} updated, {invalid} not imported.",
   "leads.csv.consentResult": "Consent recorded for {recorded}; {notRecorded} get service replies only.",
   "leads.csv.problemRow": "Row {row}: {codes}",
+  "leads.csv.notVisible": "{count} rows match a contact you cannot see. They were skipped: no brand added, no consent recorded.",
+  "leads.csv.contactNotVisible": "matches a contact you cannot see",
   "leads.detail.summaryTitle": "Lead agent summary",
   "leads.detail.summaryChip": "Interest and activity",
   "leads.detail.summaryWhy": "Written by AI from this lead's source, forms, emails, replies and score changes. Names, emails and numbers were hidden from the AI.",

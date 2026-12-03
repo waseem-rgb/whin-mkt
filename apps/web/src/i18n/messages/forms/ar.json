@@ -174,6 +174,10 @@
   "forms.answers.score": "النقاط {score}",
   "forms.answers.mql": "عميل مؤهل تسويقيًا",
   "forms.answers.heldErased": "محجوزة: تم محو بيانات الشخص",
+  "forms.answers.notRecorded": "لم تُسجَّل: {purposes} (لا يتم التحقق من رقم الهاتف المكتوب)",
+  "forms.linkStatus.awaiting-confirmation": "بانتظار التأكيد عبر البريد (بيانات جهة اتصال معروفة)",
+  "forms.linkStatus.not-confirmed": "غير مرتبطة: لم تُؤكَّد في الوقت المحدد",
+  "forms.linkStatus.not-linked": "غير مرتبطة: هاتف جهة اتصال معروفة ولا يوجد بريد للتأكيد",
   "forms.answers.contact": "جهة الاتصال",
   "forms.answers.openContact": "فتح جهة الاتصال",
   "forms.answers.more": "عرض المزيد",
@@ -191,7 +195,7 @@
   "forms.public.missingTitle": "النموذج غير موجود",
   "forms.public.missingText": "قد يكون الرابط خاطئًا أو أن النموذج لم يعد منشورًا.",
   "forms.confirm.title": "أكّد اختيارك",
-  "forms.confirm.text": "اضغط «تأكيد» للموافقة على الرسائل التي اخترتها في النموذج. لن يتغير شيء قبل ذلك.",
+  "forms.confirm.text": "اضغط «تأكيد» إذا كنت أنت من أرسل هذه الإجابة (وللموافقة على أي رسائل اخترتها في النموذج). لن يتغير شيء قبل ذلك.",
   "forms.confirm.button": "تأكيد",
   "forms.confirm.done": "شكرًا لك: تم تأكيد اختيارك. يمكنك تغييره في أي وقت من الرابط في رسائلنا."
 }

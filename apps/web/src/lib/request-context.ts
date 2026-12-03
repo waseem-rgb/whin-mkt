@@ -19,6 +19,13 @@ export const loadSession = cache(async () => fetchSession(SERVER_API_URL, await 
 
 export const currentPath = cache(async () => (await headers()).get(PATH_HEADER) ?? '/');
 
+/**
+ * M08 fix round 1 (CW-7): the proxy marks every page request it sees. A request it never sees
+ * (its matcher leaves out /_next/, /api/ and the icons) that still reaches a page is a missing
+ * file such as /_next/static/<missing>: it gets a plain 404, never the sign-in redirect.
+ */
+export const seenByProxy = cache(async () => (await headers()).has(PATH_HEADER));
+
 /** A GET to the API as the visitor (server components). Null when it fails or is not allowed. */
 export async function serverGet<T>(path: string): Promise<T | null> {
   try {

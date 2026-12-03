@@ -174,6 +174,10 @@
   "forms.answers.score": "Score {score}",
   "forms.answers.mql": "MQL",
   "forms.answers.heldErased": "Held: person was erased",
+  "forms.answers.notRecorded": "Not recorded: {purposes} (a typed phone is not checked)",
+  "forms.linkStatus.awaiting-confirmation": "Waiting for email confirmation (a known contact's details)",
+  "forms.linkStatus.not-confirmed": "Not linked: not confirmed in time",
+  "forms.linkStatus.not-linked": "Not linked: a known contact's phone, no email to confirm",
   "forms.answers.contact": "Contact",
   "forms.answers.openContact": "Open contact",
   "forms.answers.more": "Show more",
@@ -191,7 +195,7 @@
   "forms.public.missingTitle": "Form not found",
   "forms.public.missingText": "The link may be wrong, or the form is no longer published.",
   "forms.confirm.title": "Confirm your choice",
-  "forms.confirm.text": "Press Confirm to agree to the messages you ticked on the form. Nothing changes until you do.",
+  "forms.confirm.text": "Press Confirm if you sent this answer (and agree to any messages you ticked on the form). Nothing changes until you do.",
   "forms.confirm.button": "Confirm",
   "forms.confirm.done": "Thank you: your choice is confirmed. You can change it at any time from the link in our messages."
 }

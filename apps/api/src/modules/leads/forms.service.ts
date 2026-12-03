@@ -77,6 +77,13 @@ export type SubmissionView = {
   referrer: string | null;
   consents: string[];
   consentStatus: string;
+  /** WD-89: WhatsApp / SMS / call boxes ticked next to a typed phone: kept here, not recorded. */
+  consentsNotRecorded: string[];
+  /**
+   * WD-89: linked; awaiting_confirmation (the email or phone is a known contact's: waits for the
+   * emailed link); not_confirmed (that link ran out); not_linked (a known contact's phone and no email).
+   */
+  linkStatus: 'linked' | 'awaiting_confirmation' | 'not_confirmed' | 'not_linked';
   contact: { id: string; name: string } | null;
   lead: { id: string; status: string; score: number; mql: boolean } | null;
   campaign: { id: string; name: string } | null;
@@ -343,6 +350,8 @@ export class FormsService {
         referrer: string | null;
         consents: { purpose: string }[];
         consent_status: string;
+        link_status: string;
+        confirm_expires_at: Date | null;
         contact_id: string | null;
         contact_name: string | null;
         lead_id: string | null;
@@ -352,7 +361,7 @@ export class FormsService {
         campaign_id: string | null;
         campaign_name: string | null;
       }>(
-        `SELECT s.id, s.seq, s.status, s.version, s.language, s.received_at, s.answers, s.utm, s.page, s.referrer, s.consents, s.consent_status,
+        `SELECT s.id, s.seq, s.status, s.version, s.language, s.received_at, s.answers, s.utm, s.page, s.referrer, s.consents, s.consent_status, s.link_status, s.confirm_expires_at,
                 s.contact_id, ct.display_name AS contact_name, s.lead_id, r.status AS lead_status, r.score AS lead_score, r.mql_at AS lead_mql, s.campaign_id, c.name AS campaign_name
            FROM forms.submissions s LEFT JOIN contacts.contacts ct ON ct.id = s.contact_id LEFT JOIN pipeline.records r ON r.id = s.lead_id
            LEFT JOIN campaigns.campaigns c ON c.id = s.campaign_id
@@ -382,6 +391,8 @@ export class FormsService {
         referrer: masked ? null : row.referrer,
         consents: row.consents.map((consent) => consent.purpose),
         consentStatus: row.consent_status,
+        consentsNotRecorded: row.consents.map((consent) => consent.purpose).filter((purpose) => purpose !== 'email'),
+        linkStatus: linkStatusOf(row),
         contact: row.contact_id && !masked ? { id: row.contact_id, name: row.contact_name ?? '' } : null,
         lead: row.lead_id ? { id: row.lead_id, status: row.lead_status ?? 'new', score: row.lead_score ?? 0, mql: !!row.lead_mql } : null,
         campaign: row.campaign_id ? { id: row.campaign_id, name: row.campaign_name ?? '' } : null,
@@ -413,7 +424,7 @@ export class FormsService {
       const masked = !can(company, 'contacts:view') || !can(company, 'contacts:export');
       const fields = new Map<string, string>();
       for (const list of versions.values()) for (const field of list) if (!fields.has(field.key)) fields.set(field.key, textIn(field.label, 'en', form.draft.defaultLanguage) || field.key);
-      const header = ['number', 'received_at', 'status', 'version', 'language', ...[...fields.values()], 'consents', 'consent_status', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'page', 'campaign', 'lead_status', 'lead_score'];
+      const header = ['number', 'received_at', 'status', 'version', 'language', ...[...fields.values()], 'consents', 'consent_status', 'link_status', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'page', 'campaign', 'lead_status', 'lead_score'];
       const lines = [header.map((cell) => csvCell(cell)).join(',')];
       for (const row of rows.slice(0, 10_000)) {
         const answers = masked ? maskAnswers(row.answers, versions.get(row.version)) : row.answers;
@@ -429,6 +440,7 @@ export class FormsService {
           }),
           row.consents.map((consent) => consent.purpose).join('; '),
           row.consent_status,
+          linkStatusOf(row),
           row.utm.utm_source ?? '',
           row.utm.utm_medium ?? '',
           row.utm.utm_campaign ?? '',
@@ -446,6 +458,12 @@ export class FormsService {
       return { csv: `﻿${lines.join('\r\n')}\r\n`, filename: `${safeName}-answers.csv` };
     });
   }
+}
+
+/** WD-89: whether an answer reached a contact, as shown in the answers list. */
+function linkStatusOf(row: { link_status: string; confirm_expires_at: Date | null }, now = new Date()): SubmissionView['linkStatus'] {
+  if (row.link_status === 'awaiting_confirmation') return row.confirm_expires_at && row.confirm_expires_at.getTime() > now.getTime() ? 'awaiting_confirmation' : 'not_confirmed';
+  return row.link_status === 'not_linked' ? 'not_linked' : 'linked';
 }
 
 function summary(row: FormRow, counts?: { submissions: number; leads: number; last_at: Date | null }): FormSummary {

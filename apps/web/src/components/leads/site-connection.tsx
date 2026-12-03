@@ -86,6 +86,7 @@ export function SiteConnectionView(props: { connection: SiteConnectionDetail; ti
             { id: 'received', label: t('adleads.receivedLabel'), value: String(item.received) },
             { id: 'lastLead', label: t('adleads.lastLeadLabel'), value: item.lastLeadAt ? formatDateTime(t, item.lastLeadAt, props.timeZone) : t('adleads.never') },
             { id: 'lastError', label: t('adleads.lastErrorLabel'), value: item.lastError ? `${codeText(item.lastError.code)}${item.lastError.at ? ` (${formatDateTime(t, item.lastError.at, props.timeZone)})` : ''}` : t('adleads.noErrors') },
+            { id: 'signatureFailures', label: t('adleads.signatureFailuresLabel'), value: item.signatureFailures?.count ? `${item.signatureFailures.count}${item.signatureFailures.lastAt ? ` (${formatDateTime(t, item.signatureFailures.lastAt, props.timeZone)})` : ''}` : '0' },
             { id: 'errors24h', label: t('adleads.errors24h'), value: String(item.errors24h) },
           ]}
         />

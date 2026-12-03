@@ -153,6 +153,8 @@
   "leads.csv.result": "{rows} صف: {created} عملاء جدد، {updated} محدّثة، {invalid} لم تُستورد.",
   "leads.csv.consentResult": "تم تسجيل الموافقة لـ {recorded}؛ {notRecorded} يتلقون ردود الخدمة فقط.",
   "leads.csv.problemRow": "الصف {row}: {codes}",
+  "leads.csv.notVisible": "{count} من الصفوف تطابق جهة اتصال لا يمكنك رؤيتها. تم تخطيها: لم تُضف علامة تجارية ولم تُسجَّل موافقة.",
+  "leads.csv.contactNotVisible": "يطابق جهة اتصال لا يمكنك رؤيتها",
   "leads.detail.summaryTitle": "ملخص وكيل العملاء المحتملين",
   "leads.detail.summaryChip": "الاهتمام والنشاط",
   "leads.detail.summaryWhy": "كتبه الذكاء الاصطناعي من مصدر هذا العميل ونماذجه ورسائله وردوده وتغيّر نقاطه. أُخفيت الأسماء والبريد والأرقام عن الذكاء الاصطناعي.",

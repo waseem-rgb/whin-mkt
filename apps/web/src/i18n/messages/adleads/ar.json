@@ -45,6 +45,7 @@
   "adleads.receivedLabel": "العملاء المستلمون",
   "adleads.lastLeadLabel": "آخر عميل",
   "adleads.lastErrorLabel": "آخر خطأ",
+  "adleads.signatureFailuresLabel": "طلبات بلا توقيع صالح تم رفضها",
   "adleads.errors24h": "الأخطاء خلال آخر 24 ساعة",
   "adleads.lastPolled": "آخر مزامنة",
   "adleads.never": "أبدًا",

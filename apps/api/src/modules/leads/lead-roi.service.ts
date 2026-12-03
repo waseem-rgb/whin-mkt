@@ -3,7 +3,9 @@
 // per currency: amounts are never converted or added across currencies (WD-87). Money is exact
 // (BigInt ten-thousandths), never a float.
 //  - Leads: the leads created in the range (a cohort); MQLs, SQLs and won deals are those of that
-//    cohort that reached the stage (so the rates are honest for a period).
+//    cohort that reached the stage (so the rates are honest for a period). Leads, MQLs and SQLs have
+//    no currency: each currency's table shows them all (the screen says so); a won deal counts only
+//    in its own currency's table (M08 fix round 1, CW-4).
 //  - Costs in the range: campaign spend entries (actual, tagged to a campaign: hand-entered,
 //    imported, broadcast costs), the cost of replies sent to leads (auto-replies, qualifying
 //    questions, callbacks: the M07 rates) and costs typed per source and month (a portal
@@ -32,7 +34,8 @@ const NO_CAMPAIGN = '_none';
 
 type By = 'source' | 'campaign';
 type Lead = { id: string; source: string; campaign_id: string | null; campaign_name: string | null; mql: boolean; sql: boolean; won: boolean; won_amount: string | null; won_currency: string | null; email: string | null; display_name: string | null; created_at: Date };
-type Bucket = { leads: number; mqls: number; sqls: number; won: number; label: string | null; cost: Map<string, bigint>; revenue: Map<string, bigint> };
+/** `won` counts won deals per currency (CW-4: a won deal counts only in its own currency's table). */
+type Bucket = { leads: number; mqls: number; sqls: number; won: Map<string, number>; label: string | null; cost: Map<string, bigint>; revenue: Map<string, bigint> };
 
 /** "1500.5000" → 15005000n. */
 export function units(text: string): bigint {
@@ -154,7 +157,7 @@ export class LeadRoiService {
     const bucket = (key: string, label: string | null = null) => {
       let found = buckets.get(key);
       if (!found) {
-        found = { leads: 0, mqls: 0, sqls: 0, won: 0, label, cost: new Map(), revenue: new Map() };
+        found = { leads: 0, mqls: 0, sqls: 0, won: new Map(), label, cost: new Map(), revenue: new Map() };
         buckets.set(key, found);
       }
       if (label && !found.label) found.label = label;
@@ -165,7 +168,6 @@ export class LeadRoiService {
       item.leads += 1;
       if (lead.mql) item.mqls += 1;
       if (lead.sql) item.sqls += 1;
-      if (lead.won) item.won += 1;
     }
 
     // 2. Revenue of the won leads: WHIN-MKT amounts, or WHIN-Finance's paid invoices when connected.
@@ -194,6 +196,10 @@ export class LeadRoiService {
       const item = bucket(keyOf(lead));
       const amounts = revenueSource === 'finance' ? (revenueOf.get(lead.id) ?? []) : lead.won_amount && lead.won_currency ? [{ amount: units(lead.won_amount), currency: lead.won_currency }] : [];
       for (const money of amounts) if (money.amount > 0n) add(item.revenue, money.currency, money.amount);
+      // CW-4: the deal is counted in the table of its own currency (the first paid invoice's with
+      // Finance); a won deal with no amount yet is counted in the company's currency.
+      const currency = amounts.find((money) => money.amount > 0n)?.currency ?? (revenueSource === 'mkt' ? lead.won_currency : null) ?? settings.currency;
+      item.won.set(currency, (item.won.get(currency) ?? 0) + 1);
     }
     const wonWithoutAmount = revenueSource === 'mkt' ? won.filter((lead) => !lead.won_amount).length : 0;
 
@@ -266,7 +272,7 @@ export class LeadRoiService {
         leads: item.leads,
         mqls: item.mqls,
         sqls: item.sqls,
-        won: item.won,
+        won: item.won.get(currency) ?? 0,
         // Lead quality: the share of leads that became SQL (a percentage, 1 decimal; not money).
         sqlRate: item.leads ? (Math.round((item.sqls * 1000) / item.leads) / 10).toFixed(1) : null,
         cost: moneyText(cost, currency),
@@ -274,19 +280,19 @@ export class LeadRoiService {
         costPerLead: cost ? per(cost, item.leads, currency) : null,
         costPerMql: cost ? per(cost, item.mqls, currency) : null,
         costPerSql: cost ? per(cost, item.sqls, currency) : null,
-        costPerWon: cost ? per(cost, item.won, currency) : null,
+        costPerWon: cost ? per(cost, item.won.get(currency) ?? 0, currency) : null,
         roi: roiOf(revenue, cost),
         raw: { cost, revenue },
       };
     };
     const tables = [...currencies].map((currency) => {
       const rows = order.map(([key, item]) => rowOf(key, item, currency)).filter((row) => currencies.size === 1 || row.leads > 0 || row.raw.cost > 0n || row.raw.revenue > 0n);
-      const total: Bucket = { leads: 0, mqls: 0, sqls: 0, won: 0, label: null, cost: new Map(), revenue: new Map() };
+      const total: Bucket = { leads: 0, mqls: 0, sqls: 0, won: new Map(), label: null, cost: new Map(), revenue: new Map() };
       for (const item of buckets.values()) {
         total.leads += item.leads;
         total.mqls += item.mqls;
         total.sqls += item.sqls;
-        total.won += item.won;
+        total.won.set(currency, (total.won.get(currency) ?? 0) + (item.won.get(currency) ?? 0));
         add(total.cost, currency, item.cost.get(currency) ?? 0n);
         add(total.revenue, currency, item.revenue.get(currency) ?? 0n);
       }
@@ -312,6 +318,9 @@ export class LeadRoiService {
       financeConnected: finance,
       financeNote,
       wonWithoutAmount,
+      // CW-4: with more than one table, leads, MQL and SQL are every lead of the range (they have
+      // no currency); won deals are counted only in their own currency's table.
+      countsAllCurrencies: currencies.size > 1,
       tables,
       wonDeals: won.map((lead) => ({ id: lead.id, at: lead.created_at.toISOString(), source: lead.source, campaign: lead.campaign_name, name: lead.display_name, amount: lead.won_amount ? moneyText(units(lead.won_amount), lead.won_currency!) : null, currency: lead.won_currency })),
       sources: SOURCES,

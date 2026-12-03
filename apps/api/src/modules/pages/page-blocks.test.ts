@@ -62,6 +62,7 @@ describe('the document', () => {
         { type: 'columns', columns: [{ blocks: [{ type: 'hero', heading: 'No' }] }] },
         { type: 'text', text: 'Hello [there](http://plain.example)' },
         { type: 'video', url: 'https://evil.example/v.mp4', title: 'V' },
+        { type: 'hero', heading: 'Hi', text: 'See [this](javascript:alert(1))' },
       ],
     });
     expect(document.blocks.at(-1)?.type).toBe('footer');
@@ -74,6 +75,8 @@ describe('the document', () => {
         { field: 'blocks.3.columns.0.blocks.0', code: 'page_block_not_allowed' },
         { field: 'blocks.4.text', code: 'page_link_invalid' },
         { field: 'blocks.5.url', code: 'page_video_host' },
+        // CW-6: the hero's text is checked too.
+        { field: 'blocks.6.text', code: 'page_link_invalid' },
       ]),
     );
   });

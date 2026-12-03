@@ -59,6 +59,10 @@ describe('Lead pipeline and lead inbox (M08-05, M08-09)', () => {
     return { name: `${name} Test`, email };
   }
 
+  async function leadsByEmail(email: string) {
+    return asAdmin(async (client) => (await client.query('SELECT r.id FROM pipeline.records r JOIN contacts.contacts c ON c.id = r.contact_id WHERE c.email = $1', [email])).rows);
+  }
+
   async function leadRow(id: string) {
     return asAdmin(async (client) => (await client.query('SELECT * FROM pipeline.records WHERE id = $1', [id])).rows[0]);
   }
@@ -330,6 +334,43 @@ describe('Lead pipeline and lead inbox (M08-05, M08-09)', () => {
       { consent_basis: 'service_reply_only', auto_reply_due_at: null, source: 'csv' },
       { consent_basis: 'none', auto_reply_due_at: null, source: 'csv' },
     ]);
+  });
+
+  it('CSV upload by an Agency (MF-2, WD-90): a row matching a contact of brands it cannot see is skipped, audited, and gets no brand and no consent', async () => {
+    const kids = (await asAdmin((client) => client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE tenant_id = $1 AND name = 'Lotus Kids'`, [LOTUS_ID]))).rows[0]!.id;
+    const hidden = person('Meenal');
+    const shared = person('Sunil');
+    const fresh = person('Tanvi');
+    // Made in the database directly: this file links the mock WHIN-CRM, and a contact made through the
+    // API would also be pushed there (other files count the CRM's contacts).
+    const made = (first: string, email: string, brandIds: string[]) =>
+      asAdmin(async (client) => (await client.query<{ id: string }>(`INSERT INTO contacts.contacts (tenant_id, first_name, display_name, email, brand_ids, source) VALUES ($1, $2, $2, $3, $4, 'manual') RETURNING id`, [LOTUS_ID, first, email, brandIds])).rows[0]!);
+    const hiddenContact = await made('Meenal', hidden.email, [kids]);
+    const sharedContact = await made('Sunil', shared.email, [kids, home]);
+    await agency.get(`/v1/contacts/${hiddenContact.id}`).expect(404);
+    const csv = ['Name,Email,Consent', `Anyone,${hidden.email},consent`, `Sunil Test,${shared.email},consent`, `Tanvi Test,${fresh.email},consent`].join('\n');
+    const data = Buffer.from(csv).toString('base64');
+    const result = (
+      await agency
+        .post('/v1/leads/import')
+        .send({ brandId: home, fileName: 'agency.csv', data, mapping: { name: 'Name', email: 'Email', consentBasis: 'Consent' }, confirmProof: true, consentPurposes: ['email', 'sms', 'whatsapp'] })
+        .expect(200)
+    ).body;
+    expect(result).toMatchObject({ rows: 3, created: 2, notVisible: 1, consentRecorded: 2 });
+    expect(result.problems).toEqual([{ row: 2, fields: ['contact_not_visible'] }]);
+    // The hidden contact is exactly as it was: Lotus Kids only, no consent, no lead, still hidden from the Agency.
+    const after = await asAdmin(async (client) => ({
+      contact: (await client.query('SELECT brand_ids FROM contacts.contacts WHERE id = $1', [hiddenContact.id])).rows[0],
+      ledger: (await client.query('SELECT 1 FROM contacts.consent_records WHERE contact_id = $1', [hiddenContact.id])).rowCount,
+      leads: (await client.query('SELECT 1 FROM pipeline.records WHERE contact_id = $1', [hiddenContact.id])).rowCount,
+    }));
+    expect(after).toEqual({ contact: { brand_ids: [kids] }, ledger: 0, leads: 0 });
+    await agency.get(`/v1/contacts/${hiddenContact.id}`).expect(404);
+    const refusal = (await owner.get(`/v1/audit?recordType=contact&recordId=${hiddenContact.id}`).expect(200)).body.items as { action: string; after: Record<string, string> }[];
+    expect(refusal).toContainEqual(expect.objectContaining({ action: 'refuse', after: expect.objectContaining({ reason: 'contact_not_visible', brandId: home }) }));
+    // A contact the Agency can see (it is in Lotus Home too) is linked as usual.
+    expect((await leadsByEmail(shared.email)).length).toBe(1);
+    expect(sharedContact.id).toBeTruthy();
   });
 
   it('WhatsApp: a message from a new person to a brand that takes WhatsApp leads makes a service-reply-only lead, once per conversation', async () => {
