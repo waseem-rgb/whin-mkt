@@ -75,7 +75,8 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
         return;
       }
       // M08-03: a pop-up (or landing page) around this frame learns the form was sent.
-      if (window.parent !== window) window.parent.postMessage({ whinForm: form.key, submitted: true }, '*');
+      // M11-01: with the receipt of a linked answer, the brand's site script may name the visitor (with consent).
+      if (window.parent !== window) window.parent.postMessage({ whinForm: form.key, submitted: true, ...(answer?.receipt ? { receipt: answer.receipt } : {}) }, '*');
       if (answer?.thankYou.kind === 'redirect') {
         (window.top ?? window).location.href = answer.thankYou.url;
         return;

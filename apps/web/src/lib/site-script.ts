@@ -1,14 +1,18 @@
-// M08-02 / M08-03: the two small first-party scripts.
+// M08-02 / M08-03 / M11-01 / M11-02: the two small first-party scripts.
 // - /t/frame.js: loaded by every landing page and pop-up frame (they allow scripts only from this
 //   site, nothing inline). It keeps embedded form frames as tall as their form, runs countdowns,
 //   and, inside a pop-up frame, tells the page around it the frame's height and when its form was sent.
 // - /t/<site key>.js: the brand's site script, on its landing pages and on any site of the brand.
-//   It reports page views (never with Do Not Track / Global Privacy Control, and only after
-//   analytics consent where the country pack asks for it: the site calls whin('consent', true) or
-//   sets data-consent="granted" on the script tag), and shows the brand's pop-ups by their rules.
-//   It sets no cookies and keeps no visitor id; frequency caps live in this browser's storage
-//   (localStorage: when each pop-up was shown, its variant, whether it was answered; sessionStorage:
-//   shown in this visit). No call goes anywhere but this site.
+//   Nothing at all with Do Not Track / Global Privacy Control. Without analytics consent: only an
+//   anonymous count where the country pack allows it (no id, no storage, no page, no UTM; WD-131).
+//   With analytics consent: a first-party visitor id and session id (this browser's storage only;
+//   no cookies), page views with the path, referrer host, UTM tags and short link, and custom events
+//   (whin.track('name', { allowed fields })). With marketing consent: our own email / WhatsApp link
+//   (wmc) or a form answer's receipt names the visitor, and the pop-ups show (WD-132, WD-134).
+//   The brand's cookie banner (when on) asks for consent: Accept all and Reject all side by side,
+//   categories, EN / AR / HI, asked again when its version changes. Without the banner the site
+//   says whin('consent', true) or whin('consent', { analytics, marketing }) or data-consent="granted".
+//   No call goes anywhere but this site.
 
 export type SitePopup = {
   id: string;
@@ -22,7 +26,24 @@ export type SitePopup = {
   position: 'center' | 'bottom';
   dir: 'ltr' | 'rtl';
 };
-export type SiteConfig = { siteKey: string; consentRequired: boolean; closeLabel: string; popups: SitePopup[] };
+export type BannerTexts = Record<'title' | 'body' | 'acceptAll' | 'rejectAll' | 'customise' | 'save' | 'necessary' | 'necessaryText' | 'analytics' | 'analyticsText' | 'marketing' | 'marketingText' | 'policyLink' | 'settingsLink', string>;
+export type SiteBanner = {
+  version: number;
+  position: 'bottom' | 'center';
+  languages: ('en' | 'ar' | 'hi')[];
+  defaultLanguage: 'en' | 'ar' | 'hi';
+  texts: Partial<Record<'en' | 'ar' | 'hi', BannerTexts>>;
+  policyUrl: string | null;
+  colours: { primary: string; buttonText: string; background: string; text: string };
+};
+export type SiteConfig = {
+  siteKey: string;
+  consentRequired: boolean;
+  closeLabel: string;
+  popups: SitePopup[];
+  tracking?: { anonymousCount: boolean; props: string[] };
+  banner?: SiteBanner | null;
+};
 
 /** JSON that is safe inside a script (no "</script>", no line separators). */
 export function scriptJson(value: unknown): string {
@@ -38,29 +59,231 @@ const SITE_RUNTIME = `(function (config) {
   var origin = script && script.src ? new URL(script.src).origin : window.location.origin;
   var nav = window.navigator || {};
   var noTracking = nav.doNotTrack === '1' || window.doNotTrack === '1' || nav.globalPrivacyControl === true;
-  function consented() {
+  var tracking = config.tracking || { anonymousCount: false, props: [] };
+  var banner = config.banner || null;
+  var K = config.siteKey;
+  var CK = 'whin_c_' + K, VK = 'whin_v_' + K, SK = 'whin_s_' + K;
+  function get(store, key) { try { return JSON.parse(window[store].getItem(key) || 'null'); } catch (error) { return null; } }
+  function put(store, key, value) { try { if (value === null) window[store].removeItem(key); else window[store].setItem(key, JSON.stringify(value)); } catch (error) { /* storage off */ } }
+  var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  function rid() {
+    var bytes = new Uint8Array(22);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes); else for (var i = 0; i < 22; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    var out = '';
+    for (var j = 0; j < 22; j += 1) out += LETTERS.charAt(bytes[j] % 64);
+    return out;
+  }
+  function savedChoice() { var c = get('localStorage', CK); return c && banner && c.v === banner.version ? c : null; }
+  var choice = banner ? savedChoice() : null;
+  function given() { return window.whinConsent; }
+  function analyticsOk() {
+    if (noTracking) return false;
+    if (banner) return !!(choice && choice.a);
     if (!config.consentRequired) return true;
-    if (window.whinConsent === true) return true;
+    var g = given();
+    if (g === true || (g && g.analytics === true)) return true;
     return !!(script && script.getAttribute('data-consent') === 'granted');
   }
-  function hit(params) {
-    var query = Object.keys(params).map(function (key) { return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]); }).join('&');
-    try { window.fetch(origin + '/api/v1/public/sites/' + encodeURIComponent(config.siteKey) + '/hit?' + query, { mode: 'no-cors', keepalive: true, credentials: 'omit' }); } catch (error) { /* nothing to do */ }
+  function marketingOk() {
+    if (banner) return !!(choice && choice.m);
+    if (!config.consentRequired) return true;
+    var g = given();
+    return !!(g && g.marketing === true);
   }
-  var viewSent = false;
+  function send(path, params) {
+    var query = Object.keys(params).filter(function (key) { return params[key] !== '' && params[key] !== undefined && params[key] !== null; }).map(function (key) { return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]); }).join('&');
+    try { window.fetch(origin + '/api/v1/public/sites/' + encodeURIComponent(K) + '/' + path + '?' + query, { mode: 'cors', keepalive: true, credentials: 'omit' }); } catch (error) { /* nothing to do */ }
+  }
+  function hit(params) { send('hit', params); }
+  function visitor() {
+    if (!analyticsOk()) return null;
+    var v = get('localStorage', VK);
+    if (v && v.id) return v.id;
+    v = { id: rid() };
+    put('localStorage', VK, v);
+    return v.id;
+  }
+  function session() {
+    var now = Date.now();
+    var s = get('sessionStorage', SK);
+    var fresh = !s || !s.id || now - s.t > 1800000;
+    if (fresh) s = { id: rid(), t: now };
+    s.t = now;
+    put('sessionStorage', SK, s);
+    return { id: s.id, fresh: fresh };
+  }
+  function base(kind) {
+    var p = { e: kind };
+    var v = visitor();
+    if (!v) return p;
+    var s = session();
+    p.a = '1'; p.v = v; p.s = s.id;
+    if (s.fresh) p.ns = '1';
+    if (marketingOk()) p.m = '1';
+    return p;
+  }
+  var here = new URLSearchParams(window.location.search);
+  function entry() { try { return !document.referrer || new URL(document.referrer).host !== window.location.host ? '1' : ''; } catch (error) { return '1'; } }
+  var anonSent = false, viewSent = false;
   function pageView() {
-    if (viewSent || noTracking || !consented()) return;
-    viewSent = true;
-    hit({ e: 'pv' });
-  }
-  var queued = window.whin && window.whin.q ? window.whin.q : [];
-  window.whin = function (command, value) {
-    if (command === 'consent') {
-      window.whinConsent = value === true;
-      if (value === true) pageView();
+    if (noTracking || viewSent) return;
+    if (!analyticsOk()) {
+      if (tracking.anonymousCount && !anonSent) { anonSent = true; send('collect', { e: 'pv', en: entry() }); }
+      return;
     }
+    viewSent = true;
+    var p = base('pv');
+    p.p = window.location.pathname;
+    p.en = entry();
+    if (anonSent) p.lc = '1';
+    try { if (document.referrer) p.r = new URL(document.referrer).host; } catch (error) { /* no referrer */ }
+    var utm = { us: 'utm_source', um: 'utm_medium', uc: 'utm_campaign', ut: 'utm_term', ux: 'utm_content' };
+    Object.keys(utm).forEach(function (key) { var value = here.get(utm[key]); if (value) p[key] = value.slice(0, 100); });
+    var wl = here.get('wl');
+    if (wl) p.wl = wl.slice(0, 20);
+    var wmc = here.get('wmc');
+    if (wmc && p.m) p.wmc = wmc.slice(0, 40);
+    send('collect', p);
+    if (wmc && window.history && window.history.replaceState) {
+      try { var url = new URL(window.location.href); url.searchParams.delete('wmc'); window.history.replaceState(window.history.state, '', url.toString()); } catch (error) { /* keep the address */ }
+    }
+  }
+  function track(name, props) {
+    if (noTracking || typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(name)) return;
+    var p;
+    if (analyticsOk()) p = base('ev'); else if (tracking.anonymousCount) p = { e: 'ev' }; else return;
+    p.n = name;
+    if (p.v) {
+      p.p = window.location.pathname;
+      var clean = {};
+      if (props && typeof props === 'object') Object.keys(props).forEach(function (key) { if ((tracking.props || []).indexOf(key) >= 0) clean[key] = props[key]; });
+      var text = JSON.stringify(clean);
+      if (text !== '{}' && text.length <= 1000) p.pr = text;
+    }
+    send('collect', p);
+  }
+  function identifyForm(receipt) {
+    if (!analyticsOk() || !marketingOk() || typeof receipt !== 'string') return;
+    var p = base('id');
+    p.fr = receipt.slice(0, 200);
+    send('collect', p);
+  }
+
+  var panel = null;
+  function words() {
+    var lang = String(document.documentElement.lang || nav.language || '').slice(0, 2).toLowerCase();
+    if (banner.languages.indexOf(lang) < 0) lang = banner.defaultLanguage;
+    return { lang: lang, t: banner.texts[lang] || banner.texts[banner.defaultLanguage] };
+  }
+  function el(tag, text, css) {
+    var node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (css) Object.keys(css).forEach(function (key) { node.style[key] = css[key]; });
+    return node;
+  }
+  function button(text, strong, onClick) {
+    var c = banner.colours;
+    var b = el('button', text, { minHeight: '44px', padding: '10px 18px', borderRadius: '8px', font: 'inherit', fontWeight: '600', cursor: 'pointer', border: '2px solid ' + c.primary, background: strong ? c.primary : 'transparent', color: strong ? c.buttonText : c.primary });
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function closeBanner() { if (panel && panel.parentNode) panel.parentNode.removeChild(panel); panel = null; }
+  function decide(action, a, m) {
+    var before = get('localStorage', CK) || {};
+    choice = { ref: before.ref || rid(), v: banner.version, a: a, m: m, at: Date.now() };
+    put('localStorage', CK, choice);
+    if (!a) { put('localStorage', VK, null); put('sessionStorage', SK, null); }
+    var w = words();
+    var q = { c: choice.ref, x: action, bv: banner.version, l: w.lang };
+    if (action === 'c') { q.a = a ? '1' : '0'; q.m = m ? '1' : '0'; }
+    var v = a && !noTracking ? visitor() : null;
+    if (v) q.v = v;
+    send('consent', q);
+    closeBanner();
+    pageView();
+    startPopups();
+  }
+  function showBanner(open) {
+    if (!banner || panel || !document.body) return;
+    var w = words(), t = w.t, c = banner.colours;
+    if (!t) return;
+    var center = banner.position === 'center';
+    panel = el('div', '', center ? { position: 'fixed', inset: '0', zIndex: '2147483001', background: 'rgba(15,17,21,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' } : { position: 'fixed', insetInlineStart: '0', insetInlineEnd: '0', bottom: '0', zIndex: '2147483001', padding: '12px' });
+    panel.setAttribute('data-whin-consent', String(banner.version));
+    var box = el('div', '', { background: c.background, color: c.text, borderRadius: '12px', boxShadow: '0 10px 40px rgba(0,0,0,0.25)', padding: '20px', maxWidth: '720px', margin: '0 auto', fontFamily: 'system-ui, sans-serif', fontSize: '15px', lineHeight: '1.5', maxHeight: 'calc(100vh - 32px)', overflow: 'auto' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', center ? 'true' : 'false');
+    box.setAttribute('aria-labelledby', 'whin-consent-title');
+    box.setAttribute('dir', w.lang === 'ar' ? 'rtl' : 'ltr');
+    box.setAttribute('lang', w.lang);
+    var title = el('h2', t.title, { fontSize: '18px', margin: '0 0 8px' });
+    title.id = 'whin-consent-title';
+    box.appendChild(title);
+    box.appendChild(el('p', t.body, { margin: '0 0 12px' }));
+    if (banner.policyUrl) {
+      var link = el('a', t.policyLink, { color: c.primary, textDecoration: 'underline' });
+      link.href = banner.policyUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      var line = el('p', '', { margin: '0 0 12px' });
+      line.appendChild(link);
+      box.appendChild(line);
+    }
+    var boxes = {};
+    var list = el('div', '', { display: open ? 'block' : 'none', margin: '0 0 12px' });
+    [['necessary', t.necessary, t.necessaryText], ['analytics', t.analytics, t.analyticsText], ['marketing', t.marketing, t.marketingText]].forEach(function (row) {
+      var label = el('label', '', { display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '8px 0', cursor: 'pointer' });
+      var input = document.createElement('input');
+      input.type = 'checkbox';
+      input.style.width = '20px'; input.style.height = '20px'; input.style.marginTop = '2px';
+      input.checked = row[0] === 'necessary' || !!(choice && (row[0] === 'analytics' ? choice.a : choice.m));
+      input.disabled = row[0] === 'necessary';
+      boxes[row[0]] = input;
+      var text = el('span', '');
+      text.appendChild(el('strong', row[1], { display: 'block' }));
+      text.appendChild(el('span', row[2]));
+      label.appendChild(input);
+      label.appendChild(text);
+      list.appendChild(label);
+    });
+    box.appendChild(list);
+    var actions = el('div', '', { display: 'flex', flexWrap: 'wrap', gap: '8px' });
+    var reject = button(t.rejectAll, true, function () { decide('r', false, false); });
+    var accept = button(t.acceptAll, true, function () { decide('a', true, true); });
+    var save = button(t.save, false, function () { decide('c', boxes.analytics.checked, boxes.marketing.checked); });
+    var more = button(t.customise, false, function () { list.style.display = 'block'; more.style.display = 'none'; save.style.display = ''; });
+    save.style.display = open ? '' : 'none';
+    if (open) more.style.display = 'none';
+    actions.appendChild(reject);
+    actions.appendChild(accept);
+    actions.appendChild(more);
+    actions.appendChild(save);
+    box.appendChild(actions);
+    panel.appendChild(box);
+    document.body.appendChild(panel);
+    if (center || open) reject.focus();
+  }
+
+  var queued = window.whin && window.whin.q ? window.whin.q : [];
+  window.whin = function (command, value, extra) {
+    if (command === 'consent' && !banner) {
+      window.whinConsent = value === true ? true : value && typeof value === 'object' ? { analytics: value.analytics === true, marketing: value.marketing === true } : false;
+      pageView();
+      startPopups();
+    } else if (command === 'track') track(value, extra);
+    else if (command === 'consent-settings') showBanner(true);
   };
+  window.whin.track = function (name, props) { track(name, props); };
+  window.whin.consentSettings = function () { showBanner(true); };
   queued.forEach(function (args) { window.whin.apply(null, args); });
+  window.addEventListener('message', function (event) {
+    if (event.origin === origin && event.data && typeof event.data.receipt === 'string' && (event.data.submitted || event.data.converted)) identifyForm(event.data.receipt);
+  });
+  document.addEventListener('click', function (event) {
+    var target = event.target && event.target.closest ? event.target.closest('[data-whin-consent-settings]') : null;
+    if (target) { event.preventDefault(); showBanner(true); }
+  });
   pageView();
 
   var KEY = 'whin_pu_' + config.siteKey;
@@ -195,13 +418,29 @@ const SITE_RUNTIME = `(function (config) {
       document.addEventListener('mouseout', onOut);
     }
   }
-  function start() { config.popups.forEach(arm); }
+  var armed = false;
+  function startPopups() {
+    if (armed || (banner && !marketingOk())) return;
+    if (document.readyState === 'loading') return;
+    armed = true;
+    config.popups.forEach(arm);
+  }
+  function start() {
+    if (banner && !choice) showBanner(false);
+    startPopups();
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })`;
 
+/** The runtime with each line's indentation and the blank lines taken out (smaller to send). */
+const SQUEEZED = SITE_RUNTIME.split('\n')
+  .map((line) => line.trim())
+  .filter(Boolean)
+  .join('\n');
+
 /** The brand's site script with its settings. */
 export function siteScript(config: SiteConfig): string {
-  return `${SITE_RUNTIME}(${scriptJson(config)});\n`;
+  return `${SQUEEZED}(${scriptJson(config)});\n`;
 }
 
 /** An empty script for an unknown key (the page that loads it keeps working). */
@@ -223,7 +462,7 @@ export const FRAME_SCRIPT = `(function () {
       var height = Number(event.data.height);
       if (height > 0 && height < 20000) frames[i].style.height = height + 'px';
     }
-    if (event.data.submitted && popupId && window.parent !== window) window.parent.postMessage({ whinPopup: popupId, converted: true }, '*');
+    if (event.data.submitted && popupId && window.parent !== window) window.parent.postMessage({ whinPopup: popupId, converted: true, receipt: typeof event.data.receipt === 'string' ? event.data.receipt : undefined }, '*');
     report();
   });
   function pad(value) { return value < 10 ? '0' + value : String(value); }

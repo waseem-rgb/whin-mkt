@@ -5,6 +5,7 @@
 //   POST /v1/public/forms/:key/submit     an answer: spam checks (form-spam.ts), the answer checked
 //                                         against the version, then the lead intake
 //   POST /v1/public/form-confirm/:token   the emailed double opt-in link was confirmed
+import { formReceipt } from './form-receipt.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
@@ -218,7 +219,7 @@ export class FormsPublicService {
       const repeat = await client.query(`SELECT 1 FROM forms.submissions WHERE form_id = $1 AND fingerprint = $2 AND status = 'received' AND received_at > $3`, [found.id, print, new Date(now.getTime() - DUPLICATE_WINDOW_MS)]);
       if (repeat.rowCount) {
         await this.insert(client, found, { status: 'duplicate', language, proof, now });
-        return { email: null as EmailMessage | null, duplicate: true };
+        return { email: null as EmailMessage | null, duplicate: true, linked: null as string | null };
       }
       const submissionId = await this.insert(client, found, {
         status: 'received',
@@ -270,6 +271,8 @@ export class FormsPublicService {
         await client.query(`UPDATE forms.submissions SET contact_id = $2, lead_id = $3, campaign_id = $4 WHERE id = $1`, [submissionId, result.contactId, result.leadId, result.campaignId]);
       }
       if (via?.after) await via.after(client, { contactId: result.contactId, leadId: result.leadId });
+      // M11-01: an answer linked to a contact gets a receipt the brand's site script may hand in.
+      const linked = !held && result.status !== 'held_erased' && result.contactId ? submissionId : null;
       const confirmBy = held ? (email ? 'email' : 'none') : doubleOptIn ? 'email' : 'none';
       await this.audit.record(client, {
         action: 'create',
@@ -287,7 +290,7 @@ export class FormsPublicService {
           ...tracking.utm,
         },
       });
-      if (confirmBy !== 'email' || result.status === 'held_erased') return { email: null, duplicate: false };
+      if (confirmBy !== 'email' || result.status === 'held_erased') return { email: null, duplicate: false, linked };
       const secret = randomBytes(24).toString('base64url');
       await client.query(`UPDATE forms.submissions SET confirm_email = $2, confirm_hash = $3, confirm_expires_at = $4 WHERE id = $1`, [
         submissionId,
@@ -298,11 +301,11 @@ export class FormsPublicService {
       const token = `${uuidToB64(found.tenant_id)}.${uuidToB64(submissionId)}.${secret}`;
       const url = `${this.config.webOrigin}/f/confirm/${token}?lang=${language}`;
       // Consent ticked: "may send you offers by email"; otherwise only "confirm your enquiry".
-      if (emailConsents.length) return { email: buildEmail('form_confirm', email!, language, { brand: found.brand_name, form: found.name, channels: channelName(pack, 'email', language) }, url), duplicate: false };
-      return { email: buildEmail('form_confirm_enquiry', email!, language, { brand: found.brand_name, form: found.name }, url), duplicate: false };
+      if (emailConsents.length) return { email: buildEmail('form_confirm', email!, language, { brand: found.brand_name, form: found.name, channels: channelName(pack, 'email', language) }, url), duplicate: false, linked };
+      return { email: buildEmail('form_confirm_enquiry', email!, language, { brand: found.brand_name, form: found.name }, url), duplicate: false, linked };
     });
     if (outcome.email) await this.mailer.send(outcome.email).catch((error: Error) => this.logger.warn(`Form confirmation email failed: ${error.message.split('\n')[0]}`));
-    return { received: true, thankYou, confirmByEmail: !!outcome.email };
+    return { received: true, thankYou, confirmByEmail: !!outcome.email, ...(outcome.linked ? { receipt: formReceipt(this.config.authSecret, found.tenant_id, outcome.linked, now) } : {}) };
   }
 
   private confirmHash(submissionId: string, secret: string): string {

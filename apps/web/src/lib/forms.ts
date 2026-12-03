@@ -129,7 +129,7 @@ export type PublicForm = {
   minSeconds: number;
 };
 
-export type SubmitAnswer = { received: boolean; thankYou: { kind: 'message'; message: string } | { kind: 'redirect'; url: string }; confirmByEmail: boolean };
+export type SubmitAnswer = { received: boolean; thankYou: { kind: 'message'; message: string } | { kind: 'redirect'; url: string }; confirmByEmail: boolean; /** M11-01: for the brand's site script (a linked answer only). */ receipt?: string };
 
 export const STATUS_TONE: Record<FormStatus, 'success' | 'warning' | 'neutral' | 'info'> = { draft: 'neutral', live: 'success', paused: 'warning', archived: 'neutral' };
 

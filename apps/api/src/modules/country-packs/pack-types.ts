@@ -32,6 +32,10 @@ export type ConsentStatus = (typeof CONSENT_STATUSES)[number];
 
 export type Outcome = 'pass' | 'warn' | 'block';
 
+/** M11-02: the words of the cookie consent banner. */
+export const BANNER_TEXT_KEYS = ['title', 'body', 'acceptAll', 'rejectAll', 'customise', 'save', 'necessary', 'necessaryText', 'analytics', 'analyticsText', 'marketing', 'marketingText', 'policyLink', 'settingsLink'] as const;
+export type BannerTextKey = (typeof BANNER_TEXT_KEYS)[number];
+
 /** Text in the three product languages. */
 export type LocalText = { en: string; ar: string; hi: string };
 
@@ -115,6 +119,15 @@ export type CountryPack = {
    */
   tracking?: {
     analyticsConsentRequired: boolean;
+    /** M11-01: without analytics consent, an anonymous count only (no id, no storage, no page, no UTM). */
+    anonymousCountWithoutConsent?: boolean;
+    /** M11-01: days visit-level data (visitors, events, link clicks) is kept. */
+    retentionDays?: number;
+    /** M11-02: days a cookie banner choice (its proof) is kept. */
+    consentProofDays?: number;
+    /** M11-02: the banner's default languages and words (`{brand}` may appear). */
+    bannerLanguages?: string[];
+    banner?: Record<BannerTextKey, LocalText>;
     note: string;
   };
   /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */

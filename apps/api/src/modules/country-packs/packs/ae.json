@@ -176,7 +176,86 @@
   },
   "tracking": {
     "analyticsConsentRequired": true,
-    "note": "Working decision (autopilot, M08 wave 3): the PDPL (Federal Decree-Law 45/2021) asks for clear consent; its executive regulations are pending, so the site script reports page views only after the visitor's analytics consent; it never sets cookies and keeps no visitor id. Confirm with the advisor."
+    "anonymousCountWithoutConsent": true,
+    "retentionDays": 180,
+    "consentProofDays": 1095,
+    "bannerLanguages": [
+      "ar",
+      "en"
+    ],
+    "banner": {
+      "title": {
+        "en": "We use cookies",
+        "ar": "نستخدم ملفات تعريف الارتباط",
+        "hi": "हम कुकीज़ का उपयोग करते हैं"
+      },
+      "body": {
+        "en": "We use cookies and similar storage. Necessary ones keep the site working. With your consent under the UAE Personal Data Protection Law we also use analytics and marketing. You can change your choice at any time.",
+        "ar": "نستخدم ملفات تعريف الارتباط وتخزينًا مشابهًا. الضرورية تُبقي الموقع يعمل. وبموافقتك وفق قانون حماية البيانات الشخصية في الإمارات نستخدم أيضًا التحليلات والتسويق. يمكنك تغيير اختيارك في أي وقت.",
+        "hi": "हम कुकीज़ और इसी तरह के स्टोरेज का उपयोग करते हैं। ज़रूरी कुकीज़ साइट चलाती हैं। यूएई के व्यक्तिगत डेटा संरक्षण कानून के तहत आपकी सहमति से हम एनालिटिक्स और मार्केटिंग भी उपयोग करते हैं। आप कभी भी अपनी पसंद बदल सकते हैं।"
+      },
+      "acceptAll": {
+        "en": "Accept all",
+        "ar": "قبول الكل",
+        "hi": "सभी स्वीकार करें"
+      },
+      "rejectAll": {
+        "en": "Reject all",
+        "ar": "رفض الكل",
+        "hi": "सभी अस्वीकार करें"
+      },
+      "customise": {
+        "en": "Choose categories",
+        "ar": "اختيار الفئات",
+        "hi": "श्रेणियाँ चुनें"
+      },
+      "save": {
+        "en": "Save my choices",
+        "ar": "حفظ اختياراتي",
+        "hi": "मेरी पसंद सहेजें"
+      },
+      "necessary": {
+        "en": "Necessary",
+        "ar": "ضرورية",
+        "hi": "ज़रूरी"
+      },
+      "necessaryText": {
+        "en": "Needed for the site to work and to remember your choice. Always on.",
+        "ar": "لازمة لعمل الموقع وحفظ اختيارك. تعمل دائمًا.",
+        "hi": "साइट चलाने और आपकी पसंद याद रखने के लिए ज़रूरी। हमेशा चालू।"
+      },
+      "analytics": {
+        "en": "Analytics",
+        "ar": "التحليلات",
+        "hi": "एनालिटिक्स"
+      },
+      "analyticsText": {
+        "en": "Counts visits and pages so we can improve the site, with a visitor id from this site only.",
+        "ar": "تعدّ الزيارات والصفحات لنحسّن الموقع، مع معرّف زائر من هذا الموقع فقط.",
+        "hi": "साइट बेहतर बनाने के लिए विज़िट और पेज गिनता है, केवल इसी साइट की विज़िटर आईडी के साथ।"
+      },
+      "marketing": {
+        "en": "Marketing",
+        "ar": "التسويق",
+        "hi": "मार्केटिंग"
+      },
+      "marketingText": {
+        "en": "Shows pop-ups and offers, and links your visit to our messages when you came from a link we sent you.",
+        "ar": "تعرض النوافذ المنبثقة والعروض وتربط زيارتك برسائلنا إذا جئت من رابط أرسلناه إليك.",
+        "hi": "पॉप-अप और ऑफ़र दिखाता है, और अगर आप हमारे भेजे लिंक से आए हैं तो आपकी विज़िट को हमारे संदेशों से जोड़ता है।"
+      },
+      "policyLink": {
+        "en": "Privacy notice",
+        "ar": "إشعار الخصوصية",
+        "hi": "गोपनीयता सूचना"
+      },
+      "settingsLink": {
+        "en": "Cookie settings",
+        "ar": "إعدادات ملفات تعريف الارتباط",
+        "hi": "कुकी सेटिंग्स"
+      }
+    },
+    "note": "Working decision (autopilot, M08 wave 3; M11 wave 1, WD-131 to WD-134): the PDPL (Federal Decree-Law 45/2021) asks for clear consent; its executive regulations are pending. Without analytics consent the site script sends only an anonymous count (no id, no storage, no page address, no UTM); with it, a first-party visitor id (browser storage, kept as a keyed hash on our side). Visit-level data is deleted after retentionDays; consent proofs after consentProofDays. Confirm with the advisor."
   },
   "forms": {
     "consentText": {

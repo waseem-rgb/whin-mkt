@@ -3,7 +3,7 @@
 // engine only ever runs on a valid pack.
 import { readdirSync, readFileSync } from 'node:fs';
 import { HH_MM, isObject, isValidTimeZone, Reader } from './data-checks.js';
-import { CATEGORIES, CHANNELS, type LoadedPack, type LoadedRule, POLICIES, RECIPIENT_ZONE_MODES } from './pack-types.js';
+import { BANNER_TEXT_KEYS, CATEGORIES, CHANNELS, type LoadedPack, type LoadedRule, POLICIES, RECIPIENT_ZONE_MODES } from './pack-types.js';
 import { isRuleType, RULE_TYPES, type RuleType } from './rules.js';
 
 export class PackError extends Error {
@@ -128,6 +128,14 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
   if (tracking) {
     tracking.boolean('analyticsConsentRequired');
     tracking.string('note');
+    // M11-01 / M11-02: anonymous counting, retention and the banner's default words.
+    if (tracking.value.anonymousCountWithoutConsent !== undefined) tracking.boolean('anonymousCountWithoutConsent');
+    if (tracking.value.retentionDays !== undefined && tracking.number('retentionDays', { integer: true, min: 1 }) > 3650) tracking.problem('retentionDays', 'use 1 to 3650');
+    if (tracking.value.consentProofDays !== undefined && tracking.number('consentProofDays', { integer: true, min: 1 }) > 3650) tracking.problem('consentProofDays', 'use 1 to 3650');
+    if (tracking.value.banner !== undefined) {
+      const banner = tracking.object('banner');
+      for (const key of BANNER_TEXT_KEYS) checkLocalText(banner?.object(key));
+    }
   }
 
   const quietHours = pack.object('quietHours');

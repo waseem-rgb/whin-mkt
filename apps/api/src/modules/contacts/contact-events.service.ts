@@ -29,6 +29,9 @@ export const EVENT_TYPES = [
   'lead_mql',
   // M08-09: a lead came in from a webhook, Zapier / Make, a CSV upload or WhatsApp.
   'lead_received',
+  // M11-01: a known visitor's page views and custom events on the brand's site (site script).
+  'page_view',
+  'site_event',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

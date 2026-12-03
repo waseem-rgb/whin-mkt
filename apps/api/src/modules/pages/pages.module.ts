@@ -33,5 +33,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     // Certificates: the mock everywhere; the live switch has no ACME client yet (it says so).
     { provide: CERT_ISSUER, useFactory: () => (!underTests() && process.env.PAGES_ACME_LIVE === 'on' ? new UnavailableAcmeIssuer() : new MockCertificateIssuer()) },
   ],
+  // M11-01 / M11-02: the tracking module adds to the site script and makes a brand's site key.
+  exports: [PagesPublicService, PageRenderService],
 })
 export class PagesModule {}

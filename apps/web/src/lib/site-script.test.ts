@@ -5,7 +5,8 @@
 // domain helpers.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { customHostApiAllowed, customHostPassThrough, hostnameOf, isAppHost, notFoundPage, visitorLanguage } from './site-hosts';
-import { type SiteConfig, type SitePopup, scriptJson, siteScript } from './site-script';
+import { gzipSync } from 'node:zlib';
+import { type SiteBanner, type SiteConfig, type SitePopup, scriptJson, siteScript } from './site-script';
 
 const POPUP = '0b6c2d3e-1111-4222-8333-444455556666';
 
@@ -27,12 +28,22 @@ const config = (change: Partial<SiteConfig> = {}): SiteConfig => ({ siteKey: 'st
 
 let fetches: string[] = [];
 
+let listeners: [string, EventListenerOrEventListenerObject][] = [];
+
 function run(site: SiteConfig) {
-  // Each run is a fresh page load as far as the script knows.
+  // Each run is a fresh page load as far as the script knows: the last page's window listeners go away.
+  for (const [type, listener] of listeners) window.removeEventListener(type, listener);
+  listeners = [];
+  const add = window.addEventListener.bind(window);
+  window.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+    listeners.push([type, listener]);
+    add(type, listener, options);
+  }) as typeof window.addEventListener;
   delete (window as unknown as Record<string, unknown>).__whinSites;
   delete (window as unknown as Record<string, unknown>).whin;
   delete (window as unknown as Record<string, unknown>).whinConsent;
   window.eval(siteScript(site));
+  window.addEventListener = add as typeof window.addEventListener;
 }
 
 const hits = () => fetches.map((url) => new URL(url).searchParams.toString());
@@ -54,27 +65,166 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('page views (M08-02)', () => {
-  it('waits for analytics consent where the pack asks for it, then reports one view', () => {
+type Whin = ((command: string, value?: unknown, extra?: unknown) => void) & { track: (name: string, props?: Record<string, unknown>) => void };
+const whin = () => (window as unknown as { whin: Whin }).whin;
+const collects = () => fetches.filter((url) => url.includes('/collect?')).map((url) => Object.fromEntries(new URL(url).searchParams));
+
+const BANNER: SiteBanner = {
+  version: 2,
+  position: 'bottom',
+  languages: ['en', 'hi'],
+  defaultLanguage: 'en',
+  texts: {
+    en: { title: 'We use cookies', body: 'Body', acceptAll: 'Accept all', rejectAll: 'Reject all', customise: 'Choose categories', save: 'Save my choices', necessary: 'Necessary', necessaryText: 'n', analytics: 'Analytics', analyticsText: 'a', marketing: 'Marketing', marketingText: 'm', policyLink: 'Privacy notice', settingsLink: 'Cookie settings' },
+    hi: { title: 'हम कुकीज़ का उपयोग करते हैं', body: 'b', acceptAll: 'सभी स्वीकार करें', rejectAll: 'सभी अस्वीकार करें', customise: 'श्रेणियाँ चुनें', save: 'सहेजें', necessary: 'ज़रूरी', necessaryText: 'n', analytics: 'एनालिटिक्स', analyticsText: 'a', marketing: 'मार्केटिंग', marketingText: 'm', policyLink: 'सूचना', settingsLink: 'कुकी' },
+  },
+  policyUrl: 'https://lotus-home.example/privacy',
+  colours: { primary: '#1d4ed8', buttonText: '#ffffff', background: '#ffffff', text: '#111827' },
+};
+
+describe('page views (M08-02, M11-01)', () => {
+  it('without consent: only an anonymous count where the pack allows it; nothing at all where it does not', () => {
+    run(config({ tracking: { anonymousCount: true, props: [] } }));
+    expect(collects()).toEqual([{ e: 'pv', en: '1' }]);
+    fetches = [];
     run(config());
     expect(fetches).toEqual([]);
-    (window as unknown as { whin: (command: string, value: boolean) => void }).whin('consent', true);
-    expect(hits()).toEqual(['e=pv']);
-    expect(fetches[0]).toBe(`${window.location.origin}/api/v1/public/sites/st_lotushome_site_0001/hit?e=pv`);
-    (window as unknown as { whin: (command: string, value: boolean) => void }).whin('consent', true);
-    expect(hits()).toEqual(['e=pv']);
-    // No cookie is ever set.
-    expect(document.cookie).toBe('');
+    expect(window.localStorage.length).toBe(0);
   });
 
-  it('reports at once where no consent is needed, and never with Do Not Track', () => {
-    run(config({ consentRequired: false }));
-    expect(hits()).toEqual(['e=pv']);
-    fetches = [];
+  it('with analytics consent (the site says so): a visitor and session id in this browser only, the path and UTM tags, sent once', () => {
+    window.history.replaceState(null, '', '/diwali?utm_source=Email&utm_campaign=diwali-2026&wl=Ab3dEf9&wmc=0b6c2d3e-1111-4222-8333-444455556666');
+    run(config({ tracking: { anonymousCount: true, props: [] } }));
+    whin()('consent', true);
+    whin()('consent', true);
+    const [anon, view, ...rest] = collects();
+    expect(rest).toEqual([]);
+    expect(anon).toEqual({ e: 'pv', en: '1' });
+    expect(view).toMatchObject({ e: 'pv', a: '1', ns: '1', p: '/diwali', us: 'Email', uc: 'diwali-2026', wl: 'Ab3dEf9', lc: '1' });
+    expect(view!.v).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    // Analytics only: the email click is not used to name the visitor.
+    expect(view!.wmc).toBeUndefined();
+    expect(view!.m).toBeUndefined();
+    expect(JSON.parse(window.localStorage.getItem('whin_v_st_lotushome_site_0001')!).id).toBe(view!.v);
+    expect(document.cookie).toBe('');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('with marketing consent too: the email click names the visitor and is taken out of the address', () => {
+    window.history.replaceState(null, '', '/diwali?wmc=0b6c2d3e-1111-4222-8333-444455556666');
+    run(config());
+    whin()('consent', { analytics: true, marketing: true });
+    expect(collects()[0]).toMatchObject({ m: '1', wmc: '0b6c2d3e-1111-4222-8333-444455556666' });
+    expect(window.location.search).toBe('');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('never anything with Do Not Track', () => {
     Object.defineProperty(window.navigator, 'doNotTrack', { value: '1', configurable: true });
-    run(config({ consentRequired: false }));
-    (window as unknown as { whin: (command: string, value: boolean) => void }).whin('consent', true);
+    run(config({ consentRequired: false, tracking: { anonymousCount: true, props: [] } }));
+    whin()('consent', true);
+    whin().track('add_to_cart', { value: 1 });
     expect(fetches).toEqual([]);
+  });
+
+  it('custom events: a name and only the allowed fields', () => {
+    run(config({ consentRequired: false, tracking: { anonymousCount: true, props: ['value', 'item_id'] } }));
+    whin().track('add_to_cart', { value: 1499, item_id: 'LAMP-7', email: 'x@y.example' });
+    whin().track('Bad Name');
+    whin()('track', 'signup');
+    const events = collects().filter((hit) => hit.e === 'ev');
+    expect(events.map((hit) => hit.n)).toEqual(['add_to_cart', 'signup']);
+    expect(JSON.parse(events[0]!.pr!)).toEqual({ value: 1499, item_id: 'LAMP-7' });
+  });
+
+  it('a form receipt from a frame of this site names the visitor only with marketing consent', () => {
+    run(config());
+    whin()('consent', true);
+    window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, data: { whinForm: 'fm_x', submitted: true, receipt: 'fr1.x' } }));
+    expect(collects().filter((hit) => hit.e === 'id')).toEqual([]);
+    run(config());
+    whin()('consent', { analytics: true, marketing: true });
+    window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.example', data: { submitted: true, receipt: 'fr1.evil' } }));
+    window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, data: { whinForm: 'fm_x', submitted: true, receipt: 'fr1.x' } }));
+    expect(collects().filter((hit) => hit.e === 'id').map((hit) => hit.fr)).toEqual(['fr1.x']);
+  });
+});
+
+describe('the consent banner (M11-02)', () => {
+  const bannerConfig = (change: Partial<SiteConfig> = {}) => config({ tracking: { anonymousCount: true, props: [] }, banner: BANNER, popups: [popup()], ...change });
+  const buttons = () => [...document.querySelectorAll('[data-whin-consent] button')].map((node) => node.textContent);
+  const click = (text: string) => ([...document.querySelectorAll('[data-whin-consent] button')].find((node) => node.textContent === text) as HTMLButtonElement).click();
+  const consents = () => fetches.filter((url) => url.includes('/consent?')).map((url) => Object.fromEntries(new URL(url).searchParams));
+
+  it('shows Reject all next to Accept all (same style), in the page language; no pop-up and no visitor id before a choice', () => {
+    document.documentElement.lang = 'hi';
+    run(bannerConfig());
+    vi.advanceTimersByTime(400);
+    expect(buttons()).toEqual(['सभी अस्वीकार करें', 'सभी स्वीकार करें', 'श्रेणियाँ चुनें', 'सहेजें']);
+    const [reject, accept] = [...document.querySelectorAll('[data-whin-consent] button')] as HTMLButtonElement[];
+    expect(reject!.style.background).toBe(accept!.style.background);
+    expect(document.querySelector('[data-whin-consent] [role="dialog"]')!.getAttribute('lang')).toBe('hi');
+    expect(document.querySelector('[data-whin-popup]')).toBeNull();
+    expect(collects()).toEqual([{ e: 'pv', en: '1' }]);
+    document.documentElement.lang = '';
+  });
+
+  it('Reject all: the choice is kept (a proof is sent), nothing else; the banner stays away until its version changes', () => {
+    run(bannerConfig());
+    click('Reject all');
+    expect(document.querySelector('[data-whin-consent]')).toBeNull();
+    expect(consents()).toEqual([{ c: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), x: 'r', bv: '2', l: 'en' }]);
+    vi.advanceTimersByTime(400);
+    expect(document.querySelector('[data-whin-popup]')).toBeNull();
+    expect(window.localStorage.getItem('whin_v_st_lotushome_site_0001')).toBeNull();
+    run(bannerConfig());
+    expect(document.querySelector('[data-whin-consent]')).toBeNull();
+    run(bannerConfig({ banner: { ...BANNER, version: 3 } }));
+    expect(document.querySelector('[data-whin-consent]')).not.toBeNull();
+  });
+
+  it('Accept all: page view with a visitor, pop-ups shown; choose categories: analytics only keeps pop-ups away', () => {
+    run(bannerConfig());
+    click('Accept all');
+    expect(collects().at(-1)).toMatchObject({ e: 'pv', a: '1', m: '1', lc: '1' });
+    expect(consents()[0]).toMatchObject({ x: 'a', v: collects().at(-1)!.v });
+    vi.advanceTimersByTime(400);
+    expect(document.querySelector('[data-whin-popup]')).not.toBeNull();
+
+    document.body.innerHTML = '';
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    fetches = [];
+    run(bannerConfig());
+    click('Choose categories');
+    const boxes = [...document.querySelectorAll('[data-whin-consent] input[type="checkbox"]')] as HTMLInputElement[];
+    expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([[true, true], [false, false], [false, false]]);
+    boxes[1]!.click();
+    click('Save my choices');
+    expect(consents()[0]).toMatchObject({ x: 'c', a: '1', m: '0' });
+    expect(collects().at(-1)).toMatchObject({ a: '1' });
+    expect(collects().at(-1)!.m).toBeUndefined();
+    vi.advanceTimersByTime(400);
+    expect(document.querySelector('[data-whin-popup]')).toBeNull();
+  });
+
+  it('cookie settings open again from a link on the page; withdrawing removes the visitor id', () => {
+    run(bannerConfig());
+    click('Accept all');
+    const link = document.createElement('a');
+    link.setAttribute('data-whin-consent-settings', '');
+    document.body.appendChild(link);
+    link.click();
+    expect(document.querySelector('[data-whin-consent]')).not.toBeNull();
+    click('Reject all');
+    expect(window.localStorage.getItem('whin_v_st_lotushome_site_0001')).toBeNull();
+    expect(consents().map((hit) => hit.x)).toEqual(['a', 'r']);
+    expect(consents()[0]!.c).toBe(consents()[1]!.c);
+  });
+
+  it('the script stays small: under 10 KB gzipped', () => {
+    const size = gzipSync(siteScript(bannerConfig())).length;
+    expect(size).toBeLessThan(10 * 1024);
   });
 });
 

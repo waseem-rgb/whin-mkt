@@ -650,6 +650,11 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [row.contact_id]);
       // M07-07: their push subscriptions stop and lose the device address and keys.
       await client.query(`UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, now()), endpoint = 'https://erased.invalid/' || id, p256dh = NULL, auth = NULL WHERE contact_id = $1`, [row.contact_id]);
+      // M11-01: their website visits (visitor ids and every page view / event of them) go; their
+      // cookie banner choices stay as anonymous proofs (no longer linked to them).
+      const visits = await client.query('DELETE FROM tracking.events WHERE visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [row.contact_id]);
+      await client.query('UPDATE tracking.consent_proofs SET contact_id = NULL, visitor_id = NULL WHERE contact_id = $1 OR visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [row.contact_id]);
+      await client.query('DELETE FROM tracking.visitors WHERE contact_id = $1', [row.contact_id]);
       await this.history(client, row.id, 'erased', null, company.userName);
       // The audit entry says what was erased, never the erased values.
       await this.audit.record(client, {
@@ -661,6 +666,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
           eventsBlanked: blanked.rowCount ?? 0,
           repliesDeleted: replies.rowCount ?? 0,
           conversationsDeleted: conversations.rowCount ?? 0,
+          websiteVisitsDeleted: visits.rowCount ?? 0,
           tombstones,
           consentRecordsKept: true,
         },

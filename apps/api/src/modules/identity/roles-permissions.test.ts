@@ -153,6 +153,11 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/sites/:siteKey/hit',
         'GET /v1/public/sites/:siteKey/script',
         'GET /v1/public/sites/by-host',
+        // M11-01 / M11-02 / M11-03: the site script's hits and consent choices (the public site key is
+        // the key; nothing comes back) and the short links (/l/<code>; the code is the key).
+        'GET /v1/public/sites/:siteKey/collect',
+        'GET /v1/public/sites/:siteKey/consent',
+        'GET /v1/public/links/:code',
       ].sort());
     });
 

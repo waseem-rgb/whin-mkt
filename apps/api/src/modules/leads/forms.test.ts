@@ -183,7 +183,8 @@ describe('Forms (M08-01)', () => {
     expect(bad.body.error.fields.map((field: { field: string; code: string }) => `${field.field}:${field.code}`)).toEqual(['answers.name:field_required', 'answers.email:invalid_email', 'answers.phone:phone_invalid']);
     const sent = await submit(form.publicKey, { name: 'Asha Kulkarni', email, phone: '098765 1' + String(Math.floor(Math.random() * 9000) + 1000) }, { tracking: { utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'kids-party', page: 'https://lotuskids.example/party', referrer: 'https://www.google.example/' } });
     expect(sent.status).toBe(201);
-    expect(sent.body).toEqual({ received: true, thankYou: { kind: 'message', message: expect.any(String) }, confirmByEmail: false });
+    // M11-01: a linked answer gets a signed receipt for the brand's site script.
+    expect(sent.body).toEqual({ received: true, thankYou: { kind: 'message', message: expect.any(String) }, confirmByEmail: false, receipt: expect.stringMatching(/^fr1\./) });
     const contact = (await contactByEmail(email))!;
     expect(contact).toMatchObject({ display_name: 'Asha Kulkarni', source: 'form', country: 'IN', brand_ids: [kids] });
     expect(contact.phone).toMatch(/^\+9198765/);

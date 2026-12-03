@@ -43,9 +43,12 @@ export type ScriptPopup = {
   position: PopupDefinition['position'];
   dir: 'ltr' | 'rtl';
 };
-export type ScriptConfig = { siteKey: string; consentRequired: boolean; closeLabel: string; popups: ScriptPopup[] };
+export type ScriptConfig = { siteKey: string; consentRequired: boolean; closeLabel: string; popups: ScriptPopup[]; [more: string]: unknown };
 
 const CLOSE: Record<string, string> = { en: 'Close', ar: 'إغلاق', hi: 'बंद करें' };
+
+/** M11-01 / M11-02: more settings for the site script (tracking rules, the consent banner), added by other modules. */
+export type ScriptExtender = (client: pg.PoolClient, site: { tenantId: string; siteId: string; brandId: string; siteKey: string; country: string; defaultLanguage: string }) => Promise<Record<string, unknown>>;
 
 @Injectable()
 export class PagesPublicService implements OnModuleInit {
@@ -55,6 +58,13 @@ export class PagesPublicService implements OnModuleInit {
     @Inject(ContactEventsService) private readonly events: ContactEventsService,
     @Inject(FormsPublicService) private readonly forms: FormsPublicService,
   ) {}
+
+  private readonly extenders: ScriptExtender[] = [];
+
+  /** M11: another module adds its settings to the site script's (e.g. the consent banner). */
+  onScriptConfig(extender: ScriptExtender): void {
+    this.extenders.push(extender);
+  }
 
   onModuleInit(): void {
     this.forms.onVia((client, found, via, now) => this.resolveVia(client, found, via, now));
@@ -171,7 +181,10 @@ export class PagesPublicService implements OnModuleInit {
       if (!brand.rows[0]) throw ApiError.notFound();
       const pack = this.packs.get(brand.rows[0].country);
       const { rows } = await client.query<{ id: string; language: string; definition: PopupDefinition; winner: 'a' | 'b' | null }>(`SELECT id, language, definition, winner FROM pages.popups WHERE site_id = $1 AND status = 'on' ORDER BY created_at`, [site.id]);
+      const extra: Record<string, unknown> = {};
+      for (const extender of this.extenders) Object.assign(extra, await extender(client, { tenantId: site.tenant_id, siteId: site.id, brandId: site.brand_id, siteKey, country: brand.rows[0].country, defaultLanguage: brand.rows[0].default_language }));
       return {
+        ...extra,
         siteKey,
         // Conservative default (WD): page views are reported only after analytics consent.
         consentRequired: pack.tracking?.analyticsConsentRequired ?? true,

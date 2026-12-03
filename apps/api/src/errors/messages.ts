@@ -2000,6 +2000,47 @@ const MESSAGES = {
     ar: 'هذا التقرير غير محجوز، فلا يوجد ما يُفرج عنه.',
     hi: 'यह रिपोर्ट रोकी नहीं गई है, इसलिए जारी करने को कुछ नहीं है।',
   },
+  // M11-01, M11-02, M11-03: website tracking, the consent banner, UTM rules and short links.
+  tracking_domain_invalid: {
+    en: 'Enter a domain such as www.example.com or *.example.com (no http://, no path).',
+    ar: 'أدخل نطاقًا مثل www.example.com أو ‎*.example.com (بدون http://‎ وبدون مسار).',
+    hi: 'www.example.com या *.example.com जैसा डोमेन लिखें (http:// और पाथ के बिना)।',
+  },
+  tracking_banner_text_missing: {
+    en: 'Every banner language needs all its texts.',
+    ar: 'تحتاج كل لغة في الشريط إلى جميع نصوصها.',
+    hi: 'बैनर की हर भाषा के सभी टेक्स्ट ज़रूरी हैं।',
+  },
+  link_url_unsafe: {
+    en: 'Only http:// and https:// addresses can be used, without a user name or password.',
+    ar: 'يمكن استخدام عناوين http://‎ وhttps://‎ فقط، بدون اسم مستخدم أو كلمة مرور.',
+    hi: 'सिर्फ़ http:// और https:// पते इस्तेमाल हो सकते हैं, यूज़र नेम या पासवर्ड के बिना।',
+  },
+  link_other_domain: {
+    en: 'This address is not on the brand’s own or allowed domains. Tick “Use this domain anyway” to save it (it is recorded in the audit log).',
+    ar: 'هذا العنوان ليس على نطاقات العلامة أو النطاقات المسموح بها. اختر «استخدام هذا النطاق على أي حال» لحفظه (يُسجَّل في سجل التدقيق).',
+    hi: 'यह पता ब्रांड के अपने या अनुमत डोमेन पर नहीं है। सहेजने के लिए “फिर भी यह डोमेन इस्तेमाल करें” चुनें (यह ऑडिट लॉग में दर्ज होगा)।',
+  },
+  utm_value_invalid: {
+    en: 'Use lower-case letters, digits, “-”, “_” or “.” (at most 100 characters).',
+    ar: 'استخدم أحرفًا لاتينية صغيرة وأرقامًا و«-» و«_» و«.» (100 حرف كحد أقصى).',
+    hi: 'छोटे अक्षर, अंक, “-”, “_” या “.” इस्तेमाल करें (ज़्यादा से ज़्यादा 100 अक्षर)।',
+  },
+  utm_value_not_allowed: {
+    en: 'This value is not in the company’s UTM rules.',
+    ar: 'هذه القيمة غير موجودة في قواعد UTM للشركة.',
+    hi: 'यह मान कंपनी के UTM नियमों में नहीं है।',
+  },
+  link_bulk_too_many: {
+    en: 'Make at most 100 links at a time.',
+    ar: 'أنشئ 100 رابط كحد أقصى في كل مرة.',
+    hi: 'एक बार में ज़्यादा से ज़्यादा 100 लिंक बनाएँ।',
+  },
+  link_expired: {
+    en: 'This link has ended.',
+    ar: 'انتهت صلاحية هذا الرابط.',
+    hi: 'यह लिंक समाप्त हो गया है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
