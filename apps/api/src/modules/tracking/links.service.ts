@@ -50,7 +50,27 @@ const UTM_INPUT: Record<string, UtmField> = { source: 'utm_source', medium: 'utm
 const MAX_BULK = 100;
 const DAY = 86_400_000;
 
-type LinkInput = { name: string; destination: string; utm: UtmTags; campaignId: string | null; activityId: string | null; expiresAt: Date | null; otherDomainOk: boolean };
+/** An end date: an exact time, or a day (YYYY-MM-DD) that ends at midnight in the company's time zone. */
+type Expiry = Date | { day: string } | null;
+type LinkInput = { name: string; destination: string; utm: UtmTags; campaignId: string | null; activityId: string | null; expiresAt: Expiry; otherDomainOk: boolean };
+
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * WD-143: clicks counted per link (300 in 10 minutes) and per company (3000 in 10 minutes) — never per
+ * address (behind the web proxy every visitor has the same one), so one company's link cannot use up
+ * another's. A click over a limit still opens the page; it is just not counted.
+ */
+export const CLICK_LIMITS = { linkPerTenMinutes: 300, companyPerTenMinutes: 3000 };
+
+/** An end date as typed: a day or an ISO time; 'bad' when neither. Empty / null: no end date. */
+export function readExpiry(value: unknown): Expiry | 'bad' | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') return 'bad';
+  if (DAY_ONLY.test(value)) return Number.isNaN(new Date(`${value}T00:00:00Z`).getTime()) ? 'bad' : { day: value };
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? 'bad' : parsed;
+}
 
 @Injectable()
 export class LinksService {
@@ -84,6 +104,16 @@ export class LinksService {
       createdBy: row.created_by_name,
       createdAt: row.created_at.toISOString(),
     };
+  }
+
+  /** A day's end (23:59:59) in the company's time zone; an exact time stays as it is. */
+  private async endOf(client: pg.PoolClient, expiry: Expiry): Promise<Date | null> {
+    if (!expiry || expiry instanceof Date) return expiry;
+    const { rows } = await client.query<{ at: Date }>(
+      `SELECT ((($1::date + 1)::timestamp AT TIME ZONE time_zone) - interval '1 second') AS at FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`,
+      [expiry.day],
+    );
+    return rows[0]!.at;
   }
 
   // ------------------------------------------------------------------ rules
@@ -220,8 +250,10 @@ export class LinksService {
   async get(company: CompanyContext, id: string, now = new Date()) {
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id);
+      // Days in the company's time zone (M11 system test CW7).
       const daily = await client.query<{ day: string; clicks: number }>(
-        `SELECT to_char(date_trunc('day', clicked_at), 'YYYY-MM-DD') AS day, count(*)::int AS clicks FROM tracking.link_clicks WHERE link_id = $1 AND clicked_at > $2 GROUP BY 1 ORDER BY 1`,
+        `SELECT to_char(clicked_at AT TIME ZONE (SELECT time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid), 'YYYY-MM-DD') AS day, count(*)::int AS clicks
+           FROM tracking.link_clicks WHERE link_id = $1 AND clicked_at > $2 GROUP BY 1 ORDER BY 1`,
         [row.id, new Date(now.getTime() - 30 * DAY)],
       );
       return { ...this.view(row, now), daily: daily.rows, qrSvg: qrSvg(this.shortUrl(row.code), row.name) };
@@ -262,12 +294,10 @@ export class LinksService {
         }
     }
     for (const required of ['utm_source', 'utm_medium', 'utm_campaign'] as const) if (!utm[required]) problems.push({ field: field(`utm.${required.slice(4)}`), code: 'field_required' });
-    let expiresAt: Date | null = defaults.expiresAt ?? null;
-    if (input.expiresAt !== undefined && input.expiresAt !== null && input.expiresAt !== '') {
-      const parsed = typeof input.expiresAt === 'string' ? new Date(input.expiresAt) : new Date(NaN);
-      if (Number.isNaN(parsed.getTime())) problems.push({ field: field('expiresAt'), code: 'field_invalid' });
-      else expiresAt = parsed;
-    } else if (input.expiresAt === null || input.expiresAt === '') expiresAt = null;
+    let expiresAt: Expiry = defaults.expiresAt ?? null;
+    const expiry = readExpiry(input.expiresAt);
+    if (expiry === 'bad') problems.push({ field: field('expiresAt'), code: 'field_invalid' });
+    else if (expiry !== undefined) expiresAt = expiry;
     const campaignId = input.campaignId === undefined ? (defaults.campaignId ?? null) : input.campaignId === null ? null : isUuid(input.campaignId) ? input.campaignId : (problems.push({ field: field('campaignId'), code: 'invalid_choice' }), null);
     const activityId = input.activityId === undefined ? (defaults.activityId ?? null) : input.activityId === null ? null : isUuid(input.activityId) ? input.activityId : (problems.push({ field: field('activityId'), code: 'invalid_choice' }), null);
     const otherDomainOk = input.otherDomainOk === undefined ? (defaults.otherDomainOk ?? false) : input.otherDomainOk === true;
@@ -275,10 +305,13 @@ export class LinksService {
   }
 
   /** Checks a link against the company, its campaign / activity, the rules and the brand's domains. */
-  private async validate(client: pg.PoolClient, brandId: string, link: LinkInput, prefix: string, rules: UtmRules, domains: string[], problems: FieldProblem[]): Promise<'brand' | 'other'> {
+  private async validate(client: pg.PoolClient, company: CompanyContext, brandId: string, link: LinkInput, prefix: string, rules: UtmRules, domains: string[], problems: FieldProblem[]): Promise<'brand' | 'other'> {
     if (link.campaignId) {
       const campaign = (await client.query<{ brand_id: string | null }>(`SELECT brand_id FROM campaigns.campaigns WHERE id = $1 AND status <> 'archived'`, [link.campaignId])).rows[0];
-      if (!campaign || (campaign.brand_id && campaign.brand_id !== brandId)) problems.push({ field: `${prefix}campaignId`, code: 'invalid_choice' });
+      // A campaign of another brand never; one with no brand only for people who see every brand
+      // (Agency sees only the campaigns of its own brands — M11 system test CW8).
+      const wrongBrand = campaign?.brand_id ? campaign.brand_id !== brandId : company.brandIds !== null;
+      if (!campaign || wrongBrand) problems.push({ field: `${prefix}campaignId`, code: 'invalid_choice' });
     }
     if (link.activityId) {
       const activity = (await client.query<{ campaign_id: string }>('SELECT campaign_id FROM campaigns.activities WHERE id = $1 AND removed_at IS NULL', [link.activityId])).rows[0];
@@ -299,18 +332,19 @@ export class LinksService {
   }
 
   private async insert(client: pg.PoolClient, company: CompanyContext, brand: { id: string; name: string }, link: LinkInput, check: 'brand' | 'other'): Promise<string> {
+    const expiresAt = await this.endOf(client, link.expiresAt);
     for (let attempt = 0; attempt < 6; attempt += 1) {
       const code = newLinkCode();
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO tracking.links (brand_id, campaign_id, activity_id, code, name, destination, utm, target_url, domain_check, expires_at, created_by, created_by_name, updated_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $11) ON CONFLICT (code) DO NOTHING RETURNING id`,
-        [brand.id, link.campaignId, link.activityId, code, link.name, link.destination, JSON.stringify(link.utm), linkTarget(link.destination, link.utm, code), check, link.expiresAt, company.userId, company.userName.slice(0, 200)],
+        [brand.id, link.campaignId, link.activityId, code, link.name, link.destination, JSON.stringify(link.utm), linkTarget(link.destination, link.utm, code), check, expiresAt, company.userId, company.userName.slice(0, 200)],
       );
       if (!rows[0]) continue;
       await this.audit.record(client, {
         action: 'create',
         record: { type: 'tracked_link', id: rows[0].id, label: link.name },
-        after: { brand: brand.name, code, destination: link.destination, ...link.utm, campaignId: link.campaignId, expiresAt: link.expiresAt?.toISOString() ?? null, domainCheck: check, ...(check === 'other' ? { outsideBrandDomainsAccepted: true } : {}) },
+        after: { brand: brand.name, code, destination: link.destination, ...link.utm, campaignId: link.campaignId, expiresAt: expiresAt?.toISOString() ?? null, domainCheck: check, ...(check === 'other' ? { outsideBrandDomainsAccepted: true } : {}) },
       });
       return rows[0].id;
     }
@@ -343,7 +377,7 @@ export class LinksService {
       const problems: FieldProblem[] = [];
       const { brandId: _brand, ...rest } = input;
       const link = this.readLink(rest, '', await this.activityDefaults(client, input.activityId), problems);
-      const check = await this.validate(client, brand.id, link, '', await this.rulesOf(client), await this.brandDomains(client, brand.id), problems);
+      const check = await this.validate(client, company, brand.id, link, '', await this.rulesOf(client), await this.brandDomains(client, brand.id), problems);
       if (problems.length) throw ApiError.invalidFields(problems);
       return this.insert(client, company, brand, link, check);
     });
@@ -364,10 +398,13 @@ export class LinksService {
       const rules = await this.rulesOf(client);
       const domains = await this.brandDomains(client, brand.id);
       const problems: FieldProblem[] = [];
+      // A bad shared end date is a 400 on expiresAt, never a crash (M11 system test CW6).
+      const expiry = readExpiry(input.expiresAt);
+      if (expiry === 'bad') problems.push({ field: 'expiresAt', code: 'field_invalid' });
       const shared: Partial<LinkInput> = {
         ...(isUuid(input.campaignId) ? { campaignId: input.campaignId } : {}),
         ...(typeof input.destination === 'string' && input.destination ? { destination: input.destination } : {}),
-        ...(typeof input.expiresAt === 'string' && input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
+        ...(expiry && expiry !== 'bad' ? { expiresAt: expiry } : {}),
         otherDomainOk: input.otherDomainOk === true,
       };
       if (input.campaignId !== undefined && input.campaignId !== null && !isUuid(input.campaignId)) problems.push({ field: 'campaignId', code: 'invalid_choice' });
@@ -376,7 +413,7 @@ export class LinksService {
         const activity = await this.activityDefaults(client, (item as { activityId?: unknown } | null)?.activityId);
         const defaults = { ...shared, ...activity, ...(shared.destination ? { destination: shared.destination } : {}) };
         const link = this.readLink(item, `items.${index}.`, defaults, problems);
-        links.push({ link, check: await this.validate(client, brand.id, link, `items.${index}.`, rules, domains, problems) });
+        links.push({ link, check: await this.validate(client, company, brand.id, link, `items.${index}.`, rules, domains, problems) });
       }
       if (problems.length) throw ApiError.invalidFields(problems);
       const made: string[] = [];
@@ -393,18 +430,14 @@ export class LinksService {
     const problems: FieldProblem[] = [];
     if (input.name !== undefined && (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 120)) problems.push({ field: 'name', code: 'field_invalid' });
     if (input.status !== undefined && input.status !== 'active' && input.status !== 'archived') problems.push({ field: 'status', code: 'invalid_choice' });
-    let expiresAt: Date | null | undefined;
-    if (input.expiresAt === null || input.expiresAt === '') expiresAt = null;
-    else if (input.expiresAt !== undefined) {
-      expiresAt = typeof input.expiresAt === 'string' ? new Date(input.expiresAt) : new Date(NaN);
-      if (Number.isNaN(expiresAt.getTime())) problems.push({ field: 'expiresAt', code: 'field_invalid' });
-    }
+    const expiresAt = readExpiry(input.expiresAt);
+    if (expiresAt === 'bad') problems.push({ field: 'expiresAt', code: 'field_invalid' });
     if (problems.length) throw ApiError.invalidFields(problems);
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
       const name = typeof input.name === 'string' ? input.name.trim() : row.name;
       const status = (input.status as 'active' | 'archived' | undefined) ?? row.status;
-      const expires = expiresAt === undefined ? row.expires_at : expiresAt;
+      const expires = expiresAt === undefined ? row.expires_at : await this.endOf(client, expiresAt as Expiry);
       await client.query('UPDATE tracking.links SET name = $2, status = $3, expires_at = $4, updated_by = $5, updated_at = now() WHERE id = $1', [row.id, name, status, expires, company.userId]);
       await this.audit.record(client, {
         action: 'update',
@@ -419,20 +452,24 @@ export class LinksService {
   // ------------------------------------------------------------------ the public short address
 
   /**
-   * GET /v1/public/links/:code — where /l/<code> goes. Counts the click (not bots; at most 60 counted
-   * clicks per address in 10 minutes). Archived: not found; past its end date: 410 link_expired.
+   * GET /v1/public/links/:code — where /l/<code> goes. Counts the click (not bots, not a HEAD request
+   * — `count: false` —, within the per-link and per-company limits of WD-143). Archived: not found;
+   * past its end date: 410 link_expired.
    */
-  async resolve(code: string, meta: { ip: string | null; userAgent: string | null; referer: string | null }, now = new Date()): Promise<{ url: string }> {
+  async resolve(code: string, meta: { ip: string | null; userAgent: string | null; referer: string | null; count?: boolean }, now = new Date()): Promise<{ url: string }> {
     if (!LINK_CODE.test(String(code))) throw ApiError.notFound();
     const found = await this.database.inTenant(NO_COMPANY, async (client) => {
       await client.query(`SELECT set_config('app.link_code', $1, true)`, [code]);
       return (await client.query<{ id: string; tenant_id: string }>('SELECT id, tenant_id FROM tracking.links WHERE code = $1', [code])).rows[0] ?? null;
     });
     if (!found) throw ApiError.notFound();
-    let counted = !isBot(meta.userAgent);
+    let counted = meta.count !== false && !isBot(meta.userAgent);
     if (counted) {
       try {
-        await checkLimits(this.database.pool, [{ key: `link-click:ip:${meta.ip ?? 'unknown'}`, max: 60, seconds: 10 * 60 }]);
+        await checkLimits(this.database.pool, [
+          { key: `link-click:link:${found.id}`, max: CLICK_LIMITS.linkPerTenMinutes, seconds: 10 * 60 },
+          { key: `link-click:company:${found.tenant_id}`, max: CLICK_LIMITS.companyPerTenMinutes, seconds: 10 * 60 },
+        ]);
       } catch {
         counted = false;
       }

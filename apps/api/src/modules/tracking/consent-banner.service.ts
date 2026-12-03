@@ -16,7 +16,8 @@ import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { checkLimits } from '../identity/request-limits.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { BANNER_LANGUAGES, type BannerLanguage, type BannerTexts, BROWSER_ID, defaultBannerTexts, keyedHash, proofHash, readBannerTexts, safeDestination } from './tracking-rules.js';
-import { siteByKey, upsertVisitor } from './tracking-store.js';
+import { allowedHost, type HitMeta, siteByKey, upsertVisitor } from './tracking-store.js';
+import { hostOf } from './tracking-rules.js';
 
 type BannerRow = {
   id: string;
@@ -54,6 +55,16 @@ function stable(value: unknown): string {
 }
 
 const ACTIONS = { a: 'accept_all', r: 'reject_all', c: 'custom', w: 'withdraw' } as const;
+
+/**
+ * WD-143: banner choices are limited per site and per browser (consent reference), never per address
+ * (behind the web proxy every visitor has the same one). A choice over a limit is answered 429 and the
+ * site script keeps holding back tracking until a later try is kept.
+ */
+export const CONSENT_LIMITS = { sitePerTenMinutes: 1000, refPerTenMinutes: 10 };
+
+/** What became of a banner choice: kept (204), over a limit (429), or not kept (202: bad, unknown site, other domain). */
+export type ConsentOutcome = 'kept' | 'limited' | 'ignored';
 
 @Injectable()
 export class ConsentBannerService {
@@ -163,8 +174,10 @@ export class ConsentBannerService {
         await this.audit.record(client, { action: 'create', record: { type: 'consent_banner', id: rows[0]!.id, label: brand.name }, after: { ...after, texts: Object.keys(texts).join(', '), version: 1 } });
         return;
       }
+      // Only a different set of languages counts, not their order (M11 system test CW12).
+      const languageSet = (list: readonly unknown[]) => [...list].map(String).sort().join(',');
       const wordsChanged =
-        stable(before.texts) !== stable(texts) || before.languages.join(',') !== languages.join(',') || before.default_language !== defaultLanguage || (before.policy_url ?? null) !== policyUrl;
+        stable(before.texts) !== stable(texts) || languageSet(before.languages) !== languageSet(languages) || before.default_language !== defaultLanguage || (before.policy_url ?? null) !== policyUrl;
       const version = before.version + (wordsChanged ? 1 : 0);
       await client.query(
         `UPDATE tracking.banners SET status = $2, version = $3, languages = $4, default_language = $5, texts = $6, policy_url = $7, position = $8, updated_by = $9, updated_at = now() WHERE id = $1`,
@@ -191,29 +204,36 @@ export class ConsentBannerService {
    * GET /v1/public/sites/:siteKey/consent?c=<ref>&x=a|r|c|w&a=0|1&m=0|1&bv=<version>&l=<lang>[&v=<visitor id>]
    * One choice on the banner: kept as a proof (never an address or device). With analytics consent
    * the browser's visitor id names the visitor; when that visitor is a known contact, the choice goes
-   * to their consent ledger.
+   * to their consent ledger. Answered 204 only when the proof was kept: the site script holds back
+   * tracking until then (WD-143).
    */
-  async record(siteKey: string, query: Record<string, unknown>, ip: string | null, now = new Date()): Promise<void> {
+  async record(siteKey: string, query: Record<string, unknown>, meta: HitMeta, now = new Date()): Promise<ConsentOutcome> {
     const ref = typeof query.c === 'string' && BROWSER_ID.test(query.c) ? query.c : null;
     const action = typeof query.x === 'string' ? ACTIONS[query.x as keyof typeof ACTIONS] : undefined;
     const version = Number(query.bv);
     const language = (BANNER_LANGUAGES as readonly unknown[]).includes(query.l) ? (query.l as BannerLanguage) : null;
-    if (!ref || !action || !Number.isInteger(version) || version < 1 || !language) return;
+    if (!ref || !action || !Number.isInteger(version) || version < 1 || !language) return 'ignored';
     const analytics = action === 'accept_all' ? true : action === 'reject_all' || action === 'withdraw' ? false : query.a === '1';
     const marketing = action === 'accept_all' ? true : action === 'reject_all' || action === 'withdraw' ? false : query.m === '1';
-    try {
-      await checkLimits(this.database.pool, [{ key: `site-consent:ip:${ip ?? 'unknown'}`, max: 30, seconds: 10 * 60 }]);
-    } catch {
-      return;
-    }
     const site = await siteByKey(this.database, String(siteKey));
-    if (!site) return;
-    await this.database.inTenant(site.tenant_id, async (client) => {
+    if (!site) return 'ignored';
+    try {
+      await checkLimits(this.database.pool, [
+        { key: `site-consent:site:${site.id}`, max: CONSENT_LIMITS.sitePerTenMinutes, seconds: 10 * 60 },
+        { key: `site-consent:ref:${site.id}:${ref}`, max: CONSENT_LIMITS.refPerTenMinutes, seconds: 10 * 60 },
+      ]);
+    } catch {
+      return 'limited';
+    }
+    return this.database.inTenant(site.tenant_id, async (client): Promise<ConsentOutcome> => {
+      // The same allowed domains as the hits (M11 system test MF2): another site cannot make proofs.
+      const settings = (await client.query<{ allowed_domains: string[] }>('SELECT allowed_domains FROM tracking.site_settings WHERE site_id = $1', [site.id])).rows[0];
+      if (!(await allowedHost(client, site.id, settings, meta, hostOf(this.config.webOrigin) ?? 'localhost')).ok) return 'ignored';
       const banner = (await client.query<{ id: string; version: number; brand_name: string }>(
         `SELECT n.id, n.version, b.name AS brand_name FROM tracking.banners n JOIN tenant.brands b ON b.id = n.brand_id WHERE n.brand_id = $1 AND n.status = 'on'`,
         [site.brand_id],
       )).rows[0];
-      if (!banner || version > banner.version) return;
+      if (!banner || version > banner.version) return 'ignored';
       const raw = analytics && typeof query.v === 'string' && BROWSER_ID.test(query.v) ? query.v : null;
       const visitor = raw ? await upsertVisitor(client, site.id, keyedHash(this.config.authSecret, 'visitor', site.tenant_id, site.id, raw), now) : null;
       const hash = proofHash({ siteId: site.id, consentRef: ref, bannerVersion: version, action, analytics, marketing, language, at: now });
@@ -230,6 +250,7 @@ export class ConsentBannerService {
         if (contactId) await client.query(`UPDATE tracking.consent_proofs SET contact_id = $2 WHERE proof_hash = $1`, [hash, contactId]);
       }
       if (contactId) await this.syncLedger(client, contactId, { analytics, marketing, bannerVersion: version, hash, language, brandName: banner.brand_name }, now);
+      return 'kept';
     });
   }
 

@@ -19,10 +19,55 @@ export const EVENT_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 export const LINK_CODE = /^[A-Za-z0-9]{7}$/;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Text as a person would read it: %-escapes decoded (twice at most), full-width and other look-alike
+ * characters folded (NFKC), lower case. Used only to test for emails and phone numbers.
+ */
+export function plainText(value: string): string {
+  let text = value;
+  for (let round = 0; round < 2 && /%[0-9a-f]{2}/i.test(text); round += 1) {
+    try {
+      text = decodeURIComponent(text);
+    } catch {
+      text = text.replace(/%40/gi, '@');
+      break;
+    }
+  }
+  return text.normalize('NFKC').toLowerCase();
+}
+
+/** An email address, also written "x[at]y", "x (at) y" or "x at y dot example" (WD-142). */
+const EMAIL_LIKE = /@|[[({<]\s*at\s*[\])}>]|\S\s+at\s+\S+\s+dot\s+\S/;
+/** A run of digits with phone separators (+ space ( ) . -). */
+const DIGIT_RUN = /\+?\d[\d\s().-]*\d/g;
+/** WD-142: nine digits or more in one run reads as a phone number (or an account / order number). */
+export const PHONE_DIGITS = 9;
+
+/** True when the text holds something that looks like an email address or a phone number. */
+export function looksPersonal(value: string): boolean {
+  const text = plainText(value);
+  if (EMAIL_LIKE.test(text)) return true;
+  for (const run of text.match(DIGIT_RUN) ?? []) if (run.replace(/\D/g, '').length >= PHONE_DIGITS) return true;
+  return false;
+}
+
+/** A number that could be a phone number: nine digits or more before the decimal point. */
+export function numberLooksPersonal(value: number): boolean {
+  return Math.trunc(Math.abs(value)).toString().replace(/\D/g, '').length >= PHONE_DIGITS || Math.abs(value) >= 1e21;
+}
+
+/** WD-142: path parts that look like an email or a long number are replaced by "[hidden]". */
+export function maskPath(path: string): string {
+  return path
+    .split('/')
+    .map((part) => (part && looksPersonal(part) ? '[hidden]' : part))
+    .join('/');
+}
+
 /** A page path as the script sends it: "/" plus at most 300 characters, never the query or #part. */
 export function readPath(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/')) return '/';
-  const path = value.split(/[?#]/)[0]!.replace(/[\u0000-\u001f\u007f]/g, '');
+  const path = maskPath(value.split(/[?#]/)[0]!.replace(/[\u0000-\u001f\u007f]/g, ''));
   return path.slice(0, 300) || '/';
 }
 
@@ -56,12 +101,12 @@ export function readHitUtm(query: Record<string, unknown>): UtmTags {
 
 /**
  * WD-132: the only fields a custom event may carry (whin.track('name', { … })). Anything else is
- * dropped, as is any value that looks like an email address or a phone number. At most 10 fields;
+ * dropped, as is any value that looks like an email address or a phone number (also %-escaped,
+ * full-width or "[at]" written; numbers with nine digits or more — WD-142). At most 10 fields;
  * text at most 100 characters; numbers finite; true / false.
  */
 export const EVENT_PROPS = ['label', 'category', 'value', 'currency', 'item_id', 'item_name', 'quantity', 'step', 'method', 'plan', 'content_type', 'position', 'variant'] as const;
 export const MAX_PROPS_JSON = 1000;
-const LOOKS_PERSONAL = /@|\+?\d[\d\s().-]{7,}\d/;
 
 export function readProps(value: unknown): { props: Record<string, string | number | boolean>; dropped: number } {
   const props: Record<string, string | number | boolean> = {};
@@ -80,8 +125,8 @@ export function readProps(value: unknown): { props: Record<string, string | numb
       continue;
     }
     if (typeof raw === 'boolean') props[key] = raw;
-    else if (typeof raw === 'number' && Number.isFinite(raw)) props[key] = raw;
-    else if (typeof raw === 'string' && raw.trim() && !LOOKS_PERSONAL.test(raw)) props[key] = raw.trim().slice(0, 100);
+    else if (typeof raw === 'number' && Number.isFinite(raw) && !numberLooksPersonal(raw)) props[key] = raw;
+    else if (typeof raw === 'string' && raw.trim() && !looksPersonal(raw)) props[key] = raw.trim().slice(0, 100);
     else dropped += 1;
   }
   return { props, dropped };

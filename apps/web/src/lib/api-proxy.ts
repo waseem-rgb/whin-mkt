@@ -9,10 +9,13 @@ export const REQUEST_HEADERS = [
   'accept-language',
   'content-type',
   'cookie',
+  // M11 (WD-144): the browser asking not to be tracked; the API honours it for site-script hits.
+  'dnt',
   'idempotency-key',
   // The API refuses changes that don't come from the web app itself (M00-04, same-origin guard).
   'origin',
   'sec-fetch-site',
+  'sec-gpc',
   'user-agent',
   'x-request-id',
   // R1 CW-1: the company the page was loaded for (the API refuses a change for another one).
@@ -57,6 +60,17 @@ export function proxyProblem(
   );
 }
 
+/** The origin of a Referer (scheme, host, port) with a trailing slash; null when it is not http(s). */
+export function refererOrigin(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? `${url.origin}/` : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The headers sent on to the API: only REQUEST_HEADERS, the answer language, and where the request
  * came in (protocol and host). Never the browser's own X-Forwarded-For: a visitor could claim any
@@ -70,6 +84,11 @@ export function forwardHeaders(incoming: Headers, cookieLocale: string | undefin
   }
   const language = apiLanguage(cookieLocale, incoming.get('accept-language'));
   if (language) headers.set('accept-language', language);
+  // M11 system test MF1: the site script's hits and banner choices (/v1/public/sites/…) are checked
+  // against the brand's allowed domains. A same-origin fetch from a page this app hosts sends no
+  // Origin, so the page's address goes on — cut to its origin (no path or query leaves here).
+  const referer = refererOrigin(incoming.get('referer'));
+  if (referer && url.pathname.startsWith('/api/v1/public/')) headers.set('referer', referer);
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
   headers.set('x-forwarded-host', url.host);
   return headers;

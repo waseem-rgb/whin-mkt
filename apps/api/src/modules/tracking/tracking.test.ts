@@ -189,6 +189,62 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       expect(numbers.topSources).toContainEqual({ source: 'google', views: 1 });
       await marketer.get(`/v1/tracking/sites/${brand}/stats`).expect(200);
     });
+
+    it('a hosted page through the web proxy (no Origin; Sec-Fetch-Site: same-origin and the host it came in on) is accepted (M11 system test MF1)', async () => {
+      const webHost = new URL(ORIGIN).host;
+      const viaProxy = (query: Record<string, string>, headers: Record<string, string>) =>
+        request(app.getHttpServer()).get(`/v1/public/sites/${siteKey}/collect`).query(query).set('User-Agent', BROWSER).set(headers).expect(204);
+      const start = await stats();
+      const visitor = browserId();
+      // What the proxy sends: the page's origin as Referer, Sec-Fetch-Site and X-Forwarded-Host.
+      await viaProxy({ e: 'pv', a: '1', v: visitor, p: '/p/lotus/diwali' }, { referer: `${ORIGIN}/`, 'sec-fetch-site': 'same-origin', 'x-forwarded-host': webHost });
+      // A browser that sent no Referer at all (no-referrer pages): the host it came in on.
+      await viaProxy({ e: 'pv', a: '1', v: visitor, p: '/p/lotus/diwali-2' }, { 'sec-fetch-site': 'same-origin', 'x-forwarded-host': webHost });
+      // Not same-origin, or a host that is not allowed: blocked.
+      await viaProxy({ e: 'pv' }, { 'x-forwarded-host': webHost });
+      await viaProxy({ e: 'pv' }, { 'sec-fetch-site': 'same-origin', 'x-forwarded-host': `evil-${tag}.example` });
+      const end = await stats();
+      expect(end.consented - start.consented).toBe(2);
+      expect(end.blocked - start.blocked).toBe(2);
+      const stored = await asAdmin((client) => client.query(`SELECT path FROM tracking.events WHERE site_id = $1 AND path LIKE '/p/lotus/%' ORDER BY path`, [siteId]));
+      expect(stored.rows.map((row) => row.path)).toEqual(['/p/lotus/diwali', '/p/lotus/diwali-2']);
+    });
+
+    it('limits are per site (one company cannot use up another\'s); other sites and bots from them are "blocked" before bots; Sec-GPC / DNT keep nothing (MF2, CW13)', async () => {
+      const start = await stats();
+      // Another site's window is full: this site still counts.
+      await asAdmin((client) => client.query(`INSERT INTO identity.rate_limits (key, count, last_request) VALUES ('v1:site-hit:site:00000000-0000-4000-8000-000000000999', 999999, $1) ON CONFLICT (key) DO UPDATE SET count = 999999, last_request = $1`, [Date.now()]));
+      await hit({ e: 'pv', en: '1' }).expect(204);
+      // A bot pretending to be another site is "blocked", not a bot.
+      await hit({ e: 'pv' }, `https://evil-${tag}.example`, 'Googlebot/2.1').expect(204);
+      // Global Privacy Control or Do Not Track: nothing counted.
+      await hit({ e: 'pv', a: '1', v: browserId(), p: '/gpc' }).set('Sec-GPC', '1').expect(204);
+      await hit({ e: 'pv', en: '1' }).set('DNT', '1').expect(204);
+      let end = await stats();
+      expect(end.views - start.views).toBe(1);
+      expect(end.blocked - start.blocked).toBe(1);
+      expect(end.bots - start.bots).toBe(0);
+      expect((await asAdmin((client) => client.query(`SELECT count(*)::int AS n FROM tracking.events WHERE site_id = $1 AND path = '/gpc'`, [siteId]))).rows[0].n).toBe(0);
+      // This site's own window full: nothing counted, not even as blocked or bot.
+      await asAdmin((client) => client.query(`INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($2, 999999, $1) ON CONFLICT (key) DO UPDATE SET count = 999999, last_request = $1`, [Date.now(), `v1:site-hit:site:${siteId}`]));
+      await hit({ e: 'pv' }).expect(204);
+      await hit({ e: 'pv' }, `https://${host}`, 'Googlebot/2.1').expect(204);
+      end = await stats();
+      expect(end.views - start.views).toBe(1);
+      expect(end.bots - start.bots).toBe(0);
+      await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:site-hit:site:%'`));
+    });
+
+    it('phone numbers (also as numbers) and disguised emails are dropped from event fields; emails and long numbers in paths are hidden (MF3, CW1)', async () => {
+      const visitor = browserId();
+      await hit({ e: 'ev', a: '1', v: visitor, n: 'add_to_cart', p: '/account/priya.sharma@mail.example/orders', pr: JSON.stringify({ label: 919876543210, value: 919876543210, item_id: 'x%40y.example', item_name: 'x\uFF20y.example', category: 'x[at]y.example', quantity: 2 }) }).expect(204);
+      await hit({ e: 'pv', a: '1', v: visitor, p: '/u/919876543210/x' }).expect(204);
+      const rows = await asAdmin((client) => client.query(`SELECT kind, path, props FROM tracking.events WHERE site_id = $1 AND (path LIKE '/account/%' OR path LIKE '/u/%') ORDER BY kind`, [siteId]));
+      expect(rows.rows).toEqual([
+        { kind: 'event', path: '/account/[hidden]/orders', props: { quantity: 2 } },
+        { kind: 'page_view', path: '/u/[hidden]/x', props: {} },
+      ]);
+    });
   });
 
   describe('M11-01 known visitors', () => {
@@ -219,6 +275,16 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       expect((await linkedOf()).length).toBe(1);
       const audit = await asAdmin((client) => client.query(`SELECT after FROM audit.entries WHERE record_type = 'contact' AND record_id = $1 AND after ? 'websiteVisitorLinked'`, [contactId]));
       expect(audit.rows[0].after).toMatchObject({ websiteVisitorLinked: 'email_click', visitsAddedToTimeline: 2 });
+    });
+
+    it('a used click stays used even when its browser is later linked to someone else (CW5)', async () => {
+      // The browser the click named is later linked elsewhere (its identified_ref changes).
+      await asAdmin((client) => client.query(`UPDATE tracking.visitors SET identified_ref = 'form:00000000-0000-4000-8000-000000000001' WHERE identified_ref = $1`, [`click:${clickId}`]));
+      const other = browserId();
+      await hit({ e: 'pv', a: '1', v: other, m: '1', p: '/again', wmc: clickId }).expect(204);
+      const linked = await asAdmin((client) => client.query('SELECT count(*)::int AS n FROM tracking.visitors WHERE contact_id = $1', [contactId]));
+      expect(linked.rows[0].n).toBe(1);
+      expect((await asAdmin((client) => client.query('SELECT count(*)::int AS n FROM tracking.used_refs WHERE ref = $1', [`click:${clickId}`]))).rows[0].n).toBe(1);
     });
 
     it('a click older than 30 minutes or of another brand names nobody', async () => {
@@ -292,10 +358,11 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
     it('each choice is kept as a proof; a known visitor\'s choice goes to the consent ledger (given, then withdrawn)', async () => {
       const ref = browserId();
       const visitorRaw = browserId();
-      const consent = (query: Record<string, string>) => request(app.getHttpServer()).get(`/v1/public/sites/${siteKey}/consent`).query(query).expect(204);
+      const consent = (query: Record<string, string>, status = 204) => request(app.getHttpServer()).get(`/v1/public/sites/${siteKey}/consent`).query(query).set('Origin', `https://${host}`).expect(status);
       await consent({ c: ref, x: 'r', bv: '2', l: 'en' });
-      await consent({ c: ref, x: 'a', bv: '3', l: 'en' });
-      await consent({ c: 'short', x: 'a', bv: '2', l: 'en' });
+      // Not kept (a newer version than the banner's, a bad reference): 202, so the script keeps waiting.
+      await consent({ c: ref, x: 'a', bv: '3', l: 'en' }, 202);
+      await consent({ c: 'short', x: 'a', bv: '2', l: 'en' }, 202);
       const proofs = await asAdmin((client) => client.query('SELECT action, analytics, marketing, banner_version, proof_hash, contact_id FROM tracking.consent_proofs WHERE consent_ref = $1', [ref]));
       expect(proofs.rows).toEqual([{ action: 'reject_all', analytics: false, marketing: false, banner_version: 2, proof_hash: expect.stringMatching(/^[0-9a-f]{64}$/), contact_id: null }]);
       // A known visitor (linked through a fresh email click) accepts everything, then withdraws.
@@ -314,6 +381,57 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       const numbers = (await owner.get(`/v1/tracking/banners/${brand}`).expect(200)).body.choices30;
       expect(numbers).toEqual({ acceptAll: 1, rejectAll: 1, custom: 0, withdraw: 1 });
     });
+
+    it('choices from another site are not kept; limits are per browser and per site, and a choice over a limit is answered 429 (never silently dropped) (MF2)', async () => {
+      const proofs = async (ref: string) => (await asAdmin((client) => client.query('SELECT count(*)::int AS n FROM tracking.consent_proofs WHERE consent_ref = $1', [ref]))).rows[0].n as number;
+      const call = (ref: string, origin: string) => request(app.getHttpServer()).get(`/v1/public/sites/${siteKey}/consent`).query({ c: ref, x: 'r', bv: '2', l: 'en' }).set('Origin', origin);
+      const evil = browserId();
+      for (let i = 0; i < 3; i += 1) await call(evil, 'https://evil.example').expect(202);
+      expect(await proofs(evil)).toBe(0);
+      // One browser: at most 10 choices in 10 minutes; the 11th is 429 and not kept.
+      const busy = browserId();
+      for (let i = 0; i < 10; i += 1) await call(busy, `https://${host}`).expect(204);
+      await call(busy, `https://${host}`).expect(429);
+      expect(await proofs(busy)).toBe(10);
+      // That browser's limit does not touch anyone else's.
+      const genuine = browserId();
+      await call(genuine, `https://${host}`).expect(204);
+      expect(await proofs(genuine)).toBe(1);
+      // Another site's full window does not touch this site; this site's own full window: 429.
+      await asAdmin((client) => client.query(`INSERT INTO identity.rate_limits (key, count, last_request) VALUES ('v1:site-consent:site:00000000-0000-4000-8000-000000000999', 999999, $1) ON CONFLICT (key) DO UPDATE SET count = 999999, last_request = $1`, [Date.now()]));
+      await call(browserId(), `https://${host}`).expect(204);
+      await asAdmin((client) => client.query(`INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($2, 999999, $1) ON CONFLICT (key) DO UPDATE SET count = 999999, last_request = $1`, [Date.now(), `v1:site-consent:site:${siteId}`]));
+      const late = browserId();
+      await call(late, `https://${host}`).expect(429);
+      expect(await proofs(late)).toBe(0);
+      await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:site-consent:%'`));
+    });
+
+    it('only the order of the languages changed: the version stays (CW12)', async () => {
+      const current = (await owner.get(`/v1/tracking/banners/${brand}`).expect(200)).body.banner;
+      const saved = (await owner.put(`/v1/tracking/banners/${brand}`).send({ status: current.status, languages: [...current.languages].reverse(), defaultLanguage: current.defaultLanguage, texts: current.texts, policyUrl: current.policyUrl, position: current.position }).expect(200)).body.banner;
+      expect(saved.languages).toEqual([...current.languages].reverse());
+      expect(saved.version).toBe(current.version);
+    });
+  });
+
+  describe('M11-01 merged contacts (CW2)', () => {
+    it('merging moves the website visitors to the surviving contact', async () => {
+      const make = async (name: string) => {
+        const email = `${name}.${tag}@track.example`;
+        emails.push(email);
+        return (await owner.post('/v1/contacts').send({ firstName: name, email, brandIds: [brand] }).expect(201)).body.id as string;
+      };
+      const survivor = await make('keep');
+      const merged = await make('gone');
+      await asAdmin(async (client) => {
+        await client.query(`SELECT set_config('app.tenant_id', $1, false)`, [LOTUS_ID]);
+        await client.query(`INSERT INTO tracking.visitors (site_id, visitor_hash, contact_id, identified_via) VALUES ($1, $2, $3, 'form')`, [siteId, 'c'.repeat(64), merged]);
+      });
+      await owner.post('/v1/contacts/merge').send({ survivorId: survivor, mergedId: merged }).expect((response) => expect(response.status).toBeLessThan(300));
+      const rows = await asAdmin((client) => client.query('SELECT contact_id FROM tracking.visitors WHERE site_id = $1 AND visitor_hash = $2', [siteId, 'c'.repeat(64)]));
+      expect(rows.rows).toEqual([{ contact_id: survivor }]);
+    });
   });
 
   describe('M11-01 retention and erasure', () => {
@@ -321,8 +439,15 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       const visitor = browserId();
       await hit({ e: 'pv', a: '1', v: visitor, p: '/old' }).expect(204);
       await asAdmin((client) => client.query(`UPDATE tracking.events SET occurred_at = now() - interval '200 days' WHERE site_id = $1 AND path = '/old'`, [siteId]));
+      // A visitor last seen before the retention days goes even with a consent proof (CW3); the proof stays.
+      const oldVisitor = browserId();
+      const oldRef = browserId();
+      await request(app.getHttpServer()).get(`/v1/public/sites/${siteKey}/consent`).query({ c: oldRef, x: 'a', bv: '2', l: 'en', v: oldVisitor }).set('Origin', `https://${host}`).expect(204);
+      await asAdmin((client) => client.query(`UPDATE tracking.visitors SET last_seen_at = now() - interval '200 days' WHERE id = (SELECT visitor_id FROM tracking.consent_proofs WHERE consent_ref = $1)`, [oldRef]));
       const purged = await app.get(SiteTrackingService).purgeCompany(LOTUS_ID);
       expect(purged.events).toBeGreaterThanOrEqual(1);
+      expect(purged.visitors).toBeGreaterThanOrEqual(1);
+      expect((await asAdmin((client) => client.query('SELECT visitor_id FROM tracking.consent_proofs WHERE consent_ref = $1', [oldRef]))).rows).toEqual([{ visitor_id: null }]);
       expect((await asAdmin((client) => client.query(`SELECT count(*)::int AS n FROM tracking.events WHERE site_id = $1 AND path = '/old'`, [siteId]))).rows[0].n).toBe(0);
 
       const created = (await owner.post('/v1/privacy/requests').send({ contactId, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
@@ -396,8 +521,18 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       expect(answer.url).toBe(link.targetUrl);
       await go('Slackbot-LinkExpanding 1.0').expect(200);
       await request(app.getHttpServer()).get('/v1/public/links/nope!!!').expect(404);
+      // A HEAD request (count=0) is not a click (CW9).
+      await request(app.getHttpServer()).get(`/v1/public/links/${link.code}`).query({ count: '0' }).set('User-Agent', BROWSER).expect(200);
+      // Another link's (or company's) full window does not stop this link's clicks (MF2).
+      await asAdmin((client) => client.query(`INSERT INTO identity.rate_limits (key, count, last_request) VALUES ('v1:link-click:link:00000000-0000-4000-8000-000000000999', 999999, $1) ON CONFLICT (key) DO UPDATE SET count = 999999, last_request = $1`, [Date.now()]));
+      await go().expect(200);
       const listed = (await viewer.get('/v1/tracking/links').query({ brandId: brand }).expect(200)).body;
-      expect(listed.items.find((item: { id: string }) => item.id === link.id).clicks).toBe(1);
+      expect(listed.items.find((item: { id: string }) => item.id === link.id).clicks).toBe(2);
+      // This link's own full window: the click still opens the page, but is not counted.
+      await asAdmin((client) => client.query(`INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($2, 999999, $1) ON CONFLICT (key) DO UPDATE SET count = 999999, last_request = $1`, [Date.now(), `v1:link-click:link:${link.id}`]));
+      await go().expect(200);
+      expect((await viewer.get(`/v1/tracking/links/${link.id}`).expect(200)).body.clicks).toBe(2);
+      await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:link-click:%'`));
       // The page it opens: the script sends wl=<code>; the stored view names the link.
       const visitor = browserId();
       await hit({ e: 'pv', a: '1', v: visitor, p: '/diwali', wl: link.code, us: 'qr', um: 'print', uc: 'diwali-2026' }).expect(204);
@@ -422,6 +557,26 @@ describe('Website tracking, consent banner and short links (M11-01, M11-02, M11-
       expect(made.created).toBe(2);
       expect(made.items.map((item: { name: string }) => item.name).sort()).toEqual(['SMS', 'WhatsApp']);
       await owner.post('/v1/tracking/links/bulk').send({ brandId: brand, items: Array.from({ length: 101 }, () => items[0]) }).expect(400);
+      // A bad shared end date is a 400 on expiresAt, not a crash (CW6).
+      const badDate = (await owner.post('/v1/tracking/links/bulk').send({ brandId: brand, destination: `https://${host}/diwali`, expiresAt: 'not-a-date', items }).expect(400)).body;
+      expect(badDate.error.fields).toContainEqual({ field: 'expiresAt', code: 'field_invalid', message: expect.any(String) });
+    });
+
+    it('an end date typed as a day ends at midnight in the company\'s time zone (India: 23:59:59 IST) (CW7)', async () => {
+      const made = (await owner.post('/v1/tracking/links').send({ brandId: brand, name: 'Ends on a day', destination: `https://${host}/x`, utm: { source: 'qr', medium: 'print', campaign: 'diwali-2026' }, expiresAt: '2027-01-04' }).expect(201)).body;
+      expect(made.expiresAt).toBe('2027-01-04T18:29:59.000Z');
+      const changed = (await owner.put(`/v1/tracking/links/${made.id}`).send({ expiresAt: '2027-02-01' }).expect(200)).body;
+      expect(changed.expiresAt).toBe('2027-02-01T18:29:59.000Z');
+      const bulk = (await owner.post('/v1/tracking/links/bulk').send({ brandId: brand, destination: `https://${host}/x`, expiresAt: '2027-01-04', items: [{ name: 'Bulk day', utm: { source: 'sms', medium: 'sms', campaign: 'diwali-2026' } }] }).expect(201)).body;
+      expect(bulk.items[0].expiresAt).toBe('2027-01-04T18:29:59.000Z');
+    });
+
+    it('Agency may only use campaigns of its own brands, not campaigns with no brand (CW8)', async () => {
+      const lotusHome = (await agency.get('/v1/tracking/links/options').expect(200)).body.brands[0].id as string;
+      const noBrand = (await asAdmin((client) => client.query<{ id: string }>(`SELECT id FROM campaigns.campaigns WHERE tenant_id = $1 AND brand_id IS NULL AND status <> 'archived' LIMIT 1`, [LOTUS_ID]))).rows[0]?.id;
+      expect(noBrand).toBeDefined();
+      const refused = (await agency.post('/v1/tracking/links').send({ brandId: lotusHome, name: 'Agency try', destination: 'https://shop.partner.example/x', otherDomainOk: true, campaignId: noBrand, utm: { source: 'qr', medium: 'print', campaign: 'x' } }).expect(400)).body;
+      expect(refused.error.fields).toContainEqual({ field: 'campaignId', code: 'invalid_choice', message: expect.any(String) });
     });
   });
 });

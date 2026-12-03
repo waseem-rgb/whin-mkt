@@ -642,6 +642,10 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
         [...this.columns(values), company.userId, survivorId],
       );
       const moved = await client.query('UPDATE contacts.events SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
+      // M11: the merged contact's website visitors (and their banner proofs) go with them, so new
+      // visits land on the surviving contact and erasing it deletes them too (M11 system test CW2).
+      await client.query('UPDATE tracking.visitors SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
+      await client.query('UPDATE tracking.consent_proofs SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
       // Each side's current choice per purpose, before the merged contact's records are copied.
       const beforeCopy = await this.consent.summaries(client, [survivorId, mergedId]);
       const copied = await client.query(

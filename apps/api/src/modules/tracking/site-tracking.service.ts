@@ -26,10 +26,9 @@ import { PageRenderService } from '../pages/page-render.service.js';
 import { PagesPublicService } from '../pages/pages-public.service.js';
 import { ConsentBannerService } from './consent-banner.service.js';
 import { BROWSER_ID, domainAllowed, EVENT_NAME, EVENT_PROPS, hostOf, isBot, keyedHash, LINK_CODE, readDomain, readHitUtm, readPath, readProps, UUID } from './tracking-rules.js';
-import { brandScope, bumpStats, NO_COMPANY, siteByKey, type SiteRef, upsertVisitor, type VisitorRow } from './tracking-store.js';
+import { allowedHost, brandScope, bumpStats, type HitMeta, limitKeyPart, NO_COMPANY, siteByKey, type SiteRef, type SiteSettings as Settings, upsertVisitor, type VisitorRow } from './tracking-store.js';
 
-export type HitMeta = { ip: string | null; userAgent: string | null; origin: string | null; referer: string | null };
-type Settings = { allowed_domains: string[]; last_seen_at: Date | null; last_seen_host: string | null; checked_at: Date | null; check_result: string | null; checked_host: string | null };
+export type { HitMeta } from './tracking-store.js';
 
 /** WD-131: the script counts as installed when it reported a hit in the last 7 days. */
 const INSTALLED_DAYS = 7;
@@ -37,6 +36,11 @@ const INSTALLED_DAYS = 7;
 const CLICK_WINDOW_MS = 30 * 60_000;
 const DAY = 86_400_000;
 const PURGE_MINUTES = 60;
+/**
+ * WD-143: limits per site (one company can never use up another's), per visitor where there is one;
+ * 10-minute windows. Never per address: behind the web proxy every visitor has the same one.
+ */
+export const HIT_LIMITS = { sitePerTenMinutes: 6000, visitorPerTenMinutes: 300, siteEventsPerTenMinutes: 3000, visitorEventsPerTenMinutes: 100 };
 
 @Injectable()
 export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
@@ -246,47 +250,45 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------------ hits from the site script
 
-  /** WD-131: the page's own host must be allowed (its allowed domains, verified page domains, this app). Empty list: any. */
-  private async allowedHost(client: pg.PoolClient, siteId: string, settings: Settings | undefined, meta: HitMeta): Promise<{ ok: boolean; host: string | null }> {
-    const host = hostOf(meta.origin) ?? hostOf(meta.referer);
-    const list = settings?.allowed_domains ?? [];
-    if (!list.length) return { ok: true, host };
-    if (!host) return { ok: false, host };
-    if (host === this.webHost || domainAllowed(host, list)) return { ok: true, host };
-    const page = await client.query(`SELECT 1 FROM pages.domains WHERE site_id = $1 AND domain = $2 AND status = 'verified'`, [siteId, host]);
-    return { ok: (page.rowCount ?? 0) > 0, host };
-  }
-
   /**
    * GET /v1/public/sites/:siteKey/collect — e=pv (page view), e=ev (custom event), e=id (identify).
    * Consent flags from the script: a=1 analytics (then v = visitor id, s = session id), m=1 marketing.
-   * Always answered "received" with nothing in it.
+   * Always answered "received" with nothing in it. Order (WD-144): the site's limits first, then the
+   * allowed domains, then bots, then the browser's Do-Not-Track / Global Privacy Control signal.
    */
   async collect(siteKey: string, query: Record<string, unknown>, meta: HitMeta, now = new Date()): Promise<void> {
     const kind = query.e;
     if (kind !== 'pv' && kind !== 'ev' && kind !== 'id') return;
     const site = await siteByKey(this.database, String(siteKey));
     if (!site) return;
-    if (isBot(meta.userAgent) || query.wd === '1') {
-      await this.database.inTenant(site.tenant_id, (client) => bumpStats(client, site.id, now, { bots: 1 }));
-      return;
+    const analyticsId = query.a === '1' && typeof query.v === 'string' && BROWSER_ID.test(query.v) ? keyedHash(this.config.authSecret, 'visitor', site.tenant_id, site.id, query.v) : null;
+    const limits = [{ key: `site-hit:site:${site.id}`, max: HIT_LIMITS.sitePerTenMinutes, seconds: 10 * 60 }];
+    if (analyticsId) limits.push({ key: `site-hit:v:${site.id}:${limitKeyPart(analyticsId)}`, max: HIT_LIMITS.visitorPerTenMinutes, seconds: 10 * 60 });
+    if (kind === 'ev') {
+      limits.push({ key: `site-event:site:${site.id}`, max: HIT_LIMITS.siteEventsPerTenMinutes, seconds: 10 * 60 });
+      if (analyticsId) limits.push({ key: `site-event:v:${site.id}:${limitKeyPart(analyticsId)}`, max: HIT_LIMITS.visitorEventsPerTenMinutes, seconds: 10 * 60 });
     }
     try {
-      await checkLimits(this.database.pool, [{ key: `site-hit:ip:${meta.ip ?? 'unknown'}`, max: 300, seconds: 10 * 60 }, ...(kind === 'ev' ? [{ key: `site-event:ip:${meta.ip ?? 'unknown'}`, max: 100, seconds: 10 * 60 }] : [])]);
+      await checkLimits(this.database.pool, limits);
     } catch {
       return;
     }
     await this.database.inTenant(site.tenant_id, async (client) => {
       const settings = (await client.query<Settings>('SELECT * FROM tracking.site_settings WHERE site_id = $1', [site.id])).rows[0];
-      const allowed = await this.allowedHost(client, site.id, settings, meta);
+      const allowed = await allowedHost(client, site.id, settings, meta, this.webHost);
       if (!allowed.ok) {
         await bumpStats(client, site.id, now, { blocked: 1 });
         return;
       }
+      if (isBot(meta.userAgent) || query.wd === '1') {
+        await bumpStats(client, site.id, now, { bots: 1 });
+        return;
+      }
       await this.seen(client, site, settings, allowed.host, now);
-      const analytics = query.a === '1' && typeof query.v === 'string' && BROWSER_ID.test(query.v);
-      const visitor = analytics ? await upsertVisitor(client, site.id, keyedHash(this.config.authSecret, 'visitor', site.tenant_id, site.id, query.v as string), now) : null;
-      const marketing = analytics && query.m === '1';
+      // The browser asks not to be tracked (DNT / Sec-GPC): nothing is counted or kept (WD-144).
+      if (meta.privacySignal) return;
+      const visitor = analyticsId ? await upsertVisitor(client, site.id, analyticsId, now) : null;
+      const marketing = Boolean(analyticsId) && query.m === '1';
       if (kind === 'pv') {
         // lc=1: consent came after this page's anonymous count (the view is not counted twice).
         const counted = query.lc === '1' ? 0 : 1;
@@ -400,10 +402,12 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
    */
   private async identify(client: pg.PoolClient, site: SiteRef, visitor: VisitorRow, link: { contactId: string; via: 'email_click' | 'whatsapp_click' | 'sms_click' | 'form'; ref: string }, now: Date): Promise<void> {
     if (visitor.contact_id === link.contactId) return;
-    const used = await client.query('SELECT 1 FROM tracking.visitors WHERE identified_ref = $1', [link.ref]);
+    // Each click or form answer names a browser once, even after that browser is linked to someone else (CW5).
+    const used = await client.query('SELECT 1 FROM tracking.used_refs WHERE ref = $1', [link.ref]);
     if (used.rowCount) return;
     const contact = await client.query('SELECT 1 FROM contacts.contacts WHERE id = $1 AND erased_at IS NULL', [link.contactId]);
     if (!contact.rowCount) return;
+    await client.query('INSERT INTO tracking.used_refs (ref, used_at) VALUES ($1, $2) ON CONFLICT DO NOTHING', [link.ref, now]);
     // WD-132: a browser that was another person's (a shared computer) keeps its earlier visits with them.
     if (visitor.contact_id) await client.query('UPDATE tracking.events SET on_timeline = true WHERE visitor_id = $1', [visitor.id]);
     await client.query(`UPDATE tracking.visitors SET contact_id = $2, identified_via = $3, identified_ref = $4, identified_at = $5 WHERE id = $1`, [visitor.id, link.contactId, link.via, link.ref, now]);
@@ -423,7 +427,11 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------------ retention
 
-  /** WD-131: visit-level data older than the pack's retention days goes (consent proofs after their own days). */
+  /**
+   * WD-131 / WD-145: visit-level data older than the pack's retention days goes — events, short-link
+   * clicks and the visitors themselves (and so their link to a contact), even when they have a consent
+   * proof: the proof stays for its own days, without the visitor. Used click / form references too.
+   */
   async purgeCompany(tenantId: string, now = new Date()): Promise<{ events: number; visitors: number; clicks: number; proofs: number }> {
     return this.database.inTenant(tenantId, async (client) => {
       const pack = this.packs.get(await this.country(client));
@@ -431,8 +439,9 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
       const proofCutoff = new Date(now.getTime() - (pack.tracking?.consentProofDays ?? 1095) * DAY);
       const events = await client.query('DELETE FROM tracking.events WHERE occurred_at < $1', [cutoff]);
       const proofs = await client.query('DELETE FROM tracking.consent_proofs WHERE given_at < $1', [proofCutoff]);
-      const visitors = await client.query('DELETE FROM tracking.visitors v WHERE last_seen_at < $1 AND NOT EXISTS (SELECT 1 FROM tracking.consent_proofs p WHERE p.visitor_id = v.id)', [cutoff]);
+      const visitors = await client.query('DELETE FROM tracking.visitors WHERE last_seen_at < $1', [cutoff]);
       const clicks = await client.query('DELETE FROM tracking.link_clicks WHERE clicked_at < $1', [cutoff]);
+      await client.query('DELETE FROM tracking.used_refs WHERE used_at < $1', [cutoff]);
       return { events: events.rowCount ?? 0, visitors: visitors.rowCount ?? 0, clicks: clicks.rowCount ?? 0, proofs: proofs.rowCount ?? 0 };
     });
   }
@@ -440,5 +449,7 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
   async purgeEverywhere(now = new Date()): Promise<void> {
     const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT tracking.companies_with_data() AS id'));
     for (const { id } of rows) await this.purgeCompany(id, now);
+    // The per-site / per-visitor / per-link limit counters of finished windows (WD-143).
+    await this.database.pool.query(`DELETE FROM identity.rate_limits WHERE (key LIKE 'v1:site-%' OR key LIKE 'v1:link-click:%') AND last_request < $1`, [now.getTime() - 60 * 60_000]);
   }
 }

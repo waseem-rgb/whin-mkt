@@ -14,6 +14,8 @@ import {
   keyedHash,
   LINK_CODE,
   linkTarget,
+  looksPersonal,
+  maskPath,
   newLinkCode,
   normaliseUtm,
   proofHash,
@@ -32,6 +34,26 @@ describe('hits (M11-01)', () => {
     expect(readPath('/diwali/gifts?email=a@b.example#top')).toBe('/diwali/gifts');
     expect(readPath('https://evil.example/')).toBe('/');
     expect(readPath('/' + 'a'.repeat(400))).toHaveLength(300);
+  });
+
+  it('path parts that look like an email or a long number are hidden (M11 system test CW1, WD-142)', () => {
+    expect(readPath('/account/priya.sharma@mail.example/orders')).toBe('/account/[hidden]/orders');
+    expect(readPath('/account/priya%40mail.example')).toBe('/account/[hidden]');
+    expect(readPath('/u/919876543210/x')).toBe('/u/[hidden]/x');
+    expect(readPath('/blog/2026-12-04-diwali')).toBe('/blog/2026-12-04-diwali');
+    expect(maskPath('/p/lotus-home/diwali-gift-guide')).toBe('/p/lotus-home/diwali-gift-guide');
+  });
+
+  it('emails are found after %-decoding, NFKC folding and [at] disguises; phones by nine digits or more (M11 system test MF3)', () => {
+    for (const text of ['x%40y.example', 'x%2540y.example', 'x\uFF20y.example', 'x[at]y.example', 'x (at) y.example', 'meera at mail dot example', '+91 98765 43210', '919876543210', '\uFF19\uFF11\uFF19\uFF18\uFF17\uFF16\uFF15\uFF14\uFF13\uFF12'])
+      expect(looksPersonal(text), text).toBe(true);
+    for (const text of ['LAMP-7', '2026-12-04', 'gold plan', 'what to look at', '%E0%A4%A']) expect(looksPersonal(text), text).toBe(false);
+  });
+
+  it('numbers with nine digits or more are dropped from event fields (M11 system test MF3)', () => {
+    const { props, dropped } = readProps(JSON.stringify({ label: 919876543210, value: 919876543210, quantity: 3, position: 12345678, item_id: 'x%40y.example', item_name: 'x\uFF20y.example', category: 'x[at]y.example' }));
+    expect(props).toEqual({ quantity: 3, position: 12345678 });
+    expect(dropped).toBe(5);
   });
 
   it('UTM tags from the short query names, lower case and trimmed', () => {
