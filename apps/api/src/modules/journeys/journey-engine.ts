@@ -435,7 +435,6 @@ export class JourneyEngine implements OnModuleInit, OnModuleDestroy {
         try {
           result = await this.actions.external(ctx, now);
         } catch (error) {
-          if (process.env.JOURNEY_DEBUG) console.error(error);
           result = { status: 'failed', outcome: error instanceof ApiError ? error.code : 'step_error', retry: true };
         }
       }
