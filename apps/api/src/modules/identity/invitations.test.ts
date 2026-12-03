@@ -27,7 +27,7 @@ describe('inviting people by email (M00-04)', () => {
     expect(created.body).toMatchObject({ email, role: 'marketer', expired: false, invitedBy: 'Priya Sharma' });
     const days = (Date.parse(created.body.expiresAt) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.9);
-    expect(days).toBeLessThanOrEqual(7);
+    expect(days).toBeLessThanOrEqual(7.001); // DB clock may run slightly ahead of the test clock
 
     const message = mailer.lastTo(email)!;
     expect(message.subject).toBe('Priya Sharma invited you to Lotus Retail on WHIN-MKT');
