@@ -1410,11 +1410,11 @@
    ],
    "priority": "Should",
    "size": "M",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M07-04-shared-inbox-for-replies",
    "startedAt": "2026-12-03",
-   "builtAt": null,
+   "builtAt": "2026-12-03",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06 closed (--force)."
