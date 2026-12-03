@@ -385,6 +385,27 @@ export class LinksService {
   }
 
   /**
+   * M12-02: a short link made by another module inside its own transaction (a social post's link per
+   * network), with the same checks as POST /v1/tracking/links: the UTM rules, the brand's domains
+   * ("use anyway" only when `otherDomainOk`), the campaign of the brand. Field problems come back
+   * under `prefix`. Audited like every link.
+   */
+  async createWithin(client: pg.PoolClient, company: CompanyContext, brand: { id: string; name: string }, input: { name: string; destination: string; utm: { source: string; medium: string; campaign: string; content?: string }; campaignId: string | null; otherDomainOk: boolean }, prefix: string): Promise<{ id: string; code: string; shortUrl: string }> {
+    const problems: FieldProblem[] = [];
+    const link = this.readLink({ name: input.name.slice(0, 120), destination: input.destination, utm: input.utm, campaignId: input.campaignId, otherDomainOk: input.otherDomainOk }, prefix, {}, problems);
+    const check = await this.validate(client, company, brand.id, link, prefix, await this.rulesOf(client), await this.brandDomains(client, brand.id), problems);
+    if (problems.length) throw ApiError.invalidFields(problems);
+    const id = await this.insert(client, company, brand, link, check);
+    const code = (await client.query<{ code: string }>('SELECT code FROM tracking.links WHERE id = $1', [id])).rows[0]!.code;
+    return { id, code, shortUrl: this.shortUrl(code) };
+  }
+
+  /** M12-02: the UTM sources the company's rules allow (a social post's network falls back to "social"). */
+  async allowedSources(client: pg.PoolClient): Promise<string[]> {
+    return (await this.rulesOf(client)).sources;
+  }
+
+  /**
    * POST /v1/tracking/links/bulk { brandId, campaignId?, destination?, expiresAt?, otherDomainOk?, items: [{ … } | { activityId }] }
    * Up to 100 links in one go, all checked first (nothing is made when one is wrong).
    */

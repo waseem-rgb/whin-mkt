@@ -138,6 +138,23 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     }
   }
 
+  // M12-02: social posting — the default best times per network (when a brand has too few posts of its
+  // own) and whether the promotional window applies to public posts.
+  const social = pack.object('social', { optional: true });
+  if (social) {
+    social.boolean('promotionalWindowApplies');
+    social.string('note');
+    const times = social.object('bestTimes');
+    for (const network of ['facebook', 'instagram', 'linkedin', 'x', 'youtube']) {
+      for (const slot of times?.list(network, { min: 1 }) ?? []) {
+        const days = slot.value.days;
+        if (!Array.isArray(days) || days.length === 0 || days.some((day) => !Number.isInteger(day) || (day as number) < 1 || (day as number) > 7)) slot.problem('days', 'use ISO weekdays 1 (Monday) to 7 (Sunday)');
+        slot.string('time', { pattern: HH_MM });
+      }
+    }
+    for (const key of Object.keys(times?.value ?? {})) if (!['facebook', 'instagram', 'linkedin', 'x', 'youtube'].includes(key)) times?.problem(key, 'unknown network');
+  }
+
   const quietHours = pack.object('quietHours');
   for (const key of Object.keys(quietHours?.value ?? {})) {
     const window = quietHours?.object(key);

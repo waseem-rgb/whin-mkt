@@ -472,7 +472,8 @@ describe('Brand kits and the asset library over the API (M05-01, M05-02)', () =>
     expect(banner.usage).toContainEqual({ type: 'campaign', id: DIWALI, slot: 'asset', label: 'Diwali offer', href: `/campaigns/${DIWALI}?tab=assets` });
     // M06-02: the seeded block-built email shows the banner too (other test files may add more).
     expect(banner.usage).toContainEqual(expect.objectContaining({ type: 'template', id: '7e3a0000-0000-4000-8000-100000000005', slot: 'email_image', href: '/content/templates/7e3a0000-0000-4000-8000-100000000005' }));
-    expect(banner.usage.filter((use: { type: string }) => use.type !== 'template')).toHaveLength(1);
+    // M12-02: the seeded social posts show it too.
+    expect(banner.usage.filter((use: { type: string }) => use.type !== 'template' && use.type !== 'social_post')).toHaveLength(1);
     expect(banner.canDelete).toBe(false);
     expect((await owner.delete(`/v1/assets/${DIWALI_BANNER}`).expect(409)).body.error.code).toBe('asset_in_use');
     const logo = (await viewer.get(`/v1/assets/${LOTUS_LOGO}`).expect(200)).body;

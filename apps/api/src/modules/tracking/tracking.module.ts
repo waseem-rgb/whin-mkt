@@ -28,6 +28,6 @@ import { PublicTrackingController, TrackingController } from './tracking.control
     { provide: SITE_CRAWLER, useFactory: () => new MockSiteCrawler() },
     { provide: LINK_CHECKER, useFactory: () => new MockLinkChecker() },
   ],
-  exports: [SiteTrackingService],
+  exports: [SiteTrackingService, LinksService],
 })
 export class TrackingModule {}

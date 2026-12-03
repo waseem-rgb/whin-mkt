@@ -27,6 +27,7 @@ import { seedAnalyticsSamples } from './seed-analytics.ts';
 import { seedReportSamples } from './seed-reports.ts';
 import { seedPageAnalyticsSeo } from './seed-page-analytics-seo.ts';
 import { seedTrackingSamples, syncSampleConsentedStats } from './seed-tracking.ts';
+import { seedSocialSamples } from './seed-social.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -209,6 +210,7 @@ export async function seed(adminUrl: string, password: string, log = console.log
       // M11 system test CW10: Lotus Home's numbers with consent from those sample events (Overview and Pages agree).
       if (company.country === 'IN') await syncSampleConsentedStats(client, SEED_PAGES.lotusSite);
       // M10-01, M10-05: Lotus Retail's shared "Weekly overview" dashboard and one earlier Analyst weekly report per company (Lotus in English, Desert Bloom in Arabic) in the Inbox.
+      await seedSocialSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test'), manager: person('manager@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test'), manager: null });
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');

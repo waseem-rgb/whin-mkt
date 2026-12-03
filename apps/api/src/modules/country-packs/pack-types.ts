@@ -130,6 +130,17 @@ export type CountryPack = {
     banner?: Record<BannerTextKey, LocalText>;
     note: string;
   };
+  /**
+   * M12-02: social posting. `bestTimes`: each network's default posting times in the company's time
+   * zone (ISO weekdays, 1 = Monday), used until a brand has enough published posts of its own.
+   * `promotionalWindowApplies`: whether public posts follow the promotional window (they are not
+   * messages to a person, WD-150).
+   */
+  social?: {
+    promotionalWindowApplies: boolean;
+    bestTimes: Record<'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube', Array<{ days: number[]; time: string }>>;
+    note: string;
+  };
   /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */
   privacy?: {
     rightsResponseDays: number;

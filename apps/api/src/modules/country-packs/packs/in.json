@@ -201,6 +201,82 @@
     },
     "note": "Working decision (autopilot, M08 wave 3; M11 wave 1, WD-131 to WD-134): the DPDP Act 2023 treats consent as the basis for processing personal data and its rules are not yet final for cookies and analytics. Without analytics consent the site script sends only an anonymous count (no id, no storage, no page address, no UTM); with it, a first-party visitor id (browser storage, kept as a keyed hash on our side). Visit-level data is deleted after retentionDays; consent proofs after consentProofDays. Confirm with the advisor."
   },
+  "social": {
+    "promotionalWindowApplies": false,
+    "bestTimes": {
+      "facebook": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "13:00"
+        },
+        {
+          "days": [
+            6,
+            7
+          ],
+          "time": "11:00"
+        }
+      ],
+      "instagram": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "19:00"
+        },
+        {
+          "days": [
+            6,
+            7
+          ],
+          "time": "12:00"
+        }
+      ],
+      "linkedin": [
+        {
+          "days": [
+            2,
+            3,
+            4
+          ],
+          "time": "10:00"
+        }
+      ],
+      "x": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "12:00"
+        }
+      ],
+      "youtube": [
+        {
+          "days": [
+            5,
+            6,
+            7
+          ],
+          "time": "18:00"
+        }
+      ]
+    },
+    "note": "Default posting times in India Standard Time, from common audience-activity patterns (weekday lunch and evening, weekend late morning). A brand's own published posts replace them once there are enough (WD-149). Public posts are not messages to a person: the promotional window does not apply (WD-150)."
+  },
   "forms": {
     "consentText": {
       "en": "Yes, {brand} may use my contact details to send me offers and news by {channel}, as described in the privacy notice. I can withdraw this consent at any time, as easily as I gave it.",

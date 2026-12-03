@@ -2067,6 +2067,176 @@ const MESSAGES = {
     ar: 'يمكن حفظ اقتراحات الذكاء الاصطناعي في صفحات الهبوط الخاصة بهذا التطبيق فقط.',
     hi: 'AI सुझाव सिर्फ़ इसी ऐप के अपने लैंडिंग पेज में सहेजे जा सकते हैं।',
   },
+  social_live_not_built: {
+    en: "Only the test (mock) networks can be connected for now. Live connections to the real networks are not built yet.",
+    ar: "لا يمكن حاليًا ربط سوى الشبكات التجريبية. الربط المباشر بالشبكات الحقيقية لم يُبنَ بعد.",
+    hi: "अभी सिर्फ़ टेस्ट (मॉक) नेटवर्क जोड़े जा सकते हैं। असली नेटवर्क से सीधा जुड़ाव अभी नहीं बना है।",
+  },
+  social_oauth_state_invalid: {
+    en: "This connection link has expired or was already used. Start connecting again.",
+    ar: "انتهت صلاحية رابط الربط هذا أو استُخدم من قبل. ابدأ الربط من جديد.",
+    hi: "यह जोड़ने का लिंक पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। फिर से जोड़ना शुरू करें।",
+  },
+  social_oauth_denied: {
+    en: "Access was not given on the network’s screen, so nothing was connected.",
+    ar: "لم تُمنح الصلاحية على شاشة الشبكة، لذلك لم يُربط أي حساب.",
+    hi: "नेटवर्क की स्क्रीन पर अनुमति नहीं दी गई, इसलिए कुछ नहीं जुड़ा।",
+  },
+  social_oauth_code_invalid: {
+    en: "The network did not accept the sign-in answer. Start connecting again.",
+    ar: "لم تقبل الشبكة رد تسجيل الدخول. ابدأ الربط من جديد.",
+    hi: "नेटवर्क ने साइन-इन का जवाब स्वीकार नहीं किया। फिर से जोड़ना शुरू करें।",
+  },
+  social_account_exists: {
+    en: "This account is already connected to this company.",
+    ar: "هذا الحساب مربوط بهذه الشركة بالفعل.",
+    hi: "यह खाता पहले से इस कंपनी से जुड़ा है।",
+  },
+  social_reconnect_other_account: {
+    en: "You signed in to a different account. Reconnect with the same account, or connect the other one as a new account.",
+    ar: "سجّلت الدخول إلى حساب مختلف. أعد الربط بالحساب نفسه، أو اربط الحساب الآخر كحساب جديد.",
+    hi: "आपने किसी दूसरे खाते में साइन इन किया। उसी खाते से दोबारा जोड़ें, या दूसरे खाते को नया खाता बनाकर जोड़ें।",
+  },
+  social_account_disconnected: {
+    en: "This account is disconnected.",
+    ar: "هذا الحساب غير مربوط.",
+    hi: "यह खाता डिस्कनेक्ट है।",
+  },
+  social_account_needs_reconnect: {
+    en: "This account needs to be reconnected before posts can go out on it.",
+    ar: "يجب إعادة ربط هذا الحساب قبل نشر المنشورات عليه.",
+    hi: "इस खाते पर पोस्ट जाने से पहले इसे दोबारा जोड़ना होगा।",
+  },
+  social_account_no_access: {
+    en: "You may not post to this account. Ask an owner or marketing manager to add you to its posters.",
+    ar: "لا يُسمح لك بالنشر على هذا الحساب. اطلب من المالك أو مدير التسويق إضافتك إلى ناشريه.",
+    hi: "आप इस खाते पर पोस्ट नहीं कर सकते। मालिक या मार्केटिंग मैनेजर से कहें कि आपको इसके पोस्ट करने वालों में जोड़ें।",
+  },
+  social_posters_invalid: {
+    en: "Choose people of this company who may post and who work on this brand.",
+    ar: "اختر أشخاصًا من هذه الشركة يُسمح لهم بالنشر ويعملون على هذه العلامة.",
+    hi: "इस कंपनी के ऐसे लोग चुनें जो पोस्ट कर सकते हैं और इस ब्रांड पर काम करते हैं।",
+  },
+  social_accounts_required: {
+    en: "Choose at least one account to post to.",
+    ar: "اختر حسابًا واحدًا على الأقل للنشر عليه.",
+    hi: "पोस्ट करने के लिए कम से कम एक खाता चुनें।",
+  },
+  social_accounts_other_brand: {
+    en: "Every account must belong to the post’s brand.",
+    ar: "يجب أن يتبع كل حساب علامة المنشور.",
+    hi: "हर खाता पोस्ट के ब्रांड का होना चाहिए।",
+  },
+  social_post_not_editable: {
+    en: "This post can no longer be changed. Copy it into a new post instead.",
+    ar: "لم يعد بالإمكان تعديل هذا المنشور. انسخه إلى منشور جديد بدلًا من ذلك.",
+    hi: "इस पोस्ट को अब बदला नहीं जा सकता। इसकी जगह इसे नई पोस्ट में कॉपी करें।",
+  },
+  social_post_waiting: {
+    en: "This post is waiting for approval. Withdraw it from the Inbox first to change it.",
+    ar: "هذا المنشور بانتظار الاعتماد. اسحبه من صندوق الوارد أولًا لتعديله.",
+    hi: "यह पोस्ट मंज़ूरी के इंतज़ार में है। इसे बदलने के लिए पहले इनबॉक्स से वापस लें।",
+  },
+  social_post_not_draft: {
+    en: "Only a draft can be sent for approval.",
+    ar: "لا يمكن إرسال سوى المسودة للاعتماد.",
+    hi: "सिर्फ़ ड्राफ़्ट को मंज़ूरी के लिए भेजा जा सकता है।",
+  },
+  social_post_not_cancellable: {
+    en: "Only a scheduled post, or one waiting for approval, can be cancelled.",
+    ar: "لا يمكن إلغاء سوى منشور مجدول أو بانتظار الاعتماد.",
+    hi: "सिर्फ़ शेड्यूल की गई या मंज़ूरी के इंतज़ार वाली पोस्ट रद्द की जा सकती है।",
+  },
+  social_post_not_failed: {
+    en: "Only a post that failed on a network can be tried again.",
+    ar: "لا يمكن إعادة المحاولة إلا لمنشور فشل على إحدى الشبكات.",
+    hi: "सिर्फ़ किसी नेटवर्क पर विफल हुई पोस्ट को दोबारा आज़माया जा सकता है।",
+  },
+  social_post_checks_failed: {
+    en: "Some networks’ versions break their rules or the brand rules. Fix them before sending for approval.",
+    ar: "بعض نسخ الشبكات تخالف قواعدها أو قواعد العلامة. أصلحها قبل الإرسال للاعتماد.",
+    hi: "कुछ नेटवर्क के संस्करण उनके नियम या ब्रांड के नियम तोड़ते हैं। मंज़ूरी के लिए भेजने से पहले उन्हें ठीक करें।",
+  },
+  social_time_past: {
+    en: "Choose a time in the future.",
+    ar: "اختر وقتًا في المستقبل.",
+    hi: "भविष्य का कोई समय चुनें।",
+  },
+  social_time_required: {
+    en: "Choose when to publish.",
+    ar: "اختر وقت النشر.",
+    hi: "चुनें कि कब प्रकाशित करना है।",
+  },
+  social_resubmit_from_record: {
+    en: "Change the post in Social media and send it for approval again from there.",
+    ar: "عدّل المنشور في وسائل التواصل الاجتماعي وأرسله للاعتماد مجددًا من هناك.",
+    hi: "सोशल मीडिया में पोस्ट बदलें और वहीं से उसे फिर मंज़ूरी के लिए भेजें।",
+  },
+  social_text_required: {
+    en: "Write the post’s text, or add a photo or video.",
+    ar: "اكتب نص المنشور، أو أضف صورة أو فيديو.",
+    hi: "पोस्ट का टेक्स्ट लिखें, या फ़ोटो या वीडियो जोड़ें।",
+  },
+  social_text_too_long: {
+    en: "The text is longer than this network allows.",
+    ar: "النص أطول مما تسمح به هذه الشبكة.",
+    hi: "टेक्स्ट इस नेटवर्क की सीमा से लंबा है।",
+  },
+  social_title_required: {
+    en: "YouTube needs a video title.",
+    ar: "يحتاج يوتيوب إلى عنوان للفيديو.",
+    hi: "YouTube को वीडियो का शीर्षक चाहिए।",
+  },
+  social_title_too_long: {
+    en: "The title is longer than this network allows (100 characters on YouTube).",
+    ar: "العنوان أطول مما تسمح به هذه الشبكة (100 حرف على يوتيوب).",
+    hi: "शीर्षक इस नेटवर्क की सीमा से लंबा है (YouTube पर 100 अक्षर)।",
+  },
+  social_too_many_hashtags: {
+    en: "Too many hashtags for this network.",
+    ar: "عدد الوسوم أكثر مما تسمح به هذه الشبكة.",
+    hi: "इस नेटवर्क के लिए बहुत ज़्यादा हैशटैग।",
+  },
+  social_media_required: {
+    en: "This network needs a photo or a video.",
+    ar: "تحتاج هذه الشبكة إلى صورة أو فيديو.",
+    hi: "इस नेटवर्क को फ़ोटो या वीडियो चाहिए।",
+  },
+  social_video_required: {
+    en: "This network needs one video (MP4).",
+    ar: "تحتاج هذه الشبكة إلى فيديو واحد (MP4).",
+    hi: "इस नेटवर्क को एक वीडियो (MP4) चाहिए।",
+  },
+  social_too_many_images: {
+    en: "Too many photos for this network.",
+    ar: "عدد الصور أكثر مما تسمح به هذه الشبكة.",
+    hi: "इस नेटवर्क के लिए बहुत ज़्यादा फ़ोटो।",
+  },
+  social_too_many_videos: {
+    en: "Only one video can be posted on this network.",
+    ar: "لا يمكن نشر سوى فيديو واحد على هذه الشبكة.",
+    hi: "इस नेटवर्क पर सिर्फ़ एक वीडियो पोस्ट हो सकता है।",
+  },
+  social_media_mixed: {
+    en: "Photos and a video cannot be posted together on this network.",
+    ar: "لا يمكن نشر صور وفيديو معًا على هذه الشبكة.",
+    hi: "इस नेटवर्क पर फ़ोटो और वीडियो साथ में पोस्ट नहीं हो सकते।",
+  },
+  social_media_type: {
+    en: "This file type cannot be posted on this network.",
+    ar: "لا يمكن نشر هذا النوع من الملفات على هذه الشبكة.",
+    hi: "इस तरह की फ़ाइल इस नेटवर्क पर पोस्ट नहीं हो सकती।",
+  },
+  social_link_not_clickable: {
+    en: "Links in Instagram captions cannot be clicked. Put the link in the bio or a story.",
+    ar: "الروابط في تعليقات إنستغرام غير قابلة للنقر. ضع الرابط في النبذة أو في قصة.",
+    hi: "Instagram कैप्शन में लिंक क्लिक नहीं होते। लिंक बायो या स्टोरी में डालें।",
+  },
+  social_content_blocked: {
+    en: "The text breaks the brand rules (banned words or claims). See the checks.",
+    ar: "النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات). راجع الفحوص.",
+    hi: "टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या दावे)। जाँच देखें।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

@@ -353,6 +353,8 @@ export class ActivitiesService {
           can: { move: editable && ['draft', 'scheduled', 'running', 'paused'].includes(c.status) },
         }));
       const ruleRows = items.map((item) => ({ id: item.id, type: item.type, brandId: item.brandId, status: item.status, startsOn: item.startsOn, endsOn: item.endsOn }));
+      // M12-02: social posts (scheduled, waiting, published…) with their campaign, on the same calendar.
+      const posts = query.channel && query.channel !== 'social' ? [] : await this.socialPosts(client, company, query, info);
       return {
         from: query.from,
         to: query.to,
@@ -363,6 +365,7 @@ export class ActivitiesService {
         numberFormat: info.numberFormat,
         activities: items,
         campaigns: spans,
+        posts,
         holidays: this.holidays(info.country, query.from, query.to),
         clashes: clashesIn(ruleRows, query.from, query.to),
         emptyWeeks: emptyWeeksIn(ruleRows, query.from, query.to),
@@ -370,6 +373,24 @@ export class ActivitiesService {
         can: { edit: editable },
       };
     });
+  }
+
+  /** M12-02: the social posts in the range (in the person's brands), at their publishing time in the company's zone. */
+  private async socialPosts(client: pg.PoolClient, company: CompanyContext, query: CalendarQuery, info: Info) {
+    const params: unknown[] = [info.timeZone, query.from, query.to];
+    const p = (value: unknown) => `$${params.push(value)}`;
+    const where = [`p.removed_at IS NULL`, `p.status <> 'cancelled'`, `coalesce(p.published_at, p.scheduled_at) IS NOT NULL`, `(coalesce(p.published_at, p.scheduled_at) AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date`];
+    if (company.brandIds !== null) where.push(`p.brand_id = ANY(${p(company.brandIds)}::uuid[])`);
+    if (query.brand) where.push(`p.brand_id = ${p(query.brand)}::uuid`);
+    if (query.campaign) where.push(`p.campaign_id = ${p(query.campaign)}::uuid`);
+    const { rows } = await client.query<{ id: string; name: string; status: string; at: string; brand_id: string; brand_name: string; campaign_id: string | null; campaign_name: string | null; networks: string[] | null }>(
+      `SELECT p.id, p.name, p.status, to_char(coalesce(p.published_at, p.scheduled_at) AT TIME ZONE $1, 'YYYY-MM-DD"T"HH24:MI') AS at, p.brand_id, b.name AS brand_name, p.campaign_id, c.name AS campaign_name,
+              (SELECT array_agg(DISTINCT t.network ORDER BY t.network) FROM social.post_targets t WHERE t.post_id = p.id) AS networks
+         FROM social.posts p JOIN tenant.brands b ON b.id = p.brand_id LEFT JOIN campaigns.campaigns c ON c.id = p.campaign_id
+        WHERE ${where.join(' AND ')} ORDER BY 4 LIMIT 1000`,
+      params,
+    );
+    return rows.map((row) => ({ id: row.id, name: row.name, status: row.status, at: row.at, on: row.at.slice(0, 10), brandId: row.brand_id, brandName: row.brand_name, campaign: row.campaign_id ? { id: row.campaign_id, name: row.campaign_name ?? '' } : null, networks: row.networks ?? [] }));
   }
 
   /** The country's holidays, festivals and seasons overlapping the range (approximate dates kept as such). */
