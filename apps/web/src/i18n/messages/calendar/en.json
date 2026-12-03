@@ -80,5 +80,8 @@
   "calendar.move": "Move",
   "calendar.spans": "Campaigns and seasons in this period",
   "calendar.nothingInRange": "No activities or holidays in this period.",
-  "calendar.quietWeeks": "Empty weeks (no activity): weeks starting {weeks}."
+  "calendar.quietWeeks": "Empty weeks (no activity): weeks starting {weeks}.",
+  "calendar.socialPost": "Social post",
+  "calendar.openPost": "Open the post",
+  "calendar.noCampaign": "No campaign"
 }

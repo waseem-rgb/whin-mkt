@@ -114,6 +114,8 @@ const RECORD_TYPES = [
   "tracked_link",
   "page_analytics",
   "seo_check",
+  "social_account",
+  "social_post",
 ];
 
 function camel(code: string): string {

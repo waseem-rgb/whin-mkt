@@ -127,5 +127,7 @@
   "audit.type.utmRules": "قواعد تسمية UTM",
   "audit.type.trackedLink": "رابط مختصر",
   "audit.type.pageAnalytics": "تحليلات الصفحات",
-  "audit.type.seoCheck": "فحص تحسين محركات البحث"
+  "audit.type.seoCheck": "فحص تحسين محركات البحث",
+  "audit.type.socialAccount": "حساب اجتماعي",
+  "audit.type.socialPost": "منشور اجتماعي"
 }

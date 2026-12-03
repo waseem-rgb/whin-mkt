@@ -126,6 +126,9 @@ import shellHi from './messages/shell/hi.json';
 import sitesAr from './messages/sites/ar.json';
 import sitesEn from './messages/sites/en.json';
 import sitesHi from './messages/sites/hi.json';
+import socialAr from './messages/social/ar.json';
+import socialEn from './messages/social/en.json';
+import socialHi from './messages/social/hi.json';
 import spendAr from './messages/spend/ar.json';
 import spendEn from './messages/spend/en.json';
 import spendHi from './messages/spend/hi.json';
@@ -185,6 +188,7 @@ const NAMESPACES = {
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
   sites: { en: sitesEn, ar: sitesAr, hi: sitesHi },
+  social: { en: socialEn, ar: socialAr, hi: socialHi },
   spend: { en: spendEn, ar: spendAr, hi: spendHi },
   strategy: { en: strategyEn, ar: strategyAr, hi: strategyHi },
   templates: { en: templatesEn, ar: templatesAr, hi: templatesHi },

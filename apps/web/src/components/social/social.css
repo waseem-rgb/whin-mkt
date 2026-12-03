@@ -1,0 +1,119 @@
+/* M12: Social — accounts, posts, the composer and the mock consent page. Tokens and logical properties only. */
+.social-stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+.social-stack p {
+  margin: 0;
+}
+.social-section {
+  margin-block-start: var(--sp-4);
+}
+.social-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.social-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.social-toolbar .field {
+  min-inline-size: 200px;
+}
+.social-toolbar-actions {
+  margin-inline-start: auto;
+}
+.social-muted {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.social-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: var(--sp-4);
+  align-items: start;
+}
+.social-composer-side {
+  display: grid;
+  gap: var(--sp-4);
+  position: sticky;
+  inset-block-start: var(--sp-4);
+}
+.social-accounts-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp-2);
+}
+.social-media-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--sp-2);
+}
+.social-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.social-count[data-over='true'] {
+  color: var(--error);
+  font-weight: 600;
+}
+.social-checks {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.social-best {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.social-best li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+}
+.social-consent {
+  max-inline-size: 560px;
+  margin-inline: auto;
+}
+.social-consent-banner {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+  background: var(--surface-2);
+}
+.social-scopes {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+}
+@media (max-width: 1024px) {
+  .social-composer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .social-composer-side {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .social-toolbar .field {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+  .social-toolbar-actions {
+    margin-inline-start: 0;
+  }
+}
+.social-pre {
+  white-space: pre-wrap;
+}

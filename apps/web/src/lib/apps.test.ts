@@ -47,7 +47,7 @@ describe('app registry (M00-03)', () => {
     const delivered = APPS.filter((app) => app.delivered);
     expect(tabBarApps(favouritesFrom(['home', 'inbox']))).toEqual([]);
     expect(tabBarApps(favouritesFrom(DEFAULT_FAVOURITES)).every((app) => app.delivered)).toBe(true);
-    expect(delivered.map((app) => app.id)).toEqual(['home', 'inbox', 'plan', 'budget', 'campaigns', 'content', 'forms', 'pages', 'audience', 'website', 'messaging', 'journeys', 'leads', 'analytics', 'country-packs', 'settings']);
+    expect(delivered.map((app) => app.id)).toEqual(['home', 'inbox', 'plan', 'budget', 'campaigns', 'content', 'forms', 'pages', 'audience', 'website', 'messaging', 'social', 'journeys', 'leads', 'analytics', 'country-packs', 'settings']);
   });
 
   it('finds the app of a page by the longest matching address', () => {

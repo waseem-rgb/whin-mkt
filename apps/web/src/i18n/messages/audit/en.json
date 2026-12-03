@@ -127,5 +127,7 @@
   "audit.type.utmRules": "UTM naming rules",
   "audit.type.trackedLink": "Short link",
   "audit.type.pageAnalytics": "Page analytics",
-  "audit.type.seoCheck": "SEO check"
+  "audit.type.seoCheck": "SEO check",
+  "audit.type.socialAccount": "Social account",
+  "audit.type.socialPost": "Social post"
 }

@@ -80,5 +80,8 @@
   "calendar.move": "نقل",
   "calendar.spans": "الحملات والمواسم في هذه الفترة",
   "calendar.nothingInRange": "لا أنشطة ولا عطلات في هذه الفترة.",
-  "calendar.quietWeeks": "أسابيع فارغة (بلا نشاط): الأسابيع التي تبدأ في {weeks}."
+  "calendar.quietWeeks": "أسابيع فارغة (بلا نشاط): الأسابيع التي تبدأ في {weeks}.",
+  "calendar.socialPost": "منشور اجتماعي",
+  "calendar.openPost": "فتح المنشور",
+  "calendar.noCampaign": "بدون حملة"
 }

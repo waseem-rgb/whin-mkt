@@ -127,5 +127,7 @@
   "audit.type.utmRules": "UTM नामकरण नियम",
   "audit.type.trackedLink": "छोटा लिंक",
   "audit.type.pageAnalytics": "पेज एनालिटिक्स",
-  "audit.type.seoCheck": "SEO जाँच"
+  "audit.type.seoCheck": "SEO जाँच",
+  "audit.type.socialAccount": "सोशल खाता",
+  "audit.type.socialPost": "सोशल पोस्ट"
 }

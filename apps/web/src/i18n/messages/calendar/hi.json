@@ -80,5 +80,8 @@
   "calendar.move": "खिसकाएँ",
   "calendar.spans": "इस अवधि के कैंपेन और सीज़न",
   "calendar.nothingInRange": "इस अवधि में कोई गतिविधि या छुट्टी नहीं।",
-  "calendar.quietWeeks": "ख़ाली हफ़्ते (कोई गतिविधि नहीं): {weeks} से शुरू होने वाले हफ़्ते।"
+  "calendar.quietWeeks": "ख़ाली हफ़्ते (कोई गतिविधि नहीं): {weeks} से शुरू होने वाले हफ़्ते।",
+  "calendar.socialPost": "सोशल पोस्ट",
+  "calendar.openPost": "पोस्ट खोलें",
+  "calendar.noCampaign": "कोई अभियान नहीं"
 }
