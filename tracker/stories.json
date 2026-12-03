@@ -142,7 +142,7 @@
    ],
    "phase": "MVP",
    "summary": "Visual journey builder, triggers, waits, splits, drips, journey agent.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M09-journeys-and-automation.md",
    "closedAt": null
@@ -1831,14 +1831,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M09-04-journey-engine-reliability",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08 closed (--force)."
   },
   {
    "id": "M09-05",

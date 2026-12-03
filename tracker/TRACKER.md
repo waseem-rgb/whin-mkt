@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 68 of 106 stories done (64%) · To do: 38 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 68
+**Progress:** 68 of 106 stories done (64%) · To do: 37 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 68
 
 ## Modules
 
@@ -17,7 +17,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
-| M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M09 | Journeys and automation [4] | MVP | Building | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -158,7 +158,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-09 | One lead inbox with instant auto-reply | Must | L | Done | `story/M08-09-one-lead-inbox-with-instant-auto-reply` | 2026-12-03 |
 | M08-10 | Cost per lead and ROI by lead source | Should | M | Done | `story/M08-10-cost-per-lead-and-roi-by-lead-source` | 2026-12-03 |
 
-## M09 · Journeys and automation — Not started
+## M09 · Journeys and automation — Building
 
 Visual journey builder, triggers, waits, splits, drips, journey agent.
 
@@ -167,7 +167,7 @@ Visual journey builder, triggers, waits, splits, drips, journey agent.
 | M09-01 | Journey canvas | Must | L | To do |  |  |
 | M09-02 | Triggers | Must | M | To do |  |  |
 | M09-03 | Actions | Must | M | To do |  |  |
-| M09-04 | Journey engine reliability | Must | L | To do |  |  |
+| M09-04 | Journey engine reliability | Must | L | In progress | `story/M09-04-journey-engine-reliability` |  |
 | M09-05 | Journey from a sentence (Journey agent) | Should | M | To do |  |  |
 | M09-06 | Starter journeys | Should | S | To do |  |  |
 
