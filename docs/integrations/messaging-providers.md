@@ -91,9 +91,43 @@ list answers: NCPR has `+919820174218` registered and `+919820126704` never chec
 `+971501079190` registered and `+971501126704` never checked; a number ending in `0098` answers with
 a 3-day-old check (stale, so "not checked"). Every other number is "not registered".
 
+## Broadcasts (M07-03, M07-05, M07-06)
+
+A WhatsApp broadcast or SMS campaign (`messaging.broadcasts`, `BroadcastsService`) is a template,
+a WhatsApp number or SMS sender name, a list or segment and offer values, for a campaign's
+WhatsApp / SMS activity or on its own. Its page shows the audience after the consent filter and the
+Compliance guard (`checkAudience` at the requested time; exclusions by first blocking reason), the
+cost estimate and the campaign budget; scheduling stores the estimate, the summary and the start.
+
+- **Prices.** WhatsApp: the company's Meta **rate card** (`messaging.rate_card`, by country and
+  category, with source and sync time; `POST /v1/messaging/rate-card/sync` reads the sample card in
+  `providers/mock-rate-card.ts`, and is refused while live calls are on until the Meta fetch is
+  built), else the provider's own rate. SMS: the provider's rate per part × the parts of each text
+  (GSM-7 160/153, UCS-2 70/67). Decimal text summed per currency, never converted (WD-50).
+- **Budget.** Estimate (company currency) vs the campaign budget less its spend entries and the
+  estimates of its other scheduled broadcasts; over → refused (WD-51).
+- **Window.** A person outside the pack's promotional window is moved to its next opening
+  (`nextAllowedAt`), in their own time zone where known, else the country's; the page says when.
+- **Dispatcher** (`BroadcastDispatcher`, every 5 s): lists recipients once, holds while the campaign
+  is not Scheduled / Running, sends through `MessagingSendService.send` (guard re-check stored per
+  message, primary then failover WD-42) at 20/s (WhatsApp, also capped by the number's daily tier)
+  or 10/s (SMS); a 429 puts the rest back for 60 s; a message whose window closed waits again.
+  Each sent message keeps its parts and cost; one spend entry per broadcast (`spend.entries.broadcast_id`)
+  carries the actual cost to the campaign, kept in step on every run.
+- **Stats.** Delivered / read / failed from provider events, clicks through `/r/<token>` (the email
+  click address, `broadcast_links` / `broadcast_clicks`), replies and opt-outs from stored replies
+  (WD-52). `GET …/broadcasts/:id/report` and `report.csv` (formula-safe, numbers masked without
+  `contacts:view`, audited).
+- **India (M07-05).** Sender names (`sender.headers`) each with type and DLT header id; SMS
+  templates keep `dlt_template_id` and the registered wording (`PUT /v1/messaging/dlt-templates/:id`);
+  the guard blocks a text that does not match the wording with `{#var#}` filled (`dlt-match.ts`,
+  `dlt_text_mismatch`). Promotional needs a promotional header (WD-53).
+- **UAE (M07-06).** Promotional names start AD- (≤ 11), checked on save and at send; the pack's
+  opt-out line is added when the text lacks it; the local entity (name + trade licence) is checked
+  against a sample register (`POST …/sms/local-entity/verify`) and an unverified one blocks
+  promotional SMS (WD-53). India's DLT fields are refused for a UAE set-up.
+
 ## Seams for later stories
 
-- M07-03 (broadcasts) calls `ComplianceGuardService.checkAudience` at schedule and
-  `MessagingSendService.send` per message (kind `campaign`, with the campaign id for costs).
 - M07-04 (inbox) reads `messaging.inbound_messages` (`MessagingEventsService.recentReplies` is the
   current reader).
