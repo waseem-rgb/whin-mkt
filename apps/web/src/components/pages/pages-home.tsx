@@ -156,6 +156,7 @@ function ScriptPanel(props: { options: PagesOptions }) {
         sites.map((brand) => <CopyField key={brand.id} label={brand.name} value={`<script src="${props.options.origin}/t/${brand.siteKey}.js" async></script>`} />)
       )}
       <CopyField label={t('pages.script.consentLabel')} value={"window.whin && window.whin('consent', true)"} />
+      <Link href="/settings/website-tracking">{t('pages.script.trackingLink')}</Link>
     </div>
   );
 }

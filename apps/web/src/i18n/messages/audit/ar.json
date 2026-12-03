@@ -121,5 +121,9 @@
   "audit.type.dashboard": "لوحة معلومات",
   "audit.type.analystReport": "التقرير الأسبوعي",
   "audit.type.analystReportSettings": "جدول التقرير الأسبوعي",
-  "audit.type.analystSubscription": "بريد التقرير الأسبوعي"
+  "audit.type.analystSubscription": "بريد التقرير الأسبوعي",
+  "audit.type.siteTracking": "تتبع الموقع",
+  "audit.type.consentBanner": "شريط ملفات تعريف الارتباط",
+  "audit.type.utmRules": "قواعد تسمية UTM",
+  "audit.type.trackedLink": "رابط مختصر"
 }

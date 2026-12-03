@@ -224,5 +224,10 @@
   "contacts.consentSource.form-double-opt-in": "फ़ॉर्म, ईमेल से पुष्टि की गई",
   "contacts.event.lead-mql": "मार्केटिंग-योग्य लीड (MQL) बना",
   "contacts.consentSource.lead-webhook": "लीड वेबहुक (Zapier, Make, ब्रांड की साइट)",
-  "contacts.consentSource.ad-lead-form": "विज्ञापन लीड फ़ॉर्म (Meta, Google, LinkedIn)"
+  "contacts.consentSource.ad-lead-form": "विज्ञापन लीड फ़ॉर्म (Meta, Google, LinkedIn)",
+  "contacts.purpose.site-analytics": "वेबसाइट एनालिटिक्स कुकीज़",
+  "contacts.purpose.site-marketing": "वेबसाइट मार्केटिंग कुकीज़",
+  "contacts.consentSource.cookie-banner": "ब्रांड की वेबसाइट पर कुकी बैनर",
+  "contacts.event.page-view": "वेबसाइट पर एक पेज देखा",
+  "contacts.event.site-event": "वेबसाइट पर कोई काम किया"
 }

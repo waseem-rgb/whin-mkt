@@ -121,5 +121,9 @@
   "audit.type.dashboard": "Dashboard",
   "audit.type.analystReport": "Weekly report",
   "audit.type.analystReportSettings": "Weekly report schedule",
-  "audit.type.analystSubscription": "Weekly report email"
+  "audit.type.analystSubscription": "Weekly report email",
+  "audit.type.siteTracking": "Website tracking",
+  "audit.type.consentBanner": "Cookie banner",
+  "audit.type.utmRules": "UTM naming rules",
+  "audit.type.trackedLink": "Short link"
 }

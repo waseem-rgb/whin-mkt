@@ -121,5 +121,9 @@
   "audit.type.dashboard": "डैशबोर्ड",
   "audit.type.analystReport": "साप्ताहिक रिपोर्ट",
   "audit.type.analystReportSettings": "साप्ताहिक रिपोर्ट शेड्यूल",
-  "audit.type.analystSubscription": "साप्ताहिक रिपोर्ट ईमेल"
+  "audit.type.analystSubscription": "साप्ताहिक रिपोर्ट ईमेल",
+  "audit.type.siteTracking": "वेबसाइट ट्रैकिंग",
+  "audit.type.consentBanner": "कुकी बैनर",
+  "audit.type.utmRules": "UTM नामकरण नियम",
+  "audit.type.trackedLink": "छोटा लिंक"
 }

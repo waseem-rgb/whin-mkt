@@ -111,7 +111,7 @@ export type DuplicatePair = { reason: 'email' | 'phone' | 'whatsapp' | 'name_cit
 /** Handbook status words: given = success, withdrawn = neutral, objected = error, none = warning. */
 export const CONSENT_TONES: Record<ConsentState | 'none', Tone> = { given: 'success', withdrawn: 'neutral', objected: 'error', none: 'warning' };
 
-export const purposeKey = (purpose: Purpose) => `contacts.purpose.${purpose}` as MessageKey;
+export const purposeKey = (purpose: Purpose) => `contacts.purpose.${purpose.replaceAll('_', '-')}` as MessageKey;
 export const consentKey = (state: ConsentState | null) => `contacts.consent.${state ?? 'none'}` as MessageKey;
 /** Catalogue keys use hyphens where API codes use underscores. */
 export const keyPart = (code: string) => code.replaceAll('_', '-');

@@ -1,0 +1,195 @@
+/* M11: Website & UTM, Settings › Website tracking and the cookie banner editor. Tokens and logical properties only. */
+.tracking-page,
+.tracking-stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+.tracking-page {
+  gap: var(--sp-4);
+}
+.tracking-stack p,
+.tracking-page p {
+  margin: 0;
+}
+.tracking-section {
+  margin-block-start: var(--sp-4);
+}
+.tracking-head h1 {
+  margin: 0 0 var(--sp-1);
+}
+.tracking-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.tracking-end {
+  align-items: end;
+}
+.tracking-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.tracking-toolbar .field {
+  min-inline-size: 220px;
+}
+.tracking-toolbar-actions {
+  margin-inline-start: auto;
+}
+.tracking-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+.tracking-facts {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  display: grid;
+  gap: var(--sp-1);
+}
+.tracking-facts-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+}
+.tracking-facts-list dt {
+  color: var(--ink-2);
+}
+.tracking-facts-list dd {
+  margin: 0;
+}
+.tracking-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.tracking-check {
+  display: grid;
+  gap: var(--sp-2);
+}
+.tracking-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.tracking-fieldset legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-1);
+}
+.tracking-warning {
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-input);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+}
+.tracking-issues {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  color: var(--ink);
+  display: grid;
+  gap: var(--sp-1);
+}
+.tracking-url {
+  word-break: break-all;
+}
+.tracking-recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+.tracking-subhead {
+  font-size: var(--fs-body);
+  margin: 0 0 var(--sp-2);
+}
+.tracking-qr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+}
+.tracking-banner-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  margin-block-start: var(--sp-4);
+  align-items: start;
+}
+@media (max-width: 1023px) {
+  .tracking-banner-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.tracking-preview {
+  position: sticky;
+  inset-block-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-2);
+}
+.tracking-preview-frame {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  padding: var(--sp-3);
+  min-block-size: 320px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.tracking-preview-center {
+  justify-content: center;
+}
+/* The banner itself wears the brand kit's colours (set inline), not the app's theme. */
+.tracking-preview-box {
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 25%);
+  padding: 20px;
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.tracking-preview-box h3 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.tracking-preview-box p {
+  margin: 0 0 12px;
+}
+.tracking-preview-link {
+  text-decoration: underline;
+}
+.tracking-preview-choices {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.tracking-preview-choices li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+}
+.tracking-preview-choices strong {
+  display: block;
+}
+.tracking-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tracking-preview-button {
+  min-block-size: 44px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 2px solid;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1 1 auto;
+}

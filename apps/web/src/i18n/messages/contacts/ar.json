@@ -224,5 +224,10 @@
   "contacts.consentSource.form-double-opt-in": "نموذج مؤكَّد بالبريد",
   "contacts.event.lead-mql": "أصبح عميلًا محتملًا مؤهلًا تسويقيًا (MQL)",
   "contacts.consentSource.lead-webhook": "إشعار العملاء (Zapier أو Make أو موقع العلامة)",
-  "contacts.consentSource.ad-lead-form": "نموذج عملاء في إعلان (Meta أو Google أو LinkedIn)"
+  "contacts.consentSource.ad-lead-form": "نموذج عملاء في إعلان (Meta أو Google أو LinkedIn)",
+  "contacts.purpose.site-analytics": "ملفات تعريف الارتباط للتحليلات على الموقع",
+  "contacts.purpose.site-marketing": "ملفات تعريف الارتباط التسويقية على الموقع",
+  "contacts.consentSource.cookie-banner": "شريط ملفات تعريف الارتباط على موقع العلامة",
+  "contacts.event.page-view": "شاهد صفحة على الموقع",
+  "contacts.event.site-event": "قام بإجراء على الموقع"
 }

@@ -315,5 +315,6 @@
   "pages.frequency.days": "कुछ दिनों में एक बार",
   "pages.frequency.always": "हर बार",
   "pages.public.notFoundTitle": "पेज उपलब्ध नहीं",
-  "pages.public.notFoundText": "यह पेज मौजूद नहीं है या अब ऑनलाइन नहीं है।"
+  "pages.public.notFoundText": "यह पेज मौजूद नहीं है या अब ऑनलाइन नहीं है।",
+  "pages.script.trackingLink": "इंस्टॉल जाँच, अनुमत डोमेन और कुकी बैनर: सेटिंग्स › वेबसाइट ट्रैकिंग"
 }

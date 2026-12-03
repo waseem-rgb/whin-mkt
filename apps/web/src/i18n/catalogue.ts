@@ -135,6 +135,9 @@ import strategyHi from './messages/strategy/hi.json';
 import templatesAr from './messages/templates/ar.json';
 import templatesEn from './messages/templates/en.json';
 import templatesHi from './messages/templates/hi.json';
+import trackingAr from './messages/tracking/ar.json';
+import trackingEn from './messages/tracking/en.json';
+import trackingHi from './messages/tracking/hi.json';
 import whatsappAr from './messages/whatsapp/ar.json';
 import whatsappEn from './messages/whatsapp/en.json';
 import whatsappHi from './messages/whatsapp/hi.json';
@@ -185,6 +188,7 @@ const NAMESPACES = {
   spend: { en: spendEn, ar: spendAr, hi: spendHi },
   strategy: { en: strategyEn, ar: strategyAr, hi: strategyHi },
   templates: { en: templatesEn, ar: templatesAr, hi: templatesHi },
+  tracking: { en: trackingEn, ar: trackingAr, hi: trackingHi },
   whatsapp: { en: whatsappEn, ar: whatsappAr, hi: whatsappHi },
 } as const;
 

@@ -224,5 +224,10 @@
   "contacts.consentSource.form-double-opt-in": "Form, confirmed by email",
   "contacts.event.lead-mql": "Became a marketing-qualified lead (MQL)",
   "contacts.consentSource.lead-webhook": "Lead webhook (Zapier, Make, the brand's site)",
-  "contacts.consentSource.ad-lead-form": "Ad lead form (Meta, Google, LinkedIn)"
+  "contacts.consentSource.ad-lead-form": "Ad lead form (Meta, Google, LinkedIn)",
+  "contacts.purpose.site-analytics": "Website analytics cookies",
+  "contacts.purpose.site-marketing": "Website marketing cookies",
+  "contacts.consentSource.cookie-banner": "Cookie banner on the brand's website",
+  "contacts.event.page-view": "Viewed a page on the website",
+  "contacts.event.site-event": "Did something on the website"
 }

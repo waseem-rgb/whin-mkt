@@ -315,5 +315,6 @@
   "pages.frequency.days": "مرة كل بضعة أيام",
   "pages.frequency.always": "في كل مرة",
   "pages.public.notFoundTitle": "الصفحة غير متاحة",
-  "pages.public.notFoundText": "هذه الصفحة غير موجودة أو لم تعد متاحة."
+  "pages.public.notFoundText": "هذه الصفحة غير موجودة أو لم تعد متاحة.",
+  "pages.script.trackingLink": "فحص التثبيت والنطاقات المسموح بها وشريط ملفات تعريف الارتباط: الإعدادات › تتبع الموقع"
 }

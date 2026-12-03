@@ -315,5 +315,6 @@
   "pages.frequency.days": "Once every few days",
   "pages.frequency.always": "Every time",
   "pages.public.notFoundTitle": "Page not available",
-  "pages.public.notFoundText": "This page does not exist or is no longer online."
+  "pages.public.notFoundText": "This page does not exist or is no longer online.",
+  "pages.script.trackingLink": "Install check, allowed domains and the cookie banner: Settings › Website tracking"
 }

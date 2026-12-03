@@ -37,6 +37,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     // M08-06 / M08-08: ad lead form connections and missed-call numbers (campaigns:view reads; company:edit changes).
     { id: 'ad-leads', label: t('adleads.nav'), href: '/settings/ad-leads', permission: 'campaigns:view' },
     { id: 'lead-sites', label: t('sites.nav'), href: '/settings/lead-sites', permission: 'campaigns:view' },
+    // M11-01 / M11-02: the website script, its install check and the cookie banner (content:view reads).
+    { id: 'website-tracking', label: t('tracking.settings.nav'), href: '/settings/website-tracking', permission: 'content:view' },
   ];
   const items = pages
     .filter((page) => can(props, page.permission))

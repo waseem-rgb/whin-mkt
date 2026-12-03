@@ -461,7 +461,7 @@ function EventSummary(props: { event: ContactEvent; grouping: Grouping }) {
   if (props.event.type === 'consent_changed' && typeof summary.purpose === 'string' && typeof summary.status === 'string') {
     parts.push(t('contacts.consentChip', { purpose: t(purposeKey(summary.purpose as Purpose)), status: t(consentKey(summary.status as ConsentState)) }));
   } else {
-    for (const key of ['subject', 'page', 'form', 'order', 'text', 'mergedName']) {
+    for (const key of ['subject', 'page', 'event', 'form', 'order', 'text', 'mergedName']) {
       if (typeof summary[key] === 'string') parts.push(summary[key] as string);
     }
   }

@@ -108,6 +108,10 @@ const RECORD_TYPES = [
   "analyst_report",
   "analyst_report_settings",
   "analyst_subscription",
+  "site_tracking",
+  "consent_banner",
+  "utm_rules",
+  "tracked_link",
 ];
 
 function camel(code: string): string {
