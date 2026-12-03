@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 64 of 106 stories done (60%) · To do: 42 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 64
+**Progress:** 64 of 106 stories done (60%) · To do: 41 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 64
 
 ## Modules
 
@@ -152,7 +152,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-03 | Pop-ups | Could | S | Done | `story/M08-03-pop-ups` | 2026-12-03 |
 | M08-04 | Lead scoring model | Must | M | Done | `story/M08-04-lead-scoring-model` | 2026-12-03 |
 | M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | Done | `story/M08-05-mql-sql-hand-off-built-in-pipeline-crm-w` | 2026-12-03 |
-| M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | To do |  |  |
+| M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | In progress | `story/M08-06-ad-lead-forms-synced-in-real-time-meta-g` |  |
 | M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
 | M08-08 | Click-to-WhatsApp and missed-call leads | Must | M | To do |  |  |
 | M08-09 | One lead inbox with instant auto-reply | Must | L | Done | `story/M08-09-one-lead-inbox-with-instant-auto-reply` | 2026-12-03 |
