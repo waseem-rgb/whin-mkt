@@ -199,8 +199,8 @@ describe('roles and permissions (M00-05)', () => {
       await as.agency.post('/v1/brands').send({ name: 'Agency brand' }).expect(403);
       // Everyone else sees every brand.
       const marketer = await as.marketer.get('/v1/brands').expect(200);
-      // Compare with the company's active brands now (other test files may add brands of their own).
-      const active = (await asAdmin((client) => client.query<{ name: string }>(`SELECT name FROM tenant.brands WHERE tenant_id = $1 AND status = 'active' ORDER BY name`, [LOTUS_ID]))).rows.map((row) => row.name);
+      // Compare with all the company's brands now (archived ones are listed too) (other test files may add brands of their own).
+      const active = (await asAdmin((client) => client.query<{ name: string }>(`SELECT name FROM tenant.brands WHERE tenant_id = $1 ORDER BY name`, [LOTUS_ID]))).rows.map((row) => row.name);
       expect(active).toEqual(expect.arrayContaining(['Lotus Home', 'Lotus Kids']));
       expect(marketer.body.items.map((brand: { name: string }) => brand.name).sort()).toEqual([...active].sort());
     });
