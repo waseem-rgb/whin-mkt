@@ -110,5 +110,12 @@
   "audit.value.rejected": "Rejected",
   "audit.action.change": "Changed suggestion",
   "audit.action.dismiss": "Dismissed",
-  "audit.action.undo": "Undone"
+  "audit.action.undo": "Undone",
+  "audit.action.activate": "Made live",
+  "audit.action.pause": "Paused",
+  "audit.action.resume": "Resumed",
+  "audit.action.stop": "Stopped",
+  "audit.type.journey": "Journey",
+  "audit.type.journeyEnrolment": "Journey enrolment",
+  "audit.type.journeySettings": "Journey settings"
 }

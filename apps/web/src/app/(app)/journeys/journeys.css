@@ -1,0 +1,203 @@
+/* M09: journeys. The tree follows the prototype's journey canvas. Tokens and logical properties only. */
+.journey-stack {
+  display: grid;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+}
+.journey-stack h3,
+.journey-stack p {
+  margin: 0;
+}
+.journey-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+.journey-subtitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.journey-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: var(--section-gap, var(--sp-6));
+  align-items: start;
+  margin-block-start: var(--sp-4);
+}
+.journey-canvas {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: var(--sp-6) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-2);
+  background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+  min-block-size: 420px;
+  overflow-x: auto;
+}
+.journey-node {
+  inline-size: min(100%, 320px);
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.journey-node.trigger {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.journey-node-text {
+  min-inline-size: 0;
+  flex: 1;
+}
+.journey-node-title {
+  font-weight: 600;
+}
+.journey-node-detail {
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.journey-node-stat {
+  margin-inline-start: auto;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.journey-link {
+  inline-size: 2px;
+  block-size: 28px;
+  background: var(--line-strong);
+}
+.journey-branch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+  inline-size: min(100%, 720px);
+  position: relative;
+  padding-block-start: var(--sp-4);
+}
+.journey-branch::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 25%;
+  block-size: 2px;
+  background: var(--line-strong);
+}
+.journey-branch > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+.journey-branch-label {
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-block-end: var(--sp-2);
+}
+.journey-end {
+  font-size: var(--fs-caption);
+  color: var(--ink-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  padding: 0 var(--sp-3);
+}
+.journey-loose {
+  display: grid;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-6);
+  justify-items: center;
+  inline-size: 100%;
+  opacity: 0.7;
+}
+.journey-empty {
+  margin-block-start: var(--sp-4);
+}
+.journey-problems {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+}
+.journey-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.journey-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+.journey-picker-list button {
+  inline-size: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  justify-content: space-between;
+  text-align: start;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.journey-picker-list button[aria-pressed='true'] {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+.journey-runlog {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  display: grid;
+  gap: var(--sp-3);
+}
+.journey-runlog-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+}
+.journey-secret {
+  display: grid;
+  gap: var(--sp-1);
+}
+.journey-secret code {
+  overflow-wrap: anywhere;
+  padding: var(--sp-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-input);
+}
+.journey-error {
+  color: var(--error);
+}
+.journey-simulate {
+  margin-block-start: var(--sp-4);
+  padding-block-start: var(--sp-4);
+  border-block-start: 1px solid var(--line);
+}
+@media (max-width: 900px) {
+  .journey-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journey-branch {
+    grid-template-columns: 1fr;
+  }
+  .journey-branch::before {
+    display: none;
+  }
+}

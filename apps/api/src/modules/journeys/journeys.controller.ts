@@ -34,14 +34,14 @@ export class JourneysController {
   }
 
   @Put('settings')
-  @RequirePermission('journeys:view')
+  @RequirePermission('company:edit')
   saveSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.journeys.saveSettings(company, body);
   }
 
   @Post('settings/webhook-secret')
   @HttpCode(200)
-  @RequirePermission('journeys:view')
+  @RequirePermission('company:edit')
   rotateWebhookSecret(@CurrentCompany() company: CompanyContext) {
     return this.journeys.rotateWebhookSecret(company);
   }
@@ -108,7 +108,8 @@ export class JourneysController {
 
   @Post(':id/test')
   @HttpCode(200)
-  @RequirePermission('journeys:view')
+  // A contact's own facts are read: contacts:view at the door, journeys:view in the service.
+  @RequirePermission('contacts:view')
   test(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown) {
     return this.journeys.test(company, id, body, auth.user.language);
   }

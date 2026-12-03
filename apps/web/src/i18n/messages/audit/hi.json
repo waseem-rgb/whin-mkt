@@ -110,5 +110,12 @@
   "audit.value.rejected": "अस्वीकृत",
   "audit.action.change": "सुझाव बदला",
   "audit.action.dismiss": "हटाया गया",
-  "audit.action.undo": "पहले जैसा किया"
+  "audit.action.undo": "पहले जैसा किया",
+  "audit.action.activate": "लाइव किया",
+  "audit.action.pause": "रोका",
+  "audit.action.resume": "फिर शुरू किया",
+  "audit.action.stop": "बंद किया",
+  "audit.type.journey": "जर्नी",
+  "audit.type.journeyEnrolment": "जर्नी नामांकन",
+  "audit.type.journeySettings": "जर्नी सेटिंग"
 }

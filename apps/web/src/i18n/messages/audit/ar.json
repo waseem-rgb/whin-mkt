@@ -110,5 +110,12 @@
   "audit.value.rejected": "مرفوض",
   "audit.action.change": "اقتراح معدّل",
   "audit.action.dismiss": "تم التجاهل",
-  "audit.action.undo": "تم التراجع"
+  "audit.action.undo": "تم التراجع",
+  "audit.action.activate": "تم التشغيل",
+  "audit.action.pause": "إيقاف مؤقت",
+  "audit.action.resume": "استئناف",
+  "audit.action.stop": "إيقاف نهائي",
+  "audit.type.journey": "رحلة",
+  "audit.type.journeyEnrolment": "تسجيل في رحلة",
+  "audit.type.journeySettings": "إعدادات الرحلات"
 }

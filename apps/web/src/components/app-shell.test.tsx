@@ -84,13 +84,14 @@ describe('WHIN app shell (M00-03)', () => {
     renderShell();
     fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
-    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'journeys' } });
+    // M09: Journeys is built now; Analytics is still a default Favourite that is not.
+    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'analytics' } });
     expect(drawer.textContent).toContain('Coming soon');
-    expect(within(drawer).queryByRole('link', { name: /Journeys/ })).toBeNull();
-    const star = within(drawer).getByRole('button', { name: 'Favourite: Journeys' });
+    expect(within(drawer).queryByRole('link', { name: /Analytics/ })).toBeNull();
+    const star = within(drawer).getByRole('button', { name: 'Favourite: Analytics & ROI' });
     expect(star).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(star);
-    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('journeys');
+    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('analytics');
   });
 
   it('the avatar menu switches the theme: light, dark or system', () => {

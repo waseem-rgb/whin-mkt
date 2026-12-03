@@ -536,7 +536,7 @@ export class JourneysService {
    * way each branch goes and what the Compliance guard says about each message.
    */
   async test(company: CompanyContext, id: string, body: unknown, language: Language, now = new Date()) {
-    if (!can(company, 'contacts:view')) throw ApiError.forbidden();
+    if (!can(company, 'journeys:view')) throw ApiError.forbidden();
     const input = objectWithOnly(body, ['contactId']);
     if (!isUuid(input.contactId)) throw ApiError.invalidFields([{ field: 'contactId', code: 'invalid_choice' }]);
     const prepared = await this.database.inTenant(company.tenantId, async (client) => {

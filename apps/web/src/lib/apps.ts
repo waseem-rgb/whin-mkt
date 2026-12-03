@@ -38,7 +38,7 @@ export const APPS: readonly MktApp[] = [
   { id: 'messaging', group: 'channels', icon: 'comment', hue: 'green', href: '/messaging', delivered: true, permission: 'channels:view' },
   { id: 'social', group: 'channels', icon: 'mkt-social', hue: 'rose', href: '/social', delivered: false, permission: 'campaigns:view' },
   { id: 'ads', group: 'channels', icon: 'theme-system', hue: 'amber', href: '/ads', delivered: false, permission: 'campaigns:view' },
-  { id: 'journeys', group: 'automate', icon: 'bank-rules', hue: 'violet', href: '/journeys', delivered: false, permission: 'journeys:view' },
+  { id: 'journeys', group: 'automate', icon: 'bank-rules', hue: 'violet', href: '/journeys', delivered: true, permission: 'journeys:view' },
   { id: 'leads', group: 'automate', icon: 'mkt-leads', hue: 'green', href: '/leads', delivered: true, permission: 'campaigns:view' },
   { id: 'events', group: 'automate', icon: 'mkt-events', hue: 'rose', href: '/events', delivered: false, permission: 'campaigns:view' },
   { id: 'loyalty', group: 'automate', icon: 'mkt-loyalty', hue: 'amber', href: '/loyalty', delivered: false, permission: 'contacts:view' },

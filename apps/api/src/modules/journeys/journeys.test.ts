@@ -124,7 +124,6 @@ describe('Journeys (M09-02, M09-03, M09-04)', () => {
       for (const [system, before] of [['finance', financeBefore], ['crm', crmBefore]] as const) {
         if (before) continue;
         await client.query(`DELETE FROM integrations.inbox_events WHERE connection_id IN (SELECT id FROM integrations.connections WHERE tenant_id = $1 AND system = $2)`, [LOTUS_ID, system]);
-        await client.query(`DELETE FROM integrations.mock_records WHERE tenant_id = $1 AND system = $2`, [LOTUS_ID, system]);
         await client.query(`DELETE FROM integrations.connections WHERE tenant_id = $1 AND system = $2`, [LOTUS_ID, system]);
       }
       await client.query(`UPDATE contacts.contacts SET status = 'archived' WHERE id = ANY($1::uuid[])`, [contacts]);
