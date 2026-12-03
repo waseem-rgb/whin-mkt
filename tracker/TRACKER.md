@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 74 of 106 stories done (70%) · To do: 31 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 74
+**Progress:** 74 of 106 stories done (70%) · To do: 30 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 74
 
 ## Modules
 
@@ -179,7 +179,7 @@ Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Anal
 | --- | --- | --- | --- | --- | --- | --- |
 | M10-01 | Home figures and dashboards | Must | M | To do |  |  |
 | M10-02 | Funnel report | Must | M | To do |  |  |
-| M10-03 | Campaign ROI (built-in records, Finance when linked) | Must | L | To do |  |  |
+| M10-03 | Campaign ROI (built-in records, Finance when linked) | Must | L | In progress | `story/M10-03-campaign-roi-built-in-records-finance-wh` |  |
 | M10-04 | Attribution models | Should | L | In progress | `story/M10-04-attribution-models` |  |
 | M10-05 | Analyst agent weekly report | Should | M | To do |  |  |
 
