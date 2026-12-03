@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 71 of 106 stories done (67%) · To do: 34 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 71
+**Progress:** 71 of 106 stories done (67%) · To do: 33 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 71
 
 ## Modules
 
@@ -168,7 +168,7 @@ Visual journey builder, triggers, waits, splits, drips, journey agent.
 | M09-02 | Triggers | Must | M | Done | `story/M09-02-triggers` | 2026-12-03 |
 | M09-03 | Actions | Must | M | Done | `story/M09-03-actions` | 2026-12-03 |
 | M09-04 | Journey engine reliability | Must | L | Done | `story/M09-04-journey-engine-reliability` | 2026-12-03 |
-| M09-05 | Journey from a sentence (Journey agent) | Should | M | To do |  |  |
+| M09-05 | Journey from a sentence (Journey agent) | Should | M | In progress | `story/M09-05-journey-from-a-sentence-journey-agent` |  |
 | M09-06 | Starter journeys | Should | S | To do |  |  |
 
 ## M10 · Analytics, attribution and ROI — Not started
