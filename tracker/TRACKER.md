@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 59 of 106 stories done (56%) · To do: 46 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 59
+**Progress:** 60 of 106 stories done (57%) · To do: 46 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 60
 
 ## Modules
 
@@ -16,7 +16,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
-| M08 | Lead generation, capture and scoring [5] | MVP | Building | 1/10 | █░░░░░░░░░ 10% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
+| M08 | Lead generation, capture and scoring [5] | MVP | Building | 2/10 | ██░░░░░░░░ 20% | — | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
 | M10 | Analytics, attribution and ROI [6] | MVP | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
@@ -150,7 +150,7 @@ Lead generation from every source (forms, pages, ad lead forms, portals, click-t
 | M08-01 | Form builder | Must | M | Done | `story/M08-01-form-builder` | 2026-12-03 |
 | M08-02 | Landing page builder | Must | L | To do |  |  |
 | M08-03 | Pop-ups | Could | S | To do |  |  |
-| M08-04 | Lead scoring model | Must | M | Built | `story/M08-04-lead-scoring-model` |  |
+| M08-04 | Lead scoring model | Must | M | Done | `story/M08-04-lead-scoring-model` | 2026-12-03 |
 | M08-05 | MQL → SQL hand-off (built-in pipeline, CRM when linked) | Must | M | To do |  |  |
 | M08-06 | Ad lead forms synced in real time (Meta, Google, LinkedIn) | Must | L | To do |  |  |
 | M08-07 | Leads from directory and property sites | Must | L | To do |  |  |
