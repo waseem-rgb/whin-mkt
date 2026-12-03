@@ -1631,14 +1631,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M08-05-mql-sql-hand-off-built-in-pipeline-crm-w",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first). | Started before M00, M01, M02, M03, M04, M05, M06, M07 closed (--force)."
   },
   {
    "id": "M08-06",
