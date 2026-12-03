@@ -155,7 +155,7 @@
    ],
    "phase": "MVP",
    "summary": "Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Analyst agent.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M10-analytics-attribution-and-roi.md",
    "closedAt": null
@@ -1963,14 +1963,14 @@
    ],
    "priority": "Should",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M10-04-attribution-models",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09 closed (--force)."
   },
   {
    "id": "M10-05",
