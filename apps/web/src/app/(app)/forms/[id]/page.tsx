@@ -1,3 +1,4 @@
+import '../../../f/forms-public.css';
 import '../forms.css';
 import { notFound } from 'next/navigation';
 import { FormBuilder } from '@/components/forms/form-builder';
