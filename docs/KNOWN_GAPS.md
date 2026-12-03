@@ -180,4 +180,5 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M08-05 | The board shows at most 50 cards per column and closed leads of the last 30 days; the lead inbox lists the newest 100 (filters reach older ones) | When companies have that many |
 | M08-09 | Landing pages, Meta / Google / LinkedIn lead forms, directory sites, click-to-WhatsApp, missed calls and website chat are registered source types (filters, owner rules, SLA hours) with no intake yet | M08 waves 3–5 |
 | M08-09 | Email auto-replies can only use service / transactional templates (WD-67), even for leads who gave email consent | Later, if the owner wants promotional welcome emails |
+| M08-05 | The sample data has no WHIN-CRM connection (the M00-10 tests start from "Not connected"), so Priya Shah's CRM lead and its "accepted" status are seeded on the lead only; the CRM "Test link" buttons appear after connecting WHIN-CRM in mock mode | Seed clean-up, if the M00-10 tests change |
 | M08-09 | The CSV upload takes at most 2,000 rows a file, in one request (no background job, no progress bar) | Imports framework follow-up |
