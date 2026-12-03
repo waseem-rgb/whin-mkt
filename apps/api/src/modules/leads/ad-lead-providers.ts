@@ -101,8 +101,8 @@ export const isYes = (value: unknown) => value === true || (typeof value === 'st
 
 /** The answers the mock platform gives every sample lead (fake person, .example address). */
 function samplePerson(suffix: string) {
-  const n = parseInt(suffix.slice(0, 6), 16) % 100_000;
-  return { name: `Sample Lead ${suffix}`, email: `ad.lead.${suffix}@example.in`, phone: `+9170000${String(n).padStart(5, '0')}`, city: 'Pune', need: 'Sofa set for a new flat', budget: '₹50,000' };
+  const n = parseInt(suffix.slice(0, 7), 16) % 10_000_000;
+  return { name: `Sample Lead ${suffix}`, email: `ad.lead.${suffix}@example.in`, phone: `+91700${String(n).padStart(7, '0')}`, city: 'Pune', need: 'Sofa set for a new flat', budget: '₹50,000' };
 }
 
 // ------------------------------------------------------------------ Meta Lead Ads
