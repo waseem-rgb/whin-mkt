@@ -109,11 +109,19 @@ export class PushDispatcher implements OnModuleInit, OnModuleDestroy {
 
   private async sendDue(tenantId: string, row: SendRow, now: Date): Promise<number> {
     const claimed = await this.database.inTenant(tenantId, async (client) => {
+      // CW-2: a subscription that stopped (unsubscribed, expired by "Make new keys") after the push
+      // was queued is never tried: its deliveries are skipped.
+      await client.query(
+        `UPDATE push.deliveries d SET status = 'skipped', reason = 'subscription_not_active', updated_at = now()
+           FROM push.subscriptions s
+          WHERE d.send_id = $1 AND d.status = 'queued' AND d.due_at <= $2 AND s.id = d.subscription_id AND s.status <> 'active'`,
+        [row.id, now],
+      );
       const { rows } = await client.query<DeliveryRow>(
         `UPDATE push.deliveries d SET status = 'sending', claimed_at = $3, updated_at = now()
            FROM push.subscriptions s
           WHERE d.id IN (SELECT id FROM push.deliveries WHERE send_id = $1 AND status = 'queued' AND due_at <= $3 ORDER BY due_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)
-            AND s.id = d.subscription_id
+            AND s.id = d.subscription_id AND s.status = 'active'
         RETURNING d.id, d.send_id, d.subscription_id, d.contact_id, s.platform, s.endpoint, s.p256dh, s.auth`,
         [row.id, BATCH, now],
       );

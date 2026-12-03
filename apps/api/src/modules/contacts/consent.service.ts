@@ -24,7 +24,7 @@ export type ConsentInput = {
   /** M07-07: "push" only from the push subscribe prompt. */
   purpose: LedgerPurpose;
   status: ConsentState;
-  source: ConsentSource | 'push_prompt';
+  source: ConsentSource | 'push_prompt' | 'push_double_opt_in';
   occurredAt?: string | Date;
   noticeVersionId?: string | null;
   language?: ContactLanguage | null;
@@ -39,7 +39,7 @@ export type ConsentRecord = {
   id: string;
   purpose: LedgerPurpose;
   status: ConsentState;
-  source: ConsentSource | 'push_prompt';
+  source: ConsentSource | 'push_prompt' | 'push_double_opt_in';
   occurredAt: string;
   recordedAt: string;
   notice: { id: string; language: ContactLanguage; version: number } | null;

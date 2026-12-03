@@ -22,6 +22,7 @@ import type { Language } from '../../errors/messages.js';
 import { csvCell } from '../../security/csv-cell.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { ComplianceGuardService, type GuardContext, type GuardResult, type GuardSummary, summarise } from '../compliance/compliance-guard.service.js';
+import { categoriesForTemplate, TEMPLATE_CATEGORY_VALUES, type TemplateCategory } from '../compliance/template-category.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { readLink } from '../content/email-blocks.js';
 import { renderText, sampleValues, type TemplateBody, type VariableName } from '../content/template-rules.js';
@@ -29,10 +30,10 @@ import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { CATEGORIES_BY_CHANNEL, type Category, type LoadedPack } from '../country-packs/pack-types.js';
 import { localOf, MAX_RECIPIENTS, validTimeZone, zonedInstant } from '../email/sends.service.js';
 import { clickToken } from '../email/report-rules.js';
-import { normaliseAmount } from '../identity/decimal-amount.js';
+import { normaliseAmount, toUnits } from '../identity/decimal-amount.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { SegmentsService } from '../segments/segments.service.js';
-import { budgetCheck, type CostLine, CurrencyTotals, optOutLine, remainingOf, smsParts, windowMove, withOptOut } from './broadcast-rules.js';
+import { budgetCheck, type CostLine, CurrencyTotals, optOutLine, remainingOf, smsParts, unitsToAmount, windowMove, withOptOut } from './broadcast-rules.js';
 import { type ConfigRow, MessagingChannelsService } from './messaging-channels.service.js';
 import { type ChannelSender, headerTypeFor, type SmsHeader, UAE_PROMO_PREFIX, UAE_SENDER_MAX } from './messaging-input.js';
 import { maskPhone } from './messaging-send.service.js';
@@ -113,6 +114,8 @@ export type Context = {
   brandName: string;
   body: TemplateBody;
   versionStatus: string | null;
+  /** MF-1: the template's own category (promotional, transactional, service). */
+  templateCategory: TemplateCategory | null;
   /** SMS: the item's DLT registration. */
   dlt: { templateId: string | null; text: string | null };
   /** WhatsApp: Meta's template in the language. */
@@ -148,6 +151,8 @@ const EXCLUSION: Record<string, keyof Breakdown> = {
   dlt_text_mismatch: 'template',
   whatsapp_template_missing: 'template',
   whatsapp_category_mismatch: 'template',
+  template_category_mismatch: 'template',
+  whatsapp_opt_out_button_required: 'template',
   opt_out_text_missing: 'optOut',
   outside_promotional_window_no_next: 'window',
   outside_recipient_window_no_next: 'window',
@@ -336,8 +341,8 @@ export class BroadcastsService {
     return this.database.inTenant(tenantId, async (client) => {
       const company = await this.companyInfo(client);
       const item = (
-        await client.query<{ name: string; dlt_template_id: string | null; dlt_template_text: string | null; body: TemplateBody | null; status: string | null; brand: string }>(
-          `SELECT i.name, i.dlt_template_id, i.dlt_template_text, v.body, v.status, (SELECT name FROM tenant.brands WHERE id = i.brand_id) AS brand
+        await client.query<{ name: string; category: string; dlt_template_id: string | null; dlt_template_text: string | null; body: TemplateBody | null; status: string | null; brand: string }>(
+          `SELECT i.name, i.category, i.dlt_template_id, i.dlt_template_text, v.body, v.status, (SELECT name FROM tenant.brands WHERE id = i.brand_id) AS brand
              FROM content.items i LEFT JOIN content.item_versions v ON v.item_id = i.id AND v.version = $2 WHERE i.id = $1`,
           [row.template_id, row.template_version],
         )
@@ -370,6 +375,7 @@ export class BroadcastsService {
         brandName: item?.brand ?? '',
         body: item?.body ?? { body: '' },
         versionStatus: item?.status ?? null,
+        templateCategory: (TEMPLATE_CATEGORY_VALUES as readonly string[]).includes(item?.category ?? '') ? (item!.category as TemplateCategory) : null,
         dlt: { templateId: item?.dlt_template_id ?? null, text: item?.dlt_template_text ?? null },
         meta,
         number,
@@ -400,7 +406,7 @@ export class BroadcastsService {
         stage,
         scheduledAt: at.toISOString(),
         sender: {},
-        template: { id: ctx.meta?.name ?? row.template_id, status, whatsappCategory: ctx.meta?.category ?? null, language: ctx.meta?.language ?? row.language, hasOptOutButton: ctx.meta?.hasOptOutButton ?? false },
+        template: { id: ctx.meta?.name ?? row.template_id, status, whatsappCategory: ctx.meta?.category ?? null, language: ctx.meta?.language ?? row.language, hasOptOutButton: ctx.meta?.hasOptOutButton ?? false, category: ctx.templateCategory },
         content: { text, language: row.language },
       };
     }
@@ -415,7 +421,7 @@ export class BroadcastsService {
         ...(ctx.sender.dltEntityId ? { dltEntityId: ctx.sender.dltEntityId } : {}),
         ...((header?.dltHeaderId ?? ctx.sender.dltHeaderId) ? { dltHeaderId: header?.dltHeaderId ?? ctx.sender.dltHeaderId } : {}),
       },
-      template: { id: row.template_id, status: approved ? 'approved' : 'draft', ...(ctx.dlt.templateId ? { dltTemplateId: ctx.dlt.templateId } : {}), ...(ctx.dlt.text ? { dltText: ctx.dlt.text } : {}) },
+      template: { id: row.template_id, status: approved ? 'approved' : 'draft', category: ctx.templateCategory, ...(ctx.dlt.templateId ? { dltTemplateId: ctx.dlt.templateId } : {}), ...(ctx.dlt.text ? { dltText: ctx.dlt.text } : {}) },
       content: { text, language: row.language },
       ...(ctx.sender.localEntity ? { company: { hasLocalEntity: ctx.sender.localEntity.status === 'verified' } } : {}),
     };
@@ -575,18 +581,34 @@ export class BroadcastsService {
 
   /** What is left of the campaign's budget for this broadcast (company currency), or no budget. */
   async budget(tenantId: string, row: BroadcastRow, estimate: Estimate): Promise<Budget> {
-    return this.database.inTenant(tenantId, async (client) => {
-      const info = await this.companyInfo(client);
-      if (!row.campaign_id) return { ...budgetCheck(estimate.lines, info.currency, null), currency: info.currency, budget: null, campaign: null };
-      const campaign = (await client.query<{ id: string; name: string; budget: string | null }>('SELECT id, name, budget::text AS budget FROM campaigns.campaigns WHERE id = $1', [row.campaign_id])).rows[0];
-      if (!campaign || campaign.budget === null) return { ...budgetCheck(estimate.lines, info.currency, null), currency: info.currency, budget: null, campaign: campaign ? { id: campaign.id, name: campaign.name } : null };
-      // Used: spend already charged to the campaign, and the estimates of its other scheduled broadcasts.
-      const spent = await client.query<{ amount: string }>(`SELECT amount::text AS amount FROM spend.entries WHERE campaign_id = $1 AND NOT removed AND currency = $2 AND (broadcast_id IS NULL OR broadcast_id <> $3)`, [row.campaign_id, info.currency, row.id]);
-      const others = await client.query<{ estimate: Estimate | null }>(`SELECT estimate FROM messaging.broadcasts WHERE campaign_id = $1 AND id <> $2 AND status = 'scheduled'`, [row.campaign_id, row.id]);
-      const used = [...spent.rows.map((item) => item.amount), ...others.rows.map((item) => item.estimate?.lines.find((line) => line.currency === info.currency)?.amount ?? '0')];
-      const remaining = remainingOf(campaign.budget, used.map((amount) => normaliseAmount(amount)));
-      return { ...budgetCheck(estimate.lines, info.currency, remaining), currency: info.currency, budget: normaliseAmount(campaign.budget), campaign: { id: campaign.id, name: campaign.name } };
+    return this.database.inTenant(tenantId, (client) => this.budgetIn(client, row, estimate));
+  }
+
+  /**
+   * The budget check inside a transaction (schedule runs it with the campaign row locked, MF-3).
+   * Used: every spend entry charged to the campaign (this broadcast's own too, so a sent broadcast
+   * shows what is really left, CW-5), plus what the campaign's OTHER scheduled or sending
+   * broadcasts may still spend: their estimate minus the cost they already posted (never below 0).
+   */
+  async budgetIn(client: pg.PoolClient, row: BroadcastRow, estimate: Estimate): Promise<Budget> {
+    const info = await this.companyInfo(client);
+    if (!row.campaign_id) return { ...budgetCheck(estimate.lines, info.currency, null), currency: info.currency, budget: null, campaign: null };
+    const campaign = (await client.query<{ id: string; name: string; budget: string | null }>('SELECT id, name, budget::text AS budget FROM campaigns.campaigns WHERE id = $1', [row.campaign_id])).rows[0];
+    if (!campaign || campaign.budget === null) return { ...budgetCheck(estimate.lines, info.currency, null), currency: info.currency, budget: null, campaign: campaign ? { id: campaign.id, name: campaign.name } : null };
+    const spent = await client.query<{ amount: string }>(`SELECT amount::text AS amount FROM spend.entries WHERE campaign_id = $1 AND NOT removed AND currency = $2`, [row.campaign_id, info.currency]);
+    const others = await client.query<{ estimate: Estimate | null; posted: string | null }>(
+      `SELECT b.estimate, (SELECT sum(e.amount)::text FROM spend.entries e WHERE e.broadcast_id = b.id AND NOT e.removed AND e.currency = $3) AS posted
+         FROM messaging.broadcasts b WHERE b.campaign_id = $1 AND b.id <> $2 AND b.status IN ('scheduled', 'sending')`,
+      [row.campaign_id, row.id, info.currency],
+    );
+    const reserved = others.rows.map((item) => {
+      const planned = toUnits(normaliseAmount(item.estimate?.lines.find((line) => line.currency === info.currency)?.amount ?? '0'));
+      const posted = item.posted ? toUnits(normaliseAmount(item.posted)) : 0n;
+      return unitsToAmount(planned > posted ? planned - posted : 0n);
     });
+    const used = [...spent.rows.map((item) => normaliseAmount(item.amount)), ...reserved];
+    const remaining = remainingOf(campaign.budget, used);
+    return { ...budgetCheck(estimate.lines, info.currency, remaining), currency: info.currency, budget: normaliseAmount(campaign.budget), campaign: { id: campaign.id, name: campaign.name } };
   }
 
   // ------------------------------------------------------------ the page
@@ -878,10 +900,16 @@ export class BroadcastsService {
       const number = await client.query(`SELECT 1 FROM messaging.whatsapp_numbers WHERE id = $1 AND brand_id = $2 AND status = 'connected'`, [numberId, brandId]);
       if (!number.rowCount) throw ApiError.invalidFields([{ field: 'numberId', code: 'invalid_choice' }]);
     } else {
-      const allowed = this.categoriesFor('sms', info.country);
-      const fallback = (template.category === 'promotional' ? 'promotional' : template.category === 'transactional' ? 'transactional' : allowed.includes('service') ? 'service' : 'service-implicit') as Category;
-      category = merged.category === undefined || merged.category === null || merged.category === '' ? fallback : (merged.category as Category);
-      if (!allowed.includes(category)) throw ApiError.invalidFields([{ field: 'category', code: 'invalid_choice' }]);
+      // MF-1 (WD-60): the category comes from the template. A promotional template goes only as
+      // promotional; transactional and service templates only as their own kinds. A different
+      // category asked for is refused; one kept from before that no longer fits takes the template's.
+      const ownCategory = (TEMPLATE_CATEGORY_VALUES as readonly string[]).includes(template.category) ? (template.category as TemplateCategory) : 'promotional';
+      const fits = this.categoriesFor('sms', info.country).filter((item) => categoriesForTemplate('sms', ownCategory).includes(item));
+      if (!fits.length) throw ApiError.invalidFields([{ field: 'templateId', code: 'invalid_choice' }]);
+      const asked = raw.category === undefined || raw.category === null || raw.category === '' ? null : raw.category;
+      if (asked !== null && !(fits as unknown[]).includes(asked)) throw ApiError.invalidFields([{ field: 'category', code: 'invalid_choice' }]);
+      const kept = current && (fits as unknown[]).includes(current.category) ? current.category : null;
+      category = (asked as Category | null) ?? kept ?? (ownCategory === 'service' && fits.includes('service-implicit') ? 'service-implicit' : fits[0]!);
       // The sender must be one of the set-up's, of the type that carries this category (WD-53).
       const settings = await this.channels.sender(client, brandId, 'sms');
       const header = sendersOf(settings).find((item) => item.name === sender);
@@ -968,14 +996,20 @@ export class BroadcastsService {
       if (preview.summary.total > 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: preview.summary, breakdown: preview.breakdown });
       throw new ApiError(409, 'messaging_broadcast_no_recipients', [], {}, { breakdown: preview.breakdown });
     }
-    const budget = await this.budget(company.tenantId, row, preview.estimate);
-    if (budget.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget });
+    // A quick check first (a clear answer before any lock is taken) ...
+    const early = await this.budget(company.tenantId, row, preview.estimate);
+    if (early.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget: early });
     // The start: the requested time, or — when everyone waits for the window — its first opening.
     const starts = Math.min(...[...preview.due.values()].map((item) => item.at.getTime()));
     const scheduledAt = new Date(Math.max(starts, at.getTime()));
     await this.database.inTenant(company.tenantId, async (client) => {
+      // ... then again with the campaign row locked, in the transaction that sets "scheduled" (MF-3):
+      // two broadcasts scheduled at the same moment queue here, and the second sees the first.
+      if (row.campaign_id) await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1 FOR UPDATE', [row.campaign_id]);
       const locked = await this.row(client, company, id, true);
       if (locked.status !== 'draft') throw new ApiError(409, 'email_send_not_draft');
+      const budget = await this.budgetIn(client, locked, preview.estimate);
+      if (budget.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget });
       await client.query(
         `UPDATE messaging.broadcasts SET status = 'scheduled', requested_at = $2, scheduled_at = $3, time_zone = $4, send_now = $5, estimate = $6, compliance_summary = $7, audience = $8,
                 cancelled_at = NULL, updated_by = $9, updated_at = now() WHERE id = $1`,

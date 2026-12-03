@@ -114,6 +114,7 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/preferences/:token',
         'POST /v1/public/preferences/:token/requests',
         'POST /v1/public/privacy-confirm/:token',
+        'POST /v1/public/push-confirm/:token',
         'POST /v1/public/push/:siteKey/subscribe',
         'POST /v1/public/push/:siteKey/unsubscribe',
         'POST /v1/public/unsubscribe/:token',

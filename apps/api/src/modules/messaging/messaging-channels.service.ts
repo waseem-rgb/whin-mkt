@@ -250,13 +250,13 @@ export class MessagingChannelsService {
           WHERE id = $1`,
         [current.id, input.provider, input.mode, JSON.stringify(input.settings), sealed, main, webhookSecret, changed || created, company.userId],
       );
-      // Rates belong to the provider they were typed for.
-      if (current.provider !== input.provider) await client.query('DELETE FROM messaging.provider_rates WHERE config_id = $1', [current.id]);
+      // CW-8 (WD-59 note): the rates are kept when the provider changes (switching to try a provider
+      // and back must not lose the prices); the page asks to check them, and the audit says so.
       await this.audit.record(client, {
         action: created ? 'create' : 'update',
         record: { type: 'messaging_provider', id: current.id, label: `${brand.name} · ${channel} · ${role}` },
         before: created ? null : { provider: current.provider, mode: current.mode, ...flat(current.settings), keyEnding: current.secret_last4 },
-        after: { provider: input.provider, mode: input.mode, ...flat(input.settings), keyEnding: main },
+        after: { provider: input.provider, mode: input.mode, ...flat(input.settings), keyEnding: main, ...(current.provider !== input.provider && !created ? { ratesKept: true } : {}) },
       });
     });
     return this.get(company, brandId);

@@ -29,6 +29,21 @@ const GUARD_MESSAGES = {
     ar: 'الرسالة لا تطابق الصياغة المسجّلة في DLT لهذا القالب. أرسل النص المسجّل مع ملء أجزاء {#var#} فقط.',
     hi: 'संदेश इस टेम्पलेट के लिए DLT पर पंजीकृत शब्दों से मेल नहीं खाता। पंजीकृत टेक्स्ट भेजें, सिर्फ़ {#var#} वाले हिस्से भरें।',
   },
+  template_category_mismatch: {
+    en: 'This template is {templateCategory}, so it cannot go as {category}. The category comes from the template.',
+    ar: 'هذا القالب من فئة {templateCategory}، فلا يمكن إرساله بفئة {category}. الفئة تأتي من القالب.',
+    hi: 'यह टेम्पलेट {templateCategory} है, इसलिए इसे {category} के रूप में नहीं भेजा जा सकता। श्रेणी टेम्पलेट से आती है।',
+  },
+  whatsapp_opt_out_button_required: {
+    en: 'Meta filed this template as marketing, and it has no opt-out button. Add the button in a new version and submit it again.',
+    ar: 'صنّفت Meta هذا القالب كتسويقي، وليس فيه زر إلغاء الاشتراك. أضف الزر في نسخة جديدة وأرسلها مرة أخرى.',
+    hi: 'Meta ने इस टेम्पलेट को मार्केटिंग माना है, और इसमें ऑप्ट-आउट बटन नहीं है। नए संस्करण में बटन जोड़ें और फिर से जमा करें।',
+  },
+  whatsapp_window_closed: {
+    en: 'A WhatsApp message without a template can go only within 24 hours of the person\'s last message to this number. Use an approved template.',
+    ar: 'لا يمكن إرسال رسالة واتساب بدون قالب إلا خلال 24 ساعة من آخر رسالة من الشخص إلى هذا الرقم. استخدم قالبًا معتمدًا.',
+    hi: 'बिना टेम्पलेट का WhatsApp संदेश सिर्फ़ व्यक्ति के इस नंबर पर आख़िरी संदेश के 24 घंटे के अंदर जा सकता है। स्वीकृत टेम्पलेट इस्तेमाल करें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type GuardCode = keyof typeof GUARD_MESSAGES;

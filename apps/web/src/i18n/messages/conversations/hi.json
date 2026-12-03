@@ -142,5 +142,6 @@
   "conversations.recordStatus.qualified": "योग्य",
   "conversations.recordStatus.lost": "खोया",
   "conversations.recordStatus.open": "खुला",
-  "conversations.recordStatus.done": "पूरा"
+  "conversations.recordStatus.done": "पूरा",
+  "conversations.hiddenPerson": "संपर्क (आपकी भूमिका के लिए छिपा)"
 }

@@ -88,9 +88,12 @@ export function windowMove(result: Pick<GuardResult, 'reasons'>): { next: Date |
 
 // ------------------------------------------------------------ SMS
 
-/** How many SMS parts a text takes (GSM-7 160/153, UCS-2 70/67). */
+/** The most parts one SMS is charged and stored as (CW-6: the same cap for broadcasts and single sends). */
+export const MAX_SMS_PARTS = 10;
+
+/** How many SMS parts a text takes (GSM-7 160/153, UCS-2 70/67), at most MAX_SMS_PARTS. */
 export function smsParts(text: string): number {
-  return Math.max(1, smsInfo(text).segments);
+  return Math.min(MAX_SMS_PARTS, Math.max(1, smsInfo(text).segments));
 }
 
 /**

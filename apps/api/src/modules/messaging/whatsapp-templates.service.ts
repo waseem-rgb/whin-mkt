@@ -423,13 +423,16 @@ export class WhatsAppTemplatesService {
    * language for the brand's account (never what the caller says). Not submitted = "draft".
    */
   async forSend(client: pg.PoolClient, brandId: string, name: string, language: string): Promise<(GuardTemplate & { name: string; mapping: SubmissionRow['mapping'] }) | null> {
-    const { rows } = await client.query<SubmissionRow>(
-      `SELECT * FROM messaging.whatsapp_template_submissions WHERE brand_id = $1 AND meta_name = $2 AND language = $3`,
+    const { rows } = await client.query<SubmissionRow & { item_category: string | null }>(
+      `SELECT s.*, (SELECT i.category FROM content.items i WHERE i.id = s.item_id) AS item_category
+         FROM messaging.whatsapp_template_submissions s WHERE s.brand_id = $1 AND s.meta_name = $2 AND s.language = $3`,
       [brandId, name, language],
     );
     const row = rows.sort((a, b) => (USABLE[a.status] ?? 9) - (USABLE[b.status] ?? 9))[0];
     if (!row) return null;
     return {
+      // MF-1: the template's own category (the guard checks the send's category against it).
+      ...(row.item_category === 'promotional' || row.item_category === 'transactional' || row.item_category === 'service' ? { category: row.item_category } : {}),
       id: row.meta_template_id ?? row.meta_name,
       name: row.meta_name,
       status: row.status === 'approved' ? 'approved' : row.status === 'paused' ? 'paused' : row.status === 'rejected' || row.status === 'disabled' || row.status === 'failed' ? 'rejected' : 'pending',

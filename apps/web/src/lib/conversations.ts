@@ -11,6 +11,8 @@ export type ConversationSummary = {
   channel: ConversationChannel;
   phone: string;
   contact: { id: string; name: string } | null;
+  /** A known contact this role may not see (CW-3). */
+  contactHidden?: boolean;
   status: 'open' | 'closed';
   assignedTo: { id: string; name: string } | null;
   tags: string[];

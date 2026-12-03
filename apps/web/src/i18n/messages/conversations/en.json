@@ -142,5 +142,6 @@
   "conversations.recordStatus.qualified": "Qualified",
   "conversations.recordStatus.lost": "Lost",
   "conversations.recordStatus.open": "Open",
-  "conversations.recordStatus.done": "Done"
+  "conversations.recordStatus.done": "Done",
+  "conversations.hiddenPerson": "Contact (hidden for your role)"
 }

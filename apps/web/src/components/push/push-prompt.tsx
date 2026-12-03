@@ -27,10 +27,10 @@ async function mockSubscription(): Promise<Subscription> {
   return { endpoint: `https://push.mock.example/browser/${id}`, keys: { p256dh: b64u(raw), auth: b64u(auth) } };
 }
 
-async function post(path: string, body: unknown): Promise<{ ok: boolean; message?: string }> {
+async function post(path: string, body: unknown): Promise<{ ok: boolean; message?: string; data?: Record<string, unknown> }> {
   try {
     const response = await fetch(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
-    if (response.ok) return { ok: true };
+    if (response.ok) return { ok: true, data: ((await response.json().catch(() => null)) as Record<string, unknown> | null) ?? {} };
     const answer = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
     return { ok: false, message: answer?.error?.message };
   } catch {
@@ -141,5 +141,38 @@ export function PushPromptForm(props: { siteKey: string; prompt: PushPrompt }) {
       {step === 'unsubscribed' && <p>{t('push.prompt.unsubscribed', { brand: props.prompt.brand })}</p>}
       <p className="push-prompt-muted">{t('push.prompt.footer', { company: props.prompt.company })}</p>
     </Card>
+  );
+}
+
+/**
+ * MF-2 (double opt-in): the page the confirmation email links to. Opening it changes nothing (mail
+ * scanners open links); the person presses Confirm.
+ */
+export function PushConfirmButton(props: { token: string }) {
+  const { t } = useI18n();
+  const [state, setState] = useState<{ step: 'idle' | 'busy' | 'done' | 'error'; text?: string }>({ step: 'idle' });
+  if (state.step === 'done') return <p role="status">{state.text}</p>;
+  return (
+    <div className="push-prompt">
+      {state.step === 'error' && (
+        <p className="push-prompt-error" role="alert">
+          {state.text}
+        </p>
+      )}
+      <div className="push-prompt-actions">
+        <Button
+          variant="primary"
+          icon="bell"
+          loading={state.step === 'busy'}
+          onClick={async () => {
+            setState({ step: 'busy' });
+            const result = await post(`/v1/public/push-confirm/${encodeURIComponent(props.token)}`, {});
+            setState(result.ok ? { step: 'done', text: t('push.confirm.done', { brand: String(result.data?.brand ?? '') }) } : { step: 'error', text: result.message || t('push.confirm.failed') });
+          }}
+        >
+          {t('push.confirm.button')}
+        </Button>
+      </div>
+    </div>
   );
 }

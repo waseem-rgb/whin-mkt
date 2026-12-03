@@ -148,3 +148,22 @@ export class PublicPushController {
     return this.push.unsubscribe(siteKey, body, { ip, userAgent: userAgent ?? null });
   }
 }
+
+/** MF-2: the confirmation link of a push sign-up (double opt-in; the page posts it when the person presses "Confirm"). */
+@Controller('public/push-confirm')
+export class PublicPushConfirmController {
+  constructor(
+    @Inject(PushPublicService) private readonly push: PushPublicService,
+    @Inject(Database) private readonly database: Database,
+  ) {}
+
+  @Post(':token')
+  @HttpCode(200)
+  @Public()
+  async confirm(@Req() request: Request, @Param('token') token: string, @Headers('user-agent') userAgent?: string) {
+    const address = request.headers[CLIENT_IP_HEADER];
+    const ip = typeof address === 'string' ? address : null;
+    await checkLimits(this.database.pool, [{ key: `push-confirm:ip:${ip ?? 'unknown'}`, max: 30, seconds: 15 * 60 }]);
+    return this.push.confirm(token, { ip, userAgent: userAgent ?? null });
+  }
+}

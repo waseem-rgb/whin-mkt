@@ -142,5 +142,6 @@
   "conversations.recordStatus.qualified": "مؤهل",
   "conversations.recordStatus.lost": "خسرناه",
   "conversations.recordStatus.open": "مفتوحة",
-  "conversations.recordStatus.done": "منجزة"
+  "conversations.recordStatus.done": "منجزة",
+  "conversations.hiddenPerson": "جهة اتصال (مخفية لدورك)"
 }

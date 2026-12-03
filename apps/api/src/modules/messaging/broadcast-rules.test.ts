@@ -77,6 +77,9 @@ describe('SMS', () => {
     expect(smsParts('ع'.repeat(70))).toBe(1);
     expect(smsParts('ع'.repeat(71))).toBe(2);
     expect(smsParts('')).toBe(1);
+    // CW-6: at most 10 parts, the same cap for broadcasts and single sends.
+    expect(smsParts('a'.repeat(160 * 20))).toBe(10);
+    expect(smsParts('ع'.repeat(1600))).toBe(10);
   });
 
   it('M07-06: adds the UAE opt-out line to a promotional SMS that lacks it, in the message language; never twice', () => {

@@ -5,6 +5,7 @@ import { isObject } from '../country-packs/data-checks.js';
 import { CATEGORIES, type Category, type Channel, CHANNELS, type Send } from '../country-packs/pack-types.js';
 import { SENDER_TEXT_FIELDS } from '../country-packs/rules.js';
 import type { GuardContext, GuardRecipient, GuardTemplate } from './compliance-guard.service.js';
+import { TEMPLATE_CATEGORY_VALUES, type TemplateCategory } from './template-category.js';
 
 export type GuardRequest = { context: GuardContext; recipient: GuardRecipient; brandId: string | null; segmentId: string | null };
 
@@ -93,6 +94,11 @@ export function parseGuardRequest(body: unknown, audience: boolean, defaultCount
       if (wa !== undefined && wa !== null && wa !== '') {
         if (!(CATEGORIES as readonly unknown[]).includes(wa)) problems.push({ field: 'template.whatsappCategory', code: 'invalid_choice' });
         else template.whatsappCategory = wa as Category;
+      }
+      const own = input.template.category;
+      if (own !== undefined && own !== null && own !== '') {
+        if (!(TEMPLATE_CATEGORY_VALUES as readonly unknown[]).includes(own)) problems.push({ field: 'template.category', code: 'invalid_choice' });
+        else template.category = own as TemplateCategory;
       }
       if (input.template.hasOptOutButton !== undefined) {
         if (typeof input.template.hasOptOutButton !== 'boolean') problems.push({ field: 'template.hasOptOutButton', code: 'field_invalid' });

@@ -1,23 +1,35 @@
 // M07-07: the subscribe prompt of a brand's site (no sign-in: the public site key names the brand).
 // The person is asked first, in the brand's words (WD-58): only after "Yes" does the browser ask its
-// own permission and hand over a subscription. With it come the person's email (to know who they
-// are) and their language; then, in one transaction:
-//   - the contact (an existing one of the company with that email, else a new one of the brand,
-//     source "push_prompt"),
-//   - push consent "given" in the consent ledger (source push_prompt, with the page, device and the
-//     words shown as proof),
+// own permission and hand over a subscription. With it come the person's email and their language.
+// M07 fix round 1 (MF-2, WD-61): double opt-in by email. An email typed on a public page proves
+// nothing, so the subscribe call only stores the subscription WAITING (push.signups) and sends a
+// single-use confirmation link (24 hours, only a keyed hash stored) to that address. Nothing about
+// any contact changes and no consent is recorded until the link is confirmed; then, in one
+// transaction:
+//   - the contact: the company's contact with that email (the brand added to it, audited as a
+//     contact update), else a new one of the brand (source "push_prompt");
+//   - push consent "given" in the consent ledger (source push_double_opt_in, with the page, the
+//     device, the words shown and the confirmation as proof);
 //   - the subscription (endpoint and keys), linked to that consent record.
 // Unsubscribing (the same prompt, or the browser saying the subscription is gone) withdraws push
-// consent in the ledger and stops the subscription.
-import { Inject, Injectable } from '@nestjs/common';
+// consent in the ledger, stops the subscription and drops a confirmation still waiting.
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { CONTACT_LANGUAGES, type ContactLanguage, objectWithOnly } from '../contacts/contact-input.js';
 import { ConsentService } from '../contacts/consent.service.js';
+import { buildEmail, type EmailMessage, MAILER, type Mailer } from '../identity/mailer.js';
+import { b64ToUuid, uuidToB64 } from '../privacy/preferences.service.js';
 import { isP256Point } from './push-crypto.js';
 import type { SettingsRow } from './push-settings.service.js';
+
+/** How long a push confirmation link works. */
+export const PUSH_CONFIRM_HOURS = 24;
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
@@ -34,10 +46,14 @@ type Found = { settings: SettingsRow; brandName: string; companyName: string };
 
 @Injectable()
 export class PushPublicService {
+  private readonly logger = new Logger('PushPublicService');
+
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ConsentService) private readonly consent: ConsentService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(MAILER) private readonly mailer: Mailer,
   ) {}
 
   /** The brand and company of a site key (only a set-up with a VAPID key answers). */
@@ -71,7 +87,7 @@ export class PushPublicService {
   /**
    * POST /v1/public/push/:siteKey/subscribe { email, language, consent: true, subscription: { endpoint, keys: { p256dh, auth } }, page? }.
    */
-  async subscribe(siteKey: string, body: unknown, proof: { ip: string | null; userAgent: string | null }) {
+  async subscribe(siteKey: string, body: unknown, proof: { ip: string | null; userAgent: string | null }, now = new Date()) {
     const input = objectWithOnly(body, ['email', 'language', 'consent', 'subscription', 'page']);
     const problems: FieldProblem[] = [];
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
@@ -89,33 +105,96 @@ export class PushPublicService {
     if (problems.length) throw ApiError.invalidFields(problems);
     const found = await this.find(siteKey);
     const words = this.wordsOf(found, language);
-    return this.database.inTenant(found.settings.tenant_id, async (client) => {
-      const contactId = await this.contactFor(client, found.settings.brand_id, email, language);
+    const tenantId = found.settings.tenant_id;
+    // MF-2: stored waiting; the same answer whoever the email belongs to (it says nothing about anyone).
+    const confirmation = await this.database.inTenant(tenantId, async (client) => {
+      await client.query(`UPDATE push.signups SET status = 'replaced', confirm_hash = NULL WHERE brand_id = $1 AND endpoint = $2 AND status = 'pending'`, [found.settings.brand_id, endpoint]);
+      const secret = randomBytes(24).toString('base64url');
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO push.signups (brand_id, email, language, platform, endpoint, p256dh, auth, proof, ip, user_agent, confirm_expires_at)
+         VALUES ($1, $2, $3, 'web', $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [
+          found.settings.brand_id,
+          email,
+          language,
+          endpoint,
+          p256dh,
+          auth,
+          `Push subscribe prompt (${found.brandName})${page ? ` on ${page}` : ''}: "${words.title}" — ${words.text}`.slice(0, 1000),
+          proof.ip?.slice(0, 100) ?? null,
+          proof.userAgent?.slice(0, 500) ?? null,
+          new Date(now.getTime() + PUSH_CONFIRM_HOURS * 3_600_000),
+        ],
+      );
+      const signupId = rows[0]!.id;
+      await client.query('UPDATE push.signups SET confirm_hash = $2 WHERE id = $1', [signupId, this.confirmHash(signupId, secret)]);
+      await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'push_signup', id: signupId, label: found.brandName }, after: { platform: 'web', status: 'pending', confirmation: 'email' } });
+      const token = `${uuidToB64(tenantId)}.${uuidToB64(signupId)}.${secret}`;
+      const url = `${this.config.webOrigin.replace(/\/+$/, '')}/push-subscribe/confirm/${token}?lang=${language}`;
+      return buildEmail('push_confirm', email, language, { brand: found.brandName }, url);
+    });
+    await this.sendEmail(confirmation);
+    return { subscribed: false, pending: true, brand: found.brandName };
+  }
+
+  private confirmHash(signupId: string, secret: string): string {
+    return createHmac('sha256', this.config.authSecret).update(`push-confirm:${signupId}:${secret}`).digest('hex');
+  }
+
+  /** Sent after the transaction committed; a failure is logged, never shown (the person can subscribe again). */
+  private async sendEmail(email: EmailMessage): Promise<void> {
+    await this.mailer.send(email).catch((error: Error) => this.logger.warn(`Push confirmation email failed: ${error.message.split('\n')[0]}`));
+  }
+
+  /**
+   * POST /v1/public/push-confirm/:token — the person opened the emailed link and pressed "Confirm".
+   * Only now: the contact (linked or created, the brand added and audited), push consent with proof,
+   * and the subscription.
+   */
+  async confirm(token: string, proof: { ip: string | null; userAgent: string | null }, now = new Date()) {
+    const invalid = () => new ApiError(404, 'push_confirm_invalid');
+    if (typeof token !== 'string' || token.length > 120) throw invalid();
+    const [tenant, signup, secret, extra] = token.split('.');
+    const tenantId = tenant ? b64ToUuid(tenant) : null;
+    const signupId = signup ? b64ToUuid(signup) : null;
+    if (extra !== undefined || !tenantId || !signupId || !secret || !/^[A-Za-z0-9_-]{32}$/.test(secret)) throw invalid();
+    return this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<{ id: string; brand_id: string; email: string; language: ContactLanguage; platform: string; endpoint: string; p256dh: string | null; auth: string | null; proof: string; ip: string | null; user_agent: string | null; status: string; confirm_hash: string | null; confirm_expires_at: Date | null; brand: string | null }>(
+        `SELECT s.*, (SELECT name FROM tenant.brands b WHERE b.id = s.brand_id AND b.status = 'active') AS brand FROM push.signups s WHERE s.id = $1 FOR UPDATE`,
+        [signupId],
+      );
+      const row = rows[0];
+      const given = Buffer.from(this.confirmHash(signupId, secret));
+      if (!row || row.status !== 'pending' || !row.confirm_hash || !row.confirm_expires_at || row.confirm_expires_at.getTime() <= now.getTime() || !row.brand) throw invalid();
+      if (!timingSafeEqual(Buffer.from(row.confirm_hash), given)) throw invalid();
+      const contactId = await this.contactFor(client, row.brand_id, row.brand, row.email, row.language);
       const consentId = await this.consent.record(
         client,
         {
           contactId,
           purpose: 'push',
           status: 'given',
-          source: 'push_prompt',
-          language,
-          ip: proof.ip,
-          userAgent: proof.userAgent?.slice(0, 500) ?? null,
-          proof: `Push subscribe prompt (${found.brandName})${page ? ` on ${page}` : ''}: "${words.title}" — ${words.text}`.slice(0, 1000),
+          source: 'push_double_opt_in',
+          language: row.language,
+          ip: proof.ip ?? row.ip,
+          userAgent: (proof.userAgent ?? row.user_agent)?.slice(0, 500) ?? null,
+          proof: `${row.proof} Confirmed by the link emailed to this address.`.slice(0, 1000),
           recordedBy: null,
         },
         'push',
       );
-      const { rows } = await client.query<{ id: string }>(
+      const subscription = await client.query<{ id: string }>(
         `INSERT INTO push.subscriptions (brand_id, contact_id, platform, endpoint, p256dh, auth, status, language, consent_record_id)
-         VALUES ($1, $2, 'web', $3, $4, $5, 'active', $6, $7)
+         VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8)
          ON CONFLICT (tenant_id, brand_id, endpoint) DO UPDATE SET contact_id = EXCLUDED.contact_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, status = 'active',
            language = EXCLUDED.language, consent_record_id = EXCLUDED.consent_record_id, subscribed_at = now(), unsubscribed_at = NULL
          RETURNING id`,
-        [found.settings.brand_id, contactId, endpoint, p256dh, auth, language, consentId],
+        [row.brand_id, contactId, row.platform, row.endpoint, row.p256dh, row.auth, row.language, consentId],
       );
-      await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'push_subscription', id: rows[0]!.id, label: found.brandName }, after: { contactId, platform: 'web', consent: 'given' } });
-      return { subscribed: true, brand: found.brandName };
+      const subscriptionId = subscription.rows[0]!.id;
+      await client.query(`UPDATE push.signups SET status = 'confirmed', confirmed_at = $2, confirm_hash = NULL, subscription_id = $3 WHERE id = $1`, [row.id, now, subscriptionId]);
+      await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'push_subscription', id: subscriptionId, label: row.brand }, after: { contactId, platform: row.platform, consent: 'given', confirmedBy: 'email' } });
+      return { confirmed: true, brand: row.brand };
     });
   }
 
@@ -129,6 +208,8 @@ export class PushPublicService {
         `UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = now() WHERE brand_id = $1 AND endpoint = $2 AND status = 'active' RETURNING id, contact_id, language`,
         [found.settings.brand_id, endpoint],
       );
+      // A confirmation still waiting for this device is dropped too.
+      await client.query(`UPDATE push.signups SET status = 'replaced', confirm_hash = NULL WHERE brand_id = $1 AND endpoint = $2 AND status = 'pending'`, [found.settings.brand_id, endpoint]);
       const row = rows[0];
       // Unknown or already stopped: the same answer (the address alone says nothing about anyone).
       if (!row) return { unsubscribed: true };
@@ -138,19 +219,34 @@ export class PushPublicService {
     });
   }
 
-  /** The company's contact with this email (added to the brand), or a new one of the brand. */
-  private async contactFor(client: pg.PoolClient, brandId: string, email: string, language: ContactLanguage): Promise<string> {
-    const existing = await client.query<{ id: string; brand_ids: string[] }>(`SELECT id, brand_ids FROM contacts.contacts WHERE email = $1 AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL LIMIT 1 FOR UPDATE`, [email]);
+  /**
+   * After the email was confirmed: the company's contact with this email (the brand added to it,
+   * audited), or a new one of the brand.
+   */
+  private async contactFor(client: pg.PoolClient, brandId: string, brandName: string, email: string, language: ContactLanguage): Promise<string> {
+    const existing = await client.query<{ id: string; brand_ids: string[]; display_name: string }>(
+      `SELECT id, brand_ids, display_name FROM contacts.contacts WHERE email = $1 AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL ORDER BY seq LIMIT 1 FOR UPDATE`,
+      [email],
+    );
     const found = existing.rows[0];
     if (found) {
-      if (!found.brand_ids.includes(brandId)) await client.query('UPDATE contacts.contacts SET brand_ids = array_append(brand_ids, $2::uuid), updated_at = now() WHERE id = $1', [found.id, brandId]);
+      if (!found.brand_ids.includes(brandId)) {
+        await client.query('UPDATE contacts.contacts SET brand_ids = array_append(brand_ids, $2::uuid), updated_at = now() WHERE id = $1', [found.id, brandId]);
+        await this.audit.record(client, {
+          action: 'update',
+          actor: SYSTEM,
+          record: { type: 'contact', id: found.id, label: found.display_name },
+          before: { brandIds: found.brand_ids.join(', ') },
+          after: { brandIds: [...found.brand_ids, brandId].join(', '), reason: `push sign-up confirmed by email (${brandName})` },
+        });
+      }
       return found.id;
     }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO contacts.contacts (display_name, email, language, brand_ids, source) VALUES ($1, $2, $3, ARRAY[$4::uuid], 'push_prompt') RETURNING id`,
       [email.split('@')[0]!.slice(0, 200) || email, email, language, brandId],
     );
-    await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'contact', id: rows[0]!.id, label: 'push_prompt' }, after: { source: 'push_prompt' } });
+    await this.audit.record(client, { action: 'create', actor: SYSTEM, record: { type: 'contact', id: rows[0]!.id, label: 'push_prompt' }, after: { source: 'push_prompt', brandIds: brandId, confirmedBy: 'email' } });
     return rows[0]!.id;
   }
 }

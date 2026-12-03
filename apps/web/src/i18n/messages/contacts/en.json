@@ -219,5 +219,6 @@
   "contacts.event.email-suppressed": "Added to the email suppression list",
   "contacts.consentSource.list-unsubscribe": "Unsubscribe link in an email",
   "contacts.purpose.push": "Push notifications",
-  "contacts.consentSource.push-prompt": "Push sign-up prompt"
+  "contacts.consentSource.push-prompt": "Push sign-up prompt",
+  "contacts.consentSource.push-double-opt-in": "Push sign-up confirmed by email"
 }

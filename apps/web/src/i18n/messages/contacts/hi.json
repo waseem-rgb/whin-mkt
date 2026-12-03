@@ -219,5 +219,6 @@
   "contacts.event.email-suppressed": "ईमेल रोक सूची में जोड़ा गया",
   "contacts.consentSource.list-unsubscribe": "ईमेल में सदस्यता छोड़ने का लिंक",
   "contacts.purpose.push": "पुश सूचनाएँ",
-  "contacts.consentSource.push-prompt": "पुश सदस्यता संदेश"
+  "contacts.consentSource.push-prompt": "पुश सदस्यता संदेश",
+  "contacts.consentSource.push-double-opt-in": "ईमेल से पुष्टि की गई पुश सदस्यता"
 }

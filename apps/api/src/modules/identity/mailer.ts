@@ -29,7 +29,7 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure';
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm';
 
 const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
@@ -207,6 +207,29 @@ const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
       body: 'किसी ने {brand} के संदेश में दिए लिंक से {brand} से कहा है कि वह आपके बारे में रखा व्यक्तिगत डेटा मिटा दे। अगर यह आप थे, तो बटन से अनुरोध की पुष्टि करें। लिंक एक बार, 24 घंटे तक काम करता है।',
       button: 'मेरे अनुरोध की पुष्टि करें',
       footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कुछ नहीं मिटाया जाएगा।',
+    },
+  },
+  push_confirm: {
+    en: {
+      subject: 'Confirm notifications from {brand}',
+      greeting: 'Hello,',
+      body: 'Someone used this email address to turn on notifications from {brand} on a device. If it was you, confirm with the button. Nothing is turned on until you do. The link works once, for 24 hours.',
+      button: 'Confirm notifications',
+      footer: 'If it was not you, ignore this email: no notifications will be sent and nothing about you changes.',
+    },
+    ar: {
+      subject: 'أكّد تلقي الإشعارات من {brand}',
+      greeting: 'مرحبًا،',
+      body: 'استخدم أحدهم عنوان البريد هذا لتفعيل إشعارات {brand} على جهاز. إذا كنت أنت، فأكّد بالزر. لن يُفعَّل شيء قبل ذلك. يصلح الرابط لمرة واحدة ولمدة 24 ساعة.',
+      button: 'تأكيد الإشعارات',
+      footer: 'إذا لم تكن أنت، فتجاهل هذه الرسالة: لن تُرسل أي إشعارات ولن يتغير شيء يخصك.',
+    },
+    hi: {
+      subject: '{brand} से सूचनाओं की पुष्टि करें',
+      greeting: 'नमस्ते,',
+      body: 'किसी ने इस ईमेल पते से किसी डिवाइस पर {brand} की सूचनाएँ चालू की हैं। अगर यह आप थे, तो बटन से पुष्टि करें। तब तक कुछ भी चालू नहीं होगा। लिंक एक बार, 24 घंटे तक काम करता है।',
+      button: 'सूचनाओं की पुष्टि करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कोई सूचना नहीं भेजी जाएगी और आपके बारे में कुछ नहीं बदलेगा।',
     },
   },
 };

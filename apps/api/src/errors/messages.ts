@@ -1487,6 +1487,16 @@ const MESSAGES = {
     ar: 'هذا القالب غير معتمد لهذه العلامة التجارية وهذه اللغة. اختر قالبًا آخر.',
     hi: 'यह टेम्पलेट इस ब्रांड और भाषा के लिए स्वीकृत नहीं है। कोई दूसरा चुनें।',
   },
+  conversation_template_values_missing: {
+    en: 'This template has values this conversation cannot fill (for example an offer code). Pick a template without them, or send it as a broadcast.',
+    ar: 'في هذا القالب قيم لا تستطيع هذه المحادثة ملأها (مثل رمز العرض). اختر قالبًا بدونها، أو أرسله كبث.',
+    hi: 'इस टेम्पलेट में ऐसे मान हैं जो यह बातचीत नहीं भर सकती (जैसे ऑफ़र कोड)। उनके बिना वाला टेम्पलेट चुनें, या इसे ब्रॉडकास्ट के रूप में भेजें।',
+  },
+  push_confirm_invalid: {
+    en: 'This confirmation link is not valid any more. Subscribe again on the brand\'s page.',
+    ar: 'رابط التأكيد هذا لم يعد صالحًا. اشترك مرة أخرى من صفحة العلامة التجارية.',
+    hi: 'यह पुष्टि लिंक अब मान्य नहीं है। ब्रांड के पेज पर फिर से सदस्यता लें।',
+  },
   conversation_nothing_to_answer: {
     en: 'There is no message from the customer to answer yet.',
     ar: 'لا توجد رسالة من العميل للرد عليها بعد.',

@@ -79,6 +79,8 @@ export type ConversationSummary = {
   /** The full number for contacts:view, else masked. */
   phone: string;
   contact: { id: string; name: string } | null;
+  /** A known contact the person may not see (no contacts:view). */
+  contactHidden: boolean;
   status: 'open' | 'closed';
   assignedTo: { id: string; name: string } | null;
   tags: string[];
@@ -236,6 +238,8 @@ export class ConversationsService {
       channel: row.channel,
       phone: seeText ? row.phone : maskPhone(row.phone),
       contact: row.contact_id && seeText ? { id: row.contact_id, name: row.contact_name ?? '' } : null,
+      // CW-3: a known contact the person may not see is said to be hidden, not "unknown".
+      contactHidden: Boolean(row.contact_id) && !seeText,
       status: row.status,
       assignedTo: row.assigned_to ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
       tags: row.tags,
@@ -477,7 +481,11 @@ export class ConversationsService {
           [row.brand_id, input.template, templateLanguage],
         );
         const values = await this.valuesFor(client, row, templateLanguage);
-        const parameters = [...(stored.mapping.body ?? [])].sort((a, b) => a.position - b.position).map((item) => values[item.variable] ?? '');
+        const ordered = [...(stored.mapping.body ?? [])].sort((a, b) => a.position - b.position);
+        const parameters = ordered.map((item) => values[item.variable] ?? '');
+        // CW-4: Meta refuses empty parameters; a reply never goes with a variable left blank (offer values belong in a broadcast).
+        const blank = [...new Set(ordered.filter((item) => !(values[item.variable] ?? '').trim()).map((item) => item.variable))];
+        if (blank.length) throw new ApiError(409, 'conversation_template_values_missing', blank.map((variable) => ({ field: `template.${variable}`, code: 'field_required' as const })));
         return {
           row,
           request: {
@@ -499,14 +507,15 @@ export class ConversationsService {
       let template: (GuardTemplate & { parameters: string[] }) | null = null;
       let dltTemplateId: string | null = null;
       if (typeof input.dltTemplateId === 'string' && input.dltTemplateId) {
-        const found = await client.query<{ id: string; dlt_template_text: string }>(
-          `SELECT i.id, i.dlt_template_text FROM content.items i WHERE i.brand_id = $1 AND i.channel = 'sms' AND i.dlt_template_id = $2
+        const found = await client.query<{ id: string; dlt_template_text: string; category: string }>(
+          `SELECT i.id, i.dlt_template_text, i.category FROM content.items i WHERE i.brand_id = $1 AND i.channel = 'sms' AND i.dlt_template_id = $2
               AND EXISTS (SELECT 1 FROM content.item_versions v WHERE v.item_id = i.id AND v.status = 'approved') LIMIT 1`,
           [row.brand_id, input.dltTemplateId],
         );
         if (!found.rows[0]) throw ApiError.invalidFields([{ field: 'dltTemplateId', code: 'invalid_choice' }]);
         dltTemplateId = input.dltTemplateId;
-        template = { id: found.rows[0].id, status: 'approved', dltTemplateId, dltText: found.rows[0].dlt_template_text, parameters: [] };
+        // MF-1: with the template's own category, so a promotional DLT template cannot go as a service reply.
+        template = { id: found.rows[0].id, status: 'approved', dltTemplateId, dltText: found.rows[0].dlt_template_text, category: found.rows[0].category as GuardTemplate['category'], parameters: [] };
       }
       return { row, request: { category: replyCategory('sms', pack), text, language: row.contact_language ?? null, template, dltTemplateId } };
     });

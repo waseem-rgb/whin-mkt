@@ -28,6 +28,8 @@ import { FAILOVER_ON, type MessagingChannel, type OutgoingMessage, type SendFail
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
 import { RateCardService } from './rate-card.service.js';
 import { smsParts, windowMove } from './broadcast-rules.js';
+import { serviceWindow } from './conversation-rules.js';
+import { guardTexts } from '../compliance/guard-messages.js';
 
 export type SendRequest = {
   brandId: string;
@@ -152,6 +154,13 @@ export class MessagingSendService {
       language,
       now,
     );
+    // MF-4 (WD-54): WhatsApp without a template only inside the 24-hour customer service window —
+    // the number's last message to the brand under 24 hours old (at `now`, the injected clock).
+    if (request.channel === 'whatsapp' && !request.template?.name && !(await this.windowOpen(tenantId, request.brandId, compliance.address, now))) {
+      const text = guardTexts('whatsapp_window_closed', {});
+      compliance.reasons.push({ code: 'whatsapp_window_closed', rule: 'guard.whatsapp_window', outcome: 'block', params: {}, text, message: text[language] });
+      compliance.decision = 'block';
+    }
     const to = compliance.address;
     if (request.deferOutsideWindow && compliance.decision === 'block') {
       const move = windowMove(compliance);
@@ -262,6 +271,15 @@ export class MessagingSendService {
         to,
       };
     });
+  }
+
+  /** The person wrote to this brand on WhatsApp less than 24 hours before `now`. */
+  private async windowOpen(tenantId: string, brandId: string, phone: string | null, now: Date): Promise<boolean> {
+    if (!phone) return false;
+    const last = await this.database.inTenant(tenantId, async (client) =>
+      (await client.query<{ at: Date | null }>(`SELECT max(received_at) AS at FROM messaging.inbound_messages WHERE brand_id = $1 AND channel = 'whatsapp' AND from_phone = $2 AND received_at <= $3`, [brandId, phone, now])).rows[0]?.at ?? null,
+    );
+    return serviceWindow(last, now).open;
   }
 
   /**

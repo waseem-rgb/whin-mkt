@@ -209,7 +209,8 @@ describe('WhatsApp and SMS providers (M07-09)', () => {
     // A Twilio set-up (live mode, never called here) receives Twilio-signed form posts.
     const saved = (await owner.put(`/v1/messaging/channels/${kids}/sms/providers/failover`).send({ provider: 'twilio', mode: 'live', settings: { accountSid: 'AC00000000000000000000000000000000' }, secrets: { authToken: 'twilio-kids-token' } }).expect(200)).body;
     const config = saved.sms.failover;
-    expect(config.rates).toEqual([]);
+    // CW-8: the rates are kept when the provider changes (switching to try one and back loses no prices).
+    expect(config.rates).toEqual([{ country: 'IN', category: 'transactional', price: '0.1425', currency: 'INR' }]);
     const raw = fixture('twilio-inbound-stop.txt');
     const post = (signature: string) => request(app.getHttpServer()).post(`/v1/messaging/webhooks/${config.id}`).set('content-type', 'application/x-www-form-urlencoded').set(TWILIO_SIGNATURE_HEADER, signature).send(raw);
     await post(twilioSignature('wrong-token', config.webhookUrl, new URLSearchParams(raw))).expect(401);

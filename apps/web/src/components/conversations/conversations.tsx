@@ -71,8 +71,8 @@ function WindowChip(props: { window: ServiceWindow | null }) {
   );
 }
 
-function who(t: Translate, item: { phone: string; contact: { name: string } | null }) {
-  return item.contact?.name || t('conversations.unknownPerson');
+function who(t: Translate, item: { phone: string; contact: { name: string } | null; contactHidden?: boolean }) {
+  return item.contact?.name || (item.contactHidden ? t('conversations.hiddenPerson') : t('conversations.unknownPerson'));
 }
 
 // ---------------------------------------------------------------- the list
@@ -485,7 +485,7 @@ function DetailsCard(props: { conversation: ConversationDetail; team: { id: stri
     <Card title={t('conversations.details.title')} titleAs="h2">
       <FactList
         facts={[
-          { id: 'person', label: t('conversations.details.person'), value: c.contact ? <Link href={`/audience/${c.contact.id}`}>{c.contact.name}</Link> : t('conversations.unknownPerson') },
+          { id: 'person', label: t('conversations.details.person'), value: c.contact ? <Link href={`/audience/${c.contact.id}`}>{c.contact.name}</Link> : c.contactHidden ? t('conversations.hiddenPerson') : t('conversations.unknownPerson') },
           { id: 'phone', label: t('conversations.details.phone'), value: <bdi dir="ltr">{c.phone}</bdi> },
           { id: 'channel', label: t('conversations.details.channel'), value: t(channelLabelKey(c.channel)) },
           { id: 'brand', label: t('conversations.details.brand'), value: c.brand.name },

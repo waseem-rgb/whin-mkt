@@ -116,6 +116,12 @@ describe('Compliance guard (M07-08)', () => {
     expect(ok.decision).toBe('allow');
     const wrong = (await check(marketer, { channel: 'whatsapp', category: 'marketing', contactId: LOTUS_WHATSAPP, template: { id: 'order_update', status: 'approved', whatsappCategory: 'utility', hasOptOutButton: true }, scheduledAt: IN_DAY }).expect(200)).body;
     expect(codes(wrong)).toEqual(['block:whatsapp_category_mismatch']);
+    // CW-9 (WD-43): a template filed as marketing that is known to have no opt-out button is blocked (Meta may re-file one later).
+    const noButton = (await check(marketer, { channel: 'whatsapp', category: 'marketing', contactId: LOTUS_WHATSAPP, template: { id: 'order_update', status: 'approved', whatsappCategory: 'marketing', hasOptOutButton: false }, scheduledAt: IN_DAY }).expect(200)).body;
+    expect(codes(noButton)).toContain('block:whatsapp_opt_out_button_required');
+    // MF-1: the template's own category decides: a promotional template may not go as utility.
+    const own = (await check(marketer, { channel: 'whatsapp', category: 'utility', contactId: LOTUS_WHATSAPP, template: { id: 'diwali_offer_2026', status: 'approved', whatsappCategory: 'utility', category: 'promotional', hasOptOutButton: true }, scheduledAt: IN_DAY }).expect(200)).body;
+    expect(codes(own)).toContain('block:template_category_mismatch');
   });
 
   it('a bare number with no contact has no consent to show: promotional blocks', async () => {

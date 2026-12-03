@@ -273,6 +273,10 @@ export function parseTestSend(channel: MessagingChannel, body: unknown, defaultC
   }
   if (channel === 'sms' && !text) problems.push({ field: 'text', code: 'field_required' });
   if (channel === 'whatsapp' && !text && !template?.name) problems.push({ field: 'template.name', code: 'field_required' });
+  // MF-4: a free-form WhatsApp test is not a reply in a conversation: it may not choose "service"
+  // (no consent, no window). It goes as the category picked, so consent, the window and the
+  // template rule apply (and the 24-hour window is checked in the send path).
+  if (channel === 'whatsapp' && !template?.name && category === 'service') problems.push({ field: 'category', code: 'invalid_choice' });
   let campaignId: string | null = null;
   if (typeof input.campaignId === 'string' && input.campaignId) {
     if (!isUuid(input.campaignId)) problems.push({ field: 'campaignId', code: 'field_invalid' });

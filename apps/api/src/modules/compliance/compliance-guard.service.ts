@@ -18,6 +18,7 @@ import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import type { Category, Channel, ConsentStatus, LoadedPack, Send } from '../country-packs/pack-types.js';
 import { DND_REGISTRY, type DndRegistry, dndStatusOf } from './dnd-registry.js';
 import { matchesDlt } from './dlt-match.js';
+import { type TemplateCategory, templateCategoryFits } from './template-category.js';
 import { type GuardCode, guardTexts } from './guard-messages.js';
 
 export type GuardDecision = 'allow' | 'warn' | 'block';
@@ -35,6 +36,12 @@ export type GuardTemplate = {
   hasOptOutButton?: boolean;
   /** M07-05, India SMS: the wording registered at DLT ({#var#} placeholders); the text must match it. */
   dltText?: string | null;
+  /**
+   * M07 fix round 1 (MF-1): the template's own category from the template library (promotional,
+   * transactional, service). The send's category must be one this template may go as
+   * (templateCategoryFits); otherwise the guard blocks (template_category_mismatch).
+   */
+  category?: TemplateCategory | null;
 };
 
 export type GuardContext = {
@@ -167,6 +174,12 @@ export class ComplianceGuardService {
       const template = context.template ?? null;
       if (template) {
         if (template.status !== 'approved') own('template_not_approved', 'guard.template', { status: template.status });
+        // MF-1: the category is the template's, never the caller's choice (DND, window, sender, opt-out follow it).
+        if (template.category && !templateCategoryFits(context.channel, template.category, context.category)) {
+          own('template_category_mismatch', 'guard.template', { templateCategory: template.category, category: context.category });
+        }
+        // CW-9 (WD-43): a template Meta files as marketing must carry the opt-out button, also when Meta re-filed it later.
+        if (context.channel === 'whatsapp' && template.whatsappCategory === 'marketing' && template.hasOptOutButton === false) own('whatsapp_opt_out_button_required', 'guard.template');
         if (context.channel === 'sms' && template.dltTemplateId) {
           if (!sender.dltTemplateId) sender.dltTemplateId = template.dltTemplateId;
           else if (sender.dltTemplateId !== template.dltTemplateId) own('dlt_template_mismatch', 'guard.template', { sent: sender.dltTemplateId, registered: template.dltTemplateId });

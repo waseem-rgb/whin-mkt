@@ -16,7 +16,9 @@ import { setUpApp } from '../../app-setup.js';
 import { AppModule } from '../../app.module.js';
 import { localOf } from '../email/sends.service.js';
 import { MAILER } from '../identity/mailer.js';
+import { normaliseAmount, toUnits } from '../identity/decimal-amount.js';
 import { BroadcastDispatcher } from './broadcast-dispatcher.js';
+import { unitsToAmount } from './broadcast-rules.js';
 import { BroadcastsService } from './broadcasts.service.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
@@ -351,6 +353,69 @@ describe('WhatsApp broadcasts and SMS campaigns (M07-03, M07-05, M07-06)', () =>
     } finally {
       await asAdmin((client) => client.query(`UPDATE messaging.channel_settings SET sender = $2 WHERE brand_id = $1 AND channel = 'sms'`, [desertBrand, JSON.stringify(before)]));
     }
+  });
+
+  it('MF-1: the category comes from the template — a promotional SMS cannot go as "transactional" (India and UAE repros); the guard blocks a mismatch too', async () => {
+    // India: "Diwali sale SMS (EN)" is promotional; as transactional from LOTUSH it is refused.
+    const list = await listOf(owner, home, 'sms', 1, { extra: [DND_CONTACT] });
+    const india = (await marketer.post('/v1/messaging/broadcasts').send(indiaSms(list, { category: 'transactional', sender: 'LOTUSH' })).expect(400)).body;
+    expect(india.error.fields).toContainEqual(expect.objectContaining({ field: 'category', code: 'invalid_choice' }));
+    // Without a category it takes the template's.
+    const draft = await create(marketer, indiaSms(list, { category: undefined }));
+    expect(draft.category).toBe('promotional');
+    // A row that says otherwise (an old draft, a later journey): the guard excludes everyone, the NCPR number included.
+    await asAdmin((client) => client.query(`UPDATE messaging.broadcasts SET category = 'transactional', sender = 'LOTUSH' WHERE id = $1`, [draft.id]));
+    const tampered = (await marketer.get(`/v1/messaging/broadcasts/${draft.id}`).expect(200)).body;
+    expect(tampered.breakdown).toMatchObject({ willSend: 0, template: 2 });
+    expect(tampered.compliance.reasons.map((reason: { code: string }) => reason.code)).toContain('template_category_mismatch');
+    // UAE: "Weekend offer SMS (EN)" as transactional from DESERTBLOOM is refused (no AD- sender, no opt-out line, no window).
+    const uaeList = await listOf(desert, desertBrand, 'sms', 1, { phone: uaeMobile });
+    const uae = (
+      await desert
+        .post('/v1/messaging/broadcasts')
+        .send({ channel: 'sms', brandId: desertBrand, name: `Weekend ${unique()}`, templateId: SEED_BROADCASTS.desertSmsTemplate, sender: 'DESERTBLOOM', category: 'transactional', segmentId: uaeList, offer: {} })
+        .expect(400)
+    ).body;
+    expect(uae.error.fields).toContainEqual(expect.objectContaining({ field: 'category', code: 'invalid_choice' }));
+    // The guard itself: a promotional template checked as transactional is blocked.
+    const check = (await marketer.post('/v1/compliance/check').send({ channel: 'sms', category: 'transactional', phone: indianMobile(), template: { status: 'approved', category: 'promotional' } }).expect(200)).body;
+    expect(check.reasons.map((reason: { code: string }) => reason.code)).toContain('template_category_mismatch');
+  });
+
+  it('MF-3: two broadcasts scheduled at the same moment cannot both pass the campaign budget; Sending ones still count', async () => {
+    const { activity } = await campaignWithBudget('1.0000');
+    const first = await create(marketer, whatsapp(await listOf(owner, home, 'whatsapp', 1), { activityId: activity }));
+    const second = await create(owner, whatsapp(await listOf(owner, home, 'whatsapp', 1), { activityId: activity }));
+    expect(first.budget).toMatchObject({ status: 'within', estimate: '0.8631' });
+    const at = localAt('Asia/Kolkata', 1, '11:00');
+    const answers = await Promise.all([
+      marketer.post(`/v1/messaging/broadcasts/${first.id}/schedule`).send({ when: 'later', at }),
+      owner.post(`/v1/messaging/broadcasts/${second.id}/schedule`).send({ when: 'later', at }),
+    ]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(answers.find((answer) => answer.status === 409)!.body.error.code).toBe('messaging_broadcast_over_budget');
+    const statuses = await asAdmin(async (client) => (await client.query<{ status: string }>(`SELECT status FROM messaging.broadcasts WHERE id = ANY($1::uuid[]) ORDER BY status`, [[first.id, second.id]])).rows.map((row) => row.status));
+    expect(statuses).toEqual(['draft', 'scheduled']);
+    // Going out ("Sending"): still counted at its estimate (nothing posted yet).
+    const going = answers[0]!.status === 200 ? first.id : second.id;
+    const waiting = going === first.id ? second.id : first.id;
+    await asAdmin((client) => client.query(`UPDATE messaging.broadcasts SET status = 'sending' WHERE id = $1`, [going]));
+    expect((await marketer.get(`/v1/messaging/broadcasts/${waiting}`).expect(200)).body.budget).toMatchObject({ status: 'over', remaining: '0.1369' });
+    await asAdmin((client) => client.query(`UPDATE messaging.broadcasts SET status = 'cancelled' WHERE id = $1`, [going]));
+    expect((await marketer.get(`/v1/messaging/broadcasts/${waiting}`).expect(200)).body.budget).toMatchObject({ status: 'within', remaining: '1.0000' });
+  });
+
+  it('CW-5: a sent broadcast\'s "left" figure counts its own spend', async () => {
+    const seeded = (await viewer.get(`/v1/messaging/broadcasts/${SEED_BROADCASTS.lotusWhatsApp}`).expect(200)).body;
+    const expected = await asAdmin(async (client) => {
+      const campaign = (await client.query<{ budget: string }>('SELECT budget::text AS budget FROM campaigns.campaigns WHERE id = $1', [seeded.campaign.id])).rows[0]!.budget;
+      const spent = (await client.query<{ total: string | null }>(`SELECT sum(amount)::text AS total FROM spend.entries WHERE campaign_id = $1 AND NOT removed AND currency = 'INR'`, [seeded.campaign.id])).rows[0]!.total;
+      const reserved = (await client.query<{ count: number }>(`SELECT count(*)::int AS count FROM messaging.broadcasts WHERE campaign_id = $1 AND status IN ('scheduled', 'sending') AND id <> $2`, [seeded.campaign.id, SEED_BROADCASTS.lotusWhatsApp])).rows[0]!.count;
+      return { campaign, spent, reserved };
+    });
+    expect(expected.spent).not.toBeNull();
+    if (expected.reserved === 0) expect(seeded.budget.remaining).toBe(unitsToAmount(toUnits(normaliseAmount(expected.campaign)) - toUnits(normaliseAmount(expected.spent!))));
+    expect(toUnits(seeded.budget.remaining)).toBeLessThan(toUnits(normaliseAmount(expected.campaign)));
   });
 
   it('the rate card: read with its source and sync time; Sync now (mock) needs integrations:manage and is audited', async () => {

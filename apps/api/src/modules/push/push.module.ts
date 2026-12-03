@@ -3,13 +3,14 @@ import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { ComplianceModule } from '../compliance/compliance.module.js';
 import { ContactsModule } from '../contacts/contacts.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
 import { SegmentsModule } from '../segments/segments.module.js';
 import { PushDispatcher } from './push-dispatcher.js';
 import { DefaultPushDelivery, PUSH_DELIVERY } from './push-delivery.js';
 import { PushPublicService } from './push-public.service.js';
 import { PushSendsService } from './push-sends.service.js';
 import { PushSettingsService } from './push-settings.service.js';
-import { PublicPushController, PushController } from './push.controller.js';
+import { PublicPushConfirmController, PublicPushController, PushController } from './push.controller.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -20,8 +21,8 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * with PUSH_PROVIDER_LIVE=on.
  */
 @Module({
-  imports: [ComplianceModule, ContactsModule, SegmentsModule],
-  controllers: [PushController, PublicPushController],
+  imports: [ComplianceModule, ContactsModule, IdentityModule, SegmentsModule],
+  controllers: [PushController, PublicPushController, PublicPushConfirmController],
   providers: [
     PushSettingsService,
     PushPublicService,

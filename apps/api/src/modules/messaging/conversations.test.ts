@@ -19,6 +19,7 @@ import { MAILER } from '../identity/mailer.js';
 import { permissionsOf } from '../identity/permissions.js';
 import type { CompanyContext } from '../identity/session-context.js';
 import { ConversationsService } from './conversations.service.js';
+import { MessagingSendService } from './messaging-send.service.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 const indianMobile = () => `+9197${String(Math.floor(10_000_000 + Math.random() * 89_999_999))}`;
@@ -186,10 +187,9 @@ describe('Conversations: the shared inbox for WhatsApp and SMS replies (M07-04)'
     expect(options.window).toMatchObject({ open: false });
     expect(options.templates.length).toBeGreaterThan(0);
     await expect(service.reply(lotusOwner(), id, { template: 'not_a_template', language: 'en' }, 'en', outside)).rejects.toMatchObject({ code: 'conversation_template_not_approved' });
-    const template = options.templates.find((item) => item.category !== 'marketing') ?? options.templates[0]!;
-    const byTemplate = await service.reply(lotusOwner(), id, { template: template.name, language: template.language }, 'en', outside);
-    expect(byTemplate.result.messageId).toEqual(expect.any(String));
-    expect(['sent', 'blocked']).toContain(byTemplate.result.status);
+    // CW-4: the Diwali template needs offer values a reply cannot fill: refused, nothing sent with blanks.
+    expect(options.templates.map((item) => item.name)).toContain('diwali_whatsapp_greeting_en');
+    await expect(service.reply(lotusOwner(), id, { template: 'diwali_whatsapp_greeting_en', language: 'en' }, 'en', outside)).rejects.toMatchObject({ code: 'conversation_template_values_missing' });
 
     // Over HTTP the same rules hold; a Viewer cannot reply.
     await viewer.post(`/v1/messaging/conversations/${id}/reply`).send({ text: 'x' }).expect(403);
@@ -208,6 +208,39 @@ describe('Conversations: the shared inbox for WhatsApp and SMS replies (M07-04)'
     expect(answer.result.status).toBe('blocked');
     expect(answer.result.reasons.length).toBeGreaterThan(0);
     expect(answer.conversation.items.some((entry: { type: string }) => entry.type === 'out')).toBe(true);
+  }, 60_000);
+
+  it('MF-1: an SMS reply on a promotional DLT template is blocked (the template\'s category, not the reply\'s)', async () => {
+    const meera = await person();
+    const id = await replyFrom(meera.phone, 'Any offers?', { channel: 'sms' });
+    const promo = (await asAdmin((client) => client.query<{ dlt_template_id: string; dlt_template_text: string }>(`SELECT dlt_template_id, dlt_template_text FROM content.items WHERE brand_id = $1 AND channel = 'sms' AND category = 'promotional' AND dlt_template_id IS NOT NULL LIMIT 1`, [home]))).rows[0]!;
+    const answer = (await owner.post(`/v1/messaging/conversations/${id}/reply`).send({ text: promo.dlt_template_text.replaceAll('{#var#}', 'x'), dltTemplateId: promo.dlt_template_id }).expect(200)).body;
+    expect(answer.result.status).toBe('blocked');
+    expect(answer.result.reasons.map((reason: { code: string }) => reason.code)).toContain('template_category_mismatch');
+  }, 60_000);
+
+  it('MF-4: WhatsApp without a template goes only within 24 hours of the number\'s last message, whoever sends it (injected clock)', async () => {
+    const sender = app.get(MessagingSendService);
+    // A number that never wrote: a free-form WhatsApp is blocked (and a test send may not pick "service").
+    const stranger = indianMobile();
+    phones.push(stranger);
+    const never = await sender.send(LOTUS_ID, { brandId: home, channel: 'whatsapp', category: 'service', kind: 'test', contactId: null, phone: stranger, text: 'Big sale today 50% off', language: 'en', template: null, dltTemplateId: null, campaignId: null }, null, 'en', new Date('2027-03-10T06:30:00Z'));
+    expect(never.status).toBe('blocked');
+    expect(never.compliance.reasons.map((reason) => reason.code)).toContain('whatsapp_window_closed');
+    const refused = (await marketer.post(`/v1/messaging/channels/${home}/whatsapp/test-send`).send({ phone: stranger, category: 'service', text: 'Big sale today 50% off' }).expect(400)).body;
+    expect(refused.error.fields).toContainEqual(expect.objectContaining({ field: 'category', code: 'invalid_choice' }));
+    const marketing = (await marketer.post(`/v1/messaging/channels/${home}/whatsapp/test-send`).send({ phone: stranger, category: 'marketing', text: 'Big sale today 50% off' }).expect(200)).body;
+    expect(marketing.status).toBe('blocked');
+    expect(marketing.attempts).toEqual([]);
+    // A number that wrote: inside 24 hours it may go; after 24 hours it is blocked.
+    const meera = await person();
+    const id = await replyFrom(meera.phone, 'Hello?');
+    const last = new Date((await owner.get(`/v1/messaging/conversations/${id}`).expect(200)).body.lastInboundAt).getTime();
+    const request_ = { brandId: home, channel: 'whatsapp' as const, category: 'service' as const, kind: 'test' as const, contactId: meera.id, phone: null, text: 'Thanks for writing', language: 'en', template: null, dltTemplateId: null, campaignId: null };
+    expect((await sender.send(LOTUS_ID, request_, null, 'en', new Date(last + 2 * HOUR))).status).toBe('sent');
+    const late = await sender.send(LOTUS_ID, request_, null, 'en', new Date(last + 25 * HOUR));
+    expect(late).toMatchObject({ status: 'blocked', attempts: [] });
+    expect(late.compliance.reasons.map((reason) => reason.code)).toContain('whatsapp_window_closed');
   }, 60_000);
 
   it('the AI draft: the Content agent drafts from the masked thread in the brand voice; nothing is sent', async () => {
@@ -255,6 +288,8 @@ describe('Conversations: the shared inbox for WhatsApp and SMS replies (M07-04)'
     const seen = (await viewer.get(`/v1/messaging/conversations/${id}`).expect(200)).body;
     expect(seen.phone).not.toBe(meera.phone);
     expect(seen.contact).toBeNull();
+    // CW-3: a known contact is "hidden for your role", not an unknown number.
+    expect(seen.contactHidden).toBe(true);
     expect(seen.items.every((entry: { text: string | null }) => entry.text === null)).toBe(true);
     expect(seen.can).toMatchObject({ manage: false, reply: false, draft: false, seeText: false });
     expect(seen.unread).toBe(1);

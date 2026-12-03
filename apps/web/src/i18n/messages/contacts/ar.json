@@ -219,5 +219,6 @@
   "contacts.event.email-suppressed": "أُضيف إلى قائمة حظر البريد",
   "contacts.consentSource.list-unsubscribe": "رابط إلغاء الاشتراك في بريد",
   "contacts.purpose.push": "الإشعارات",
-  "contacts.consentSource.push-prompt": "نافذة الاشتراك في الإشعارات"
+  "contacts.consentSource.push-prompt": "نافذة الاشتراك في الإشعارات",
+  "contacts.consentSource.push-double-opt-in": "اشتراك الإشعارات مؤكَّد بالبريد"
 }

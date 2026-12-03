@@ -233,7 +233,7 @@ export class BroadcastDispatcher implements OnModuleInit, OnModuleDestroy {
         await this.update(tenantId, recipient.id, `status = 'sent', reason = NULL, sent_at = $2, message_id = $3, parts = $4, cost = $5::numeric, currency = $6`, [
           now,
           result.messageId,
-          row.channel === 'sms' ? Math.min(10, smsParts(rendered.text)) : null,
+          row.channel === 'sms' ? smsParts(rendered.text) : null,
           result.cost?.amount ?? null,
           result.cost?.currency ?? null,
         ]);

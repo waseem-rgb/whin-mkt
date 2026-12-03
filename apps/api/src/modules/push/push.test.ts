@@ -20,6 +20,7 @@ import type { CompanyContext } from '../identity/session-context.js';
 import { b64u, generateVapidKeys } from './push-crypto.js';
 import { type DefaultPushDelivery, PUSH_DELIVERY } from './push-delivery.js';
 import { PushDispatcher } from './push-dispatcher.js';
+import { PushPublicService } from './push-public.service.js';
 import { PushSendsService } from './push-sends.service.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
@@ -40,6 +41,11 @@ describe('Push notifications (M07-07)', () => {
   const sends: string[] = [];
   const lists: string[] = [];
   const emails: string[] = [];
+  /** Lotus Home subscriptions this file makes (the sample site key's brand), removed afterwards. */
+  const homeEndpoints: string[] = [];
+  const HOME_SITE_KEY = 'pk_lotushome_sample_0001';
+  const homeContacts: string[] = [];
+  const KAVYA = 'c0c00000-0000-4000-8000-200000000016';
 
   beforeAll(async () => {
     await resetSignInLimits();
@@ -61,7 +67,10 @@ describe('Push notifications (M07-07)', () => {
     await asAdmin(async (client) => {
       await client.query('DELETE FROM push.deliveries WHERE send_id = ANY($1::uuid[])', [sends]);
       await client.query('DELETE FROM push.sends WHERE id = ANY($1::uuid[])', [sends]);
-      await client.query('DELETE FROM push.subscriptions WHERE brand_id = $1', [kids]);
+      await client.query('DELETE FROM push.signups WHERE brand_id = $1 OR endpoint = ANY($2::text[])', [kids, homeEndpoints]);
+      // The contact this file made in Lotus Home (the consent ledger cannot be deleted): archived, so no Lotus Home count changes.
+      await client.query(`UPDATE contacts.contacts SET status = 'archived' WHERE id = ANY($1::uuid[])`, [homeContacts]);
+      await client.query('DELETE FROM push.subscriptions WHERE brand_id = $1 OR endpoint = ANY($2::text[])', [kids, homeEndpoints]);
       await client.query('DELETE FROM push.settings WHERE brand_id = $1', [kids]);
       await client.query('DELETE FROM segments.list_members WHERE list_id = ANY($1::uuid[])', [lists]);
       await client.query('DELETE FROM segments.segments WHERE id = ANY($1::uuid[])', [lists]);
@@ -79,6 +88,23 @@ describe('Push notifications (M07-07)', () => {
   function subscribe(email: string, subscription = browser(), language = 'en') {
     emails.push(email);
     return request(app.getHttpServer()).post(`/v1/public/push/${siteKey}/subscribe`).set('Origin', ORIGIN).send({ email, language, consent: true, subscription, page: 'https://lotus-kids.example/' });
+  }
+
+  /** The token in the last push confirmation email to this address (MF-2, double opt-in). */
+  function confirmToken(email: string): string {
+    const token = /\/push-subscribe\/confirm\/([A-Za-z0-9_.-]+)/.exec(mailer.lastTo(email)?.text ?? '')?.[1];
+    if (!token) throw new Error(`No push confirmation was sent to ${email}`);
+    return token;
+  }
+
+  function confirm(token: string) {
+    return request(app.getHttpServer()).post(`/v1/public/push-confirm/${token}`).set('Origin', ORIGIN);
+  }
+
+  /** Subscribe and confirm by the emailed link (what a real person does). */
+  async function subscribed(email: string, subscription = browser(), language = 'en') {
+    expect((await subscribe(email, subscription, language).expect(201)).body).toMatchObject({ subscribed: false, pending: true });
+    return confirm(confirmToken(email)).expect(200);
   }
 
   async function contactOf(email: string): Promise<string> {
@@ -130,10 +156,18 @@ describe('Push notifications (M07-07)', () => {
     await request(app.getHttpServer()).post(`/v1/public/push/${siteKey}/subscribe`).set('Origin', ORIGIN).send({ email, consent: false, subscription: browser() }).expect(400);
     await request(app.getHttpServer()).post(`/v1/public/push/${siteKey}/subscribe`).set('Origin', ORIGIN).send({ email, consent: true, subscription: { endpoint: 'http://insecure.example/x', keys: { p256dh: 'x', auth: 'y' } } }).expect(400);
     const device = browser();
-    expect((await subscribe(email, device).expect(201)).body).toEqual({ subscribed: true, brand: 'Lotus Kids' });
+    expect((await subscribe(email, device).expect(201)).body).toEqual({ subscribed: false, pending: true, brand: 'Lotus Kids' });
+    // MF-2: nothing about anyone changes until the emailed link is confirmed.
+    expect((await asAdmin((client) => client.query(`SELECT 1 FROM contacts.contacts WHERE tenant_id = $1 AND email = $2`, [LOTUS_ID, email]))).rowCount).toBe(0);
+    expect((await asAdmin((client) => client.query(`SELECT 1 FROM push.subscriptions WHERE endpoint = $1`, [device.endpoint]))).rowCount).toBe(0);
+    const token = confirmToken(email);
+    // A tampered token is refused; opening the page alone changes nothing (the page posts on "Confirm").
+    await confirm(`${token.slice(0, -2)}xx`).expect(404);
+    expect((await confirm(token).expect(200)).body).toEqual({ confirmed: true, brand: 'Lotus Kids' });
+    await confirm(token).expect(404);
     const contactId = await contactOf(email);
     const ledger = async () => (await asAdmin((client) => client.query<{ status: string; source: string; proof: string }>(`SELECT status, source, proof FROM contacts.consent_records WHERE contact_id = $1 AND purpose = 'push' ORDER BY occurred_at, id`, [contactId]))).rows;
-    expect(await ledger()).toEqual([expect.objectContaining({ status: 'given', source: 'push_prompt', proof: expect.stringContaining('Kids offers?') })]);
+    expect(await ledger()).toEqual([expect.objectContaining({ status: 'given', source: 'push_double_opt_in', proof: expect.stringContaining('Kids offers?') })]);
     const subscription = (await asAdmin((client) => client.query(`SELECT status, consent_record_id FROM push.subscriptions WHERE endpoint = $1`, [device.endpoint]))).rows[0];
     expect(subscription).toMatchObject({ status: 'active', consent_record_id: expect.any(String) });
 
@@ -142,16 +176,16 @@ describe('Push notifications (M07-07)', () => {
     expect((await request(app.getHttpServer()).post(`/v1/public/push/${siteKey}/unsubscribe`).set('Origin', ORIGIN).send({ endpoint: 'https://push.mock.example/unknown' }).expect(200)).body).toEqual({ unsubscribed: true });
     expect((await ledger()).map((row) => row.status)).toEqual(['given', 'withdrawn']);
     expect((await asAdmin((client) => client.query(`SELECT status FROM push.subscriptions WHERE endpoint = $1`, [device.endpoint]))).rows[0].status).toBe('unsubscribed');
-    // Subscribing again gives consent again.
-    await subscribe(email, device).expect(201);
+    // Subscribing again (and confirming) gives consent again.
+    await subscribed(email, device);
     expect((await ledger()).map((row) => row.status)).toEqual(['given', 'withdrawn', 'given']);
   }, 60_000);
 
   it('a push to a list through the guard, now (injected clock): the dispatcher sends to consented subscribers, a gone one expires; stats, simulate, click, CSV', async () => {
     const people = [`push-a-${unique()}@example.test`, `push-b-${unique()}@example.test`, `push-c-${unique()}@example.test`];
-    await subscribe(people[0]!).expect(201);
-    await subscribe(people[1]!).expect(201);
-    await subscribe(people[2]!, browser('gone.push.mock.example')).expect(201);
+    await subscribed(people[0]!);
+    await subscribed(people[1]!);
+    await subscribed(people[2]!, browser('gone.push.mock.example'));
     const ids = await Promise.all(people.map(contactOf));
     const list = (await owner.post('/v1/lists').send({ name: `Push test ${unique()}`, brandId: kids }).expect(201)).body.id as string;
     lists.push(list);
@@ -205,7 +239,7 @@ describe('Push notifications (M07-07)', () => {
 
   it('scheduled for later in a time zone; nothing goes before its time; cancel stops it; no subscribers is refused', async () => {
     const email = `push-later-${unique()}@example.test`;
-    await subscribe(email).expect(201);
+    await subscribed(email);
     const list = (await owner.post('/v1/lists').send({ name: `Push later ${unique()}`, brandId: kids }).expect(201)).body.id as string;
     lists.push(list);
     await owner.post(`/v1/lists/${list}/members`).send({ contactIds: [await contactOf(email)] }).expect(200);
@@ -225,6 +259,78 @@ describe('Push notifications (M07-07)', () => {
     const nobody = (await marketer.post('/v1/push/sends').send({ brandId: kids, name: `Empty ${unique()}`, title: 'x', body: 'y', segmentId: empty }).expect(201)).body;
     sends.push(nobody.id);
     await expect(service.schedule(lotusOwner(), nobody.id, { when: 'now' }, 'en', NOON_IST)).rejects.toMatchObject({ code: 'push_no_subscribers' });
+  }, 60_000);
+
+  it('MF-2: an email typed on a public sign-up page changes nobody until it is confirmed (the Kavya repro); confirming adds the brand with an audit entry', async () => {
+    const kavya = async () => (await asAdmin((client) => client.query<{ email: string; brand_ids: string[] }>('SELECT email, brand_ids FROM contacts.contacts WHERE id = $1', [KAVYA]))).rows[0]!;
+    const before = await kavya();
+    const consents = async (id: string) => (await asAdmin((client) => client.query<{ status: string; source: string }>(`SELECT status, source FROM contacts.consent_records WHERE contact_id = $1 AND purpose = 'push' ORDER BY occurred_at, id`, [id]))).rows;
+    const ledgerBefore = await consents(KAVYA);
+    const device = browser();
+    homeEndpoints.push(device.endpoint);
+    const answer = await request(app.getHttpServer()).post(`/v1/public/push/${HOME_SITE_KEY}/subscribe`).set('Origin', ORIGIN).send({ email: before.email, language: 'en', consent: true, subscription: device }).expect(201);
+    expect(answer.body).toEqual({ subscribed: false, pending: true, brand: 'Lotus Home' });
+    // No brand added, no consent, no subscription; Agency (Lotus Home only) still cannot see her.
+    expect((await kavya()).brand_ids).toEqual(before.brand_ids);
+    expect(await consents(KAVYA)).toEqual(ledgerBefore);
+    expect((await asAdmin((client) => client.query('SELECT 1 FROM push.subscriptions WHERE endpoint = $1', [device.endpoint]))).rowCount).toBe(0);
+    await agency.get(`/v1/contacts/${KAVYA}`).expect(404);
+    // The link went to the address typed (her own inbox), and only she can confirm it. Unsubscribing the device drops it.
+    const token = confirmToken(before.email);
+    await request(app.getHttpServer()).post(`/v1/public/push/${HOME_SITE_KEY}/unsubscribe`).set('Origin', ORIGIN).send({ endpoint: device.endpoint }).expect(200);
+    await confirm(token).expect(404);
+    expect((await kavya()).brand_ids).toEqual(before.brand_ids);
+
+    // A contact of Lotus Kids only who confirms a Lotus Home sign-up: the brand is added, audited, consent recorded.
+    const email = `push-brand-${unique()}@example.test`;
+    const own = (await owner.post('/v1/contacts').send({ firstName: `Brand${unique()}`, email, brandIds: [kids], language: 'en' }).expect(201)).body.id as string;
+    homeContacts.push(own);
+    const second = browser();
+    homeEndpoints.push(second.endpoint);
+    await request(app.getHttpServer()).post(`/v1/public/push/${HOME_SITE_KEY}/subscribe`).set('Origin', ORIGIN).send({ email, language: 'en', consent: true, subscription: second }).expect(201);
+    expect(await consents(own)).toEqual([]);
+    expect((await confirm(confirmToken(email)).expect(200)).body).toEqual({ confirmed: true, brand: 'Lotus Home' });
+    const home = (await asAdmin((client) => client.query<{ brand_id: string }>('SELECT brand_id FROM push.settings WHERE site_key = $1', [HOME_SITE_KEY]))).rows[0]!.brand_id;
+    expect((await asAdmin((client) => client.query<{ brand_ids: string[] }>('SELECT brand_ids FROM contacts.contacts WHERE id = $1', [own]))).rows[0]!.brand_ids).toEqual([kids, home]);
+    expect(await consents(own)).toEqual([{ status: 'given', source: 'push_double_opt_in' }]);
+    const audit = (await asAdmin((client) => client.query<{ action: string; before: { brandIds: string }; after: { brandIds: string } }>(`SELECT action, before, after FROM audit.entries WHERE record_type = 'contact' AND record_id = $1 AND action = 'update'`, [own]))).rows;
+    expect(audit).toEqual([expect.objectContaining({ before: expect.objectContaining({ brandIds: kids }), after: expect.objectContaining({ brandIds: `${kids}, ${home}` }) })]);
+    // An address nobody has: still no contact until confirmed.
+    const stranger = `push-new-${unique()}@example.test`;
+    await subscribe(stranger).expect(201);
+    expect((await asAdmin((client) => client.query('SELECT 1 FROM contacts.contacts WHERE tenant_id = $1 AND email = $2', [LOTUS_ID, stranger]))).rowCount).toBe(0);
+    // Confirmation links expire after 24 hours (injected clock).
+    const later = new Date(Date.now() + 25 * 3_600_000);
+    await expect(app.get(PushPublicService).confirm(confirmToken(stranger), { ip: null, userAgent: null }, later)).rejects.toMatchObject({ code: 'push_confirm_invalid' });
+  }, 60_000);
+
+  it('CW-2: a subscription that stopped after the push was queued is skipped, never tried', async () => {
+    const email = `push-stop-${unique()}@example.test`;
+    const device = browser();
+    await subscribed(email, device);
+    const list = (await owner.post('/v1/lists').send({ name: `Push stop ${unique()}`, brandId: kids }).expect(201)).body.id as string;
+    lists.push(list);
+    await owner.post(`/v1/lists/${list}/members`).send({ contactIds: [await contactOf(email)] }).expect(200);
+    const draft = (await marketer.post('/v1/push/sends').send({ brandId: kids, name: `Stop ${unique()}`, title: 'Hello', body: 'News', segmentId: list, category: 'transactional' }).expect(201)).body;
+    sends.push(draft.id);
+    const service = app.get(PushSendsService);
+    await service.schedule(lotusOwner(), draft.id, { when: 'later', at: '2027-03-11T12:00', timeZone: 'Asia/Kolkata' }, 'en', NOON_IST);
+    const dispatcher = app.get(PushDispatcher);
+    const start = new Date('2027-03-11T06:30:00Z');
+    // The push starts and goes; then (test set-up) its delivery is queued again as if it had been
+    // waiting, and the subscription expires in between ("Make new keys").
+    expect(await dispatcher.runCompany(LOTUS_ID, { now: start, only: [draft.id] })).toBe(1);
+    await asAdmin(async (client) => {
+      await client.query(`UPDATE push.subscriptions SET status = 'expired' WHERE endpoint = $1`, [device.endpoint]);
+      await client.query(`UPDATE push.deliveries SET status = 'queued', claimed_at = NULL, sent_at = NULL WHERE send_id = $1`, [draft.id]);
+      await client.query(`UPDATE push.sends SET status = 'sending', finished_at = NULL WHERE id = $1`, [draft.id]);
+    });
+    const captured = () => (app.get(PUSH_DELIVERY) as DefaultPushDelivery).captured.filter((item) => item.message.tag === draft.id).length;
+    const tried = captured();
+    expect(await dispatcher.runCompany(LOTUS_ID, { now: new Date(start.getTime() + 60_000), only: [draft.id] })).toBe(0);
+    expect(captured()).toBe(tried);
+    const rows = (await asAdmin((client) => client.query<{ status: string; reason: string }>('SELECT status, reason FROM push.deliveries WHERE send_id = $1', [draft.id]))).rows;
+    expect(rows).toEqual([{ status: 'skipped', reason: 'subscription_not_active' }]);
   }, 60_000);
 
   it('roles and isolation: Viewer reads, Agency only its brands, another company sees nothing', async () => {

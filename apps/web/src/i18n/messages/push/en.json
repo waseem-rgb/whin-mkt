@@ -150,13 +150,13 @@
   "push.prompt.yes": "Yes, notify me",
   "push.prompt.no": "No thanks",
   "push.prompt.email": "Your email",
-  "push.prompt.emailHint": "So we know who said yes. We do not email you because of this.",
+  "push.prompt.emailHint": "We send one email to this address to confirm it is you. Nothing is turned on until you confirm.",
   "push.prompt.agree": "I agree to get notifications from {brand} on this device.",
   "push.prompt.mockTitle": "Test mode",
   "push.prompt.mockText": "This sign-up uses the test push service on this computer; no real push service is contacted.",
   "push.prompt.back": "Back",
   "push.prompt.subscribe": "Turn on notifications",
-  "push.prompt.done": "Done. {brand} can now send you notifications on this device.",
+  "push.prompt.done": "Almost done. Check your email: open the link from {brand} and press Confirm to turn on notifications on this device.",
   "push.prompt.unsubscribe": "Turn off notifications",
   "push.prompt.unsubscribed": "Notifications from {brand} are off. Your choice is recorded.",
   "push.prompt.already": "Already subscribed on this device?",
@@ -164,5 +164,10 @@
   "push.prompt.failed": "That did not work. Please try again.",
   "push.prompt.footer": "Run by {company} with WHIN-MKT. You can turn notifications off at any time.",
   "push.prompt.invalidTitle": "This sign-up page is not available",
-  "push.prompt.invalidText": "The link may be wrong, or the brand has not set up notifications."
+  "push.prompt.invalidText": "The link may be wrong, or the brand has not set up notifications.",
+  "push.confirm.title": "Confirm notifications",
+  "push.confirm.text": "Press Confirm to turn on notifications on the device where you signed up. Opening this page alone changes nothing.",
+  "push.confirm.button": "Confirm",
+  "push.confirm.done": "Done. {brand} can now send you notifications on that device. You can turn them off at any time.",
+  "push.confirm.failed": "This confirmation link is not valid any more. Subscribe again on the brand's page."
 }
