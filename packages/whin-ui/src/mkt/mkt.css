@@ -519,7 +519,7 @@
 
 .mkt-flow-stats {
   display: block;
-  margin-block-start: 2px;
+  margin-block-start: 14px;
   color: var(--ink-2);
   font-size: var(--fs-caption);
   text-align: center;

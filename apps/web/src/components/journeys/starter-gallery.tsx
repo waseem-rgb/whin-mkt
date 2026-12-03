@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDate } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
-import { LANGUAGE_NAMES, LOCALES, type Locale } from '@/i18n/locale-basics';
+import { directionOf, LANGUAGE_NAMES, LOCALES, type Locale } from '@/i18n/locale-basics';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
 import type { JourneyDetail, JourneyOptions, Starter, StarterList } from '@/lib/journeys';
 import { nodeLabel, triggerLabel } from './journey-text';
@@ -57,7 +57,7 @@ export function StarterGallery(props: { starters: StarterList; options: JourneyO
                 {starter.marketing > 0 && <StatusChip tone="info">{t('journeys.starters.marketing', { n: starter.marketing })}</StatusChip>}
                 {starter.service > 0 && <StatusChip tone="success">{t('journeys.starters.service', { n: starter.service })}</StatusChip>}
               </div>
-              <p className="muted starter-steps">{starter.steps.map((step) => nodeLabel(t, step.type)).join(' → ')}</p>
+              <p className="muted starter-steps">{starter.steps.map((step) => nodeLabel(t, step.type)).join(directionOf(locale) === 'rtl' ? ' ← ' : ' → ')}</p>
               {starter.season && (
                 <p>
                   {t('journeys.starters.season', { name: starter.season.name, date: formatDate(t, `${starter.season.startsOn}T12:00:00Z`, props.timeZone) })}

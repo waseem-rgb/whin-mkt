@@ -180,7 +180,7 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
   });
 
   it('precise feedback lets the model correct itself in the run: unknown variable and unproven claim', async () => {
-    const result = ok(await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'sms', languages: ['en'], brief: brief({ keyPoints: 'test recovery' }) })).results[0];
+    const result = ok(await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'sms', languages: ['en'], brief: brief({ keyPoints: 'zz7-recovery' }) })).results[0];
     expect(result.status, JSON.stringify(result)).toBe('created');
     expect(result.preview.body.body).not.toContain('customer_name');
     const run = (await marketer.get(`/v1/ai/runs/${result.runId}`).expect(200)).body;
@@ -193,7 +193,7 @@ describe('M05-05 POST /v1/templates/draft (fake provider)', () => {
   });
 
   it('a draft in the wrong language is refused and rewritten in the asked language', async () => {
-    const result = ok(await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'social', languages: ['hi'], brief: brief({ tone: 'test wrong language' }) })).results[0];
+    const result = ok(await marketer.post('/v1/templates/draft').send({ brandId: lotus('Lotus Home'), channel: 'social', languages: ['hi'], brief: brief({ tone: 'zz7-wrong-language' }) })).results[0];
     expect(result.status, JSON.stringify(result)).toBe('created');
     expect(inLanguage(result.preview.rendered.body, 'hi')).toBe(true);
     const run = (await marketer.get(`/v1/ai/runs/${result.runId}`).expect(200)).body;

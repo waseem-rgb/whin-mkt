@@ -174,6 +174,10 @@ export class JourneyDraftService implements OnModuleInit {
     if (cleared) warnings.push('cleared');
     // "To fill": what going live would still ask for (each with its step).
     const strict = parseDefinition(definition, true).problems;
+    // Values only going live asks for (e.g. a WhatsApp template's offer code) are left to fill too.
+    for (const problem of await this.journeys.referenceProblems(company, brandId, definition, true)) {
+      if (problem.code === 'field_required' && !strict.some((item) => item.field === problem.field)) strict.push(problem);
+    }
     if (strict.length) warnings.push('to_fill');
     const notCovered = texts(answer.notCovered, 200, 5).filter((item) => inLanguage(item, language));
     if (notCovered.length) warnings.push('not_covered');

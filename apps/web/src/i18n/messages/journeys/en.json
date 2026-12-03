@@ -450,5 +450,7 @@
   "journeys.starters.create": "Make draft",
   "journeys.starters.createdToast": "Draft made from the starter. Fill in the steps marked To fill.",
   "journeys.starters.language": "Language of the draft",
-  "journeys.starters.draftNote": "The draft gets suggested words and notes in this language. You choose the templates."
+  "journeys.starters.draftNote": "The draft gets suggested words and notes in this language. You choose the templates.",
+  "journeys.canvas.badge.marketing": "Marketing",
+  "journeys.canvas.badge.service": "Service"
 }

@@ -120,7 +120,7 @@ export type Starter = {
 };
 export type StarterList = { country: string; financeLinked: boolean; canCreate: boolean; items: Starter[] };
 /** M09-05: POST /v1/journeys/draft answers the saved draft and the AI chip's facts. */
-export type JourneyDraftResult = { journeyId: string; runId: string; confidence: string; reasons: string[]; warnings: string[]; toFill: string[]; journey: JourneyDetail };
+export type JourneyDraftResult = { journeyId: string; runId: string; confidence: string; reasons: string[]; warnings: string[]; toFill: { field: string; code: string; nodeId: string | null }[]; journey: JourneyDetail };
 export type Enrolment = { id: string; contact: { id: string; name: string }; status: EnrolmentStatus; version: number; currentNode: string | null; nextDueAt: string | null; source: string; enteredAt: string; finishedAt: string | null; exitReason: string | null };
 export type RunLog = Omit<Enrolment, 'currentNode' | 'nextDueAt'> & {
   steps: { id: string; nodeId: string; type: NodeType; status: StepStatus; outcome: string | null; attempts: number; dueAt: string; finishedAt: string | null; detail: Record<string, unknown>; message: { channel: string; status: string; template: string | null; reasons: string[] } | null }[];

@@ -166,7 +166,7 @@ export function JourneyCanvas(props: {
         subtitle: nodeSummary(t, node, props.options) || undefined,
         icon: NODE_ICON[node.type],
         ports: node.type === 'branch' ? ['yes', 'no'] : node.type === 'exit' ? [] : ['next'],
-        badges: [...(categories[node.id] ? [{ text: t(k(`journeys.canvas.category.${categories[node.id]}`)), tone: 'info' as const }] : []), ...(badgesOf(node.id) ?? [])],
+        badges: [...(categories[node.id] ? [{ text: t(k(`journeys.canvas.badge.${categories[node.id]}`)), tone: 'info' as const }] : []), ...(badgesOf(node.id) ?? [])],
         invalid: (byNode.get(node.id) ?? []).some((problem) => problem.code !== 'field_required'),
         stats: statsLine(props.stats.get(node.id)),
       }),
@@ -205,7 +205,7 @@ export function JourneyCanvas(props: {
   const choices = (except: string) => [{ value: '', label: t('journeys.editor.endHere') }, ...definition.nodes.filter((item) => item.id !== except).map((item) => ({ value: item.id, label: `${definition.nodes.indexOf(item) + 1}. ${nodeLabel(t, item.type)}` }))];
 
   return (
-    <div className="journey-canvas">
+    <div className="journey-board">
       {!readOnly && (
         <div className="journey-palette" role="group" aria-label={t('journeys.canvas.palette')}>
           <h3>{t('journeys.canvas.palette')}</h3>
@@ -230,7 +230,7 @@ export function JourneyCanvas(props: {
           </div>
         </div>
       )}
-      <div className="journey-canvas-main">
+      <div className="journey-board-main">
         {notice && <SupportBanner tone="warning" title={t('journeys.canvas.notConnected')} text={notice} />}
         <FlowCanvas
           label={t('journeys.canvas.label')}
@@ -248,7 +248,7 @@ export function JourneyCanvas(props: {
             keyboardHelp: t(readOnly ? 'journeys.canvas.keyboardReadOnly' : 'journeys.canvas.keyboardHelp'),
             port: (port) => t(k(`journeys.canvas.port.${port}`)),
           }}
-          overlay={definition.nodes.length === 0 && !readOnly ? <p className="journey-canvas-empty">{t('journeys.canvas.empty')}</p> : undefined}
+          overlay={definition.nodes.length === 0 && !readOnly ? <p className="journey-board-empty">{t('journeys.canvas.empty')}</p> : undefined}
           onSelect={setSelected}
           onMove={(id, x, y) => id !== TRIGGER_NODE && setNode(id, (item) => ({ ...item, position: { x, y } }))}
           onConnect={link}

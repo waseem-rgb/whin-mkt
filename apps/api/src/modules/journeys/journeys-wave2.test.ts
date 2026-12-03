@@ -319,7 +319,7 @@ describe('M09 wave 2 (canvas checks, starters, Journey agent)', () => {
   });
 
   it('the step schema is enforced: a wrong step is refused with its path and corrected in the run; another brand\'s template is cleared and marked to fill', async () => {
-    const answer = body(await marketer.post('/v1/journeys/draft').send({ brandId: home, prompt: `${SENTENCE} (test recovery)` }));
+    const answer = body(await marketer.post('/v1/journeys/draft').send({ brandId: home, prompt: `${SENTENCE} (zz7-recovery)` }));
     track(answer.journeyId);
     const run = body(await marketer.get(`/v1/ai/runs/${answer.runId}`));
     expect(run.steps.filter((step: { kind: string }) => step.kind === 'tool').map((step: { tool: string; outcome: string }) => `${step.tool}:${step.outcome}`)).toEqual(['journeys.draft:refused', 'journeys.draft:executed', 'journeys.saveDraft:executed']);

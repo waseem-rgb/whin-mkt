@@ -450,5 +450,7 @@
   "journeys.starters.create": "ड्राफ़्ट बनाएँ",
   "journeys.starters.createdToast": "स्टार्टर से ड्राफ़्ट बन गया। ‘भरना बाकी’ वाले कदम भरें।",
   "journeys.starters.language": "ड्राफ़्ट की भाषा",
-  "journeys.starters.draftNote": "ड्राफ़्ट को इसी भाषा में सुझाए गए शब्द और नोट मिलते हैं। टेम्पलेट आप चुनते हैं।"
+  "journeys.starters.draftNote": "ड्राफ़्ट को इसी भाषा में सुझाए गए शब्द और नोट मिलते हैं। टेम्पलेट आप चुनते हैं।",
+  "journeys.canvas.badge.marketing": "मार्केटिंग",
+  "journeys.canvas.badge.service": "सेवा"
 }

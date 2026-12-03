@@ -632,7 +632,7 @@ function ProblemList(props: { problems: CheckProblem[]; definition: Definition }
       text={
         <ul className="journey-problems">
           {props.problems.map((problem) => (
-            <li key={problem.field + problem.code}>{where(problem) ? `${where(problem)}: ${problem.message}` : problem.message}</li>
+            <li key={problem.field + problem.code}>{/^definition\.(nodes\.\d+\.config\.|trigger\.)/.test(problem.field) ? `${fillText(t, problem.field, props.definition)} · ${problem.message}` : where(problem) ? `${where(problem)}: ${problem.message}` : problem.message}</li>
           ))}
         </ul>
       }
@@ -645,7 +645,7 @@ function OriginNote(props: { journey: Detail }) {
   const { t } = useI18n();
   const origin = props.journey.originDetail;
   if (!origin || props.journey.origin === 'blank') return null;
-  const fill = origin.fill ?? [];
+  const fill = (origin.fill ?? []).map((item) => fillText(t, item, props.journey.definition));
   if (props.journey.origin === 'starter') {
     return (
       <SupportBanner
@@ -670,6 +670,7 @@ function OriginNote(props: { journey: Detail }) {
     <AiChip
       title={t('journeys.origin.aiTitle')}
       confidence={origin.confidence ?? null}
+      reasonsOpen={fill.length > 0}
       reasons={[...(origin.reasons ?? []), ...fill.map((item) => t('journeys.origin.toFill', { item }))]}
       labels={{ level: { high: t('copilot.chip.level.high'), medium: t('copilot.chip.level.medium'), low: t('copilot.chip.level.low') }, why: t('copilot.chip.why') }}
     >
@@ -678,4 +679,29 @@ function OriginNote(props: { journey: Detail }) {
       <p className="muted">{t('journeys.origin.draftOnly')}</p>
     </AiChip>
   );
+}
+
+const FILL_FIELD: Record<string, MessageKey> = {
+  templateId: 'journeys.editor.template',
+  template: 'journeys.editor.template',
+  'offer.offer_code': 'journeys.editor.offerCode',
+  'offer.offer_end_date': 'journeys.editor.offerEndDate',
+  'offer.store_link': 'journeys.editor.storeLink',
+  listId: 'journeys.editor.list',
+  userId: 'journeys.editor.member',
+  ownerId: 'journeys.editor.taskOwner',
+  title: 'journeys.editor.taskTitle',
+  url: 'journeys.editor.webhookUrl',
+};
+
+/** A "to fill" item in words: a field path ("definition.nodes.3.config.templateId") names its step and field; text stays as it is. */
+function fillText(t: ReturnType<typeof useI18n>['t'], item: string, definition: Definition): string {
+  const node = /^definition\.nodes\.(\d+)\.config\.(.+)$/.exec(item);
+  if (node) {
+    const step = definition.nodes[Number(node[1])];
+    const field = FILL_FIELD[node[2]!] ? t(FILL_FIELD[node[2]!]!) : node[2]!.replace(/[._]/g, ' ');
+    return step ? `${t('journeys.canvas.onStep', { n: Number(node[1]) + 1, type: nodeLabel(t, step.type) })}: ${field}` : field;
+  }
+  if (/^definition\.trigger/.test(item)) return `${t('journeys.detail.trigger')}: ${item.replace(/^definition\.trigger\.?/, '').replace(/[._]/g, ' ')}`;
+  return item;
 }

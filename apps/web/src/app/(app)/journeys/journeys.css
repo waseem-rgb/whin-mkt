@@ -238,7 +238,7 @@
   font-weight: 600;
 }
 
-.journey-canvas {
+.journey-board {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr) 320px;
   gap: var(--sp-4);
@@ -265,13 +265,13 @@
   cursor: grab;
 }
 
-.journey-canvas-main {
+.journey-board-main {
   display: grid;
   gap: var(--sp-2);
   min-inline-size: 0;
 }
 
-.journey-canvas-empty {
+.journey-board-empty {
   padding: var(--sp-3) var(--sp-4);
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-card);
@@ -301,7 +301,7 @@
 }
 
 @media (max-width: 1200px) {
-  .journey-canvas {
+  .journey-board {
     grid-template-columns: 180px minmax(0, 1fr);
   }
   .journey-inspector {

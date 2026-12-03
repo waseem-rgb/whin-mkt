@@ -147,7 +147,7 @@ describe('Journey canvas (M09-01)', () => {
     const { container } = show(detail());
     fireEvent.click(screen.getByRole('button', { name: 'Check before going live' }));
     expect(await screen.findByText('2 things to fix before going live')).toBeInTheDocument();
-    expect(screen.getByText('Step 4 (Send WhatsApp): Fill this in.')).toBeInTheDocument();
+    expect(screen.getByText('Step 4 (Send WhatsApp): Offer code · Fill this in.')).toBeInTheDocument();
     expect(card(/^Send WhatsApp.*To fill/)).toBeInTheDocument();
     expect(card(/^Send email.*1 to fix/)).toBeInTheDocument();
     expect(container.querySelector('[data-flow-node="welcome"]')).toHaveClass('is-invalid');
@@ -198,13 +198,14 @@ describe('Where a draft came from (M09-05, M09-06)', () => {
     show(
       detail({
         origin: 'ai',
-        originDetail: { prompt: 'When [phone] fills the form, send the welcome email', explanation: 'A welcome email after the form.', confidence: '0.75', reasons: ['Uses your form "Diwali gift enquiry".'], fill: ['The WhatsApp offer code'], steps: { welcome: 'Says thank you for the enquiry.' }, categories: { offer: 'marketing' } },
+        originDetail: { prompt: 'When [phone] fills the form, send the welcome email', explanation: 'A welcome email after the form.', confidence: '0.75', reasons: ['Uses your form "Diwali gift enquiry".'], fill: ['definition.nodes.3.config.offer.offer_code'], steps: { welcome: 'Says thank you for the enquiry.' }, categories: { offer: 'marketing' } },
       }),
     );
     expect(screen.getByText('Drafted by the Journey agent')).toBeInTheDocument();
     expect(screen.getByText('What you asked: “When [phone] fills the form, send the welcome email”')).toBeInTheDocument();
     expect(screen.getByText(/Medium confidence/)).toBeInTheDocument();
-    expect(card(/^Send WhatsApp.*Marketing message: needs consent/)).toBeInTheDocument();
+    expect(screen.getByText('To fill: Step 4 (Send WhatsApp): Offer code')).toBeInTheDocument();
+    expect(card(/^Send WhatsApp.*Marketing/)).toBeInTheDocument();
     fireEvent.keyDown(card(/^Send email\b/), { key: 'Enter' });
     expect(screen.getByText('Says thank you for the enquiry.')).toBeInTheDocument();
   });
@@ -274,7 +275,7 @@ describe('Starter gallery and Describe a journey (M09-05, M09-06)', () => {
   });
 
   it('Describe a journey sends the sentence and opens the draft', async () => {
-    const fetchMock = vi.fn(async () => answer(200, { journeyId: 'j7', runId: 'r1', confidence: '0.75', reasons: [], warnings: ['to_fill'], toFill: ['definition.nodes.3.config.offer'], journey: detail() }));
+    const fetchMock = vi.fn(async () => answer(200, { journeyId: 'j7', runId: 'r1', confidence: '0.75', reasons: [], warnings: ['to_fill'], toFill: [{ field: 'definition.nodes.3.config.offer.offer_code', code: 'field_required', nodeId: 'offer' }], journey: detail() }));
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <JourneyAiDraft options={options} />);
     expect(screen.getByRole('button', { name: 'Make a draft' })).toBeDisabled();

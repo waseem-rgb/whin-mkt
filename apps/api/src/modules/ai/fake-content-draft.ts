@@ -1,7 +1,8 @@
 // M05-05: the fake provider's Content agent draft (no real model): a canned, checked template per
 // channel and language (the brief's words are not used), sent to templates.draft, then the final
 // answer. Briefs containing "test recovery" first send a draft with an unknown variable and an
-// unproven claim; "test wrong language" first sends the English draft for an Arabic or Hindi
+// unproven claim; "test wrong language" first (tests use the "zz7-…" forms: a word like "test" can be masked as
+// a contact's name another test left behind) sends the English draft for an Arabic or Hindi
 // request. Each is corrected only after templates.draft refuses it, so the correction path is
 // tested without a real model.
 import type { ProviderRequest } from './providers.js';
@@ -96,11 +97,11 @@ export function fakeContentDraftStep(request: ProviderRequest): Record<string, u
   const good = fakeTemplateDraft(target);
   const call = (draft: { name: string; body: Record<string, unknown> }) => ({ action: 'tool', tool: 'templates.draft', input: draft });
   if (request.messages.length === 1) {
-    if (/test recovery/i.test(brief)) {
+    if (/test recovery|zz7-recovery/i.test(brief)) {
       const bad = fakeTemplateDraft(target);
       return call({ ...bad, body: { ...bad.body, body: `${String(bad.body.body)} {{customer_name}} guaranteed` } });
     }
-    if (/test wrong language/i.test(brief) && target.language !== 'en') return call(fakeTemplateDraft(target, 'en'));
+    if (/test wrong language|zz7-wrong-language/i.test(brief) && target.language !== 'en') return call(fakeTemplateDraft(target, 'en'));
     return call(good);
   }
   if (last.role === 'user' && last.content.startsWith('Result of templates.draft: executed')) {

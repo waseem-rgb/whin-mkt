@@ -3,7 +3,7 @@
 // email / WhatsApp / SMS, wait N days, "if they opened" / "if the score is at least N", hand to
 // sales), picks the brand's templates and form from the tool description (never inventing an id),
 // leaves the rest out ("to fill"), sends the definition to journeys.draft, then gives the final
-// answer with a note per step in the person's language. Sentences containing "test recovery" first
+// answer with a note per step in the person's language. Sentences containing "zz7-recovery" first
 // send a step of an unknown type, corrected only after journeys.draft refuses it, so the correction
 // path is tested without a real model.
 import type { ProviderRequest } from './providers.js';
@@ -20,7 +20,7 @@ const RE = {
   purchase: /\b(buy|buys|bought|purchase[sd]?|orders?)\b|يشتري|اشترى|شراء|ख़रीद|खरीद|ऑर्डर/i,
   birthday: /birthday|anniversary|ميلاد|ذكرى|जन्मदिन|सालगिरह/i,
   segment: /segment|شريحة|सेगमेंट/i,
-  branch: /^\s*(if|when they|إذا|إن|لو|अगर|यदि)\b|^\s*(إذا|إن|لو|अगर|यदि)/i,
+  branch: /^\s*(?:and\s+|و\s*|और\s+)?(if|when they|إذا|إن|لو|अगर|यदि)\b|^\s*(?:و\s*|और\s+)?(إذا|إن|لو|अगर|यदि)/i,
   opened: /open|فتح|खोल/i,
   score: /score|نقاط|स्कोर/i,
   wait: /wait|after|انتظر|بعد|रुक|बाद/i,
@@ -197,7 +197,8 @@ export function fakeJourneyDraftStep(request: ProviderRequest, step: number): Re
   const text = request.messages[0]?.content ?? '';
   const { definition, known } = fakeJourneyDefinition(text.replace(/^The request of [^\n]*\n/, ''), request.system, language);
   const last = request.messages.at(-1)?.content ?? '';
-  if (/test recovery/i.test(text)) {
+  // A word-like marker could be masked as a contact name another test made, so the marker has digits.
+  if (/zz7-recovery/i.test(text)) {
     // Step 1: a step type that does not exist; step 2: corrected only when the feedback names it.
     if (step === 1) return { action: 'tool', tool: 'journeys.draft', input: { definition: { ...definition, nodes: [...(definition.nodes as Node[]).slice(0, -1), { ...(definition.nodes as Node[]).at(-1)!, type: 'send_fax' }] } } };
     if (step === 2) return { action: 'tool', tool: 'journeys.draft', input: { definition: /nodes\.\d+\.type/.test(last) ? definition : { ...definition, nodes: [] } } };

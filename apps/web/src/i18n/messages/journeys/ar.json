@@ -450,5 +450,7 @@
   "journeys.starters.create": "أنشئ المسودة",
   "journeys.starters.createdToast": "تم إنشاء المسودة من الرحلة الجاهزة. أكمل الخطوات المعلّمة «للإكمال».",
   "journeys.starters.language": "لغة المسودة",
-  "journeys.starters.draftNote": "تحصل المسودة على كلمات وملاحظات مقترحة بهذه اللغة. أنت تختار القوالب."
+  "journeys.starters.draftNote": "تحصل المسودة على كلمات وملاحظات مقترحة بهذه اللغة. أنت تختار القوالب.",
+  "journeys.canvas.badge.marketing": "تسويقية",
+  "journeys.canvas.badge.service": "خدمة"
 }

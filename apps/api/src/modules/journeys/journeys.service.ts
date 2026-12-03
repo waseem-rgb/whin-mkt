@@ -325,8 +325,8 @@ export class JourneysService {
   }
 
   /** M09-05: the reference checks of a save, for the Journey agent's draft tool (problems by path). */
-  async referenceProblems(company: CompanyContext, brandId: string, definition: Definition): Promise<FieldProblem[]> {
-    return this.database.inTenant(company.tenantId, async (client) => this.references(client, brandId, definition, await this.countryOf(client)));
+  async referenceProblems(company: CompanyContext, brandId: string, definition: Definition, live = false): Promise<FieldProblem[]> {
+    return this.database.inTenant(company.tenantId, async (client) => this.references(client, brandId, definition, await this.countryOf(client), live));
   }
 
   private async countryOf(client: pg.PoolClient): Promise<string> {
