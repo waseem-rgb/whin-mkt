@@ -263,7 +263,10 @@ export async function runEval(options: { app: INestApplicationContext; company: 
   const fake = options.scriptFake && primary instanceof FakeAiProvider ? primary : null;
   const runner: Runner = { app: options.app, company: options.company, fake };
   const agents: AgentResult[] = [];
-  const started = new Date();
+  // The database's own clock: ai.calls.created_at is stamped there, and the Docker VM's clock can lag the host's.
+  const started = await options.app.get(Database).inTenant(options.company.tenantId, async (client) =>
+    (await client.query<{ now: Date }>(`SELECT clock_timestamp() AS now`)).rows[0]!.now,
+  );
   for (const agent of options.agents ?? EVAL_AGENTS) {
     const set = options.sets?.[agent] ?? loadGolden(agent);
     const results: { case: GoldenCase; property: string; ok: boolean; detail: string }[] = [];

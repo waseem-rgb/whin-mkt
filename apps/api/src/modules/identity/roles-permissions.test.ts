@@ -146,7 +146,7 @@ describe('roles and permissions (M00-05)', () => {
         }
       }
       expect(checked.length).toBeGreaterThan(20);
-    });
+    }, 120_000); // Calls every protected route as every role: grows with each module.
 
     it('the session tells the web app what the person may do', async () => {
       const viewer = await as.viewer.get('/v1/session').expect(200);
