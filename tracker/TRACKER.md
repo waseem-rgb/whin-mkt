@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 82 of 106 stories done (77%) · To do: 22 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 82
+**Progress:** 83 of 106 stories done (78%) · To do: 22 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 83
 
 ## Modules
 
@@ -19,7 +19,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
 | M10 | Analytics, attribution and ROI [6] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M10-review.md) | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
-| M11 | Website tracking, UTM and SEO [11] | P2 | Building | 3/5 | ██████░░░░ 60% | — | [guide](../docs/testing/M11-website-tracking-utm-and-seo.md) |
+| M11 | Website tracking, UTM and SEO [11] | P2 | Building | 4/5 | ████████░░ 80% | — | [guide](../docs/testing/M11-website-tracking-utm-and-seo.md) |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M14 | Events and webinars [10] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -192,7 +192,7 @@ Tracking script, visitor identity, UTM builder, page analytics, SEO checks, cook
 | M11-01 | Tracking script | Must | M | Done | `story/M11-01-tracking-script` | 2026-12-03 |
 | M11-02 | Cookie consent banner | Must | M | Done | `story/M11-02-cookie-consent-banner` | 2026-12-03 |
 | M11-03 | UTM builder and link manager | Must | S | Done | `story/M11-03-utm-builder-and-link-manager` | 2026-12-03 |
-| M11-04 | Page analytics | Should | M | Built | `story/M11-04-page-analytics` |  |
+| M11-04 | Page analytics | Should | M | Done | `story/M11-04-page-analytics` | 2026-12-03 |
 | M11-05 | SEO checks | Could | M | In progress | `story/M11-05-seo-checks` |  |
 
 ## M12 · Social media — Not started
