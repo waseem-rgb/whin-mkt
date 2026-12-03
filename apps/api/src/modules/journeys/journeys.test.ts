@@ -420,10 +420,16 @@ describe('Journeys (M09-02, M09-03, M09-04)', () => {
       { id: 'hook', type: 'webhook', config: { url: 'https://hooks.journeys.example/whin' } },
       { id: 'out', type: 'exit' },
     ];
-    const journey = await createLive(flow(nodes));
+    // M09 wave 2: without the company's webhook signing secret, a webhook step may be saved in a draft but cannot go live.
+    await asAdmin((client) => client.query('UPDATE journeys.settings SET webhook_secret_sealed = NULL, webhook_secret_last4 = NULL WHERE tenant_id = $1', [LOTUS_ID]));
+    const unsigned = (await owner.post('/v1/journeys').send({ brandId: home, name: `Unsigned ${unique()}`, definition: flow(nodes) }).expect(201)).body.id as string;
+    journeys.push(unsigned);
+    const refused = (await owner.post(`/v1/journeys/${unsigned}/activate`).expect(400)).body.error;
+    expect(refused.fields).toContainEqual(expect.objectContaining({ field: 'definition.nodes.7.config.url', code: 'journey_webhook_secret_missing' }));
     await marketer.post('/v1/journeys/settings/webhook-secret').expect(403);
     const { secret } = (await owner.post('/v1/journeys/settings/webhook-secret').expect(200)).body;
     expect(secret).toMatch(/^jwhsec_/);
+    const journey = await createLive(flow(nodes));
     const withConsent = await person(['profiling'], { tags: ['cold'] });
     const without = await person([], { tags: ['cold'] });
     const a = await enrol(journey, withConsent);
@@ -443,8 +449,17 @@ describe('Journeys (M09-02, M09-03, M09-04)', () => {
     const call = await asAdmin(async (client) => (await client.query<{ host: string; status: string }>('SELECT host, status FROM journeys.webhook_calls WHERE journey_id = $1', [journey])).rows);
     expect(call).toEqual([{ host: 'hooks.journeys.example', status: 'captured' }, { host: 'hooks.journeys.example', status: 'captured' }]);
     expect(mailer.sent.filter((message) => message.to === LOTUS_MARKETER && /Hot Diwali lead/.test(message.text))).toHaveLength(2);
-    const task = await asAdmin(async (client) => (await client.query('SELECT 1 FROM pipeline.records WHERE contact_id = $1', [withConsent])).rowCount);
-    expect(task).toBeGreaterThan(0);
+    // M09 wave 2 (hand-test guide M09-03 step 7): the notice is an email to the team member naming the
+    // journey and the contact (not an Inbox item); the task is a pipeline task for the chosen person.
+    const journeyName = (await owner.get(`/v1/journeys/${journey}`).expect(200)).body.name as string;
+    const contactName = await asAdmin(async (client) => (await client.query<{ display_name: string }>('SELECT display_name FROM contacts.contacts WHERE id = $1', [withConsent])).rows[0]!.display_name);
+    const notice = mailer.sent.find((message) => message.to === LOTUS_MARKETER && /Hot Diwali lead/.test(message.text) && message.text.includes(contactName))!;
+    expect(notice.text).toContain(journeyName);
+    const tasks = await asAdmin(async (client) => (await client.query<{ kind: string; title: string; owner_id: string | null; status: string }>('SELECT kind, title, owner_id, status FROM pipeline.records WHERE contact_id = $1 AND kind = $2', [withConsent, 'task'])).rows);
+    expect(tasks).toEqual([expect.objectContaining({ title: 'Call about the Diwali offer', owner_id: marketerId, status: 'open' })]);
+    // The audit log names the journey's own entries (create, make live) and the journey's sends.
+    const audit = await asAdmin(async (client) => (await client.query<{ action: string; record_type: string }>('SELECT action, record_type FROM audit.entries WHERE record_id = $1 ORDER BY occurred_at, seq', [journey])).rows);
+    expect(audit.map((entry) => `${entry.record_type}:${entry.action}`)).toEqual(expect.arrayContaining(['journey:create', 'journey:activate', 'journey:send']));
   });
 
   it('Finance purchase and CRM stage (mocks) start journeys for the contact they name', async () => {

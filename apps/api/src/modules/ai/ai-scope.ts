@@ -43,6 +43,8 @@ export const AI_LIMITS = {
   // M08-05 / M08-09: the Lead agent's lead summary and its one-line summaries (one use per batch).
   'leads.summary': 20,
   'leads.line': 30,
+  // M09-05: the Journey agent's draft from a sentence.
+  'journeys.draft': 10,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

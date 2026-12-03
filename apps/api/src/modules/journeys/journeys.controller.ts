@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiError } from '../../errors/api-error.js';
+import { type Language, LANGUAGES } from '../../errors/messages.js';
 import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { SIGNATURE_HEADER } from '../integrations/webhook-signature.js';
 import { JourneysService } from './journeys.service.js';
@@ -53,6 +54,19 @@ export class JourneysController {
     return this.journeys.simulate(company, body);
   }
 
+  /** M09-06: the starter journeys of the company's country pack (journeys:view sees them; making one needs journeys:edit). */
+  @Get('starters')
+  @RequirePermission('journeys:view')
+  starters(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Query('language') language?: string) {
+    return this.journeys.starters(company, (LANGUAGES as readonly unknown[]).includes(language) ? (language as Language) : auth.user.language);
+  }
+
+  @Post('starters/:key')
+  @RequirePermission('journeys:edit')
+  fromStarter(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('key') key: string, @Body() body: unknown) {
+    return this.journeys.createFromStarter(company, key, body, auth.user.language);
+  }
+
   @Post()
   @RequirePermission('journeys:edit')
   create(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
@@ -76,6 +90,14 @@ export class JourneysController {
   @RequirePermission('journeys:activate')
   activate(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.journeys.activate(company, id);
+  }
+
+  /** M09-01: is it ready to go live (the saved version, or the canvas's unsaved definition)? Changes nothing. */
+  @Post(':id/check')
+  @HttpCode(200)
+  @RequirePermission('journeys:view')
+  check(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown) {
+    return this.journeys.check(company, id, body, auth.user.language);
   }
 
   @Post(':id/pause')

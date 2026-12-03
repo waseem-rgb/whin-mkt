@@ -1967,6 +1967,22 @@ const MESSAGES = {
     ar: 'هذا العميل لا ينتمي إلى العلامة التجارية لهذه الرحلة.',
     hi: 'यह संपर्क जर्नी के ब्रांड का नहीं है।',
   },
+  // M09 wave 2: the canvas checks, starters and the Journey agent.
+  journey_webhook_secret_missing: {
+    en: 'Make the webhook signing secret in Journeys → Settings first: calls are signed with it.',
+    ar: 'أنشئ أولًا سر توقيع الويب هوك في الرحلات ← الإعدادات: تُوقَّع الاستدعاءات به.',
+    hi: 'पहले जर्नी → सेटिंग में वेबहुक साइनिंग सीक्रेट बनाएँ: कॉल उसी से साइन होती हैं।',
+  },
+  journey_starter_needs_finance: {
+    en: 'This starter needs the WHIN-Finance link. An admin can link it in Settings → Integrations.',
+    ar: 'تحتاج هذه الرحلة الجاهزة إلى ربط WHIN-Finance. يمكن للمسؤول ربطه في الإعدادات ← التكاملات.',
+    hi: 'इस स्टार्टर के लिए WHIN-Finance लिंक चाहिए। एडमिन इसे सेटिंग → इंटीग्रेशन में जोड़ सकते हैं।',
+  },
+  journey_draft_failed: {
+    en: 'The Journey agent could not build a journey from this sentence. Try saying what starts it and which messages to send.',
+    ar: 'تعذّر على وكيل الرحلات بناء رحلة من هذه الجملة. جرّب ذكر ما يبدؤها والرسائل التي تُرسل.',
+    hi: 'जर्नी एजेंट इस वाक्य से जर्नी नहीं बना सका। बताएँ कि यह कब शुरू हो और कौन-से संदेश भेजे जाएँ।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

@@ -57,6 +57,12 @@ export const SETTABLE_FIELDS = ['city', 'company_name', 'language'] as const;
 export const AD_PLATFORMS = ['meta', 'google', 'linkedin'] as const;
 export const PUSH_CATEGORIES = ['promotional', 'transactional', 'service'] as const;
 
+/** The condition shapes in words, for the Journey agent's tool description (M09-05). */
+export const CONDITION_HELP =
+  '{"kind":"event","event":"<event>","happened":true} (since the contact entered), {"kind":"score","op":"gte"|"lt","value":0-1000}, ' +
+  '{"kind":"consent","purpose":"email"|"whatsapp"|"sms"|"calls"|"profiling","given":true}, {"kind":"tag","tag":"<tag>","has":true}, ' +
+  '{"kind":"field","field":"city"|"country"|"language"|"company_name"|"source","op":"equals"|"not_equals"|"contains"|"is_set"|"is_not_set","value":"<text>"}.';
+
 export type Condition =
   | { kind: 'field'; field: string; op: 'equals' | 'not_equals' | 'contains' | 'is_set' | 'is_not_set'; value?: string }
   | { kind: 'consent'; purpose: (typeof CONSENT_PURPOSES)[number]; given: boolean }
@@ -113,7 +119,7 @@ export function parseDefinition(raw: unknown, strict: boolean): { definition: De
   const input = isObject(raw) ? raw : {};
   if (!isObject(raw)) bad('', 'field_required');
 
-  const trigger = parseTrigger(input.trigger, bad);
+  const trigger = parseTrigger(input.trigger, bad, strict);
   const entryRaw = isObject(input.entry) ? input.entry : {};
   const reEntry = (['never', 'after_exit', 'after_days'] as const).find((value) => value === entryRaw.reEntry) ?? 'never';
   const entry: Entry = { reEntry };
@@ -209,7 +215,8 @@ export function parseDefinition(raw: unknown, strict: boolean): { definition: De
   return { definition, problems };
 }
 
-function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['code']) => void): Trigger {
+/** A draft may leave a trigger's choice empty ("to fill", M09-05 / M09-06); going live needs it. */
+function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['code']) => void, strict: boolean): Trigger {
   if (!isObject(raw)) return { kind: 'manual' };
   const kind = (TRIGGER_KINDS as readonly unknown[]).includes(raw.kind) ? (raw.kind as TriggerKind) : null;
   if (!kind) {
@@ -231,7 +238,7 @@ function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['co
       break;
     case 'segment_joined':
       optionalId('segmentId');
-      if (!trigger.segmentId) bad('trigger.segmentId', 'field_required');
+      if (!trigger.segmentId && strict) bad('trigger.segmentId', 'field_required');
       break;
     case 'lead_stage_changed':
       if (raw.stage === undefined || raw.stage === null || raw.stage === '') trigger.stage = null;
@@ -244,7 +251,7 @@ function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['co
       break;
     case 'score_changed': {
       const value = int(raw.atLeast, 1, 1000);
-      if (value === null) bad('trigger.atLeast', 'field_required');
+      if (value === null && (strict || (raw.atLeast !== undefined && raw.atLeast !== null))) bad('trigger.atLeast', raw.atLeast === undefined || raw.atLeast === null ? 'field_required' : 'field_invalid');
       trigger.atLeast = value;
       break;
     }
@@ -256,7 +263,7 @@ function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['co
       break;
     case 'date': {
       trigger.field = typeof raw.field === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(raw.field) ? raw.field : null;
-      if (!trigger.field) bad('trigger.field', 'field_required');
+      if (!trigger.field && (strict || (raw.field !== undefined && raw.field !== null && raw.field !== ''))) bad('trigger.field', raw.field ? 'field_invalid' : 'field_required');
       const offset = raw.offsetDays === undefined ? 0 : int(raw.offsetDays, -30, 30);
       if (offset === null) bad('trigger.offsetDays');
       trigger.offsetDays = offset ?? 0;
@@ -347,9 +354,11 @@ function parseOffer(raw: unknown, bad: (path: string, code?: FieldProblem['code'
 }
 
 function parseConfig(type: NodeType, raw: Record<string, unknown>, bad: (path: string, code?: FieldProblem['code']) => void, strict: boolean): Record<string, unknown> {
+  // A value left out or null is "to fill" (a draft may keep it so); anything else wrong is invalid.
   const required = (key: string, value: unknown) => {
     if (value === null || value === undefined) {
-      if (strict || raw[key] !== undefined) bad(`.${key}`, raw[key] === undefined ? 'field_required' : 'field_invalid');
+      const given = raw[key] !== undefined && raw[key] !== null && raw[key] !== '';
+      if (strict || given) bad(`.${key}`, given ? 'field_invalid' : 'field_required');
       return false;
     }
     return true;
@@ -503,6 +512,60 @@ export function orderedNodes(definition: Definition): { node: JourneyNode; depth
   visit(definition.start, 0, null, null);
   for (const node of definition.nodes) if (!seen.has(node.id)) out.push({ node, depth: 0, branch: null, parent: null });
   return out;
+}
+
+/** M09-01: canvas spacing of laid-out steps (a step card is 240 wide). */
+export const CANVAS_STEP = { x: 300, y: 150 } as const;
+
+/**
+ * M09-01: positions laid out from the paths (drafts made by a starter or the Journey agent): one
+ * row per step, a branch's yes way to the left and no way to the right, steps no path reaches in
+ * a column of their own on the right. Positions people moved on the canvas are never changed here.
+ */
+export function layoutDefinition(definition: Definition): Definition {
+  const positions = new Map<string, { x: number; y: number }>();
+  // How wide a path below a step is (in columns), so two branches never overlap.
+  const width = (id: string | null, seen = new Set<string>()): number => {
+    let widest = 1;
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      const node = nodeOf(definition, id);
+      if (!node) break;
+      if (node.type === 'branch') return Math.max(widest, width(nextNode(definition, id, 'yes'), seen) + width(nextNode(definition, id, 'no'), seen));
+      id = nextNode(definition, id);
+    }
+    return widest;
+  };
+  const visit = (id: string | null, x: number, y: number) => {
+    let row = y;
+    while (id && !positions.has(id)) {
+      positions.set(id, { x: Math.round(x), y: row });
+      const node = nodeOf(definition, id);
+      if (!node) return;
+      if (node.type === 'branch') {
+        const yes = nextNode(definition, id, 'yes');
+        const no = nextNode(definition, id, 'no');
+        const left = width(yes);
+        const right = width(no);
+        visit(yes, x - (right * CANVAS_STEP.x) / 2, row + CANVAS_STEP.y);
+        visit(no, x + (left * CANVAS_STEP.x) / 2, row + CANVAS_STEP.y);
+        return;
+      }
+      id = nextNode(definition, id);
+      row += CANVAS_STEP.y;
+    }
+  };
+  visit(definition.start, 0, 0);
+  const maxX = Math.max(0, ...[...positions.values()].map((point) => point.x));
+  let loose = 0;
+  return { ...definition, nodes: definition.nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? { x: maxX + CANVAS_STEP.x, y: loose++ * CANVAS_STEP.y } })) };
+}
+
+/** M09-01: the step a problem path is about ("definition.nodes.3.config.templateId" → the 4th step's id). */
+export function problemNodeId(definition: Definition, field: string): string | null {
+  const match = /^definition\.nodes\.(\d+)(\.|$)/.exec(field);
+  if (!match) return null;
+  return definition.nodes[Number(match[1])]?.id ?? null;
 }
 
 // ------------------------------------------------------------ conditions

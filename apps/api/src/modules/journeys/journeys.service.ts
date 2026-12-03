@@ -10,11 +10,12 @@ import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
-import type { Language } from '../../errors/messages.js';
+import { type Language, LANGUAGES, messageIn } from '../../errors/messages.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
-import { AuditService } from '../audit/audit.service.js';
+import { asAgent, AuditService } from '../audit/audit.service.js';
 import { ComplianceGuardService } from '../compliance/compliance-guard.service.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
+import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import type { Category, Channel } from '../country-packs/pack-types.js';
 import { checkLimits } from '../identity/request-limits.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
@@ -23,7 +24,8 @@ import { lastFour } from '../integrations/secret-box.js';
 import { verifyWebhookSignature } from '../integrations/webhook-signature.js';
 import { WhatsAppTemplatesService } from '../messaging/whatsapp-templates.service.js';
 import { JourneyActions } from './journey-actions.js';
-import { type Definition, emptyDefinition, evaluate, isUuid, nextNode, nodeOf, OFFER_KEYS, orderedNodes, parseDefinition, SEND_TYPES, waitUntil } from './journey-definition.js';
+import { type Definition, emptyDefinition, evaluate, isUuid, nextNode, nodeOf, OFFER_KEYS, orderedNodes, parseDefinition, problemNodeId, SEND_TYPES, waitUntil } from './journey-definition.js';
+import { buildStarter, type StarterContext, starterOf, startersFor, starterView } from './journey-starters.js';
 import { JourneyEngine, type JourneyRow } from './journey-engine.js';
 import { loadFacts } from './journey-facts.js';
 
@@ -47,7 +49,30 @@ type Row = JourneyRow & {
   completed: number;
   goal_met: number;
   total: number;
+  origin: 'blank' | 'starter' | 'ai';
+  origin_detail: OriginDetail;
 };
+
+/** Where a draft came from (M09-05, M09-06): notes per step, what is left to fill, the AI chip. */
+export type OriginDetail = {
+  starter?: string;
+  language?: string;
+  runId?: string;
+  agent?: string;
+  /** The sentence, masked as the run log keeps it. */
+  prompt?: string;
+  explanation?: string;
+  confidence?: string;
+  reasons?: string[];
+  warnings?: string[];
+  /** A plain-words note per step id (why it is there, suggested words). */
+  steps?: Record<string, string>;
+  /** Message steps: marketing (consent needed) or service. */
+  categories?: Record<string, 'marketing' | 'service'>;
+  /** What the person still fills in, in words. */
+  fill?: string[];
+};
+export type DraftOrigin = { origin: 'starter' | 'ai'; detail: OriginDetail; agentName?: string };
 
 const SELECT = `SELECT j.*, b.name AS brand_name, cm.name AS campaign_name,
     (SELECT count(*) FILTER (WHERE e.status = 'active') FROM journeys.enrolments e WHERE e.journey_id = j.id)::int AS active,
@@ -70,6 +95,7 @@ export class JourneysService {
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
+    @Inject(CountryPacksService) private readonly packs: CountryPacksService,
     @Inject(ToolRegistry) registry: ToolRegistry,
   ) {
     // The Journey agent may read the journeys (names, status, trigger, counts); it changes nothing yet.
@@ -115,6 +141,7 @@ export class JourneysService {
       trigger: definition ? definition.trigger : { kind: row.trigger_kind ?? 'manual' },
       steps: definition?.nodes.length ?? 0,
       counts: { active: row.active, completed: row.completed, goalMet: row.goal_met, total: row.total },
+      origin: row.origin,
       updatedAt: row.updated_at.toISOString(),
       activatedAt: row.activated_at?.toISOString() ?? null,
     };
@@ -180,6 +207,7 @@ export class JourneysService {
         versions: versions.rows.map((item) => ({ version: item.version, publishedAt: item.published_at?.toISOString() ?? null, createdBy: item.created_by_name, createdAt: item.created_at.toISOString(), enrolments: item.enrolments })),
         triggerLog: triggerLog.rows.map((item) => ({ id: item.id, outcome: item.outcome, at: item.at.toISOString(), event: item.type, version: item.version, contact: item.contact_id ? { id: item.contact_id, name: names ? (item.display_name ?? '') : masked(item.contact_id) } : null })),
         api: { enabled: Boolean(row.api_secret_sealed), last4: row.api_secret_last4, url: `${this.config.apiPublicUrl}/v1/public/journeys/${row.id}/enrol` },
+        originDetail: row.origin === 'blank' ? null : row.origin_detail,
         createdBy: row.created_by_name,
         canEdit: can(company, 'journeys:edit') && (row.status === 'draft' || can(company, 'journeys:activate')) && row.status !== 'stopped',
         canActivate: can(company, 'journeys:activate'),
@@ -231,7 +259,7 @@ export class JourneysService {
   // ------------------------------------------------------------ checks against the database
 
   /** Everything a version names must exist, be the brand's and usable (problems by path). */
-  private async references(client: pg.PoolClient, brandId: string, definition: Definition, country: string): Promise<FieldProblem[]> {
+  private async references(client: pg.PoolClient, brandId: string, definition: Definition, country: string, live = false): Promise<FieldProblem[]> {
     const problems: FieldProblem[] = [];
     const bad = (field: string, code: FieldProblem['code'] = 'invalid_choice') => problems.push({ field: `definition.${field}`, code });
     const trigger = definition.trigger;
@@ -239,7 +267,7 @@ export class JourneysService {
     if (trigger.pageId && !(await client.query('SELECT 1 FROM pages.pages WHERE id = $1 AND brand_id = $2', [trigger.pageId, brandId])).rowCount) bad('trigger.pageId');
     if (trigger.segmentId && !(await client.query(`SELECT 1 FROM segments.segments WHERE id = $1 AND kind = 'segment' AND status = 'active' AND (brand_id IS NULL OR brand_id = $2)`, [trigger.segmentId, brandId])).rowCount) bad('trigger.segmentId');
     if (trigger.kind === 'date' && trigger.field && !(await client.query(`SELECT 1 FROM contacts.custom_fields WHERE key = $1 AND type = 'date' AND status = 'active'`, [trigger.field])).rowCount) bad('trigger.field');
-    const settings = (await client.query<{ webhook_hosts: string[] }>('SELECT webhook_hosts FROM journeys.settings')).rows[0];
+    const settings = (await client.query<{ webhook_hosts: string[]; webhook_secret_last4: string | null }>('SELECT webhook_hosts, webhook_secret_last4 FROM journeys.settings')).rows[0];
     for (const [index, node] of definition.nodes.entries()) {
       const at = `nodes.${index}.config`;
       const c = node.config;
@@ -260,7 +288,8 @@ export class JourneysService {
           const stored = await this.templates.forSend(client, brandId, c.template as string, c.language as string);
           if (!stored || stored.status !== 'approved') bad(`${at}.template`, 'journey_template_not_approved');
           else {
-            // The offer values the template's body needs must be filled in on the step.
+            // The offer values the template's body needs must be filled in on the step before it goes live (a draft may leave them to fill).
+            if (!live) break;
             const offer = (c.offer ?? {}) as Record<string, string>;
             for (const part of stored.mapping.body ?? []) if ((OFFER_KEYS as readonly string[]).includes(part.variable) && !offer[part.variable]) bad(`${at}.offer.${part.variable}`, 'field_required');
           }
@@ -284,6 +313,8 @@ export class JourneysService {
           const url = new URL(c.url);
           const host = url.port ? `${url.hostname}:${url.port}` : url.hostname;
           if (!settings?.webhook_hosts.includes(host.toLowerCase())) bad(`${at}.url`, 'journey_webhook_not_allowed');
+          // M09 wave 2: going live, a webhook step needs the company's signing secret (else every call would be refused when it runs).
+          else if (live && !settings.webhook_secret_last4) bad(`${at}.url`, 'journey_webhook_secret_missing');
           break;
         }
         default:
@@ -293,6 +324,11 @@ export class JourneysService {
     return problems;
   }
 
+  /** M09-05: the reference checks of a save, for the Journey agent's draft tool (problems by path). */
+  async referenceProblems(company: CompanyContext, brandId: string, definition: Definition): Promise<FieldProblem[]> {
+    return this.database.inTenant(company.tenantId, async (client) => this.references(client, brandId, definition, await this.countryOf(client)));
+  }
+
   private async countryOf(client: pg.PoolClient): Promise<string> {
     return (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.country;
   }
@@ -300,7 +336,7 @@ export class JourneysService {
   // ------------------------------------------------------------ changes
 
   /** POST /v1/journeys { brandId, name, description?, campaignId?, definition? }: a draft (version 1). */
-  async create(company: CompanyContext, body: unknown) {
+  async create(company: CompanyContext, body: unknown, from: DraftOrigin | null = null) {
     const input = objectWithOnly(body, ['brandId', 'name', 'description', 'campaignId', 'definition']);
     const problems: FieldProblem[] = [];
     if (!isUuid(input.brandId) || !mayUseBrand(company, input.brandId)) problems.push({ field: 'brandId', code: 'invalid_choice' });
@@ -315,12 +351,24 @@ export class JourneysService {
       if (!problems.length) problems.push(...(await this.references(client, input.brandId as string, parsed.definition, await this.countryOf(client))));
       if (problems.length) throw ApiError.invalidFields(problems);
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO journeys.journeys (brand_id, campaign_id, name, description, created_by, created_by_name, updated_by_name) VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id`,
-        [input.brandId, input.campaignId ?? null, name, description, company.userId, company.userName],
+        `INSERT INTO journeys.journeys (brand_id, campaign_id, name, description, created_by, created_by_name, updated_by_name, origin, origin_detail) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8) RETURNING id`,
+        [input.brandId, input.campaignId ?? null, name, description, company.userId, company.userName, from?.origin ?? 'blank', JSON.stringify(from?.detail ?? {})],
       );
       const journeyId = rows[0]!.id;
       await client.query('INSERT INTO journeys.versions (journey_id, version, definition, created_by_name) VALUES ($1, 1, $2, $3)', [journeyId, JSON.stringify(parsed.definition), company.userName]);
-      await this.audit.record(client, { action: 'create', record: { type: 'journey', id: journeyId, label: name }, after: { brandId: input.brandId as string, status: 'draft', trigger: parsed.definition.trigger.kind, steps: parsed.definition.nodes.length } });
+      await this.audit.record(client, {
+        action: 'create',
+        record: { type: 'journey', id: journeyId, label: name },
+        after: {
+          brandId: input.brandId as string,
+          status: 'draft',
+          trigger: parsed.definition.trigger.kind,
+          steps: parsed.definition.nodes.length,
+          ...(from?.origin === 'starter' ? { fromStarter: from.detail.starter ?? null } : {}),
+          ...(from?.origin === 'ai' ? { aiDraft: true, runId: from.detail.runId ?? null, confidence: from.detail.confidence ?? null } : {}),
+        },
+        ...(from?.agentName ? { actor: asAgent(from.agentName, { id: company.userId, name: company.userName }) } : {}),
+      });
       return journeyId;
     });
     return this.get(company, id);
@@ -349,7 +397,7 @@ export class JourneysService {
         const parsed = parseDefinition(input.definition, live);
         problems.push(...parsed.problems);
         definition = parsed.definition;
-        if (!parsed.problems.length) problems.push(...(await this.references(client, row.brand_id, definition, await this.countryOf(client))));
+        if (!parsed.problems.length) problems.push(...(await this.references(client, row.brand_id, definition, await this.countryOf(client), live)));
       }
       if (problems.length) throw ApiError.invalidFields(problems);
       let version = row.latest_version;
@@ -381,7 +429,7 @@ export class JourneysService {
       if (row.status !== 'draft') throw new ApiError(409, 'journey_not_draft');
       const stored = (await client.query<{ definition: unknown }>('SELECT definition FROM journeys.versions WHERE journey_id = $1 AND version = $2', [row.id, row.latest_version])).rows[0];
       const parsed = parseDefinition(stored?.definition ?? {}, true);
-      const problems = parsed.problems.length ? parsed.problems : await this.references(client, row.brand_id, parsed.definition, await this.countryOf(client));
+      const problems = parsed.problems.length ? parsed.problems : await this.references(client, row.brand_id, parsed.definition, await this.countryOf(client), true);
       if (problems.length) throw new ApiError(400, 'journey_not_ready', problems);
       await client.query('UPDATE journeys.versions SET published_at = now() WHERE journey_id = $1 AND version = $2', [row.id, row.latest_version]);
       await client.query(`UPDATE journeys.journeys SET status = 'live', live_version = $2, trigger_kind = $3, activated_at = now(), paused_at = NULL, updated_by_name = $4, updated_at = now() WHERE id = $1`, [
@@ -393,6 +441,30 @@ export class JourneysService {
       await this.audit.record(client, { action: 'activate', record: { type: 'journey', id: row.id, label: row.name }, before: { status: 'draft' }, after: { status: 'live', version: row.latest_version, trigger: parsed.definition.trigger.kind } });
     });
     return this.get(company, id);
+  }
+
+  /**
+   * POST /v1/journeys/:id/check { definition? } (M09-01): is the journey (or the canvas's unsaved
+   * definition) ready to go live? Every problem with its step, in the person's language, so the
+   * canvas marks the steps before Make live. Changes nothing.
+   */
+  async check(company: CompanyContext, id: string, body: unknown, language: Language) {
+    const input = objectWithOnly(body ?? {}, ['definition']);
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.row(client, company, id);
+      const raw = input.definition !== undefined ? input.definition : (await client.query<{ definition: unknown }>('SELECT definition FROM journeys.versions WHERE journey_id = $1 AND version = $2', [row.id, row.latest_version])).rows[0]?.definition;
+      const parsed = parseDefinition(raw ?? {}, true);
+      const problems = [...parsed.problems];
+      // The database checks only make sense on a definition whose shape reads.
+      if (!parsed.problems.some((problem) => !/^definition\.nodes\.\d+\.config|^definition\.trigger\./.test(problem.field))) {
+        const references = await this.references(client, row.brand_id, parsed.definition, await this.countryOf(client), true);
+        for (const problem of references) if (!problems.some((item) => item.field === problem.field)) problems.push(problem);
+      }
+      return {
+        ready: problems.length === 0,
+        problems: problems.map((problem) => ({ field: problem.field, code: problem.code, message: messageIn(problem.code, language), nodeId: problemNodeId(parsed.definition, problem.field) })),
+      };
+    });
   }
 
   /** POST /v1/journeys/:id/pause | resume | stop. Pausing keeps everyone where they are; stopping ends every enrolment. */
@@ -598,6 +670,44 @@ export class JourneysService {
       const item = (await client.query<{ category: Category }>('SELECT category FROM content.items WHERE id = $1 AND brand_id = $2', [node.config.templateId, brandId])).rows[0];
       return item ? { channel: node.type === 'send_email' ? 'email' : 'sms', category: item.category } : null;
     });
+  }
+
+  // ------------------------------------------------------------ starters (M09-06)
+
+  /** The company's facts a starter needs: its country pack, date fields, the WHIN-Finance link, today. */
+  private async starterContext(company: CompanyContext, language: Language): Promise<StarterContext & { country: string }> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const facts = (await client.query<{ country: string; today: string }>(`SELECT country, (now() AT TIME ZONE time_zone)::date::text AS today FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!;
+      const dateFields = (await client.query<{ key: string }>(`SELECT key FROM contacts.custom_fields WHERE type = 'date' AND status = 'active' ORDER BY position, key`)).rows.map((row) => row.key);
+      const financeLinked = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'finance'`)).rows[0]?.status === 'connected';
+      return { country: facts.country, pack: this.packs.get(facts.country), dateFields, financeLinked, language, today: facts.today };
+    });
+  }
+
+  /** GET /v1/journeys/starters?language=: the starters of the company's country pack, in the person's language. */
+  async starters(company: CompanyContext, language: Language) {
+    const ctx = await this.starterContext(company, language);
+    return { country: ctx.country, financeLinked: ctx.financeLinked, canCreate: can(company, 'journeys:edit'), items: startersFor(ctx.country).map((spec) => starterView(spec, ctx)) };
+  }
+
+  /**
+   * POST /v1/journeys/starters/:key { brandId, language? }: a draft from the starter (placeholders
+   * left to fill; never live). The post-purchase starter needs the WHIN-Finance link.
+   */
+  async createFromStarter(company: CompanyContext, key: string, body: unknown, uiLanguage: Language) {
+    const input = objectWithOnly(body, ['brandId', 'language']);
+    const language = (LANGUAGES as readonly unknown[]).includes(input.language) ? (input.language as Language) : uiLanguage;
+    const ctx = await this.starterContext(company, language);
+    const spec = starterOf(key);
+    if (!spec || !spec.countries.includes(ctx.country)) throw ApiError.notFound();
+    if (spec.needsFinance && !ctx.financeLinked) throw new ApiError(409, 'journey_starter_needs_finance');
+    const built = buildStarter(spec, ctx);
+    const view = starterView(spec, ctx);
+    return this.create(
+      company,
+      { brandId: input.brandId, name: view.name, description: view.summary.slice(0, 500), definition: built.definition },
+      { origin: 'starter', detail: { starter: spec.key, language, steps: built.notes, categories: built.categories, fill: built.fill } },
+    );
   }
 
   // ------------------------------------------------------------ settings

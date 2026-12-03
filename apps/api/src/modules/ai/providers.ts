@@ -6,6 +6,7 @@ import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
 import { guessCategory } from '../messaging/whatsapp-template-rules.js';
 import { fakeContentDraftStep } from './fake-content-draft.js';
+import { fakeJourneyDraftStep } from './fake-journey-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
 import { fakeLeadLine, fakeLeadSummary } from '../leads/lead-summary-fake.js';
 import { fakeScoringWeights } from '../leads/scoring-weights-fake.js';
@@ -151,6 +152,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     if (request.meta?.agent === 'content' && tools.includes('templates.draft')) return fakeContentDraftStep(request);
     // M02-06: the brand voice preview (content.check offered).
     if (request.meta?.agent === 'content' && tools.includes('content.check')) return fakeContentRewrite(request, step);
+    // M09-05: the Journey agent's draft from a sentence (only journeys.draft offered).
+    if (request.meta?.agent === 'journey' && tools.includes('journeys.draft')) return fakeJourneyDraftStep(request, step);
     // M03-05: the Strategist agent's plan draft.
     if (request.meta?.agent === 'strategist' && tools.includes('planning.draft')) return fakeStrategistStep(request, step, languageOf(request));
     if (step === 1 && tools.includes('segments.preview')) {
