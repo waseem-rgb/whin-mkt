@@ -2139,14 +2139,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M12-02-post-scheduler",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11 closed (--force)."
   },
   {
    "id": "M12-03",
