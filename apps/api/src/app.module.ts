@@ -25,6 +25,7 @@ import { PushModule } from './modules/push/push.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { PagesModule } from './modules/pages/pages.module.js';
 import { JourneysModule } from './modules/journeys/journeys.module.js';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -75,6 +76,8 @@ import { JourneysModule } from './modules/journeys/journeys.module.js';
     PagesModule,
     // M09-04, M09-02, M09-03: journeys (durable engine, triggers from the journey outbox, actions).
     JourneysModule,
+    // M10-02, M10-03, M10-04: funnel report, campaign ROI and attribution models.
+    AnalyticsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

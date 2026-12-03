@@ -33,7 +33,52 @@ const UNATTRIBUTED = '_unattributed';
 const NO_CAMPAIGN = '_none';
 
 type By = 'source' | 'campaign';
-type Lead = { id: string; source: string; campaign_id: string | null; campaign_name: string | null; mql: boolean; sql: boolean; won: boolean; won_amount: string | null; won_currency: string | null; email: string | null; display_name: string | null; created_at: Date };
+/** A lead of the cohort (M10 reads the extra fields: its contact, brand, country, stage times and UTM). */
+export type CohortLead = {
+  id: string;
+  source: string;
+  campaign_id: string | null;
+  campaign_name: string | null;
+  mql: boolean;
+  sql: boolean;
+  won: boolean;
+  won_amount: string | null;
+  won_currency: string | null;
+  email: string | null;
+  display_name: string | null;
+  created_at: Date;
+  contact_id: string | null;
+  brand_id: string;
+  country: string | null;
+  mql_at: Date | null;
+  sql_at: Date | null;
+  closed_at: Date | null;
+  updated_at: Date;
+  channel: string | null;
+  utm: Record<string, string>;
+  system: string;
+};
+type Lead = CohortLead;
+/**
+ * The cohort of a report and the revenue of its won leads (M08-10; M10-02/03/04 reuse it so their
+ * figures are the same as Cost per lead & ROI for the same range, brand and source of revenue).
+ */
+export type Cohort = {
+  from: string;
+  to: string;
+  tz: string;
+  companyCurrency: string;
+  brands: { id: string; name: string }[];
+  brandIds: string[];
+  leads: CohortLead[];
+  revenueSource: 'mkt' | 'finance';
+  financeConnected: boolean;
+  financeNote: string | null;
+  /** The revenue of a won lead (ten-thousandths, per currency; amounts above 0 only). */
+  revenueOf: (lead: CohortLead) => { amount: bigint; currency: string }[];
+  /** WD-91: the currency a won deal counts in. */
+  wonCurrencyOf: (lead: CohortLead) => string;
+};
 /** `won` counts won deals per currency (CW-4: a won deal counts only in its own currency's table). */
 type Bucket = { leads: number; mqls: number; sqls: number; won: Map<string, number>; label: string | null; cost: Map<string, bigint>; revenue: Map<string, bigint> };
 
@@ -132,8 +177,8 @@ export class LeadRoiService {
     return this.database.inTenant(company.tenantId, (client) => this.build(client, company, query));
   }
 
-  private async build(client: pg.PoolClient, company: CompanyContext, query: Record<string, unknown>) {
-    const by: By = query.by === 'campaign' ? 'campaign' : 'source';
+  /** The cohort and its revenue, for a range and brand (no grouping yet). */
+  async collect(client: pg.PoolClient, company: CompanyContext, query: Record<string, unknown>): Promise<Cohort> {
     const settings = (await client.query<{ time_zone: string; currency: string; today: string }>(`SELECT time_zone, currency, (now() AT TIME ZONE time_zone)::date::text AS today FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!;
     const { from, to } = this.range(query, settings.today);
     const { brands, brandIds } = await this.scope(client, company, query.brandId);
@@ -145,31 +190,14 @@ export class LeadRoiService {
     const leads = (
       await client.query<Lead>(
         `SELECT r.id, r.source, r.campaign_id, cm.name AS campaign_name, (r.mql_at IS NOT NULL OR r.stage IN ('mql', 'sql')) AS mql, (r.sql_at IS NOT NULL OR r.stage = 'sql') AS sql,
-                r.status = 'won' AS won, r.won_amount::text AS won_amount, r.won_currency, c.email, c.display_name, r.created_at
+                r.status = 'won' AS won, r.won_amount::text AS won_amount, r.won_currency, c.email, c.display_name, r.created_at,
+                r.contact_id, r.brand_id, c.country, r.mql_at, r.sql_at, r.closed_at, r.updated_at, r.channel, r.utm, r.system
            FROM pipeline.records r LEFT JOIN contacts.contacts c ON c.id = r.contact_id LEFT JOIN campaigns.campaigns cm ON cm.id = r.campaign_id
           WHERE r.kind = 'lead' AND r.brand_id = ANY($3::uuid[]) AND r.created_at >= ${start} AND r.created_at < ${end}
           ORDER BY r.created_at`,
         [from, to, brandIds],
       )
     ).rows;
-    const keyOf = (lead: Pick<Lead, 'source' | 'campaign_id'>) => (by === 'source' ? lead.source : (lead.campaign_id ?? NO_CAMPAIGN));
-    const buckets = new Map<string, Bucket>();
-    const bucket = (key: string, label: string | null = null) => {
-      let found = buckets.get(key);
-      if (!found) {
-        found = { leads: 0, mqls: 0, sqls: 0, won: new Map(), label, cost: new Map(), revenue: new Map() };
-        buckets.set(key, found);
-      }
-      if (label && !found.label) found.label = label;
-      return found;
-    };
-    for (const lead of leads) {
-      const item = bucket(keyOf(lead), by === 'campaign' ? lead.campaign_name : null);
-      item.leads += 1;
-      if (lead.mql) item.mqls += 1;
-      if (lead.sql) item.sqls += 1;
-    }
-
     // 2. Revenue of the won leads: WHIN-MKT amounts, or WHIN-Finance's paid invoices when connected.
     const won = leads.filter((lead) => lead.won);
     const finance = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'finance'`)).rows[0]?.status === 'connected';
@@ -192,13 +220,61 @@ export class LeadRoiService {
         financeNote = 'finance_unavailable';
       }
     }
-    for (const lead of won) {
-      const item = bucket(keyOf(lead));
-      const amounts = revenueSource === 'finance' ? (revenueOf.get(lead.id) ?? []) : lead.won_amount && lead.won_currency ? [{ amount: units(lead.won_amount), currency: lead.won_currency }] : [];
-      for (const money of amounts) if (money.amount > 0n) add(item.revenue, money.currency, money.amount);
+    const revenueAmounts = (lead: Lead) => (revenueSource === 'finance' ? (revenueOf.get(lead.id) ?? []) : lead.won_amount && lead.won_currency ? [{ amount: units(lead.won_amount), currency: lead.won_currency }] : []).filter((money) => money.amount > 0n);
+    return {
+      from,
+      to,
+      tz: settings.time_zone,
+      companyCurrency: settings.currency,
+      brands,
+      brandIds,
+      leads,
+      revenueSource,
+      financeConnected: finance,
+      financeNote,
+      revenueOf: revenueAmounts,
       // CW-4: the deal is counted in the table of its own currency (the first paid invoice's with
       // Finance); a won deal with no amount yet is counted in the company's currency.
-      const currency = amounts.find((money) => money.amount > 0n)?.currency ?? (revenueSource === 'mkt' ? lead.won_currency : null) ?? settings.currency;
+      wonCurrencyOf: (lead: Lead) => revenueAmounts(lead)[0]?.currency ?? (revenueSource === 'mkt' ? lead.won_currency : null) ?? settings.currency,
+    };
+  }
+
+  private async build(client: pg.PoolClient, company: CompanyContext, query: Record<string, unknown>) {
+    return this.buildFrom(client, company, query, await this.collect(client, company, query));
+  }
+
+  /** The M08-10 report from a collected cohort (M10-03 reads its costs per campaign). */
+  async buildFrom(client: pg.PoolClient, company: CompanyContext, query: Record<string, unknown>, cohort: Cohort) {
+    const by: By = query.by === 'campaign' ? 'campaign' : 'source';
+    const { from, to, brands, brandIds, leads, revenueSource, financeNote } = cohort;
+    const finance = cohort.financeConnected;
+    const settings = { currency: cohort.companyCurrency };
+    const tz = cohort.tz;
+    const start = `($1::date::timestamp AT TIME ZONE '${tz.replace(/'/g, '')}')`;
+    const end = `(($2::date + 1)::timestamp AT TIME ZONE '${tz.replace(/'/g, '')}')`;
+    const won = leads.filter((lead) => lead.won);
+    const keyOf = (lead: Pick<Lead, 'source' | 'campaign_id'>) => (by === 'source' ? lead.source : (lead.campaign_id ?? NO_CAMPAIGN));
+    const buckets = new Map<string, Bucket>();
+    const bucket = (key: string, label: string | null = null) => {
+      let found = buckets.get(key);
+      if (!found) {
+        found = { leads: 0, mqls: 0, sqls: 0, won: new Map(), label, cost: new Map(), revenue: new Map() };
+        buckets.set(key, found);
+      }
+      if (label && !found.label) found.label = label;
+      return found;
+    };
+    for (const lead of leads) {
+      const item = bucket(keyOf(lead), by === 'campaign' ? lead.campaign_name : null);
+      item.leads += 1;
+      if (lead.mql) item.mqls += 1;
+      if (lead.sql) item.sqls += 1;
+    }
+
+    for (const lead of won) {
+      const item = bucket(keyOf(lead));
+      for (const money of cohort.revenueOf(lead)) add(item.revenue, money.currency, money.amount);
+      const currency = cohort.wonCurrencyOf(lead);
       item.won.set(currency, (item.won.get(currency) ?? 0) + 1);
     }
     const wonWithoutAmount = revenueSource === 'mkt' ? won.filter((lead) => !lead.won_amount).length : 0;
