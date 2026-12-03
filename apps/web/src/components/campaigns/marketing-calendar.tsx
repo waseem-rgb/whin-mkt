@@ -5,14 +5,16 @@ import { type CalendarDay, type CalendarEntry, CalendarGrid } from '@whinora/whi
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import type { MessageKey } from '@/i18n/catalogue';
 import { formatDate, monthName } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { addDays, type CalendarActivity, type CalendarCampaign, type CalendarData, type CalendarQuery, type CalendarView, calendarHref, daysBetween, overlaps, type Holiday, rangeOf, shiftLocal, stepDate, weekdayOf } from '@/lib/calendar';
+import { addDays, type CalendarActivity, type CalendarCampaign, type CalendarData, type CalendarPost, type CalendarQuery, type CalendarView, calendarHref, daysBetween, overlaps, type Holiday, rangeOf, shiftLocal, stepDate, weekdayOf } from '@/lib/calendar';
 import { ACTIVITY_HUE, ACTIVITY_TONE, ACTIVITY_TYPES, activityStatusKey, activityTypeKey, CAMPAIGN_TONE, campaignStatusKey } from '@/lib/campaigns';
+import { codePart, POST_TONES, type PostStatus } from '@/lib/social';
 import { localTimeText } from './campaign-activities';
 
-type Selected = { kind: 'activity'; activity: CalendarActivity } | { kind: 'campaign'; campaign: CalendarCampaign } | { kind: 'holiday'; holiday: Holiday };
+type Selected = { kind: 'activity'; activity: CalendarActivity } | { kind: 'post'; post: CalendarPost } | { kind: 'campaign'; campaign: CalendarCampaign } | { kind: 'holiday'; holiday: Holiday };
 type PendingMove = { campaign: CalendarCampaign; days: number; reapproval: boolean; startsOn: string; endsOn: string };
 
 /** M04-03: the marketing calendar — month, week and list views, filters in the URL, holidays, clashes, empty weeks, moving and ICS. */
@@ -39,7 +41,19 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
   const title = query.view === 'week' ? t('campaigns.dateRange', { from: day(range.from), to: day(range.to) }) : `${monthName(t, Number(range.monthStart.slice(5, 7)))} ${range.monthStart.slice(0, 4)}`;
   const weekdays = Array.from({ length: 7 }, (_, i) => t(`calendar.weekday.${i + 1}` as 'calendar.weekday.1'));
 
-  const items: CalendarEntry[] = data.activities.map((activity) => ({
+  const postStatus = (status: string) => t(`social.status.${codePart(status)}` as MessageKey);
+  const networkName = (network: string) => t(`social.network.${network}` as MessageKey);
+  const postItems: CalendarEntry[] = (data.posts ?? []).map((post) => ({
+    id: `post:${post.id}`,
+    label: post.name,
+    prefix: post.at.slice(11, 16),
+    startsOn: post.on,
+    endsOn: post.on,
+    hue: ACTIVITY_HUE.social,
+    draggable: false,
+    description: [t('calendar.socialPost'), post.networks.map(networkName).join(', '), post.campaign?.name ?? '', postStatus(post.status)].filter(Boolean).join(' · '),
+  }));
+  const activityItems: CalendarEntry[] = data.activities.map((activity) => ({
     id: activity.id,
     label: activity.name,
     prefix: activity.startsAt.slice(11, 16),
@@ -50,6 +64,7 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
     flagged: clashed.has(activity.id),
     description: [typeName(activity.type), activity.campaignName, t(activityStatusKey(activity.status)), clashed.has(activity.id) ? t('calendar.inClash') : ''].filter(Boolean).join(' · '),
   }));
+  const items = [...activityItems, ...postItems];
   const seasons = data.holidays.filter((holiday) => holiday.endsOn > holiday.startsOn);
   const spans: CalendarEntry[] = [
     ...data.campaigns.map((campaign) => ({
@@ -71,6 +86,11 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
   function open(entry: CalendarEntry, kind: 'span' | 'item') {
     setMoveTo('');
     if (kind === 'item') {
+      if (entry.id.startsWith('post:')) {
+        const post = data.posts?.find((one) => entry.id === `post:${one.id}`);
+        if (post) setSelected({ kind: 'post', post });
+        return;
+      }
       const activity = data.activities.find((one) => one.id === entry.id);
       if (activity) setSelected({ kind: 'activity', activity });
       return;
@@ -139,6 +159,7 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
 
   function onMove(entry: CalendarEntry, kind: 'span' | 'item', toDate: string) {
     if (kind === 'item') {
+      if (entry.id.startsWith('post:')) return;
       const activity = data.activities.find((one) => one.id === entry.id);
       if (activity) void moveActivity(activity, toDate);
       return;
@@ -245,7 +266,7 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected?.kind === 'activity' ? selected.activity.name : selected?.kind === 'campaign' ? selected.campaign.name : selected ? holidayText(selected.holiday) : ''}
+        title={selected?.kind === 'activity' ? selected.activity.name : selected?.kind === 'post' ? selected.post.name : selected?.kind === 'campaign' ? selected.campaign.name : selected ? holidayText(selected.holiday) : ''}
         footer={<Button onClick={() => setSelected(null)}>{t('calendar.close')}</Button>}
       >
         {selected?.kind === 'activity' && (
@@ -266,6 +287,18 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
               <p className="campaign-muted">{t('calendar.readOnly')}</p>
             )}
           </>
+        )}
+        {selected?.kind === 'post' && (
+          <FactList
+            facts={[
+              { id: 'type', label: t('calendar.fact.channel'), value: selected.post.networks.map(networkName).join(', ') || t('calendar.socialPost') },
+              { id: 'status', label: t('calendar.fact.status'), value: <StatusChip tone={POST_TONES[selected.post.status as PostStatus] ?? 'neutral'}>{postStatus(selected.post.status)}</StatusChip> },
+              { id: 'when', label: t('calendar.fact.when'), value: localTimeText(t, selected.post.at) },
+              { id: 'campaign', label: t('calendar.campaign'), value: selected.post.campaign ? <Link href={`/campaigns/${selected.post.campaign.id}`}><bdi>{selected.post.campaign.name}</bdi></Link> : t('calendar.noCampaign') },
+              { id: 'brand', label: t('calendar.fact.brand'), value: selected.post.brandName },
+              { id: 'open', label: t('calendar.socialPost'), value: <Link href={`/social/posts/${selected.post.id}`}>{t('calendar.openPost')}</Link> },
+            ]}
+          />
         )}
         {selected?.kind === 'campaign' && (
           <>
