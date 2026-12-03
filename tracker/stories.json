@@ -129,7 +129,7 @@
    ],
    "phase": "MVP",
    "summary": "Lead generation from every source (forms, pages, ad lead forms, portals, click-to-WhatsApp, missed calls, webhooks), one lead inbox with instant reply, scoring, MQL to SQL hand-off, ROI by source.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M08-lead-generation-capture-and-scoring.md",
    "closedAt": null
@@ -1543,14 +1543,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M08-01-form-builder",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07 closed (--force)."
   },
   {
    "id": "M08-02",
