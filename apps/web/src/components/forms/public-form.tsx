@@ -74,6 +74,8 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
         setProblem(answer?.error?.message || t('forms.public.failed'));
         return;
       }
+      // M08-03: a pop-up (or landing page) around this frame learns the form was sent.
+      if (window.parent !== window) window.parent.postMessage({ whinForm: form.key, submitted: true }, '*');
       if (answer?.thankYou.kind === 'redirect') {
         (window.top ?? window).location.href = answer.thankYou.url;
         return;

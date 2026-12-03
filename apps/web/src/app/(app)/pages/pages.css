@@ -1,0 +1,220 @@
+/* M08-02 / M08-03: Landing pages, pop-ups and custom domains. Tokens and logical properties only. */
+.pages-stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+.pages-stack p,
+.pages-builder p,
+.pages-settings p {
+  margin: 0;
+}
+.pages-section {
+  margin-block-start: var(--sp-4);
+}
+.pages-note {
+  margin-block: var(--sp-3) 0;
+}
+.pages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+.pages-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.pages-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: space-between;
+}
+.pages-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.pages-subhead {
+  font-size: var(--fs-body);
+  margin: 0;
+}
+.pages-problems,
+.pages-facts {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+}
+.pages-error {
+  color: var(--error);
+}
+.pages-url {
+
+  font-size: var(--fs-small);
+}
+.muted {
+  color: var(--ink-2);
+}
+
+/* The builder: blocks on the start side, the preview on the end side. */
+.pages-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--sp-4);
+  align-items: start;
+  margin-block-start: var(--sp-4);
+}
+.pages-builder-preview {
+  position: sticky;
+  inset-block-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-3);
+}
+.pages-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--sp-4);
+  align-items: start;
+  margin-block-start: var(--sp-4);
+}
+.pages-settings .card > * + * {
+  margin-block-start: var(--sp-3);
+}
+.pages-blocks {
+  display: grid;
+  gap: var(--sp-3);
+}
+.pages-block-list,
+.pages-items,
+.pages-records {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+.pages-block,
+.pages-record {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-3);
+  background: var(--surface);
+}
+.pages-block-head,
+.pages-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.pages-block-tools {
+  display: inline-flex;
+  gap: var(--sp-1);
+  margin-inline-start: auto;
+}
+.pages-fields {
+  display: grid;
+  gap: var(--sp-3);
+}
+.pages-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+}
+.pages-column {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-input);
+  padding: var(--sp-3);
+  margin: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+.pages-column legend {
+  font-weight: 600;
+  padding-inline: var(--sp-1);
+}
+.pages-item,
+.pages-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  align-items: end;
+}
+.pages-rule {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto;
+}
+.pages-footer-note {
+  border-inline-start: 3px solid var(--line);
+  padding-inline-start: var(--sp-3);
+}
+.pages-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  align-items: end;
+}
+
+/* The preview frame: the whole width (desktop) or a 390px phone. */
+.pages-frame-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  overflow: auto;
+  max-block-size: 80vh;
+}
+.pages-frame {
+  display: block;
+  inline-size: 100%;
+  border: 0;
+  background: var(--surface);
+}
+.pages-frame-mobile {
+  inline-size: 390px;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  border-radius: 24px;
+  border-width: 8px;
+  border-color: var(--line-strong);
+}
+.pages-popup-stage {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-4);
+  border-radius: var(--radius-input);
+  background: var(--scrim);
+  min-block-size: 360px;
+  align-items: center;
+}
+.pages-popup-bottom {
+  align-items: end;
+}
+.pages-popup-stage .pages-frame-wrap {
+  inline-size: 100%;
+  max-inline-size: 480px;
+  border-radius: 12px;
+  border-width: 0;
+}
+
+@media (max-width: 1199px) {
+  .pages-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pages-builder-preview {
+    position: static;
+  }
+}
+@media (max-width: 599px) {
+  .pages-item,
+  .pages-rule,
+  .pages-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pages-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

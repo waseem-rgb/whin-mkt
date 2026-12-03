@@ -1,6 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { contentSecurityPolicy, isEmbeddablePage, newNonce, NONCE_HEADER } from './lib/csp';
 import { isPublicPage, PATH_HEADER, sessionCookieNames } from './lib/session';
+import { customHostPassThrough, isAppHost, SITE_HOST_HEADER } from './lib/site-hosts';
+
+/** M08-02 / M08-03: public pages that answer with their own policy (landing pages, scripts, pop-up frames). */
+function ownPolicy(pathname: string): boolean {
+  return pathname.startsWith('/p/') || pathname.startsWith('/t/') || pathname.startsWith('/site-host');
+}
 
 /**
  * A first, quick check before any page loads (M00-04): no sign-in cookie means "go and sign in",
@@ -9,6 +15,24 @@ import { isPublicPage, PATH_HEADER, sessionCookieNames } from './lib/session';
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // M08-02: a brand's own domain reaches only its landing pages (and the public form, script,
+  // pop-up and API paths they use); the app itself is never served there.
+  const host = request.headers.get('host');
+  const customHost = !isAppHost(host);
+  if (customHost && !customHostPassThrough(pathname)) {
+    const rewritten = new Headers(request.headers);
+    rewritten.set(SITE_HOST_HEADER, host ?? '');
+    const target = request.nextUrl.clone();
+    target.pathname = `/site-host${pathname === '/' ? '' : pathname}`;
+    return NextResponse.rewrite(target, { request: { headers: rewritten } });
+  }
+  // The domain route is only for custom domains (never asked for by name on the app's host).
+  if (!customHost && pathname.startsWith('/site-host')) {
+    const target = request.nextUrl.clone();
+    target.pathname = '/p/-/-';
+    return NextResponse.rewrite(target);
+  }
+  if (ownPolicy(pathname)) return NextResponse.next();
   const headers = new Headers(request.headers);
   headers.set(PATH_HEADER, pathname + search);
   // R1 CW-3: every page answer carries a Content-Security-Policy with a new nonce.

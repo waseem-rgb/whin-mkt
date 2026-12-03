@@ -106,8 +106,11 @@ export class PagesService {
   async options(company: CompanyContext) {
     return this.database.inTenant(company.tenantId, async (client) => {
       const params: unknown[] = [];
-      const brandScope = this.scope(company, params, 'id');
-      const brands = await client.query<{ id: string; name: string; default_language: PageLanguage }>(`SELECT id, name, default_language FROM tenant.brands WHERE status = 'active' AND ${brandScope} ORDER BY name`, params);
+      const brandScope = this.scope(company, params, 'b.id');
+      const brands = await client.query<{ id: string; name: string; default_language: PageLanguage; site_key: string | null; site_slug: string | null }>(
+        `SELECT b.id, b.name, b.default_language, s.site_key, s.slug AS site_slug FROM tenant.brands b LEFT JOIN pages.sites s ON s.brand_id = b.id WHERE b.status = 'active' AND ${brandScope} ORDER BY b.name`,
+        params,
+      );
       const formParams: unknown[] = [];
       const forms = await client.query<{ id: string; name: string; brand_id: string; status: string }>(
         `SELECT id, name, brand_id, status FROM forms.forms f WHERE status IN ('live', 'paused') AND published_version IS NOT NULL AND ${this.scope(company, formParams, 'f.brand_id')} ORDER BY name LIMIT 500`,
@@ -116,11 +119,13 @@ export class PagesService {
       const country = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!.country;
       const pack = this.packs.get(country);
       return {
-        brands: brands.rows.map((row) => ({ id: row.id, name: row.name, defaultLanguage: row.default_language })),
+        brands: brands.rows.map((row) => ({ id: row.id, name: row.name, defaultLanguage: row.default_language, siteKey: row.site_key, siteSlug: row.site_slug })),
         forms: forms.rows.map((row) => ({ id: row.id, name: row.name, brandId: row.brand_id, status: row.status })),
         templates: PAGE_TEMPLATES,
         languages: [...new Set(['en', ...pack.languages.filter((l) => (PAGE_LANGUAGES as readonly string[]).includes(l))])] as PageLanguage[],
         country,
+        /** Where the site script and the default page addresses live. */
+        origin: this.config.webOrigin,
       };
     });
   }

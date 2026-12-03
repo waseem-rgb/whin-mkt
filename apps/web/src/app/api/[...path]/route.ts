@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { getDeviceI18n } from '@/i18n/server';
 import { LOCALE_COOKIE } from '@/i18n/locale-basics';
 import { apiTarget, forwardHeaders, HOP_HEADERS, proxyProblem } from '@/lib/api-proxy';
+import { customHostApiAllowed, isAppHost } from '@/lib/site-hosts';
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -13,6 +14,8 @@ async function forward(request: Request, context: Context): Promise<Response> {
   const { t } = await getDeviceI18n();
   const target = apiTarget(path, url.search);
   if (!target) return proxyProblem('not_found', 404, requestId, t('proxy.notFound'));
+  // M08-02: on a brand's own domain only the public API (forms, pictures, site script) is reachable.
+  if (!isAppHost(request.headers.get('host')) && !customHostApiAllowed(path)) return proxyProblem('not_found', 404, requestId, t('proxy.notFound'));
 
   const headers = forwardHeaders(request.headers, (await cookies()).get(LOCALE_COOKIE)?.value, url);
 

@@ -72,6 +72,9 @@ import messagingHi from './messages/messaging/hi.json';
 import noticesAr from './messages/notices/ar.json';
 import noticesEn from './messages/notices/en.json';
 import noticesHi from './messages/notices/hi.json';
+import pagesAr from './messages/pages/ar.json';
+import pagesEn from './messages/pages/en.json';
+import pagesHi from './messages/pages/hi.json';
 import planningAr from './messages/planning/ar.json';
 import planningEn from './messages/planning/en.json';
 import planningHi from './messages/planning/hi.json';
@@ -146,6 +149,7 @@ const NAMESPACES = {
   leads: { en: leadsEn, ar: leadsAr, hi: leadsHi },
   messaging: { en: messagingEn, ar: messagingAr, hi: messagingHi },
   notices: { en: noticesEn, ar: noticesAr, hi: noticesHi },
+  pages: { en: pagesEn, ar: pagesAr, hi: pagesHi },
   planning: { en: planningEn, ar: planningAr, hi: planningHi },
   preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
   privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },

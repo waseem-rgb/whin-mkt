@@ -22,8 +22,9 @@ const nextConfig: NextConfig = {
         ],
       },
       // Every page but the public forms (M08-01: /f/<key> is framed by the brand's own site;
-      // the Content-Security-Policy's frame-ancestors says the same).
-      { source: '/((?!f/).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+      // the Content-Security-Policy's frame-ancestors says the same) and the pop-up frames (M08-03:
+      // /t/popup/... is framed by any of the brand's sites).
+      { source: '/((?!f/|t/popup/).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
       { source: '/f/confirm/:path*', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
     ];
   },
