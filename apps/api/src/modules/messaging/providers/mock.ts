@@ -38,6 +38,7 @@ import {
   type WebhookKeys,
   type WebhookRequest,
   type WhatsAppAdapter,
+  readReferral,
 } from './types.js';
 
 export const MOCK_HOST = 'mock-messaging.whin-mkt.example';
@@ -105,6 +106,7 @@ export function parseGeneric(request: WebhookRequest): MessagingEvent[] {
             mediaType: (INBOUND_MEDIA_TYPES as readonly unknown[]).includes(data.mediaType) ? (data.mediaType as InboundMediaType) : null,
             replyTo: cut(data.replyTo, 200),
             businessNumberId: cut(data.phoneNumberId, 40),
+            referral: readReferral(data.referral),
           }
         : {}),
     });
@@ -115,7 +117,7 @@ export function parseGeneric(request: WebhookRequest): MessagingEvent[] {
 /** A signed generic event (the simulate button, and test fixtures). */
 export function signedGenericEvent(
   secret: string,
-  event: { id: string; type: MessageEventType; phone?: string; messageId?: string; error?: string; text?: string; mediaId?: string; kind?: InboundKind; payload?: string; mediaType?: InboundMediaType; replyTo?: string },
+  event: { id: string; type: MessageEventType; phone?: string; messageId?: string; error?: string; text?: string; mediaId?: string; kind?: InboundKind; payload?: string; mediaType?: InboundMediaType; replyTo?: string; referral?: Record<string, string> },
   url: string,
   now: Date = new Date(),
 ): WebhookRequest {
@@ -123,7 +125,7 @@ export function signedGenericEvent(
     id: event.id,
     type: event.type,
     createdAt: now.toISOString(),
-    data: { phone: event.phone, messageId: event.messageId, error: event.error, text: event.text, mediaId: event.mediaId, kind: event.kind, payload: event.payload, mediaType: event.mediaType, replyTo: event.replyTo },
+    data: { phone: event.phone, messageId: event.messageId, error: event.error, text: event.text, mediaId: event.mediaId, kind: event.kind, payload: event.payload, mediaType: event.mediaType, replyTo: event.replyTo, referral: event.referral },
   });
   return { headers: { 'content-type': 'application/json', [GENERIC_SIGNATURE_HEADER]: signWebhookBody([secret], body, now) }, rawBody: body, url };
 }

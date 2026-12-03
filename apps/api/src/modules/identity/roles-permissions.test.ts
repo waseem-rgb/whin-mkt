@@ -136,6 +136,11 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/form-confirm/:token',
         // M08-09: the lead webhook / Zapier / Make (signed with the source's secret, plus its API key).
         'POST /v1/public/lead-sources/:id',
+        // M08-06 / M08-08: ad platform lead webhooks (signed by Meta / Google / LinkedIn) with Meta's and
+        // LinkedIn's subscription check, and the telephony provider's signed missed calls.
+        'GET /v1/public/ad-leads/:id',
+        'POST /v1/public/ad-leads/:id',
+        'POST /v1/public/missed-calls/:id',
         // M08-02 / M08-03: published landing pages, the site script and its hits, pop-up frames, and
         // the unguessable public picture addresses (the public key / token is the key; nothing private).
         'GET /v1/public/assets/:token',

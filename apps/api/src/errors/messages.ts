@@ -1840,6 +1840,32 @@ const MESSAGES = {
     ar: 'لا يوجد اختبار A/B لهذه النافذة المنبثقة، فلا يوجد فائز لاختياره.',
     hi: 'इस पॉप-अप में A/B टेस्ट नहीं है, इसलिए विजेता चुनने को कुछ नहीं है।',
   },
+  // M08-06, M08-08: ad lead forms and missed calls.
+  ad_leads_mock_only: {
+    en: 'Test leads work only with a mock connection on this computer.',
+    ar: 'تعمل العملاء التجريبيون فقط مع اتصال تجريبي على هذا الجهاز.',
+    hi: 'टेस्ट लीड केवल इस कंप्यूटर पर मॉक कनेक्शन के साथ काम करती हैं।',
+  },
+  ad_leads_live_off: {
+    en: 'Live calls to the ad platform are switched off, so this lead could not be read. Leads that carry their own answers still arrive.',
+    ar: 'الاتصالات المباشرة بمنصة الإعلانات متوقفة، لذا تعذّرت قراءة هذا العميل المحتمل. العملاء الذين يصلون مع إجاباتهم يستمرون في الوصول.',
+    hi: 'विज्ञापन प्लेटफ़ॉर्म से लाइव कॉल बंद हैं, इसलिए यह लीड पढ़ी नहीं जा सकी। जिन लीड के साथ उनके जवाब आते हैं, वे फिर भी आती हैं।',
+  },
+  ad_leads_live_not_built: {
+    en: 'Reading leads from the live ad platform is not built yet. Use the mock connection on this computer.',
+    ar: 'قراءة العملاء المحتملين من منصة الإعلانات الحقيقية غير متاحة بعد. استخدم الاتصال التجريبي على هذا الجهاز.',
+    hi: 'लाइव विज्ञापन प्लेटफ़ॉर्म से लीड पढ़ना अभी नहीं बना है। इस कंप्यूटर पर मॉक कनेक्शन इस्तेमाल करें।',
+  },
+  ad_lead_no_contact_field: {
+    en: 'The lead had no email or phone number in the mapped fields. Check the field mapping.',
+    ar: 'لم يتضمن العميل المحتمل بريدًا إلكترونيًا أو رقم هاتف في الحقول المربوطة. راجع ربط الحقول.',
+    hi: 'मैप किए गए फ़ील्ड में लीड का कोई ईमेल या फ़ोन नंबर नहीं था। फ़ील्ड मैपिंग जाँचें।',
+  },
+  missed_call_number_taken: {
+    en: 'This number is already set up as a missed-call number.',
+    ar: 'هذا الرقم معدّ بالفعل كرقم للمكالمات الفائتة.',
+    hi: 'यह नंबर पहले से मिस्ड-कॉल नंबर के रूप में सेट है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

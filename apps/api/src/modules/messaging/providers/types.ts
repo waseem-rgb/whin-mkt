@@ -44,7 +44,21 @@ export type MessagingEvent = {
   replyTo?: string | null;
   /** The provider's id of our number the message reached (Meta: metadata.phone_number_id). */
   businessNumberId?: string | null;
+  /** M08-08, inbound only: the click-to-WhatsApp ad (or post) the person came from (Meta's `referral`). */
+  referral?: AdReferral | null;
 };
+
+/** M08-08: Meta's referral on a message sent from a click-to-WhatsApp ad: ids and the ad's words only. */
+export type AdReferral = { sourceType: string | null; sourceId: string | null; sourceUrl: string | null; headline: string | null; body: string | null; mediaType: string | null; ctwaClid: string | null };
+
+/** Reads Meta's `referral` object (null when there is none). */
+export function readReferral(value: unknown): AdReferral | null {
+  if (!value || typeof value !== 'object') return null;
+  const item = value as Record<string, unknown>;
+  const text = (key: string, max: number) => (typeof item[key] === 'string' && (item[key] as string).trim() ? (item[key] as string).trim().slice(0, max) : null);
+  const referral = { sourceType: text('source_type', 20), sourceId: text('source_id', 100), sourceUrl: text('source_url', 500), headline: text('headline', 200), body: text('body', 300), mediaType: text('media_type', 20), ctwaClid: text('ctwa_clid', 200) };
+  return referral.sourceId || referral.sourceUrl || referral.ctwaClid ? referral : null;
+}
 
 export const INBOUND_KINDS = ['text', 'button', 'media', 'other'] as const;
 export type InboundKind = (typeof INBOUND_KINDS)[number];

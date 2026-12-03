@@ -28,6 +28,7 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { lastFour, SecretBox } from '../integrations/secret-box.js';
 import { signWebhookBody, verifyWebhookSignature } from '../integrations/webhook-signature.js';
 import { ConversationsService } from '../messaging/conversations.service.js';
+import type { AdReferral } from '../messaging/providers/types.js';
 import { type IntakeConsent, type IntakeInput, type IntakeResult, LeadIntakeService, type LeadDetails } from './lead-intake.service.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -87,6 +88,12 @@ const str = (value: unknown, max = 200): string | null => (typeof value === 'str
 /** Reads `a.b.c` from a payload. */
 function pick(payload: Record<string, unknown>, path: string): unknown {
   return path.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), payload);
+}
+
+/** M08-08: the ad attribution of a click-to-WhatsApp referral (ids and the ad's own words only). */
+export function ctwaAd(referral: AdReferral): Record<string, string> {
+  const out: Record<string, string | null> = { platform: 'meta', kind: 'click_to_whatsapp', sourceType: referral.sourceType, adId: referral.sourceId, headline: referral.headline, sourceUrl: referral.sourceUrl, ctwaClid: referral.ctwaClid };
+  return Object.fromEntries(Object.entries(out).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== ''));
 }
 
 export function readBasis(value: unknown): 'consent' | 'service_reply_only' | 'none' | null {
@@ -390,26 +397,32 @@ export class LeadSourcesService implements OnModuleInit {
   // ------------------------------------------------------------ WhatsApp
 
   /** A WhatsApp message opened a conversation in a brand that takes WhatsApp leads: a lead (service reply only). */
-  private async fromWhatsApp(client: pg.PoolClient, input: { brandId: string; channel: 'whatsapp' | 'sms'; phone: string; contactId: string | null; at: Date; conversationId: string; opened: boolean; text: string | null }): Promise<void> {
-    if (input.channel !== 'whatsapp' || !input.opened) return;
+  private async fromWhatsApp(client: pg.PoolClient, input: { brandId: string; channel: 'whatsapp' | 'sms'; phone: string; contactId: string | null; at: Date; conversationId: string; opened: boolean; text: string | null; referral: AdReferral | null }): Promise<void> {
+    if (input.channel !== 'whatsapp') return;
+    // M08-08: a message from a click-to-WhatsApp ad always creates or updates a lead (any brand, open
+    // conversation or not), with the ad it came from (WD-82). Other first messages only where switched on.
+    const ad = input.referral ? ctwaAd(input.referral) : null;
+    if (!ad && !input.opened) return;
     const brand = await client.query<{ whatsapp_leads: boolean; name: string }>('SELECT whatsapp_leads, name FROM tenant.brands WHERE id = $1', [input.brandId]);
-    if (!brand.rows[0]?.whatsapp_leads) return;
+    if (!ad && !brand.rows[0]?.whatsapp_leads) return;
     const tenantId = (await client.query<{ id: string }>(`SELECT current_setting('app.tenant_id') AS id`)).rows[0]!.id;
     const result = await this.intake.intake(client, tenantId, {
       brandId: input.brandId,
-      source: 'whatsapp',
-      title: 'WhatsApp enquiry',
+      source: ad ? 'click_to_whatsapp' : 'whatsapp',
+      title: ad ? `Click-to-WhatsApp: ${ad.headline ?? ad.adId ?? 'ad'}`.slice(0, 200) : 'WhatsApp enquiry',
+      externalRef: ad?.ctwaClid ? `ctwa:${ad.ctwaClid}` : null,
+      ad,
+      utm: ad ? { utm_source: 'facebook', utm_medium: 'click_to_whatsapp' } : {},
       person: { email: null, phone: null, whatsapp: input.phone, firstName: null, lastName: null, name: null, companyName: null, city: null, language: 'en' },
-      utm: {},
       consents: [],
       consentPending: false,
       // The person wrote to us: we may answer them (a service reply), nothing more (WD-69).
       noConsentBasis: 'service_reply_only',
-      proof: 'WhatsApp message',
+      proof: ad ? 'WhatsApp message from a click-to-WhatsApp ad' : 'WhatsApp message',
       ledgerSource: 'api',
       ip: null,
       userAgent: null,
-      event: { type: 'lead_received', channel: 'whatsapp', summary: { via: 'WhatsApp' } },
+      event: { type: 'lead_received', channel: 'whatsapp', summary: { via: ad ? 'Click-to-WhatsApp' : 'WhatsApp', ...(ad?.adId ? { adId: ad.adId } : {}) } },
       occurredAt: input.at,
       details: input.text ? { message: input.text.slice(0, 1000) } : {},
       channel: 'whatsapp',

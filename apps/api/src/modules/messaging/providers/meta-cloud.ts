@@ -34,6 +34,7 @@ import {
   type WebhookKeys,
   type WebhookRequest,
   type WhatsAppAdapter,
+  readReferral,
 } from './types.js';
 
 export const META_GRAPH = 'https://graph.facebook.com';
@@ -168,6 +169,8 @@ export const metaCloudAdapter: WhatsAppAdapter = {
             mediaType: isMedia ? (kind as InboundMediaType) : null,
             replyTo: cut((message.context as { id?: unknown } | undefined)?.id, 200),
             businessNumberId: cut((change.value.metadata as { phone_number_id?: unknown } | undefined)?.phone_number_id, 40),
+            // M08-08: a message sent from a click-to-WhatsApp ad carries the ad it came from.
+            referral: readReferral(message.referral),
           });
         }
       }

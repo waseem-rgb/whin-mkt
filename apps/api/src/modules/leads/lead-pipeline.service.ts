@@ -106,12 +106,14 @@ export type LeadRow = {
   closed_at: Date | null;
   last_activity_at: Date | null;
   handed_by_name: string | null;
+  /** M08-06 / M08-08: the ad that brought the lead. */
+  ad: Record<string, string> | null;
 };
 
 export const LEAD_SELECT = `SELECT r.id, r.brand_id, b.name AS brand_name, r.contact_id, c.display_name, c.email, c.phone, c.whatsapp, c.city, c.country, c.language AS contact_language, c.crm_id AS crm_contact_id,
   r.title, r.status, r.stage, r.sales_status, r.status_reason, r.owner_id, r.owner_name, r.source, r.system, r.crm_id, r.crm_status, r.crm_error, r.crm_synced_at,
   r.utm, r.campaign_id, cm.name AS campaign_name, r.consent_basis, r.score, r.mql_at, r.sql_at, r.accepted_at, r.contacted_at, r.sla_due_at, r.sla_alerted_at, r.sla_request_id,
-  r.auto_reply, r.auto_reply_due_at, r.ai_line, r.ai_summary, r.details, r.channel, r.created_at, r.updated_at, r.closed_at, r.last_activity_at, r.handed_by_name
+  r.auto_reply, r.auto_reply_due_at, r.ai_line, r.ai_summary, r.details, r.channel, r.created_at, r.updated_at, r.closed_at, r.last_activity_at, r.handed_by_name, r.ad
   FROM pipeline.records r JOIN tenant.brands b ON b.id = r.brand_id LEFT JOIN contacts.contacts c ON c.id = r.contact_id LEFT JOIN campaigns.campaigns cm ON cm.id = r.campaign_id`;
 
 type SettingsRow = { owner_rules: OwnerRule[]; fallback_owner_id: string | null; round_robin: Record<string, number>; sla: SlaSettings; auto_handoff: AutoHandoff; updated_by_name: string; updated_at: Date | null };
@@ -504,6 +506,7 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
       return {
         ...lead,
         utm: row.utm,
+        ad: row.ad,
         details: masked ? {} : row.details,
         handedBy: row.handed_by_name,
         mqlAt: iso(row.mql_at),

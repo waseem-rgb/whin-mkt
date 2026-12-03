@@ -33,7 +33,7 @@ const RANK: Record<string, number> = { queued: 0, sent: 1, delivered: 2, read: 3
 
 export type IngestResult = { received: number; stored: number; duplicates: number; optedOut: number; accountUpdates?: number };
 
-const SIMULATIONS: Record<string, MessageEventType> = { sent: 'sent', delivered: 'delivered', read: 'read', failed: 'failed', reply: 'inbound', stop: 'inbound', button: 'inbound', media: 'inbound' };
+const SIMULATIONS: Record<string, MessageEventType> = { sent: 'sent', delivered: 'delivered', read: 'read', failed: 'failed', reply: 'inbound', stop: 'inbound', button: 'inbound', media: 'inbound', /* M08-08 */ ad_reply: 'inbound' };
 export const MESSAGING_SIMULATIONS = Object.keys(SIMULATIONS);
 
 @Injectable()
@@ -203,7 +203,7 @@ export class MessagingEventsService {
       // M07-04: the reply opens (or reopens) its conversation in the shared inbox.
       if (rows[0] && event.phone) {
         const at = event.occurredAt ? new Date(event.occurredAt) : new Date();
-        await this.conversations.fromInbound(client, { brandId: config.brand_id, channel: config.channel, phone: event.phone, contactId: contact?.id ?? null, at: Number.isNaN(at.getTime()) ? new Date() : at, text: kind === 'text' ? event.text : null });
+        await this.conversations.fromInbound(client, { brandId: config.brand_id, channel: config.channel, phone: event.phone, contactId: contact?.id ?? null, at: Number.isNaN(at.getTime()) ? new Date() : at, text: kind === 'text' ? event.text : null, referral: event.referral ?? null });
       }
       return rows[0]?.id ?? null;
     });
@@ -307,7 +307,14 @@ export class MessagingEventsService {
         ? { kind: 'button' as const, text: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 100) : 'Stop promotions', payload: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 100) : OPT_OUT_PAYLOAD }
         : input.type === 'media'
           ? { kind: 'media' as const, mediaType: 'image' as const, mediaId: `mock-media-${randomUUID().slice(0, 8)}`, text: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 1000) : '' }
-          : { kind: 'text' as const, text };
+          : input.type === 'ad_reply'
+            ? {
+                kind: 'text' as const,
+                text: typeof input.text === 'string' && input.text.trim() ? input.text.trim().slice(0, 1000) : 'Hi, I saw your ad. Is the teak sofa set still on offer?',
+                // M08-08: the simulated click-to-WhatsApp ad (Meta's referral object; fake ids).
+                referral: { source_type: 'ad', source_id: '120200000000222', source_url: 'https://fb.me/mock-ctwa-ad', headline: 'Diwali sofa sale: chat with us', body: 'Up to 30% off teak sofas', media_type: 'image', ctwa_clid: `mock-ctwa-${randomUUID().slice(0, 12)}` },
+              }
+            : { kind: 'text' as const, text };
     const request = signedGenericEvent(
       secret,
       { id: eventId, type, phone, ...(message?.provider_message_id ? { messageId: message.provider_message_id } : {}), ...(type === 'failed' ? { error: 'simulated failure' } : {}), ...(type === 'inbound' ? inbound : {}) },

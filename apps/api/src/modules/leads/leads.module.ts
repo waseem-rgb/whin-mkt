@@ -7,6 +7,9 @@ import { EmailModule } from '../email/email.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
 import { IntegrationsModule } from '../integrations/integrations.module.js';
 import { MessagingModule } from '../messaging/messaging.module.js';
+import { AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController } from './ad-leads.controller.js';
+import { AdLeadsService } from './ad-leads.service.js';
+import { MissedCallsService } from './missed-calls.service.js';
 import { LeadAutoReplyService } from './lead-auto-reply.service.js';
 import { LeadInboxController, LeadSourcesController, PublicLeadSourcesController } from './lead-inbox.controller.js';
 import { LeadPipelineService } from './lead-pipeline.service.js';
@@ -30,8 +33,8 @@ import { ScoringService } from './scoring.service.js';
  */
 @Module({
   imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule, InboxModule, EmailModule, MessagingModule],
-  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController],
-  providers: [LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
+  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController, /* M08-06, M08-08 */ AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController],
+  providers: [AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
   exports: [LeadIntakeService, ScoringService, LeadPipelineService, /* M08-02 */ FormsPublicService],
 })
 export class LeadsModule {}
