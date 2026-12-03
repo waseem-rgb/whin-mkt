@@ -420,6 +420,7 @@ export class AnalyticsService {
         model,
         models: MODELS,
         lookbackDays,
+        halfLifeDays: HALF_LIFE_DAYS,
         sources: { spend: 'mkt' as const, revenue: cohort.revenueSource, stages: crm ? ('crm' as const) : ('mkt' as const) },
         financeConnected: cohort.financeConnected,
         financeNote: cohort.financeNote,

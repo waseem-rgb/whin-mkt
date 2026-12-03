@@ -23,6 +23,7 @@ import { seedLeadPipeline } from './seed-lead-pipeline.ts';
 import { seedLeadSamples } from './seed-leads.ts';
 import { seedPageSamples } from './seed-pages.ts';
 import { seedJourneySamples } from './seed-journeys.ts';
+import { seedAnalyticsSamples } from './seed-analytics.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -196,6 +197,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedSiteRoiSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'), person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
       // M09-02, M09-03, M09-04: Lotus Home's live "Diwali welcome" journey with four enrolments at different steps and journey settings; Desert Bloom's Arabic birthday journey in draft (with a Birthday date field).
       await seedJourneySamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
+      // M10-02, M10-03, M10-04: touchpoints the attribution models disagree on (Lotus Home: Republic Day search ad, Diwali Meta ad lead, Diwali email and WhatsApp clicks, two won deals; Desert Bloom: an AED won deal after a Ramadan Instagram ad) and campaign spend.
+      await seedAnalyticsSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);
