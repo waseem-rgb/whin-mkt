@@ -1985,14 +1985,14 @@
    ],
    "priority": "Should",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M10-05-analyst-agent-weekly-report",
+   "startedAt": "2026-12-03",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09 closed (--force)."
   },
   {
    "id": "M11-01",
