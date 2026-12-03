@@ -607,7 +607,7 @@ export function pageCss(ctx: PageRenderContext): string {
     '.wp-form-placeholder{padding:32px;border:2px dashed color-mix(in srgb,var(--wp-text) 25%,transparent);border-radius:12px;text-align:center}',
     '.wp-footer{margin-block-start:32px;padding-block:28px;font-size:.9rem;background:color-mix(in srgb,var(--wp-text) 6%,var(--wp-bg))}',
     '.wp-footer p{margin:0 0 .4em}',
-    '.wp-popup .wp-section{padding-block:12px}.wp-popup .wp-inner{padding-inline:20px}.wp-popup{font-size:16px}',
+    '.wp-popup .wp-section{padding-block:12px}.wp-popup .wp-inner{padding-inline:20px}.wp-popup{font-size:16px}.wp-popup main{padding-block-start:36px}',
     '@media (min-width:768px){.wp-hero-split.has-media .wp-hero-grid{grid-template-columns:1fr 1fr}.wp-columns-2{grid-template-columns:1fr 1fr}.wp-columns-3{grid-template-columns:1fr 1fr 1fr}.wp-section{padding-block:48px}}',
     '@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}',
     'html{scroll-behavior:smooth}',

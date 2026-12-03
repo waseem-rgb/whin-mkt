@@ -31,6 +31,7 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
    - **Lotus Home "Diwali gift enquiry"** form: live (version 1), English and Hindi, fields name, email, mobile, gift budget (choose one), a hidden "occasion" = `diwali-2026`, message; consent boxes **email** and **WhatsApp**; confirm by email (double opt-in); linked to the **Diwali offer** campaign. Public link http://localhost:3200/f/fm_lotushome_diwali_0001. Answers: Priya Shah (google / cpc, confirmed email + WhatsApp, Shah Interiors, Mumbai), Rahul Mehta (facebook, confirmed email), Anjali Rao (instagram, Hindi, **waiting for email confirmation**), Vikram Joshi (no consent), plus a few set aside as spam / duplicates.
    - **Desert Bloom "طلب زيارة المعرض"** (showroom visit) form: Arabic and English, proof of work on, http://localhost:3200/f/fm_desertbloom_visit_001; one answer from سلمى الحمادي.
    - **Lead scoring**: each company has a model "Lotus lead score" / Desert Bloom's with fit rules (lives in the country +10, has a company +5, metro city +5) and behaviour rules (sent a form +25, opened an email +3, clicked +8, WhatsApp reply +10, page visit +2) with caps and fading; **MQL threshold 50**. Priya Shah and Siddharth Rao have crossed it (MQL).
+   - **Landing pages** (Landing pages & pop-ups app): Lotus Home **"Diwali gift guide"** — published, **version 2** live (version 1 kept), English, with the Diwali form, 14 days of views and answers; default address http://localhost:3200/p/lotus-home/diwali-gift-guide and the verified domain **diwali.lotus-home.example** (mock certificate). Desert Bloom **"عروض رمضان"** — an Arabic **draft**. Lotus Home pop-up **"Diwali exit offer"** — on, exit intent, once a day, at most 3 times, A/B (A = the form, B = a button), 10 days of results.
 
 ## M08-01 · Form builder
 
@@ -112,3 +113,43 @@ Sample data: Lotus Home leads in every column — Rahul (MQL), Priya Shah (SQL, 
 | 12 | Arabic and Hindi, 390 px wide. | Filters, columns and the AI line translated; Arabic right to left. | | |
 | 13 | Developer check (optional): `pnpm --filter @whin-mkt/api test -- leads` | Pipeline rules and the lead inbox API tests pass (fixed clocks). | | |
 
+## M08-02 · Landing page builder
+
+A brand's own domain cannot be opened on this Mac without a DNS change; to see a page "on its domain", run in Terminal `curl -H "Host: diwali.lotus-home.example" http://localhost:3200/` (it prints the page), or start a browser with a host mapping (developers). Certificates come from a mock issuer; nothing contacts a real DNS server or certificate authority.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, menu → **Landing pages & pop-ups**. | Tabs **Pages · Pop-ups · Domains · Site script**. "Diwali gift guide": Lotus Home · English, **Published**, live version 2, views, form answers and conversion % (last 30 days), its address `/p/lotus-home/diwali-gift-guide`. | | |
+| 2 | Open it. | Builder: blocks on the left (hero, countdown, features, columns, form, testimonial, questions), **Preview** on the right; switch **Computer / Phone**: the preview narrows to a phone. The form shows as a box in the preview. Header: Published · Version 2 live. | | |
+| 3 | Change the hero heading to `Diwali gift guide 2026` → **Save draft**. In a private window open http://localhost:3200/p/lotus-home/diwali-gift-guide. | "Draft saved". The public page still shows the old heading (the draft is not live). | | |
+| 4 | Hero **Button link** = `javascript:alert(1)` → **Publish**. | Refused; the list names "Block 1 · Hero" and the link problem. Set it back to `#form`. | | |
+| 5 | **Publish**. Reload the public page. | "Version 3 is live." The new heading; the brand kit's logo, colours and footer with the **privacy notice link**; the form works inside the page; the countdown ticks. At 390 px wide everything fits without sideways scrolling. | | |
+| 6 | In the private window, send the form (name, new email, budget). As Priya, open **Leads**. | A new lead with source **Landing page**, titled "Diwali gift guide · Diwali gift enquiry". The contact's timeline has a **page visit**. The page's **Results** tab counts one more form answer. | | |
+| 7 | **Versions** tab: **View** version 1, then **Restore** version 1. | View shows version 1 as published. Restore asks first, then "Version 4 is live" — the list shows version 4 "restored from version 1", marked Live; the public page shows version 1's content. | | |
+| 8 | **Unpublish** (asks first). Reload the public page. Then **Publish** again. | "Page not available" (in the browser's language). Versions stay. Publishing brings it back. | | |
+| 9 | **Settings** tab: change the page address to `Bad Address!` → Save draft; then to `diwali-gifts`. Fill the search title and description, choose a **sharing picture**, Publish. | The bad address is refused (small letters, numbers and dashes). The new address works at `/p/lotus-home/diwali-gifts`; the old one says not available. The page source has the title, description and a picture address starting `/api/v1/public/assets/pa_`. Put the address back to `diwali-gift-guide` and publish. | | |
+| 10 | **New page** (Lotus Kids, name `Summer camp`, language Hindi, template **Event**, its form if any). | The builder opens with the event blocks in Hindi; status Draft; nothing public until published. | | |
+| 11 | **Domains** tab. | `diwali.lotus-home.example`: **Verified**, **Secure (HTTPS)** (mock issuer, valid ~90 days), home page "Diwali gift guide", both records found. | | |
+| 12 | **Add domain**: Lotus Kids, `offers.lotus-kids.example`. | Two records to add (CNAME → `pages.whin-mkt.example`, TXT `_whin-verify.offers.lotus-kids.example`) each with **Copy**; status **Waiting for records**. **Check now**: "The records are not there yet". | | |
+| 13 | **Add to test DNS**, then **Check now**. | Both records **Found**, the domain **Verified**, the certificate **Secure (HTTPS)**. Choose a home page; then **Remove domain** (asks first). | | |
+| 14 | Add `diwali.lotus-home.example` again (any brand), and as Layla add it to Desert Bloom. | "This domain is already connected." both times (one owner per domain). | | |
+| 15 | Terminal: `curl -s -H "Host: diwali.lotus-home.example" http://localhost:3200/ \| head -5` and `curl -s -o /dev/null -w "%{http_code}" -H "Host: diwali.lotus-home.example" http://localhost:3200/sign-in`. | The first prints the Diwali page (`<html lang="en" dir="ltr">`); the second prints **404** — the app itself is never served on a brand's domain. | | |
+| 16 | Roles: Rohan (Viewer), Sam (Agency), Layla. | Rohan sees pages, domains and results read only (no Save, Publish, Add domain, Check now). Sam sees only Lotus Home pages and domains. Layla sees only Desert Bloom; opening a Lotus page's address `/pages/<id>` says not found. | | |
+| 17 | As Layla, open **"عروض رمضان"**. App in Arabic; also try 390 px wide. | Right to left, the preview page right to left (`dir="rtl"`), Arabic texts typed right to left; Settings, Versions ("Not published yet") and Results translated. | | |
+| 18 | Developer check (optional): `pnpm --filter @whin-mkt/api test -- pages` | Block, renderer, versions, domains and pop-up API tests pass. | | |
+
+## M08-03 · Pop-ups
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | As Priya, **Landing pages & pop-ups → Pop-ups**. | "Diwali exit offer": Lotus Home, **On**, "When leaving (computers)", A/B running, shown / form answers / conversion. | | |
+| 2 | Open it. **Content** tab. | A/B test ticked, split 50 %; **Version A / B** switch: A has the Diwali form, B a button; the preview shows the chosen version as a pop-up. Only text, picture, button, form and countdown blocks can be added. | | |
+| 3 | **When and where** tab. | Trigger "When leaving (computers)"; page rules; **Show: Once a day**, **at most 3** per visitor, stop after an answer; dates; position; **Site script** line with Copy. | | |
+| 4 | Change the split to `5` → Save. Then set Ends before Starts → Save. | Both refused with plain messages (10–90; the end must be after the start). Put them back. | | |
+| 5 | Private window: open the Diwali page (http://localhost:3200/p/lotus-home/diwali-gift-guide), move the mouse up and out of the window at the top. | The pop-up opens (A or B), with a close button; **Esc** closes it. Reload and leave again: it does not show again today (once a day). In a new private window it shows again. | | |
+| 6 | In the pop-up's version A, send the form. | Thank you shown; Priya's **Leads** shows the lead (its consent proof names the pop-up); the pop-up's **Results** count one more answer for A; it stops showing for this browser. | | |
+| 7 | **Results** tab → **Pick as winner** for B. | "Version B is the winner and is now shown to everyone"; the A/B box is locked; the list shows "Winner: B". **Run the test again** clears it. | | |
+| 8 | Make a **New pop-up** (Lotus Home, English): trigger **After scrolling** 40 %, page rule **Show on · contains · `/p/lotus-home`**, **Turn on**. Open the Diwali page in a new private window and scroll. | It shows after scrolling 40 %. Add an **Exclude · contains · `diwali`** rule → Save: it no longer shows on the Diwali page (exclude wins). **Archive** it at the end. | | |
+| 9 | **Site script** tab. | One `<script src=".../t/st_lotushome_site_0001.js" async>` line per brand, with Copy; explains: no cookies, no visitor ID, Do Not Track respected, page views only after analytics consent (India pack), and the `whin('consent', true)` call. | | |
+| 10 | Developer check (optional): in the browser's developer tools on the Diwali page, look at **Application → Cookies** and **Network**. | No cookies set by the script; only requests to this app (no other site). Local storage `whin_pu_st_lotushome_site_0001` holds only times shown, the version and answered yes/no. | | |
+| 11 | Roles and languages: Rohan (Viewer) opens the pop-up; Arabic and Hindi at 390 px. | Rohan: read only (no Save, Turn on, Pick as winner). Arabic right to left; nothing sideways-scrolls at 390 px. | | |

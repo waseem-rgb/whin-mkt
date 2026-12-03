@@ -26,8 +26,11 @@ export function proxy(request: NextRequest) {
     target.pathname = `/site-host${pathname === '/' ? '' : pathname}`;
     return NextResponse.rewrite(target, { request: { headers: rewritten } });
   }
-  // The domain route is only for custom domains (never asked for by name on the app's host).
-  if (!customHost && pathname.startsWith('/site-host')) {
+  // The domain route is only for custom domains (never asked for by name on the app's host). The
+  // rewrite above comes back through here on the internal host, carrying the domain it was for; it
+  // only ever serves published pages of verified domains, which are public anyway.
+  const forwarded = request.headers.get(SITE_HOST_HEADER);
+  if (!customHost && pathname.startsWith('/site-host') && (!forwarded || isAppHost(forwarded))) {
     const target = request.nextUrl.clone();
     target.pathname = '/p/-/-';
     return NextResponse.rewrite(target);

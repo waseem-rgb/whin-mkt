@@ -155,7 +155,7 @@ const SITE_RUNTIME = `(function (config) {
     document.body.appendChild(overlay);
     openPopup = { overlay: overlay, frame: frame, popup: popup, onKey: onKey, focus: document.activeElement };
     button.focus();
-    hit({ e: 'pu', p: popup.id, v: variant });
+    if (!noTracking) hit({ e: 'pu', p: popup.id, v: variant });
   }
 
   window.addEventListener('message', function (event) {
