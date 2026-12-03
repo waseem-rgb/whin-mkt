@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 74 of 106 stories done (70%) · To do: 29 · In progress: 3 · Built: 0 · In review: 0 · Fixing: 0 · Done: 74
+**Progress:** 74 of 106 stories done (70%) · To do: 29 · In progress: 2 · Built: 1 · In review: 0 · Fixing: 0 · Done: 74
 
 ## Modules
 
@@ -18,7 +18,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
 | M08 | Lead generation, capture and scoring [5] | MVP | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M08-review.md) | [guide](../docs/testing/M08-lead-generation-capture-and-scoring.md) |
 | M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
-| M10 | Analytics, attribution and ROI [6] | MVP | Building | 0/5 | ░░░░░░░░░░ 0% | — | — |
+| M10 | Analytics, attribution and ROI [6] | MVP | Building | 0/5 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
 | M11 | Website tracking, UTM and SEO [11] | P2 | Not started | 0/5 | ░░░░░░░░░░ 0% | — | — |
 | M12 | Social media [8] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -180,7 +180,7 @@ Dashboards, funnel, campaign ROI from Finance invoices, attribution models, Anal
 | M10-01 | Home figures and dashboards | Must | M | To do |  |  |
 | M10-02 | Funnel report | Must | M | In progress | `story/M10-02-funnel-report` |  |
 | M10-03 | Campaign ROI (built-in records, Finance when linked) | Must | L | In progress | `story/M10-03-campaign-roi-built-in-records-finance-wh` |  |
-| M10-04 | Attribution models | Should | L | In progress | `story/M10-04-attribution-models` |  |
+| M10-04 | Attribution models | Should | L | Built | `story/M10-04-attribution-models` |  |
 | M10-05 | Analyst agent weekly report | Should | M | To do |  |  |
 
 ## M11 · Website tracking, UTM and SEO — Not started
