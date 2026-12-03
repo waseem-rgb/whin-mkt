@@ -32,6 +32,6 @@ import { ScoringService } from './scoring.service.js';
   imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule, InboxModule, EmailModule, MessagingModule],
   controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController],
   providers: [LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
-  exports: [LeadIntakeService, ScoringService, LeadPipelineService],
+  exports: [LeadIntakeService, ScoringService, LeadPipelineService, /* M08-02 */ FormsPublicService],
 })
 export class LeadsModule {}

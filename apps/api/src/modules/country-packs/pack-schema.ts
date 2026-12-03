@@ -123,6 +123,13 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     forms.string('note');
   }
 
+  // M08-03: the site script (analytics consent before page views are reported).
+  const tracking = pack.object('tracking', { optional: true });
+  if (tracking) {
+    tracking.boolean('analyticsConsentRequired');
+    tracking.string('note');
+  }
+
   const quietHours = pack.object('quietHours');
   for (const key of Object.keys(quietHours?.value ?? {})) {
     const window = quietHours?.object(key);

@@ -109,6 +109,14 @@ export type CountryPack = {
     doubleOptInDefault: boolean;
     note: string;
   };
+  /**
+   * M08-03: the brand's site script. When `analyticsConsentRequired`, page views are reported only
+   * after the visitor's analytics consent (the site tells the script); the script never sets cookies.
+   */
+  tracking?: {
+    analyticsConsentRequired: boolean;
+    note: string;
+  };
   /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */
   privacy?: {
     rightsResponseDays: number;

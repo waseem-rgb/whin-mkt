@@ -92,7 +92,13 @@ describe('Form definitions (M08-01)', () => {
       utm: { utm_source: 'google', utm_campaign: 'diwali-offer' },
       page: 'https://lotushome.example/diwali?utm_source=google',
       referrer: null,
+      via: null,
     });
+    // M08-02 / M08-03: the landing page or pop-up variant the form was shown on; anything else is dropped.
+    expect(readTracking({ via: 'lp_lotushome_diwali_0001' }).via).toBe('lp_lotushome_diwali_0001');
+    expect(readTracking({ via: 'pu_c0f80200-0000-4000-8000-000000000004_b' }).via).toBe('pu_c0f80200-0000-4000-8000-000000000004_b');
+    expect(readTracking({ via: 'pu_x_c' }).via).toBeNull();
+    expect(readTracking({ via: '<script>' }).via).toBeNull();
     expect(textIn({ en: 'Send' }, 'hi', 'en')).toBe('Send');
   });
 

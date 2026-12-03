@@ -357,7 +357,7 @@ export function textIn(text: LocalText | undefined, language: ContactLanguage, f
 }
 
 /** Clean UTM tags, the page and the referrer from the hosted page (anything else is dropped). */
-export function readTracking(raw: unknown): { utm: Record<string, string>; page: string | null; referrer: string | null } {
+export function readTracking(raw: unknown): { utm: Record<string, string>; page: string | null; referrer: string | null; via: string | null } {
   const input = isObject(raw) ? raw : {};
   const utm: Record<string, string> = {};
   for (const key of UTM_KEYS) {
@@ -365,5 +365,7 @@ export function readTracking(raw: unknown): { utm: Record<string, string>; page:
     if (typeof value === 'string' && value.trim()) utm[key] = value.trim().slice(0, 200);
   }
   const url = (value: unknown) => (typeof value === 'string' && /^https?:\/\/[^\s<>"]{1,990}$/.test(value) ? value : null);
-  return { utm, page: url(input.page), referrer: url(input.referrer) };
+  // M08-02 / M08-03: the landing page (lp_<key>) or pop-up variant (pu_<id>_<a|b>) the form was shown on.
+  const via = typeof input.via === 'string' && /^(lp_[A-Za-z0-9_-]{16,40}|pu_[0-9a-f-]{36}_[ab])$/.test(input.via) ? input.via : null;
+  return { utm, page: url(input.page), referrer: url(input.referrer), via };
 }

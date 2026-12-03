@@ -118,6 +118,10 @@
       }
     ]
   },
+  "tracking": {
+    "analyticsConsentRequired": true,
+    "note": "Working decision (autopilot, M08 wave 3): the DPDP Act 2023 treats consent as the basis for processing personal data and its rules are not yet final for cookies and analytics, so the site script reports page views only after the visitor's analytics consent; it never sets cookies and keeps no visitor id. Confirm with the advisor."
+  },
   "forms": {
     "consentText": {
       "en": "Yes, {brand} may use my contact details to send me offers and news by {channel}, as described in the privacy notice. I can withdraw this consent at any time, as easily as I gave it.",

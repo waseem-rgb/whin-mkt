@@ -1719,6 +1719,127 @@ const MESSAGES = {
     ar: 'تم إرسال الرد الآلي لهذا العميل المحتمل بالفعل.',
     hi: 'इस लीड का ऑटो-जवाब पहले ही भेजा जा चुका है।',
   },
+  // M08-02 landing pages, M08-03 pop-ups
+  page_link_invalid: {
+    en: 'Use a full https:// address, or # and the name of a block on this page.',
+    ar: 'استخدم عنوانًا كاملًا يبدأ بـ https://، أو # واسم قسم في هذه الصفحة.',
+    hi: 'पूरा https:// पता दें, या # के साथ इसी पेज के किसी ब्लॉक का नाम।',
+  },
+  page_image_unusable: {
+    en: 'This picture cannot be used. Choose a picture from the asset library.',
+    ar: 'لا يمكن استخدام هذه الصورة. اختر صورة من مكتبة الملفات.',
+    hi: 'यह तस्वीर इस्तेमाल नहीं हो सकती। एसेट लाइब्रेरी से कोई तस्वीर चुनें।',
+  },
+  page_blocks_invalid: {
+    en: 'The page content could not be read. Reload the page and try again.',
+    ar: 'تعذّرت قراءة محتوى الصفحة. أعد تحميل الصفحة وحاول مرة أخرى.',
+    hi: 'पेज की सामग्री पढ़ी नहीं जा सकी। पेज दोबारा लोड करके फिर कोशिश करें।',
+  },
+  page_block_not_allowed: {
+    en: 'This block cannot be used here.',
+    ar: 'لا يمكن استخدام هذا القسم هنا.',
+    hi: 'यह ब्लॉक यहाँ इस्तेमाल नहीं हो सकता।',
+  },
+  page_columns_count: {
+    en: 'Columns need 2 or 3 columns.',
+    ar: 'تحتاج الأعمدة إلى عمودين أو ثلاثة.',
+    hi: 'कॉलम ब्लॉक में 2 या 3 कॉलम होने चाहिए।',
+  },
+  page_too_many_blocks: {
+    en: 'There are too many blocks. Remove some first.',
+    ar: 'عدد الأقسام كبير جدًا. احذف بعضها أولًا.',
+    hi: 'ब्लॉक बहुत ज़्यादा हैं। पहले कुछ हटाएँ।',
+  },
+  page_too_many_items: {
+    en: 'There are too many items in this list.',
+    ar: 'توجد عناصر كثيرة جدًا في هذه القائمة.',
+    hi: 'इस सूची में बहुत ज़्यादा चीज़ें हैं।',
+  },
+  page_form_unusable: {
+    en: "Choose a published form of this page's brand.",
+    ar: 'اختر نموذجًا منشورًا لعلامة هذه الصفحة التجارية.',
+    hi: 'इस पेज के ब्रांड का कोई प्रकाशित फ़ॉर्म चुनें।',
+  },
+  page_video_host: {
+    en: 'Only YouTube and Vimeo videos can be shown. Paste the video\'s address.',
+    ar: 'يمكن عرض فيديوهات YouTube وVimeo فقط. الصق عنوان الفيديو.',
+    hi: 'सिर्फ़ YouTube और Vimeo के वीडियो दिखाए जा सकते हैं। वीडियो का पता चिपकाएँ।',
+  },
+  page_empty: {
+    en: 'Add at least one block.',
+    ar: 'أضف قسمًا واحدًا على الأقل.',
+    hi: 'कम से कम एक ब्लॉक जोड़ें।',
+  },
+  page_slug_invalid: {
+    en: 'Use lower-case letters, digits and hyphens (for example diwali-offer).',
+    ar: 'استخدم أحرفًا إنجليزية صغيرة وأرقامًا وشرطات (مثل diwali-offer).',
+    hi: 'छोटे अंग्रेज़ी अक्षर, अंक और हाइफ़न इस्तेमाल करें (जैसे diwali-offer)।',
+  },
+  page_slug_taken: {
+    en: "Another page of this brand already uses this address.",
+    ar: 'تستخدم صفحة أخرى لهذه العلامة التجارية هذا العنوان بالفعل.',
+    hi: 'इस ब्रांड का कोई और पेज पहले से यह पता इस्तेमाल करता है।',
+  },
+  page_archived: {
+    en: 'This page is archived and cannot be changed.',
+    ar: 'هذه الصفحة مؤرشفة ولا يمكن تغييرها.',
+    hi: 'यह पेज संग्रहित है और बदला नहीं जा सकता।',
+  },
+  page_not_published: {
+    en: 'This page is not published.',
+    ar: 'هذه الصفحة غير منشورة.',
+    hi: 'यह पेज प्रकाशित नहीं है।',
+  },
+  page_version_unknown: {
+    en: 'This version does not exist.',
+    ar: 'هذا الإصدار غير موجود.',
+    hi: 'यह संस्करण मौजूद नहीं है।',
+  },
+  page_domain_invalid: {
+    en: 'Type a domain or subdomain such as offers.yourbrand.com (no https:// and no path).',
+    ar: 'اكتب نطاقًا أو نطاقًا فرعيًا مثل offers.yourbrand.com (بدون https:// وبدون مسار).',
+    hi: 'offers.yourbrand.com जैसा डोमेन या सबडोमेन लिखें (https:// और पाथ के बिना)।',
+  },
+  page_domain_taken: {
+    en: 'This domain is already connected.',
+    ar: 'هذا النطاق مرتبط بالفعل.',
+    hi: 'यह डोमेन पहले से जुड़ा है।',
+  },
+  page_domain_not_verified: {
+    en: 'Verify the domain first: add its DNS records and press Check now.',
+    ar: 'تحقق من النطاق أولًا: أضف سجلات DNS واضغط "تحقق الآن".',
+    hi: 'पहले डोमेन सत्यापित करें: इसके DNS रिकॉर्ड जोड़ें और "अभी जाँचें" दबाएँ।',
+  },
+  page_mock_only: {
+    en: 'Only test domains (.example, .test) can be added to the local test DNS.',
+    ar: 'يمكن إضافة نطاقات الاختبار فقط (.example و.test) إلى DNS الاختبار المحلي.',
+    hi: 'स्थानीय टेस्ट DNS में सिर्फ़ टेस्ट डोमेन (.example, .test) जोड़े जा सकते हैं।',
+  },
+  popup_split_invalid: {
+    en: 'The split must be between 10% and 90%.',
+    ar: 'يجب أن تكون نسبة التقسيم بين 10٪ و90٪.',
+    hi: 'बँटवारा 10% और 90% के बीच होना चाहिए।',
+  },
+  popup_number_range: {
+    en: 'This number is outside the allowed range.',
+    ar: 'هذا الرقم خارج النطاق المسموح.',
+    hi: 'यह संख्या अनुमत सीमा से बाहर है।',
+  },
+  popup_dates_order: {
+    en: 'The end must be after the start.',
+    ar: 'يجب أن تكون النهاية بعد البداية.',
+    hi: 'अंत, शुरुआत के बाद होना चाहिए।',
+  },
+  popup_archived: {
+    en: 'This pop-up is archived and cannot be changed.',
+    ar: 'هذه النافذة المنبثقة مؤرشفة ولا يمكن تغييرها.',
+    hi: 'यह पॉप-अप संग्रहित है और बदला नहीं जा सकता।',
+  },
+  popup_no_ab: {
+    en: 'This pop-up has no A/B test, so there is no winner to pick.',
+    ar: 'لا يوجد اختبار A/B لهذه النافذة المنبثقة، فلا يوجد فائز لاختياره.',
+    hi: 'इस पॉप-अप में A/B टेस्ट नहीं है, इसलिए विजेता चुनने को कुछ नहीं है।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

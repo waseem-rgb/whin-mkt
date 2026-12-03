@@ -19,6 +19,7 @@ import { seedMessagingSamples, seedWhatsAppSamples, seedBroadcastSamples } from 
 import { seedConversationPushSamples } from './seed-conversations-push.ts';
 import { seedLeadPipeline } from './seed-lead-pipeline.ts';
 import { seedLeadSamples } from './seed-leads.ts';
+import { seedPageSamples } from './seed-pages.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -184,6 +185,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedLeadSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       // M08-05, M08-09: the Lotus Home lead pipeline (owner rules with round robin, SLA hours, an SLA alert in the Inbox, a lead handed to WHIN-CRM's mock and accepted there, a webhook source, CSV and WhatsApp leads, auto-reply results).
       if (company.country === 'IN') await seedLeadPipeline(client, company.country, { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test'), manager: person('manager@lotusretail.test') });
+      // M08-02, M08-03: landing pages (Lotus Home's Diwali gift guide, published v2 on diwali.lotus-home.example; Desert Bloom's Arabic draft) and an A/B pop-up with results.
+      await seedPageSamples(client, company.country, person(company.country === 'IN' ? 'marketer@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');
     log(`Sample data ready: ${SAMPLE_COMPANIES.length} companies, ${SAMPLE_USERS.length} sign-ins (password: SEED_USER_PASSWORD in .env).`);

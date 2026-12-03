@@ -10,6 +10,7 @@ import { ContentApprovalService } from './content-approval.service.js';
 import { AssetFoldersController, AssetsController, BrandKitsController, CampaignAssetsController, ContentSettingsController, TemplatesController } from './content.controller.js';
 import { ContentDraftService } from './content-draft.service.js';
 import { TemplatesService } from './templates.service.js';
+import { PublicAssetsController } from './public-assets.js';
 
 /**
  * M05-01 brand kits and M05-02 the asset library. M05-03 templates and M05-04 the content approval
@@ -18,7 +19,7 @@ import { TemplatesService } from './templates.service.js';
  */
 @Module({
   imports: [AiModule, AuditModule, CountryPacksModule, InboxModule],
-  controllers: [BrandKitsController, AssetsController, AssetFoldersController, CampaignAssetsController, TemplatesController, ContentSettingsController],
+  controllers: [BrandKitsController, AssetsController, AssetFoldersController, CampaignAssetsController, TemplatesController, ContentSettingsController, /* M08-02 */ PublicAssetsController],
   providers: [BrandKitsService, AssetsService, AssetAltText, ContentApprovalService, TemplatesService, /* M05-05 */ ContentDraftService],
   exports: [BrandKitsService, AssetsService, ContentApprovalService, ContentDraftService],
 })

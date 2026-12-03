@@ -13,6 +13,7 @@ import type { Language } from '../../errors/messages.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { BrandKitsService } from '../content/brand-kits.service.js';
+import { publicImages } from '../content/public-assets.js';
 import { assetIdsOf, readLink } from '../content/email-blocks.js';
 import type { TemplateBody } from '../content/template-rules.js';
 import type { Category } from '../country-packs/pack-types.js';
@@ -25,7 +26,7 @@ import { maskEmail } from './events.service.js';
 import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
 import type { OutgoingEmail, SmtpMessageSpec } from './providers/types.js';
-import { documentImages, type RenderKit, renderFor, valuesFor } from './send-render.js';
+import { type RenderKit, renderFor, valuesFor } from './send-render.js';
 import { ComplianceGuardService, type GuardSummary } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 
@@ -567,11 +568,16 @@ export class SendsService {
       const { rows } = await client.query<{ body: TemplateBody; status: string }>('SELECT body, status FROM content.item_versions WHERE item_id = $1 AND version = $2', [send.template_id, send.template_version]);
       const found = rows[0];
       if (!found) throw ApiError.notFound();
-      const images = found.body.blocks ? await documentImages(client, send.brand_id, assetIdsOf(found.body.blocks)) : {};
+      // M08-02: pictures go out with their public, unguessable addresses (no sign-in needed to see them).
+      const images = found.body.blocks ? await publicImages(client, assetIdsOf(found.body.blocks), { prefer: 'email', brandId: send.brand_id, activeOnly: true }) : {};
       return { ...found, images };
     });
     if (!options.anyStatus && version.status !== 'approved') throw new ApiError(409, 'email_send_template_not_approved');
-    const brand = await this.kits.forRendering(systemCompany(tenantId, send.created_by), send.brand_id, send.language);
+    const kit = await this.kits.forRendering(systemCompany(tenantId, send.created_by), send.brand_id, send.language);
+    const logoIds = [kit.logos.light?.assetId, kit.logos.dark?.assetId].filter((value): value is string => Boolean(value));
+    const logoUrls = await this.database.inTenant(tenantId, (client) => publicImages(client, logoIds, { prefer: 'email', brandId: null }));
+    const logo = (found: typeof kit.logos.light) => (found ? { ...found, url: logoUrls[found.assetId]?.url ?? found.url } : null);
+    const brand = { ...kit, logos: { light: logo(kit.logos.light), dark: logo(kit.logos.dark), icon: kit.logos.icon } };
     // WD-38: the footer must carry the postal address; without one the email is not sent.
     if (!brand.footer?.address?.trim()) throw new ApiError(409, 'email_footer_address_missing');
     return { language: send.language, body: version.body, document: version.body.blocks ?? null, brand, images: version.images, apiPublicUrl: this.config.apiPublicUrl };

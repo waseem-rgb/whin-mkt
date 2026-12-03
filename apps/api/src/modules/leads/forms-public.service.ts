@@ -62,9 +62,28 @@ export type PublicForm = {
 
 type Proof = { ip: string | null; userAgent: string | null };
 
+/**
+ * M08-02 / M08-03: what a landing page or pop-up says about an answer sent from it: the lead source
+ * ("landing_page"), the lead's title, the proof line, and what to do once the lead is in (count the
+ * conversion, put the visit on the contact's timeline). Registered by the pages module.
+ */
+export type ViaResult = {
+  source?: string;
+  title?: string;
+  proof?: string;
+  after?: (client: pg.PoolClient, outcome: { contactId: string | null; leadId: string | null }) => Promise<void>;
+};
+export type ViaResolver = (client: pg.PoolClient, found: { tenantId: string; brandId: string; formId: string }, via: string, now: Date) => Promise<ViaResult | null>;
+
 @Injectable()
 export class FormsPublicService {
   private readonly logger = new Logger('FormsPublic');
+  private viaResolver: ViaResolver | null = null;
+
+  /** M08-02: the pages module tells answers from its pages and pop-ups apart. */
+  onVia(resolver: ViaResolver): void {
+    this.viaResolver = resolver;
+  }
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -210,11 +229,12 @@ export class FormsPublicService {
         consentStatus: consents.length ? (doubleOptIn ? 'pending' : 'recorded') : 'none',
         fingerprint: print,
       });
-      const where = tracking.page ? ` on ${tracking.page}` : '';
+      const via = tracking.via && this.viaResolver ? await this.viaResolver(client, { tenantId: found.tenant_id, brandId: found.brand_id, formId: found.id }, tracking.via, now) : null;
+      const where = via?.proof ? ` on ${via.proof}` : tracking.page ? ` on ${tracking.page}` : '';
       const result = await this.intake.intake(client, found.tenant_id, {
         brandId: found.brand_id,
-        source: 'form',
-        title: found.name,
+        source: via?.source ?? 'form',
+        title: via?.title ? `${via.title} · ${found.name}`.slice(0, 200) : found.name,
         formId: found.id,
         submissionId,
         person: { ...checked.person, language },
@@ -233,6 +253,7 @@ export class FormsPublicService {
       } else {
         await client.query(`UPDATE forms.submissions SET contact_id = $2, lead_id = $3, campaign_id = $4 WHERE id = $1`, [submissionId, result.contactId, result.leadId, result.campaignId]);
       }
+      if (via?.after) await via.after(client, { contactId: result.contactId, leadId: result.leadId });
       await this.audit.record(client, {
         action: 'create',
         actor: SYSTEM,
