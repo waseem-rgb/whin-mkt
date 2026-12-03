@@ -249,7 +249,14 @@ describe('Conversations: the shared inbox for WhatsApp and SMS replies (M07-04)'
     const gateway = app.get(AiGateway);
     const spy = vi.spyOn(gateway, 'complete');
     const before = (await asAdmin((client) => client.query(`SELECT count(*)::int AS count FROM messaging.messages WHERE to_phone = $1`, [meera.phone]))).rows[0].count;
-    const draft = (await marketer.post(`/v1/messaging/conversations/${id}/draft`).send({ language: 'en' }).expect(200)).body;
+    // Earlier test files may leave AI settings or a low budget behind: start from the defaults.
+    await asAdmin(async (client) => {
+      await client.query(`DELETE FROM ai.company_settings WHERE tenant_id = $1`, [LOTUS_ID]);
+      await client.query(`DELETE FROM ai.agent_settings WHERE tenant_id = $1`, [LOTUS_ID]);
+    });
+    const res = await marketer.post(`/v1/messaging/conversations/${id}/draft`).send({ language: 'en' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const draft = res.body;
     expect(draft).toMatchObject({ text: expect.stringContaining('Let me check'), language: 'en', confidence: '0.78', agentName: 'Content agent', callId: expect.any(String) });
     expect(draft.reasons).toEqual(expect.arrayContaining(['answers_question', 'brand_voice', 'window_open']));
     // The model saw a placeholder, never the person's name.
