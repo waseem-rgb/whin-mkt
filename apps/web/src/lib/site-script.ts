@@ -76,16 +76,18 @@ const SITE_RUNTIME = `(function (config) {
   function savedChoice() { var c = get('localStorage', CK); return c && banner && c.v === banner.version ? c : null; }
   var choice = banner ? savedChoice() : null;
   function given() { return window.whinConsent; }
+  // A banner choice counts only once the server kept its proof (p: pending until then; WD-143).
+  function kept() { return !!(choice && !choice.p); }
   function analyticsOk() {
     if (noTracking) return false;
-    if (banner) return !!(choice && choice.a);
+    if (banner) return !!(kept() && choice.a);
     if (!config.consentRequired) return true;
     var g = given();
     if (g === true || (g && g.analytics === true)) return true;
     return !!(script && script.getAttribute('data-consent') === 'granted');
   }
   function marketingOk() {
-    if (banner) return !!(choice && choice.m);
+    if (banner) return !!(kept() && choice.m);
     if (!config.consentRequired) return true;
     var g = given();
     return !!(g && g.marketing === true);
@@ -191,20 +193,43 @@ const SITE_RUNTIME = `(function (config) {
     return b;
   }
   function closeBanner() { if (panel && panel.parentNode) panel.parentNode.removeChild(panel); panel = null; }
+  // Sends the choice; tracking with it starts only when the server answers 204 (proof kept). Not
+  // kept (a limit, no network): the choice stays pending and is sent again on the next page.
+  var asking = false;
+  function sendChoice() {
+    if (!choice || !choice.p || asking) return;
+    asking = true;
+    var q = { c: choice.ref, x: choice.x, bv: choice.v, l: choice.l };
+    if (choice.x === 'c') { q.a = choice.a ? '1' : '0'; q.m = choice.m ? '1' : '0'; }
+    if (choice.a && !noTracking) {
+      var stored = get('localStorage', VK);
+      if (!stored || !stored.id) { stored = { id: rid() }; put('localStorage', VK, stored); }
+      q.v = stored.id;
+    }
+    var query = Object.keys(q).map(function (key) { return encodeURIComponent(key) + '=' + encodeURIComponent(q[key]); }).join('&');
+    var done = function (ok) {
+      asking = false;
+      if (!ok || !choice || !choice.p) return;
+      delete choice.p;
+      put('localStorage', CK, choice);
+      pageView();
+      startPopups();
+    };
+    try {
+      window.fetch(origin + '/api/v1/public/sites/' + encodeURIComponent(K) + '/consent?' + query, { mode: 'cors', keepalive: true, credentials: 'omit' })
+        .then(function (response) { done(response.status === 204); }, function () { done(false); });
+    } catch (error) { done(false); }
+  }
   function decide(action, a, m) {
     var before = get('localStorage', CK) || {};
-    choice = { ref: before.ref || rid(), v: banner.version, a: a, m: m, at: Date.now() };
+    // Turning everything off after an earlier yes is a withdrawal ("changed their mind").
+    if (!a && !m && (before.a || before.m)) action = 'w';
+    choice = { ref: before.ref || rid(), v: banner.version, a: a, m: m, at: Date.now(), x: action, l: words().lang, p: 1 };
     put('localStorage', CK, choice);
     if (!a) { put('localStorage', VK, null); put('sessionStorage', SK, null); }
-    var w = words();
-    var q = { c: choice.ref, x: action, bv: banner.version, l: w.lang };
-    if (action === 'c') { q.a = a ? '1' : '0'; q.m = m ? '1' : '0'; }
-    var v = a && !noTracking ? visitor() : null;
-    if (v) q.v = v;
-    send('consent', q);
     closeBanner();
     pageView();
-    startPopups();
+    sendChoice();
   }
   function showBanner(open) {
     if (!banner || panel || !document.body) return;
@@ -429,6 +454,7 @@ const SITE_RUNTIME = `(function (config) {
   }
   function start() {
     if (banner && !choice) showBanner(false);
+    sendChoice();
     startPopups();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

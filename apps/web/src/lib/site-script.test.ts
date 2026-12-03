@@ -162,6 +162,10 @@ describe('the consent banner (M11-02)', () => {
   const buttons = () => [...document.querySelectorAll('[data-whin-consent] button')].map((node) => node.textContent);
   const click = (text: string) => ([...document.querySelectorAll('[data-whin-consent] button')].find((node) => node.textContent === text) as HTMLButtonElement).click();
   const consents = () => fetches.filter((url) => url.includes('/consent?')).map((url) => Object.fromEntries(new URL(url).searchParams));
+  // The consent call's answer arrives a moment later (a promise).
+  const settle = async () => {
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  };
 
   it('shows Reject all next to Accept all (same style), in the page language; no pop-up and no visitor id before a choice', () => {
     document.documentElement.lang = 'hi';
@@ -190,9 +194,10 @@ describe('the consent banner (M11-02)', () => {
     expect(document.querySelector('[data-whin-consent]')).not.toBeNull();
   });
 
-  it('Accept all: page view with a visitor, pop-ups shown; choose categories: analytics only keeps pop-ups away', () => {
+  it('Accept all: page view with a visitor, pop-ups shown; choose categories: analytics only keeps pop-ups away', async () => {
     run(bannerConfig());
     click('Accept all');
+    await settle();
     expect(collects().at(-1)).toMatchObject({ e: 'pv', a: '1', m: '1', lc: '1' });
     expect(consents()[0]).toMatchObject({ x: 'a', v: collects().at(-1)!.v });
     vi.advanceTimersByTime(400);
@@ -208,6 +213,7 @@ describe('the consent banner (M11-02)', () => {
     expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([[true, true], [false, false], [false, false]]);
     boxes[1]!.click();
     click('Save my choices');
+    await settle();
     expect(consents()[0]).toMatchObject({ x: 'c', a: '1', m: '0' });
     expect(collects().at(-1)).toMatchObject({ a: '1' });
     expect(collects().at(-1)!.m).toBeUndefined();
@@ -215,18 +221,54 @@ describe('the consent banner (M11-02)', () => {
     expect(document.querySelector('[data-whin-popup]')).toBeNull();
   });
 
-  it('cookie settings open again from a link on the page; withdrawing removes the visitor id', () => {
+  it('cookie settings open again from a link on the page; turning everything off after a yes is sent as a withdrawal (x=w) and removes the visitor id', async () => {
     run(bannerConfig());
     click('Accept all');
+    await settle();
     const link = document.createElement('a');
     link.setAttribute('data-whin-consent-settings', '');
     document.body.appendChild(link);
     link.click();
     expect(document.querySelector('[data-whin-consent]')).not.toBeNull();
     click('Reject all');
+    await settle();
     expect(window.localStorage.getItem('whin_v_st_lotushome_site_0001')).toBeNull();
-    expect(consents().map((hit) => hit.x)).toEqual(['a', 'r']);
+    expect(consents().map((hit) => hit.x)).toEqual(['a', 'w']);
     expect(consents()[0]!.c).toBe(consents()[1]!.c);
+    // Analytics only after that is a custom choice again (not a withdrawal).
+    link.click();
+    click('Choose categories');
+    ([...document.querySelectorAll('[data-whin-consent] input[type="checkbox"]')] as HTMLInputElement[])[1]!.click();
+    click('Save my choices');
+    await settle();
+    expect(consents().at(-1)).toMatchObject({ x: 'c', a: '1', m: '0' });
+  });
+
+  it('tracking waits until the server kept the proof (M11 system test MF2): not kept, no a=1 hits; sent again on the next page', async () => {
+    window.fetch = vi.fn((input: RequestInfo | URL) => {
+      fetches.push(String(input));
+      return Promise.resolve(new Response(null, { status: String(input).includes('/consent?') ? 429 : 204 }));
+    }) as typeof fetch;
+    run(bannerConfig());
+    click('Accept all');
+    await settle();
+    expect(consents()).toHaveLength(1);
+    expect(collects().filter((hit) => hit.a === '1')).toEqual([]);
+    vi.advanceTimersByTime(400);
+    expect(document.querySelector('[data-whin-popup]')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem('whin_c_st_lotushome_site_0001')!)).toMatchObject({ a: true, p: 1 });
+    // The next page: the banner stays away, the same choice is sent again; now kept, tracking starts.
+    window.fetch = vi.fn((input: RequestInfo | URL) => {
+      fetches.push(String(input));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }) as typeof fetch;
+    run(bannerConfig());
+    expect(document.querySelector('[data-whin-consent]')).toBeNull();
+    await settle();
+    expect(consents()).toHaveLength(2);
+    expect(consents()[1]).toMatchObject({ c: consents()[0]!.c, x: 'a', v: consents()[0]!.v });
+    expect(collects().at(-1)).toMatchObject({ e: 'pv', a: '1', m: '1', v: consents()[0]!.v });
+    expect(JSON.parse(window.localStorage.getItem('whin_c_st_lotushome_site_0001')!).p).toBeUndefined();
   });
 
   it('the script stays small: under 10 KB gzipped', () => {
