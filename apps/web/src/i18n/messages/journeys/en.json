@@ -373,5 +373,6 @@
   "journeys.settings.hostsHelp": "\"Call a webhook\" steps may only call these hosts, over https.",
   "journeys.settings.secret": "Webhook signing secret",
   "journeys.settings.savedToast": "Journey settings saved.",
-  "journeys.settings.readOnly": "Only an owner or admin changes these."
+  "journeys.settings.readOnly": "Only an owner or admin changes these.",
+  "journeys.detail.goalLabel": "Goal"
 }

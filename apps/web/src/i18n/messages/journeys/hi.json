@@ -373,5 +373,6 @@
   "journeys.settings.hostsHelp": "\"वेबहुक कॉल करें\" चरण केवल इन होस्ट को https से कॉल कर सकते हैं।",
   "journeys.settings.secret": "वेबहुक साइनिंग सीक्रेट",
   "journeys.settings.savedToast": "जर्नी सेटिंग सहेजी गई।",
-  "journeys.settings.readOnly": "इन्हें केवल मालिक या एडमिन बदलते हैं।"
+  "journeys.settings.readOnly": "इन्हें केवल मालिक या एडमिन बदलते हैं।",
+  "journeys.detail.goalLabel": "लक्ष्य"
 }

@@ -373,5 +373,6 @@
   "journeys.settings.hostsHelp": "خطوات \"استدعاء ويب هوك\" تستدعي هؤلاء المضيفين فقط عبر https.",
   "journeys.settings.secret": "سر توقيع الويب هوك",
   "journeys.settings.savedToast": "تم حفظ إعدادات الرحلات.",
-  "journeys.settings.readOnly": "يغيّر هذه فقط المالك أو المسؤول."
+  "journeys.settings.readOnly": "يغيّر هذه فقط المالك أو المسؤول.",
+  "journeys.detail.goalLabel": "الهدف"
 }

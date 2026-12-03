@@ -201,3 +201,7 @@
     display: none;
   }
 }
+
+.journey-description {
+  margin-block-start: var(--sp-3);
+}

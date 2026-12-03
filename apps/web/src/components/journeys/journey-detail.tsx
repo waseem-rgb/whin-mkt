@@ -148,7 +148,7 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
               facts={[
                 { id: 'trigger', label: t('journeys.detail.trigger'), value: `${triggerLabel(t, detail.definition.trigger.kind)} · ${triggerDetail(t, detail.definition.trigger, props.options)}` },
                 { id: 'entry', label: t('journeys.detail.entry'), value: entryLabel(t, detail.definition.entry) },
-                { id: 'goal', label: t('journeys.col.goalMet'), value: detail.definition.goal ? t('journeys.detail.goal', { goal: conditionLabel(t, detail.definition.goal.condition, props.options) }) : t('journeys.detail.noGoal') },
+                { id: 'goal', label: t('journeys.detail.goalLabel'), value: detail.definition.goal ? conditionLabel(t, detail.definition.goal.condition, props.options) : t('journeys.detail.noGoal') },
                 { id: 'active', label: t('journeys.col.active'), value: detail.counts.active },
                 { id: 'completed', label: t('journeys.col.completed'), value: detail.counts.completed },
                 { id: 'goalMet', label: t('journeys.col.goalMet'), value: detail.counts.goalMet },
@@ -156,7 +156,7 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
                 { id: 'campaign', label: t('journeys.field.campaign'), value: detail.campaign?.name ?? '' },
               ]}
             />
-            {detail.description && <p className="muted">{detail.description}</p>}
+            {detail.description && <p className="muted journey-description">{detail.description}</p>}
             {props.showMocks && props.canViewContacts && (detail.definition.trigger.kind === 'purchase' || detail.definition.trigger.kind === 'crm_stage_changed') && detail.status === 'live' && (
               <SimulatePanel kind={detail.definition.trigger.kind === 'purchase' ? 'purchase' : 'crm_stage'} stage={detail.definition.trigger.stage ?? null} />
             )}
