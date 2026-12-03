@@ -168,8 +168,8 @@
    ],
    "phase": "P2",
    "summary": "Tracking script, visitor identity, UTM builder, page analytics, SEO checks, cookie consent.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M11-review.md",
    "handTest": "docs/testing/M11-website-tracking-utm-and-seo.md",
    "closedAt": null
   },
