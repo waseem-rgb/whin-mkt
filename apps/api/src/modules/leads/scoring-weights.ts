@@ -192,7 +192,7 @@ export class ScoringWeightsSuggestions implements OnModuleInit {
     });
     const json = answer.json as { weights?: unknown; confidence?: unknown; reasons?: unknown };
     const weights = (cleanWeights(json.weights) ?? []).filter((weight) => model.rules.some((rule) => rule.id === weight.ruleId && rule.points !== weight.points));
-    if (!weights.length) throw new ApiError(409, 'suggestion_none');
+    if (!weights.length) throw new ApiError(409, 'scoring_weights_none');
     const confidence = typeof json.confidence === 'number' && Number.isFinite(json.confidence) ? json.confidence : 0.5;
     return this.database.inTenant(company.tenantId, (client) =>
       this.suggestions.create(client, company, { agent: 'lead', targetType: SCORING_WEIGHTS, targetId: model.id, field: 'rules', proposed: weights, confidence, reasons: cleanReasons(json.reasons) }),

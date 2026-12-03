@@ -81,6 +81,7 @@ export class ScoringService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Scoring');
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<unknown> | null = null;
+  private readonly inFlight = new Set<Promise<unknown>>();
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -228,7 +229,19 @@ export class ScoringService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Everyone the model covers (active contacts; a brand model: that brand's), in batches. */
-  async recomputeModel(tenantId: string, modelId: string, now: Date, trigger: ScoringTrigger): Promise<{ scored: number; changed: number; becameMql: number }> {
+  recomputeModel(tenantId: string, modelId: string, now: Date, trigger: ScoringTrigger): Promise<{ scored: number; changed: number; becameMql: number }> {
+    const run = this.runRecompute(tenantId, modelId, now, trigger);
+    this.inFlight.add(run);
+    void run.catch(() => undefined).finally(() => this.inFlight.delete(run));
+    return run;
+  }
+
+  /** Resolves when every recompute started so far has ended (tests and shutdown wait on it). */
+  async idle(): Promise<void> {
+    while (this.inFlight.size) await Promise.allSettled([...this.inFlight]);
+  }
+
+  private async runRecompute(tenantId: string, modelId: string, now: Date, trigger: ScoringTrigger): Promise<{ scored: number; changed: number; becameMql: number }> {
     const total = { scored: 0, changed: 0, becameMql: 0 };
     let after = 0n;
     for (;;) {

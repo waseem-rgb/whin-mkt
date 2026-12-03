@@ -1669,6 +1669,11 @@ const MESSAGES = {
     ar: 'يجب أن يكون حد العميل المؤهل تسويقيًا عددًا صحيحًا من 1 إلى 1000.',
     hi: 'MQL सीमा 1 से 1000 तक की पूर्ण संख्या होनी चाहिए।',
   },
+  scoring_weights_none: {
+    en: 'Won and lost deals match these rules about equally: the AI has no new points to suggest.',
+    ar: 'تتطابق الصفقات الرابحة والخاسرة مع هذه القواعد بالقدر نفسه تقريبًا: لا توجد نقاط جديدة يقترحها الذكاء الاصطناعي.',
+    hi: 'जीती और हारी डील इन नियमों से लगभग बराबर मेल खाती हैं: AI के पास सुझाने के लिए नए अंक नहीं हैं।',
+  },
   scoring_not_enough_deals: {
     en: 'There are not enough won and lost deals yet to suggest weights (at least 2 of each).',
     ar: 'لا توجد صفقات رابحة وخاسرة كافية بعد لاقتراح الأوزان (صفقتان على الأقل من كل نوع).',
