@@ -2359,14 +2359,14 @@
    ],
    "priority": "Must",
    "size": "S",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M14-04-event-follow-ups",
+   "startedAt": "2026-12-04",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13 closed (--force)."
   },
   {
    "id": "M15-01",
