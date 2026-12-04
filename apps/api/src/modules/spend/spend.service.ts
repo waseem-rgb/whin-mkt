@@ -53,6 +53,7 @@ type EntryRow = {
   receipt_type: string | null;
   receipt_size: number | null;
   import_id: string | null;
+  ads_campaign_id: string | null;
   sample: boolean;
   created_by_name: string;
   created_at: Date;
@@ -78,7 +79,7 @@ type FinanceRow = {
 
 const ENTRY_SELECT = `SELECT e.id, e.entry_date::text, e.amount::text, e.currency, e.original_currency, e.original_amount::text, e.rate_note, e.vendor, e.description,
   e.channel, e.plan_id, e.slot_id, e.status, e.receipt_id, r.file_name AS receipt_name, r.content_type AS receipt_type, r.size_bytes AS receipt_size,
-  e.import_id, e.sample, e.created_by_name, e.created_at
+  e.import_id, e.ads_campaign_id, e.sample, e.created_by_name, e.created_at
   FROM spend.entries e LEFT JOIN spend.receipts r ON r.id = e.receipt_id`;
 
 const ENTRY_FIELDS = ['date', 'amount', 'originalCurrency', 'originalAmount', 'rateNote', 'vendor', 'description', 'channel', 'planId', 'slotId', 'status', 'receiptId'];
@@ -362,6 +363,8 @@ export class SpendService implements OnModuleInit, SpendSource {
       status: row.status,
       receipt: row.receipt_id ? { id: row.receipt_id, fileName: row.receipt_name, contentType: row.receipt_type, size: row.receipt_size } : null,
       imported: row.import_id !== null,
+      // M13-01: spend synced from an ad platform (read only here; WD-172).
+      synced: row.ads_campaign_id !== null,
       sample: row.sample,
       createdBy: row.created_by_name,
       createdAt: row.created_at,
@@ -512,11 +515,14 @@ export class SpendService implements OnModuleInit, SpendSource {
   private async lockEntry(client: pg.PoolClient, id: string) {
     if (!isUuid(id)) throw ApiError.notFound();
     const { rows } = await client.query(
-      `SELECT id, entry_date::text, amount::text, vendor, description, channel, plan_id, slot_id, status, receipt_id, original_currency, original_amount::text, rate_note
+      `SELECT id, entry_date::text, amount::text, vendor, description, channel, plan_id, slot_id, status, receipt_id, original_currency, original_amount::text, rate_note, ads_campaign_id
          FROM spend.entries WHERE id = $1 AND NOT removed FOR UPDATE`,
       [id],
     );
     if (!rows[0]) throw ApiError.notFound();
+    // M13-01 (WD-172): synced ad spend follows the platform; it is changed only by the next sync.
+    if (rows[0].ads_campaign_id) throw new ApiError(409, 'spend_entry_synced');
+    delete rows[0].ads_campaign_id;
     return rows[0];
   }
 

@@ -155,6 +155,22 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     for (const key of Object.keys(times?.value ?? {})) if (!['facebook', 'instagram', 'linkedin', 'x', 'youtube'].includes(key)) times?.problem(key, 'unknown network');
   }
 
+  // M13-02: ad audiences — the consent purposes a contact needs to be sent to an ad platform.
+  const ads = pack.object('ads', { optional: true });
+  if (ads) {
+    ads.string('note');
+    const audiences = ads.object('audiences');
+    const purposes = ['email', 'whatsapp', 'sms', 'calls', 'profiling'];
+    const listOf = (holder: typeof audiences, key: string, min: number) => {
+      const value = holder?.value[key];
+      if (!Array.isArray(value) || value.length < min || value.some((item) => typeof item !== 'string' || !purposes.includes(item))) holder?.problem(key, `a list of purposes (${purposes.join(', ')})`);
+    };
+    listOf(audiences, 'requires', 1);
+    const identifiers = audiences?.object('identifiers');
+    listOf(identifiers, 'email', 1);
+    listOf(identifiers, 'phone', 1);
+  }
+
   const quietHours = pack.object('quietHours');
   for (const key of Object.keys(quietHours?.value ?? {})) {
     const window = quietHours?.object(key);

@@ -279,3 +279,11 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M12 fix round 1 | MF3: the Inbox shows **Approve** to someone who changed the post; pressing it is refused ("own request", WD-163). The Inbox's own blocker line only knows the requester, so it does not say this beforehand | When the Inbox lets a request type add its own blockers |
 | M12 fix round 1 | CW5: bare addresses count as links only for `www.` and a fixed list of common top-level domains (`.com`, `.in`, `.ae`, `.example`…), not X's full list of every domain ending (WD-166) | With a live X provider |
 | M12 fix round 1 | MF1: a post that is live on one network cannot be changed at all (refused) rather than letting only its waiting versions change (WD-161) | Later, if teams need it |
+| M13-01 | Only mock ad platforms (Google Ads, Meta, LinkedIn); no live provider, app review or developer token; production refuses to connect (WD-170) | With live providers |
+| M13-01 | An ad account in another currency than the company's syncs results but no spend (no conversion of currencies) (WD-172) | When exchange rates are used for ads |
+| M13-01 | Spend from WHIN-Finance (the M03 Finance source) is not compared with synced ad spend: with the Finance source on, synced ad entries are not counted, as every built-in entry (WD-172) | With the Finance ads feed |
+| M13-01 | Double counting is avoided per budget line and month by vendor name; a hand entry with a vendor that does not name the platform (e.g. "Agency invoice") is still counted next to the synced days (WD-172) | Later, if teams need it |
+| M13-01 | Synced spend is posted per day; budgets are compared monthly; no ad-set or ad level, no conversions value (revenue) from the platforms | Later wave |
+| M13-02 | Platform minimum sizes are the mock's (look-alike from 5 people), not the real ones; Google "similar audiences" are modelled though Google retired them (WD-175) | With live providers |
+| M13-02 | Hashes of people in an audience are kept until they are removed (to remove them from the platform); a platform's own copy is gone only when it processes the removal | By design |
+| M13-02 | Audiences are made from one segment or list; no exclusion lists, no combined segments, no other identifiers (name, address, device ids) | Later wave |

@@ -10,7 +10,7 @@
 // Who may post: everyone whose role may (sends:send) and who sees the brand, or only the people
 // listed for the account. Connecting, reconnecting, disconnecting and choosing posters need
 // integrations:manage; reading needs channels:view. Agency: their brands only.
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -25,12 +25,13 @@ import type { RoleKey } from '../identity/roles.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import type { Requester } from '../inbox/inbox-types.js';
+import { hashOAuthState, newOAuthState, OAUTH_STATE_MINUTES, plausibleOAuthState } from '../integrations/mock-oauth.js';
 import { SecretBox } from '../integrations/secret-box.js';
 import { EXPIRY_WARNING_DAYS, isNetwork, NETWORK_RULES, NETWORKS, type Network } from './social-networks.js';
 import { mockProviders, type ProviderAccount, type SocialProvider, type TokenSet } from './social-providers.js';
 
 export const SOCIAL_TOKEN = 'social.token';
-const STATE_MINUTES = 15;
+const STATE_MINUTES = OAUTH_STATE_MINUTES;
 const REFRESH_BEFORE_MS = 10 * 60_000;
 const LANGUAGES = ['en', 'ar', 'hi'] as const;
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -263,21 +264,21 @@ export class SocialAccountsService implements OnModuleInit {
         language = (input.language as 'en' | 'ar' | 'hi' | undefined) ?? brand.default_language;
       }
       const brandName = (await client.query<{ name: string }>('SELECT name FROM tenant.brands WHERE id = $1', [brandId])).rows[0]!.name;
-      const state = randomBytes(24).toString('base64url');
+      const state = newOAuthState();
       await client.query(`DELETE FROM social.oauth_states WHERE expires_at < now() - interval '1 day'`);
       await client.query(
         `INSERT INTO social.oauth_states (state_hash, brand_id, network, language, reconnect_account_id, user_id, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [createHash('sha256').update(state).digest('hex'), brandId, network, language, reconnect, company.userId, new Date(now.getTime() + STATE_MINUTES * 60_000)],
+        [hashOAuthState(state), brandId, network, language, reconnect, company.userId, new Date(now.getTime() + STATE_MINUTES * 60_000)],
       );
       return { authorizeUrl: this.provider(network).authorizeUrl({ state, redirectUri: `${this.config.webOrigin}/social/connect/callback`, hint: brandName }), network, reconnect: reconnect !== null };
     });
   }
 
   private async stateRow(client: pg.PoolClient, company: CompanyContext, state: unknown, now: Date, lock: boolean) {
-    if (typeof state !== 'string' || state.length < 20 || state.length > 100) throw new ApiError(400, 'social_oauth_state_invalid');
+    if (!plausibleOAuthState(state)) throw new ApiError(400, 'social_oauth_state_invalid');
     const { rows } = await client.query<{ id: string; brand_id: string; network: Network; language: 'en' | 'ar' | 'hi'; reconnect_account_id: string | null; user_id: string; expires_at: Date; used_at: Date | null; brand_name: string }>(
       `SELECT s.*, b.name AS brand_name FROM social.oauth_states s JOIN tenant.brands b ON b.id = s.brand_id WHERE s.state_hash = $1${lock ? ' FOR UPDATE OF s' : ''}`,
-      [createHash('sha256').update(state).digest('hex')],
+      [hashOAuthState(state)],
     );
     const row = rows[0];
     if (!row || row.user_id !== company.userId || row.used_at || row.expires_at.getTime() < now.getTime()) throw new ApiError(400, 'social_oauth_state_invalid');

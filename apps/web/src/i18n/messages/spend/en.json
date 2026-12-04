@@ -150,5 +150,6 @@
   "spend.openBudget": "Open Budget & spend",
   "spend.removedLines": "Spend on removed lines",
   "spend.removedLinesNote": "Spend on removed lines (tagged to a line a change request removed): committed {committed} · actual {actual}. Tag it to another line under Untagged.",
-  "spend.onRemovedLine": "On a removed line"
+  "spend.onRemovedLine": "On a removed line",
+  "spend.synced": "Synced from ads"
 }

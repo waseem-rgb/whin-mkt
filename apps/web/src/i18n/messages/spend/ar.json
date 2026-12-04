@@ -150,5 +150,6 @@
   "spend.openBudget": "فتح الميزانية والإنفاق",
   "spend.removedLines": "إنفاق على بنود محذوفة",
   "spend.removedLinesNote": "إنفاق على بنود محذوفة (مرتبط ببند حذفه طلب تعديل): ملتزم به {committed} · فعلي {actual}. اربطه ببند آخر من تبويب غير المُصنَّف.",
-  "spend.onRemovedLine": "على بند محذوف"
+  "spend.onRemovedLine": "على بند محذوف",
+  "spend.synced": "متزامن من الإعلانات"
 }

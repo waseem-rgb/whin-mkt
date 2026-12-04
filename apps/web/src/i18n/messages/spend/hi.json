@@ -150,5 +150,6 @@
   "spend.openBudget": "बजट और ख़र्च खोलें",
   "spend.removedLines": "हटाई गई लाइनों पर ख़र्च",
   "spend.removedLinesNote": "हटाई गई लाइनों पर ख़र्च (ऐसी लाइन पर टैग जिसे बदलाव अनुरोध ने हटा दिया): प्रतिबद्ध {committed} · असल {actual}। इसे बिना टैग वाले टैब में किसी दूसरी लाइन पर टैग करें।",
-  "spend.onRemovedLine": "हटाई गई लाइन पर"
+  "spend.onRemovedLine": "हटाई गई लाइन पर",
+  "spend.synced": "विज्ञापनों से सिंक"
 }

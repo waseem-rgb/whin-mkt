@@ -29,6 +29,7 @@ import { seedPageAnalyticsSeo } from './seed-page-analytics-seo.ts';
 import { seedTrackingSamples, syncSampleConsentedStats } from './seed-tracking.ts';
 import { seedSocialSamples } from './seed-social.ts';
 import { seedSocialInboxSamples } from './seed-social-inbox.ts';
+import { seedAdsSamples } from './seed-ads.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -214,6 +215,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedSocialSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test'), manager: person('manager@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test'), manager: null });
       // M12-03, M12-04: Lotus Home's comments, direct messages and mentions (negative ones, one assigned, one made a lead), keywords "Lotus Home" and "Diwali sale" with a recent spike; Desert Bloom's Arabic items and keyword.
       await seedSocialInboxSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
+      // M13-01, M13-02: ad accounts with synced spend mapped to Diwali / Ramadan, an ad audience with a look-alike.
+      await seedAdsSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');

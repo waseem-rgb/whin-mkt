@@ -133,5 +133,8 @@
   "audit.type.socialPost": "Social post",
   "audit.type.socialItem": "Social inbox item",
   "audit.type.socialKeyword": "Listening keyword",
-  "audit.type.socialListening": "Social listening"
+  "audit.type.socialListening": "Social listening",
+  "audit.type.adAccount": "Ad account",
+  "audit.type.adCampaign": "Ad campaign",
+  "audit.type.adAudience": "Ad audience"
 }

@@ -53,6 +53,8 @@ export type Entry = {
   status: 'committed' | 'actual';
   receipt: { id: string; fileName: string; contentType: string; size: number } | null;
   imported: boolean;
+  /** From an ad platform's daily sync (M13-01): read-only here. */
+  synced?: boolean;
   sample: boolean;
   createdBy: string;
   createdAt: string;

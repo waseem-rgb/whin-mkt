@@ -182,7 +182,8 @@ describe('Budget & spend over the API (M03-04, M03-03)', () => {
     const lotusEntries = (await viewer.get('/v1/spend/entries').expect(200)).body.items;
     expect(lotusEntries.length).toBeGreaterThan(0);
     const desert = (await desertOwner.get('/v1/spend/entries').expect(200)).body;
-    expect(desert.items).toEqual([]);
+    // M13-01: Desert Bloom's only spend is its sample Meta ad account's synced days (read only).
+    expect(desert.items.filter((item: { synced: boolean }) => !item.synced)).toEqual([]);
     await desertOwner.patch(`/v1/spend/entries/${lotusEntries[0].id}`).send({ amount: '1' }).expect(404);
     await desertOwner.post('/v1/spend/tag').send({ origin: 'entry', id: lotusEntries[0].id, planId: null, slotId: null }).expect(404);
     expect((await desertOwner.get('/v1/spend/overview').expect(200)).body.plan.untagged).toEqual({ committed: '0', actual: '0' });

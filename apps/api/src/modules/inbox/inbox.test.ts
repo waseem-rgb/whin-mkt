@@ -291,7 +291,7 @@ describe('Inbox and approvals (M00-08)', () => {
 
     it('the sample requests are seeded for both companies and marked as samples', async () => {
       // M05-04: the sample content approvals (seed-templates.ts) are samples of their own type.
-      const lotus = (await owner.get('/v1/inbox?view=all&limit=200').expect(200)).body.items.filter((item: { sample: boolean; type: string }) => item.sample && item.type !== 'content.approval' && item.type !== 'lead.sla-breach' && item.type !== 'analytics.weekly-report' && !item.type.startsWith('social.'));
+      const lotus = (await owner.get('/v1/inbox?view=all&limit=200').expect(200)).body.items.filter((item: { sample: boolean; type: string }) => item.sample && item.type !== 'content.approval' && item.type !== 'lead.sla-breach' && item.type !== 'analytics.weekly-report' && !item.type.startsWith('social.') && !item.type.startsWith('ads.'));
       expect(lotus).toHaveLength(4);
       expect(lotus.map((item: { requestedBy: { agentName: string | null } }) => item.requestedBy.agentName).sort()).toEqual(['Ads', 'Content', 'Strategist', null].sort());
       // M04-04: Desert Bloom's sample campaign approval is a sample too; the M00-08 samples are the rest.

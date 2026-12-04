@@ -28,6 +28,7 @@ import { JourneysModule } from './modules/journeys/journeys.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { TrackingModule } from './modules/tracking/tracking.module.js';
 import { SocialModule } from './modules/social/social.module.js';
+import { AdsModule } from './modules/ads/ads.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -84,6 +85,8 @@ import { SocialModule } from './modules/social/social.module.js';
     TrackingModule,
     // M12-01, M12-02: connected social accounts and the post scheduler.
     SocialModule,
+    // M13-01, M13-02: ad accounts with the daily sync of campaigns and spend, ad audiences.
+    AdsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

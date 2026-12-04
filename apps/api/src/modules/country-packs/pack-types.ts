@@ -141,6 +141,15 @@ export type CountryPack = {
     bestTimes: Record<'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube', Array<{ days: number[]; time: string }>>;
     note: string;
   };
+  /**
+   * M13-02: ad audiences (customer lists sent to ad platforms as hashes). `requires`: ledger purposes
+   * that must all be given; `identifiers`: per identifier, the purposes of which one must be given
+   * for it to be sent (WD-173).
+   */
+  ads?: {
+    audiences: { requires: string[]; identifiers: { email: string[]; phone: string[] } };
+    note: string;
+  };
   /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */
   privacy?: {
     rightsResponseDays: number;

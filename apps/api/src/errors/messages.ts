@@ -2272,6 +2272,107 @@ const MESSAGES = {
     ar: "تتكون الكلمة المفتاحية من 2 إلى 60 حرفًا، وفيها حرف أو رقم واحد على الأقل.",
     hi: "कीवर्ड में 2 से 60 अक्षर हों, जिनमें कम से कम एक अक्षर या अंक हो।",
   },
+  // M13-01, M13-02: ad accounts, synced spend, ad audiences
+  spend_entry_synced: {
+    en: "This spend was synced from an ad platform. It changes only with the next sync; map the ad campaign in Ads to move it.",
+    ar: "تمت مزامنة هذا الإنفاق من منصة إعلانات. لا يتغير إلا مع المزامنة التالية؛ اربط الحملة الإعلانية في الإعلانات لنقله.",
+    hi: "यह ख़र्च विज्ञापन प्लैटफ़ॉर्म से सिंक हुआ है। यह सिर्फ़ अगले सिंक से बदलता है; इसे दूसरी जगह ले जाने के लिए विज्ञापन में विज्ञापन कैंपेन को मैप करें।",
+  },
+  ads_live_not_built: {
+    en: "Only the test (mock) ad platforms can be connected for now. Live connections to Google Ads, Meta and LinkedIn are not built yet.",
+    ar: "لا يمكن حاليًا ربط سوى منصات الإعلانات التجريبية. الربط المباشر بإعلانات Google وMeta وLinkedIn لم يُبنَ بعد.",
+    hi: "अभी सिर्फ़ टेस्ट (मॉक) विज्ञापन प्लैटफ़ॉर्म जोड़े जा सकते हैं। Google Ads, Meta और LinkedIn से सीधा जुड़ाव अभी नहीं बना है।",
+  },
+  ads_account_disconnected: {
+    en: "This ad account is disconnected. Connect it again from Ads › Accounts.",
+    ar: "حساب الإعلانات هذا غير مربوط. اربطه مرة أخرى من الإعلانات › الحسابات.",
+    hi: "यह विज्ञापन खाता हटा दिया गया है। विज्ञापन › खाते से इसे फिर से जोड़ें।",
+  },
+  ads_account_not_connected: {
+    en: "This ad account needs to be reconnected before it can be used.",
+    ar: "يجب إعادة ربط حساب الإعلانات هذا قبل استخدامه.",
+    hi: "इस विज्ञापन खाते को इस्तेमाल करने से पहले दोबारा जोड़ना होगा।",
+  },
+  ads_oauth_state_invalid: {
+    en: "This connection has expired or was already used. Start again with Connect.",
+    ar: "انتهت صلاحية هذا الربط أو استُخدم من قبل. ابدأ من جديد باختيار «ربط».",
+    hi: "यह जुड़ाव पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। जोड़ें से फिर शुरू करें।",
+  },
+  ads_oauth_denied: {
+    en: "The ad platform did not give access, so nothing was connected.",
+    ar: "لم تمنح منصة الإعلانات الإذن، لذلك لم يُربط شيء.",
+    hi: "विज्ञापन प्लैटफ़ॉर्म ने पहुँच नहीं दी, इसलिए कुछ नहीं जोड़ा गया।",
+  },
+  ads_oauth_code_invalid: {
+    en: "The ad platform's answer could not be checked. Start again with Connect.",
+    ar: "تعذّر التحقق من رد منصة الإعلانات. ابدأ من جديد باختيار «ربط».",
+    hi: "विज्ञापन प्लैटफ़ॉर्म का जवाब जाँचा नहीं जा सका। जोड़ें से फिर शुरू करें।",
+  },
+  ads_grant_expired: {
+    en: "The list of ad accounts to choose from has expired. Start again with Connect.",
+    ar: "انتهت صلاحية قائمة حسابات الإعلانات المتاحة للاختيار. ابدأ من جديد باختيار «ربط».",
+    hi: "चुनने के लिए विज्ञापन खातों की सूची पुरानी हो गई है। जोड़ें से फिर शुरू करें।",
+  },
+  ads_pick_one: {
+    en: "Choose at least one ad account (at most 20).",
+    ar: "اختر حساب إعلانات واحدًا على الأقل (20 كحد أقصى).",
+    hi: "कम से कम एक विज्ञापन खाता चुनें (ज़्यादा से ज़्यादा 20)।",
+  },
+  ads_account_exists: {
+    en: "This ad account is already connected.",
+    ar: "حساب الإعلانات هذا مربوط بالفعل.",
+    hi: "यह विज्ञापन खाता पहले से जुड़ा है।",
+  },
+  ads_reconnect_other_account: {
+    en: "The login you used cannot reach this ad account. Reconnect with a login that manages it.",
+    ar: "لا يصل تسجيل الدخول الذي استخدمته إلى حساب الإعلانات هذا. أعد الربط بتسجيل دخول يديره.",
+    hi: "आपने जिस लॉगिन का इस्तेमाल किया वह इस विज्ञापन खाते तक नहीं पहुँचता। इसे संभालने वाले लॉगिन से दोबारा जोड़ें।",
+  },
+  ads_campaign_other_brand: {
+    en: "Choose a campaign of the same brand as the ad account.",
+    ar: "اختر حملة من العلامة التجارية نفسها لحساب الإعلانات.",
+    hi: "विज्ञापन खाते के ही ब्रांड का कैंपेन चुनें।",
+  },
+  ads_audience_agency: {
+    en: "Agency users cannot send contacts to ad platforms.",
+    ar: "لا يمكن لمستخدمي الوكالة إرسال جهات الاتصال إلى منصات الإعلانات.",
+    hi: "एजेंसी उपयोगकर्ता संपर्कों को विज्ञापन प्लैटफ़ॉर्म पर नहीं भेज सकते।",
+  },
+  ads_segment_other_brand: {
+    en: "Choose an active list or segment of the ad account's brand (or one for every brand).",
+    ar: "اختر قائمة أو شريحة نشطة لعلامة حساب الإعلانات (أو واحدة لكل العلامات).",
+    hi: "विज्ञापन खाते के ब्रांड की (या सभी ब्रांड की) कोई सक्रिय सूची या सेगमेंट चुनें।",
+  },
+  ads_terms_not_accepted: {
+    en: "The ad platform has not accepted customer lists for this account yet: accept its customer list terms on the platform, then try again.",
+    ar: "لم تقبل منصة الإعلانات قوائم العملاء لهذا الحساب بعد: وافق على شروط قوائم العملاء على المنصة ثم حاول مرة أخرى.",
+    hi: "विज्ञापन प्लैटफ़ॉर्म ने इस खाते के लिए अभी ग्राहक सूचियाँ स्वीकार नहीं की हैं: प्लैटफ़ॉर्म पर ग्राहक सूची की शर्तें स्वीकार करें, फिर दोबारा कोशिश करें।",
+  },
+  ads_lookalike_too_small: {
+    en: "The audience is too small for a look-alike. Add more people with consent first.",
+    ar: "الجمهور صغير جدًا لإنشاء جمهور مشابه. أضف أولًا مزيدًا من الأشخاص الموافقين.",
+    hi: "लुक-अलाइक के लिए ऑडियंस बहुत छोटी है। पहले सहमति वाले और लोग जोड़ें।",
+  },
+  ads_lookalike_not_supported: {
+    en: "This ad platform does not offer this kind of look-alike.",
+    ar: "لا تقدّم منصة الإعلانات هذه هذا النوع من الجماهير المشابهة.",
+    hi: "यह विज्ञापन प्लैटफ़ॉर्म इस तरह की लुक-अलाइक ऑडियंस नहीं देता।",
+  },
+  ads_platform_failed: {
+    en: "The ad platform did not answer. Please try again later.",
+    ar: "لم تستجب منصة الإعلانات. يرجى المحاولة لاحقًا.",
+    hi: "विज्ञापन प्लैटफ़ॉर्म ने जवाब नहीं दिया। कृपया बाद में दोबारा कोशिश करें।",
+  },
+  ads_audience_removed: {
+    en: "This audience was removed.",
+    ar: "تمت إزالة هذا الجمهور.",
+    hi: "यह ऑडियंस हटा दी गई है।",
+  },
+  ads_audience_lookalike: {
+    en: "A look-alike is made by the platform; it cannot be refreshed or copied.",
+    ar: "الجمهور المشابه تنشئه المنصة؛ لا يمكن تحديثه أو نسخه.",
+    hi: "लुक-अलाइक प्लैटफ़ॉर्म बनाता है; इसे रीफ़्रेश या कॉपी नहीं किया जा सकता।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

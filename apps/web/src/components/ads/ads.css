@@ -1,0 +1,65 @@
+/* M13: Ads — accounts, campaigns, audiences, the mock consent page and the account picker. Tokens and logical properties only. */
+.ads-stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+.ads-stack p {
+  margin: 0;
+}
+.ads-section {
+  margin-block-start: var(--sp-4);
+}
+.ads-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.ads-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.ads-toolbar .field {
+  min-inline-size: 200px;
+}
+.ads-toolbar-actions {
+  margin-inline-start: auto;
+}
+.ads-muted {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.ads-number {
+  font-variant-numeric: tabular-nums;
+}
+.ads-error {
+  color: var(--error);
+  font-size: var(--fs-small);
+}
+.ads-consent {
+  max-inline-size: 560px;
+  margin-inline: auto;
+}
+.ads-banner {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+  background: var(--surface-2);
+}
+.ads-scopes {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+}
+.ads-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-2);
+}
+.ads-list li {
+  border-block-end: 1px solid var(--line);
+  padding-block-end: var(--sp-2);
+}

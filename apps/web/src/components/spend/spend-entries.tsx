@@ -52,7 +52,7 @@ export function SpendEntries(props: { currency: string; source: SpendSourceName;
       render: (row) => (
         <span className="spend-line-cell">
           <span>
-            <bdi>{row.vendor}</bdi> {row.sample && <Chip>{t('spend.sample')}</Chip>} {row.imported && <Chip>{t('spend.imported')}</Chip>} {!row.counted && <Chip>{t('spend.notCounted')}</Chip>}
+            <bdi>{row.vendor}</bdi> {row.sample && <Chip>{t('spend.sample')}</Chip>} {row.imported && <Chip>{t('spend.imported')}</Chip>} {row.synced && <Chip>{t('spend.synced')}</Chip>} {!row.counted && <Chip>{t('spend.notCounted')}</Chip>}
           </span>
           {row.description && <span className="spend-muted spend-small"><bdi>{row.description}</bdi></span>}
         </span>
@@ -96,7 +96,7 @@ export function SpendEntries(props: { currency: string; source: SpendSourceName;
           rowKey={(row) => row.id}
           rowLabel={(row) => row.vendor}
           total={items.length}
-          onRowOpen={props.canEdit ? (row) => open(row) : undefined}
+          onRowOpen={props.canEdit ? (row) => (row.synced ? undefined : open(row)) : undefined}
           search={{ value: query, onChange: setQuery, placeholder: t('spend.search') }}
           filters={
             <>
@@ -106,7 +106,7 @@ export function SpendEntries(props: { currency: string; source: SpendSourceName;
           }
           rowActions={
             props.canEdit
-              ? (row) => [
+              ? (row) => row.synced ? [] : [
                   { id: 'edit', label: t('spend.edit'), icon: 'edit', onSelect: () => open(row) },
                   { id: 'remove', label: t('spend.remove'), icon: 'delete', danger: true, onSelect: () => setRemoving(row) },
                 ]

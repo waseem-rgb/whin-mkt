@@ -133,5 +133,8 @@
   "audit.type.socialPost": "सोशल पोस्ट",
   "audit.type.socialItem": "सोशल इनबॉक्स आइटम",
   "audit.type.socialKeyword": "लिसनिंग कीवर्ड",
-  "audit.type.socialListening": "सोशल लिसनिंग"
+  "audit.type.socialListening": "सोशल लिसनिंग",
+  "audit.type.adAccount": "विज्ञापन खाता",
+  "audit.type.adCampaign": "विज्ञापन अभियान",
+  "audit.type.adAudience": "विज्ञापन ऑडियंस"
 }

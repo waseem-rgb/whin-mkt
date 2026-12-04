@@ -133,5 +133,8 @@
   "audit.type.socialPost": "منشور اجتماعي",
   "audit.type.socialItem": "عنصر الوارد الاجتماعي",
   "audit.type.socialKeyword": "كلمة رصد",
-  "audit.type.socialListening": "الرصد الاجتماعي"
+  "audit.type.socialListening": "الرصد الاجتماعي",
+  "audit.type.adAccount": "حساب إعلانات",
+  "audit.type.adCampaign": "حملة إعلانية",
+  "audit.type.adAudience": "جمهور إعلاني"
 }

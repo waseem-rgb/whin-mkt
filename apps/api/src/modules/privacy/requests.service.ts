@@ -606,6 +606,8 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
    * { confirm: "ERASE" }: removes the person's data from the contact (names, email, phone, WhatsApp,
    * city, company, custom values, tags, event details), archives it and revokes its preference
    * links; keeps hashed tombstones of the email and phones and every consent record (WD-24).
+   * M13-02: setting erased_at fires the `ads.contact_recheck` trigger; the ads job then removes the
+   * person from every ad audience on its platform and deletes the kept hashes (WD-174).
    */
   async erase(company: CompanyContext, id: string, body: unknown): Promise<{ request: RightsRequest; history: RequestHistory[] }> {
     const { confirm } = objectWithOnly(body, ['confirm']);

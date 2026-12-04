@@ -335,6 +335,23 @@
     },
     "note": "Default posting times in UAE time (Monday to Friday week, Friday half day; evenings are busiest, later in Ramadan). A brand's own published posts replace them once there are enough (WD-149). Cabinet Resolution 56/2024 counts marketing messages on social media as telemarketing; public posts are not messages to a person, so the promotional window does not apply to them (WD-150)."
   },
+  "ads": {
+    "audiences": {
+      "requires": [
+        "profiling"
+      ],
+      "identifiers": {
+        "email": [
+          "email"
+        ],
+        "phone": [
+          "whatsapp",
+          "sms"
+        ]
+      }
+    },
+    "note": "Ad audiences (M13-02, WD-173): under the UAE PDPL a contact is sent to an ad platform as hashed identifiers only with current consent for personalised advertising (profiling), and each identifier only with consent for marketing on that channel (email; WhatsApp or SMS for the phone). An objection or withdrawal removes the person from the platform's audience within minutes."
+  },
   "forms": {
     "consentText": {
       "en": "Yes, I agree that {brand} may send me offers and news by {channel}. I can withdraw my consent or object to direct marketing at any time.",

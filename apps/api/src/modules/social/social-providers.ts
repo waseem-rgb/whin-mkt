@@ -3,7 +3,8 @@
 // mock's consent screen is a page of this app (/social-mock/<network>/authorize), its authorisation
 // code is signed here (HMAC, 10 minutes, bound to the state), and its tokens are random strings that
 // look like the network's. A live provider is not built; connecting live is refused.
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
+import { MockCodeSigner } from '../integrations/mock-oauth.js';
 import { mockExternalIds, mockKey, slugOf } from './social-mock-ids.js';
 import { NETWORK_RULES, NETWORKS, type Network } from './social-networks.js';
 
@@ -34,8 +35,6 @@ export interface SocialProvider {
   reply(input: ReplyInput, now: Date): ReplyResult;
 }
 
-const b64 = (value: string) => Buffer.from(value, 'utf8').toString('base64url');
-const unb64 = (value: string) => Buffer.from(value, 'base64url').toString('utf8');
 const TOKEN_PREFIX: Record<Network, string> = { facebook: 'EAAG', instagram: 'IGQV', linkedin: 'AQV', x: 'xoxm', youtube: 'ya29.' };
 const POST_URL: Record<Network, (handle: string, id: string) => string> = {
   facebook: (handle, id) => `https://facebook.mock.example/${handle}/posts/${id}`,
@@ -51,14 +50,15 @@ export const MOCK_FAIL_TAG = '#mockfail';
 export const MOCK_REVOKED = 'revoked';
 
 class MockProvider implements SocialProvider {
+  private readonly codes: MockCodeSigner;
+
   constructor(
     readonly network: Network,
     private readonly key: Buffer,
     private readonly webOrigin: string,
-  ) {}
-
-  private sign(payload: string): string {
-    return createHmac('sha256', this.key).update(`${this.network}.${payload}`).digest('base64url');
+  ) {
+    // The shared mock OAuth code (M13 reuses it): same format as before, scoped to the network.
+    this.codes = new MockCodeSigner(key, network);
   }
 
   authorizeUrl(input: { state: string; redirectUri: string; hint: string }): string {
@@ -78,8 +78,7 @@ class MockProvider implements SocialProvider {
   }
 
   issueCode(state: string, account: ProviderAccount, now: Date): string {
-    const payload = b64(JSON.stringify({ s: state, a: account, e: now.getTime() + 10 * 60_000 }));
-    return `${payload}.${this.sign(payload)}`;
+    return this.codes.issue(state, account, now);
   }
 
   private tokens(now: Date): TokenSet {
@@ -94,19 +93,9 @@ class MockProvider implements SocialProvider {
   }
 
   exchangeCode(code: string, state: string, now: Date) {
-    const [payload, signature] = code.split('.');
-    if (!payload || !signature) return null;
-    const expected = Buffer.from(this.sign(payload));
-    const given = Buffer.from(signature);
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-    let data: { s?: unknown; a?: ProviderAccount; e?: unknown };
-    try {
-      data = JSON.parse(unb64(payload));
-    } catch {
-      return null;
-    }
-    if (data.s !== state || typeof data.e !== 'number' || data.e < now.getTime() || !data.a?.externalId) return null;
-    return { tokens: this.tokens(now), account: { externalId: String(data.a.externalId).slice(0, 100), handle: String(data.a.handle).slice(0, 100), displayName: String(data.a.displayName).slice(0, 120) } };
+    const account = this.codes.read<ProviderAccount>(code, state, now);
+    if (!account?.externalId) return null;
+    return { tokens: this.tokens(now), account: { externalId: String(account.externalId).slice(0, 100), handle: String(account.handle).slice(0, 100), displayName: String(account.displayName).slice(0, 120) } };
   }
 
   refresh(refreshToken: string, now: Date): TokenSet | null {

@@ -120,6 +120,9 @@ const RECORD_TYPES = [
   "social_item",
   "social_keyword",
   "social_listening",
+  "ad_account",
+  "ad_campaign",
+  "ad_audience",
 ];
 
 function camel(code: string): string {
