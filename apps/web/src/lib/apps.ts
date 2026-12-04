@@ -76,7 +76,10 @@ export function appsFor(who: { permissions: readonly string[] } | null | undefin
  * Given the person (M00-05), apps they may not open are left out.
  */
 export function favouritesFrom(saved: string[] | null, who?: { permissions: readonly string[] } | null): MktApp[] {
-  const ids = [...new Set(saved ?? DEFAULT_FAVOURITES)];
+  // An empty saved list (or one with no app we still know) falls back to the defaults, so Home's
+  // Top apps and the tab bar are never left empty.
+  const known = (saved ?? []).filter((id) => appById(id));
+  const ids = [...new Set(known.length > 0 ? known : DEFAULT_FAVOURITES)];
   return ids
     .map((id) => appById(id))
     .filter((app): app is MktApp => Boolean(app))

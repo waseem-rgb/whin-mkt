@@ -39,7 +39,8 @@ describe('app registry (M00-03)', () => {
   it('Favourites keep the saved order, drop unknown apps and default to the prototype list', () => {
     expect(favouritesFrom(null).map((app) => app.id)).toEqual(DEFAULT_FAVOURITES);
     expect(favouritesFrom(['inbox', 'nope', 'home']).map((app) => app.id)).toEqual(['inbox', 'home']);
-    expect(favouritesFrom([])).toEqual([]);
+    expect(favouritesFrom([]).map((app) => app.id)).toEqual(DEFAULT_FAVOURITES);
+    expect(favouritesFrom(['nope']).map((app) => app.id)).toEqual(DEFAULT_FAVOURITES);
     expect(favouritesFrom(['inbox', 'inbox']).map((app) => app.id)).toEqual(['inbox']);
   });
 
