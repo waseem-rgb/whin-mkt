@@ -10,7 +10,7 @@
 // Mock connections use the same signatures with secrets made here; the simulated platform also
 // puts the lead inside the webhook (`mock_lead`), because there is no Graph / LinkedIn API on this
 // computer. A live connection never reads an inline lead and never calls a platform (WD-80).
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const AD_PLATFORMS = ['meta', 'google', 'linkedin'] as const;
 export type AdPlatform = (typeof AD_PLATFORMS)[number];
@@ -101,7 +101,8 @@ export const isYes = (value: unknown) => value === true || (typeof value === 'st
 
 /** The answers the mock platform gives every sample lead (fake person, .example address). */
 function samplePerson(suffix: string) {
-  const n = parseInt(suffix.slice(0, 7), 16) % 10_000_000;
+  // Hash the suffix: callers pass base-36 ids, and reading them as hex made many ids share one number (or NaN).
+  const n = parseInt(createHash('sha256').update(suffix).digest('hex').slice(0, 12), 16) % 10_000_000;
   return { name: `Sample Lead ${suffix}`, email: `ad.lead.${suffix}@example.in`, phone: `+91700${String(n).padStart(7, '0')}`, city: 'Pune', need: 'Sofa set for a new flat', budget: '₹50,000' };
 }
 
