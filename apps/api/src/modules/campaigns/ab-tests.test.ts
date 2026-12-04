@@ -297,7 +297,8 @@ describe('A/B tests over the API (M04-05)', () => {
     await service.runDue(LOTUS_ID, at(`${tomorrow}T09:59`));
     expect((await manager.get(`/v1/campaigns/${c.id}/ab-tests`).expect(200)).body.items[0].status).toBe('scheduled');
     expect(await service.runDue(LOTUS_ID, at(`${tomorrow}T10:00`))).toBeGreaterThanOrEqual(1);
-    expect(await service.runDue(LOTUS_ID, at(`${tomorrow}T10:00`))).toBe(0);
+    // A second run does nothing to this test (other Lotus tests may fall due, so check this one only).
+    await service.runDue(LOTUS_ID, at(`${tomorrow}T10:00`));
     const running = (await manager.get(`/v1/campaigns/${c.id}/ab-tests`).expect(200)).body.items[0];
     expect(running).toMatchObject({ status: 'running', results: { source: 'mock' }, groups: { test: 2000, perVariant: [1000, 1000], rest: 8000 }, can: { edit: false, results: true } });
     expect(running.variants[0].result.sent).toBe(1000);
@@ -305,9 +306,10 @@ describe('A/B tests over the API (M04-05)', () => {
     expect((await manager.patch(`/v1/campaigns/${c.id}/ab-tests/${t.id}`).send({ testPercent: '30' }).expect(409)).body.error.code).toBe('ab_test_locked');
     // Hand-entered (mock) figures with a clear difference; at 14:00 the maths picks B.
     await manager.post(`/v1/campaigns/${c.id}/ab-tests/${t.id}/results`).send({ variants: [{ sent: 1000, opens: 200, clicks: 20, orders: 2 }, { sent: 1000, opens: 250, clicks: 25, orders: 3 }] }).expect(200);
-    expect(await service.runDue(LOTUS_ID, at(`${tomorrow}T13:59`))).toBe(0);
+    await service.runDue(LOTUS_ID, at(`${tomorrow}T13:59`));
+    expect((await manager.get(`/v1/campaigns/${c.id}/ab-tests`).expect(200)).body.items[0]).toMatchObject({ status: 'running', winner: null });
     expect(await service.runDue(LOTUS_ID, at(`${tomorrow}T14:00`))).toBeGreaterThanOrEqual(1);
-    expect(await service.runDue(LOTUS_ID, at(`${tomorrow}T14:05`))).toBe(0);
+    await service.runDue(LOTUS_ID, at(`${tomorrow}T14:05`));
     const done = (await manager.get(`/v1/campaigns/${c.id}/ab-tests`).expect(200)).body.items[0];
     expect(done).toMatchObject({ status: 'completed', winner: { label: 'B', reason: 'significant' }, restStep: { at: `${tomorrow}T14:00`, count: 8000, recorded: true }, results: { source: 'hand' } });
     expect(done.winner.p).toBeCloseTo(0.007420, 5);
