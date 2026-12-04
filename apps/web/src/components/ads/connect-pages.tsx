@@ -168,7 +168,7 @@ export function AccountPicker(props: { grant: Grant | null }) {
                 onChange={(event) => setPicked((now) => (event.target.checked ? [...now, choice.externalId] : now.filter((id) => id !== choice.externalId)))}
               />
               <p className="ads-muted">
-                <bdi dir="ltr">{choice.externalId}</bdi>
+                <bdi dir="ltr" className="ads-code">{choice.externalId}</bdi>
                 {choice.connected && ` · ${t('ads.picker.already')}`}
                 {choice.otherCurrency && ` · ${t('ads.picker.otherCurrency', { currency: grant.companyCurrency })}`}
               </p>

@@ -230,7 +230,7 @@ function AccountSheet(props: { id: string; currency: string; timeZone: string; g
           <FactList
             facts={[
               { id: 'state', label: t('ads.account.status'), value: <StatusChip tone={ACCOUNT_TONES[account.state]}>{t(`ads.account.state.${codePart(account.state)}` as MessageKey)}</StatusChip> },
-              { id: 'id', label: t('ads.account.externalId'), value: <bdi dir="ltr">{account.externalId}</bdi> },
+              { id: 'id', label: t('ads.account.externalId'), value: <bdi dir="ltr" className="ads-code">{account.externalId}</bdi> },
               { id: 'brand', label: t('ads.brand'), value: account.brand.name },
               { id: 'currency', label: t('ads.account.currency'), value: account.currency },
               { id: 'access', label: t('ads.account.access'), value: account.refreshes ? t('ads.account.renews') : account.tokenExpiresAt ? t('ads.account.endsOn', { date: when(account.tokenExpiresAt) }) : '' },

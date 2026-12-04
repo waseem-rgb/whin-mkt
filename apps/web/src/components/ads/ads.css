@@ -63,3 +63,6 @@
   border-block-end: 1px solid var(--line);
   padding-block-end: var(--sp-2);
 }
+.ads-code {
+  overflow-wrap: anywhere;
+}
