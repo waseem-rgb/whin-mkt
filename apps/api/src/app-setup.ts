@@ -7,7 +7,7 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddleware } from './modules/identity/client-ip.js';
-import { AD_LEAD_WEBHOOK_ROUTE, EMAIL_WEBHOOK_ROUTE, JOURNEY_API_ROUTE, LEAD_WEBHOOK_ROUTE, MISSED_CALL_WEBHOOK_ROUTE, MESSAGING_WEBHOOK_ROUTE, SITE_LEAD_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
+import { AD_LEAD_WEBHOOK_ROUTE, EMAIL_WEBHOOK_ROUTE, JOURNEY_API_ROUTE, LEAD_WEBHOOK_ROUTE, MISSED_CALL_WEBHOOK_ROUTE, MESSAGING_WEBHOOK_ROUTE, SITE_LEAD_WEBHOOK_ROUTE, SOCIAL_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
 import { requestContextMiddleware } from './modules/audit/request-context.js';
 
 /**
@@ -50,6 +50,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   server.post(AD_LEAD_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   server.post(MISSED_CALL_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   server.post(SITE_LEAD_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
+  // M12-03: social networks' webhooks (comments, direct messages, mentions), signed over their exact bytes.
+  server.post(SOCIAL_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // M09-02: signed API enrolment into a journey.
   server.post(JOURNEY_API_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // M08-09: a lead CSV upload arrives as base64 JSON.

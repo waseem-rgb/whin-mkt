@@ -117,3 +117,41 @@
 .social-pre {
   white-space: pre-wrap;
 }
+/* M12-03: the test-only "simulate incoming" box. */
+.social-mock-box {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+  background: var(--surface-2);
+}
+/* M12-04: listening — keywords beside alerts and the weekly summary. */
+.social-listening-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+.social-keywords {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.social-keywords > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-block: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+}
+.social-keywords > li:last-child {
+  border-block-end: 0;
+}
+@media (max-width: 1024px) {
+  .social-listening-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -129,5 +129,8 @@
   "audit.type.pageAnalytics": "Page analytics",
   "audit.type.seoCheck": "SEO check",
   "audit.type.socialAccount": "Social account",
-  "audit.type.socialPost": "Social post"
+  "audit.type.socialPost": "Social post",
+  "audit.type.socialItem": "Social inbox item",
+  "audit.type.socialKeyword": "Listening keyword",
+  "audit.type.socialListening": "Social listening"
 }

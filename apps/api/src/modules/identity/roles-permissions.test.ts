@@ -145,6 +145,8 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/missed-calls/:id',
         // M08-07: a lead site's signed webhook (enquiries and forwarded notification emails).
         'POST /v1/public/site-leads/:id',
+        // M12-03: the social networks' webhook, signed by the network (Whinora-Signature HMAC).
+        'POST /v1/public/social-webhooks/:accountId',
         // M08-02 / M08-03: published landing pages, the site script and its hits, pop-up frames, and
         // the unguessable public picture addresses (the public key / token is the key; nothing private).
         'GET /v1/public/assets/:token',

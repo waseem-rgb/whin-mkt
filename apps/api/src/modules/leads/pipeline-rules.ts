@@ -45,6 +45,8 @@ export const SOURCES = [
   'site_bayut',
   'site_propertyfinder',
   'site_dubizzle',
+  // M12-03: a comment, direct message or mention turned into a lead from the social inbox.
+  'social',
 ] as const;
 export type LeadSource = (typeof SOURCES)[number];
 

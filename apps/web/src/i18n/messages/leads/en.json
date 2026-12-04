@@ -354,5 +354,6 @@
   "leads.qualifying.event.window-closed": "not sent, the 24-hour window is closed",
   "leads.qualifying.event.blocked": "stopped by the Compliance guard",
   "leads.qualifying.event.failed": "could not be sent",
-  "leads.qualifying.event.expired": "no answer in 24 hours"
+  "leads.qualifying.event.expired": "no answer in 24 hours",
+  "leads.source.social": "Social inbox"
 }

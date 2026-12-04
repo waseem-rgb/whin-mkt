@@ -10,6 +10,9 @@
 //    temporary failure is tried again after 1, 5 and 15 minutes; after the last try (or a permanent
 //    failure) the version is Failed and the Inbox is told (social.publish-failed). The post is
 //    Published when every version is, Failed when any failed.
+// M12-03 / M12-04: the same job sends the inbox's queued answers (the outbox) and, about every 15
+// minutes per company, asks the listening source for new mentions (then the spike check and the
+// weekly summary).
 // Public posts are not messages to a person: the promotional window does not apply (WD-150, the
 // country pack says so); their text passed the brand checks and an approval before.
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
@@ -19,6 +22,8 @@ import { AGENTS } from '../ai/agents.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { ACCOUNT_SELECT, type AccountRow, SocialAccountsService } from './social-accounts.service.js';
+import { SocialInboxService } from './social-inbox.service.js';
+import { SocialListeningService } from './social-listening.service.js';
 import { finalText } from './social-networks.js';
 import type { PublishResult } from './social-providers.js';
 import { POST_SELECT, type PostRow, type TargetRow } from './social-posts.service.js';
@@ -29,6 +34,7 @@ export const SOCIAL_TICK_SECONDS = 15;
 export const RETRY_MINUTES = [1, 5, 15];
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
 const TOKEN_CHECK_EVERY_MS = 10 * 60_000;
+const LISTENING_EVERY_MS = 15 * 60_000;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const NOBODY = '00000000-0000-0000-0000-000000000000';
 
@@ -40,12 +46,15 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<unknown> | null = null;
   private readonly tokensCheckedAt = new Map<string, number>();
+  private readonly listenedAt = new Map<string, number>();
 
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(InboxService) private readonly inbox: InboxService,
     @Inject(SocialAccountsService) private readonly accounts: SocialAccountsService,
+    @Inject(SocialInboxService) private readonly socialInbox: SocialInboxService,
+    @Inject(SocialListeningService) private readonly listening: SocialListeningService,
   ) {}
 
   onModuleInit(): void {
@@ -101,6 +110,11 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
         await this.accounts.checkTokens(id, now).catch((error: Error) => this.logger.warn(`Token check failed: ${error.message.split('\n')[0]}`));
       }
       published += await this.runCompany(id, options);
+      await this.socialInbox.deliver(id, { now }).catch((error: Error) => this.logger.warn(`Social answers failed: ${error.message.split('\n')[0]}`));
+      if (now.getTime() - (this.listenedAt.get(id) ?? 0) >= LISTENING_EVERY_MS) {
+        this.listenedAt.set(id, now.getTime());
+        await this.listening.poll(id, { now }).catch((error: Error) => this.logger.warn(`Listening failed: ${error.message.split('\n')[0]}`));
+      }
     }
     return published;
   }

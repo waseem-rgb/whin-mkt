@@ -13,6 +13,9 @@ export type PublishInput = { accessToken: string; account: ProviderAccount; text
 export type PublishResult =
   | { ok: true; externalId: string; url: string; metrics: { reach: number; engagement: number } }
   | { ok: false; code: 'token_expired' | 'rate_limited' | 'temporary' | 'rejected'; retry: boolean };
+/** M12-03: an answer to a comment, a direct message or a mention, sent back through the network. */
+export type ReplyInput = { accessToken: string; account: ProviderAccount; kind: 'comment' | 'dm' | 'mention'; inReplyTo: string; authorId: string; text: string };
+export type ReplyResult = { ok: true; externalId: string; url: string | null } | { ok: false; code: 'token_expired' | 'rate_limited' | 'temporary' | 'rejected'; retry: boolean };
 
 export interface SocialProvider {
   readonly network: Network;
@@ -27,6 +30,8 @@ export interface SocialProvider {
   /** A new access token from the refresh token (networks that have one); null when refused. */
   refresh(refreshToken: string, now: Date): TokenSet | null;
   publish(input: PublishInput, now: Date): PublishResult;
+  /** M12-03: answers a comment (a public reply), a mention (a public reply) or a direct message. */
+  reply(input: ReplyInput, now: Date): ReplyResult;
 }
 
 const b64 = (value: string) => Buffer.from(value, 'utf8').toString('base64url');
@@ -117,6 +122,14 @@ class MockProvider implements SocialProvider {
     const seed = createHmac('sha256', this.key).update(input.text).digest();
     const reach = 400 + (seed.readUInt16BE(0) % 4000);
     return { ok: true, externalId: id, url: POST_URL[this.network](input.account.handle.replace(/^@/, ''), id), metrics: { reach, engagement: Math.round(reach * (0.01 + (seed[2]! % 60) / 1000)) } };
+  }
+
+  reply(input: ReplyInput, now: Date): ReplyResult {
+    if (!input.accessToken.startsWith(TOKEN_PREFIX[this.network])) return { ok: false, code: 'token_expired', retry: false };
+    if (input.text.toLowerCase().includes(MOCK_FAIL_TAG)) return { ok: false, code: 'temporary', retry: true };
+    const id = `r${now.getTime().toString(36)}${randomBytes(4).toString('hex')}`;
+    // A direct message has no public address; a public reply does.
+    return { ok: true, externalId: id, url: input.kind === 'dm' ? null : POST_URL[this.network](input.account.handle.replace(/^@/, ''), id) };
   }
 }
 

@@ -129,5 +129,8 @@
   "audit.type.pageAnalytics": "पेज एनालिटिक्स",
   "audit.type.seoCheck": "SEO जाँच",
   "audit.type.socialAccount": "सोशल खाता",
-  "audit.type.socialPost": "सोशल पोस्ट"
+  "audit.type.socialPost": "सोशल पोस्ट",
+  "audit.type.socialItem": "सोशल इनबॉक्स आइटम",
+  "audit.type.socialKeyword": "लिसनिंग कीवर्ड",
+  "audit.type.socialListening": "सोशल लिसनिंग"
 }

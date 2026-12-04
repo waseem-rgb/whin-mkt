@@ -2237,6 +2237,36 @@ const MESSAGES = {
     ar: "النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات). راجع الفحوص.",
     hi: "टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या दावे)। जाँच देखें।",
   },
+  social_dm_window_closed: {
+    en: "More than 24 hours have passed since this person last wrote. The network allows no new direct message now; answer when they write again.",
+    ar: "مرّت أكثر من 24 ساعة منذ آخر رسالة من هذا الشخص. لا تسمح الشبكة الآن برسالة مباشرة جديدة؛ أجب عندما يكتب مرة أخرى.",
+    hi: "इस व्यक्ति के आख़िरी संदेश को 24 घंटे से ज़्यादा हो गए हैं। नेटवर्क अभी नया डायरेक्ट मैसेज नहीं भेजने देता; जब वे फिर लिखें तब जवाब दें।",
+  },
+  social_lead_exists: {
+    en: "A lead was already made from this item.",
+    ar: "تم إنشاء عميل محتمل من هذا العنصر من قبل.",
+    hi: "इस आइटम से लीड पहले ही बन चुकी है।",
+  },
+  social_mock_only: {
+    en: "This works only with a test (mock) account on this computer.",
+    ar: "يعمل هذا فقط مع حساب تجريبي على هذا الجهاز.",
+    hi: "यह केवल इस कंप्यूटर के टेस्ट (मॉक) खाते के साथ काम करता है।",
+  },
+  social_keyword_limit: {
+    en: "A brand can listen for at most 10 keywords. Remove one first.",
+    ar: "يمكن للعلامة متابعة 10 كلمات مفتاحية كحد أقصى. احذف واحدة أولاً.",
+    hi: "एक ब्रांड अधिकतम 10 कीवर्ड सुन सकता है। पहले एक हटाएँ।",
+  },
+  social_keyword_exists: {
+    en: "This brand already listens for this keyword.",
+    ar: "هذه العلامة تتابع هذه الكلمة المفتاحية بالفعل.",
+    hi: "यह ब्रांड इस कीवर्ड को पहले से सुन रहा है।",
+  },
+  social_keyword_invalid: {
+    en: "A keyword has 2 to 60 characters, with at least one letter or digit.",
+    ar: "تتكون الكلمة المفتاحية من 2 إلى 60 حرفًا، وفيها حرف أو رقم واحد على الأقل.",
+    hi: "कीवर्ड में 2 से 60 अक्षर हों, जिनमें कम से कम एक अक्षर या अंक हो।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

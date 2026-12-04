@@ -23,3 +23,11 @@ export function mockExternalIds(key: Buffer, network: string, brandName: string)
   if (network === 'youtube') return [`UC${base.slice(0, 22)}`, `UC${base.slice(22, 44)}`];
   return [id(0), id(1)];
 }
+
+/**
+ * M12-03: the signing secret of one connected account's mock webhook (comments, messages, mentions).
+ * Derived, never stored: the mock network and WHIN-MKT both work it out from the integrations key.
+ */
+export function mockWebhookSecret(key: Buffer, accountId: string): string {
+  return createHmac('sha256', key).update(`social webhook:${accountId}`).digest('hex');
+}

@@ -129,5 +129,8 @@
   "audit.type.pageAnalytics": "تحليلات الصفحات",
   "audit.type.seoCheck": "فحص تحسين محركات البحث",
   "audit.type.socialAccount": "حساب اجتماعي",
-  "audit.type.socialPost": "منشور اجتماعي"
+  "audit.type.socialPost": "منشور اجتماعي",
+  "audit.type.socialItem": "عنصر الوارد الاجتماعي",
+  "audit.type.socialKeyword": "كلمة رصد",
+  "audit.type.socialListening": "الرصد الاجتماعي"
 }

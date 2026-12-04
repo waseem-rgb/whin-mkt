@@ -116,6 +116,9 @@ const RECORD_TYPES = [
   "seo_check",
   "social_account",
   "social_post",
+  "social_item",
+  "social_keyword",
+  "social_listening",
 ];
 
 function camel(code: string): string {

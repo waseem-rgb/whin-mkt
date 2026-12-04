@@ -49,6 +49,8 @@ export const AI_LIMITS = {
   'analytics.weekly_report': 2,
   // M11-05: the Content agent's SEO title and description for a landing page.
   'seo.suggest': 20,
+  // M12-03: the Social & inbox agent's answer draft in the social inbox.
+  'social.draft': 20,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

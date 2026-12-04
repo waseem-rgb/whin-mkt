@@ -648,6 +648,14 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
       await client.query(`UPDATE pipeline.records SET title = 'erased', note = NULL, details = '{}', ai_summary = '{}', ai_line = '{}', updated_at = now() WHERE contact_id = $1`, [row.contact_id]);
       await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [row.contact_id]);
+      // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
+      // every item of the same person on the same account, not only the one the lead came from.
+      await client.query(
+        `DELETE FROM social.inbox_items i USING (SELECT DISTINCT account_id, author_id FROM social.inbox_items WHERE contact_id = $1) p
+          WHERE i.account_id = p.account_id AND i.author_id = p.author_id`,
+        [row.contact_id],
+      );
+      await client.query('DELETE FROM social.inbox_items WHERE contact_id = $1', [row.contact_id]);
       // M07-07: their push subscriptions stop and lose the device address and keys.
       await client.query(`UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, now()), endpoint = 'https://erased.invalid/' || id, p256dh = NULL, auth = NULL WHERE contact_id = $1`, [row.contact_id]);
       // M11-01: their website visits (visitor ids and every page view / event of them) go; their

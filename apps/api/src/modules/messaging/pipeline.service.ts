@@ -53,6 +53,10 @@ export type NewRecord = {
   note: string | null;
   owner: { id: string; name: string; email: string | null } | null;
   dueOn: string | null;
+  /** M12-03: where the lead came from (default: a WhatsApp / SMS conversation). */
+  source?: 'conversation' | 'social';
+  /** M12-03: what the source allows (default: service replies only); a social item gives none (WD-155). */
+  consentBasis?: 'service_reply_only' | 'none';
 };
 
 const COLUMNS = `id, kind, title, note, status, owner_id, owner_name, to_char(due_on, 'YYYY-MM-DD') AS due_on, system, crm_id, created_at, created_by_name`;
@@ -83,7 +87,7 @@ export class PipelineService {
       const crm = await this.integrations.crm(company.tenantId);
       try {
         if (input.kind === 'lead') {
-          crmId = (await crm.handOffLead({ marketingLeadId: id, contactId: input.contactId, score: 0, campaignId: null, source: 'whatsapp_sms_conversation', note: input.note ?? input.title })).id;
+          crmId = (await crm.handOffLead({ marketingLeadId: id, contactId: input.contactId, score: 0, campaignId: null, source: input.source === 'social' ? 'social_inbox' : 'whatsapp_sms_conversation', note: input.note ?? input.title })).id;
         } else {
           const due = input.dueOn ?? new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
           crmId = (await crm.createTask({ reference: id, contactId: input.contactId, title: input.title, dueAt: `${due}T09:00:00Z`, assigneeEmail: input.owner?.email ?? null })).id;
@@ -96,8 +100,8 @@ export class PipelineService {
     }
     return this.database.inTenant(company.tenantId, async (client) => {
       const { rows } = await client.query<RecordRow>(
-        `INSERT INTO pipeline.records (id, kind, brand_id, contact_id, conversation_id, title, note, status, owner_id, owner_name, due_on, system, crm_id, created_by, created_by_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ${COLUMNS}`,
+        `INSERT INTO pipeline.records (id, kind, brand_id, contact_id, conversation_id, title, note, status, owner_id, owner_name, due_on, system, crm_id, created_by, created_by_name, source, consent_basis)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING ${COLUMNS}`,
         [
           id,
           input.kind,
@@ -114,13 +118,15 @@ export class PipelineService {
           crmId,
           company.userId,
           company.userName,
+          input.source ?? 'conversation',
+          input.consentBasis ?? 'service_reply_only',
         ],
       );
       await this.audit.record(client, {
         action: 'create',
         record: { type: 'pipeline_record', id, label: input.kind },
         // The title and note may name the person: not kept in the log.
-        after: { kind: input.kind, system: crmId ? 'crm' : 'built_in', crmId, conversationId: input.conversationId, contactId: input.contactId, owner: input.owner?.name ?? null, dueOn: input.dueOn },
+        after: { kind: input.kind, system: crmId ? 'crm' : 'built_in', crmId, source: input.source ?? 'conversation', conversationId: input.conversationId, contactId: input.contactId, owner: input.owner?.name ?? null, dueOn: input.dueOn },
       });
       return view(rows[0]!);
     });
