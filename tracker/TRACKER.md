@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 101 of 106 stories done (95%) · To do: 4 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 101
+**Progress:** 101 of 106 stories done (95%) · To do: 4 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 101
 
 ## Modules
 
@@ -246,7 +246,7 @@ NPS, CSAT, survey builder, results feeding segments and CRM tasks.
 | --- | --- | --- | --- | --- | --- | --- |
 | M16-01 | NPS and CSAT surveys | Must | M | Done | `story/M16-01-nps-and-csat-surveys` | 2026-12-04 |
 | M16-02 | Survey builder | Should | M | Done | `story/M16-02-survey-builder` | 2026-12-04 |
-| M16-03 | Feedback to segments and CRM | Must | S | In progress | `story/M16-03-feedback-to-segments-and-crm` |  |
+| M16-03 | Feedback to segments and CRM | Must | S | Built | `story/M16-03-feedback-to-segments-and-crm` |  |
 
 ## M17 · Autopilot and advanced AI — Not started
 
