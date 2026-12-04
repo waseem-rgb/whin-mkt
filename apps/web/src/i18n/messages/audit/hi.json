@@ -114,6 +114,7 @@
   "audit.action.activate": "लाइव किया",
   "audit.action.pause": "रोका",
   "audit.action.resume": "फिर शुरू किया",
+  "audit.action.draft": "AI ड्राफ़्ट बनाया",
   "audit.action.stop": "बंद किया",
   "audit.type.journey": "जर्नी",
   "audit.type.journeyEnrolment": "जर्नी नामांकन",

@@ -6,7 +6,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { ACCOUNT_TONES, codePart, type AccountDetail, type AccountsAnswer, type Network, NETWORKS, type SocialAccount } from '@/lib/social';
+import { ACCOUNT_TONES, codePart, type AccountDetail, type AccountsAnswer, ltr, type Network, NETWORKS, type SocialAccount } from '@/lib/social';
 
 /** Starts the network's consent (our own mock page): new account, or reconnecting one. */
 export async function startConnect(body: { brandId: string; network: Network; language?: string } | { accountId: string }) {
@@ -20,6 +20,9 @@ export async function startConnect(body: { brandId: string; network: Network; la
  * page), each account's state (Connected, Access ends soon, Needs reconnect), who may post to it,
  * reconnect and disconnect. Tokens never reach the screen.
  */
+/** Accounts whose "connected" toast was shown (module level: survives a remount). */
+const toasted = new Set<string>();
+
 export function AccountsPanel(props: { initial: AccountsAnswer; timeZone: string; connected: string | null }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -36,8 +39,10 @@ export function AccountsPanel(props: { initial: AccountsAnswer; timeZone: string
   }
 
   useEffect(() => {
-    if (props.connected) toast.show({ tone: 'success', message: t('social.connect.done') });
-    // Once, for the account just connected.
+    // Once per account just connected, also when development mode runs effects twice (M12 CW11).
+    if (!props.connected || toasted.has(props.connected)) return;
+    toasted.add(props.connected);
+    toast.show({ tone: 'success', message: t('social.connect.done') });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -69,7 +74,7 @@ export function AccountsPanel(props: { initial: AccountsAnswer; timeZone: string
           rowKey={(row) => row.id}
           onRowOpen={(row) => setOpenId(row.id)}
           columns={[
-            { id: 'account', header: t('social.account.name'), value: (row) => `${row.displayName} · ${row.handle}`, render: (row) => <span><bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.handle}</bdi></span>, mobile: 'title', sortable: true },
+            { id: 'account', header: t('social.account.name'), value: (row) => `${row.displayName} · ${ltr(row.handle)}`, render: (row) => <span><bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.handle}</bdi></span>, mobile: 'title', sortable: true },
             { id: 'network', header: t('social.account.network'), value: (row) => networkName(row.network), mobile: 'subtitle', sortable: true },
             { id: 'brand', header: t('social.brand'), value: (row) => row.brand.name, sortable: true, desktopOnly: true },
             { id: 'language', header: t('social.account.language'), value: (row) => t(`social.language.${row.language}` as MessageKey), desktopOnly: true },

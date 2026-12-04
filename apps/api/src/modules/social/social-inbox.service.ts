@@ -16,13 +16,14 @@
 // Direct messages are private: their words and sender show only with contacts:view; comments and
 // mentions are public posts on the network (WD-153). Every change is audited.
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import type { Language } from '../../errors/messages.js';
+import { AGENTS } from '../ai/agents.js';
 import { AgentsService } from '../ai/agents.service.js';
 import { AiGateway } from '../ai/ai-gateway.js';
 import { BrandVoiceService } from '../ai/brand-voice.service.js';
@@ -35,6 +36,7 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { countCall, peekCalls, WEBHOOK_LIMITS } from '../integrations/webhook-limits.js';
 import { SIGNATURE_HEADER, signWebhookBody, verifyWebhookSignature } from '../integrations/webhook-signature.js';
 import { cleanTags } from '../messaging/conversation-rules.js';
+import { InboxService } from '../inbox/inbox.service.js';
 import { ConversationsService } from '../messaging/conversations.service.js';
 import { PipelineService } from '../messaging/pipeline.service.js';
 import { ACCOUNT_SELECT, type AccountRow, SocialAccountsService } from './social-accounts.service.js';
@@ -49,6 +51,8 @@ export const REPLY_RETRY_MINUTES = [1, 5];
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
 const MAX_EVENTS = 50;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
+const NOBODY = '00000000-0000-0000-0000-000000000000';
+export const SOCIAL_REPLY_FAILED = 'social.reply-failed';
 
 type ItemRow = {
   id: string;
@@ -108,6 +112,7 @@ type ReplyRow = {
   external_url: string | null;
   sent_at: Date | null;
   ai_drafted: boolean;
+  created_by: string | null;
   created_by_name: string;
   created_at: Date;
 };
@@ -125,7 +130,7 @@ const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ar: 'Arabic', 
 export const SOCIAL_DRAFT_REASONS = ['answers_question', 'brand_voice', 'window_open', 'window_closed', 'asks_detail', 'thanks', 'negative', 'flagged'] as const;
 
 @Injectable()
-export class SocialInboxService {
+export class SocialInboxService implements OnModuleInit {
   private readonly key: Buffer;
 
   constructor(
@@ -138,8 +143,30 @@ export class SocialInboxService {
     @Inject(AgentsService) private readonly agents: AgentsService,
     @Inject(BrandVoiceService) private readonly voices: BrandVoiceService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(InboxService) private readonly inbox: InboxService,
   ) {
     this.key = mockKey(config.integrationsKey);
+  }
+
+  onModuleInit(): void {
+    this.inbox.registerType(SOCIAL_REPLY_FAILED, {
+      permission: 'sends:send',
+      notice: true,
+      describe: {
+        name: { en: 'Social answer not sent', ar: 'لم يُرسل رد اجتماعي', hi: 'सोशल जवाब नहीं भेजा गया' },
+        fields: {
+          account: { en: 'Account', ar: 'الحساب', hi: 'खाता' },
+          network: { en: 'Network', ar: 'الشبكة', hi: 'नेटवर्क' },
+        },
+        reasons: {
+          social_reply_no_access: {
+            en: 'An answer by {person} on {account} ({network}) was not sent: {person} may no longer post to this account. Someone who may post to it can answer again from the social inbox.',
+            ar: 'لم يُرسل رد كتبه {person} على {account} ({network}): لم يعد {person} مسموحًا له بالنشر على هذا الحساب. يمكن لمن يُسمح له بالنشر عليه الرد مجددًا من صندوق الوارد الاجتماعي.',
+            hi: '{account} ({network}) पर {person} का जवाब नहीं भेजा गया: {person} अब इस खाते पर पोस्ट नहीं कर सकते। जो इस पर पोस्ट कर सकता है, वह सोशल इनबॉक्स से फिर से जवाब दे सकता है।',
+          },
+        },
+      },
+    });
   }
 
   /** The mock network's signing secret for an account's webhook (never stored, never shown). */
@@ -171,8 +198,9 @@ export class SocialInboxService {
     if (clientIp) await this.limit(`social-webhook-ip:${clientIp}`, WEBHOOK_LIMITS.perAddress);
     const account = await this.webhookAccount(accountId);
     if (!account || account.mode !== 'mock') throw new ApiError(401, 'webhook_signature_invalid');
-    const failures = `social-webhook-failed:${clientIp ?? 'unknown'}:${account.id}`;
-    await this.limit(failures, WEBHOOK_LIMITS.failedPerAddress, false);
+    // Failed signatures are counted per account; a correctly signed delivery is never held back by
+    // them (behind the web proxy every caller shares one address: M12 system test CW12).
+    const failures = `social-webhook-failed:${account.id}`;
     const raw = rawBody.toString('utf8');
     const check = verifyWebhookSignature(headers[SIGNATURE_HEADER], raw, [this.webhookSecret(account.id)], now);
     if (!check.ok) {
@@ -519,7 +547,7 @@ export class SocialInboxService {
   }
 
   private async sendOne(tenantId: string, reply: ReplyRow, now: Date): Promise<boolean> {
-    const { item, account, window } = await this.database.inTenant(tenantId, async (client) => {
+    const { item, account, window, allowed } = await this.database.inTenant(tenantId, async (client) => {
       const item = (await client.query<ItemRow>(`${ITEM_SELECT} WHERE i.id = $1`, [reply.item_id])).rows[0]!;
       let account = (await client.query<AccountRow>(`${ACCOUNT_SELECT} WHERE a.id = $1 FOR UPDATE OF a`, [reply.account_id])).rows[0]!;
       if (account.status === 'connected' && account.refresh_token_sealed && account.token_expires_at && account.token_expires_at.getTime() <= now.getTime() + 60_000) {
@@ -531,10 +559,13 @@ export class SocialInboxService {
         const last = (await client.query<{ at: Date }>(`SELECT max(received_at) AS at FROM social.inbox_items WHERE account_id = $1 AND author_id = $2 AND kind = 'dm'`, [item.account_id, item.author_id])).rows[0]?.at ?? item.received_at;
         window = dmWindow(item.network, 'dm', last, now);
       }
-      return { item, account, window };
+      // M12 system test MF2: the person who wrote the answer must still be allowed to post here.
+      const allowed = await this.accounts.personMayPost(client, reply.created_by, account);
+      return { item, account, window, allowed };
     });
-    let result: ReplyResult | { ok: false; code: 'window_closed' | 'account_disconnected'; retry: false };
+    let result: ReplyResult | { ok: false; code: 'window_closed' | 'account_disconnected' | 'no_access'; retry: false };
     if (account.status === 'disconnected') result = { ok: false, code: 'account_disconnected', retry: false };
+    else if (!allowed) result = { ok: false, code: 'no_access', retry: false };
     else if (account.status !== 'connected' || !account.token_expires_at || account.token_expires_at.getTime() <= now.getTime()) result = { ok: false, code: 'token_expired', retry: false };
     else if (window && !window.open) result = { ok: false, code: 'window_closed', retry: false };
     else {
@@ -561,6 +592,17 @@ export class SocialInboxService {
           await this.accounts.markNeedsReconnect(client, locked, 'publish_refused');
         }
         await this.audit.record(client, { action: 'send', record: { type: 'social_item', id: item.id, label }, after: { reply: reply.id, outcome: 'failed', reason: result.code, attempts: reply.attempts }, actor: SYSTEM });
+        if (result.code === 'no_access') {
+          await this.inbox.raise(client, {
+            type: SOCIAL_REPLY_FAILED,
+            title: `Answer not sent on ${account.network}`,
+            record: { type: 'social_item', id: item.id, label },
+            requestedBy: { type: 'agent', agentName: AGENTS.social.name, onBehalfOf: { id: reply.created_by ?? NOBODY, name: reply.created_by_name || AGENTS.social.name } },
+            after: { account: `${account.display_name} ${account.handle}`, network: account.network },
+            reasons: [{ code: 'social_reply_no_access', params: { account: account.display_name.slice(0, 120), network: account.network, person: (reply.created_by_name || '-').slice(0, 120) } }],
+            risk: 'low',
+          });
+        }
       }
     });
     return result.ok;
@@ -579,6 +621,9 @@ export class SocialInboxService {
     const detail = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id);
       if (!this.seeText(company, row.kind)) throw ApiError.forbidden();
+      // Only people who may answer on the account get drafts (no AI quota spent otherwise; CW3).
+      const account = (await client.query<AccountRow>(`${ACCOUNT_SELECT} WHERE a.id = $1`, [row.account_id])).rows[0]!;
+      if (!this.accounts.mayPost(company, account, await this.accounts.postersOf(client, [account.id]))) throw new ApiError(403, 'social_account_no_access');
       const thread = row.kind === 'dm'
         ? (await client.query<{ text: string }>(`SELECT text FROM social.inbox_items WHERE account_id = $1 AND author_id = $2 AND kind = 'dm' ORDER BY received_at DESC LIMIT 6`, [row.account_id, row.author_id])).rows.map((item) => item.text).reverse()
         : [row.text];
@@ -620,6 +665,10 @@ export class SocialInboxService {
     let text = redactor.restore(json.reply.trim()).slice(0, 2000);
     const max = replyLimit(row.network, row.kind);
     if ([...text].length > max) text = [...text].slice(0, max).join('');
+    // The log keeps that a draft was made, never the words (WD-153).
+    await this.database.inTenant(company.tenantId, (client) =>
+      this.audit.record(client, { action: 'draft', record: { type: 'social_item', id: row.id, label: this.label(row) }, after: { network: row.network, kind: row.kind, language: lang, confidence: String(confidence), flagged, aiCall: answer.callId } }),
+    );
     return { text, language: lang, confidence: String(confidence), reasons, callId: answer.callId, agentName: 'Social & inbox agent', window, flagged };
   }
 
@@ -639,6 +688,11 @@ export class SocialInboxService {
       const row = await this.row(client, company, id, true);
       if (!this.seeText(company, row.kind)) throw ApiError.forbidden();
       if (row.lead_id) throw new ApiError(409, 'social_lead_exists');
+      // Reserved inside the item's lock, so requests that arrive together make one lead (CW2). A
+      // reservation older than 2 minutes is from a request that stopped half way.
+      const pending = (await client.query<{ busy: boolean }>(`SELECT lead_pending_at IS NOT NULL AND lead_pending_at > now() - interval '2 minutes' AS busy FROM social.inbox_items WHERE id = $1`, [row.id])).rows[0]?.busy;
+      if (pending) throw new ApiError(409, 'social_lead_exists');
+      await client.query('UPDATE social.inbox_items SET lead_pending_at = now() WHERE id = $1', [row.id]);
       const title = (typeof input.title === 'string' && input.title.trim() ? input.title.trim() : `${row.author_name || row.author_handle} · ${row.network} ${row.kind}`).slice(0, 200);
       // The same person on the same account already has a contact (an earlier lead): it is reused.
       const known = (await client.query<{ contact_id: string }>(
@@ -654,15 +708,22 @@ export class SocialInboxService {
           [name, row.language, country, [row.brand_id], company.userId],
         );
         contactId = made.rows[0]!.id;
-        await this.audit.record(client, { action: 'create', record: { type: 'contact', id: contactId, label: name }, after: { source: 'social', network: row.network, handle: row.author_handle, consent: 'none' } });
+        // No name or handle in the log: they would outlive a privacy erasure (CW8).
+        await this.audit.record(client, { action: 'create', record: { type: 'contact', id: contactId, label: 'Social contact' }, after: { source: 'social', network: row.network, consent: 'none' } });
       }
       await client.query('UPDATE social.inbox_items SET contact_id = $2, updated_at = now() WHERE id = $1', [row.id, contactId]);
       const owner = (await client.query<{ id: string; name: string; email: string }>('SELECT id, name, email FROM identity.users WHERE id = $1', [company.userId])).rows[0] ?? { id: company.userId, name: company.userName, email: null };
       return { row, contactId, title, owner };
     });
-    const lead = await this.pipeline.create(company, { kind: 'lead', brandId: row.brand_id, contactId, conversationId: null, title, note: note ?? `${row.network} ${row.kind}: ${row.text.slice(0, 500)}`, owner, dueOn: null, source: 'social', consentBasis: 'none' });
+    let lead: Awaited<ReturnType<PipelineService['create']>>;
+    try {
+      lead = await this.pipeline.create(company, { kind: 'lead', brandId: row.brand_id, contactId, conversationId: null, title, note: note ?? `${row.network} ${row.kind}: ${row.text.slice(0, 500)}`, owner, dueOn: null, source: 'social', consentBasis: 'none' });
+    } catch (error) {
+      await this.database.inTenant(company.tenantId, (client) => client.query('UPDATE social.inbox_items SET lead_pending_at = NULL WHERE id = $1', [row.id]));
+      throw error;
+    }
     await this.database.inTenant(company.tenantId, async (client) => {
-      await client.query('UPDATE social.inbox_items SET lead_id = $2, updated_at = now() WHERE id = $1', [row.id, lead.id]);
+      await client.query('UPDATE social.inbox_items SET lead_id = $2, lead_pending_at = NULL, updated_at = now() WHERE id = $1', [row.id, lead.id]);
       await this.audit.record(client, { action: 'create', record: { type: 'social_item', id: row.id, label: this.label(row) }, after: { lead: lead.id, system: lead.system } });
     });
     return this.get(company, id);

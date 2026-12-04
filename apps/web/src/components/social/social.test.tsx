@@ -239,8 +239,8 @@ describe('the composer (M12-02)', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <PostComposer post={null} options={options()} timeZone="Asia/Kolkata" />);
     // Needs reconnect: cannot be chosen.
-    expect(screen.getByLabelText('LinkedIn · lotus-home (Needs reconnect)')).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('X · @lotushome'));
+    expect(screen.getByLabelText('LinkedIn · \u2066lotus-home\u2069 (Needs reconnect)')).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('X · \u2066@lotushome\u2069'));
     fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'a'.repeat(270) } });
     fireEvent.change(screen.getByLabelText(/^Link(?!edIn)/), { target: { value: 'https://www.lotus-home.example/diwali' } });
     // 270 + new line + 23 for the link.
@@ -250,7 +250,7 @@ describe('the composer (M12-02)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Use / }));
     expect(screen.getByLabelText('Time')).toHaveValue('12:00');
     // X's own, shorter version.
-    fireEvent.click(screen.getByRole('tab', { name: 'X · @lotushome' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'X · \u2066@lotushome\u2069' }));
     fireEvent.click(screen.getByLabelText('Write a different text for this network'));
     const own = screen.getAllByLabelText('Text').find((field) => !(field as HTMLTextAreaElement).disabled)! as HTMLTextAreaElement;
     fireEvent.change(own, { target: { value: 'Diwali sale {link}' } });
@@ -269,7 +269,7 @@ describe('the composer (M12-02)', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <PostComposer post={null} options={options()} timeZone="Asia/Kolkata" campaignId="ca400000-0000-4000-8000-100000000001" />);
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Diwali gift guide' } });
-    fireEvent.click(screen.getByLabelText('Instagram · @lotushome'));
+    fireEvent.click(screen.getByLabelText('Instagram · \u2066@lotushome\u2069'));
     fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Gifts for every home' } });
     fireEvent.click(screen.getByLabelText('Diwali banner (photo)'));
     fireEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
@@ -298,12 +298,13 @@ describe('the composer (M12-02)', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/social/posts/p2/retry', expect.objectContaining({ method: 'POST' })));
   });
 
+  // M12 CW9: handles are kept left to right inside Arabic text (Unicode isolation marks).
   it('Arabic: the screen is translated and an Arabic account’s preview runs right to left', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ timeZone: 'Asia/Dubai', country: 'AE', historyDays: 90, items: [] })));
     const arabic = options({ accounts: [{ id: 'acc-ar', network: 'instagram', handle: '@desertbloom.ae', displayName: 'ديزرت بلوم', language: 'ar', state: 'connected', canPost: true }] });
     renderIn('ar', <PostComposer post={null} options={arabic} timeZone="Asia/Dubai" />);
     expect(screen.getByRole('button', { name: 'إرسال للاعتماد' })).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('إنستغرام · @desertbloom.ae'));
+    fireEvent.click(screen.getByLabelText('إنستغرام · \u2066@desertbloom.ae\u2069'));
     const preview = screen.getByRole('figure', { name: 'معاينة على إنستغرام' });
     expect(preview).toHaveAttribute('dir', 'rtl');
     expect(preview).toHaveAttribute('lang', 'ar');

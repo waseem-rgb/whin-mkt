@@ -72,20 +72,43 @@ export type SocialCheckCode =
   | 'social_media_type'
   | 'social_link_not_clickable';
 
-const URL_IN_TEXT = /https?:\/\/[^\s]+/gi;
 const HASHTAG = /(^|\s)#[\p{L}\p{N}_]+/gu;
 
-/** Characters as the network counts them: code points; on X every link weighs 23. */
+// X counts text as twitter-text v3 does (M12 system test CW5): characters in these ranges weigh 1,
+// every other character 2 (CJK, most symbols), an emoji (with its joiners and skin tones) 2, and
+// every link 23 — also a bare address such as "www.example/sale" or "lotus-home.in/sale".
+const X_LIGHT: [number, number][] = [[0x0000, 0x10ff], [0x2000, 0x200d], [0x2010, 0x201f], [0x2032, 0x2037]];
+const LINK_IN_TEXT = /(?:https?:\/\/|www\.)[^\s]+|(?<![\p{L}\p{N}@._-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|info|biz|io|co|ai|app|dev|in|ae|uk|us|me|shop|store|online|site|example|test)(?![\p{L}\p{N}-])(?:[/?#][^\s]*)?/giu;
+const PICTOGRAPHIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
+function xWeight(text: string): number {
+  let length = 0;
+  for (const { segment } of graphemes.segment(text.normalize('NFC'))) {
+    // An emoji: a pictograph outside the light range (© ® ™ on their own count as text), or any with the emoji style mark.
+    if (PICTOGRAPHIC.test(segment) && (segment.includes('\uFE0F') || [...segment].some((char) => char.codePointAt(0)! > 0x2100))) {
+      length += 2;
+      continue;
+    }
+    for (const char of segment) {
+      const code = char.codePointAt(0)!;
+      length += X_LIGHT.some(([from, to]) => code >= from && code <= to) ? 1 : 2;
+    }
+  }
+  return length;
+}
+
+/** Characters as the network counts them: code points; X weighs them as above (links 23). */
 export function weightedLength(text: string, network: Network): number {
   const rules = NETWORK_RULES[network];
   if (!rules.linkWeight) return [...text].length;
   let length = 0;
   let last = 0;
-  for (const match of text.matchAll(URL_IN_TEXT)) {
-    length += [...text.slice(last, match.index)].length + rules.linkWeight;
+  for (const match of text.matchAll(LINK_IN_TEXT)) {
+    length += xWeight(text.slice(last, match.index)) + rules.linkWeight;
     last = match.index + match[0].length;
   }
-  return length + [...text.slice(last)].length;
+  return length + xWeight(text.slice(last));
 }
 
 export function hashtagsIn(text: string): number {
@@ -142,6 +165,8 @@ export type BestTimeAnswer = { source: 'brand_history' | 'country_default'; base
 
 /** WD-149: the brand's own data is used once it has this many published posts on the network (last 90 days). */
 export const MIN_HISTORY_POSTS = 5;
+/** WD-168: suggested times stay in the day, 07:00 to 21:59 company time (a night post is never offered). */
+export const DAY_HOURS = { from: 7, to: 22 };
 
 /**
  * The best weekday-and-hour slots: from the brand's own published posts on the network when there are
@@ -151,6 +176,7 @@ export function bestTimes(history: EngagementRow[], defaults: DefaultSlot[]): Be
   if (history.length >= MIN_HISTORY_POSTS) {
     const slots = new Map<string, { weekday: number; hour: number; total: number; n: number }>();
     for (const row of history) {
+      if (row.hour < DAY_HOURS.from || row.hour >= DAY_HOURS.to) continue;
       const key = `${row.weekday}:${row.hour}`;
       const slot = slots.get(key) ?? { weekday: row.weekday, hour: row.hour, total: 0, n: 0 };
       slot.total += row.reach > 0 ? row.engagement / row.reach : 0;
@@ -161,7 +187,7 @@ export function bestTimes(history: EngagementRow[], defaults: DefaultSlot[]): Be
       .map((slot) => ({ weekday: slot.weekday, time: `${String(slot.hour).padStart(2, '0')}:00`, score: Math.round((slot.total / slot.n) * 10_000) / 100 }))
       .sort((a, b) => b.score - a.score || a.weekday - b.weekday || a.time.localeCompare(b.time))
       .slice(0, 3);
-    return { source: 'brand_history', basedOn: history.length, slots: ranked };
+    if (ranked.length) return { source: 'brand_history', basedOn: history.length, slots: ranked };
   }
   const slots = defaults.flatMap((slot) => slot.days.map((weekday) => ({ weekday, time: slot.time, score: null })));
   return { source: 'country_default', basedOn: history.length, slots: slots.sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)) };

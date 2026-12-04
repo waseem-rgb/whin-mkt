@@ -276,3 +276,6 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M12-04 | Keywords match as a plain phrase; no AND/OR/NOT, exclusions, languages or networks per keyword; a keyword cannot be paused, only removed | Later wave |
 | M12-04 | The weekly summary is an Inbox notice and a card on the Listening tab, not an email; it is made only while the API runs (an API stopped over Monday makes it at the next run) (WD-159) | When email digests exist |
 | M12-04 | Spike alerts use one fixed rule for every company (WD-158); it cannot be changed per brand or keyword | Later |
+| M12 fix round 1 | MF3: the Inbox shows **Approve** to someone who changed the post; pressing it is refused ("own request", WD-163). The Inbox's own blocker line only knows the requester, so it does not say this beforehand | When the Inbox lets a request type add its own blockers |
+| M12 fix round 1 | CW5: bare addresses count as links only for `www.` and a fixed list of common top-level domains (`.com`, `.in`, `.ae`, `.example`…), not X's full list of every domain ending (WD-166) | With a live X provider |
+| M12 fix round 1 | MF1: a post that is live on one network cannot be changed at all (refused) rather than letting only its waiting versions change (WD-161) | Later, if teams need it |

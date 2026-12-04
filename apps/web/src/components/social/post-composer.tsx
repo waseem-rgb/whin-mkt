@@ -9,7 +9,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { type BestTimeAnswer, type Check, codePart, type ComposerOptions, finalText, type Network, POST_TONES, type SocialPost, TARGET_TONES, weightedLength, zonedParts, zonedToIso } from '@/lib/social';
+import { type BestTimeAnswer, type Check, codePart, type ComposerOptions, finalText, type Network, ltr, POST_ICONS, POST_TONES, type SocialPost, TARGET_ICONS, TARGET_TONES, weightedLength, zonedParts, zonedToIso } from '@/lib/social';
 
 type Variant = { text: string | null; title: string; assetIds: string[] | null };
 
@@ -177,12 +177,12 @@ export function PostComposer(props: { post: SocialPost | null; options: Composer
 
   if (!editable && post) return <ReadOnlyPost post={post} timeZone={props.timeZone} breadcrumbs={breadcrumbs} busy={busy} message={message} onAct={(action) => void act(action)} onRemove={() => setConfirmRemove(true)} confirmRemove={confirmRemove} setConfirmRemove={setConfirmRemove} remove={() => void remove()} />;
 
-  const tabs = [{ id: 'all', label: t('social.composer.everyNetwork') }, ...chosen.map((account) => ({ id: account.id, label: `${networkName(account.network)} · ${account.handle}` }))];
+  const tabs = [{ id: 'all', label: t('social.composer.everyNetwork') }, ...chosen.map((account) => ({ id: account.id, label: `${networkName(account.network)} · ${ltr(account.handle)}` }))];
   const activeAccount = chosen.find((account) => account.id === tab) ?? null;
 
   return (
     <>
-      <PageHeader title={title} breadcrumbs={breadcrumbs} linkAs={Link} subtitle={post ? undefined : t('social.composer.subtitle')} actions={post ? <StatusChip tone={POST_TONES[post.status]}>{t(`social.status.${codePart(post.status)}` as MessageKey)}</StatusChip> : undefined} />
+      <PageHeader title={title} breadcrumbs={breadcrumbs} linkAs={Link} subtitle={post ? undefined : t('social.composer.subtitle')} actions={post ? <StatusChip tone={POST_TONES[post.status]} icon={POST_ICONS[post.status]}>{t(`social.status.${codePart(post.status)}` as MessageKey)}</StatusChip> : undefined} />
       {post?.status === 'rejected' && post.approval.reason && <p className="social-consent-banner">{t('social.composer.rejectedBecause', { name: post.approval.decidedBy ?? '', reason: post.approval.reason })}</p>}
       {post?.status === 'scheduled' && <p className="social-consent-banner">{t('social.composer.editScheduledNote')}</p>}
       <div className="social-composer">
@@ -208,7 +208,7 @@ export function PostComposer(props: { post: SocialPost | null; options: Composer
                 {options.accounts.map((account) => (
                   <CheckboxField
                     key={account.id}
-                    label={`${networkName(account.network)} · ${account.handle}${account.state === 'needs_reconnect' ? ` (${t('social.account.state.needs-reconnect')})` : !account.canPost ? ` (${t('social.composer.notYours')})` : ''}`}
+                    label={`${networkName(account.network)} · ${ltr(account.handle)}${account.state === 'needs_reconnect' ? ` (${t('social.account.state.needs-reconnect')})` : !account.canPost ? ` (${t('social.composer.notYours')})` : ''}`}
                     checked={accounts.includes(account.id)}
                     disabled={(!account.canPost || account.state === 'needs_reconnect') && !accounts.includes(account.id)}
                     onChange={(event) => toggleAccount(account.id, event.target.checked)}
@@ -462,7 +462,7 @@ function ReadOnlyPost(props: {
   const networkName = (one: string) => t(`social.network.${one}` as MessageKey);
   return (
     <>
-      <PageHeader title={post.name} breadcrumbs={props.breadcrumbs} linkAs={Link} actions={<StatusChip tone={POST_TONES[post.status]}>{t(`social.status.${codePart(post.status)}` as MessageKey)}</StatusChip>} />
+      <PageHeader title={post.name} breadcrumbs={props.breadcrumbs} linkAs={Link} actions={<StatusChip tone={POST_TONES[post.status]} icon={POST_ICONS[post.status]}>{t(`social.status.${codePart(post.status)}` as MessageKey)}</StatusChip>} />
       <div className="social-stack">
         <Card title={t('social.composer.basics')}>
           <FactList
@@ -482,7 +482,7 @@ function ReadOnlyPost(props: {
           )}
         </Card>
         {post.targets.map((target) => (
-          <Card key={target.id} title={`${networkName(target.network)} · ${target.account?.handle ?? ''}`} actions={<StatusChip tone={TARGET_TONES[target.status]}>{t(`social.target.${target.status}` as MessageKey)}</StatusChip>}>
+          <Card key={target.id} title={`${networkName(target.network)} · ${target.account ? ltr(target.account.handle) : ''}`} actions={<StatusChip tone={TARGET_TONES[target.status]} icon={TARGET_ICONS[target.status]}>{t(`social.target.${target.status}` as MessageKey)}</StatusChip>}>
             <div className="social-stack">
               {target.title && <p>
                   <strong>{target.title}</strong>

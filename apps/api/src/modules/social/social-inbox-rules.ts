@@ -51,14 +51,16 @@ export function languageOf(text: string): Lang {
 
 // Words people use about a shop, its products and its service. Latin words are matched as whole
 // words (lower case); Arabic and Devanagari words as parts of words (prefixes like "ال" / "و").
-const POSITIVE_EN = ['love', 'loved', 'lovely', 'great', 'excellent', 'amazing', 'awesome', 'beautiful', 'good', 'happy', 'thanks', 'thank', 'best', 'perfect', 'recommend', 'fantastic', 'nice', 'wonderful', 'helpful', 'fast', 'quality', 'gorgeous', 'superb', 'pleased', 'delighted', 'badhiya', 'accha', 'mast'];
-const NEGATIVE_EN = ['bad', 'worst', 'terrible', 'awful', 'poor', 'broken', 'damaged', 'late', 'delay', 'delayed', 'refund', 'angry', 'disappointed', 'disappointing', 'rude', 'scam', 'fraud', 'never', 'waste', 'useless', 'cheated', 'complaint', 'horrible', 'faulty', 'missing', 'cancelled', 'unhappy', 'overpriced', 'fake', 'bekar', 'ghatiya', 'kharab'];
-const POSITIVE_AR = ['رائع', 'ممتاز', 'جميل', 'شكرا', 'شكراً', 'أحب', 'احب', 'سعيد', 'افضل', 'أفضل', 'روعة', 'مذهل', 'جودة عالية', 'أنصح', 'انصح', 'سريع'];
+const POSITIVE_EN = ['love', 'loved', 'lovely', 'great', 'excellent', 'amazing', 'awesome', 'beautiful', 'good', 'happy', 'thanks', 'thank', 'best', 'perfect', 'recommend', 'fantastic', 'nice', 'wonderful', 'helpful', 'fast', 'gorgeous', 'superb', 'pleased', 'delighted', 'badhiya', 'accha', 'mast'];
+const NEGATIVE_EN = ['bad', 'worst', 'terrible', 'awful', 'poor', 'broken', 'damaged', 'late', 'delay', 'delayed', 'refund', 'angry', 'disappointed', 'disappointing', 'rude', 'scam', 'fraud', 'never', 'waste', 'useless', 'cheated', 'complaint', 'complaints', 'horrible', 'faulty', 'missing', 'cancelled', 'unhappy', 'overpriced', 'fake', 'bekar', 'ghatiya', 'kharab'];
+const POSITIVE_AR = ['جيد', 'رائع', 'ممتاز', 'جميل', 'شكرا', 'شكراً', 'أحب', 'احب', 'سعيد', 'افضل', 'أفضل', 'روعة', 'مذهل', 'جودة عالية', 'أنصح', 'انصح', 'سريع'];
 const NEGATIVE_AR = ['سيء', 'سيئ', 'سيئة', 'أسوأ', 'اسوأ', 'متأخر', 'تأخير', 'تأخر', 'مكسور', 'استرجاع', 'استرداد', 'غاضب', 'خيبة', 'محبط', 'احتيال', 'نصب', 'مزيف', 'شكوى', 'تالف', 'رديء'];
 const POSITIVE_HI = ['बढ़िया', 'बहुत अच्छा', 'अच्छा', 'शानदार', 'धन्यवाद', 'खुश', 'सुंदर', 'बेहतरीन', 'पसंद', 'कमाल', 'तेज़'];
 const NEGATIVE_HI = ['खराब', 'ख़राब', 'बेकार', 'घटिया', 'देरी', 'देर से', 'टूटा', 'टूटी', 'रिफंड', 'शिकायत', 'धोखा', 'नाराज़', 'नाराज', 'निराश', 'नकली'];
 const NEGATORS_EN = new Set(['not', 'no', "don't", 'dont', "didn't", 'didnt', "isn't", 'isnt', "wasn't", 'wasnt', 'never', 'hardly']);
-const NEGATORS_OTHER = ['لا ', 'ليس', 'غير ', 'नहीं', 'ना ', 'मत '];
+const NEGATORS_OTHER = ['لا ', 'ليس', 'غير ', 'ما ', 'नहीं', 'ना ', 'मत '];
+// A negation reaches only to the next punctuation mark ("no complaints, great service" is positive).
+const CLAUSE_END = /[.,!?;:؛،؟।\n]/;
 // "never" is negative on its own ("never again") and flips a positive word after it ("never good").
 
 export type SentimentResult = { sentiment: Sentiment; score: number; positive: number; negative: number };
@@ -68,9 +70,12 @@ export function classifySentiment(text: string): SentimentResult {
   let positive = 0;
   let negative = 0;
   const lower = text.toLowerCase();
-  const words = lower.match(/[a-z']+/g) ?? [];
+  // Words and punctuation marks: a punctuation mark ends what a "not" before it reaches.
+  const words = lower.match(/[a-z']+|[.,!?;:]/g) ?? [];
   words.forEach((word, index) => {
-    const negated = [words[index - 1], words[index - 2]].some((before) => before !== undefined && NEGATORS_EN.has(before));
+    const before = [words[index - 1], words[index - 2]];
+    const stop = before.findIndex((token) => token !== undefined && CLAUSE_END.test(token));
+    const negated = (stop < 0 ? before : before.slice(0, stop)).some((token) => token !== undefined && NEGATORS_EN.has(token));
     if (POSITIVE_EN.includes(word)) {
       if (negated) negative += 1;
       else positive += 1;
@@ -87,9 +92,9 @@ export function classifySentiment(text: string): SentimentResult {
       for (;;) {
         const at = lower.indexOf(term, from);
         if (at < 0) break;
-        const before = lower.slice(Math.max(0, at - 6), at);
+        const before = lower.slice(Math.max(0, at - 6), at).split(CLAUSE_END).at(-1) ?? '';
         // Hindi puts "नहीं" after the word ("अच्छा नहीं है").
-        const after = lower.slice(at + term.length, at + term.length + 8);
+        const after = lower.slice(at + term.length, at + term.length + 8).split(CLAUSE_END)[0] ?? '';
         add(NEGATORS_OTHER.some((negator) => before.includes(negator)) || after.includes('नहीं'));
         from = at + term.length;
       }

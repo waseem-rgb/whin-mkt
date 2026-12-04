@@ -238,6 +238,56 @@ describe('Social inbox and listening (M12-03, M12-04)', () => {
     expect(crm.lead).toMatchObject({ system: 'crm' });
   });
 
+  it('fix round (M12 system test MF2, CW3): rights checked again when an answer goes out; drafts need them too and are audited', async () => {
+    const managerId = (await manager.get('/v1/session').expect(200)).body.user.id;
+    const marketerId = (await marketer.get('/v1/session').expect(200)).body.user.id;
+    const now = new Date();
+    // Arjun's answer waits for a retry (the mock network refuses "#mockfail" for a while)…
+    const queued = (await marketer.post(`/v1/social/inbox/${SEED_SOCIAL_INBOX.loveComment}/reply`).send({ text: 'Thanks, we will check #mockfail' }).expect(200)).body;
+    expect(queued.thread.filter((entry: { type: string }) => entry.type === 'out').at(-1)).toMatchObject({ status: 'queued' });
+    // A draft is audited without the words.
+    await marketer.post(`/v1/social/inbox/${SEED_SOCIAL_INBOX.loveComment}/draft`).send({ language: 'en' }).expect(200);
+    const drafts = await asAdmin(async (client) => (await client.query(`SELECT after::text AS after FROM audit.entries WHERE record_type = 'social_item' AND record_id = $1 AND action = 'draft'`, [SEED_SOCIAL_INBOX.loveComment])).rows);
+    expect(drafts.length).toBeGreaterThanOrEqual(1);
+    expect(drafts.map((row) => row.after).join(' ')).not.toMatch(/brass|diya|Anjali/i);
+    // …then Instagram is limited to Kavya.
+    await owner.put(`/v1/social/accounts/${SEED_SOCIAL.instagram}/access`).send({ postAccess: 'listed', posterIds: [managerId] }).expect(200);
+    try {
+      await inbox.deliver(LOTUS_ID, { now: new Date(now.getTime() + REPLY_RETRY_MINUTES[0]! * 60_000 + 5_000) });
+      const after = (await marketer.get(`/v1/social/inbox/${SEED_SOCIAL_INBOX.loveComment}`).expect(200)).body;
+      expect(after.thread.filter((entry: { type: string }) => entry.type === 'out').at(-1)).toMatchObject({ status: 'failed', error: 'no_access' });
+      const notice = (await owner.get('/v1/inbox').query({ view: 'all' }).expect(200)).body.items.find((item: { type: string; record: { id: string } }) => item.type === 'social.reply-failed' && item.record.id === SEED_SOCIAL_INBOX.loveComment);
+      expect(notice).toBeTruthy();
+      // No AI draft for an account Arjun may not post to.
+      expect((await marketer.post(`/v1/social/inbox/${SEED_SOCIAL_INBOX.loveComment}/draft`).send({}).expect(403)).body.error.code).toBe('social_account_no_access');
+    } finally {
+      await owner.put(`/v1/social/accounts/${SEED_SOCIAL.instagram}/access`).send({ postAccess: 'listed', posterIds: [marketerId, managerId] }).expect(200);
+      await asAdmin((client) => client.query(`UPDATE inbox.requests SET status = 'withdrawn' WHERE type = 'social.reply-failed' AND status = 'awaiting_approval'`));
+    }
+  });
+
+  it('fix round (M12 system test CW2, CW8, CW12): one lead per item when requests arrive together; no handle in the contact log; bad signatures never block good ones', async () => {
+    const external = await externalOf(SEED_SOCIAL.facebook);
+    const event = { kind: 'comment', id: `race-${Date.now()}`, author: { id: `mock-race-${Date.now()}`, handle: '@race.tester.mock', name: 'Race Tester' }, text: 'Do you deliver to Pune?' };
+    expect((await webhook(SEED_SOCIAL.facebook, { account: external, events: [event] }).expect(200)).body.stored).toBe(1);
+    const id = (await asAdmin((client) => client.query<{ id: string }>('SELECT id FROM social.inbox_items WHERE external_id = $1', [event.id]))).rows[0]!.id;
+    const answers = await Promise.all([1, 2, 3].map(() => marketer.post(`/v1/social/inbox/${id}/lead`).send({})));
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409, 409]);
+    const facts = await asAdmin(async (client) => {
+      const item = (await client.query('SELECT lead_id, contact_id, lead_pending_at FROM social.inbox_items WHERE id = $1', [id])).rows[0];
+      const leads = (await client.query('SELECT count(*)::int AS n FROM pipeline.records WHERE contact_id = $1', [item.contact_id])).rows[0].n;
+      const audit = (await client.query(`SELECT record_label AS label, after::text AS after FROM audit.entries WHERE record_type = 'contact' AND record_id = $1 AND action = 'create'`, [item.contact_id])).rows[0];
+      return { item, leads, audit };
+    });
+    expect(facts.leads).toBe(1);
+    expect(facts.item.lead_pending_at).toBeNull();
+    expect(`${facts.audit.label} ${facts.audit.after}`).not.toMatch(/race\.tester|Race Tester/);
+    // 31 badly signed calls: 401, then 429; a correctly signed delivery still goes through.
+    for (let i = 0; i < 31; i += 1) await webhook(SEED_SOCIAL.facebook, { account: external, events: [event] }, 'not-the-secret');
+    await webhook(SEED_SOCIAL.facebook, { account: external, events: [event] }, 'not-the-secret').expect(429);
+    await webhook(SEED_SOCIAL.facebook, { account: external, events: [{ ...event, id: `race2-${Date.now()}` }] }).expect(200);
+  });
+
   // ------------------------------------------------------------------ M12-04
 
   it('listening: the seeded keywords and feed with sentiment; Agency and another company', async () => {
@@ -303,6 +353,20 @@ describe('Social inbox and listening (M12-03, M12-04)', () => {
     expect(later.found).toBeGreaterThanOrEqual(0);
     const again = await listening.poll(LOTUS_ID, { now: new Date(Date.now() + 3 * 3_600_000), only: [teak.id] });
     expect(again.found).toBe(0);
+  });
+
+  it('fix round (M12 system test MF4): in production the test listening source is off', async () => {
+    const config = (listening as unknown as { config: { nodeEnv: string } }).config;
+    const before = config.nodeEnv;
+    config.nodeEnv = 'production';
+    try {
+      const lotusHome = (await owner.get('/v1/brands').expect(200)).body.items.find((item: { name: string }) => item.name === 'Lotus Home').id;
+      expect((await owner.post('/v1/social/listening/keywords').send({ brandId: lotusHome, keyword: 'made up' }).expect(409)).body.error.code).toBe('social_live_not_built');
+      expect((await owner.get('/v1/social/listening').expect(200)).body.canEdit).toBe(false);
+      expect(await listening.poll(LOTUS_ID, { now: new Date(Date.now() + 30 * 86_400_000) })).toEqual({ found: 0, alerts: 0, summaries: 0 });
+    } finally {
+      config.nodeEnv = before;
+    }
   });
 
   it('the weekly summary: Monday from 09:00 company time, once per brand and week', async () => {

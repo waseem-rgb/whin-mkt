@@ -1,6 +1,6 @@
 // M12-01 / M12-02: what the Social screens read from the API (/v1/social/*): the connected accounts
 // per brand, the posts with their per-network versions, the composer's options and the best times.
-import type { Tone } from '@whinora/whin-ui';
+import type { IconName, Tone } from '@whinora/whin-ui';
 
 /** Codes in message keys use dashes (needs_reconnect → needs-reconnect). */
 export const codePart = (code: string) => code.replaceAll('_', '-');
@@ -50,8 +50,9 @@ export type MockConsent = { network: Network; appName: string; scopes: string[];
 
 export type PostStatus = 'draft' | 'awaiting_approval' | 'rejected' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
 export const POST_STATUSES: readonly PostStatus[] = ['draft', 'awaiting_approval', 'rejected', 'scheduled', 'publishing', 'published', 'failed', 'cancelled'];
+// Tones as design/finance-ui-guidelines.md §8: Draft is info; waiting words carry a clock.
 export const POST_TONES: Record<PostStatus, Tone> = {
-  draft: 'neutral',
+  draft: 'info',
   awaiting_approval: 'warning',
   rejected: 'error',
   scheduled: 'info',
@@ -61,7 +62,11 @@ export const POST_TONES: Record<PostStatus, Tone> = {
   cancelled: 'neutral',
 };
 export type TargetStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'cancelled';
-export const TARGET_TONES: Record<TargetStatus, Tone> = { pending: 'neutral', publishing: 'info', published: 'success', failed: 'error', cancelled: 'neutral' };
+export const POST_ICONS: Partial<Record<PostStatus, IconName>> = { awaiting_approval: 'clock' };
+export const TARGET_TONES: Record<TargetStatus, Tone> = { pending: 'warning', publishing: 'info', published: 'success', failed: 'error', cancelled: 'neutral' };
+export const TARGET_ICONS: Partial<Record<TargetStatus, IconName>> = { pending: 'clock' };
+/** A handle (@name, a page name) inside text that may run right to left: kept left to right. */
+export const ltr = (text: string) => `\u2066${text}\u2069`;
 
 export type Media = { id: string; kind: 'image' | 'video' | 'document'; contentType: string; name: string };
 
@@ -145,17 +150,40 @@ export type BestTimeAnswer = {
   items: { network: Network; source: 'brand_history' | 'country_default'; basedOn: number; slots: { weekday: number; time: string; score: number | null }[]; next: string[] }[];
 };
 
-/** X counts every link as 23 characters; the others count characters (emoji and scripts as one each). */
+// The same as the API (social-networks.ts). X counts text as twitter-text v3 does (M12 system test CW5): characters in these ranges weigh 1,
+// every other character 2 (CJK, most symbols), an emoji (with its joiners and skin tones) 2, and
+// every link 23 — also a bare address such as "www.example/sale" or "lotus-home.in/sale".
+const X_LIGHT: [number, number][] = [[0x0000, 0x10ff], [0x2000, 0x200d], [0x2010, 0x201f], [0x2032, 0x2037]];
+const LINK_IN_TEXT = /(?:https?:\/\/|www\.)[^\s]+|(?<![\p{L}\p{N}@._-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|info|biz|io|co|ai|app|dev|in|ae|uk|us|me|shop|store|online|site|example|test)(?![\p{L}\p{N}-])(?:[/?#][^\s]*)?/giu;
+const PICTOGRAPHIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
+function xWeight(text: string): number {
+  let length = 0;
+  for (const { segment } of graphemes.segment(text.normalize('NFC'))) {
+    // An emoji: a pictograph outside the light range (© ® ™ on their own count as text), or any with the emoji style mark.
+    if (PICTOGRAPHIC.test(segment) && (segment.includes('\uFE0F') || [...segment].some((char) => char.codePointAt(0)! > 0x2100))) {
+      length += 2;
+      continue;
+    }
+    for (const char of segment) {
+      const code = char.codePointAt(0)!;
+      length += X_LIGHT.some(([from, to]) => code >= from && code <= to) ? 1 : 2;
+    }
+  }
+  return length;
+}
+
+/** X weighs characters and links as above; the others count characters (code points). */
 export function weightedLength(text: string, rules: Pick<NetworkRules, 'linkWeight'>): number {
   if (rules.linkWeight === null) return [...text].length;
   let length = 0;
-  let rest = text;
-  for (const match of text.match(/https?:\/\/\S+/g) ?? []) {
-    const at = rest.indexOf(match);
-    length += [...rest.slice(0, at)].length + rules.linkWeight;
-    rest = rest.slice(at + match.length);
+  let last = 0;
+  for (const match of text.matchAll(LINK_IN_TEXT)) {
+    length += xWeight(text.slice(last, match.index)) + rules.linkWeight;
+    last = (match.index ?? 0) + match[0].length;
   }
-  return length + [...rest].length;
+  return length + xWeight(text.slice(last));
 }
 
 /** The text a network would get: the short link in place of {link}, or on its own line (as the API). */

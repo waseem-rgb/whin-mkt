@@ -75,6 +75,11 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
             ar: 'تعذّر نشر {post} على {account} ({network}) بعد {tries} محاولات. افتح المنشور في وسائل التواصل الاجتماعي واختر «إعادة المحاولة».',
             hi: '{post} को {tries} कोशिशों के बाद भी {account} ({network}) पर प्रकाशित नहीं किया जा सका। सोशल मीडिया में पोस्ट खोलें और फिर से आज़माएँ चुनें।',
           },
+          social_publish_no_access: {
+            en: '{post} was not published on {account} ({network}): {person}, who sent it for approval, may no longer post to this account. Someone who may post to it can choose Try again on the post.',
+            ar: 'لم يُنشر {post} على {account} ({network}): لم يعد {person}، الذي أرسله للاعتماد، مسموحًا له بالنشر على هذا الحساب. يمكن لمن يُسمح له بالنشر عليه اختيار «إعادة المحاولة» في المنشور.',
+            hi: '{post} {account} ({network}) पर प्रकाशित नहीं हुई: इसे मंज़ूरी के लिए भेजने वाले {person} अब इस खाते पर पोस्ट नहीं कर सकते। जो इस पर पोस्ट कर सकता है, वह पोस्ट पर फिर से आज़माएँ चुन सकता है।',
+          },
           social_publish_reconnect: {
             en: '{post} could not be published on {account} ({network}): access to the account has ended. Reconnect it, then choose Try again on the post.',
             ar: 'تعذّر نشر {post} على {account} ({network}): انتهت صلاحية الوصول إلى الحساب. أعد ربطه ثم اختر «إعادة المحاولة» في المنشور.',
@@ -152,7 +157,7 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
   }
 
   private async publishOne(tenantId: string, target: TargetRow, now: Date): Promise<boolean> {
-    const { post, account, media } = await this.database.inTenant(tenantId, async (client) => {
+    const { post, account, media, allowed, publisherName } = await this.database.inTenant(tenantId, async (client) => {
       const post = (await client.query<PostRow>(`${POST_SELECT} WHERE p.id = $1`, [target.post_id])).rows[0]!;
       let account = (await client.query<AccountRow>(`${ACCOUNT_SELECT} WHERE a.id = $1 FOR UPDATE OF a`, [target.account_id])).rows[0]!;
       // A short token (X, YouTube) that ran out since the last check is renewed first.
@@ -162,10 +167,15 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
       }
       const ids = target.asset_ids ?? post.asset_ids;
       const media = ids.length ? (await client.query<{ name: string; content_type: string }>('SELECT name, content_type FROM content.assets WHERE id = ANY($1::uuid[])', [ids])).rows : [];
-      return { post, account, media };
+      // M12 system test MF2: the person who sent it for approval must still be allowed to post here.
+      const publisher = post.publish_by ?? post.submitted_by ?? post.created_by;
+      const allowed = await this.accounts.personMayPost(client, publisher, account);
+      const publisherName = allowed || !publisher ? '' : ((await client.query<{ name: string }>('SELECT name FROM identity.users WHERE id = $1', [publisher])).rows[0]?.name ?? '');
+      return { post, account, media, allowed, publisherName };
     });
-    let result: PublishResult;
+    let result: PublishResult | { ok: false; code: 'no_access'; retry: false };
     if (account.status === 'disconnected') result = { ok: false, code: 'rejected', retry: false };
+    else if (!allowed) result = { ok: false, code: 'no_access', retry: false };
     else if (account.status === 'needs_reconnect' || !account.token_expires_at || account.token_expires_at.getTime() <= now.getTime()) result = { ok: false, code: 'token_expired', retry: false };
     else {
       const text = finalText(target.text ?? post.base_text, post.link_url ? target.short_url : null);
@@ -203,7 +213,9 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
           reasons: [
             result.code === 'token_expired'
               ? { code: 'social_publish_reconnect', params: { post: post.name.slice(0, 120), account: account.display_name.slice(0, 120), network: account.network } }
-              : { code: 'social_publish_failed', params: { post: post.name.slice(0, 120), account: account.display_name.slice(0, 120), network: account.network, tries: target.attempts } },
+              : result.code === 'no_access'
+                ? { code: 'social_publish_no_access', params: { post: post.name.slice(0, 120), account: account.display_name.slice(0, 120), network: account.network, person: (publisherName || person.name).slice(0, 120) } }
+                : { code: 'social_publish_failed', params: { post: post.name.slice(0, 120), account: account.display_name.slice(0, 120), network: account.network, tries: target.attempts } },
           ],
           risk: 'low',
         });

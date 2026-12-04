@@ -2127,6 +2127,11 @@ const MESSAGES = {
     ar: "يجب أن يتبع كل حساب علامة المنشور.",
     hi: "हर खाता पोस्ट के ब्रांड का होना चाहिए।",
   },
+  social_post_partly_published: {
+    en: "This post is already live on at least one network, so it cannot be changed or deleted. Cancel what is still waiting, or write a new post.",
+    ar: "هذا المنشور منشور فعلًا على شبكة واحدة على الأقل، لذا لا يمكن تعديله أو حذفه. ألغِ ما لا يزال بالانتظار، أو اكتب منشورًا جديدًا.",
+    hi: "यह पोस्ट कम से कम एक नेटवर्क पर पहले से लाइव है, इसलिए इसे बदला या हटाया नहीं जा सकता। जो अभी बाक़ी है उसे रद्द करें, या नई पोस्ट लिखें।",
+  },
   social_post_not_editable: {
     en: "This post can no longer be changed. Copy it into a new post instead.",
     ar: "لم يعد بالإمكان تعديل هذا المنشور. انسخه إلى منشور جديد بدلًا من ذلك.",

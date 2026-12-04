@@ -161,7 +161,25 @@ export class SocialAccountsService implements OnModuleInit {
     return out;
   }
 
-  /** Whether this person may post to the account (R-ROLE-1, checked again on every post). */
+  /**
+   * M12 system test MF2: whether a person (by id, e.g. the one who sent a post for approval or wrote an
+   * answer) may still post to the account now: still a member, a role that may send, sees the brand,
+   * and is allowed on the account. Checked again when the post or answer goes out.
+   */
+  async personMayPost(client: pg.PoolClient, userId: string | null, account: Pick<AccountRow, 'brand_id' | 'post_access' | 'id'>): Promise<boolean> {
+    if (!userId) return false;
+    const member = (await client.query<{ role: RoleKey; brand_ids: string[] | null }>(
+      `SELECT m.role, CASE WHEN m.role = 'agency' THEN coalesce((SELECT array_agg(mb.brand_id) FROM identity.membership_brands mb WHERE mb.user_id = m.user_id), '{}') END AS brand_ids
+         FROM identity.memberships m WHERE m.user_id = $1 AND m.tenant_id = current_setting('app.tenant_id')::uuid`,
+      [userId],
+    )).rows[0];
+    if (!member || !permissionsOf(member.role).includes('sends:send')) return false;
+    if (member.brand_ids !== null && !member.brand_ids.includes(account.brand_id)) return false;
+    if (account.post_access === 'all') return true;
+    return (await client.query('SELECT 1 FROM social.account_posters WHERE account_id = $1 AND user_id = $2', [account.id, userId])).rowCount === 1;
+  }
+
+  /** Whether this person may post to the account (R-ROLE-1, checked again on every post: personMayPost). */
   mayPost(company: CompanyContext, row: Pick<AccountRow, 'brand_id' | 'post_access' | 'id'>, posters: Map<string, { id: string }[]>): boolean {
     if (!can(company, 'sends:send') || !mayUseBrand(company, row.brand_id)) return false;
     return row.post_access === 'all' || (posters.get(row.id) ?? []).some((person) => person.id === company.userId);
@@ -300,9 +318,14 @@ export class SocialAccountsService implements OnModuleInit {
   async callback(company: CompanyContext, body: unknown, now = new Date()) {
     this.mockOnly();
     const input = objectWithOnly(body, ['state', 'code', 'error', 'network']);
+    // The state is used up in its own transaction first, so a refused or failed answer (deny, a bad
+    // code, a clash) can never be tried again with it (WD-147: used once; M12 system test CW1).
+    const state = await this.database.inTenant(company.tenantId, async (client) => {
+      const row = await this.stateRow(client, company, input.state, now, true);
+      await client.query('UPDATE social.oauth_states SET used_at = now() WHERE id = $1', [row.id]);
+      return row;
+    });
     const id = await this.database.inTenant(company.tenantId, async (client) => {
-      const state = await this.stateRow(client, company, input.state, now, true);
-      await client.query('UPDATE social.oauth_states SET used_at = now() WHERE id = $1', [state.id]);
       if (input.error !== undefined || typeof input.code !== 'string') throw new ApiError(400, 'social_oauth_denied');
       const answer = this.provider(state.network).exchangeCode(input.code, String(input.state), now);
       if (!answer) throw new ApiError(400, 'social_oauth_code_invalid');

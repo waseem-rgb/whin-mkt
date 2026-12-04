@@ -90,6 +90,7 @@ const ACTIONS = [
   "pause",
   "resume",
   "stop",
+  "draft",
 ];
 const RECORD_TYPES = [
   "company",

@@ -95,8 +95,8 @@ export async function seedSocialSamples(client: pg.Client, country: 'IN' | 'AE',
 
   if (c === 'b') {
     await client.query(
-      `INSERT INTO social.posts (id, brand_id, campaign_id, name, base_text, asset_ids, status, scheduled_at, sample, created_by, created_by_name, updated_by)
-       VALUES ($1, $2, $3, 'أمسيات رمضان في المعرض', $4, $5, 'draft', $6, true, $7, $8, $7)`,
+      `INSERT INTO social.posts (id, brand_id, campaign_id, name, base_text, asset_ids, status, scheduled_at, sample, created_by, created_by_name, updated_by, edited_by)
+       VALUES ($1, $2, $3, 'أمسيات رمضان في المعرض', $4, $5, 'draft', $6, true, $7, $8, $7, ARRAY[$7]::uuid[])`,
       [SEED_SOCIAL.desertDraft, brand, RAMADAN, 'أمسيات رمضان في معرضنا في دبي: عروض خاصة بعد الإفطار. احجز زيارتك الآن.', (await has(LANTERNS)) ? [LANTERNS] : [], new Date('2027-02-20T17:00:00Z'), owner.id, owner.name],
     );
     await client.query(`INSERT INTO social.post_targets (post_id, account_id, network, sample) VALUES ($1, $2, 'instagram', true)`, [SEED_SOCIAL.desertDraft, SEED_SOCIAL.desertInstagram]);
@@ -249,6 +249,9 @@ export async function seedSocialSamples(client: pg.Client, country: 'IN' | 'AE',
     }
     for (const assetId of post.assets) await client.query(`INSERT INTO content.asset_usages (asset_id, used_by_type, used_by_id, slot, created_by) VALUES ($1, 'social_post', $2, 'media', $3) ON CONFLICT DO NOTHING`, [assetId, post.id, marketer.id]);
   }
+  // Not yet approved: their writer may not approve them (WD-163). Approved ones go out for their sender.
+  await client.query(`UPDATE social.posts SET edited_by = ARRAY[created_by] WHERE brand_id = $1 AND sample AND status IN ('draft', 'rejected', 'awaiting_approval') AND created_by IS NOT NULL`, [brand]);
+  await client.query(`UPDATE social.posts SET publish_by = submitted_by WHERE brand_id = $1 AND sample AND submitted_by IS NOT NULL`, [brand]);
   await request(
     SEED_SOCIAL.spotlightRequest,
     'social.post',

@@ -114,6 +114,7 @@
   "audit.action.activate": "Made live",
   "audit.action.pause": "Paused",
   "audit.action.resume": "Resumed",
+  "audit.action.draft": "AI draft made",
   "audit.action.stop": "Stopped",
   "audit.type.journey": "Journey",
   "audit.type.journeyEnrolment": "Journey enrolment",

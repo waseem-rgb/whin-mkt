@@ -16,6 +16,15 @@ describe('sentiment', () => {
     expect(classifySentiment('Not bad at all, fast delivery').sentiment).toBe('positive');
   });
 
+  it('fix round (M12 system test CW6): negation stops at punctuation; "quality" is not praise; جيد and ما', () => {
+    expect(classifySentiment('no complaints, great service').sentiment).toBe('positive');
+    expect(classifySentiment('Not happy with the quality').sentiment).toBe('negative');
+    expect(classifySentiment('المنتج ليس جيد').sentiment).toBe('negative');
+    expect(classifySentiment('المنتج جيد').sentiment).toBe('positive');
+    expect(classifySentiment('ما جيد أبدا').sentiment).toBe('negative');
+    expect(classifySentiment('Not today. Great lamp').sentiment).toBe('positive');
+  });
+
   it('Arabic and Hindi', () => {
     expect(classifySentiment('تجربة رائعة، شكرا!').sentiment).toBe('positive');
     expect(classifySentiment('طلبي متأخر والخدمة سيئة.').sentiment).toBe('negative');

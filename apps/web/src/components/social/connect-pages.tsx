@@ -100,6 +100,9 @@ export function MockConsent(props: { network: string; state: string }) {
 }
 
 /** M12-01: back from the network — the code is exchanged by the API (tokens stay there), then to the account. */
+/** OAuth states whose callback was already sent (module level: survives a remount). */
+const answered = new Set<string>();
+
 export function ConnectCallback(props: { state: string; code: string | null; error: string | null; network: string }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -107,8 +110,10 @@ export function ConnectCallback(props: { state: string; code: string | null; err
   const sent = useRef(false);
 
   useEffect(() => {
-    if (sent.current) return;
+    // One callback request per state, also when development mode mounts the page twice (M12 CW11).
+    if (sent.current || answered.has(props.state)) return;
     sent.current = true;
+    answered.add(props.state);
     const body = { state: props.state, network: props.network, ...(props.code ? { code: props.code } : {}), ...(props.error ? { error: props.error } : {}) };
     void api<{ id: string }>('/v1/social/accounts/callback', { method: 'POST', body }).then((result) => {
       if (result.ok) router.replace(`/social?tab=accounts&connected=${result.data.id}`);

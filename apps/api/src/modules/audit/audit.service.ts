@@ -68,6 +68,8 @@ export const AUDIT_ACTIONS = [
   'pause',
   'resume',
   'stop',
+  // M12 fix round (CW3): an AI answer draft made (never its words).
+  'draft',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

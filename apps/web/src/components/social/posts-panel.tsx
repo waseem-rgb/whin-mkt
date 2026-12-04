@@ -7,7 +7,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { codePart, NETWORKS, POST_STATUSES, POST_TONES, type PostsAnswer, type SocialPost } from '@/lib/social';
+import { codePart, NETWORKS, POST_ICONS, POST_STATUSES, POST_TONES, type PostsAnswer, type SocialPost } from '@/lib/social';
 
 /** M12-02: every post, newest time first, with its networks, campaign, time and status. */
 export function PostsPanel(props: { initial: PostsAnswer; timeZone: string }) {
@@ -70,7 +70,7 @@ export function PostsPanel(props: { initial: PostsAnswer; timeZone: string }) {
             { id: 'campaign', header: t('social.posts.campaign'), value: (row) => row.campaign?.name ?? '', desktopOnly: true, sortable: true },
             { id: 'brand', header: t('social.brand'), value: (row) => row.brand.name, desktopOnly: true, sortable: true },
             { id: 'when', header: t('social.posts.when'), value: (row) => row.publishedAt ?? row.scheduledAt ?? '', render: (row) => when(row), sortable: true },
-            { id: 'status', header: t('social.posts.status'), value: (row) => statusName(row.status), render: (row) => <StatusChip tone={POST_TONES[row.status]}>{statusName(row.status)}</StatusChip>, mobile: true },
+            { id: 'status', header: t('social.posts.status'), value: (row) => statusName(row.status), render: (row) => <StatusChip tone={POST_TONES[row.status]} icon={POST_ICONS[row.status]}>{statusName(row.status)}</StatusChip>, mobile: true },
           ]}
         />
       )}

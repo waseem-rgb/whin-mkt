@@ -17,8 +17,20 @@ describe('network rules (M12-02)', () => {
     expect(weightedLength(`Sale ${link}`, 'facebook')).toBe(5 + link.length);
     expect(codes(checkVariant('x', { text: 'a'.repeat(280), title: null, media: [], hasLink: false }))).toEqual([]);
     expect(checkVariant('x', { text: 'a'.repeat(281), title: null, media: [], hasLink: false })[0]).toMatchObject({ code: 'social_text_too_long', severity: 'block', params: { length: 281, max: 280 } });
-    // Emoji and Devanagari count as characters, not bytes.
-    expect(weightedLength('दिवाली 🪔', 'x')).toBe(8);
+    // Devanagari counts one per character; on X an emoji weighs 2 (twitter-text, M12 CW5).
+    expect(weightedLength('दिवाली 🪔', 'x')).toBe(9);
+    expect(weightedLength('दिवाली 🪔', 'facebook')).toBe(8);
+  });
+
+  it('fix round (M12 system test CW5): X weighs emoji and CJK as 2 and bare addresses as links', () => {
+    expect(weightedLength('😀'.repeat(200), 'x')).toBe(400);
+    expect(checkVariant('x', { text: '😀'.repeat(141), title: null, media: [], hasLink: false })[0]).toMatchObject({ code: 'social_text_too_long' });
+    expect(weightedLength('中文', 'x')).toBe(4);
+    expect(weightedLength('👍🏽 👨‍👩‍👧', 'x')).toBe(5);
+    expect(weightedLength('مرحبا ©', 'x')).toBe(7);
+    expect(weightedLength('See www.example/a/very/long/path/to/the/sale/page', 'x')).toBe(4 + 23);
+    expect(weightedLength('See lotus-home.in/diwali-offers-for-everyone-this-year', 'x')).toBe(4 + 23);
+    expect(weightedLength('Mr. Smith, e.g. 3.5 kg', 'x')).toBe(22);
   });
 
   it('Instagram needs a photo or video (JPEG/PNG), 30 hashtags at most, and warns that links are not clickable', () => {
@@ -73,6 +85,13 @@ describe('best time (M12-02)', () => {
     expect(own).toMatchObject({ source: 'brand_history', basedOn: 5 });
     expect(own.slots.map((slot) => `${slot.weekday} ${slot.time}`)).toEqual(['6 12:00', '2 19:00', '4 19:00']);
     expect(own.slots[0]!.score).toBe(10);
+  });
+
+  it('fix round (M12 system test CW7): a night slot is never suggested', () => {
+    const night = Array.from({ length: 5 }, () => ({ weekday: 3, hour: 2, engagement: 900, reach: 1000 }));
+    const mixed = [...night, { weekday: 4, hour: 19, engagement: 10, reach: 1000 }];
+    expect(bestTimes(night, defaults).source).toBe('country_default');
+    expect(bestTimes(mixed, defaults).slots.map((slot) => `${slot.weekday} ${slot.time}`)).toEqual(['4 19:00']);
   });
 
   it('the next times fall on the slots in the company time zone', () => {

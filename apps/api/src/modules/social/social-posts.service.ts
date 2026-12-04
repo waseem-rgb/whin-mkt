@@ -55,6 +55,10 @@ export type PostRow = {
   version: number;
   inbox_request_id: string | null;
   submitted_by: string | null;
+  /** Who the post goes out for (the submitter, or whoever last pressed Try again): checked again at publish time. */
+  publish_by: string | null;
+  /** Everyone who changed it since its last approval: none of them may approve it (M12 system test MF3). */
+  edited_by: string[];
   submitted_by_name: string | null;
   submitted_at: Date | null;
   decided_by_name: string | null;
@@ -97,6 +101,9 @@ type PostInput = { brandId: string; campaignId: string | null; name: string; tex
 type Check = Omit<VariantProblem, 'code'> & { code: VariantProblem['code'] | 'social_content_blocked'; source: 'network' | 'brand'; term?: string };
 
 const EDITABLE: PostStatus[] = ['draft', 'rejected', 'scheduled'];
+/** A version that is live on its network (or going out now): never reset, changed, removed or posted again (WD-151, M12 system test MF1). */
+const LIVE = ['published', 'publishing'];
+const hasLive = (targets: Pick<TargetRow, 'status'>[]) => targets.some((target) => LIVE.includes(target.status));
 
 @Injectable()
 export class SocialPostsService implements OnModuleInit {
@@ -214,10 +221,10 @@ export class SocialPostsService implements OnModuleInit {
       return account ? this.accounts.mayPost(company, account, posters) : false;
     });
     return {
-      edit: mayPostAll && EDITABLE.includes(row.status),
+      edit: mayPostAll && EDITABLE.includes(row.status) && !hasLive(targets),
       submit: mayPostAll && (row.status === 'draft' || row.status === 'rejected'),
       cancel: mayPostAll && (row.status === 'scheduled' || row.status === 'awaiting_approval'),
-      remove: mayPostAll && ['draft', 'rejected', 'cancelled', 'failed'].includes(row.status),
+      remove: mayPostAll && ['draft', 'rejected', 'cancelled', 'failed'].includes(row.status) && !hasLive(targets),
       retry: mayPostAll && row.status === 'failed' && targets.some((target) => target.status === 'failed'),
     };
   }
@@ -468,11 +475,12 @@ export class SocialPostsService implements OnModuleInit {
 
   private async writeTargets(client: pg.PoolClient, postId: string, input: PostInput, accounts: Map<string, AccountRow>): Promise<void> {
     const keep = input.targets.map((target) => target.accountId);
-    await client.query('DELETE FROM social.post_targets WHERE post_id = $1 AND NOT (account_id = ANY($2::uuid[]))', [postId, keep]);
+    await client.query(`DELETE FROM social.post_targets WHERE post_id = $1 AND NOT (account_id = ANY($2::uuid[])) AND status NOT IN ('published', 'publishing')`, [postId, keep]);
     for (const target of input.targets) {
       await client.query(
         `INSERT INTO social.post_targets (post_id, account_id, network, text, title, asset_ids) VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (post_id, account_id) DO UPDATE SET text = EXCLUDED.text, title = EXCLUDED.title, asset_ids = EXCLUDED.asset_ids, status = 'pending', attempts = 0, next_attempt_at = NULL, last_error = NULL`,
+         ON CONFLICT (post_id, account_id) DO UPDATE SET text = EXCLUDED.text, title = EXCLUDED.title, asset_ids = EXCLUDED.asset_ids, status = 'pending', attempts = 0, next_attempt_at = NULL, last_error = NULL
+         WHERE social.post_targets.status NOT IN ('published', 'publishing')`,
         [postId, target.accountId, accounts.get(target.accountId)!.network, target.text, target.title, target.assetIds],
       );
     }
@@ -501,8 +509,8 @@ export class SocialPostsService implements OnModuleInit {
       const accounts = await this.validate(client, company, input, problems);
       if (problems.length) throw ApiError.invalidFields(problems);
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO social.posts (brand_id, campaign_id, name, base_text, link_url, link_other_domain_ok, asset_ids, scheduled_at, created_by, created_by_name, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9) RETURNING id`,
+        `INSERT INTO social.posts (brand_id, campaign_id, name, base_text, link_url, link_other_domain_ok, asset_ids, scheduled_at, created_by, created_by_name, updated_by, edited_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9, ARRAY[$9]::uuid[]) RETURNING id`,
         [brand.id, input.campaignId, input.name, input.text, input.linkUrl, input.otherDomainOk, input.assetIds, input.scheduledAt, company.userId, company.userName.slice(0, 200)],
       );
       const postId = rows[0]!.id;
@@ -526,6 +534,9 @@ export class SocialPostsService implements OnModuleInit {
       const input: PostInput = { ...raw, brandId: row.brand_id };
       // The person must be allowed to post to the accounts it had, too (they are replaced).
       const before = await this.targets(client, [row.id]);
+      // A post that is already live on a network is not changed (the live version cannot be, and the
+      // others went through the same approval): cancel it and write a new one (M12 system test MF1).
+      if (hasLive(before)) throw new ApiError(409, 'social_post_partly_published');
       const oldAccounts = await this.accountRows(client, before.map((target) => target.account_id));
       const oldPosters = await this.accounts.postersOf(client, [...oldAccounts.keys()]);
       if (!can(company, 'sends:send') || [...oldAccounts.values()].some((account) => !this.accounts.mayPost(company, account, oldPosters))) throw new ApiError(403, 'social_account_no_access');
@@ -534,7 +545,7 @@ export class SocialPostsService implements OnModuleInit {
       const status: PostStatus = row.status === 'scheduled' ? 'draft' : row.status;
       await client.query(
         `UPDATE social.posts SET campaign_id = $2, name = $3, base_text = $4, link_url = $5, link_other_domain_ok = $6, asset_ids = $7, scheduled_at = $8, status = $9,
-           version = version + 1, updated_by = $10, updated_at = now() WHERE id = $1`,
+           version = version + 1, updated_by = $10, edited_by = CASE WHEN $10 = ANY(edited_by) THEN edited_by ELSE array_append(edited_by, $10::uuid) END, updated_at = now() WHERE id = $1`,
         [row.id, input.campaignId, input.name, input.text, input.linkUrl, input.otherDomainOk, input.assetIds, input.scheduledAt, status, company.userId],
       );
       await this.writeTargets(client, row.id, input, accounts);
@@ -632,7 +643,7 @@ export class SocialPostsService implements OnModuleInit {
         risk: 'normal',
       });
       await client.query(
-        `UPDATE social.posts SET status = 'awaiting_approval', scheduled_at = $2, inbox_request_id = $3, submitted_by = $4, submitted_by_name = $5, submitted_at = now(),
+        `UPDATE social.posts SET status = 'awaiting_approval', scheduled_at = $2, inbox_request_id = $3, submitted_by = $4, publish_by = $4, submitted_by_name = $5, submitted_at = now(),
            decided_by = NULL, decided_by_name = NULL, decided_at = NULL, decision_reason = NULL, updated_at = now() WHERE id = $1`,
         [row.id, when, requestId, company.userId, company.userName.slice(0, 200)],
       );
@@ -646,12 +657,16 @@ export class SocialPostsService implements OnModuleInit {
     const { rows } = await client.query<PostRow>(`${POST_SELECT} WHERE p.id = $1 FOR UPDATE OF p`, [request.record.id]);
     const row = rows[0];
     if (!row || row.inbox_request_id !== request.id || row.status !== 'awaiting_approval') return;
+    // The second pair of eyes: nobody who changed it since its last approval approves it (M12 system test MF3).
+    if (status === 'scheduled' && row.edited_by.includes(decider.userId)) throw new ApiError(403, 'own_request');
     const person = status === 'draft' && !decider.comment ? null : decider;
     await client.query(
-      `UPDATE social.posts SET status = $2, decided_by = $3, decided_by_name = $4, decided_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE now() END, decision_reason = $5, updated_at = now() WHERE id = $1`,
+      `UPDATE social.posts SET status = $2, decided_by = $3, decided_by_name = $4, decided_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE now() END, decision_reason = $5,
+         edited_by = CASE WHEN $2 = 'scheduled' THEN '{}'::uuid[] ELSE edited_by END, updated_at = now() WHERE id = $1`,
       [row.id, status, status === 'draft' ? null : decider.userId, status === 'draft' ? null : decider.name.slice(0, 200), person?.comment ?? null],
     );
-    if (status === 'scheduled') await client.query(`UPDATE social.post_targets SET status = 'pending', attempts = 0, next_attempt_at = NULL, last_error = NULL WHERE post_id = $1`, [row.id]);
+    // Versions already live are never put back to waiting (never posted twice, WD-151).
+    if (status === 'scheduled') await client.query(`UPDATE social.post_targets SET status = 'pending', attempts = 0, next_attempt_at = NULL, last_error = NULL WHERE post_id = $1 AND status NOT IN ('published', 'publishing')`, [row.id]);
     await this.audit.record(client, {
       action: status === 'scheduled' ? 'approve' : status === 'rejected' ? 'reject' : 'send_back',
       record: { type: 'social_post', id: row.id, label: row.name },
@@ -682,7 +697,8 @@ export class SocialPostsService implements OnModuleInit {
       await this.mustPostAll(client, company, row);
       const { rows } = await client.query<{ failure_request_id: string | null }>(`UPDATE social.post_targets SET status = 'pending', attempts = 0, next_attempt_at = NULL, last_error = NULL WHERE post_id = $1 AND status = 'failed' RETURNING failure_request_id`, [row.id]);
       for (const target of rows) if (target.failure_request_id) await this.inbox.withdrawByModule(client, target.failure_request_id, { type: 'user', id: company.userId, name: company.userName }, 'Tried again');
-      await client.query(`UPDATE social.posts SET status = 'scheduled', updated_at = now() WHERE id = $1`, [row.id]);
+      // Published from now on for the person who pressed Try again (checked again at publish time).
+      await client.query(`UPDATE social.posts SET status = 'scheduled', publish_by = $2, updated_at = now() WHERE id = $1`, [row.id, company.userId]);
       await this.audit.record(client, { action: 'update', record: { type: 'social_post', id: row.id, label: row.name }, before: { status: 'failed' }, after: { status: 'scheduled', retry: rows.length } });
     });
     return this.get(company, id);
@@ -693,6 +709,8 @@ export class SocialPostsService implements OnModuleInit {
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
       if (!['draft', 'rejected', 'cancelled', 'failed'].includes(row.status)) throw new ApiError(409, 'social_post_not_editable');
+      // A post with a version live on a network stays in the list and calendar (M12 system test CW4).
+      if (hasLive(await this.targets(client, [row.id]))) throw new ApiError(409, 'social_post_partly_published');
       await this.mustPostAll(client, company, row);
       await client.query('UPDATE social.posts SET removed_at = now(), updated_by = $2, updated_at = now() WHERE id = $1', [row.id, company.userId]);
       await client.query(`DELETE FROM content.asset_usages WHERE used_by_type = 'social_post' AND used_by_id = $1`, [row.id]);

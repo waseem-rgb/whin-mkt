@@ -144,7 +144,8 @@ export class SocialListeningService implements OnModuleInit {
         summaries: summaries.map((row) => ({ id: row.id, brand: { id: row.brand_id, name: row.brand_name }, weekStart: row.week_start, weekEnd: row.week_end, figures: row.figures, createdAt: row.created_at.toISOString() })),
         rule: { minMentions: SPIKE.minMentions, minNegative: SPIKE.minNegative, factor: SPIKE.factor, baselineDays: SPIKE.baselineDays },
         maxKeywords: MAX_KEYWORDS_PER_BRAND,
-        canEdit: can(company, 'campaigns:edit'),
+        // The listening source is a test mock: no keywords in production until a real one exists (MF4).
+        canEdit: can(company, 'campaigns:edit') && this.config.nodeEnv !== 'production',
         canSimulate: this.config.nodeEnv !== 'production' && can(company, 'integrations:manage'),
       };
     });
@@ -185,6 +186,8 @@ export class SocialListeningService implements OnModuleInit {
   /** POST /v1/social/listening/keywords { brandId, keyword } — at most 10 per brand; the last 7 days are read at once. */
   async addKeyword(company: CompanyContext, body: unknown, now = new Date()) {
     if (!can(company, 'campaigns:edit')) throw ApiError.forbidden();
+    // Only the test listening source exists (made-up .mock.example mentions): never in production (WD-160).
+    if (this.config.nodeEnv === 'production') throw new ApiError(409, 'social_live_not_built');
     const input = objectWithOnly(body, ['brandId', 'keyword']);
     if (!isUuid(input.brandId)) throw ApiError.invalidFields([{ field: 'brandId', code: 'field_required' }]);
     const clean = cleanKeyword(input.keyword);
@@ -235,6 +238,9 @@ export class SocialListeningService implements OnModuleInit {
    */
   async poll(tenantId: string, options: { now?: Date; only?: string[] } = {}): Promise<{ found: number; alerts: number; summaries: number }> {
     const now = options.now ?? new Date();
+    // The mock source invents mentions: it is never asked in production, so nothing is stored,
+    // no spike is raised and no summary is sent from made-up data (M12 system test MF4).
+    if (this.config.nodeEnv === 'production') return { found: 0, alerts: 0, summaries: 0 };
     const found = await this.database.inTenant(tenantId, async (client) => {
       const country = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]?.country ?? 'IN';
       const keywords = (await client.query<KeywordRow>(`${KEYWORD_SELECT} WHERE k.removed_at IS NULL AND k.active AND ($1::uuid[] IS NULL OR k.id = ANY($1)) FOR UPDATE OF k SKIP LOCKED`, [options.only ?? null])).rows;

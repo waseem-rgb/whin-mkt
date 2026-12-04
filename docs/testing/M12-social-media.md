@@ -122,6 +122,23 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | 4.10 | As **Layla** in **العربية**, open **الرصد**. | Right to left; the keyword **ديزرت بلوم** with Arabic mentions and their sentiment. | | |
 | 4.11 | **Settings → Audit log**, record type **Listening keyword**. | Entries for keyword added and removed. | | |
 
+## M12 fix round 1 (system test findings)
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| F.1 | As **Arjun**, open **Diwali store hours** (Failed; Facebook Published, LinkedIn Failed). | No **Delete** button (the post is live on Facebook). After reconnecting LinkedIn (1.8) press **Try again**: the post is **Scheduled**, Facebook stays **Published** with its address, and there is no **Edit** (a post live on a network cannot be changed: "already live on at least one network"). When LinkedIn goes out, Facebook is **not** posted again (Settings → Audit log shows one Facebook publish for the post). | | |
+| F.2 | As **Arjun**, make a post to **Instagram @lotushome** with the time in 3 minutes and send it; as **Kavya** approve it. Then as **Priya** open Accounts → Instagram, set "Who may post" to **Kavya Nair** only, Save. Wait 3–4 minutes. | The Instagram version is **Failed** with "The person who sent it for approval may no longer post to this account…", and an Inbox notice "…Arjun Mehta, who sent it for approval, may no longer post to this account". As **Kavya**, **Try again**: it is published. Put Arjun back on the list afterwards. | | |
+| F.3 | As **Arjun**, create a post to **X**. As **Kavya**, change its text and save. As **Arjun**, send it for approval. As **Kavya**, open the request and press **Approve**. | Refused: "You raised this request, so someone else must decide it" (Kavya changed the text). **Priya** can approve it. | | |
+| F.4 | Connect **Facebook** for Lotus Home, press **Deny** on the test page, then press the browser's **Back** until the test page shows again and press **Allow**. | The second answer is refused (the connection link was used up by the refusal); start again with **Connect account**. | | |
+| F.5 | In the composer for **X**, type 141 emoji (e.g. 😀) or Chinese characters; then a text with `www.lotus-home.example/a-very-long-path-for-the-offer`. | Over 280: each emoji or Chinese character counts 2 on X. The bare address counts 23, like a link. Facebook still counts each emoji as 1. | | |
+| F.6 | **Simulate incoming** (as Priya) on **X · @lotushome**, type **Mention**, text `no complaints, great service`; again with `Not happy with the quality`; on **Instagram ديزرت بلوم** (as Layla) with `المنتج ليس جيد`. | Sentiment **Positive**, **Negative**, **Negative** in that order. | | |
+| F.7 | New post → **Best time to post** for **Instagram** (Lotus Home). | No suggestion falls between 22:00 and 07:00 (the 02:49 "Diwali lights reel" no longer makes 02:00 a best time). | | |
+| F.8 | As **Arjun**, open the **X complaint** mention, press **Create lead**. Then as **Priya**, Privacy → erase that contact. **Settings → Audit log**, record type **Contact**. | The contact's create entry says "Social contact" and has no handle (`@vikram_home`) or name. | | |
+| F.9 | As **Arjun**, press **Suggest an answer** on an Instagram comment. Then as Priya remove Arjun from Instagram's posters and try again as Arjun. | The first time a suggestion appears and the audit log (record type **Social inbox item**) has a **AI draft made** entry without the words; the second time it is refused: he may not post on this account. Put Arjun back afterwards. | | |
+| F.10 | As **Layla** in **العربية**, open New post and the Accounts tab at 390 px wide. | The handle reads **@desertbloom.ae** (the @ at the start), in the composer's account list, its tab and the account card. | | |
+| F.11 | Look at the status chips: Posts list (**Draft**, **Awaiting approval**), a post's network **Waiting**, an inbox item **Open**. | Draft and Open are blue (info); Awaiting approval and Waiting are amber with a **clock** icon. | | |
+| F.12 | Connect any account and come back. | One "Account connected" message (not two). | | |
+
 ---
 
 ## Matrix checks (UI stories)

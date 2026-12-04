@@ -27,7 +27,7 @@ export function InboxItemPage(props: { item: InboxDetail; team: { id: string; na
         linkAs={Link}
         title={title}
         breadcrumbs={[{ label: t('social.app.title'), href: '/social?tab=inbox' }, { label: t('social.tab.inbox'), href: '/social?tab=inbox' }, { label: title }]}
-        actions={<StatusChip tone={item.status === 'open' ? 'success' : 'neutral'}>{t(`social.inbox.status.${item.status}` as MessageKey)}</StatusChip>}
+        actions={<StatusChip tone={item.status === 'open' ? 'info' : 'neutral'}>{t(`social.inbox.status.${item.status}` as MessageKey)}</StatusChip>}
       />
       <div className="conv-layout">
         <div className="conv-main">

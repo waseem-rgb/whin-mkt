@@ -114,6 +114,7 @@
   "audit.action.activate": "تم التشغيل",
   "audit.action.pause": "إيقاف مؤقت",
   "audit.action.resume": "استئناف",
+  "audit.action.draft": "أُعدّت مسودة بالذكاء الاصطناعي",
   "audit.action.stop": "إيقاف نهائي",
   "audit.type.journey": "رحلة",
   "audit.type.journeyEnrolment": "تسجيل في رحلة",

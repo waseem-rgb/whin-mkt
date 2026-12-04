@@ -365,6 +365,86 @@ describe('Social accounts and the post scheduler (M12-01, M12-02)', () => {
     expect((await marketer.post(`/v1/social/posts/${past.id}/submit`).send({}).expect(400)).body.error.fields).toEqual([expect.objectContaining({ field: 'scheduledAt', code: 'social_time_past' })]);
   });
 
+  it('fix round (M12 system test MF1, CW4): a version that is live is never posted again; the post cannot be changed or deleted', async () => {
+    const when = new Date(Date.now() + 6 * 86_400_000);
+    const body = { brandId: brand, name: `Partly ${tag}`, text: 'Store hours this week', assetIds: [], scheduledAt: when.toISOString(), targets: [{ accountId: accounts.facebook }, { accountId: accounts.x }] };
+    const post = (await marketer.post('/v1/social/posts').send(body).expect(201)).body;
+    const request = (await marketer.post(`/v1/social/posts/${post.id}/submit`).send({}).expect(200)).body.approval.inboxRequestId;
+    await manager.post(`/v1/inbox/${request}/approve`).send({}).expect(200);
+    // X is refused by the network; Facebook goes out.
+    await asAdmin((client) => client.query(`UPDATE social.post_targets SET status = 'failed', last_error = 'rejected' WHERE post_id = $1 AND network = 'x'`, [post.id]));
+    const publisher = app.get(SocialPublisher);
+    expect(await publisher.runCompany(LOTUS_ID, { now: new Date(when.getTime() + 1000), only: [post.id] })).toBe(1);
+    const failed = (await marketer.get(`/v1/social/posts/${post.id}`).expect(200)).body;
+    expect(failed.status).toBe('failed');
+    const live = failed.targets.find((target: { network: string }) => target.network === 'facebook');
+    expect(live.status).toBe('published');
+    // CW4: deleting would hide a post that is live: refused.
+    expect(failed.can.remove).toBe(false);
+    expect((await marketer.delete(`/v1/social/posts/${post.id}`).expect(409)).body.error.code).toBe('social_post_partly_published');
+    // Try again: only X waits; changing the post is refused (MF1).
+    const retried = (await marketer.post(`/v1/social/posts/${post.id}/retry`).send({}).expect(200)).body;
+    expect(retried.status).toBe('scheduled');
+    expect(retried.can.edit).toBe(false);
+    expect((await marketer.put(`/v1/social/posts/${post.id}`).send({ ...body, scheduledAt: new Date(when.getTime() + 3_600_000).toISOString() }).expect(409)).body.error.code).toBe('social_post_partly_published');
+    expect(retried.targets.find((target: { network: string }) => target.network === 'facebook').status).toBe('published');
+    expect(await publisher.runCompany(LOTUS_ID, { now: new Date(when.getTime() + 5000), only: [post.id] })).toBe(1);
+    const done = (await marketer.get(`/v1/social/posts/${post.id}`).expect(200)).body;
+    expect(done.status).toBe('published');
+    expect(done.targets.find((target: { network: string }) => target.network === 'facebook').externalUrl).toBe(live.externalUrl);
+    const publishes = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM audit.entries WHERE record_type = 'social_post' AND record_id = $1 AND action = 'publish' AND after->>'network' = 'facebook'`, [post.id])).rows[0].n);
+    expect(publishes).toBe(1);
+  });
+
+  it('fix round (M12 system test MF2): the sender’s right to post is checked again when the post goes out', async () => {
+    const managerId = (await manager.get('/v1/session').expect(200)).body.user.id;
+    const when = new Date(Date.now() + 7 * 86_400_000);
+    const post = (await marketer.post('/v1/social/posts').send({ brandId: brand, name: `Rights ${tag}`, text: 'New lamps', assetIds: [], scheduledAt: when.toISOString(), targets: [{ accountId: accounts.x }] }).expect(201)).body;
+    const request = (await marketer.post(`/v1/social/posts/${post.id}/submit`).send({}).expect(200)).body.approval.inboxRequestId;
+    await manager.post(`/v1/inbox/${request}/approve`).send({}).expect(200);
+    // After the approval, X is limited to Kavya: Arjun, who sent it, may no longer post there.
+    await owner.put(`/v1/social/accounts/${accounts.x}/access`).send({ postAccess: 'listed', posterIds: [managerId] }).expect(200);
+    try {
+      const publisher = app.get(SocialPublisher);
+      expect(await publisher.runCompany(LOTUS_ID, { now: new Date(when.getTime() + 1000), only: [post.id] })).toBe(0);
+      const failed = (await manager.get(`/v1/social/posts/${post.id}`).expect(200)).body;
+      expect(failed.status).toBe('failed');
+      expect(failed.targets[0]).toMatchObject({ status: 'failed', lastError: 'no_access' });
+      const alert = (await owner.get('/v1/inbox').query({ view: 'all' }).expect(200)).body.items.find((item: { type: string; record: { id: string } }) => item.type === 'social.publish-failed' && item.record.id === post.id);
+      expect(alert).toBeTruthy();
+      expect(JSON.stringify((await owner.get(`/v1/inbox/${alert.id}`).expect(200)).body.reasons)).toMatch(/may no longer post/);
+      // Kavya, who may post there, tries again: it goes out for her.
+      await manager.post(`/v1/social/posts/${post.id}/retry`).send({}).expect(200);
+      expect(await publisher.runCompany(LOTUS_ID, { now: new Date(when.getTime() + 5000), only: [post.id] })).toBe(1);
+    } finally {
+      await owner.put(`/v1/social/accounts/${accounts.x}/access`).send({ postAccess: 'all' }).expect(200);
+    }
+  });
+
+  it('fix round (M12 system test MF3, CW1): whoever changed the post cannot approve it; a refused connection uses up its state', async () => {
+    const body = { brandId: brand, name: `Eyes ${tag}`, text: 'Arjun wrote this', assetIds: [], scheduledAt: new Date(Date.now() + 8 * 86_400_000).toISOString(), targets: [{ accountId: accounts.x }] };
+    const post = (await marketer.post('/v1/social/posts').send(body).expect(201)).body;
+    await manager.put(`/v1/social/posts/${post.id}`).send({ ...body, text: 'Kavya changed this' }).expect(200);
+    let request = (await marketer.post(`/v1/social/posts/${post.id}/submit`).send({}).expect(200)).body.approval.inboxRequestId;
+    expect((await manager.post(`/v1/inbox/${request}/approve`).send({}).expect(403)).body.error.code).toBe('own_request');
+    expect((await manager.get(`/v1/social/posts/${post.id}`).expect(200)).body.status).toBe('awaiting_approval');
+    await owner.post(`/v1/inbox/${request}/approve`).send({}).expect(200);
+    // After an approval the list starts again: Arjun changes it, so Kavya may approve this time.
+    await marketer.put(`/v1/social/posts/${post.id}`).send({ ...body, text: 'Arjun again' }).expect(200);
+    request = (await marketer.post(`/v1/social/posts/${post.id}/submit`).send({}).expect(200)).body.approval.inboxRequestId;
+    await manager.post(`/v1/inbox/${request}/approve`).send({}).expect(200);
+    await marketer.post(`/v1/social/posts/${post.id}/cancel`).send({}).expect(200);
+
+    // CW1: denied on the network's screen (or a bad code): the state cannot be used again.
+    const denied = await connect(owner, { brandId: brand, network: 'facebook' }, 0, false);
+    expect(denied.callback.status).toBe(400);
+    expect((await owner.get('/v1/social/mock/facebook/consent').query({ state: denied.state }).expect(400)).body.error.code).toBe('social_oauth_state_invalid');
+    const start = (await owner.post('/v1/social/accounts/connect').send({ brandId: brand, network: 'youtube' }).expect(200)).body;
+    const state = new URL(start.authorizeUrl).searchParams.get('state');
+    expect((await owner.post('/v1/social/accounts/callback').send({ state, code: 'tampered' }).expect(400)).body.error.code).toBe('social_oauth_code_invalid');
+    await owner.get('/v1/social/mock/youtube/consent').query({ state }).expect(400);
+  });
+
   it('best time: the brand’s own published posts where there are enough, else the country pack’s defaults in the company time zone', async () => {
     const answer = (await viewer.get('/v1/social/best-time').query({ brandId: lotusHome, networks: 'instagram,linkedin' }).expect(200)).body;
     expect(answer.timeZone).toBe('Asia/Kolkata');
