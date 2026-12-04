@@ -194,8 +194,8 @@
    ],
    "phase": "P2",
    "summary": "Google (Data Manager API), Meta, LinkedIn sync, audiences, offline conversions, pacing.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M13-review.md",
    "handTest": "docs/testing/M13-ads-integration.md",
    "closedAt": null
   },
