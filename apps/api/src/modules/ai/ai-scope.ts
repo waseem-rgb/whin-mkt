@@ -51,6 +51,8 @@ export const AI_LIMITS = {
   'seo.suggest': 20,
   // M12-03: the Social & inbox agent's answer draft in the social inbox.
   'social.draft': 20,
+  // M16-03: the Analyst agent's theme summary of a survey's comments.
+  'surveys.themes': 10,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

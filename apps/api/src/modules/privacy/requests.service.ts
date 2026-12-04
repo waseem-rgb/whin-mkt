@@ -679,6 +679,16 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
           WHERE friend_contact_id = $1 OR referrer_member_id IN (SELECT id FROM loyalty.members WHERE contact_id = $1)`,
         [row.contact_id],
       );
+      // M16 (WD-217): their survey answers stay for the scores but are unlinked from them and lose
+      // every free-text comment; their unanswered invite links stop working.
+      await client.query(
+        `UPDATE surveys.responses r SET contact_id = NULL, invite_id = NULL,
+                answers = coalesce((SELECT jsonb_object_agg(a.key, a.value) FROM jsonb_each(r.answers) a
+                                     WHERE a.key NOT IN (SELECT q ->> 'key' FROM surveys.surveys s, jsonb_array_elements(s.questions) q WHERE s.id = r.survey_id AND q ->> 'type' = 'text')), '{}'::jsonb)
+          WHERE r.contact_id = $1`,
+        [row.contact_id],
+      );
+      await client.query(`UPDATE surveys.invites SET token_hash = NULL WHERE contact_id = $1`, [row.contact_id]);
       // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
       // every item of the same person on the same account, not only the one the lead came from.
       await client.query(

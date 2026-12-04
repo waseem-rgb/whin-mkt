@@ -12,6 +12,7 @@ import { fakeJourneyDraftStep } from './fake-journey-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
 import { fakeLeadLine, fakeLeadSummary } from '../leads/lead-summary-fake.js';
 import { fakeScoringWeights } from '../leads/scoring-weights-fake.js';
+import { fakeSurveyThemes } from '../surveys/survey-themes-fake.js';
 
 export type AiMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -188,6 +189,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   // M08-05 / M08-09: the Lead agent's summary and one-line summary (deterministic, in the asked language).
   if (request.purpose === 'summarise.lead') return fakeLeadSummary(request.meta as Parameters<typeof fakeLeadSummary>[0]);
   if (request.purpose === 'summarise.lead_line') return fakeLeadLine(request.meta as Parameters<typeof fakeLeadLine>[0]);
+  // M16-03: the theme summary of survey comments (deterministic, in the asked language).
+  if (request.purpose === 'summarise.survey_themes') return fakeSurveyThemes(request.meta as Parameters<typeof fakeSurveyThemes>[0]);
   if (request.purpose === 'suggest.scoring_weights') return fakeScoringWeights(request.meta as Parameters<typeof fakeScoringWeights>[0]);
   if (request.purpose === 'suggest.conversation_reply') return fakeConversationReply((request.meta?.facts ?? {}) as { lastCustomer?: string; language?: string; windowOpen?: boolean | null });
   return { answer: 'Fake provider answer' };

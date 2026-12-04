@@ -164,5 +164,16 @@
   "segments.addToList": "सूची में जोड़ें",
   "segments.chooseList": "सूची चुनें",
   "segments.filteredBy": "इसमें: {name}",
-  "segments.clearSegment": "सभी संपर्क दिखाएँ"
+  "segments.clearSegment": "सभी संपर्क दिखाएँ",
+  "segments.what.survey": "सर्वे जवाब",
+  "segments.survey.is": "है",
+  "segments.survey.isNot": "नहीं है",
+  "segments.survey.what": "सर्वे जवाब",
+  "segments.survey.promoter": "प्रमोटर (आख़िरी स्कोर)",
+  "segments.survey.passive": "पैसिव (आख़िरी स्कोर)",
+  "segments.survey.detractor": "डिट्रैक्टर (आख़िरी स्कोर)",
+  "segments.survey.answer": "किसी सवाल का जवाब दिया…",
+  "segments.survey.any": "कोई भी सर्वे भरा",
+  "segments.survey.question": "सवाल की कुंजी",
+  "segments.survey.value": "जवाब"
 }

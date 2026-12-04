@@ -2845,6 +2845,86 @@ const MESSAGES = {
     ar: 'سيؤدي هذا إلى رصيد أقل من الصفر.',
     hi: 'इससे बैलेंस शून्य से कम हो जाएगा।',
   },
+  survey_too_many_questions: {
+    en: 'A survey can have at most 30 questions.',
+    ar: 'يمكن أن يحتوي الاستبيان على 30 سؤالًا كحد أقصى.',
+    hi: 'एक सर्वे में अधिकतम 30 सवाल हो सकते हैं।',
+  },
+  survey_question_key_taken: {
+    en: 'Two questions have the same key. Give each question its own key.',
+    ar: 'يوجد سؤالان بالمفتاح نفسه. أعطِ كل سؤال مفتاحًا خاصًا به.',
+    hi: 'दो सवालों की कुंजी एक जैसी है। हर सवाल को अपनी कुंजी दें।',
+  },
+  survey_options_needed: {
+    en: 'A choice question needs 2 to 20 options.',
+    ar: 'يحتاج سؤال الاختيار إلى خيارين إلى 20 خيارًا.',
+    hi: 'विकल्प वाले सवाल में 2 से 20 विकल्प चाहिए।',
+  },
+  survey_logic_invalid: {
+    en: '"Show only if" must point to an earlier question and to answers it can have.',
+    ar: 'يجب أن يشير شرط «اعرض فقط إذا» إلى سؤال سابق وإلى إجابات ممكنة له.',
+    hi: '"सिर्फ़ तब दिखाएँ" किसी पिछले सवाल और उसके संभव जवाबों से जुड़ा होना चाहिए।',
+  },
+  survey_link_unknown: {
+    en: 'This survey link is not valid or the survey is closed.',
+    ar: 'رابط الاستبيان هذا غير صالح أو أن الاستبيان مغلق.',
+    hi: 'यह सर्वे लिंक मान्य नहीं है या सर्वे बंद हो चुका है।',
+  },
+  survey_already_answered: {
+    en: 'This survey has already been answered. Thank you!',
+    ar: 'تمت الإجابة عن هذا الاستبيان بالفعل. شكرًا لك!',
+    hi: 'इस सर्वे का जवाब पहले ही दिया जा चुका है। धन्यवाद!',
+  },
+  survey_link_expired: {
+    en: 'This survey link has expired.',
+    ar: 'انتهت صلاحية رابط الاستبيان هذا.',
+    hi: 'इस सर्वे लिंक की समय-सीमा ख़त्म हो गई है।',
+  },
+  survey_archived: {
+    en: 'This survey is archived and cannot be changed.',
+    ar: 'هذا الاستبيان مؤرشف ولا يمكن تغييره.',
+    hi: 'यह सर्वे संग्रहित है और बदला नहीं जा सकता।',
+  },
+  survey_questions_locked: {
+    en: 'Answers have come in, so the questions can no longer change. Make a copy as a new survey instead.',
+    ar: 'وصلت إجابات، لذا لا يمكن تغيير الأسئلة. أنشئ استبيانًا جديدًا بدلًا من ذلك.',
+    hi: 'जवाब आ चुके हैं, इसलिए सवाल अब नहीं बदल सकते। इसकी जगह नया सर्वे बनाएँ।',
+  },
+  survey_status_invalid: {
+    en: 'The survey cannot move to that status from its current one.',
+    ar: 'لا يمكن نقل الاستبيان إلى هذه الحالة من حالته الحالية.',
+    hi: 'सर्वे अपनी मौजूदा स्थिति से उस स्थिति में नहीं जा सकता।',
+  },
+  survey_not_active: {
+    en: 'Open the survey before sending invites.',
+    ar: 'افتح الاستبيان قبل إرسال الدعوات.',
+    hi: 'न्योते भेजने से पहले सर्वे खोलें।',
+  },
+  survey_no_comments: {
+    en: 'There are no comments to summarise yet.',
+    ar: 'لا توجد تعليقات لتلخيصها بعد.',
+    hi: 'अभी सारांश के लिए कोई टिप्पणी नहीं है।',
+  },
+  survey_throttled: {
+    en: 'This contact was surveyed recently, so no invite was sent.',
+    ar: 'تم استطلاع رأي جهة الاتصال هذه مؤخرًا، لذا لم تُرسل دعوة.',
+    hi: 'इस संपर्क से हाल ही में सर्वे करवाया गया था, इसलिए न्योता नहीं भेजा गया।',
+  },
+  survey_invite_failed: {
+    en: 'The invite could not be sent. Try again later.',
+    ar: 'تعذر إرسال الدعوة. حاول مرة أخرى لاحقًا.',
+    hi: 'न्योता नहीं भेजा जा सका। बाद में फिर कोशिश करें।',
+  },
+  survey_whatsapp_template_missing: {
+    en: 'Choose an approved WhatsApp template for this survey.',
+    ar: 'اختر قالب واتساب معتمدًا لهذا الاستبيان.',
+    hi: 'इस सर्वे के लिए स्वीकृत WhatsApp टेम्पलेट चुनें।',
+  },
+  survey_whatsapp_template_marketing_only: {
+    en: 'Survey invites on WhatsApp need a template in Meta’s Marketing category.',
+    ar: 'تحتاج دعوات الاستبيان عبر واتساب إلى قالب من فئة التسويق لدى Meta.',
+    hi: 'WhatsApp पर सर्वे न्योते के लिए Meta की मार्केटिंग श्रेणी का टेम्पलेट चाहिए।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

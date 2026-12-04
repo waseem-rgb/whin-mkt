@@ -66,6 +66,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
     }
     if (value === 'event') return props.onChange({ type: 'event', event: 'purchase', did: true });
     if (value === 'consent') return props.onChange({ type: 'consent', purpose: 'email', status: 'given' });
+    if (value === 'survey') return props.onChange({ type: 'survey', did: true, category: ['detractor'] });
     if (value === 'member' && context.references[0]) return props.onChange({ type: 'member', of: context.references[0].id, member: true });
   };
   const disabled = props.readOnly;
@@ -168,6 +169,59 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
         />
       </>
     );
+  } else if (condition.type === 'survey') {
+    // M16-03: the latest survey category, or an answer to one question.
+    const mode = condition.category ? 'category' : condition.question !== undefined ? 'answer' : 'any';
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.didOrNot')}
+          value={condition.did ? 'did' : 'not'}
+          disabled={disabled}
+          options={[
+            { value: 'did', label: t('segments.survey.is') },
+            { value: 'not', label: t('segments.survey.isNot') },
+          ]}
+          onChange={(e) => props.onChange({ ...condition, did: e.target.value === 'did' })}
+        />
+        <FilterSelect
+          label={t('segments.survey.what')}
+          value={mode === 'category' ? condition.category![0]! : mode}
+          disabled={disabled}
+          options={[
+            { value: 'promoter', label: t('segments.survey.promoter') },
+            { value: 'passive', label: t('segments.survey.passive') },
+            { value: 'detractor', label: t('segments.survey.detractor') },
+            { value: 'answer', label: t('segments.survey.answer') },
+            { value: 'any', label: t('segments.survey.any') },
+          ]}
+          onChange={(e) => {
+            const { category: _c, question: _q, answer: _a, ...rest } = condition;
+            const value = e.target.value;
+            if (value === 'answer') return props.onChange({ ...rest, question: '', answer: '' });
+            if (value === 'any') return props.onChange(rest);
+            props.onChange({ ...rest, category: [value as 'promoter' | 'passive' | 'detractor'] });
+          }}
+        />
+        {mode === 'answer' && (
+          <>
+            <TextField label={t('segments.survey.question')} dir="ltr" value={condition.question ?? ''} disabled={disabled} onChange={(e) => props.onChange({ ...condition, question: e.target.value.trim() })} />
+            <TextField label={t('segments.survey.value')} value={condition.answer ?? ''} disabled={disabled} onChange={(e) => props.onChange({ ...condition, answer: e.target.value })} />
+          </>
+        )}
+        <TextField
+          className="rule-number"
+          label={t('segments.inLastDays')}
+          type="number"
+          min={1}
+          inputMode="numeric"
+          placeholder={t('segments.ever')}
+          value={condition.lastDays ?? ''}
+          disabled={disabled}
+          onChange={(e) => props.onChange({ ...condition, lastDays: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
+        />
+      </>
+    );
   } else {
     how = (
       <>
@@ -207,6 +261,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
             options: [
               { value: 'event', label: t('segments.what.event') },
               { value: 'consent', label: t('segments.what.consent') },
+              { value: 'survey', label: t('segments.what.survey') },
               { value: 'member', label: t('segments.what.member'), disabled: !context.references.length },
             ],
           },

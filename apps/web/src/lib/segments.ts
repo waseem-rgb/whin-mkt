@@ -12,7 +12,9 @@ export type CustomCondition = { type: 'custom'; key: string; operator: string; v
 export type EventCondition = { type: 'event'; event: string; channel?: string; did: boolean; atLeast?: number; lastDays?: number; from?: string; to?: string; amountAtLeast?: string };
 export type ConsentCondition = { type: 'consent'; purpose: Purpose; status: 'given' | 'withdrawn' | 'objected' | 'none' };
 export type MemberCondition = { type: 'member'; of: string; member: boolean };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition;
+/** M16-03: a survey answer (the latest NPS / CSAT category, or an answer to a question). */
+export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; category?: ('promoter' | 'passive' | 'detractor')[]; question?: string; answer?: string; lastDays?: number };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition;
 export type RuleValue = string | number | string[] | { from: string; to: string };
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };

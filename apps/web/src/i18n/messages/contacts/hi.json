@@ -238,5 +238,7 @@
   "contacts.event.purchase-refunded": "ख़रीदारी का रिफ़ंड",
   "contacts.event.loyalty-reward-redeemed": "लॉयल्टी इनाम भुनाया",
   "contacts.event.loyalty-tier-changed": "लॉयल्टी टियर बदला",
-  "contacts.event.referral-signed-up": "रेफ़रल से जुड़े"
+  "contacts.event.referral-signed-up": "रेफ़रल से जुड़े",
+  "contacts.event.order-delivered": "ऑर्डर पहुँचा",
+  "contacts.event.survey-answered": "सर्वे का जवाब दिया"
 }

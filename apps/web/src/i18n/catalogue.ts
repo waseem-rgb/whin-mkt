@@ -129,6 +129,9 @@ import sendsHi from './messages/sends/hi.json';
 import settingsAr from './messages/settings/ar.json';
 import settingsEn from './messages/settings/en.json';
 import settingsHi from './messages/settings/hi.json';
+import surveysAr from './messages/surveys/ar.json';
+import surveysEn from './messages/surveys/en.json';
+import surveysHi from './messages/surveys/hi.json';
 import shellAr from './messages/shell/ar.json';
 import shellEn from './messages/shell/en.json';
 import shellHi from './messages/shell/hi.json';
@@ -198,6 +201,7 @@ const NAMESPACES = {
   broadcasts: { en: broadcastsEn, ar: broadcastsAr, hi: broadcastsHi },
   sends: { en: sendsEn, ar: sendsAr, hi: sendsHi },
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
+  surveys: { en: surveysEn, ar: surveysAr, hi: surveysHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
   sites: { en: sitesEn, ar: sitesAr, hi: sitesHi },
   social: { en: socialEn, ar: socialAr, hi: socialHi },

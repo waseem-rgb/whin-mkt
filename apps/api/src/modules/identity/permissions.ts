@@ -59,6 +59,10 @@ export const PERMISSION_INFO = {
   'loyalty:view': 'See the loyalty programme, its rules, tiers, rewards and the referral report (members’ names need contacts:view)',
   'loyalty:edit': 'Change earn rules, tiers and rewards; enrol members, redeem rewards, use codes, record referrals',
   'loyalty:manage': 'Change the programme’s settings and points source, adjust points, approve or reject flagged referrals',
+  // M16-01, M16-02, M16-03: surveys and feedback (Agency: their brands only).
+  'surveys:view': 'See surveys, their results and comments (respondents’ names need contacts:view)',
+  'surveys:edit': 'Create and change surveys: questions, languages, triggers, follow-ups; open and close them',
+  'surveys:send': 'Send survey invites and run the survey triggers now',
   'agents:use': 'Ask AI agents for drafts and proposals',
   'agents:configure': 'Set each agent’s autonomy and limits',
   'approvals:decide': 'Approve, send back or reject requests in the Inbox',
@@ -116,9 +120,12 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'events:checkin',
     'loyalty:view',
     'loyalty:edit',
+    'surveys:view',
+    'surveys:edit',
+    'surveys:send',
   ],
   // Reads reports and calendars. No contacts (personal data).
-  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view', 'loyalty:view'],
+  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view', 'loyalty:view', 'surveys:view'],
   // Works on assigned brands only; cannot export contacts; does not see the company's people.
   agency: [
     'country-packs:view',
@@ -140,6 +147,9 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'events:view',
     'events:edit',
     'events:checkin',
+    'surveys:view',
+    'surveys:edit',
+    'surveys:send',
   ],
   // Drafts and proposes through registered tools; never approves, exports or configures.
   ai_agent: [

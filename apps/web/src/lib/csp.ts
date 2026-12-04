@@ -15,7 +15,8 @@ export function newNonce(): string {
  * them); every other page only by this site.
  */
 export function isEmbeddablePage(pathname: string): boolean {
-  return pathname.startsWith('/f/') && !pathname.startsWith('/f/confirm/');
+  // M16-02: the hosted survey page (/s/<public key>) is embedded too.
+  return (pathname.startsWith('/f/') && !pathname.startsWith('/f/confirm/')) || pathname.startsWith('/s/');
 }
 
 export function contentSecurityPolicy(options: { nonce: string; development: boolean; embeddable?: boolean }): string {

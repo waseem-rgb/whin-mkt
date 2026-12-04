@@ -179,6 +179,9 @@ describe('roles and permissions (M00-05)', () => {
         // M15-03: the referral page and joining through it (the referral code names the programme).
         'GET /v1/public/referrals/:code',
         'POST /v1/public/referrals/:code/join',
+        // M16: the survey page and its answer (an invite token or the survey's public key).
+        'GET /v1/public/surveys/:token',
+        'POST /v1/public/surveys/:token/answer',
       ].sort());
     });
 

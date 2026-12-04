@@ -69,6 +69,9 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `loyalty:view` | See the loyalty programme, its rules, tiers, rewards and the referral report (members’ names need contacts:view) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `loyalty:edit` | Change earn rules, tiers and rewards; enrol members, redeem rewards, use codes, record referrals | ✓ | ✓ | ✓ | – | – | – |
 | `loyalty:manage` | Change the programme’s settings and points source, adjust points, approve or reject flagged referrals | ✓ | ✓ | – | – | – | – |
+| `surveys:view` | See surveys, their results and comments (respondents’ names need contacts:view) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `surveys:edit` | Create and change surveys: questions, languages, triggers, follow-ups; open and close them | ✓ | ✓ | ✓ | – | ✓ | – |
+| `surveys:send` | Send survey invites and run the survey triggers now | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:use` | Ask AI agents for drafts and proposals | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:configure` | Set each agent’s autonomy and limits | ✓ | – | – | – | – | – |
 | `approvals:decide` | Approve, send back or reject requests in the Inbox | ✓ | ✓ | – | – | – | – |

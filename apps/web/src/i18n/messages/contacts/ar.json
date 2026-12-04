@@ -238,5 +238,7 @@
   "contacts.event.purchase-refunded": "استرداد عملية شراء",
   "contacts.event.loyalty-reward-redeemed": "استبدال مكافأة ولاء",
   "contacts.event.loyalty-tier-changed": "تغيّر فئة الولاء",
-  "contacts.event.referral-signed-up": "انضم عبر إحالة"
+  "contacts.event.referral-signed-up": "انضم عبر إحالة",
+  "contacts.event.order-delivered": "تم توصيل الطلب",
+  "contacts.event.survey-answered": "أجاب عن استبيان"
 }

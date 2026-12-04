@@ -721,7 +721,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
   async addEvent(company: CompanyContext, id: string, body: unknown) {
     const input = objectWithOnly(body, ['type', 'occurredAt', 'channel', 'summary', 'amount', 'source']);
     // M15-01: a refund of a purchase (purchase_refunded) carries its amount like a purchase.
-    const allowed: EventType[] = ['note', 'purchase', 'purchase_refunded', 'page_visit', 'form_submitted'];
+    const allowed: EventType[] = ['note', 'purchase', 'purchase_refunded', 'page_visit', 'form_submitted', /* M16-01 */ 'order_delivered'];
     const problems: FieldProblem[] = [];
     if (!allowed.includes(input.type as EventType) || !(EVENT_TYPES as readonly unknown[]).includes(input.type)) problems.push({ field: 'type', code: 'invalid_choice' });
     const summary = input.summary ?? {};

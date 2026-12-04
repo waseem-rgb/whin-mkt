@@ -73,6 +73,12 @@ Signed up in the last 30 days and in the "Showroom VIP guests" list:
 ] } }
 ```
 
+M16-03: survey answers. `{ "type": "survey", "did": true, "category": ["detractor"], "lastDays": 365 }` matches
+contacts whose **latest** NPS / CSAT answer (optionally of one `survey` id) is in one of the groups
+(WD-215); `{ "type": "survey", "did": true, "question": "reason", "answer": "delivery" }` matches an answer
+to that question (equal, case-insensitive, or contained in a multiple choice); with neither: answered
+any survey. Anonymous answers are never matched.
+
 ## AI drafting (M01-07)
 
 `POST /v1/segments/draft` `{ prompt, brandId?, language? }` (needs `agents:use` and `segments:edit`)

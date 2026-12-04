@@ -238,5 +238,7 @@
   "contacts.event.purchase-refunded": "Purchase refunded",
   "contacts.event.loyalty-reward-redeemed": "Loyalty reward redeemed",
   "contacts.event.loyalty-tier-changed": "Loyalty tier changed",
-  "contacts.event.referral-signed-up": "Joined through a referral"
+  "contacts.event.referral-signed-up": "Joined through a referral",
+  "contacts.event.order-delivered": "Order delivered",
+  "contacts.event.survey-answered": "Answered a survey"
 }

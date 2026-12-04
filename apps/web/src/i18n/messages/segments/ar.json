@@ -164,5 +164,16 @@
   "segments.addToList": "إضافة إلى قائمة",
   "segments.chooseList": "اختر قائمة",
   "segments.filteredBy": "ضمن: {name}",
-  "segments.clearSegment": "عرض كل جهات الاتصال"
+  "segments.clearSegment": "عرض كل جهات الاتصال",
+  "segments.what.survey": "إجابة استبيان",
+  "segments.survey.is": "هي",
+  "segments.survey.isNot": "ليست",
+  "segments.survey.what": "إجابة الاستبيان",
+  "segments.survey.promoter": "مروّج (آخر تقييم)",
+  "segments.survey.passive": "محايد (آخر تقييم)",
+  "segments.survey.detractor": "منتقد (آخر تقييم)",
+  "segments.survey.answer": "أجاب عن سؤال بـ…",
+  "segments.survey.any": "أجاب عن أي استبيان",
+  "segments.survey.question": "مفتاح السؤال",
+  "segments.survey.value": "الإجابة"
 }

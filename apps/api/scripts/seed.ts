@@ -32,6 +32,7 @@ import { seedSocialInboxSamples } from './seed-social-inbox.ts';
 import { seedAdsSamples } from './seed-ads.ts';
 import { seedEventSamples } from './seed-events.ts';
 import { seedLoyaltySamples } from './seed-loyalty.ts';
+import { seedSurveySamples } from './seed-surveys.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -223,6 +224,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedEventSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
       // M15-01, M15-02, M15-03: Lotus Rewards (Silver / Gold, members with balances, points expiring soon, rewards and redemptions, a rewarded and a flagged referral); Desert Bloom's Arabic programme.
       await seedLoyaltySamples(client, company.country);
+      // M16-01, M16-02, M16-03: Lotus Home's Customer NPS (promoters, a passive, detractors with comments about delivery and price), Delivery CSAT and an anonymous showroom survey in draft; Desert Bloom's Arabic NPS.
+      await seedSurveySamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');

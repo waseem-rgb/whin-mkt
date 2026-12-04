@@ -124,5 +124,9 @@
   "roles.area.loyalty": "الولاء",
   "roles.permission.loyaltyView": "عرض برنامج الولاء والمكافآت والفئات وتقرير الإحالات",
   "roles.permission.loyaltyEdit": "تغيير قواعد الكسب والفئات والمكافآت، واستبدال المكافآت وتسجيل الإحالات",
-  "roles.permission.loyaltyManage": "تغيير البرنامج ومصدر نقاطه، وتعديل النقاط، ومراجعة الإحالات المعلّمة"
+  "roles.permission.loyaltyManage": "تغيير البرنامج ومصدر نقاطه، وتعديل النقاط، ومراجعة الإحالات المعلّمة",
+  "roles.area.surveys": "الاستبيانات",
+  "roles.permission.surveysView": "عرض الاستبيانات ونتائجها وتعليقاتها",
+  "roles.permission.surveysEdit": "إنشاء الاستبيانات وتغيير أسئلتها وإجراءاتها اللاحقة",
+  "roles.permission.surveysSend": "إرسال دعوات الاستبيان وتشغيل المشغّلات الآن"
 }

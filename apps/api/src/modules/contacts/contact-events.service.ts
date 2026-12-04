@@ -44,6 +44,9 @@ export const EVENT_TYPES = [
   'loyalty_reward_redeemed',
   'loyalty_tier_changed',
   'referral_signed_up',
+  // M16-01: an order reached the customer (the after-delivery survey trigger); a survey answered.
+  'order_delivered',
+  'survey_answered',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

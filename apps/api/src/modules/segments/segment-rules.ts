@@ -69,7 +69,14 @@ export type EventCondition = {
 };
 export type ConsentCondition = { type: 'consent'; purpose: SegmentPurpose; status: (typeof CONSENT_RULE_STATES)[number] };
 export type MemberCondition = { type: 'member'; of: string; member: boolean };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition;
+/**
+ * M16-03: a survey answer. With `category`: the contact's LATEST scored answer (NPS / CSAT) is one
+ * of them; with `question` + `answer`: an answer to that question equals the value (or a multiple
+ * choice includes it); neither: answered at all. Optionally one survey and the last N days.
+ */
+export const SURVEY_CATEGORIES = ['promoter', 'passive', 'detractor'] as const;
+export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; category?: (typeof SURVEY_CATEGORIES)[number][]; question?: string; answer?: string; lastDays?: number };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition;
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };
 
@@ -98,7 +105,7 @@ export const RULES_SCHEMA = {
     condition: {
       type: 'object',
       required: ['type'],
-      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member'] } },
+      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey'] } },
       allOf: [
         {
           if: { properties: { type: { const: 'field' } } },
@@ -148,6 +155,22 @@ export const RULES_SCHEMA = {
             additionalProperties: false,
             required: ['type', 'of', 'member'],
             properties: { type: true, of: { type: 'string', pattern: UUID }, member: { type: 'boolean' } },
+          },
+        },
+        {
+          if: { properties: { type: { const: 'survey' } } },
+          then: {
+            additionalProperties: false,
+            required: ['type', 'did'],
+            properties: {
+              type: true,
+              did: { type: 'boolean' },
+              survey: { type: 'string', pattern: UUID },
+              category: { type: 'array', minItems: 1, maxItems: 3, items: { enum: SURVEY_CATEGORIES } },
+              question: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,39}$' },
+              answer: { type: 'string', minLength: 1, maxLength: 200 },
+              lastDays: { type: 'integer', minimum: 1, maximum: 3650 },
+            },
           },
         },
       ],
@@ -272,6 +295,9 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
       const target = context.references.get(rule.of.toLowerCase());
       return target?.active ? null : 'invalid_choice';
     }
+    case 'survey':
+      // A question needs its answer and the other way round.
+      return (rule.question === undefined) !== (rule.answer === undefined) ? 'field_invalid' : null;
   }
 }
 
@@ -404,6 +430,25 @@ function eventSql(rule: EventCondition, params: Params, tzParam: () => string, c
   return rule.did ? sql : `NOT ${sql}`;
 }
 
+/** M16-03: survey answers (surveys.responses r) of the contact. */
+function surveySql(rule: SurveyCondition, params: Params, tzParam: () => string): string {
+  const where = ['r.contact_id = c.id'];
+  if (rule.survey) where.push(`r.survey_id = ${params.p(rule.survey.toLowerCase(), '::uuid')}`);
+  if (rule.lastDays) where.push(`r.submitted_at >= ${dayStart(`${today(tzParam())} - ${params.p(rule.lastDays, '::int')}`, tzParam())}`);
+  let sql: string;
+  if (rule.category) {
+    sql = `(SELECT r.category FROM surveys.responses r WHERE ${where.join(' AND ')} AND r.category IS NOT NULL ORDER BY r.submitted_at DESC LIMIT 1) = ANY(${params.p(rule.category, '::text[]')})`;
+    return rule.did ? `coalesce(${sql}, false)` : `NOT coalesce(${sql}, false)`;
+  }
+  if (rule.question && rule.answer !== undefined) {
+    const key = params.p(rule.question);
+    const value = params.p(rule.answer);
+    where.push(`(lower(r.answers ->> ${key}) = lower(${value}) OR (jsonb_typeof(r.answers -> ${key}) = 'array' AND r.answers -> ${key} ? ${value}))`);
+  }
+  sql = `EXISTS (SELECT 1 FROM surveys.responses r WHERE ${where.join(' AND ')})`;
+  return rule.did ? sql : `NOT ${sql}`;
+}
+
 /** The latest consent status of one purpose (null: never asked), via the (contact, purpose, time) index. */
 export const latestConsentSql = (purposeSql: string) =>
   `(SELECT r.status FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = ${purposeSql} ORDER BY r.occurred_at DESC, r.seq DESC LIMIT 1)`;
@@ -453,6 +498,8 @@ function conditionSql(rule: Condition, context: CompileContext, params: Params, 
           : `EXISTS (SELECT 1 FROM segments.memberships sm WHERE sm.segment_id = ${id} AND sm.contact_id = c.id)`;
       return rule.member ? exists : `NOT ${exists}`;
     }
+    case 'survey':
+      return surveySql(rule, params, tzParam);
   }
 }
 

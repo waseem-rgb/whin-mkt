@@ -124,5 +124,9 @@
   "roles.area.loyalty": "Loyalty",
   "roles.permission.loyaltyView": "See the loyalty programme, rewards, tiers and the referral report",
   "roles.permission.loyaltyEdit": "Change earn rules, tiers and rewards; redeem rewards and record referrals",
-  "roles.permission.loyaltyManage": "Change the programme and its points source, adjust points, review flagged referrals"
+  "roles.permission.loyaltyManage": "Change the programme and its points source, adjust points, review flagged referrals",
+  "roles.area.surveys": "Surveys",
+  "roles.permission.surveysView": "See surveys, their results and comments",
+  "roles.permission.surveysEdit": "Create and change surveys, their questions and follow-ups",
+  "roles.permission.surveysSend": "Send survey invites and run the triggers now"
 }

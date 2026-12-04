@@ -124,5 +124,9 @@
   "roles.area.loyalty": "लॉयल्टी",
   "roles.permission.loyaltyView": "लॉयल्टी प्रोग्राम, इनाम, टियर और रेफ़रल रिपोर्ट देखें",
   "roles.permission.loyaltyEdit": "कमाई के नियम, टियर और इनाम बदलें; इनाम भुनाएँ और रेफ़रल दर्ज करें",
-  "roles.permission.loyaltyManage": "प्रोग्राम और उसका पॉइंट स्रोत बदलें, पॉइंट बदलें, फ़्लैग हुए रेफ़रल की समीक्षा करें"
+  "roles.permission.loyaltyManage": "प्रोग्राम और उसका पॉइंट स्रोत बदलें, पॉइंट बदलें, फ़्लैग हुए रेफ़रल की समीक्षा करें",
+  "roles.area.surveys": "सर्वे",
+  "roles.permission.surveysView": "सर्वे, उनके नतीजे और टिप्पणियाँ देखें",
+  "roles.permission.surveysEdit": "सर्वे, उनके सवाल और आगे के कदम बनाएँ और बदलें",
+  "roles.permission.surveysSend": "सर्वे न्योते भेजें और ट्रिगर अभी चलाएँ"
 }

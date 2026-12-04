@@ -54,7 +54,7 @@ export type NewRecord = {
   owner: { id: string; name: string; email: string | null } | null;
   dueOn: string | null;
   /** M12-03: where the lead came from (default: a WhatsApp / SMS conversation). */
-  source?: 'conversation' | 'social';
+  source?: 'conversation' | 'social' | 'survey';
   /** M12-03: what the source allows (default: service replies only); a social item gives none (WD-155). */
   consentBasis?: 'service_reply_only' | 'none';
 };

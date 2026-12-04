@@ -6,6 +6,7 @@ import { isLocale, type Locale } from '@/i18n/locale-basics';
 import type { MockCheckout, MockFinancePay, PublicEventPage, PublicTicket } from '@/lib/events';
 import type { PublicForm } from '@/lib/forms';
 import type { PublicReferralPage } from '@/lib/loyalty';
+import type { PublicSurvey } from '@/lib/surveys';
 import { SERVER_API_URL } from '@/lib/request-context';
 
 export const loadPublicForm = cache(async (key: string, lang?: string): Promise<PublicForm | null> => {
@@ -24,6 +25,13 @@ export const loadPublicForm = cache(async (key: string, lang?: string): Promise<
  */
 export async function publicFormLocale(path: string | null): Promise<Locale | null> {
   if (path?.startsWith('/e/')) return publicEventLocale(new URL(path, 'http://local'));
+  // M16: the survey page is in the person's (or the survey's first) language, or the one asked for.
+  if (path?.startsWith('/s/')) {
+    const url = new URL(path, 'http://local');
+    const token = url.pathname.split('/')[2];
+    const lang = url.searchParams.get('lang') ?? undefined;
+    return token ? ((await loadPublicSurvey(decodeURIComponent(token), lang))?.language ?? (isLocale(lang) ? lang : null)) : null;
+  }
   // M15-03: the referral page is in the programme brand's language (or the one asked for).
   if (path?.startsWith('/ref/')) {
     const url = new URL(path, 'http://local');
@@ -90,6 +98,17 @@ export const loadReferralPage = cache(async (code: string, lang?: string): Promi
     const query = lang && isLocale(lang) ? `?lang=${lang}` : '';
     const response = await fetch(`${SERVER_API_URL}/v1/public/referrals/${encodeURIComponent(code)}${query}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     return response.ok ? ((await response.json()) as PublicReferralPage) : null;
+  } catch {
+    return null;
+  }
+});
+
+/** M16: the survey page /s/<token> (an invite token or the survey's public key; nothing personal). */
+export const loadPublicSurvey = cache(async (token: string, lang?: string): Promise<PublicSurvey | null> => {
+  try {
+    const query = lang && isLocale(lang) ? `?lang=${lang}` : '';
+    const response = await fetch(`${SERVER_API_URL}/v1/public/surveys/${encodeURIComponent(token)}${query}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return response.ok ? ((await response.json()) as PublicSurvey) : null;
   } catch {
     return null;
   }

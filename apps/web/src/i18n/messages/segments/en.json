@@ -164,5 +164,16 @@
   "segments.addToList": "Add to list",
   "segments.chooseList": "Choose a list",
   "segments.filteredBy": "In: {name}",
-  "segments.clearSegment": "Show all contacts"
+  "segments.clearSegment": "Show all contacts",
+  "segments.what.survey": "Survey answer",
+  "segments.survey.is": "is",
+  "segments.survey.isNot": "is not",
+  "segments.survey.what": "Survey answer",
+  "segments.survey.promoter": "Promoter (latest score)",
+  "segments.survey.passive": "Passive (latest score)",
+  "segments.survey.detractor": "Detractor (latest score)",
+  "segments.survey.answer": "Answered a question with…",
+  "segments.survey.any": "Answered any survey",
+  "segments.survey.question": "Question key",
+  "segments.survey.value": "Answer"
 }

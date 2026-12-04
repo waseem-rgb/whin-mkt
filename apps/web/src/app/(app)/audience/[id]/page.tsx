@@ -8,6 +8,8 @@ import { ContactTagSuggestion } from '@/components/ai/contact-tag-suggestion';
 import { ContactProfile } from '@/components/contacts/contact-profile';
 import { ContactLoyaltyCard } from '@/components/loyalty/contact-loyalty';
 import type { ContactLoyalty } from '@/lib/loyalty';
+import { ContactSurveysCard } from '@/components/surveys/contact-surveys';
+import type { ContactSurveys } from '@/lib/surveys';
 import { NoAccess } from '@/components/no-access';
 import { ContactScoreCard } from '@/components/scoring/contact-score';
 import type { ContactScore, ScoreHistoryItem } from '@/lib/scoring';
@@ -26,7 +28,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
   const session = result.session;
   if (!can(session, 'contacts:view')) return <NoAccess session={session} />;
   const path = `/v1/contacts/${encodeURIComponent(id)}`;
-  const [contact, consent, events, context, crm, score, loyalty] = await Promise.all([
+  const [contact, consent, events, context, crm, score, loyalty, surveys] = await Promise.all([
     serverGet<Contact>(path),
     serverGet<{ current: ConsentSummary; items: ConsentRecord[] }>(`${path}/consent`),
     serverGet<{ items: ContactEvent[]; nextCursor: string | null }>(`${path}/events`),
@@ -36,6 +38,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     serverGet<{ items: ContactScore[]; history: ScoreHistoryItem[] }>(`${path}/score`),
     // M15-01: the loyalty balance and tier.
     can(session, 'loyalty:view') ? serverGet<ContactLoyalty>(`/v1/loyalty/contacts/${encodeURIComponent(id)}`) : Promise.resolve(null),
+    // M16-01: the survey answers (latest score and category).
+    can(session, 'surveys:view') ? serverGet<ContactSurveys>(`/v1/surveys/contacts/${encodeURIComponent(id)}`) : Promise.resolve(null),
   ]);
   if (!contact) notFound();
   // M01-06: the lists and segments the person is in.
@@ -59,6 +63,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     />
     {/* M08-04: the lead score, MQL and the history of changes. */}
     {score && <ContactScoreCard items={score.items} history={score.history} timeZone={company?.timeZone ?? 'UTC'} />}
+    {/* M16-01: the survey answers. */}
+    {surveys && <ContactSurveysCard data={surveys} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M15-01: the loyalty balance, tier and referral code. */}
     {loyalty?.programme && <ContactLoyaltyCard contactId={contact.id} data={loyalty} grouping={company?.numberFormat ?? 'international'} active={contact.status === 'active'} />}
     {/* M02-03: AI-suggested tags (the AI chip). */}

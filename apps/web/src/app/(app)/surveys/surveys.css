@@ -1,0 +1,146 @@
+/* M16: Surveys and the public survey page. Tokens and logical properties only. */
+.surveys-page,
+.surveys-stack {
+  display: grid;
+  gap: var(--sp-4);
+}
+.surveys-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.surveys-form,
+.surveys-texts {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.surveys-options {
+  display: grid;
+  gap: var(--sp-2);
+  margin-block: var(--sp-3);
+}
+.surveys-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--sp-3);
+}
+.surveys-langs legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.surveys-problem {
+  color: var(--error);
+}
+.surveys-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+.surveys-copy > :first-child {
+  flex: 1 1 280px;
+}
+.surveys-bars {
+  display: grid;
+  gap: var(--sp-2);
+}
+.surveys-bar-row {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.surveys-bar {
+  block-size: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.surveys-bar-fill {
+  display: block;
+  block-size: 100%;
+  background: var(--ink-2);
+}
+.surveys-bar-fill.promoter {
+  background: var(--success);
+}
+.surveys-bar-fill.detractor {
+  background: var(--error);
+}
+.surveys-contact-list {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+}
+.survey-form {
+  display: grid;
+  gap: var(--sp-4);
+}
+.survey-question {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.survey-question legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.survey-scale,
+.survey-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.survey-scale button,
+.survey-choices button {
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  padding-inline: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.survey-scale button.selected,
+.survey-choices button.selected {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+.survey-scale-ends {
+  display: flex;
+  justify-content: space-between;
+}
+.survey-referral {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.survey-embed .form-brand {
+  display: none;
+}
+@media (max-width: 480px) {
+  .survey-scale button {
+    min-inline-size: 30px;
+    padding-inline: var(--sp-1);
+  }
+  .surveys-bar-row {
+    grid-template-columns: 1fr auto;
+  }
+  .surveys-bar {
+    grid-column: 1 / -1;
+  }
+}
+.surveys-option-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--sp-2);
+}
