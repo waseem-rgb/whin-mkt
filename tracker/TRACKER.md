@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 88 of 106 stories done (83%) · To do: 17 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 88
+**Progress:** 88 of 106 stories done (83%) · To do: 16 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 88
 
 ## Modules
 
@@ -213,7 +213,7 @@ Google (Data Manager API), Meta, LinkedIn sync, audiences, offline conversions, 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M13-01 | Connect Google, Meta, LinkedIn ad accounts | Must | M | In progress | `story/M13-01-connect-google-meta-linkedin-ad-accounts` |  |
-| M13-02 | Audiences to ad platforms | Must | M | To do |  |  |
+| M13-02 | Audiences to ad platforms | Must | M | In progress | `story/M13-02-audiences-to-ad-platforms` |  |
 | M13-03 | Offline conversions | Must | L | To do |  |  |
 | M13-04 | Ads pacing (Ads agent) | Should | M | To do |  |  |
 
