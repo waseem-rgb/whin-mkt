@@ -233,7 +233,7 @@
    ],
    "phase": "P3",
    "summary": "NPS, CSAT, survey builder, results feeding segments and CRM tasks.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M16-surveys-and-feedback.md",
    "closedAt": null
@@ -2447,14 +2447,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M16-01-nps-and-csat-surveys",
+   "startedAt": "2026-12-04",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15 closed (--force)."
   },
   {
    "id": "M16-02",
