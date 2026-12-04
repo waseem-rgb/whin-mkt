@@ -12,11 +12,12 @@ import { ApiError } from '../../errors/api-error.js';
 import type { ErrorCode, Language } from '../../errors/messages.js';
 import { asAgent, AuditService } from '../audit/audit.service.js';
 import { compareAmounts, isAmount } from '../identity/decimal-amount.js';
-import { AGENT_ROLE, BRAND_SCOPED_ROLES, permissionsOf, roleHas } from '../identity/permissions.js';
+import { AGENT_ROLE, BRAND_SCOPED_ROLES, type Permission, permissionsOf, roleHas } from '../identity/permissions.js';
 import type { RoleKey } from '../identity/roles.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import type { Decider, RequestForType, RequestTypeDefinition } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
+import { hasScoreRule } from '../segments/segment-rules.js';
 import { AiGateway } from './ai-gateway.js';
 import { type AgentSettings, AiSettingsService } from './ai-settings.service.js';
 import { type AgentKey, AGENTS, ASSISTANT, isAgentKey } from './agents.js';
@@ -29,6 +30,9 @@ import { type AgentTool, schemaIssues, ToolRegistry, type ToolUsage } from './to
 export const MAX_STEPS = 6;
 export const MAX_RUN_TOKENS = 30_000;
 export const AGENT_ACTION_TYPE = 'agent.action';
+
+/** Permissions a tool never gets from the person unless the AI agent role holds them too (WD-222). */
+const AGENT_WITHHELD: readonly Permission[] = ['scores:view'];
 
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ar: 'Arabic', hi: 'Hindi' };
 
@@ -267,6 +271,9 @@ export class AgentsService implements OnModuleInit {
     // M01-07: the model gets each problem's path, what was expected and what it sent, to correct itself.
     const problems = schemaIssues(tool.inputSchema, call.input);
     if (problems.length) return refuse('tool_input_invalid', { fields: problems.slice(0, 10).map((problem) => problem.path), problems: problems.slice(0, 10) });
+    // WD-222: a segment `score` rule needs scores:view, which the AI agent role never has; refused
+    // before anything runs or waits in the Inbox (a segment built on scores is refused when it runs).
+    if (!roleHas(AGENT_ROLE, 'scores:view') && (hasScoreRule(call.input) || hasScoreRule(call.input.rules))) return refuse('tool_forbidden', { code: 'segment_score_forbidden' });
     const usage = tool.usage?.(call.input) ?? {};
     if (!usageWithin(usage, tool.limits)) return refuse('tool_limit_exceeded', { asked: usage, limit: tool.limits });
 
@@ -460,6 +467,8 @@ export class AgentsService implements OnModuleInit {
     try {
       return { value: await this.execute(tool, call, company) };
     } catch (error) {
+      // A score rule is refused to agents: the model is told so (tool_forbidden) and can try without it.
+      if (error instanceof ApiError && error.code === 'segment_score_forbidden') return { refused: { code: 'tool_forbidden', output: { code: error.code } } };
       if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 403) {
         const fields = error.fields.slice(0, 10).map((field) => ({ field: field.field, code: field.code }));
         // M01-07: a tool may explain its refusal in detail (path, expected, received, hint).
@@ -473,7 +482,10 @@ export class AgentsService implements OnModuleInit {
   /** Runs the tool (never in a dry run for write tools) and writes the audit entry as the agent. */
   private async execute(tool: AgentTool, call: { runId: string | null; agent: AgentKey; language: Language; dryRun: boolean; input: Record<string, unknown> }, company: CompanyContext, tx?: pg.PoolClient): Promise<unknown> {
     if (tool.kind === 'write' && call.dryRun) return tool.preview?.(call.input) ?? null;
-    const output = await tool.handler({ company, agent: call.agent, language: call.language, runId: call.runId }, call.input);
+    // M17 fix round (WD-222): the tool runs with the person's permissions, minus what the AI agent
+    // role must never see through a tool's input (a segment `score` rule needs scores:view).
+    const acting: CompanyContext = { ...company, permissions: company.permissions.filter((permission) => !AGENT_WITHHELD.includes(permission) || roleHas(AGENT_ROLE, permission)) };
+    const output = await tool.handler({ company: acting, agent: call.agent, language: call.language, runId: call.runId }, call.input);
     if (!call.dryRun) {
       const write = (client: pg.PoolClient) =>
         this.audit.record(client, {

@@ -235,6 +235,18 @@ export function referencesOf(group: RuleGroup): string[] {
 }
 
 /**
+ * M17 fix round: whether a rule tree (checked or not) holds a `score` condition anywhere. A score rule
+ * shows who has a high score, so only people with scores:view may preview or save one (WD-222).
+ */
+export function hasScoreRule(node: unknown, depth = 0): boolean {
+  if (!node || typeof node !== 'object' || depth > 10) return false;
+  const value = node as { type?: unknown; root?: unknown; rules?: unknown };
+  if (value.type === 'score') return true;
+  if (value.root !== undefined && hasScoreRule(value.root, depth + 1)) return true;
+  return Array.isArray(value.rules) && value.rules.some((rule) => hasScoreRule(rule, depth + 1));
+}
+
+/**
  * Checks a rule document: the schema first, then what the schema cannot say (operator per field,
  * value per operator, depth ≤ 3, ≤ 50 conditions, known custom fields and lists). Returns every
  * problem found (empty: valid).

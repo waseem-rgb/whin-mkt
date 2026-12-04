@@ -12,7 +12,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SEED_SENDS } from '../../../scripts/seed-email.ts';
 import { AGENCY, DESERT_OWNER, LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
+import { Database } from '../../database/database.js';
 import { resetAiLimits } from '../ai/ai-scope.js';
+import { permissionsOf } from '../identity/permissions.js';
 import { SegmentsService } from '../segments/segments.service.js';
 import { AutopilotService } from './autopilot.service.js';
 import { ScoresService } from './scores.service.js';
@@ -78,6 +80,8 @@ describe('Autopilot and advanced AI (M17)', () => {
     marketer = await signedIn(app, mailer, LOTUS_MARKETER);
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
     agency = await signedIn(app, mailer, AGENCY);
+    // The agency works in Lotus (Lotus Home only) for this file.
+    await agency.put('/v1/session/company').send({ companyId: LOTUS_ID }).expect(200);
     desert = await signedIn(app, mailer, DESERT_OWNER);
     await asAdmin((client) => resetAiLimits(client));
     // The sample data puts the Lotus Owner in Autopilot mode: start from the defaults.
@@ -153,7 +157,7 @@ describe('Autopilot and advanced AI (M17)', () => {
 
   it('segments by score include only people with profiling consent; withdrawing it removes the score', async () => {
     // Start without score segments (another file may have made them).
-    await asAdmin((client) => client.query(`UPDATE segments.segments SET status = 'archived' WHERE tenant_id = $1 AND name IN ('At risk of churn (high score)', 'Likely to buy (high score)')`, [LOTUS_ID]));
+    await asAdmin((client) => client.query(`UPDATE segments.segments SET status = 'archived' WHERE tenant_id = $1 AND (name IN ('At risk of churn (high score)', 'Likely to buy (high score)') OR rules::text LIKE '%"type": "score"%')`, [LOTUS_ID]));
     const made = (await marketer.post('/v1/scores/segments').expect(201)).body.items;
     expect(made.map((item: { kind: string; created: boolean }) => [item.kind, item.created])).toEqual([
       ['conversion', true],
@@ -173,6 +177,42 @@ describe('Autopilot and advanced AI (M17)', () => {
     expect(await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.scores WHERE contact_id = $1`, [churners[1]])).rowCount)).toBe(0);
     await segments.recompute(LOTUS_ID, churnSegment, { events: false });
     expect(await members()).not.toContain(churners[1]);
+  });
+
+  it('a score rule needs scores:view: Agency and Viewers are refused, also through a segment built on scores (WD-222)', async () => {
+    const scoreRule = { version: 1, root: { op: 'and', rules: [{ type: 'score', model: 'churn', band: ['high'] }] } };
+    const agencyBrand = await asAdmin(async (client) => (await client.query<{ brand_id: string }>(`SELECT mb.brand_id FROM identity.membership_brands mb JOIN identity.users u ON u.id = mb.user_id WHERE u.email = $1 AND mb.tenant_id = $2 LIMIT 1`, [AGENCY, LOTUS_ID])).rows[0]!.brand_id);
+    // Someone with scores:view previews and saves it.
+    expect((await marketer.post('/v1/segments/preview').send({ rules: scoreRule }).expect(200)).body.matched).toBeGreaterThan(0);
+    const allowed = (await marketer.post('/v1/segments').send({ name: `Score ok ${tag}`, rules: scoreRule }).expect(201)).body;
+    // Agency: no preview, no save, no edit to a score rule; not through "member of" a score segment either.
+    const refusedPreview = (await agency.post('/v1/segments/preview').send({ rules: scoreRule, brandId: agencyBrand }).expect(403)).body;
+    expect(refusedPreview.error.code).toBe('segment_score_forbidden');
+    expect(JSON.stringify(refusedPreview)).not.toContain('sample');
+    expect((await agency.post('/v1/segments').send({ name: `Score agency ${tag}`, brandId: agencyBrand, rules: scoreRule }).expect(403)).body.error.code).toBe('segment_score_forbidden');
+    const nested = { version: 1, root: { op: 'and', rules: [{ op: 'or', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN'] }, { type: 'score', model: 'conversion', atLeast: 50 }] }] } };
+    expect((await agency.post('/v1/segments/preview').send({ rules: nested, brandId: agencyBrand }).expect(403)).body.error.code).toBe('segment_score_forbidden');
+    const viaMember = { version: 1, root: { op: 'and', rules: [{ type: 'member', of: allowed.id, member: true }] } };
+    // (Agency cannot even refer to a company-wide segment; a Viewer can, and is refused.)
+    await agency.post('/v1/segments/preview').send({ rules: viaMember, brandId: agencyBrand }).expect(400);
+    expect((await viewer.post('/v1/segments/preview').send({ rules: viaMember }).expect(403)).body.error.code).toBe('segment_score_forbidden');
+    const own = (await agency.post('/v1/segments').send({ name: `Agency own ${tag}`, brandId: agencyBrand, rules: { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN'] }] } } }).expect(201)).body;
+    expect((await agency.patch(`/v1/segments/${own.id}`).send({ rules: scoreRule }).expect(403)).body.error.code).toBe('segment_score_forbidden');
+    // Viewers cannot preview one either (counts and masked names).
+    expect((await viewer.post('/v1/segments/preview').send({ rules: scoreRule }).expect(403)).body.error.code).toBe('segment_score_forbidden');
+    // A marketer may still use "member of" the score segment.
+    await marketer.post('/v1/segments/preview').send({ rules: viaMember }).expect(200);
+    await asAdmin((client) => client.query(`UPDATE segments.segments SET status = 'archived' WHERE id = ANY($1::uuid[])`, [[allowed.id, own.id]]));
+  });
+
+  it('CW-2: the scores overview lists only people whose profiling consent is given now', async () => {
+    const top = async () => ((await marketer.get('/v1/scores').expect(200)).body.items.find((item: { kind: string }) => item.kind === 'churn').top as { id: string }[]).map((item) => item.id);
+    const first = (await top())[0]!;
+    await owner.post(`/v1/contacts/${first}/consent`).send({ purpose: 'profiling', status: 'withdrawn', source: 'manual' }).expect(201);
+    // Before the next scoring: no longer shown.
+    expect(await top()).not.toContain(first);
+    await owner.post(`/v1/contacts/${first}/consent`).send({ purpose: 'profiling', status: 'given', source: 'manual' }).expect(201);
+    expect(await top()).toContain(first);
   });
 
   it('monthly retrain and the drift check (a large shift retrains at once and tells the Owners)', async () => {
@@ -205,6 +245,9 @@ describe('Autopilot and advanced AI (M17)', () => {
       times: (await client.query(`SELECT 1 FROM predict.send_times WHERE contact_id = $1`, [person])).rowCount,
     }));
     expect(left).toEqual({ scores: 0, times: 0 });
+    // CW-4: reading an erased person's send times is 404 and never rebuilds a profile.
+    await marketer.get(`/v1/send-times/contacts/${person}`).expect(404);
+    expect(await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.send_times WHERE contact_id = $1`, [person])).rowCount)).toBe(0);
   });
 
   // ------------------------------------------------------------------ M17-02 send times
@@ -265,6 +308,12 @@ describe('Autopilot and advanced AI (M17)', () => {
     const overview = (await viewer.get('/v1/send-times').expect(200)).body;
     expect(overview.lift).toMatchObject({ optimised: { sent: 30, opened: 15, rate: '50.0' }, control: { sent: 25, opened: 5, rate: '20.0' }, points: '30.0' });
     expect(overview.channels.find((item: { channel: string }) => item.channel === 'whatsapp').ready).toBeGreaterThanOrEqual(2);
+    // CW-6: Agency sees the lift of its own brands only (filtered in the query).
+    const agencyBrands = await asAdmin(async (client) => (await client.query<{ brand_id: string }>(`SELECT mb.brand_id FROM identity.membership_brands mb JOIN identity.users u ON u.id = mb.user_id WHERE u.email = $1 AND mb.tenant_id = $2`, [AGENCY, LOTUS_ID])).rows.map((row) => row.brand_id));
+    const agencyView = (await agency.get('/v1/send-times').expect(200)).body;
+    if (agencyBrands.includes(send.brand_id)) expect(agencyView.lift).toEqual(overview.lift);
+    else expect(agencyView.lift).toMatchObject({ optimised: { sent: 0 }, control: { sent: 0 }, points: null });
+    if (!agencyBrands.includes(send.brand_id)) expect((agencyView.sends as { id: string }[]).map((item) => item.id)).not.toContain(SEED_SENDS.sentSend);
     await asAdmin((client) => client.query(`DELETE FROM email.send_messages WHERE email LIKE $1`, [`lift%.${tag}@example.in`]));
     await desert.get(`/v1/send-times/contacts/${ids.a}`).expect(404);
   });
@@ -276,7 +325,7 @@ describe('Autopilot and advanced AI (M17)', () => {
       await client.query(`UPDATE inbox.requests SET status = 'withdrawn' WHERE tenant_id = $1 AND type = 'autopilot.proposal' AND status = 'awaiting_approval'`, [LOTUS_ID]);
       await client.query(`DELETE FROM autopilot.proposals WHERE tenant_id = $1`, [LOTUS_ID]);
       await client.query(`DELETE FROM autopilot.plans WHERE tenant_id = $1`, [LOTUS_ID]);
-      await client.query(`UPDATE segments.segments SET status = 'archived' WHERE tenant_id = $1 AND name = 'At risk of churn (high score)'`, [LOTUS_ID]);
+      await client.query(`UPDATE segments.segments SET status = 'archived' WHERE tenant_id = $1 AND (name = 'At risk of churn (high score)' OR rules::text LIKE '%"model": "churn"%')`, [LOTUS_ID]);
     });
     await marketer.post('/v1/autopilot/plan').expect(403);
     const view = (await owner.post('/v1/autopilot/plan').expect(200)).body;
@@ -299,6 +348,14 @@ describe('Autopilot and advanced AI (M17)', () => {
     await marketer.post(`/v1/autopilot/proposals/${segmentProposal.id}/approve`).expect(403);
     await viewer.post(`/v1/autopilot/proposals/${segmentProposal.id}/approve`).expect(403);
     expect((await viewer.get('/v1/autopilot').expect(200)).body.can).toEqual({ configure: false, decide: false });
+    // An approver without scores:view never makes a segment built on scores.
+    const database = app.get(Database);
+    const noScores = { tenantId: LOTUS_ID, userId: randomUUID(), name: 'No scores', role: 'marketing_manager' as const, permissions: permissionsOf('marketing_manager').filter((permission) => permission !== 'scores:view') };
+    await expect(database.inTenant(LOTUS_ID, (client) => (autopilot as unknown as { applyApproved: (...args: unknown[]) => Promise<void> }).applyApproved(client, { id: segmentProposal.inboxRequestId }, noScores))).rejects.toMatchObject({ code: 'segment_score_forbidden' });
+    // CW-3: a segment someone made with the catalogue's name but other rules is never linked.
+    const decoy = (await marketer.post('/v1/segments').send({ name: 'At risk of churn (high score)', rules: { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN'] }] } } }).expect(201)).body;
+    expect((await manager.post(`/v1/autopilot/proposals/${segmentProposal.id}/approve`).expect(409)).body.error.code).toBe('autopilot_segment_name_taken');
+    await marketer.post(`/v1/segments/${decoy.id}/status`).send({ status: 'archived' }).expect(200);
     // One tap: the segment is made, audited as the agent for the person who approved.
     const approved = (await manager.post(`/v1/autopilot/proposals/${segmentProposal.id}/approve`).expect(200)).body;
     expect(approved).toMatchObject({ status: 'approved', result: { type: 'segment', created: true } });

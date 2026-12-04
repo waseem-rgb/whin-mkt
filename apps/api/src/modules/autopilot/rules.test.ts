@@ -17,6 +17,8 @@ describe('the weekly plan catalogue (M17-01)', () => {
     for (const c of many.filter((one) => one.kind === 'campaign')) expect(c.detail).not.toHaveProperty('budget');
     // An existing score segment is not proposed again.
     expect(catalogue(facts({ churnHigh: 4, churnSegment: 'x' })).map((c) => c.action)).toEqual(['churn_winback']);
+    // CW-3: the win-back draft carries the rules of its audience (linked by rules, never by name alone).
+    expect(many.find((c) => c.action === 'churn_winback')!.detail.segmentRules).toEqual(many.find((c) => c.action === 'churn_segment')!.detail.rules);
   });
 
   it('keeps only catalogue actions from the agent, at most N, no duplicates', () => {
@@ -44,13 +46,13 @@ describe('send-time planning (M17-02)', () => {
 
   it('own best hour, else the audience best hour, else the chosen time', () => {
     const audience = { hours: hours({ 19: 12 }), samples: 12 };
-    const own = planOne({ sendId: 's', contactId: 'own', at, profile: { hours: hours({ 18: 3 }), samples: 3 }, audience, controlPercent: 0, window: null, timeZone: 'Asia/Kolkata' });
+    const own = planOne({ sendId: 's', contactId: 'own', at, profile: { hours: hours({ 18: 3 }), samples: 3 }, audience, controlPercent: 0, windows: [], timeZone: 'Asia/Kolkata' });
     expect(own).toMatchObject({ group: 'contact', moved: false });
     expect(own.due.toISOString()).toBe('2026-12-10T12:30:00.000Z'); // 18:00 IST
-    const fallback = planOne({ sendId: 's', contactId: 'new', at, profile: undefined, audience, controlPercent: 0, window: null, timeZone: 'Asia/Kolkata' });
+    const fallback = planOne({ sendId: 's', contactId: 'new', at, profile: undefined, audience, controlPercent: 0, windows: [], timeZone: 'Asia/Kolkata' });
     expect(fallback.group).toBe('segment');
     expect(fallback.due.toISOString()).toBe('2026-12-10T13:30:00.000Z');
-    const none = planOne({ sendId: 's', contactId: 'new', at, profile: undefined, audience: { hours: hours({ 19: 2 }), samples: 2 }, controlPercent: 0, window: null, timeZone: 'Asia/Kolkata' });
+    const none = planOne({ sendId: 's', contactId: 'new', at, profile: undefined, audience: { hours: hours({ 19: 2 }), samples: 2 }, controlPercent: 0, windows: [], timeZone: 'Asia/Kolkata' });
     expect(none).toMatchObject({ group: 'default', due: at });
   });
 
@@ -60,11 +62,22 @@ describe('send-time planning (M17-02)', () => {
   });
 
   it('quiet hours from the pack always win', () => {
-    const late = planOne({ sendId: 's', contactId: 'x', at, profile: { hours: hours({ 23: 5 }), samples: 5 }, audience: { hours: emptyHours(), samples: 0 }, controlPercent: 0, window: india, timeZone: 'Asia/Kolkata' });
+    const late = planOne({ sendId: 's', contactId: 'x', at, profile: { hours: hours({ 23: 5 }), samples: 5 }, audience: { hours: emptyHours(), samples: 0 }, controlPercent: 0, windows: [india], timeZone: 'Asia/Kolkata' });
     expect(late.group).toBe('contact');
     expect(late.moved).toBe(true);
     expect(late.due.toISOString()).toBe('2026-12-11T04:30:00.000Z'); // 10:00 IST the next day
     expect(respectQuietHours(at, null)).toEqual({ at, moved: false });
+  });
+
+  it('CW-5: with several windows the time sits inside all of them (the strictest wins)', () => {
+    const policy = { start: '11:00', end: '20:00', timeZone: 'Asia/Kolkata' };
+    // 10:00 IST is open for the law (10–21) but not for the policy (11–20): moved to 11:00 IST.
+    expect(respectQuietHours(at, [india, policy]).at.toISOString()).toBe('2026-12-10T05:30:00.000Z');
+    expect(respectQuietHours(at, [policy, india]).at.toISOString()).toBe('2026-12-10T05:30:00.000Z');
+    // 20:30 IST: open for the law, closed for the policy → 11:00 IST the next day.
+    const evening = new Date('2026-12-10T15:00:00Z');
+    expect(respectQuietHours(evening, [india, policy])).toEqual({ at: new Date('2026-12-11T05:30:00.000Z'), moved: true });
+    expect(respectQuietHours(evening, [india])).toEqual({ at: evening, moved: false });
   });
 
   it('the control group is stable per send and person and about the chosen share', () => {

@@ -58,7 +58,22 @@ export type Candidate = {
 
 export const SEGMENT_NAMES = { churn: 'At risk of churn (high score)', conversion: 'Likely to buy (high score)' } as const;
 
-const scoreRules = (model: 'churn' | 'conversion'): RuleDocument => ({ version: 1, root: { op: 'and', rules: [{ type: 'score', model, band: ['high'] } as never] } });
+export const scoreRules = (model: 'churn' | 'conversion'): RuleDocument => ({ version: 1, root: { op: 'and', rules: [{ type: 'score', model, band: ['high'] } as never] } });
+
+/** The rules of a catalogue segment named in a proposal (older proposals carry only the name). */
+export function catalogueSegmentRules(detail: Record<string, unknown>): RuleDocument | null {
+  if (detail.segmentRules && typeof detail.segmentRules === 'object') return detail.segmentRules as RuleDocument;
+  if (detail.segmentName === SEGMENT_NAMES.churn) return scoreRules('churn');
+  if (detail.segmentName === SEGMENT_NAMES.conversion) return scoreRules('conversion');
+  return null;
+}
+
+/**
+ * CW-3: a catalogue segment is found by its RULES (company-wide, active), never by its name alone: a
+ * segment someone made with the same name but other rules is not the audience the proposal describes.
+ * $1: the rules as JSON.
+ */
+export const CATALOGUE_SEGMENT_SQL = `SELECT id, member_count FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND brand_id IS NULL AND rules = $1::jsonb ORDER BY created_at, id LIMIT 1`;
 const inactiveRules = (): RuleDocument => ({
   version: 1,
   root: { op: 'and', rules: [{ type: 'event', event: 'purchase', did: true, lastDays: 730 }, { type: 'event', event: 'purchase', did: false, lastDays: 90 }] },
@@ -75,7 +90,7 @@ export function catalogue(facts: PlanFacts): Candidate[] {
       action: 'churn_winback',
       kind: 'campaign',
       title: 'Draft a win-back campaign for customers at risk',
-      detail: { name: 'Win-back: customers at risk', objective: 'retention', channels: ['email'], segmentName: SEGMENT_NAMES.churn, startsOn: shiftDate(facts.today, 3), endsOn: shiftDate(facts.today, 17), message: 'We miss you: a thank-you offer for our regular customers.' },
+      detail: { name: 'Win-back: customers at risk', objective: 'retention', channels: ['email'], segmentName: SEGMENT_NAMES.churn, segmentRules: scoreRules('churn'), startsOn: shiftDate(facts.today, 3), endsOn: shiftDate(facts.today, 17), message: 'We miss you: a thank-you offer for our regular customers.' },
       reasons: [{ code: 'autopilot_churn_high', params: { count: facts.churnHigh } }],
     });
   }

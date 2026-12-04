@@ -27,17 +27,22 @@ export class SendTimesService {
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
-  /** The pack's quiet-hours window that covers this channel and category, if any (pack data, never hard-coded). */
-  windowFor(pack: LoadedPack, channel: string, category: string): QuietWindow | null {
+  /**
+   * The pack's quiet-hours windows that cover this channel and category (pack data, never
+   * hard-coded). CW-5: every matching window applies (law and product policy together), so a send
+   * time must sit inside all of them: the strictest wins.
+   */
+  windowsFor(pack: LoadedPack, channel: string, category: string): QuietWindow[] {
+    const out: QuietWindow[] = [];
     for (const rule of pack.rules) {
       if (rule.type !== 'time-window') continue;
       const when = rule.when ?? {};
       if (when.channels && !(when.channels as string[]).includes(channel)) continue;
       if (when.categories && !(when.categories as string[]).includes(category)) continue;
       const params = rule.params as { start: string; end: string; timeZone: string };
-      return { start: params.start, end: params.end, timeZone: params.timeZone || pack.timeZone };
+      out.push({ start: params.start, end: params.end, timeZone: params.timeZone || pack.timeZone });
     }
-    return null;
+    return out;
   }
 
   private packOf(country: string | null | undefined, fallback: string): LoadedPack | null {
@@ -123,16 +128,16 @@ export class SendTimesService {
         }
       }
       const audience = sumHours(profiles.values());
-      const windows = new Map<string, QuietWindow | null>();
-      const windowOf = (country: string | null | undefined) => {
+      const windows = new Map<string, QuietWindow[]>();
+      const windowsOf = (country: string | null | undefined) => {
         const pack = this.packOf(country, company.country);
         const key = pack?.code ?? '-';
-        if (!windows.has(key)) windows.set(key, pack ? this.windowFor(pack, input.channel, input.category) : null);
+        if (!windows.has(key)) windows.set(key, pack ? this.windowsFor(pack, input.channel, input.category) : []);
         return windows.get(key)!;
       };
       const out = new Map<string, Planned>();
       for (const id of input.contactIds) {
-        out.set(id, planOne({ sendId: input.sendId, contactId: id, at: input.at, profile: profiles.get(id), audience, controlPercent, window: windowOf(countries.get(id)), timeZone: company.time_zone }));
+        out.set(id, planOne({ sendId: input.sendId, contactId: id, at: input.at, profile: profiles.get(id), audience, controlPercent, windows: windowsOf(countries.get(id)), timeZone: company.time_zone }));
       }
       return out;
     });
@@ -159,9 +164,12 @@ export class SendTimesService {
       });
       const groups = (
         await client.query<{ grp: string; sent: number; opened: number }>(
-          `SELECT CASE WHEN sto_group = 'control' THEN 'control' ELSE 'optimised' END AS grp, count(*)::int AS sent, count(human_opened_at)::int AS opened
-             FROM email.send_messages WHERE sto_group IS NOT NULL AND sto_group <> 'default' AND sent_at IS NOT NULL AND sent_at > $1::timestamptz - interval '90 days' GROUP BY 1`,
-          [now],
+          // CW-6: a brand-scoped person (Agency) sees the figures of their brands only.
+          `SELECT CASE WHEN m.sto_group = 'control' THEN 'control' ELSE 'optimised' END AS grp, count(*)::int AS sent, count(m.human_opened_at)::int AS opened
+             FROM email.send_messages m JOIN email.sends s ON s.id = m.send_id
+            WHERE m.sto_group IS NOT NULL AND m.sto_group <> 'default' AND m.sent_at IS NOT NULL AND m.sent_at > $1::timestamptz - interval '90 days'
+              AND ($2::uuid[] IS NULL OR s.brand_id = ANY($2::uuid[])) GROUP BY 1`,
+          [now, company.brandIds],
         )
       ).rows;
       const group = (name: string) => groups.find((row) => row.grp === name) ?? { sent: 0, opened: 0 };
@@ -178,10 +186,11 @@ export class SendTimesService {
                   count(*) FILTER (WHERE m.sto_group = 'segment')::int AS segment,
                   count(*) FILTER (WHERE m.sto_group = 'default')::int AS fallback
              FROM email.sends s JOIN email.send_messages m ON m.send_id = s.id
-            WHERE s.sto AND m.sto_group IS NOT NULL
+            WHERE s.sto AND m.sto_group IS NOT NULL AND ($1::uuid[] IS NULL OR s.brand_id = ANY($1::uuid[]))
             GROUP BY s.id ORDER BY s.started_at DESC NULLS LAST LIMIT 10`,
+          [company.brandIds],
         )
-      ).rows.filter((row) => company.brandIds === null || company.brandIds.includes(row.brand_id));
+      ).rows;
       return {
         controlPercent,
         timeZone: facts.time_zone,
@@ -208,7 +217,8 @@ export class SendTimesService {
   async ofContact(company: CompanyContext, contactId: string, now = new Date()) {
     if (!isUuid(contactId)) throw ApiError.notFound();
     return this.database.inTenant(company.tenantId, async (client) => {
-      const contact = (await client.query<{ id: string; brand_ids: string[] }>(`SELECT id, brand_ids FROM contacts.contacts WHERE id = $1`, [contactId])).rows[0];
+      // CW-4: an erased or merged contact has no profile to show, and reading never rebuilds one.
+      const contact = (await client.query<{ id: string; brand_ids: string[] }>(`SELECT id, brand_ids FROM contacts.contacts WHERE id = $1 AND erased_at IS NULL AND merged_into IS NULL`, [contactId])).rows[0];
       if (!contact || (company.brandIds !== null && !contact.brand_ids.some((id) => company.brandIds!.includes(id)))) throw ApiError.notFound();
       for (const channel of STO_CHANNELS) await this.refresh(client, [contactId], channel, now);
       const facts = (await client.query<{ time_zone: string }>(`SELECT time_zone FROM tenant.companies`)).rows[0]!;

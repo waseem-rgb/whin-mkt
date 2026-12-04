@@ -147,8 +147,8 @@ export class AssistantTokensService {
   }
 
   /**
-   * The person a bearer token acts as, or null (unknown, revoked, expired, or the person is no
-   * longer a member of the company). Counts the call on the token.
+   * The person a bearer token acts as, or null (unknown, revoked, expired, the person is no longer
+   * a member of the company, or their role no longer has assistants:use). Counts the call on the token.
    */
   async authenticate(token: string): Promise<TokenPerson | null> {
     if (!TOKEN_FORMAT.test(token)) return null;
@@ -159,8 +159,7 @@ export class AssistantTokensService {
     return this.database.inTenant(tenantId, async (client) => {
       const found = (
         await client.query<{ id: string; user_id: string; scope: TokenScope }>(
-          `UPDATE identity.assistant_tokens SET last_used_at = now(), calls = calls + 1
-            WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() RETURNING id, user_id, scope`,
+          `SELECT id, user_id, scope FROM identity.assistant_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()`,
           [hash],
         )
       ).rows[0];
@@ -168,6 +167,9 @@ export class AssistantTokensService {
       const person = await this.person(client, found.user_id);
       if (!person) return null;
       const { role, name, language } = person;
+      // CW-1 (WD-223): the person's role must still allow assistants (a Marketer made a Viewer loses access at once).
+      if (!permissionsOf(role).includes('assistants:use')) return null;
+      await client.query(`UPDATE identity.assistant_tokens SET last_used_at = now(), calls = calls + 1 WHERE id = $1`, [found.id]);
       const brandIds = BRAND_SCOPED_ROLES.includes(role)
         ? (await client.query<{ brand_id: string }>('SELECT brand_id FROM identity.membership_brands WHERE user_id = $1', [found.user_id])).rows.map((row) => row.brand_id)
         : null;

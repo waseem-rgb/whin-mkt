@@ -21,5 +21,6 @@ export async function loadBuilderContext(session: SessionInfo, exceptId?: string
     owners: (members?.items ?? []).map((member) => ({ id: member.userId, name: member.name })),
     fields: fields?.items ?? [],
     references: [...(lists?.items ?? []), ...(segments?.items ?? [])].filter((item) => item.id !== exceptId).map(({ id, kind, name }) => ({ id, kind, name })),
+    scores: can(session, 'scores:view'),
   };
 }

@@ -16,13 +16,13 @@ import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { SegmentsService } from '../segments/segments.service.js';
+import { CATALOGUE_SEGMENT_SQL, scoreRules, SEGMENT_NAMES } from './autopilot-rules.js';
 import { driftOf, type Example, FEATURES, MIN_EXAMPLES, type FeatureValues, type ModelMetrics, type ModelParams, RETRAIN_DAYS, SCORE_KINDS, type ScoreKind, scoreOf, train } from './predict-rules.js';
 
 export const DRIFT_NOTICE_TYPE = 'predict.model-drift';
 const BATCH = 500;
 const DAY_MS = 86_400_000;
 export const DRIFT_RETRAIN_MIN_DAYS = 7;
-const SEGMENT_NAMES = { churn: 'At risk of churn (high score)', conversion: 'Likely to buy (high score)' } as const;
 
 /** The latest profiling consent is "given" (contacts.contacts c). */
 const PROFILING_GIVEN = `coalesce((SELECT r.status FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = 'profiling' ORDER BY r.occurred_at DESC, r.seq DESC LIMIT 1) = 'given', false)`;
@@ -288,16 +288,16 @@ export class ScoresService implements OnModuleInit {
         const top = can(company, 'contacts:view')
           ? (
               await client.query<{ id: string; display_name: string | null; brand_ids: string[]; score: number; band: string; reasons: unknown }>(
-                `SELECT c.id, c.display_name, c.brand_ids, p.score, p.band, p.reasons FROM predict.scores p JOIN contacts.contacts c ON c.id = p.contact_id WHERE p.kind = $1 ORDER BY p.score DESC, c.id LIMIT 30`,
-                [kind],
+                // CW-2: only people still usable (active, not erased or merged, profiling consent given now), as in ofContact.
+                `SELECT c.id, c.display_name, c.brand_ids, p.score, p.band, p.reasons FROM predict.scores p JOIN contacts.contacts c ON c.id = p.contact_id
+                  WHERE p.kind = $1 AND ${USABLE} AND ($2::uuid[] IS NULL OR c.brand_ids && $2::uuid[]) ORDER BY p.score DESC, c.id LIMIT 10`,
+                [kind, company.brandIds],
               )
             ).rows
-              .filter((row) => company.brandIds === null || row.brand_ids.some((id) => company.brandIds!.includes(id)))
-              .slice(0, 10)
               .map((row) => ({ id: row.id, name: row.display_name, score: row.score, band: row.band, reasons: row.reasons }))
           : null;
-        const segment = (await client.query<{ id: string; member_count: number }>(`SELECT id, member_count FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND name = $1`, [SEGMENT_NAMES[kind]])).rows[0] ?? null;
-        out.push({ kind, model: this.modelView(model), bands: { high: 0, medium: 0, low: 0, ...Object.fromEntries(bands.map((row) => [row.band, row.n])) }, top, segment: segment ? { id: segment.id, name: SEGMENT_NAMES[kind], members: segment.member_count } : null });
+        const segment = (await client.query<{ id: string; name: string; member_count: number }>(CATALOGUE_SEGMENT_SQL.replace('SELECT id, member_count', 'SELECT id, name, member_count'), [JSON.stringify(scoreRules(kind))])).rows[0] ?? null;
+        out.push({ kind, model: this.modelView(model), bands: { high: 0, medium: 0, low: 0, ...Object.fromEntries(bands.map((row) => [row.band, row.n])) }, top, segment: segment ? { id: segment.id, name: segment.name, members: segment.member_count } : null });
       }
       return { items: out, features: FEATURES, can: { train: can(company, 'scores:train'), segments: can(company, 'segments:edit'), seeContacts: can(company, 'contacts:view') } };
     });
@@ -317,7 +317,8 @@ export class ScoresService implements OnModuleInit {
     if (!can(company, 'segments:edit')) throw ApiError.forbidden();
     const items = [];
     for (const kind of SCORE_KINDS) {
-      const existing = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND name = $1 AND status = 'active'`, [SEGMENT_NAMES[kind]])).rows[0]?.id);
+      // CW-3: found by its rules; a segment someone made with the same name but other rules is not it (the create below then says the name is taken).
+      const existing = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ id: string }>(CATALOGUE_SEGMENT_SQL, [JSON.stringify(scoreRules(kind))])).rows[0]?.id);
       if (existing) {
         items.push({ kind, id: existing, created: false });
         continue;
@@ -325,7 +326,7 @@ export class ScoresService implements OnModuleInit {
       const made = await this.segments.create(company, 'segment', {
         name: SEGMENT_NAMES[kind],
         description: kind === 'churn' ? 'Customers whose churn score is high (profiling consent given).' : 'Open leads whose conversion score is high (profiling consent given).',
-        rules: { version: 1, root: { op: 'and', rules: [{ type: 'score', model: kind, band: ['high'] }] } },
+        rules: scoreRules(kind),
       });
       items.push({ kind, id: made.id, created: true });
     }

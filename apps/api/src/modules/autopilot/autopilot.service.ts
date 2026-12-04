@@ -30,7 +30,8 @@ import { permissionsOf } from '../identity/permissions.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import type { Decider, LocalText, RequestForType } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
-import { catalogue, isMode, type Mode, MODES, type PlanFacts, type ProposalKind, readEdit, readPlanAnswer, SEGMENT_NAMES, UNDO_HOURS, weekOfDate } from './autopilot-rules.js';
+import { CATALOGUE_SEGMENT_SQL, catalogue, catalogueSegmentRules, isMode, type Mode, MODES, type PlanFacts, type ProposalKind, readEdit, readPlanAnswer, scoreRules, UNDO_HOURS, weekOfDate } from './autopilot-rules.js';
+import { hasScoreRule, type RuleDocument } from '../segments/segment-rules.js';
 
 export const PROPOSAL_TYPE = 'autopilot.proposal';
 export const OUTCOME_TYPE = 'autopilot.outcome';
@@ -212,7 +213,7 @@ export class AutopilotService implements OnModuleInit {
         [now],
       )
     ).rows[0]!;
-    const segment = async (name: string) => (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND name = $1`, [name])).rows[0]?.id ?? null;
+    const segment = async (rules: RuleDocument) => (await client.query<{ id: string }>(CATALOGUE_SEGMENT_SQL, [JSON.stringify(rules)])).rows[0]?.id ?? null;
     const pack = this.packs.all().get(company.country.toUpperCase());
     const upcoming = (pack?.holidays ?? [])
       .flatMap((holiday) => holiday.dates.map((date) => ({ id: holiday.id, name: holiday.name[language] ?? holiday.name.en, start: date.start })))
@@ -224,8 +225,8 @@ export class AutopilotService implements OnModuleInit {
       emailMarketable: row.email,
       churnHigh: row.churn_high,
       conversionHigh: row.conversion_high,
-      churnSegment: await segment(SEGMENT_NAMES.churn),
-      conversionSegment: await segment(SEGMENT_NAMES.conversion),
+      churnSegment: await segment(scoreRules('churn')),
+      conversionSegment: await segment(scoreRules('conversion')),
       inactiveCustomers: row.inactive,
       detractors30: row.detractors,
       sendsWithoutSto30: row.no_sto,
@@ -362,9 +363,14 @@ export class AutopilotService implements OnModuleInit {
     const detail = proposal.detail;
     let result: { type: string; id: string; created: boolean } | null = null;
     if (proposal.kind === 'segment') {
-      const existing = (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND name = $1`, [detail.name])).rows[0];
+      // WD-222: a segment built on scores shows who has a high score; only an approver with scores:view makes one.
+      if (hasScoreRule(detail.rules) && !decider.permissions.includes('scores:view')) throw new ApiError(403, 'segment_score_forbidden', [{ field: 'rules', code: 'segment_score_forbidden' }]);
+      // CW-3: the catalogue segment is found by its rules; a different segment with the same name is never linked.
+      const existing = (await client.query<{ id: string }>(CATALOGUE_SEGMENT_SQL, [JSON.stringify(detail.rules)])).rows[0];
       if (existing) result = { type: 'segment', id: existing.id, created: false };
       else {
+        const taken = await client.query(`SELECT 1 FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND lower(name) = lower($1)`, [detail.name]);
+        if (taken.rowCount) throw new ApiError(409, 'autopilot_segment_name_taken', [{ field: 'name', code: 'segment_name_taken' }]);
         const id = (
           await client.query<{ id: string }>(
             `INSERT INTO segments.segments (kind, name, description, brand_id, rules, marketable_for, created_by, updated_by) VALUES ('segment', $1, $2, NULL, $3, $4, $5, $5) RETURNING id`,
@@ -376,7 +382,9 @@ export class AutopilotService implements OnModuleInit {
       }
     } else if (proposal.kind === 'campaign') {
       const company = (await client.query<{ currency: string }>(`SELECT currency FROM tenant.companies`)).rows[0]!;
-      const segmentIds = detail.segmentName ? (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND name = $1`, [detail.segmentName])).rows.map((row) => row.id) : [];
+      // CW-3: the audience is the catalogue segment with the proposal's rules (none yet: no audience).
+      const segmentRules = catalogueSegmentRules(detail);
+      const segmentIds = segmentRules ? (await client.query<{ id: string }>(CATALOGUE_SEGMENT_SQL, [JSON.stringify(segmentRules)])).rows.map((row) => row.id) : [];
       // A draft with no budget: nothing is sent or spent until the campaign itself is approved and scheduled.
       const id = (
         await client.query<{ id: string }>(

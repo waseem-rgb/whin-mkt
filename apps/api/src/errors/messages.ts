@@ -335,6 +335,11 @@ const MESSAGES = {
     hi: 'CRM जुड़ा नहीं है। इसे सेटिंग्स → इंटीग्रेशन में जोड़ें।',
   },
   // M01-06: lists and segments
+  segment_score_forbidden: {
+    en: 'Only people who may see scores can use a score rule, or a segment built on scores. Nothing was done.',
+    ar: 'لا يستخدم قاعدة الدرجات، أو شريحة مبنية على الدرجات، إلا من يُسمح له برؤية الدرجات. لم يُنفَّذ شيء.',
+    hi: 'स्कोर नियम, या स्कोर पर बना सेगमेंट, सिर्फ़ वही लोग इस्तेमाल कर सकते हैं जो स्कोर देख सकते हैं। कुछ नहीं किया गया।',
+  },
   segment_cycle: {
     en: 'A segment cannot include itself, also not through another segment.',
     ar: 'لا يمكن أن تتضمن الشريحة نفسها، ولا عبر شريحة أخرى.',
@@ -2947,6 +2952,11 @@ const MESSAGES = {
     hi: 'WhatsApp पर सर्वे न्योते के लिए Meta की मार्केटिंग श्रेणी का टेम्पलेट चाहिए।',
   },
   // M17-01: autopilot.
+  autopilot_segment_name_taken: {
+    en: 'A segment with this name already exists with other rules. Rename the proposal (Edit) or the other segment, then approve again.',
+    ar: 'توجد بالفعل شريحة بهذا الاسم بقواعد أخرى. غيّر اسم المقترح (تعديل) أو اسم الشريحة الأخرى، ثم وافق مرة أخرى.',
+    hi: 'इस नाम का सेगमेंट पहले से है, पर उसके नियम अलग हैं। प्रस्ताव (बदलें) या दूसरे सेगमेंट का नाम बदलें, फिर दोबारा मंज़ूर करें।',
+  },
   autopilot_paused: {
     en: 'Autopilot is paused (kill switch). An Owner or Marketing manager can turn it back on in Agents → Weekly plan.',
     ar: 'الطيار الآلي متوقف (مفتاح الإيقاف). يمكن للمالك أو مدير التسويق تشغيله مجددًا من الوكلاء ← الخطة الأسبوعية.',

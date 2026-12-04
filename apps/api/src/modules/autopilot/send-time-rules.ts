@@ -68,18 +68,34 @@ export function inControl(sendId: string, contactId: string, percent: number): b
   return digest.readUInt16BE(0) % 100 < percent;
 }
 
-/** Moves `at` into the quiet-hours window (unchanged when open, or when no window applies). */
-export function respectQuietHours(at: Date, window: QuietWindow | null): { at: Date; moved: boolean } {
-  if (!window) return { at, moved: false };
-  const next = nextOpening(at, [window.timeZone], minutesOf(window.start), minutesOf(window.end));
-  if (!next || next.getTime() === at.getTime()) return { at, moved: false };
-  return { at: next, moved: true };
+/**
+ * Moves `at` into the quiet-hours windows (unchanged when open, or when no window applies). CW-5:
+ * with several windows the time must sit inside every one of them (the strictest wins).
+ */
+export function respectQuietHours(at: Date, windows: QuietWindow | readonly QuietWindow[] | null): { at: Date; moved: boolean } {
+  const list = windows === null ? [] : Array.isArray(windows) ? (windows as readonly QuietWindow[]) : [windows as QuietWindow];
+  if (!list.length) return { at, moved: false };
+  let candidate = at;
+  for (let round = 0; round < 200; round += 1) {
+    let changed = false;
+    for (const window of list) {
+      const next = nextOpening(candidate, [window.timeZone], minutesOf(window.start), minutesOf(window.end));
+      // No opening within the search: leave the time as asked (the sending gate still checks the pack).
+      if (!next) return { at, moved: false };
+      if (next.getTime() !== candidate.getTime()) {
+        candidate = next;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return { at: candidate, moved: candidate.getTime() !== at.getTime() };
 }
 
 export type Planned = { due: Date; group: StoGroup; moved: boolean };
 
 /** One person's send time. */
-export function planOne(input: { sendId: string; contactId: string; at: Date; profile: Profile | undefined; audience: Profile; controlPercent: number; window: QuietWindow | null; timeZone: string }): Planned {
+export function planOne(input: { sendId: string; contactId: string; at: Date; profile: Profile | undefined; audience: Profile; controlPercent: number; windows: readonly QuietWindow[]; timeZone: string }): Planned {
   let due = input.at;
   let group: StoGroup = 'default';
   if (inControl(input.sendId, input.contactId, input.controlPercent)) group = 'control';
@@ -90,7 +106,7 @@ export function planOne(input: { sendId: string; contactId: string; at: Date; pr
     group = 'segment';
     due = nextLocalHour(input.at, bestHour(input.audience.hours)!, input.timeZone);
   }
-  const quiet = respectQuietHours(due, input.window);
+  const quiet = respectQuietHours(due, input.windows);
   return { due: quiet.at, group, moved: quiet.moved };
 }
 

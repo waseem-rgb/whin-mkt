@@ -43,6 +43,8 @@ export type BuilderContext = {
   owners: { id: string; name: string }[];
   /** Lists and segments a rule may reference. */
   references: Pick<Segment, 'id' | 'kind' | 'name'>[];
+  /** WD-222: a score condition needs scores:view (false: not offered). */
+  scores?: boolean;
 };
 
 type Change<T> = (next: T) => void;
@@ -287,7 +289,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
               { value: 'event', label: t('segments.what.event') },
               { value: 'consent', label: t('segments.what.consent') },
               { value: 'survey', label: t('segments.what.survey') },
-              { value: 'score', label: t('segments.what.score') },
+              { value: 'score', label: t('segments.what.score'), disabled: context.scores === false },
               { value: 'member', label: t('segments.what.member'), disabled: !context.references.length },
             ],
           },

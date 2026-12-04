@@ -13,6 +13,7 @@ import {
   type CompileContext,
   compileRules,
   consentSql,
+  hasScoreRule,
   Params,
   referencesOf,
   RULES_SCHEMA,
@@ -344,6 +345,27 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * M17 fix round (WD-222): a `score` condition shows who has a high score, so only people with
+   * scores:view may preview or save one, also through a segment that is itself built on scores
+   * ("member of" a score segment). AI agents and assistants never have it (their tools run without
+   * scores:view). Call with CHECKED rules.
+   */
+  async refuseScoreRules(client: pg.PoolClient, company: CompanyContext, rules: RuleDocument | null): Promise<void> {
+    if (!rules || company.permissions.includes('scores:view')) return;
+    if (hasScoreRule(rules)) throw new ApiError(403, 'segment_score_forbidden', [{ field: 'rules', code: 'segment_score_forbidden' }]);
+    const seen = new Set<string>();
+    let next = referencesOf(rules.root);
+    for (let round = 0; next.length && round < 20; round += 1) {
+      const ids = next.filter((id) => !seen.has(id));
+      ids.forEach((id) => seen.add(id));
+      if (!ids.length) break;
+      const { rows } = await client.query<{ rules: RuleDocument }>(`SELECT rules FROM segments.segments WHERE kind = 'segment' AND rules IS NOT NULL AND id = ANY($1::uuid[])`, [ids]);
+      if (rows.some((row) => hasScoreRule(row.rules))) throw new ApiError(403, 'segment_score_forbidden', [{ field: 'rules', code: 'segment_score_forbidden' }]);
+      next = rows.flatMap((row) => referencesOf(row.rules.root));
+    }
+  }
+
   // ------------------------------------------------------------ writing
 
   private checkBody(company: CompanyContext, kind: SegmentKind, body: unknown, current: SegmentRow | null) {
@@ -400,6 +422,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
         const context = await this.compileContext(client, company);
         const problems = [...checked.problems, ...(kind === 'segment' && checked.rules !== undefined ? checkRules(checked.rules, context) : [])];
         if (problems.length) throw ApiError.invalidFields(problems);
+        if (kind === 'segment') await this.refuseScoreRules(client, company, checked.rules);
         await this.checkBrand(client, checked.brandId);
         const { rows } = await client.query<{ id: string }>(
           `INSERT INTO segments.segments (kind, name, description, brand_id, rules, marketable_for, include_non_consented, created_by, updated_by)
@@ -430,6 +453,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
         const context = await this.compileContext(client, company, id);
         const problems = [...checked.problems, ...(kind === 'segment' && checked.rulesChanged ? checkRules(checked.rules, context) : [])];
         if (problems.length) throw ApiError.invalidFields(problems);
+        if (kind === 'segment' && checked.rulesChanged) await this.refuseScoreRules(client, company, checked.rules);
         if (kind === 'segment' && checked.rulesChanged) await this.refuseCycle(client, id, checked.rules!);
         await client.query(
           `UPDATE segments.segments SET name = $2, description = $3, rules = $4, marketable_for = $5, include_non_consented = $6, updated_by = $7, updated_at = now() WHERE id = $1`,
@@ -499,6 +523,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
       const context = await this.compileContext(client, company, isUuid(input.segmentId) ? input.segmentId : undefined);
       const problems = [...checked.problems, ...checkRules(checked.rules, context)];
       if (problems.length) throw ApiError.invalidFields(problems);
+      await this.refuseScoreRules(client, company, checked.rules);
       if (isUuid(input.segmentId)) await this.refuseCycle(client, input.segmentId, checked.rules!);
       await client.query(`SET LOCAL statement_timeout = '15s'`);
       const params = new Params();

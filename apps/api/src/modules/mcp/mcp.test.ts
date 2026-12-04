@@ -184,14 +184,53 @@ describe('MCP server (M17-04)', () => {
     const ownerToken = await makeToken(owner, { name: `owner ${tag}`, scope: 'read' });
     const ownerFound = await call(ownerToken.token, 'contacts_count', {});
     expect((agencyFound.structuredContent.result as { total: number }).total).toBeLessThan((ownerFound.structuredContent.result as { total: number }).total);
-    // A changed role takes effect at once: the marketer made a viewer loses contacts.
+    // A changed role takes effect at once. CW-1: a marketer made a Viewer (no assistants:use) loses the token's access.
     const person = await asAdmin(async (client) => (await client.query(`SELECT user_id FROM identity.assistant_tokens WHERE id = $1`, [read.item.id])).rows[0].user_id);
+    const callsBefore = await asAdmin(async (client) => (await client.query(`SELECT calls FROM identity.assistant_tokens WHERE id = $1`, [read.item.id])).rows[0].calls as number);
     await asAdmin((client) => client.query(`UPDATE identity.memberships SET role = 'viewer' WHERE user_id = $1 AND tenant_id = $2`, [person, LOTUS_ID]));
     try {
-      const asViewer = await call(read.token, 'contacts_search', { query: 'a' });
-      expect(asViewer).toMatchObject({ isError: true, structuredContent: { code: 'tool_not_allowed' } });
+      await rpc(read.token, 'tools/call', { name: 'contacts_search', arguments: { query: 'a' } }).expect(401);
+      await rpc(read.token, 'tools/list').expect(401);
+      expect(await asAdmin(async (client) => (await client.query(`SELECT calls FROM identity.assistant_tokens WHERE id = $1`, [read.item.id])).rows[0].calls)).toBe(callsBefore);
     } finally {
       await asAdmin((client) => client.query(`UPDATE identity.memberships SET role = 'marketer' WHERE user_id = $1 AND tenant_id = $2`, [person, LOTUS_ID]));
+    }
+    // Back to Marketer: the token works again (it was never revoked).
+    expect((await call(read.token, 'contacts_search', { query: 'a' })).structuredContent.outcome).toBe('executed');
+  });
+
+  it('a segment score rule is refused to every assistant, whoever the person is (WD-222)', async () => {
+    const scoreRule = { version: 1, root: { op: 'and', rules: [{ type: 'score', model: 'churn', band: ['high'] }] } };
+    // The Owner has scores:view, the assistant (AI agent role) does not: refused all the same.
+    const ownerRead = await makeToken(owner, { name: `owner score ${tag}`, scope: 'read' });
+    expect(await call(ownerRead.token, 'segments_preview', { rules: scoreRule })).toMatchObject({ isError: true, structuredContent: { outcome: 'refused', code: 'tool_forbidden' } });
+    const agencyRead = await makeToken(agency, { name: `agency score ${tag}`, scope: 'read' });
+    const agencyRefused = await call(agencyRead.token, 'segments_preview', { rules: scoreRule });
+    expect(agencyRefused).toMatchObject({ isError: true, structuredContent: { outcome: 'refused', code: 'tool_forbidden' } });
+    expect(JSON.stringify(agencyRefused)).not.toContain('sample');
+    // Through "member of" a segment built on scores: refused when it runs.
+    const scoreSegment = await asAdmin(async (client) => {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [LOTUS_ID]);
+      const { rows } = await client.query<{ id: string }>(`INSERT INTO segments.segments (kind, name, rules, marketable_for) VALUES ('segment', $1, $2, '{email}') RETURNING id`, [`Score MCP ${tag}`, JSON.stringify(scoreRule)]);
+      await client.query('COMMIT');
+      return rows[0]!.id;
+    });
+    const viaMember = await call(ownerRead.token, 'segments_preview', { rules: { version: 1, root: { op: 'and', rules: [{ type: 'member', of: scoreSegment, member: true }] } } });
+    expect(viaMember).toMatchObject({ isError: true, structuredContent: { outcome: 'refused', code: 'tool_forbidden' } });
+    // A write token on "Act within limits": no segment is made, and nothing waits in the Inbox.
+    await owner.patch('/v1/ai/agents/assistant').send({ autonomy: 'limits' }).expect(200);
+    try {
+      const ownerWrite = await makeToken(owner, { name: `owner write score ${tag}`, scope: 'write' });
+      const created = await call(ownerWrite.token, 'segments_create', { name: `Score via MCP ${tag}`, rules: scoreRule });
+      expect(created).toMatchObject({ isError: true, structuredContent: { outcome: 'refused', code: 'tool_forbidden' } });
+      expect(created.structuredContent.inboxRequestId).toBeUndefined();
+      expect(await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM segments.segments WHERE name = $1`, [`Score via MCP ${tag}`])).rows[0].n)).toBe(0);
+      // Other rules still work for the same token.
+      const plain = await call(ownerWrite.token, 'segments_create', { name: `Plain via MCP ${tag}`, rules: { version: 1, root: { op: 'and', rules: [{ type: 'field', field: 'country', operator: 'in', value: ['IN'] }] } } });
+      expect(plain.structuredContent.outcome).toBe('executed');
+    } finally {
+      await asAdmin((client) => client.query(`DELETE FROM ai.agent_settings WHERE agent = 'assistant'`));
     }
   });
 
