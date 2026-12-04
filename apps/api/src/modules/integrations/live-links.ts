@@ -89,6 +89,7 @@ export class LiveFinanceLink implements FinanceLink {
   listPayments = notYet;
   createPaymentLink = notYet;
   createCreditNote = notYet;
+  listCreditNotes = notYet;
 }
 
 export class LiveCrmLink implements CrmLink {

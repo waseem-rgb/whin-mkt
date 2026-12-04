@@ -176,6 +176,9 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/payment-webhooks/mock-gateway/:companyId',
         'GET /v1/public/mock-finance/pay/:token',
         'POST /v1/public/mock-finance/pay/:token',
+        // M15-03: the referral page and joining through it (the referral code names the programme).
+        'GET /v1/public/referrals/:code',
+        'POST /v1/public/referrals/:code/join',
       ].sort());
     });
 

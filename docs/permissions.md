@@ -66,6 +66,9 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `events:edit` | Create, change, publish and cancel events; cancel a registration | ✓ | ✓ | ✓ | – | ✓ | – |
 | `events:checkin` | Check guests in and register walk-ins at events where the person is staff | ✓ | ✓ | ✓ | – | ✓ | – |
 | `events:manage` | Choose each event’s check-in staff, check in at every event, let walk-ins in above capacity, refund tickets, set the company details on receipts | ✓ | ✓ | – | – | – | – |
+| `loyalty:view` | See the loyalty programme, its rules, tiers, rewards and the referral report (members’ names need contacts:view) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `loyalty:edit` | Change earn rules, tiers and rewards; enrol members, redeem rewards, use codes, record referrals | ✓ | ✓ | ✓ | – | – | – |
+| `loyalty:manage` | Change the programme’s settings and points source, adjust points, approve or reject flagged referrals | ✓ | ✓ | – | – | – | – |
 | `agents:use` | Ask AI agents for drafts and proposals | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:configure` | Set each agent’s autonomy and limits | ✓ | – | – | – | – | – |
 | `approvals:decide` | Approve, send back or reject requests in the Inbox | ✓ | ✓ | – | – | – | – |

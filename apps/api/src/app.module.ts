@@ -30,6 +30,7 @@ import { TrackingModule } from './modules/tracking/tracking.module.js';
 import { SocialModule } from './modules/social/social.module.js';
 import { AdsModule } from './modules/ads/ads.module.js';
 import { EventsModule } from './modules/events/events.module.js';
+import { LoyaltyModule } from './modules/loyalty/loyalty.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -90,6 +91,7 @@ import { EventsModule } from './modules/events/events.module.js';
     AdsModule,
     // M14-01, M14-03: events and registration (capacity, waitlist, calendar invites), QR check-in.
     EventsModule,
+    LoyaltyModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

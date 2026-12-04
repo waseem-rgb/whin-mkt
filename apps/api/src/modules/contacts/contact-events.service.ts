@@ -39,6 +39,11 @@ export const EVENT_TYPES = [
   // M14-04: after the event ended: came (checked in, or marked by the team) or did not come.
   'event_attended',
   'event_no_show',
+  // M15-01: money given back on a purchase (its points are reversed); M15-02, M15-03: loyalty.
+  'purchase_refunded',
+  'loyalty_reward_redeemed',
+  'loyalty_tier_changed',
+  'referral_signed_up',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

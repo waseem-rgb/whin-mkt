@@ -31,6 +31,7 @@ import { seedSocialSamples } from './seed-social.ts';
 import { seedSocialInboxSamples } from './seed-social-inbox.ts';
 import { seedAdsSamples } from './seed-ads.ts';
 import { seedEventSamples } from './seed-events.ts';
+import { seedLoyaltySamples } from './seed-loyalty.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -220,6 +221,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedAdsSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
       // M14-01, M14-03: Lotus Home's Diwali showroom evening (nearly full, a waitlist), a webinar and a hybrid design day happening now with check-ins; Desert Bloom's Arabic Ramadan evening.
       await seedEventSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
+      // M15-01, M15-02, M15-03: Lotus Rewards (Silver / Gold, members with balances, points expiring soon, rewards and redemptions, a rewarded and a flagged referral); Desert Bloom's Arabic programme.
+      await seedLoyaltySamples(client, company.country);
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');

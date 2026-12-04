@@ -239,6 +239,10 @@ export class MockFinanceLink implements FinanceLink {
     return { link: paid, invoice };
   }
 
+  listCreditNotes(since: Cursor, limit?: number) {
+    return this.store.list<CreditNote>('credit_note', since, limit);
+  }
+
   createCreditNote(input: CreditNoteInput): Promise<CreditNote> {
     return this.store.createOnce('credit_note', input.reference, () => ({
       ...input,

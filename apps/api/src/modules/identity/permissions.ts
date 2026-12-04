@@ -55,6 +55,10 @@ export const PERMISSION_INFO = {
   'events:edit': 'Create, change, publish and cancel events; cancel a registration',
   'events:checkin': 'Check guests in and register walk-ins at events where the person is staff',
   'events:manage': 'Choose each event’s check-in staff, check in at every event, let walk-ins in above capacity, refund tickets, set the company details on receipts',
+  // M15-01, M15-02, M15-03: the company's loyalty programme (WD-205: company-wide; not for Agency).
+  'loyalty:view': 'See the loyalty programme, its rules, tiers, rewards and the referral report (members’ names need contacts:view)',
+  'loyalty:edit': 'Change earn rules, tiers and rewards; enrol members, redeem rewards, use codes, record referrals',
+  'loyalty:manage': 'Change the programme’s settings and points source, adjust points, approve or reject flagged referrals',
   'agents:use': 'Ask AI agents for drafts and proposals',
   'agents:configure': 'Set each agent’s autonomy and limits',
   'approvals:decide': 'Approve, send back or reject requests in the Inbox',
@@ -110,9 +114,11 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'events:view',
     'events:edit',
     'events:checkin',
+    'loyalty:view',
+    'loyalty:edit',
   ],
   // Reads reports and calendars. No contacts (personal data).
-  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view'],
+  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view', 'loyalty:view'],
   // Works on assigned brands only; cannot export contacts; does not see the company's people.
   agency: [
     'country-packs:view',

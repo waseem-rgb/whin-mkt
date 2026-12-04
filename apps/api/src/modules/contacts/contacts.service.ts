@@ -720,7 +720,8 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
   /** POST …/events: a note, or a purchase / visit / form from another system (source api). */
   async addEvent(company: CompanyContext, id: string, body: unknown) {
     const input = objectWithOnly(body, ['type', 'occurredAt', 'channel', 'summary', 'amount', 'source']);
-    const allowed: EventType[] = ['note', 'purchase', 'page_visit', 'form_submitted'];
+    // M15-01: a refund of a purchase (purchase_refunded) carries its amount like a purchase.
+    const allowed: EventType[] = ['note', 'purchase', 'purchase_refunded', 'page_visit', 'form_submitted'];
     const problems: FieldProblem[] = [];
     if (!allowed.includes(input.type as EventType) || !(EVENT_TYPES as readonly unknown[]).includes(input.type)) problems.push({ field: 'type', code: 'invalid_choice' });
     const summary = input.summary ?? {};
@@ -728,10 +729,11 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       problems.push({ field: 'summary', code: 'field_invalid' });
     }
     const amount = input.amount as { amount?: unknown; currency?: unknown } | undefined | null;
-    if (input.type === 'purchase' && (!amount || typeof amount.amount !== 'string' || !/^\d{1,14}(\.\d{1,4})?$/.test(amount.amount) || typeof amount.currency !== 'string' || !/^[A-Z]{3}$/.test(amount.currency))) {
+    const money = input.type === 'purchase' || input.type === 'purchase_refunded';
+    if (money && (!amount || typeof amount.amount !== 'string' || !/^\d{1,14}(\.\d{1,4})?$/.test(amount.amount) || typeof amount.currency !== 'string' || !/^[A-Z]{3}$/.test(amount.currency))) {
       problems.push({ field: 'amount', code: 'field_invalid' });
     }
-    if (input.type !== 'purchase' && amount) problems.push({ field: 'amount', code: 'field_invalid' });
+    if (!money && amount) problems.push({ field: 'amount', code: 'field_invalid' });
     if (input.occurredAt !== undefined && (typeof input.occurredAt !== 'string' || Number.isNaN(Date.parse(input.occurredAt)))) problems.push({ field: 'occurredAt', code: 'field_invalid' });
     if (input.channel !== undefined && input.channel !== null && (typeof input.channel !== 'string' || !/^[a-z][a-z_]{0,19}$/.test(input.channel))) problems.push({ field: 'channel', code: 'invalid_choice' });
     if (input.source !== undefined && (typeof input.source !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(input.source))) problems.push({ field: 'source', code: 'invalid_choice' });

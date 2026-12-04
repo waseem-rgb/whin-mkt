@@ -668,6 +668,15 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
           WHERE contact_id = $1 OR (contact_id IS NULL AND $2::text IS NOT NULL AND email = $2)`,
         [row.contact_id, contact.email ?? null],
       );
+      // M15 (WD-212): their loyalty membership closes (its referral code and short link stop); the
+      // points ledger keeps only amounts; the device and network hashes of their referrals go.
+      await client.query(`UPDATE tracking.links SET status = 'archived' WHERE id IN (SELECT referral_link_id FROM loyalty.members WHERE contact_id = $1 AND referral_link_id IS NOT NULL)`, [row.contact_id]);
+      await client.query(`UPDATE loyalty.members SET status = 'closed', referral_code = NULL, referral_short_url = NULL, updated_at = now() WHERE contact_id = $1`, [row.contact_id]);
+      await client.query(
+        `UPDATE loyalty.referrals SET device_hash = NULL, ip_hash = NULL, updated_at = now()
+          WHERE friend_contact_id = $1 OR referrer_member_id IN (SELECT id FROM loyalty.members WHERE contact_id = $1)`,
+        [row.contact_id],
+      );
       // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
       // every item of the same person on the same account, not only the one the lead came from.
       await client.query(

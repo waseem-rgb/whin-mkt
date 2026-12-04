@@ -864,6 +864,18 @@ export class PaymentsService {
       if (failed) return { failed: true as const, mails: [] as Mail[] };
       const refunded = fromMinor((toMinor(normalised(order.refunded, order.currency), order.currency) ?? 0n) + (toMinor(amount.amount, order.currency) ?? 0n), order.currency);
       await client.query(`UPDATE events.orders SET refunded = $2, status = $3, updated_at = $4 WHERE id = $1`, [order.id, refunded, amount.full ? 'refunded' : 'partly_refunded', now]);
+      // M15-01: the money given back is on the timeline (loyalty reverses the ticket's points).
+      const buyer = (await client.query<{ contact_id: string | null }>(`SELECT contact_id FROM events.registrations WHERE id = $1`, [order.registration_id])).rows[0]?.contact_id ?? null;
+      if (buyer && order.number) {
+        await this.contactEvents.record(client, {
+          contactId: buyer,
+          type: 'purchase_refunded',
+          occurredAt: now,
+          source: 'event',
+          summary: { item: `Ticket: ${event.name}`.slice(0, 120), orderNumber: order.number, eventId: event.id, brandId: event.brand_id, full: amount.full },
+          amount: { amount: normalised(amount.amount, order.currency), currency: order.currency },
+        });
+      }
       const mails: Mail[] = [];
       if (amount.full) {
         // A full refund ends the ticket: the seat is freed and the waitlist moves up.

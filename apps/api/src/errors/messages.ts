@@ -2769,6 +2769,82 @@ const MESSAGES = {
     ar: 'لا يرتبط هذا التسجيل بجهة اتصال، لذا لا يمكن إرسال رسائل تسويقية.',
     hi: 'इस रजिस्ट्रेशन से कोई कॉन्टैक्ट जुड़ा नहीं है, इसलिए मार्केटिंग ईमेल नहीं भेजे जा सकते।',
   },
+  // M15-01, M15-02, M15-03: loyalty programme, rewards and referrals.
+  loyalty_no_programme: {
+    en: 'There is no loyalty programme yet. Set it up first.',
+    ar: 'لا يوجد برنامج ولاء بعد. أنشئه أولًا.',
+    hi: 'अभी कोई लॉयल्टी प्रोग्राम नहीं है। पहले उसे सेट करें।',
+  },
+  loyalty_finance_not_connected: {
+    en: 'WHIN-Finance is not connected. Connect it in Settings → Integrations before taking points from its invoices.',
+    ar: 'WHIN-Finance غير متصل. اربطه من الإعدادات ← التكاملات قبل احتساب النقاط من فواتيره.',
+    hi: 'WHIN-Finance जुड़ा नहीं है। उसके इनवॉइस से पॉइंट लेने से पहले सेटिंग्स → इंटीग्रेशन में उसे जोड़ें।',
+  },
+  loyalty_not_enough_points: {
+    en: 'The member does not have enough points for this reward.',
+    ar: 'لا يملك العضو نقاطًا كافية لهذه المكافأة.',
+    hi: 'इस इनाम के लिए सदस्य के पास पर्याप्त पॉइंट नहीं हैं।',
+  },
+  loyalty_reward_unavailable: {
+    en: 'This reward is not available now (archived, out of stock, outside its dates or above the member’s tier).',
+    ar: 'هذه المكافأة غير متاحة الآن (مؤرشفة أو نفدت أو خارج تواريخها أو أعلى من فئة العضو).',
+    hi: 'यह इनाम अभी उपलब्ध नहीं है (संग्रहित, स्टॉक ख़त्म, तारीख़ों से बाहर या सदस्य के टियर से ऊपर)।',
+  },
+  loyalty_reward_needs_fixed_value: {
+    en: 'While WHIN-Finance is linked a reward becomes a credit note, so it needs a fixed amount, not a percentage.',
+    ar: 'أثناء الربط مع WHIN-Finance تصبح المكافأة إشعارًا دائنًا، لذا تحتاج إلى مبلغ ثابت وليس نسبة مئوية.',
+    hi: 'WHIN-Finance जुड़ा होने पर इनाम क्रेडिट नोट बनता है, इसलिए उसे प्रतिशत नहीं, तय रकम चाहिए।',
+  },
+  loyalty_no_email: {
+    en: 'The member has no email address.',
+    ar: 'لا يوجد عنوان بريد إلكتروني للعضو.',
+    hi: 'सदस्य का कोई ईमेल पता नहीं है।',
+  },
+  loyalty_email_failed: {
+    en: 'The member email could not be sent.',
+    ar: 'تعذر إرسال رسالة العضو.',
+    hi: 'सदस्य को ईमेल नहीं भेजा जा सका।',
+  },
+  loyalty_member_closed: {
+    en: 'This membership is closed.',
+    ar: 'هذه العضوية مغلقة.',
+    hi: 'यह सदस्यता बंद है।',
+  },
+  loyalty_code_unknown: {
+    en: 'This code is not known, already used or expired.',
+    ar: 'هذا الرمز غير معروف أو مستخدم أو منتهي الصلاحية.',
+    hi: 'यह कोड अज्ञात है, पहले इस्तेमाल हो चुका है या उसकी अवधि ख़त्म हो गई है।',
+  },
+  loyalty_redemption_not_cancellable: {
+    en: 'Only an unused code can be cancelled.',
+    ar: 'لا يمكن إلغاء إلا رمز غير مستخدم.',
+    hi: 'केवल बिना इस्तेमाल हुआ कोड रद्द किया जा सकता है।',
+  },
+  loyalty_referral_not_allowed: {
+    en: 'This person cannot be referred: they are already a customer, a member who referred them, or referred before.',
+    ar: 'لا يمكن إحالة هذا الشخص: فهو عميل بالفعل أو العضو الذي أحاله أو أُحيل من قبل.',
+    hi: 'इस व्यक्ति को रेफ़र नहीं किया जा सकता: वे पहले से ग्राहक हैं, खुद रेफ़र करने वाले सदस्य हैं या पहले रेफ़र हो चुके हैं।',
+  },
+  loyalty_referral_code_unknown: {
+    en: 'This referral code is not known.',
+    ar: 'رمز الإحالة هذا غير معروف.',
+    hi: 'यह रेफ़रल कोड अज्ञात है।',
+  },
+  loyalty_referral_not_flagged: {
+    en: 'Only a flagged referral can be approved or rejected.',
+    ar: 'لا يمكن الموافقة أو الرفض إلا على إحالة مُعلَّمة.',
+    hi: 'केवल फ़्लैग किया गया रेफ़रल ही मंज़ूर या अस्वीकार किया जा सकता है।',
+  },
+  loyalty_tier_points_taken: {
+    en: 'Another tier already starts at this number of points.',
+    ar: 'هناك فئة أخرى تبدأ بهذا العدد من النقاط.',
+    hi: 'इतने पॉइंट पर पहले से कोई दूसरा टियर शुरू होता है।',
+  },
+  loyalty_adjust_below_zero: {
+    en: 'This would take the balance below zero.',
+    ar: 'سيؤدي هذا إلى رصيد أقل من الصفر.',
+    hi: 'इससे बैलेंस शून्य से कम हो जाएगा।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

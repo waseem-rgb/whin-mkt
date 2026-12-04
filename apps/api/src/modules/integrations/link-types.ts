@@ -114,6 +114,8 @@ export interface FinanceLink extends IntegrationLink {
   /** Out: a payment link / a credit note. Repeating the same reference returns the same one. */
   createPaymentLink(input: PaymentLinkInput): Promise<PaymentLink>;
   createCreditNote(input: CreditNoteInput): Promise<CreditNote>;
+  /** M15-01: credit notes (refunds) since the cursor, oldest first: loyalty points are reversed. */
+  listCreditNotes(since: Cursor, limit?: number): Promise<Page<CreditNote>>;
 }
 
 // ---------------------------------------------------------------- WHIN-CRM
