@@ -207,8 +207,8 @@
    ],
    "phase": "P2",
    "summary": "Events, registration, tickets, QR check-in, follow-ups.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M14-review.md",
    "handTest": "docs/testing/M14-events-and-webinars.md",
    "closedAt": null
   },
