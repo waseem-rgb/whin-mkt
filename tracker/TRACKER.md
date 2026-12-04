@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 98 of 106 stories done (92%) · To do: 7 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 98
+**Progress:** 98 of 106 stories done (92%) · To do: 7 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 98
 
 ## Modules
 
@@ -236,7 +236,7 @@ Points from Finance invoices, rewards, tiers, referral codes.
 | --- | --- | --- | --- | --- | --- | --- |
 | M15-01 | Loyalty programme and points | Must | M | Done | `story/M15-01-loyalty-programme-and-points` | 2026-12-04 |
 | M15-02 | Rewards and tiers | Must | M | Done | `story/M15-02-rewards-and-tiers` | 2026-12-04 |
-| M15-03 | Referral codes | Must | S | In progress | `story/M15-03-referral-codes` |  |
+| M15-03 | Referral codes | Must | S | Built | `story/M15-03-referral-codes` |  |
 
 ## M16 · Surveys and feedback — Not started
 
