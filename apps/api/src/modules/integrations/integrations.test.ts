@@ -479,6 +479,11 @@ describe('links to WHIN-Finance and WHIN-CRM (M00-10)', () => {
   });
 
   it('company isolation: Desert Bloom never sees or uses Lotus Retail’s connections or events', async () => {
+    // Start Desert Bloom with no links of its own (another test file may have left one behind).
+    await asAdmin(async (client) => {
+      await client.query(`DELETE FROM integrations.inbox_events WHERE tenant_id = $1`, [DESERT_BLOOM_ID]);
+      await client.query(`DELETE FROM integrations.connections WHERE tenant_id = $1`, [DESERT_BLOOM_ID]);
+    });
     const lotus = (await owner.get('/v1/integrations/finance').expect(200)).body;
     const desert = await desertOwner.get('/v1/integrations').expect(200);
     expect(desert.body.items.every((item: { id: string | null; status: string }) => item.id === null && item.status === 'not_connected')).toBe(true);

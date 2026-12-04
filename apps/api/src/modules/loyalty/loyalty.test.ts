@@ -87,7 +87,7 @@ describe('Loyalty, rewards and referrals (M15)', () => {
   afterAll(async () => {
     await asAdmin(async (client) => {
       // What these tests added (the ledger is append-only for the API, not for the test's admin).
-      await client.query(`DELETE FROM loyalty.messages WHERE created_at >= $1 AND NOT sample`, [started]);
+      await client.query(`DELETE FROM loyalty.messages WHERE NOT sample AND (created_at >= $1 OR member_id IN (SELECT id FROM loyalty.members WHERE NOT sample))`, [started]);
       await client.query(`DELETE FROM loyalty.ledger WHERE NOT sample AND (created_at >= $1 OR member_id IN (SELECT id FROM loyalty.members WHERE NOT sample))`, [started]);
       await client.query(`DELETE FROM loyalty.redemptions WHERE NOT sample`);
       await client.query(`DELETE FROM loyalty.referrals WHERE NOT sample`);
