@@ -127,3 +127,103 @@ export type AudiencesAnswer = {
   accounts: { id: string; name: string; platform: AdPlatform; brand: { id: string; name: string }; lookalike: { kind: string; percents: number[] } | null; identifiers: string[] }[];
   segments: { id: string; name: string; kind: string; brandId: string | null }[];
 };
+
+// ------------------------------------------------------------ M13-03 offline conversions
+
+export const CONVERSION_EVENTS = ['lead', 'qualified', 'won', 'paid'] as const;
+export type ConversionEvent = (typeof CONVERSION_EVENTS)[number];
+export type ConversionStatus = 'pending' | 'sent' | 'failed' | 'skipped';
+export const CONVERSION_TONES: Record<ConversionStatus, Tone> = { pending: 'info', sent: 'success', failed: 'error', skipped: 'neutral' };
+export type UploadStatus = 'ok' | 'partly' | 'failed';
+export const UPLOAD_TONES: Record<UploadStatus, Tone> = { ok: 'success', partly: 'warning', failed: 'error' };
+
+type AccountRef = { id: string; name: string; platform: AdPlatform };
+
+export type ConversionAccount = AccountRef & {
+  brand: { id: string; name: string };
+  state: AccountState;
+  api: string;
+  enabled: boolean;
+  sendEvents: ConversionEvent[];
+  eventNames: Record<ConversionEvent, string>;
+  windowDays: number;
+  failingUploads: number;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  last30: { sent: number; failed: number; pending: number; skipped: number };
+};
+
+export type ConversionUpload = { id: string; account: AccountRef; at: string; trigger: 'auto' | 'manual' | 'retry'; status: UploadStatus; sent: number; failed: number; skipped: number; duplicates: number; error: string | null };
+
+export type ConversionItem = {
+  id: string;
+  account: AccountRef;
+  lead: { id: string; title: string };
+  event: ConversionEvent;
+  eventId: string;
+  occurredAt: string;
+  /** Null without budget:view. */
+  value: string | null;
+  currency: string | null;
+  status: ConversionStatus;
+  reason: string | null;
+  attempts: number;
+  nextAttemptAt: string | null;
+  matchedWith: string[];
+  sentAt: string | null;
+};
+
+export type ConversionsAnswer = { canManage: boolean; financeLinked: boolean; events: ConversionEvent[]; accounts: ConversionAccount[]; uploads: ConversionUpload[]; items: ConversionItem[] };
+
+// ------------------------------------------------------------ M13-04 pacing
+
+export type PacingSettings = { mode: 'suggest' | 'act'; maxChangePercent: number; maxChangesPerDay: number; updatedBy: string | null; updatedAt: string | null };
+export type PacingCap = { kind: 'campaign' | 'line'; label: string; remaining: string; daysLeft: number | null };
+export type PacedCampaign = {
+  id: string;
+  name: string;
+  account: AccountRef;
+  whinCampaign: { id: string; name: string } | null;
+  platformStatus: string;
+  active: boolean;
+  currency: string;
+  dailyBudget: string | null;
+  averageSpend: string;
+  results7: number;
+  caps: PacingCap[];
+  note: 'not_mapped' | 'other_currency' | 'account_not_connected' | 'no_cap' | 'paused' | null;
+};
+export type ChangeStatus = 'suggested' | 'applied' | 'dismissed' | 'undone' | 'refused' | 'outdated';
+export const CHANGE_TONES: Record<ChangeStatus, Tone> = { suggested: 'info', applied: 'success', dismissed: 'neutral', undone: 'neutral', refused: 'error', outdated: 'neutral' };
+export type BudgetChange = {
+  id: string;
+  status: ChangeStatus;
+  adCampaign: { id: string; name: string; account: string; platform: AdPlatform };
+  before: string;
+  after: string;
+  currency: string;
+  direction: 'raise' | 'lower';
+  reasons: { code: string; params?: Record<string, string | number> }[];
+  confidence: string | null;
+  refusedCode: string | null;
+  madeBy: 'agent' | 'person';
+  by: string;
+  appliedAt: string | null;
+  undoneAt: string | null;
+  undoneBy: string | null;
+  undoOf: string | null;
+  createdAt: string;
+};
+export type PacingCheck = { id: string; day: string; trigger: 'daily' | 'manual'; mode: 'suggest' | 'act'; status: 'done' | 'skipped' | 'held'; outcomeCode: string | null; campaigns: number; suggestions: number; applied: number; by: string; at: string };
+export type PacingAnswer = {
+  today: string;
+  currency: string;
+  settings: PacingSettings;
+  agent: { enabled: boolean; autonomy: string; dailyActions: number };
+  canEditSettings: boolean;
+  canChange: boolean;
+  canCheck: boolean;
+  latestCheck: PacingCheck | null;
+  campaigns: PacedCampaign[];
+  changes: BudgetChange[];
+};

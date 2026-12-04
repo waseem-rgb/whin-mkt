@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Quer
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
 import { AdsAccountsService } from './ads-accounts.service.js';
 import { AdsAudiencesService } from './ads-audiences.service.js';
+import { AdsConversionsService } from './ads-conversions.service.js';
+import { AdsPacingService } from './ads-pacing.service.js';
 import { AdsSyncService } from './ads-sync.service.js';
 
 /**
@@ -10,6 +12,9 @@ import { AdsSyncService } from './ads-sync.service.js';
  * campaign to a WHIN campaign. The mock platform's consent page (this app) asks the API for its
  * choices and its answer, as the signed-in person (no public endpoint).
  * M13-02 ad audiences: segments:view reads; segments:edit (never Agency) changes.
+ * M13-03 offline conversions: campaigns:view reads (no personal data; values with budget:view);
+ * integrations:manage turns them on, uploads now and retries. M13-04 pacing: budget:view reads;
+ * budget:edit checks, applies, dismisses and undoes; budget:approve changes the settings.
  */
 @Controller('ads')
 export class AdsController {
@@ -17,6 +22,8 @@ export class AdsController {
     @Inject(AdsAccountsService) private readonly accounts: AdsAccountsService,
     @Inject(AdsSyncService) private readonly sync: AdsSyncService,
     @Inject(AdsAudiencesService) private readonly audiences: AdsAudiencesService,
+    @Inject(AdsConversionsService) private readonly conversions: AdsConversionsService,
+    @Inject(AdsPacingService) private readonly pacing: AdsPacingService,
   ) {}
 
   @Get('accounts')
@@ -152,5 +159,75 @@ export class AdsController {
   @RequirePermission('segments:edit')
   removeAudience(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.audiences.remove(company, id);
+  }
+
+  // ------------------------------------------------------------ offline conversions (M13-03)
+
+  @Get('conversions')
+  @RequirePermission('campaigns:view')
+  conversionsOverview(@CurrentCompany() company: CompanyContext) {
+    return this.conversions.overview(company);
+  }
+
+  @Put('accounts/:id/conversions')
+  @RequirePermission('integrations:manage')
+  conversionSettings(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.conversions.updateSettings(company, id, body);
+  }
+
+  @Post('accounts/:id/conversions/upload')
+  @HttpCode(200)
+  @RequirePermission('integrations:manage')
+  uploadConversions(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.conversions.uploadNow(company, id);
+  }
+
+  @Post('conversions/:id/retry')
+  @HttpCode(200)
+  @RequirePermission('integrations:manage')
+  retryConversion(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.conversions.retry(company, id);
+  }
+
+  // ------------------------------------------------------------ pacing (M13-04)
+
+  @Get('pacing')
+  @RequirePermission('budget:view')
+  pacingOverview(@CurrentCompany() company: CompanyContext) {
+    return this.pacing.overview(company);
+  }
+
+  @Put('pacing/settings')
+  @RequirePermission('budget:approve')
+  pacingSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.pacing.updateSettings(company, body);
+  }
+
+  @Post('pacing/check')
+  @HttpCode(200)
+  @RequirePermission('budget:edit')
+  pacingCheck(@CurrentCompany() company: CompanyContext) {
+    return this.pacing.checkNow(company);
+  }
+
+  @Post('pacing/changes/:id/apply')
+  @HttpCode(200)
+  @RequirePermission('budget:edit')
+  applySuggestion(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.pacing.applySuggestion(company, id);
+  }
+
+  @Post('pacing/changes/:id/dismiss')
+  @HttpCode(200)
+  @RequirePermission('budget:edit')
+  dismissSuggestion(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.pacing.dismiss(company, id);
+  }
+
+  @Post('pacing/changes/:id/undo')
+  @HttpCode(200)
+  @RequirePermission('budget:edit')
+  undoChange(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.pacing.undo(company, id);
   }
 }

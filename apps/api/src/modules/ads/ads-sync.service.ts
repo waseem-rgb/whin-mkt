@@ -81,6 +81,11 @@ export class AdsSyncService {
       const today = localDayHour(now, info.timeZone).day;
       const window = syncWindow(today, row.last_sync_day);
       const token = await this.accounts.usableToken(client, row, now);
+      // M13-04: the mock keeps budgets in memory; tell it the ones WHIN-MKT set (after a restart).
+      if (row.mode === 'mock') {
+        const { rows: set } = await client.query<{ external_id: string; daily_budget: string }>(`SELECT external_id, daily_budget::text FROM ads.campaigns WHERE account_id = $1 AND budget_set_at IS NOT NULL AND daily_budget IS NOT NULL`, [row.id]);
+        for (const one of set) this.accounts.providers[row.platform].rememberBudget(one.external_id, Math.round(Number(one.daily_budget) * 100));
+      }
       const answer = token ? this.accounts.providers[row.platform].campaigns(token, { externalId: row.external_id, currency: row.currency.trim() }, window.from, window.to) : ({ ok: false, code: 'token_expired' } as const);
       if (!answer.ok) {
         if ((answer.code === 'token_expired' || answer.code === 'access_revoked') && row.status === 'connected') await this.accounts.markNeedsReconnect(client, row, answer.code);
@@ -106,12 +111,12 @@ export class AdsSyncService {
       for (const campaign of answer.campaigns) {
         const saved = (
           await client.query<AdCampaignRow>(
-            `INSERT INTO ads.campaigns (account_id, external_id, name, objective, platform_status, result_type, sync_error, last_synced_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            `INSERT INTO ads.campaigns (account_id, external_id, name, objective, platform_status, result_type, sync_error, last_synced_at, daily_budget)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric)
              ON CONFLICT (account_id, external_id) DO UPDATE SET name = EXCLUDED.name, objective = EXCLUDED.objective, platform_status = EXCLUDED.platform_status,
-               result_type = EXCLUDED.result_type, sync_error = EXCLUDED.sync_error, last_synced_at = EXCLUDED.last_synced_at
+               result_type = EXCLUDED.result_type, sync_error = EXCLUDED.sync_error, last_synced_at = EXCLUDED.last_synced_at, daily_budget = EXCLUDED.daily_budget
              RETURNING id, account_id, external_id, name, campaign_id`,
-            [row.id, campaign.externalId.slice(0, 100), campaign.name.slice(0, 200), campaign.objective.slice(0, 60), campaign.status, campaign.resultType, campaign.error, now],
+            [row.id, campaign.externalId.slice(0, 100), campaign.name.slice(0, 200), campaign.objective.slice(0, 60), campaign.status, campaign.resultType, campaign.error, now, amountOf(campaign.dailyBudgetMinor)],
           )
         ).rows[0]!;
         touched.push(saved);
@@ -269,6 +274,7 @@ export class AdsSyncService {
         campaign_name: string | null;
         sync_error: string | null;
         last_synced_at: Date | null;
+        daily_budget: string | null;
         spend: string | null;
         impressions: number;
         clicks: number;
@@ -276,7 +282,7 @@ export class AdsSyncService {
         account_status: string;
       }>(
         `SELECT c.id, c.account_id, a.name AS account_name, a.platform, a.brand_id, b.name AS brand_name, a.currency::text AS currency, a.status AS account_status, c.external_id, c.name, c.objective,
-                c.platform_status, c.result_type, c.campaign_id, w.name AS campaign_name, c.sync_error, c.last_synced_at,
+                c.platform_status, c.result_type, c.campaign_id, w.name AS campaign_name, c.sync_error, c.last_synced_at, c.daily_budget::text AS daily_budget,
                 sum(d.spend)::text AS spend, coalesce(sum(d.impressions), 0)::int AS impressions, coalesce(sum(d.clicks), 0)::int AS clicks, coalesce(sum(d.results), 0)::int AS results
            FROM ads.campaigns c JOIN ads.accounts a ON a.id = c.account_id JOIN tenant.brands b ON b.id = a.brand_id
            LEFT JOIN campaigns.campaigns w ON w.id = c.campaign_id
@@ -317,6 +323,8 @@ export class AdsSyncService {
             lastSyncedAt: row.last_synced_at?.toISOString() ?? null,
             currency: row.currency.trim(),
             spend: money ? spend : null,
+            // M13-04: the platform's daily budget (money: budget:view).
+            dailyBudget: money && row.daily_budget !== null ? trimAmount(row.daily_budget) : null,
             impressions: row.impressions,
             clicks: row.clicks,
             results: row.results,

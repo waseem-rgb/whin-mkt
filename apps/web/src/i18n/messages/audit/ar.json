@@ -136,5 +136,8 @@
   "audit.type.socialListening": "الرصد الاجتماعي",
   "audit.type.adAccount": "حساب إعلانات",
   "audit.type.adCampaign": "حملة إعلانية",
-  "audit.type.adAudience": "جمهور إعلاني"
+  "audit.type.adAudience": "جمهور إعلاني",
+  "audit.type.adConversions": "التحويلات غير المتصلة",
+  "audit.type.adsPacing": "وتيرة إنفاق الإعلانات",
+  "audit.type.adBudgetChange": "تغيير ميزانية إعلان"
 }

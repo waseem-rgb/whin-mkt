@@ -136,5 +136,8 @@
   "audit.type.socialListening": "Social listening",
   "audit.type.adAccount": "Ad account",
   "audit.type.adCampaign": "Ad campaign",
-  "audit.type.adAudience": "Ad audience"
+  "audit.type.adAudience": "Ad audience",
+  "audit.type.adConversions": "Offline conversions",
+  "audit.type.adsPacing": "Ads pacing",
+  "audit.type.adBudgetChange": "Ad budget change"
 }

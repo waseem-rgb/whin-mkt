@@ -136,5 +136,8 @@
   "audit.type.socialListening": "सोशल लिसनिंग",
   "audit.type.adAccount": "विज्ञापन खाता",
   "audit.type.adCampaign": "विज्ञापन अभियान",
-  "audit.type.adAudience": "विज्ञापन ऑडियंस"
+  "audit.type.adAudience": "विज्ञापन ऑडियंस",
+  "audit.type.adConversions": "ऑफ़लाइन कन्वर्ज़न",
+  "audit.type.adsPacing": "विज्ञापन पेसिंग",
+  "audit.type.adBudgetChange": "विज्ञापन बजट बदलाव"
 }

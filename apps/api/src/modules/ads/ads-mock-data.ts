@@ -14,6 +14,8 @@ export type PlatformCampaign = {
   resultType: 'leads' | 'conversions' | 'clicks';
   /** A problem with this campaign's report (its days are missing). */
   error: 'report_not_ready' | null;
+  /** M13-04: the campaign's daily budget on the platform (minor units of the account's currency). */
+  dailyBudgetMinor: number;
   days: CampaignDay[];
 };
 
@@ -92,9 +94,14 @@ export function mockCampaigns(key: Buffer, platform: AdPlatform, account: { exte
         days.push({ day, spendMinor: spend, impressions, clicks, results });
       }
     }
-    return { externalId, name: plan.name, objective: plan.objective, status: plan.status, resultType: plan.resultType, error: plan.error ?? null, days };
+    return { externalId, name: plan.name, objective: plan.objective, status: plan.status, resultType: plan.resultType, error: plan.error ?? null, dailyBudgetMinor: mockDailyBudget(base, plan.scale), days };
   });
   return campaigns;
+}
+
+/** M13-04: the mock's daily budget of a campaign: 10 % over its typical day, in whole units. */
+export function mockDailyBudget(base: number, scale: number): number {
+  return Math.round(base * scale * 1.1) * 100;
 }
 
 function nextDay(day: string): string {

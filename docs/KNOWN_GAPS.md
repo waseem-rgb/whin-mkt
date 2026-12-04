@@ -287,3 +287,13 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M13-02 | Platform minimum sizes are the mock's (look-alike from 5 people), not the real ones; Google "similar audiences" are modelled though Google retired them (WD-175) | With live providers |
 | M13-02 | Hashes of people in an audience are kept until they are removed (to remove them from the platform); a platform's own copy is gone only when it processes the removal | By design |
 | M13-02 | Audiences are made from one segment or list; no exclusion lists, no combined segments, no other identifiers (name, address, device ids) | Later wave |
+| M13-03 | Offline conversions go only to the local mock platforms (Google Data Manager API, Meta Conversions API, LinkedIn Conversions API request shapes modelled, not checked against the live APIs); no conversion actions or rules are created on the platforms (WD-170) | With live providers |
+| M13-03 | Click ids are kept only from forms (hosted and embedded); site visits, CSV imports and lead ads do not keep them (lead ads count by their platform instead) (WD-178) | Later wave |
+| M13-03 | "Profiling" consent is taken to cover conversion measurement in India and the UAE; a lawyer should confirm before live use (WD-177) | Before live use |
+| M13-03 | An event left out (no consent, too old, person erased) is final; giving consent later does not send it. Only failed events can be retried | By design |
+| M13-03 | "Paid" uses the Finance invoice's last change as the time of payment and the amount paid so far; a refund or credit note is not sent back as a negative conversion | With Finance payment events |
+| M13-04 | Pacing changes only daily budgets of whole ad campaigns (no ad sets, bid strategies, shared or lifetime budgets, or pausing); the mock keeps changed budgets in memory and is primed again from the database at each sync | With live providers |
+| M13-04 | When a cap is already used up, the suggestion lowers the daily budget to 0 rather than pausing the campaign (platforms have their own minimum daily budgets) | With live providers |
+| M13-04 | Spend caps are the WHIN campaign budget and its budget line; the plan or channel totals and a month's share of a line are not separate caps. Today's spend so far is not counted (the plan uses the daily budget for today) | Later |
+| M13-04 | The daily check is made only while the API runs (an API stopped at 07:00 makes it at the next run that day); it runs as the first active Owner | When jobs run outside the API |
+| M13-04 | In Act with the agent on "Act with approval", each change waits in the Inbox as an agent action; the Pacing tab shows the suggestion until it is approved | Later |

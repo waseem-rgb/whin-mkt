@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { MockCodeSigner } from '../integrations/mock-oauth.js';
 import { type AdAccountChoice, adsMockKey, MOCK_BILLING_PREFIX, mockAdAccounts, mockCampaigns, type PlatformCampaign } from './ads-mock-data.js';
+import { conversionPayload, type OutgoingConversion } from './ads-conversion-rules.js';
 import { AD_PLATFORMS, type AdPlatform, MOCK_LOOKALIKE_MIN, PLATFORM_RULES } from './ads-rules.js';
 
 export type { AdAccountChoice, PlatformCampaign };
@@ -19,6 +20,11 @@ export type AudienceAnswer = { ok: true; audienceId: string; size: number } | { 
 export type MembersAnswer = { ok: true; size: number } | { ok: false; code: AudienceFailure };
 /** What the mock platform was asked (counts and hashes only), so tests and the hand test can see removals. */
 export type MockCall = { at: Date; platform: AdPlatform; call: 'create' | 'add' | 'remove' | 'delete' | 'lookalike'; audienceId: string; hashes: string[] };
+/** M13-03: one upload's answer: per event, received (or already received) or refused with a code. */
+export type ConversionsAnswer = { ok: true; results: { eventId: string; ok: boolean; duplicate?: boolean; code?: string }[] } | { ok: false; code: SyncFailure };
+export type BudgetAnswer = { ok: true; dailyBudgetMinor: number } | { ok: false; code: SyncFailure | 'campaign_not_found' };
+/** M13-03: an upload the mock got (the request body as the platform would get it: hashes only). */
+export type MockUpload = { at: Date; platform: AdPlatform; account: string; body: Record<string, unknown> };
 
 export interface AdsProvider {
   readonly platform: AdPlatform;
@@ -37,11 +43,17 @@ export interface AdsProvider {
   removeMembers(accessToken: string, audienceId: string, hashes: string[], now: Date): MembersAnswer;
   deleteAudience(accessToken: string, audienceId: string, now: Date): MembersAnswer;
   createLookalike(accessToken: string, account: { externalId: string }, input: { sourceAudienceId: string; sourceSize: number; country: string; percent: number; name: string }, now: Date): AudienceAnswer;
+  /** M13-03: offline conversions (Google Data Manager API, Meta / LinkedIn Conversions API). */
+  uploadConversions(accessToken: string, account: { externalId: string }, events: OutgoingConversion[], now: Date): ConversionsAnswer;
+  /** M13-04: sets an ad campaign's daily budget (minor units of the account's currency). */
+  setDailyBudget(accessToken: string, account: { externalId: string }, campaignExternalId: string, dailyBudgetMinor: number): BudgetAnswer;
 }
 
 const TOKEN_PREFIX: Record<AdPlatform, string> = { google: 'ya29.', meta: 'EAAB', linkedin: 'AQX' };
 /** A refresh token with this word is refused (an access the person took back). */
 export const MOCK_REVOKED = 'revoked';
+/** A click id with this word is refused by the mock as not one of the platform's (hand test, tests). */
+export const MOCK_BAD_CLICK = 'bad';
 /** An audience name with this word makes the mock refuse it as if the platform's terms were not accepted. */
 export const MOCK_TERMS_WORD = '#noterms';
 
@@ -49,6 +61,13 @@ class MockAdsProvider implements AdsProvider {
   private readonly codes: MockCodeSigner;
   /** The last calls this mock got (kept in memory, at most 500), for tests and the hand test. */
   readonly calls: MockCall[] = [];
+  /** M13-03: the last uploads (at most 100) and the event ids the platform already has (dedupe). */
+  readonly uploads: MockUpload[] = [];
+  private readonly received = new Set<string>();
+  /** M13-04: daily budgets changed on the "platform" (campaign external id → minor units). */
+  private readonly budgets = new Map<string, number>();
+  /** Tests only: the next uploads fail with this code (one per entry). */
+  readonly failNextUploads: SyncFailure[] = [];
 
   constructor(
     readonly platform: AdPlatform,
@@ -105,7 +124,7 @@ class MockAdsProvider implements AdsProvider {
   campaigns(accessToken: string, account: { externalId: string; currency: string }, from: string, to: string): CampaignsAnswer {
     if (!this.valid(accessToken)) return { ok: false, code: 'token_expired' };
     if (account.externalId.startsWith(MOCK_BILLING_PREFIX)) return { ok: false, code: 'billing_issue' };
-    const campaigns = mockCampaigns(this.key, this.platform, account, from, to);
+    const campaigns = mockCampaigns(this.key, this.platform, account, from, to).map((campaign) => ({ ...campaign, dailyBudgetMinor: this.budgets.get(campaign.externalId) ?? campaign.dailyBudgetMinor }));
     return { ok: true, campaigns };
   }
 
@@ -134,6 +153,38 @@ class MockAdsProvider implements AdsProvider {
     if (!this.valid(accessToken)) return { ok: false, code: 'token_expired' };
     this.note({ at: now, call: 'delete', audienceId, hashes: [] });
     return { ok: true, size: 0 };
+  }
+
+  uploadConversions(accessToken: string, account: { externalId: string }, events: OutgoingConversion[], now: Date): ConversionsAnswer {
+    if (!this.valid(accessToken)) return { ok: false, code: 'token_expired' };
+    if (account.externalId.startsWith(MOCK_BILLING_PREFIX)) return { ok: false, code: 'billing_issue' };
+    const forced = this.failNextUploads.shift();
+    if (forced) return { ok: false, code: forced };
+    this.uploads.push({ at: now, platform: this.platform, account: account.externalId, body: conversionPayload(this.platform, account, events) });
+    if (this.uploads.length > 100) this.uploads.splice(0, this.uploads.length - 100);
+    const results = events.map((event) => {
+      const key = `${account.externalId}:${event.eventId}`;
+      if (this.received.has(key)) return { eventId: event.eventId, ok: true, duplicate: true };
+      const { emailHash, phoneHash, clickId } = event.identity;
+      if (!emailHash && !phoneHash && !clickId) return { eventId: event.eventId, ok: false, code: 'no_identifier' };
+      if ([emailHash, phoneHash].some((hash) => hash !== null && !/^[0-9a-f]{64}$/.test(hash))) return { eventId: event.eventId, ok: false, code: 'invalid_hash' };
+      if (clickId?.toLowerCase().includes(MOCK_BAD_CLICK)) return { eventId: event.eventId, ok: false, code: 'invalid_click_id' };
+      this.received.add(key);
+      return { eventId: event.eventId, ok: true };
+    });
+    return { ok: true, results };
+  }
+
+  setDailyBudget(accessToken: string, _account: { externalId: string }, campaignExternalId: string, dailyBudgetMinor: number): BudgetAnswer {
+    if (!this.valid(accessToken)) return { ok: false, code: 'token_expired' };
+    if (!Number.isInteger(dailyBudgetMinor) || dailyBudgetMinor < 0) return { ok: false, code: 'temporary' };
+    this.budgets.set(campaignExternalId, dailyBudgetMinor);
+    return { ok: true, dailyBudgetMinor };
+  }
+
+  /** The mock keeps budgets in memory: after a restart the API tells it the ones WHIN-MKT set. */
+  rememberBudget(campaignExternalId: string, dailyBudgetMinor: number): void {
+    if (!this.budgets.has(campaignExternalId)) this.budgets.set(campaignExternalId, dailyBudgetMinor);
   }
 
   createLookalike(accessToken: string, _account: { externalId: string }, input: { sourceAudienceId: string; sourceSize: number; country: string; percent: number; name: string }, now: Date): AudienceAnswer {

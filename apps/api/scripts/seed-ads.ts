@@ -1,4 +1,4 @@
-// M13-01, M13-02 (`pnpm db:seed`): ad accounts, their synced campaigns and spend, and an ad audience
+// M13-01, M13-02, M13-04 (`pnpm db:seed`): ad accounts, their synced campaigns and spend, and an ad audience
 // (mock platforms only; the numbers are what the mock platform answers for the same days).
 // - Lotus Home (India): Google Ads "Lotus Home · Search" and Meta "Lotus Home", each with the last
 //   14 days synced; their festive campaigns are mapped to the Diwali offer campaign (spend in its
@@ -7,6 +7,7 @@
 //   fails its sync with a billing problem (and its Inbox alert). An audience "Recent sign-ups ·
 //   Meta" from the Recent sign-ups segment (hashed, consent-checked) with a 1 % India look-alike.
 // - Desert Bloom (UAE): one Meta account, 14 days synced, its lead ads mapped to Ramadan showroom.
+// Each ad campaign has the mock platform's daily budget (M13-04 pacing).
 // Tokens are random local values sealed with INTEGRATIONS_KEY. Fixed ids; seeding again adds nothing.
 import { createHash, randomBytes } from 'node:crypto';
 import type pg from 'pg';
@@ -114,9 +115,9 @@ export async function seedAdsSamples(client: pg.Client, country: 'IN' | 'AE', pe
       const exists = mapped ? (await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [mapped])).rowCount : 0;
       const campaignId = exists ? mapped : null;
       const saved = await client.query<{ id: string }>(
-        `INSERT INTO ads.campaigns (account_id, external_id, name, objective, platform_status, result_type, campaign_id, mapped_by, mapped_by_name, mapped_at, sync_error, first_seen_at, last_synced_at, sample)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true) RETURNING id`,
-        [account.id, campaign.externalId, campaign.name, campaign.objective, campaign.status, campaign.resultType, campaignId, campaignId ? owner.id : null, campaignId ? owner.name : null, campaignId ? at(-14) : null, campaign.error, at(-14), at(0, -30)],
+        `INSERT INTO ads.campaigns (account_id, external_id, name, objective, platform_status, result_type, campaign_id, mapped_by, mapped_by_name, mapped_at, sync_error, first_seen_at, last_synced_at, daily_budget, sample)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::numeric, true) RETURNING id`,
+        [account.id, campaign.externalId, campaign.name, campaign.objective, campaign.status, campaign.resultType, campaignId, campaignId ? owner.id : null, campaignId ? owner.name : null, campaignId ? at(-14) : null, campaign.error, at(-14), at(0, -30), (campaign.dailyBudgetMinor / 100).toFixed(2)],
       );
       const adCampaign = saved.rows[0]!.id;
       for (const one of campaign.days) {

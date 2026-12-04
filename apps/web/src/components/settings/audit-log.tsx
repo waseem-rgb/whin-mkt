@@ -123,6 +123,9 @@ const RECORD_TYPES = [
   "ad_account",
   "ad_campaign",
   "ad_audience",
+  "ad_conversions",
+  "ads_pacing",
+  "ad_budget_change",
 ];
 
 function camel(code: string): string {

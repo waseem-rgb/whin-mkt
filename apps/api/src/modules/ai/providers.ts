@@ -5,6 +5,7 @@
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
 import { guessCategory } from '../messaging/whatsapp-template-rules.js';
+import { ADS_FIGURES_TOOL, fakeAdsStep } from './fake-ads.js';
 import { ANALYST_FIGURES_TOOL, fakeAnalystStep } from './fake-analyst.js';
 import { fakeContentDraftStep } from './fake-content-draft.js';
 import { fakeJourneyDraftStep } from './fake-journey-draft.js';
@@ -166,6 +167,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     }
     // M10-05: the Analyst agent's weekly report (analytics.weeklyFigures offered).
     if (request.meta?.agent === 'analyst' && tools.includes(ANALYST_FIGURES_TOOL)) return fakeAnalystStep(request, step);
+    // M13-04: the Ads agent's pacing run (ads.pacingFigures offered).
+    if (request.meta?.agent === 'ads' && tools.includes(ADS_FIGURES_TOOL)) return fakeAdsStep(request, step);
     if (request.meta?.agent === 'copilot') return fakeCopilotAnswer(request);
     return { action: 'final', answer: { summary: 'Fake provider: the run finished. No real model was called.' } };
   }

@@ -2373,6 +2373,81 @@ const MESSAGES = {
     ar: "الجمهور المشابه تنشئه المنصة؛ لا يمكن تحديثه أو نسخه.",
     hi: "लुक-अलाइक प्लैटफ़ॉर्म बनाता है; इसे रीफ़्रेश या कॉपी नहीं किया जा सकता।",
   },
+  ads_conversions_off: {
+    en: "Offline conversions are turned off for this ad account. Turn them on first.",
+    ar: "التحويلات غير المتصلة متوقفة لحساب الإعلانات هذا. شغّلها أولًا.",
+    hi: "इस विज्ञापन खाते के लिए ऑफ़लाइन कन्वर्ज़न बंद हैं। पहले इन्हें चालू करें।",
+  },
+  ads_conversion_not_failed: {
+    en: "Only a failed conversion can be tried again.",
+    ar: "لا يمكن إعادة المحاولة إلا لتحويل فاشل.",
+    hi: "सिर्फ़ विफल कन्वर्ज़न को दोबारा भेजा जा सकता है।",
+  },
+  ads_pacing_act_off: {
+    en: "Ads pacing is set to suggest only: the Ads agent may not change budgets. An Owner or Marketing manager can switch it to act.",
+    ar: "وتيرة الإعلانات مضبوطة على الاقتراح فقط: لا يجوز لوكيل الإعلانات تغيير الميزانيات. يمكن للمالك أو مدير التسويق تحويلها إلى التنفيذ.",
+    hi: "विज्ञापन पेसिंग सिर्फ़ सुझाव पर है: विज्ञापन एजेंट बजट नहीं बदल सकता। मालिक या मार्केटिंग मैनेजर इसे 'काम करें' पर कर सकते हैं।",
+  },
+  ads_pacing_daily_limit: {
+    en: "The Ads agent has made as many budget changes today as the pacing settings allow.",
+    ar: "أجرى وكيل الإعلانات اليوم أقصى عدد من تغييرات الميزانية تسمح به إعدادات الوتيرة.",
+    hi: "विज्ञापन एजेंट आज पेसिंग सेटिंग में तय सीमा जितने बजट बदलाव कर चुका है।",
+  },
+  ads_pacing_cap: {
+    en: "This daily budget could spend more than is left of the campaign budget or its budget line before they end. It was not set.",
+    ar: "قد تنفق هذه الميزانية اليومية أكثر مما تبقى من ميزانية الحملة أو بند الميزانية قبل انتهائهما. لم يتم ضبطها.",
+    hi: "यह दैनिक बजट कैंपेन बजट या उसकी बजट लाइन के ख़त्म होने से पहले बची रक़म से ज़्यादा ख़र्च कर सकता है। इसे सेट नहीं किया गया।",
+  },
+  ads_pacing_no_cap: {
+    en: "This ad campaign has no spend cap (map it to a WHIN campaign with a budget or a budget line), so its budget can only be lowered.",
+    ar: "لا يوجد حد إنفاق لهذه الحملة الإعلانية (اربطها بحملة WHIN لها ميزانية أو بند ميزانية)، لذا يمكن خفض ميزانيتها فقط.",
+    hi: "इस विज्ञापन कैंपेन की ख़र्च सीमा नहीं है (इसे बजट या बजट लाइन वाले WHIN कैंपेन से मैप करें), इसलिए इसका बजट सिर्फ़ घटाया जा सकता है।",
+  },
+  ads_pacing_no_end: {
+    en: "The campaign or its budget line has no end date, so its daily budget can only be lowered.",
+    ar: "لا يوجد تاريخ انتهاء للحملة أو لبند ميزانيتها، لذا يمكن خفض ميزانيتها اليومية فقط.",
+    hi: "कैंपेन या उसकी बजट लाइन की कोई अंतिम तारीख़ नहीं है, इसलिए इसका दैनिक बजट सिर्फ़ घटाया जा सकता है।",
+  },
+  ads_pacing_change_too_big: {
+    en: "This raise is larger than the pacing settings allow for one change.",
+    ar: "هذه الزيادة أكبر مما تسمح به إعدادات الوتيرة لتغيير واحد.",
+    hi: "यह बढ़ोतरी एक बदलाव के लिए पेसिंग सेटिंग की सीमा से ज़्यादा है।",
+  },
+  ads_pacing_change_invalid: {
+    en: "The ad campaign or the amount is not valid.",
+    ar: "الحملة الإعلانية أو المبلغ غير صالح.",
+    hi: "विज्ञापन कैंपेन या रक़म सही नहीं है।",
+  },
+  ads_pacing_currency: {
+    en: "This ad account is in another currency than the company's, so its budget is not paced.",
+    ar: "حساب الإعلانات هذا بعملة غير عملة الشركة، لذا لا تُضبط وتيرة ميزانيته.",
+    hi: "यह विज्ञापन खाता कंपनी की मुद्रा से अलग मुद्रा में है, इसलिए इसके बजट की पेसिंग नहीं होती।",
+  },
+  ads_pacing_no_budget: {
+    en: "The platform has not told us this campaign's daily budget yet. Sync the account first.",
+    ar: "لم تخبرنا المنصة بعد بالميزانية اليومية لهذه الحملة. زامن الحساب أولًا.",
+    hi: "प्लैटफ़ॉर्म ने अभी इस कैंपेन का दैनिक बजट नहीं बताया है। पहले खाता सिंक करें।",
+  },
+  ads_pacing_no_change: {
+    en: "The daily budget is already this amount.",
+    ar: "الميزانية اليومية بهذا المبلغ بالفعل.",
+    hi: "दैनिक बजट पहले से यही है।",
+  },
+  ads_pacing_not_suggested: {
+    en: "This suggestion was already applied, dismissed or replaced by a newer check.",
+    ar: "تم تطبيق هذا الاقتراح أو تجاهله أو استبداله بفحص أحدث.",
+    hi: "यह सुझाव पहले ही लागू, ख़ारिज या नई जाँच से बदल दिया गया है।",
+  },
+  ads_pacing_undo_not_applied: {
+    en: "Only an applied change can be undone.",
+    ar: "لا يمكن التراجع إلا عن تغيير مطبق.",
+    hi: "सिर्फ़ लागू हुए बदलाव को वापस लिया जा सकता है।",
+  },
+  ads_pacing_undo_outdated: {
+    en: "The budget changed again since. Undo the latest change first.",
+    ar: "تغيرت الميزانية مرة أخرى منذ ذلك الحين. تراجع عن آخر تغيير أولًا.",
+    hi: "उसके बाद बजट फिर बदला है। पहले सबसे नया बदलाव वापस लें।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
