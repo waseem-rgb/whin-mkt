@@ -2315,14 +2315,14 @@
    ],
    "priority": "Should",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M14-02-tickets-and-payments",
+   "startedAt": "2026-12-04",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first)."
+   "notes": "Criteria updated 1 Dec 2026 for ADR-0002 (standalone first). | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13 closed (--force)."
   },
   {
    "id": "M14-03",

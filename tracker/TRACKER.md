@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 94 of 106 stories done (89%) · To do: 12 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 94
+**Progress:** 94 of 106 stories done (89%) · To do: 11 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 94
 
 ## Modules
 
@@ -224,7 +224,7 @@ Events, registration, tickets, QR check-in, follow-ups.
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M14-01 | Events and registration | Must | M | Done | `story/M14-01-events-and-registration` | 2026-12-04 |
-| M14-02 | Tickets and payments | Should | M | To do |  |  |
+| M14-02 | Tickets and payments | Should | M | In progress | `story/M14-02-tickets-and-payments` |  |
 | M14-03 | QR check-in | Must | S | Done | `story/M14-03-qr-check-in` | 2026-12-04 |
 | M14-04 | Event follow-ups | Must | S | To do |  |  |
 
