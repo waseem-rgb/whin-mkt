@@ -23,7 +23,7 @@ const RAMADAN_CAMPAIGN = 'ca400000-0000-4000-8000-200000000001';
 type Person = { id: string; name: string };
 
 const LOTUS_NAMES = [
-  'Aarav Kapoor', 'Ananya Iyer', 'Vihaan Rao', 'Diya Malhotra', 'Ishaan Verma', 'Saanvi Joshi', 'Reyansh Pillai', 'Myra Chatterjee', 'Kabir Singh', 'Anika Bose',
+  'Aarav Kapoor', 'Ananya Thakur', 'Vihaan Rao', 'Diya Malhotra', 'Ishaan Verma', 'Saanvi Joshi', 'Reyansh Pillai', 'Myra Chatterjee', 'Kabir Singh', 'Anika Bose',
   'Arnav Desai', 'Kiara Menon', 'Dhruv Saxena', 'Aadhya Kulkarni', 'Vivaan Nair', 'Pari Agarwal', 'Ayaan Khanna', 'Navya Reddy', 'Atharv Mishra', 'Riya Bhat',
   'Shaurya Jain', 'Tara Hegde', 'Krish Shetty', 'Meera Dutta', 'Rudra Pandey', 'Siya Gupta', 'Arjun Rana', 'Zara Qureshi', 'Om Prakash', 'Ira Banerjee',
   'Yash Chawla', 'Avni Mehra', 'Neel Sharma', 'Kavya Rao', 'Laksh Tiwari', 'Mahi Dixit', 'Parth Sinha', 'Sara Fernandes', 'Veer Ahuja', 'Nisha Pillai',
@@ -47,6 +47,11 @@ export async function seedEventSamples(client: pg.Client, country: 'IN' | 'AE', 
   // Whole hours from now, so times look like real event times.
   const hour = 3_600_000;
   const at = (days: number, hours = 0) => new Date(Math.floor((now + days * 86_400_000) / hour) * hour + hours * hour);
+  // A wall-clock time on a later day in the event's zone (offset in minutes: India +330, UAE +240).
+  const localAt = (days: number, hh: number, offset: number) => {
+    const day = new Date(now + days * 86_400_000 + offset * 60_000);
+    return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hh, 0) - offset * 60_000);
+  };
   // The API's secret: the seeded tickets then scan like real ones. Without it they never match a scan.
   const secret = process.env.BETTER_AUTH_SECRET && process.env.BETTER_AUTH_SECRET.length >= 32 ? process.env.BETTER_AUTH_SECRET : randomBytes(32).toString('hex');
   const zone = country === 'IN' ? 'Asia/Kolkata' : 'Asia/Dubai';
@@ -124,8 +129,8 @@ export async function seedEventSamples(client: pg.Client, country: 'IN' | 'AE', 
       },
       languages: ['en', 'hi'],
       defaultLanguage: 'en',
-      starts: at(3, 12),
-      ends: at(3, 15),
+      starts: localAt(3, 18, 330),
+      ends: localAt(3, 21, 330),
       venueName: 'Lotus Home showroom, Bandra',
       venueAddress: '14 Hill Road, Bandra West, Mumbai 400050',
       joinUrl: null,
@@ -144,8 +149,8 @@ export async function seedEventSamples(client: pg.Client, country: 'IN' | 'AE', 
       description: { en: 'A 45-minute live session with our lead designer on storage, light and colour for small homes, with time for your questions.', hi: 'छोटे घरों के लिए स्टोरेज, रोशनी और रंग पर हमारे मुख्य डिज़ाइनर के साथ 45 मिनट का लाइव सत्र।' },
       languages: ['en', 'hi'],
       defaultLanguage: 'en',
-      starts: at(14, 13),
-      ends: at(14, 14),
+      starts: localAt(14, 17, 330),
+      ends: localAt(14, 18, 330),
       venueName: null,
       venueAddress: null,
       joinUrl: 'https://meet.lotus-home.example/small-spaces',
@@ -191,8 +196,8 @@ export async function seedEventSamples(client: pg.Client, country: 'IN' | 'AE', 
     },
     languages: ['ar', 'en'],
     defaultLanguage: 'ar',
-    starts: at(10, 15),
-    ends: at(10, 18),
+    starts: localAt(10, 20, 240),
+    ends: localAt(10, 23, 240),
     venueName: 'معرض ديزرت بلوم',
     venueAddress: 'Shop 12, Al Wasl Road, Jumeirah 1, Dubai',
     joinUrl: null,

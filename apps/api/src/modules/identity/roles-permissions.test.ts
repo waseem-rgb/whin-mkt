@@ -131,8 +131,14 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/messaging/webhooks/:configId',
         'POST /v1/messaging/webhooks/:configId',
         // M08-01: the public form and its double opt-in link (the public key / signed link is the key).
+        'GET /v1/public/event-tickets/:token',
+        'GET /v1/public/event-tickets/:token/calendar.ics',
+        'GET /v1/public/events/:key',
         'GET /v1/public/forms/:key',
         'POST /v1/public/forms/:key/submit',
+        'POST /v1/public/event-confirm/:token',
+        'POST /v1/public/event-tickets/:token/cancel',
+        'POST /v1/public/events/:key/register',
         'POST /v1/public/form-confirm/:token',
         // M08-09: the lead webhook / Zapier / Make (signed with the source's secret, plus its API key).
         'POST /v1/public/lead-sources/:id',

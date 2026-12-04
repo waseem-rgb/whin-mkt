@@ -306,6 +306,9 @@ describe('Events, registration and QR check-in (M14-01, M14-03)', () => {
     expect(roster.tickets[0]).toEqual({ h: expect.stringMatching(/^[0-9a-f]{64}$/), n: expect.stringMatching(/^\S+ \S\.$/), m: 'in_person', s: 'c', at: null });
     // Nothing more than that: no email, no full name.
     expect(JSON.stringify(roster.tickets)).not.toMatch(/@|guests\.example|Kapoor/);
+    // The walk-in form shows the very consent words the ledger records (the staff's language).
+    expect(Object.keys(roster.event.consentTexts)).toEqual(['email', 'whatsapp']);
+    expect(roster.event.consentTexts.email).toContain('Lotus Home');
     expect((await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM audit.entries WHERE record_id = $1 AND action = 'export'`, [SEED.diwali])).rows[0].n))).toBeGreaterThan(0);
     // Staff: only events:manage; members of the brand only.
     await marketer.put(`/v1/events/${SEED.diwali}/staff`).send({ userIds: [] }).expect(403);

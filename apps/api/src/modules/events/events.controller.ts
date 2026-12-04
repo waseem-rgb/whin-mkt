@@ -70,8 +70,9 @@ export class EventsController {
     return this.events.cancel(company, id);
   }
 
+  // Registrants' names and emails: contacts:view (the service also needs events:view).
   @Get(':id/registrations')
-  @RequirePermission('events:view')
+  @RequirePermission('contacts:view')
   registrations(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.events.registrations(company, id, query);
   }
@@ -97,8 +98,8 @@ export class EventsController {
 
   @Get(':id/checkin/roster')
   @RequirePermission('events:checkin')
-  roster(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
-    return this.checkIn.roster(company, id);
+  roster(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Headers('accept-language') acceptLanguage?: string) {
+    return this.checkIn.roster(company, id, languageFrom(acceptLanguage));
   }
 
   @Post(':id/checkin/sync')

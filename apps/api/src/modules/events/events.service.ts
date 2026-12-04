@@ -375,7 +375,7 @@ export class EventsService {
 
   /** GET /v1/events/:id/registrations?status=&q= (contacts:view: names and emails are personal data). */
   async registrations(company: CompanyContext, id: string, query: Record<string, unknown>) {
-    if (!can(company, 'contacts:view')) throw ApiError.forbidden();
+    if (!can(company, 'events:view')) throw ApiError.forbidden();
     return this.database.inTenant(company.tenantId, async (client) => {
       const event = await this.visible(client, company, id);
       const params: unknown[] = [event.id];

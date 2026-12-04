@@ -61,7 +61,7 @@ export class CheckInService {
   }
 
   /** GET /v1/events/:id/checkin/roster */
-  async roster(company: CompanyContext, id: string) {
+  async roster(company: CompanyContext, id: string, language: 'en' | 'ar' | 'hi' = 'en') {
     return this.database.inTenant(company.tenantId, async (client) => {
       const event = await this.staffEvent(client, company, id);
       const { rows } = await client.query<{ ticket_hash: string; display_name: string; attend_mode: string; status: string; checked_in_at: Date | null }>(
@@ -82,6 +82,8 @@ export class CheckInService {
           timeZone: event.time_zone,
           brand: event.brand_name,
           consents: event.consents,
+          // The walk-in form shows the very words the ledger records (country pack, staff's language).
+          consentTexts: Object.fromEntries(event.consents.map((purpose) => [purpose, consentWording(this.packs.get(event.company_country), purpose, language, event.brand_name)])),
         },
         tickets: rows.map((row) => ({ h: row.ticket_hash, n: shortName(row.display_name), m: row.attend_mode, s: row.status === 'confirmed' ? 'c' : 'w', at: row.checked_in_at?.toISOString() ?? null })),
         counts: await attendanceCounts(client, event),
