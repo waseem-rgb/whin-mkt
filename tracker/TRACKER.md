@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 90 of 106 stories done (85%) · To do: 14 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 90
+**Progress:** 91 of 106 stories done (86%) · To do: 14 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 91
 
 ## Modules
 
@@ -21,7 +21,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M10 | Analytics, attribution and ROI [6] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M10-review.md) | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
 | M11 | Website tracking, UTM and SEO [11] | P2 | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M11-review.md) | [guide](../docs/testing/M11-website-tracking-utm-and-seo.md) |
 | M12 | Social media [8] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M12-review.md) | [guide](../docs/testing/M12-social-media.md) |
-| M13 | Ads integration [13] | P2 | Building | 2/4 | █████░░░░░ 50% | — | [guide](../docs/testing/M13-ads-integration.md) |
+| M13 | Ads integration [13] | P2 | Building | 3/4 | ████████░░ 75% | — | [guide](../docs/testing/M13-ads-integration.md) |
 | M14 | Events and webinars [10] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M15 | Loyalty and referrals [14] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
@@ -214,7 +214,7 @@ Google (Data Manager API), Meta, LinkedIn sync, audiences, offline conversions, 
 | --- | --- | --- | --- | --- | --- | --- |
 | M13-01 | Connect Google, Meta, LinkedIn ad accounts | Must | M | Done | `story/M13-01-connect-google-meta-linkedin-ad-accounts` | 2026-12-04 |
 | M13-02 | Audiences to ad platforms | Must | M | Done | `story/M13-02-audiences-to-ad-platforms` | 2026-12-04 |
-| M13-03 | Offline conversions | Must | L | Built | `story/M13-03-offline-conversions` |  |
+| M13-03 | Offline conversions | Must | L | Done | `story/M13-03-offline-conversions` | 2026-12-04 |
 | M13-04 | Ads pacing (Ads agent) | Should | M | In progress | `story/M13-04-ads-pacing-ads-agent` |  |
 
 ## M14 · Events and webinars — Not started
