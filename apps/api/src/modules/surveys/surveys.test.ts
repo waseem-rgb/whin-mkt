@@ -47,7 +47,14 @@ describe('Surveys and feedback (M16)', () => {
     return made.id as string;
   }
 
+  let crmBefore: { id: string; status: string } | undefined;
+
   beforeAll(async () => {
+    // Detractor tasks here go to the built-in pipeline: make sure no other file left Lotus linked to WHIN-CRM.
+    await asAdmin(async (client) => {
+      crmBefore = (await client.query<{ id: string; status: string }>(`SELECT id, status FROM integrations.connections WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID])).rows[0];
+      if (crmBefore) await client.query(`UPDATE integrations.connections SET status = 'not_connected' WHERE id = $1`, [crmBefore.id]);
+    });
     await resetSignInLimits();
     app = await createTestApp(mailer);
     delivery = app.get(EMAIL_DELIVERY);
@@ -67,6 +74,7 @@ describe('Surveys and feedback (M16)', () => {
 
   afterAll(async () => {
     await asAdmin(async (client) => {
+      if (crmBefore) await client.query(`UPDATE integrations.connections SET status = $2 WHERE id = $1`, [crmBefore.id, crmBefore.status]);
       await client.query(`DELETE FROM surveys.responses WHERE NOT sample AND submitted_at >= $1`, [started]);
       await client.query(`DELETE FROM surveys.invites WHERE NOT sample AND created_at >= $1`, [started]);
       await client.query(`UPDATE surveys.surveys SET status = 'archived' WHERE NOT sample AND created_at >= $1`, [started]);
