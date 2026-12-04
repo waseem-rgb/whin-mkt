@@ -21,6 +21,14 @@ const CONTEXT: DraftContext = {
   references: [{ id: '11111111-1111-4111-8111-111111111111', kind: 'list', name: 'Showroom VIPs' }],
 };
 const doc = (...rules: Record<string, unknown>[]) => ({ version: 1, root: { op: 'and', rules } });
+/** Every word (3+ letters) of the draft prompts this file sends: no contact may be named like one. */
+const PROMPT_WORDS = [
+  ...new Set(
+    ['Everyone with email consent', 'Dubai customers who bought twice but not in 90 days', 'Atlantis boat owners', 'UAE people', 'members of that segment', 'Make a segment of Dubai customers who bought twice']
+      .flatMap((prompt) => prompt.toLowerCase().split(/\s+/))
+      .filter((word) => word.length >= 3),
+  ),
+];
 
 describe('M01-07 the rule format for the model (unit)', () => {
   it('the worked examples are valid for the validator itself (no drift) and the guide lists every field', () => {
@@ -128,6 +136,17 @@ describe('M01-07 POST /v1/segments/draft', () => {
     app.get(AiGateway).resetBreakers();
     await app.get(CopilotService).resetRateLimits();
     await asAdmin((client) => client.query(`DELETE FROM ai.company_settings; DELETE FROM ai.agent_settings;`));
+    // The prompts below must reach the fake model as typed. A contact whose name is one of their
+    // words (e.g. "No Consent", made by another test file earlier in the same database) would be
+    // masked as a contact name ("email C***"), and the fake model would no longer recognise the
+    // request. Rename such leftovers so the result never depends on which files ran before.
+    await asAdmin((client) =>
+      client.query(
+        `UPDATE contacts.contacts SET first_name = 'Prompt', last_name = 'Safe', display_name = 'Prompt Safe'
+          WHERE lower(first_name) = ANY($1::text[]) OR lower(last_name) = ANY($1::text[]) OR lower(display_name) = ANY($1::text[])`,
+        [PROMPT_WORDS],
+      ),
+    );
   });
 
   it('recovers from the live check’s wrong shape in 3 model steps, with the feedback naming the consent shape', async () => {

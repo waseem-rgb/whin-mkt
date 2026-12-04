@@ -150,7 +150,7 @@ describe('Leads from directory and property sites (M08-07)', () => {
     expect(ledger[0]).toMatchObject({ purpose: 'email', source: 'lead_site' });
     expect(ledger[0].proof).toContain('The enquirer agreed to be contacted by email about this property.');
 
-    const plain = (await deliver(made.id, made.secret, { enquiryId: `B-${unique()}`, name: 'No Consent', phone: phone() }).expect(200)).body;
+    const plain = (await deliver(made.id, made.secret, { enquiryId: `B-${unique()}`, name: 'Nisha Plainview', phone: phone() }).expect(200)).body;
     const basis = await asAdmin(async (client) => (await client.query(`SELECT consent_basis FROM pipeline.records WHERE external_ref = $1`, [`bayut:${plain.enquiryId}`])).rows[0].consent_basis);
     expect(basis).toBe('none');
   });
