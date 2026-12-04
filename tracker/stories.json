@@ -2249,11 +2249,11 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M13-03-offline-conversions",
    "startedAt": "2026-12-04",
-   "builtAt": null,
+   "builtAt": "2026-12-04",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12 closed (--force)."
