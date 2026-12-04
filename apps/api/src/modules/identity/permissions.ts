@@ -50,6 +50,11 @@ export const PERMISSION_INFO = {
   'journeys:edit': 'Create and change journeys',
   'journeys:activate': 'Start and stop journeys',
   'analytics:view': 'See reports, dashboards and ROI',
+  // M14-01, M14-03: events and webinars, registrations, check-in (Agency: their brands only).
+  'events:view': 'See events, their registration pages and live attendance (registrants’ names need contacts:view)',
+  'events:edit': 'Create, change, publish and cancel events; cancel a registration',
+  'events:checkin': 'Check guests in and register walk-ins at events where the person is staff',
+  'events:manage': 'Choose each event’s check-in staff, check in at every event, let walk-ins in above capacity',
   'agents:use': 'Ask AI agents for drafts and proposals',
   'agents:configure': 'Set each agent’s autonomy and limits',
   'approvals:decide': 'Approve, send back or reject requests in the Inbox',
@@ -102,9 +107,12 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'journeys:activate',
     'analytics:view',
     'agents:use',
+    'events:view',
+    'events:edit',
+    'events:checkin',
   ],
   // Reads reports and calendars. No contacts (personal data).
-  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view'],
+  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view'],
   // Works on assigned brands only; cannot export contacts; does not see the company's people.
   agency: [
     'country-packs:view',
@@ -123,6 +131,9 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'journeys:edit',
     'analytics:view',
     'agents:use',
+    'events:view',
+    'events:edit',
+    'events:checkin',
   ],
   // Drafts and proposes through registered tools; never approves, exports or configures.
   ai_agent: [

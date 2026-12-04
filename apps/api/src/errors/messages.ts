@@ -2453,6 +2453,162 @@ const MESSAGES = {
     ar: "تغيرت الميزانية مرة أخرى منذ ذلك الحين. تراجع عن آخر تغيير أولًا.",
     hi: "उसके बाद बजट फिर बदला है। पहले सबसे नया बदलाव वापस लें।",
   },
+  // M14-01, M14-03: events, registration and check-in.
+  event_unknown: {
+    en: 'This event does not exist or is not open to the public.',
+    ar: 'هذه الفعالية غير موجودة أو غير متاحة للعامة.',
+    hi: 'यह इवेंट मौजूद नहीं है या सबके लिए खुला नहीं है।',
+  },
+  event_registration_closed: {
+    en: 'Registration for this event is closed.',
+    ar: 'التسجيل في هذه الفعالية مغلق.',
+    hi: 'इस इवेंट के लिए रजिस्ट्रेशन बंद हो गया है।',
+  },
+  event_registration_not_open: {
+    en: 'Registration for this event has not opened yet.',
+    ar: 'لم يُفتح التسجيل في هذه الفعالية بعد.',
+    hi: 'इस इवेंट के लिए रजिस्ट्रेशन अभी खुला नहीं है।',
+  },
+  event_full: {
+    en: 'This event is full.',
+    ar: 'هذه الفعالية مكتملة.',
+    hi: 'यह इवेंट भर गया है।',
+  },
+  event_cancelled: {
+    en: 'This event is cancelled.',
+    ar: 'تم إلغاء هذه الفعالية.',
+    hi: 'यह इवेंट रद्द हो गया है।',
+  },
+  event_not_editable: {
+    en: 'A cancelled event cannot be changed.',
+    ar: 'لا يمكن تغيير فعالية ملغاة.',
+    hi: 'रद्द इवेंट को बदला नहीं जा सकता।',
+  },
+  event_not_draft: {
+    en: 'This event is already published.',
+    ar: 'هذه الفعالية منشورة بالفعل.',
+    hi: 'यह इवेंट पहले से प्रकाशित है।',
+  },
+  event_not_published: {
+    en: 'This event is not published.',
+    ar: 'هذه الفعالية غير منشورة.',
+    hi: 'यह इवेंट प्रकाशित नहीं है।',
+  },
+  event_type_locked: {
+    en: 'A published event keeps its type (registrants chose how to join).',
+    ar: 'تحتفظ الفعالية المنشورة بنوعها (اختار المسجلون طريقة الحضور).',
+    hi: 'प्रकाशित इवेंट का प्रकार नहीं बदलता (रजिस्टर करने वालों ने जुड़ने का तरीका चुना है)।',
+  },
+  event_ends_before_start: {
+    en: 'The end must be after the start.',
+    ar: 'يجب أن يكون الانتهاء بعد البداية.',
+    hi: 'समाप्ति शुरुआत के बाद होनी चाहिए।',
+  },
+  event_join_url_invalid: {
+    en: 'Enter a join link that starts with https://.',
+    ar: 'أدخل رابط انضمام يبدأ بـ https://.',
+    hi: 'https:// से शुरू होने वाला जुड़ने का लिंक डालें।',
+  },
+  event_join_url_required: {
+    en: 'Online and hybrid events need a join link.',
+    ar: 'تحتاج الفعاليات عبر الإنترنت والمختلطة إلى رابط انضمام.',
+    hi: 'ऑनलाइन और हाइब्रिड इवेंट के लिए जुड़ने का लिंक ज़रूरी है।',
+  },
+  event_venue_required: {
+    en: 'In-person and hybrid events need the venue address.',
+    ar: 'تحتاج الفعاليات الحضورية والمختلطة إلى عنوان المكان.',
+    hi: 'व्यक्तिगत और हाइब्रिड इवेंट के लिए जगह का पता ज़रूरी है।',
+  },
+  event_capacity_invalid: {
+    en: 'Capacity is a whole number from 1 to 100,000, or empty for no limit.',
+    ar: 'السعة رقم صحيح من 1 إلى 100,000، أو فارغة بلا حد.',
+    hi: 'क्षमता 1 से 1,00,000 तक की पूरी संख्या है, या बिना सीमा के लिए ख़ाली छोड़ें।',
+  },
+  event_window_invalid: {
+    en: 'Registration must close after it opens and no later than the event ends.',
+    ar: 'يجب أن يُغلق التسجيل بعد فتحه وألا يتجاوز نهاية الفعالية.',
+    hi: 'रजिस्ट्रेशन खुलने के बाद और इवेंट ख़त्म होने से पहले बंद होना चाहिए।',
+  },
+  event_campaign_unknown: {
+    en: 'Choose a campaign of this brand (or one for every brand).',
+    ar: 'اختر حملة لهذه العلامة التجارية (أو حملة لكل العلامات).',
+    hi: 'इस ब्रांड का कैंपेन चुनें (या सभी ब्रांड वाला)।',
+  },
+  event_ticket_invalid: {
+    en: 'This registration link is not valid.',
+    ar: 'رابط التسجيل هذا غير صالح.',
+    hi: 'यह रजिस्ट्रेशन लिंक मान्य नहीं है।',
+  },
+  event_cannot_cancel: {
+    en: 'This registration can no longer be cancelled.',
+    ar: 'لم يعد من الممكن إلغاء هذا التسجيل.',
+    hi: 'यह रजिस्ट्रेशन अब रद्द नहीं किया जा सकता।',
+  },
+  event_confirm_invalid: {
+    en: 'This confirmation link is not valid or has expired.',
+    ar: 'رابط التأكيد هذا غير صالح أو منتهي الصلاحية.',
+    hi: 'यह पुष्टि लिंक मान्य नहीं है या इसकी अवधि ख़त्म हो गई है।',
+  },
+  event_registration_cancelled: {
+    en: 'This registration is already cancelled.',
+    ar: 'هذا التسجيل ملغى بالفعل.',
+    hi: 'यह रजिस्ट्रेशन पहले से रद्द है।',
+  },
+  event_not_staff: {
+    en: 'You are not on the check-in staff of this event.',
+    ar: 'لست ضمن فريق تسجيل الحضور لهذه الفعالية.',
+    hi: 'आप इस इवेंट की चेक-इन टीम में नहीं हैं।',
+  },
+  event_staff_invalid: {
+    en: 'Check-in staff must be members who work on this brand.',
+    ar: 'يجب أن يكون فريق تسجيل الحضور من الأعضاء العاملين على هذه العلامة.',
+    hi: 'चेक-इन टीम में इस ब्रांड पर काम करने वाले सदस्य ही हो सकते हैं।',
+  },
+  event_walk_in_full: {
+    en: 'The event is full. A manager can let this guest in above capacity.',
+    ar: 'الفعالية مكتملة. يمكن لمدير السماح بدخول هذا الضيف فوق السعة.',
+    hi: 'इवेंट भर गया है। मैनेजर इस मेहमान को क्षमता से ऊपर अंदर आने दे सकता है।',
+  },
+  event_overbook_not_allowed: {
+    en: 'Only a marketing manager or owner can let guests in above capacity.',
+    ar: 'لا يسمح بالدخول فوق السعة إلا لمدير التسويق أو المالك.',
+    hi: 'क्षमता से ऊपर मेहमानों को सिर्फ़ मार्केटिंग मैनेजर या मालिक अंदर आने दे सकते हैं।',
+  },
+  event_walk_in_contact_required: {
+    en: 'Enter an email or a mobile number.',
+    ar: 'أدخل بريدًا إلكترونيًا أو رقم جوال.',
+    hi: 'ईमेल या मोबाइल नंबर डालें।',
+  },
+  event_walk_in_registered: {
+    en: 'This email is already registered: scan their ticket or find them in the list.',
+    ar: 'هذا البريد مسجل بالفعل: امسح تذكرته أو ابحث عنه في القائمة.',
+    hi: 'यह ईमेल पहले से रजिस्टर है: उनका टिकट स्कैन करें या सूची में ढूँढें।',
+  },
+  event_walk_in_erased: {
+    en: 'This person asked for their data to be erased; they cannot be registered.',
+    ar: 'طلب هذا الشخص محو بياناته؛ لا يمكن تسجيله.',
+    hi: 'इस व्यक्ति ने अपना डेटा मिटाने को कहा था; उन्हें रजिस्टर नहीं किया जा सकता।',
+  },
+  event_sync_too_large: {
+    en: 'Too many check-ins in one go: send at most 500.',
+    ar: 'عدد كبير جدًا من تسجيلات الحضور دفعة واحدة: أرسل 500 على الأكثر.',
+    hi: 'एक बार में बहुत ज़्यादा चेक-इन: ज़्यादा से ज़्यादा 500 भेजें।',
+  },
+  event_no_email: {
+    en: 'This registration has no email address.',
+    ar: 'لا يحتوي هذا التسجيل على بريد إلكتروني.',
+    hi: 'इस रजिस्ट्रेशन में ईमेल पता नहीं है।',
+  },
+  event_email_failed: {
+    en: 'The email could not be sent.',
+    ar: 'تعذّر إرسال الرسالة.',
+    hi: 'ईमेल नहीं भेजा जा सका।',
+  },
+  contact_not_visible: {
+    en: 'This person belongs to a brand you do not work on.',
+    ar: 'ينتمي هذا الشخص إلى علامة تجارية لا تعمل عليها.',
+    hi: 'यह व्यक्ति ऐसे ब्रांड का है जिस पर आप काम नहीं करते।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

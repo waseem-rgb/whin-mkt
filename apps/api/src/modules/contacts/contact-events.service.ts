@@ -32,6 +32,10 @@ export const EVENT_TYPES = [
   // M11-01: a known visitor's page views and custom events on the brand's site (site script).
   'page_view',
   'site_event',
+  // M14-01, M14-03: registered for an event (or moved up from its waitlist), cancelled, checked in.
+  'event_registered',
+  'event_cancelled',
+  'event_checked_in',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

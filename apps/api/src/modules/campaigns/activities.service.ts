@@ -32,6 +32,7 @@ import {
 import { ContentApprovalService } from '../content/content-approval.service.js';
 import { CampaignsService } from './campaigns.service.js';
 import { buildIcs, type IcsEvent } from './ics.js';
+import { calendarEvents } from '../events/event-store.js';
 
 type CampaignRow = {
   id: string;
@@ -355,6 +356,8 @@ export class ActivitiesService {
       const ruleRows = items.map((item) => ({ id: item.id, type: item.type, brandId: item.brandId, status: item.status, startsOn: item.startsOn, endsOn: item.endsOn }));
       // M12-02: social posts (scheduled, waiting, published…) with their campaign, on the same calendar.
       const posts = query.channel && query.channel !== 'social' ? [] : await this.socialPosts(client, company, query, info);
+      // M14-01: events (draft and published) at their start time in the company's zone, with events:view.
+      const events = (query.channel && query.channel !== 'event') || !can(company, 'events:view') ? [] : await calendarEvents(client, company, query, info.timeZone);
       return {
         from: query.from,
         to: query.to,
@@ -366,6 +369,7 @@ export class ActivitiesService {
         activities: items,
         campaigns: spans,
         posts,
+        events,
         holidays: this.holidays(info.country, query.from, query.to),
         clashes: clashesIn(ruleRows, query.from, query.to),
         emptyWeeks: emptyWeeksIn(ruleRows, query.from, query.to),

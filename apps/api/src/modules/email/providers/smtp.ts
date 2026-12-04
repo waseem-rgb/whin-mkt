@@ -27,6 +27,7 @@ function smtpMessage(email: OutgoingEmail): SmtpMessageSpec {
       text: email.text,
       html: email.html,
       headers,
+      ...(email.attachments?.length ? { attachments: email.attachments } : {}),
     },
     recipients: 1,
   };

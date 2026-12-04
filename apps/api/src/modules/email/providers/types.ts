@@ -48,7 +48,15 @@ export type OutgoingEmail = {
   headers?: Record<string, string>;
   /** Small key/values the provider echoes in its webhooks (e.g. our message id). */
   metadata?: Record<string, string>;
+  /**
+   * M14-01: small files sent with the email (an event's calendar invite, its ticket QR). Only the
+   * mock and SMTP adapters carry them today; the HTTP providers send the email without (the email
+   * always links to the same file: KNOWN_GAPS).
+   */
+  attachments?: EmailAttachment[];
 };
+
+export type EmailAttachment = { filename: string; contentType: string; content: string | Buffer; cid?: string };
 
 /** A batch: the same content to many recipients, each with its own headers and metadata. */
 export type OutgoingBatch = Omit<OutgoingEmail, 'to' | 'headers' | 'metadata'> & {
@@ -78,6 +86,7 @@ export type SmtpMessageSpec = {
     text: string;
     html: string;
     headers: Record<string, string>;
+    attachments?: EmailAttachment[];
   };
   recipients: number;
 };

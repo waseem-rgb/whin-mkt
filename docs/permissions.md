@@ -62,6 +62,10 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `journeys:edit` | Create and change journeys | ✓ | ✓ | ✓ | – | ✓ | ✓ |
 | `journeys:activate` | Start and stop journeys | ✓ | ✓ | ✓ | – | – | – |
 | `analytics:view` | See reports, dashboards and ROI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `events:view` | See events, their registration pages and live attendance (registrants’ names need contacts:view) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `events:edit` | Create, change, publish and cancel events; cancel a registration | ✓ | ✓ | ✓ | – | ✓ | – |
+| `events:checkin` | Check guests in and register walk-ins at events where the person is staff | ✓ | ✓ | ✓ | – | ✓ | – |
+| `events:manage` | Choose each event’s check-in staff, check in at every event, let walk-ins in above capacity | ✓ | ✓ | – | – | – | – |
 | `agents:use` | Ask AI agents for drafts and proposals | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:configure` | Set each agent’s autonomy and limits | ✓ | – | – | – | – | – |
 | `approvals:decide` | Approve, send back or reject requests in the Inbox | ✓ | ✓ | – | – | – | – |

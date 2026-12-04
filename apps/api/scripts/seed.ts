@@ -30,6 +30,7 @@ import { seedTrackingSamples, syncSampleConsentedStats } from './seed-tracking.t
 import { seedSocialSamples } from './seed-social.ts';
 import { seedSocialInboxSamples } from './seed-social-inbox.ts';
 import { seedAdsSamples } from './seed-ads.ts';
+import { seedEventSamples } from './seed-events.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -217,6 +218,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedSocialInboxSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
       // M13-01, M13-02: ad accounts with synced spend mapped to Diwali / Ramadan, an ad audience with a look-alike.
       await seedAdsSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
+      // M14-01, M14-03: Lotus Home's Diwali showroom evening (nearly full, a waitlist), a webinar and a hybrid design day happening now with check-ins; Desert Bloom's Arabic Ramadan evening.
+      await seedEventSamples(client, company.country, company.country === 'IN' ? { owner: person('owner@lotusretail.test'), marketer: person('marketer@lotusretail.test') } : { owner: person('owner@desertbloom.test'), marketer: person('owner@desertbloom.test') });
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');

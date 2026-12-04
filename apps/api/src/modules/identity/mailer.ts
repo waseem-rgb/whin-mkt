@@ -29,7 +29,7 @@ export class SmtpMailer implements Mailer {
 type EmailTexts = { subject: string; greeting: string; body: string; footer: string; button?: string };
 
 // Plain and short, in the recipient's language. {placeholders} are filled in by buildEmail.
-export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm' | 'form_confirm_enquiry' | /* M09-03 */ 'journey_notify';
+export type EmailKind = 'code' | 'invite' | 'signup_code' | 'signup_exists' | 'reset' | 'password_changed' | 'privacy_confirm_access' | 'privacy_confirm_erasure' | 'push_confirm' | 'form_confirm' | 'form_confirm_enquiry' | /* M09-03 */ 'journey_notify' | /* M14-01 */ 'event_confirm';
 
 const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
   code: {
@@ -278,6 +278,30 @@ const TEXTS: Record<EmailKind, Record<Language, EmailTexts>> = {
       body: 'इस ईमेल पते से फ़ॉर्म "{form}" द्वारा {brand} को एक पूछताछ भेजी गई है। अगर यह आप थे, तो बटन से पुष्टि करें ताकि {brand} आपको जवाब दे सके। तब तक आपकी जानकारी में कुछ नहीं जोड़ा जाएगा। लिंक एक बार, 7 दिन तक काम करता है।',
       button: 'मेरी पूछताछ की पुष्टि करें',
       footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: आपके बारे में कुछ नहीं बदलेगा और इस पूछताछ के बारे में आपसे संपर्क नहीं किया जाएगा।',
+    },
+  },
+  // M14-01 (WD-89): a registration with an address we already know waits for this link.
+  event_confirm: {
+    en: {
+      subject: 'Confirm your registration for {event}',
+      greeting: 'Hello,',
+      body: 'This email address was used to register for "{event}" by {brand}. If it was you, confirm with the button and we send you your ticket. Nothing happens until you do. The link works once, for 7 days.',
+      button: 'Confirm my registration',
+      footer: 'If it was not you, ignore this email: no registration is made and nothing about you changes.',
+    },
+    ar: {
+      subject: 'أكّد تسجيلك في {event}',
+      greeting: 'مرحبًا،',
+      body: 'استُخدم عنوان البريد هذا للتسجيل في "{event}" لدى {brand}. إذا كنت أنت، فأكّد بالزر وسنرسل إليك تذكرتك. لن يحدث شيء قبل ذلك. يصلح الرابط لمرة واحدة ولمدة 7 أيام.',
+      button: 'تأكيد تسجيلي',
+      footer: 'إذا لم تكن أنت، فتجاهل هذه الرسالة: لن يتم أي تسجيل ولن يتغير شيء يخصك.',
+    },
+    hi: {
+      subject: '{event} के लिए अपने रजिस्ट्रेशन की पुष्टि करें',
+      greeting: 'नमस्ते,',
+      body: 'इस ईमेल पते से {brand} के "{event}" के लिए रजिस्टर किया गया है। अगर यह आप थे, तो बटन से पुष्टि करें और हम आपको आपका टिकट भेजेंगे। तब तक कुछ नहीं होगा। लिंक एक बार, 7 दिन तक काम करता है।',
+      button: 'मेरे रजिस्ट्रेशन की पुष्टि करें',
+      footer: 'अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: कोई रजिस्ट्रेशन नहीं होगा और आपके बारे में कुछ नहीं बदलेगा।',
     },
   },
   // M09-03: "Notify a team member" from a journey step (to a member of the company only).

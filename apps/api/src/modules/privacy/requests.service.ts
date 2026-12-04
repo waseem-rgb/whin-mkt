@@ -660,6 +660,14 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       // The page address of their form answers can carry the click id (?gclid=…): it goes, with the referrer and the same UTM parts.
       await client.query(`UPDATE forms.submissions SET page = NULL, referrer = NULL, utm = utm - 'utm_term' - 'utm_content' - 'utm_id' WHERE contact_id = $1`, [row.contact_id]);
       await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [row.contact_id]);
+      // M14-01: their event registrations keep only the fact (status, check-in); name, email, consent words and held answers go.
+      await client.query(
+        `UPDATE events.registrations SET display_name = 'erased', email = NULL, held_intake = NULL, confirm_hash = NULL, consents = '[]'::jsonb, utm = '{}'::jsonb, ip = NULL, user_agent = NULL,
+                status = CASE WHEN status = 'awaiting_email' THEN 'cancelled' ELSE status END, cancelled_at = CASE WHEN status = 'awaiting_email' THEN now() ELSE cancelled_at END,
+                cancelled_by = CASE WHEN status = 'awaiting_email' THEN 'event' ELSE cancelled_by END, updated_at = now()
+          WHERE contact_id = $1 OR (contact_id IS NULL AND $2::text IS NOT NULL AND email = $2)`,
+        [row.contact_id, contact.email ?? null],
+      );
       // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
       // every item of the same person on the same account, not only the one the lead came from.
       await client.query(
