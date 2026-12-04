@@ -10,7 +10,7 @@ Result: Pending
 | Browser / device | |
 | Companies used | India (Lotus Retail Pvt Ltd), UAE (Desert Bloom Trading LLC) |
 
-Wave 1 covers M12-01 (connect social accounts) and M12-02 (the post scheduler). Everything is in the **Social** app (Menu → Channels → Social). **No real social network is ever contacted**: each network's sign-in page is a test page of this app that says so, and "published" posts get a pretend address ending in `.mock.example`.
+Wave 1 covers M12-01 (connect social accounts) and M12-02 (the post scheduler). Wave 2 adds M12-03 (the unified social inbox) and M12-04 (basic listening). Everything is in the **Social** app (Menu → Channels → Social). **No real social network is ever contacted**: each network's sign-in page is a test page of this app that says so, and "published" posts get a pretend address ending in `.mock.example`.
 
 ## Before you start
 
@@ -33,7 +33,11 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
    - **Lotus Home accounts:** Instagram `@lotushome` (Connected; only **Arjun Mehta and Kavya Nair** may post to it), Facebook `lotushome` (**Access ends soon**: in 5 days, with an Inbox notice), X `@lotushome` (renews by itself) and LinkedIn `lotushome` (**Needs reconnect**: access ended 2 days ago, with an Inbox notice).
    - **Lotus Home posts** on the **Diwali offer** campaign: "Diwali lights reel" (**Published** 2 days ago on Instagram and Facebook), "Year-end sale carousel" (**Scheduled** in 4 days on Instagram, Facebook and X), "Designer spotlight" (**Awaiting approval**, sent by Arjun, request in the Inbox), "Diwali gift guide" (**Draft** with a link), "Diwali store hours" (**Failed** on LinkedIn because access ended; published on Facebook; Inbox notice). Six older Instagram posts with reach and engagement (seven with the Diwali lights reel) feed the best-time suggestion.
    - **Desert Bloom:** one Arabic Instagram account `@desertbloom.ae` (ديزرت بلوم) and an Arabic draft on the Ramadan campaign.
-5. Posts are published by the API about every 15 seconds when their time comes, after approval. The token check runs about every 10 minutes.
+5. **Social inbox and listening samples (wave 2):**
+   - **Lotus Home inbox:** an Instagram comment that loves the lamps (Anjali Verma); a Facebook comment about a late order (**negative**, **assigned to Arjun Mehta**, tag `delivery`); an Instagram comment that tries to give the AI instructions (**Looks like instructions**); an Instagram DM from **Priti Desai** about the teak sofa (2 hours ago, **already made into a lead** "Teak sofa set for Diwali (Instagram)"); a Facebook DM about a damaged cushion cover (3 days ago: its **answer window has closed**); an X mention complaining that @lotushome has not answered (**negative**); a Hindi X mention, closed, with our Hindi answer sent.
+   - **Lotus Home listening:** keywords **Lotus Home** and **Diwali sale** with about a week of mentions, and a recent burst of negative mentions on **Diwali sale** with a **spike alert** (also in the Inbox).
+   - **Desert Bloom:** an Arabic comment, an Arabic DM (broken product) and an Arabic mention; keyword **ديزرت بلوم**.
+6. Posts are published by the API about every 15 seconds when their time comes, after approval. The token check runs about every 10 minutes.
 
 ---
 
@@ -81,6 +85,43 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | 2.20 | As **Layla** in **العربية**, press **منشور جديد**, tick **إنستغرام · @desertbloom.ae** and type Arabic text. | The page is right to left; the preview for the Arabic account runs right to left; the best time for Instagram uses the UAE times. | | |
 | 2.21 | **Settings → Audit log**, record type **Social post**. | Entries for create, update, submit, approve/reject, publish, cancel, retry and delete. | | |
 
+## M12-03 · Unified social inbox
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | As **Kavya**, open **Social** and the tab **Inbox**. | Comments, direct messages and mentions of all Lotus Home accounts in one list, newest first, with network, type, sentiment (**Positive / Neutral / Negative**), assigned person, tags and time. Open items only by default; "New" marks unread ones; Priti's DM shows **Lead**. | | |
+| 3.2 | Press **Negative (…)**, then use the filters **Type**, **Network**, **Status** and **Tag** `delivery`. | Only negative items (the late order and the X complaint); each filter narrows the list; Status **Closed** shows the Hindi mention. | | |
+| 3.3 | Choose the view **Assigned to me**, then **Unassigned**. | Kavya has none; Unassigned lists all but the late-order comment. | | |
+| 3.4 | Open the comment that **looks like instructions**. | A warning that the message reads like instructions. Press **Suggest an answer**: a suggestion with the AI chip whose reasons say the message looks like instructions (confidence not high); the suggestion does **not** follow the instructions in the comment. Nothing is sent. | | |
+| 3.5 | Open the **late order** comment (Facebook). Press **Suggest an answer**, then **Use this text**, change a word and press **Post answer**. | The draft appears only in the chip until you press Use this text; after posting: "Answer sent", the thread shows your answer **Sent**, marked "AI draft, edited and sent by a person". | | |
+| 3.6 | On the same item, set **Assigned to** to **Arjun Mehta**, change tags to `delivery, refund`, **Save tags**, then **Close**. | Each step says saved; the item is **Closed** and leaves the open list; the tag filter now offers `refund`. **Reopen** brings it back. | | |
+| 3.7 | Open the Facebook **cushion** DM (3 days old). | "The answer window has closed": Facebook allows answers only within 24 hours of the person's last message. The answer box is not shown and Send is not possible. | | |
+| 3.8 | As **Kavya**, open **Priti Desai's** Instagram DM. | "Answer window: … left". The Lead card shows **Teak sofa set for Diwali (Instagram)** in the built-in pipeline; opening it shows the lead with source **Social inbox** and no email or phone. | | |
+| 3.9 | Open the **X complaint** mention, press **Create lead**. | The form says creating a lead does **not** give consent to message the person. Press **Create lead**: "Lead created in the pipeline" (or "in WHIN-CRM" if CRM is linked under Settings → Integrations). Creating a second lead for it is refused. | | |
+| 3.10 | As **Priya** (Owner), open an Instagram item. | She can read it, but the answer box says she may not post on this account (Instagram @lotushome is limited to Arjun and Kavya). | | |
+| 3.11 | As **Priya**, in the Inbox tab use **Simulate incoming** (account **X · @lotushome**, type **Mention**). | "A sample message arrived" and the new mention appears at the top (sent through the signed test webhook). This box is only on this computer, never in production. | | |
+| 3.12 | As **Arjun**, answer an X item with a text over 280 characters. | The counter turns red and Post answer is disabled. Answer with `#mockfail` in the text: the answer shows **Queued** with "Next try"; after about 6 minutes it is **Failed** ("The network had a temporary problem"). | | |
+| 3.13 | As **Rohan** (Viewer), open the Inbox. | Comments and mentions are readable; DMs show "Hidden person" and "Direct message (you cannot see contact details)". Opening an item: no answer box, no Suggest, no assign, tags or Create lead. | | |
+| 3.14 | As **Sam** (Agency), open the Inbox. | Only Lotus Home items. | | |
+| 3.15 | As **Layla** in **العربية**, open Social → **الوارد**. | Right to left; the three Arabic items (comment, DM about a broken product — **سلبي**, mention). Open the DM and press **اقترح رداً** with language العربية: an Arabic suggestion. | | |
+| 3.16 | **Settings → Audit log**, record type **Social inbox item**. | Entries for receive, assign, tags, close, reply, draft and lead, without the message words. | | |
+
+## M12-04 · Basic listening
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | As **Kavya**, open **Social** → **Listening**. | The rule in one line (at least 10 mentions or 5 negative, twice the usual of the last 7 days); cards with the last 7 days' positive, neutral and negative mentions and the number of spike alerts; **2 of 10 keywords**: Lotus Home and Diwali sale with today / 7 days / negative figures. | | |
+| 4.2 | Look at **Spike alerts**. | **More negative** · Diwali sale with the count in 24 hours and the usual number (seeded); within a minute of the API starting, the first listening run usually adds **More mentions** · Diwali sale too. The Inbox has the same notices from the Social & inbox agent. | | |
+| 4.3 | Scroll to **Mentions**. Filter by keyword **Diwali sale**, sentiment **Negative**, network **X**. | Each filter narrows the list; each mention shows its text, author, network, sentiment, time and an **Open** link to a `.mock.example` address. | | |
+| 4.4 | Add the keyword `teak sofa`. | "Keyword added"; **3 of 10 keywords**; mentions of the last 7 days appear for it. Adding `Teak Sofa` again is refused (already followed). | | |
+| 4.5 | Add keywords until there are 10; try an 11th. | The Add button is disabled; the API refuses more than 10 per brand. A keyword of one letter or with `<` is refused. | | |
+| 4.6 | As **Priya**, press **Simulate spike** on `teak sofa`. | "Spike alert raised" (or "no new alert" if one was already raised today); a new alert appears and an Inbox notice. Press it again: no second alert today for that keyword. | | |
+| 4.7 | **Remove** `teak sofa`. | "Keyword removed"; it leaves the list. | | |
+| 4.8 | Look at **Weekly summary**. | The summary of last Monday–Sunday for Lotus Home (mentions, change on the week before, positive and negative, top keywords), with the note that it is made every Monday at 09:00 company time and sent to the Inbox. If it says the first summary arrives on Monday, wait for the API's next listening run (up to 15 minutes) and reload. | | |
+| 4.9 | As **Rohan** (Viewer), open Listening. | He reads keywords, alerts, the summary and mentions, but cannot add, remove or simulate (adding needs campaigns:edit, which Marketers and Managers have). | | |
+| 4.10 | As **Layla** in **العربية**, open **الرصد**. | Right to left; the keyword **ديزرت بلوم** with Arabic mentions and their sentiment. | | |
+| 4.11 | **Settings → Audit log**, record type **Listening keyword**. | Entries for keyword added and removed. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -92,6 +133,8 @@ You test the main copy of WHIN-MKT on this Mac: the app at http://localhost:3200
 | Connect window and the test consent page | | | | | | | | |
 | New post (composer) and a published / failed post | | | | | | | | |
 | Marketing calendar with social posts | | | | | | | | |
+| Social → Inbox and one inbox item | | | | | | | | |
+| Social → Listening | | | | | | | | |
 
 ## Sign-off
 

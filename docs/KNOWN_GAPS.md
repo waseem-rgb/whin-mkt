@@ -265,3 +265,14 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M12-02 | The marketing calendar shows social posts (open, campaign link) but they cannot be dragged to another day there; the calendar file (ICS) does not include them | Later |
 | M12-02 | The short link is made when a post is sent for approval; the composer's preview shows a sample link of the same length | By design |
 | M12-02 | One brand per post; a post cannot be copied to another brand or repeated on a schedule | Later wave |
+| M12-03 | Only the mock networks send comments, DMs and mentions (signed test webhook, "Simulate incoming"); no real network webhook, app review or subscription exists, and live accounts are refused (WD-157) | With live providers |
+| M12-03 | Sentiment comes from word lists on this server (English, Arabic, Hindi): sarcasm, mixed messages and words not on the lists are often "Neutral" (WD-154) | Later, if testers report misses |
+| M12-03 | DM windows: Facebook/Instagram 24 hours, no "human agent" 7-day tag; X has no window here; LinkedIn and YouTube DMs are not received (WD-156) | With live providers |
+| M12-03 | A failed answer shows Failed on the item, but no Inbox notice is raised; answers cannot be edited or deleted on the network after sending | Later wave |
+| M12-03 | No internal notes, saved replies or bulk actions (assign or close many) in the social inbox; no "hide" or "delete" of a comment on the network | Later wave |
+| M12-03 | Create lead stores only the sender's name and handle (no email or phone) and never consent; contact matching is by network handle on the same account only, not across networks (WD-155) | By design |
+| M12-03 | New items are not pushed to an open page; the list refreshes when a filter changes or the page is reloaded | Later |
+| M12-04 | Mentions come only from the mock listening source (sample posts and `.mock.example` articles); no real social or web search (WD-158) | With a live listening provider |
+| M12-04 | Keywords match as a plain phrase; no AND/OR/NOT, exclusions, languages or networks per keyword; a keyword cannot be paused, only removed | Later wave |
+| M12-04 | The weekly summary is an Inbox notice and a card on the Listening tab, not an email; it is made only while the API runs (an API stopped over Monday makes it at the next run) (WD-159) | When email digests exist |
+| M12-04 | Spike alerts use one fixed rule for every company (WD-158); it cannot be changed per brand or keyword | Later |
