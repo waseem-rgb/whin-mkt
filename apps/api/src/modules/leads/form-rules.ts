@@ -23,7 +23,7 @@ export const CHALLENGES = ['none', 'proof_of_work'] as const;
 export const CAPTCHAS = ['none', 'hcaptcha', 'turnstile'] as const;
 export const MAX_FIELDS = 30;
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
-const RESERVED_KEYS = new Set(['website', ...UTM_KEYS, 'page', 'referrer']);
+const RESERVED_KEYS = new Set(['website', ...UTM_KEYS, 'page', 'referrer', 'gclid', 'fbclid', 'li_fat_id']);
 
 export type LocalText = Partial<Record<ContactLanguage, string>>;
 export type FormField = {
@@ -357,7 +357,7 @@ export function textIn(text: LocalText | undefined, language: ContactLanguage, f
 }
 
 /** Clean UTM tags, the page and the referrer from the hosted page (anything else is dropped). */
-export function readTracking(raw: unknown): { utm: Record<string, string>; page: string | null; referrer: string | null; via: string | null } {
+export function readTracking(raw: unknown): { utm: Record<string, string>; page: string | null; referrer: string | null; via: string | null; clickIds: Record<string, string> } {
   const input = isObject(raw) ? raw : {};
   const utm: Record<string, string> = {};
   for (const key of UTM_KEYS) {
@@ -367,5 +367,27 @@ export function readTracking(raw: unknown): { utm: Record<string, string>; page:
   const url = (value: unknown) => (typeof value === 'string' && /^https?:\/\/[^\s<>"]{1,990}$/.test(value) ? value : null);
   // M08-02 / M08-03: the landing page (lp_<key>) or pop-up variant (pu_<id>_<a|b>) the form was shown on.
   const via = typeof input.via === 'string' && /^(lp_[A-Za-z0-9_-]{16,40}|pu_[0-9a-f-]{36}_[ab])$/.test(input.via) ? input.via : null;
-  return { utm, page: url(input.page), referrer: url(input.referrer), via };
+  const page = url(input.page);
+  // M13-03 (WD-178): ad click ids, passed on by the form page, else read from the page's address.
+  let fromPage: URLSearchParams | null = null;
+  try {
+    fromPage = page ? new URL(page).searchParams : null;
+  } catch {
+    fromPage = null;
+  }
+  const clickIds = readClickIds((key) => (typeof input[key] === 'string' ? (input[key] as string) : (fromPage?.get(key) ?? null)));
+  return { utm, page, referrer: url(input.referrer), via, clickIds };
+}
+
+/** M13-03: the ad click ids a form keeps (Google gclid, Meta fbclid, LinkedIn li_fat_id). */
+export const CLICK_ID_KEYS = ['gclid', 'fbclid', 'li_fat_id'] as const;
+
+/** The click ids found by `get`, each only when it looks like one (letters, digits, - _ . ; 8–200 long). */
+export function readClickIds(get: (key: (typeof CLICK_ID_KEYS)[number]) => string | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of CLICK_ID_KEYS) {
+    const value = get(key)?.trim();
+    if (value && /^[A-Za-z0-9._-]{8,200}$/.test(value)) out[key] = value;
+  }
+  return out;
 }

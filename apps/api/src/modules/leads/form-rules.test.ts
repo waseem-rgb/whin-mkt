@@ -87,12 +87,13 @@ describe('Form definitions (M08-01)', () => {
     expect(checkAnswers(definition, { source: 'evil', name: 'Asha', email: 'a@example.in', size: 's', terms: true }, 'IN').answers.source).toBe('diwali');
   });
 
-  it('keeps only UTM tags, the page and the referrer from the tracking data; texts fall back to the default language', () => {
+  it('keeps only UTM tags, ad click ids, the page and the referrer from the tracking data; texts fall back to the default language', () => {
     expect(readTracking({ utm_source: ' google ', utm_campaign: 'diwali-offer', evil: 'x', page: 'https://lotushome.example/diwali?utm_source=google', referrer: 'javascript:alert(1)' })).toEqual({
       utm: { utm_source: 'google', utm_campaign: 'diwali-offer' },
       page: 'https://lotushome.example/diwali?utm_source=google',
       referrer: null,
       via: null,
+      clickIds: {},
     });
     // M08-02 / M08-03: the landing page or pop-up variant the form was shown on; anything else is dropped.
     expect(readTracking({ via: 'lp_lotushome_diwali_0001' }).via).toBe('lp_lotushome_diwali_0001');

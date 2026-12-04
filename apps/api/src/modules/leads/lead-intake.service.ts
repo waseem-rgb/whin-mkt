@@ -56,6 +56,11 @@ export type IntakeInput = {
   submissionId?: string | null;
   person: IntakePerson;
   utm: Record<string, string>;
+  /**
+   * M13-03 (WD-178): the ad click ids the page carried (gclid, fbclid, li_fat_id). Kept on the
+   * lead for offline conversions; sent to an ad platform only with the consent the country pack asks.
+   */
+  clickIds?: Record<string, string>;
   /** Ticked consent boxes recorded now (none when they wait for the emailed confirmation). */
   consents: IntakeConsent[];
   /** Consent boxes were ticked but wait for the confirmation (double opt-in). */
@@ -333,9 +338,10 @@ export class LeadIntakeService {
       await client.query(
         `UPDATE pipeline.records SET last_activity_at = $2, utm = CASE WHEN utm = '{}'::jsonb THEN $3::jsonb ELSE utm END, campaign_id = coalesce(campaign_id, $4),
            consent_basis = $5, external_ref = coalesce(external_ref, $6), details = details || $7::jsonb, channel = coalesce(channel, $8), ad = coalesce(ad, $9::jsonb),
+           click_ids = $10::jsonb || click_ids,
            -- New activity: the Lead agent's texts are worked out again; a CRM lead is updated there.
            ai_line = '{}', ai_summary = '{}', crm_synced_at = CASE WHEN crm_id IS NOT NULL THEN NULL ELSE crm_synced_at END, updated_at = $2 WHERE id = $1`,
-        [row.id, input.occurredAt, JSON.stringify(input.utm), campaignId, newBasis, input.externalRef ?? null, JSON.stringify(input.details ?? {}), input.channel ?? null, input.ad ? JSON.stringify(input.ad) : null],
+        [row.id, input.occurredAt, JSON.stringify(input.utm), campaignId, newBasis, input.externalRef ?? null, JSON.stringify(input.details ?? {}), input.channel ?? null, input.ad ? JSON.stringify(input.ad) : null, JSON.stringify(input.clickIds ?? {})],
       );
       await this.audit.record(client, {
         action: 'update',
@@ -346,9 +352,9 @@ export class LeadIntakeService {
       return { id: row.id, created: false };
     }
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO pipeline.records (kind, brand_id, contact_id, title, status, source, system, utm, campaign_id, form_id, submission_id, external_ref, consent_basis, last_activity_at, created_at, updated_at, details, channel, ad)
-       VALUES ('lead', $1, $2, $3, 'new', $4, 'built_in', $5, $6, $7, $8, $9, $10, $11, $11, $11, $12, $13, $14) RETURNING id`,
-      [input.brandId, contactId, input.title.slice(0, 200), input.source, JSON.stringify(input.utm), campaignId, input.formId ?? null, input.submissionId ?? null, input.externalRef ?? null, basis, input.occurredAt, JSON.stringify(input.details ?? {}), input.channel ?? null, input.ad ? JSON.stringify(input.ad) : null],
+      `INSERT INTO pipeline.records (kind, brand_id, contact_id, title, status, source, system, utm, campaign_id, form_id, submission_id, external_ref, consent_basis, last_activity_at, created_at, updated_at, details, channel, ad, click_ids)
+       VALUES ('lead', $1, $2, $3, 'new', $4, 'built_in', $5, $6, $7, $8, $9, $10, $11, $11, $11, $12, $13, $14, $15) RETURNING id`,
+      [input.brandId, contactId, input.title.slice(0, 200), input.source, JSON.stringify(input.utm), campaignId, input.formId ?? null, input.submissionId ?? null, input.externalRef ?? null, basis, input.occurredAt, JSON.stringify(input.details ?? {}), input.channel ?? null, input.ad ? JSON.stringify(input.ad) : null, JSON.stringify(input.clickIds ?? {})],
     );
     const id = rows[0]!.id;
     await this.audit.record(client, {

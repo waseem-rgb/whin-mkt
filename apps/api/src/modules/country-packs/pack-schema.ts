@@ -169,6 +169,14 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     const identifiers = audiences?.object('identifiers');
     listOf(identifiers, 'email', 1);
     listOf(identifiers, 'phone', 1);
+    // M13-03: offline conversions — the same shape, optional (a pack without it gets the strictest rule).
+    if (ads.value.conversions !== undefined) {
+      const conversions = ads.object('conversions');
+      listOf(conversions, 'requires', 1);
+      const ids = conversions?.object('identifiers');
+      listOf(ids, 'email', 1);
+      listOf(ids, 'phone', 1);
+    }
   }
 
   const quietHours = pack.object('quietHours');

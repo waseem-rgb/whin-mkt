@@ -244,6 +244,7 @@ export class FormsPublicService {
         submissionId,
         person: { ...checked.person, language },
         utm: tracking.utm,
+        clickIds: tracking.clickIds,
         consents: doubleOptIn ? [] : emailConsents,
         consentPending: doubleOptIn,
         proof: `Form "${found.name}" (${found.id}) version ${found.published_version}${where}`.slice(0, 500),

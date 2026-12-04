@@ -1,11 +1,11 @@
 // M08-01: /f/embed.js — the script embed. For each <div data-whin-form="<key>"> on the page it adds
-// an iframe of the hosted form, passing on the page's UTM tags, address and referrer (so answers
+// an iframe of the hosted form, passing on the page's UTM tags (and M13-03 ad click ids), address and referrer (so answers
 // are tagged with where they came from), and keeps the frame as tall as the form.
 
 const SCRIPT = `(function () {
   var script = document.currentScript;
   var origin = script ? new URL(script.src).origin : '';
-  var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+  var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid', 'li_fat_id'];
   var here = new URLSearchParams(window.location.search);
   document.querySelectorAll('[data-whin-form]').forEach(function (box) {
     if (box.getAttribute('data-whin-ready')) return;

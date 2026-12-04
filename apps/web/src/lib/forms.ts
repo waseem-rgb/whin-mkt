@@ -12,6 +12,8 @@ export const FIELD_MAPS: FieldMap[] = ['first_name', 'last_name', 'name', 'email
 export const CONSENT_PURPOSES: ConsentPurpose[] = ['email', 'whatsapp', 'sms', 'calls'];
 export const FORM_LANGUAGES: FormLanguage[] = ['en', 'ar', 'hi'];
 export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
+/** M13-03: the ad click ids a form passes on. */
+export const CLICK_ID_KEYS = ['gclid', 'fbclid', 'li_fat_id'] as const;
 
 export type FormField = {
   key: string;
@@ -149,7 +151,7 @@ export function keyFrom(label: string, taken: string[]): string {
       .slice(0, 30) || 'field';
   const start = /^[a-z]/.test(base) ? base : `f_${base}`;
   let key = start;
-  for (let n = 2; taken.includes(key) || /^utm_|^(website|page|referrer)$/.test(key); n++) key = `${start}_${n}`;
+  for (let n = 2; taken.includes(key) || /^utm_|^(website|page|referrer|gclid|fbclid|li_fat_id)$/.test(key); n++) key = `${start}_${n}`;
   return key;
 }
 
@@ -162,6 +164,12 @@ export function trackingFrom(search: URLSearchParams, page: string, referrer: st
   for (const key of UTM_KEYS) {
     const value = search.get(key);
     if (value) tracking[key] = value.slice(0, 200);
+  }
+  // M13-03 (WD-178): ad click ids (Google, Meta, LinkedIn) for offline conversions; the API keeps
+  // them on the lead and sends them only with the consent the country pack asks.
+  for (const key of CLICK_ID_KEYS) {
+    const value = search.get(key);
+    if (value && /^[A-Za-z0-9._-]{8,200}$/.test(value)) tracking[key] = value;
   }
   tracking.page = (search.get('page') || page).slice(0, 1000);
   const from = search.get('ref') || referrer;

@@ -148,6 +148,8 @@ export type CountryPack = {
    */
   ads?: {
     audiences: { requires: string[]; identifiers: { email: string[]; phone: string[] } };
+    /** M13-03: offline conversions (WD-177); missing: the strictest rule. */
+    conversions?: { requires: string[]; identifiers: { email: string[]; phone: string[] } };
     note: string;
   };
   /** M01-05, M01-08: rights requests' response time; STOP / START keywords and their replies (`{brand}`). */

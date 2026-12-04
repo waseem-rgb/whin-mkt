@@ -350,7 +350,21 @@
         ]
       }
     },
-    "note": "Ad audiences (M13-02, WD-173): under the UAE PDPL a contact is sent to an ad platform as hashed identifiers only with current consent for personalised advertising (profiling), and each identifier only with consent for marketing on that channel (email; WhatsApp or SMS for the phone). An objection or withdrawal removes the person from the platform's audience within minutes."
+    "conversions": {
+      "requires": [
+        "profiling"
+      ],
+      "identifiers": {
+        "email": [
+          "email"
+        ],
+        "phone": [
+          "whatsapp",
+          "sms"
+        ]
+      }
+    },
+    "note": "Ad audiences (M13-02, WD-173): under the UAE PDPL a contact is sent to an ad platform as hashed identifiers only with current consent for personalised advertising (profiling), and each identifier only with consent for marketing on that channel (email; WhatsApp or SMS for the phone). An objection or withdrawal removes the person from the platform's audience within minutes. Offline conversions (M13-03, WD-177): a lead's events (lead, qualified, won, paid) are sent back to the ad platform it came from only with the same consent for personalised advertising (profiling) under the UAE PDPL: the email hash with email consent, the phone hash with WhatsApp or SMS consent, the ad click id with profiling; otherwise the event is left out."
   },
   "forms": {
     "consentText": {
