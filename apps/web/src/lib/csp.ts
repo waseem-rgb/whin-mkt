@@ -15,8 +15,9 @@ export function newNonce(): string {
  * them); every other page only by this site.
  */
 export function isEmbeddablePage(pathname: string): boolean {
-  // M16-02: the hosted survey page (/s/<public key>) is embedded too.
-  return (pathname.startsWith('/f/') && !pathname.startsWith('/f/confirm/')) || pathname.startsWith('/s/');
+  // M16-02: the hosted survey page (/s/<public key>, 16 lower-case letters and digits) is embedded
+  // too; a personal invite page (/s/<43-character token>) is not (review CW-2).
+  return (pathname.startsWith('/f/') && !pathname.startsWith('/f/confirm/')) || /^\/s\/[a-z0-9]{16}\/?$/.test(pathname);
 }
 
 export function contentSecurityPolicy(options: { nonce: string; development: boolean; embeddable?: boolean }): string {

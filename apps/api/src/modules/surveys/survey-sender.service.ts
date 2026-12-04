@@ -258,10 +258,10 @@ export class SurveySenderService {
   }
 
   /** The worker's run of one company: after-delivery and quarterly surveys. */
-  async runCompany(tenantId: string, now = new Date()): Promise<RunCounts> {
+  async runCompany(tenantId: string, now = new Date(), brandIds: string[] | null = null): Promise<RunCounts> {
     const counts = zero();
     const surveys = await this.database.inTenant(tenantId, async (client) =>
-      (await client.query<{ id: string }>(`SELECT id FROM surveys.surveys WHERE status = 'active' AND trigger <> 'manual' ORDER BY created_at`)).rows.map((row) => row.id),
+      (await client.query<{ id: string }>(`SELECT id FROM surveys.surveys WHERE status = 'active' AND trigger <> 'manual' AND ($1::uuid[] IS NULL OR brand_id = ANY($1::uuid[])) ORDER BY created_at`, [brandIds])).rows.map((row) => row.id),
     );
     for (const id of surveys) {
       const add = (more: RunCounts) => (Object.keys(counts) as (keyof RunCounts)[]).forEach((key) => (counts[key] += more[key]));

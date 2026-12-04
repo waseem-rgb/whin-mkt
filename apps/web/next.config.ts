@@ -23,8 +23,9 @@ const nextConfig: NextConfig = {
       { source: '/((?!l/).*)', headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
       // Every page but the public forms (M08-01: /f/<key> is framed by the brand's own site;
       // the Content-Security-Policy's frame-ancestors says the same) and the pop-up frames (M08-03:
-      // /t/popup/... is framed by any of the brand's sites).
-      { source: '/((?!f/|t/popup/).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+      // /t/popup/... is framed by any of the brand's sites) and the hosted survey page (M16-02:
+      // /s/<16-character public key>; a personal invite page /s/<token> keeps the header).
+      { source: '/((?!f/|t/popup/|s/[a-z0-9]{16}$).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
       { source: '/f/confirm/:path*', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
     ];
   },

@@ -250,6 +250,11 @@ export class SurveysService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const before = await this.surveyOrFail(client, company, id, true);
       if (before.status === 'archived') throw new ApiError(409, 'survey_archived');
+      // Review CW-4: whether a survey is anonymous is fixed once an invite has gone out or an answer came in.
+      if (input.anonymous !== undefined && input.anonymous !== before.anonymous) {
+        const used = (await client.query(`SELECT 1 FROM surveys.responses WHERE survey_id = $1 UNION ALL SELECT 1 FROM surveys.invites WHERE survey_id = $1 AND status IN ('sent', 'answered') LIMIT 1`, [id])).rowCount;
+        if (used) throw new ApiError(409, 'survey_anonymous_locked');
+      }
       if (questions) {
         const answered = (await client.query('SELECT 1 FROM surveys.responses WHERE survey_id = $1 LIMIT 1', [id])).rowCount;
         if (answered && JSON.stringify(questions) !== JSON.stringify(before.questions)) throw new ApiError(409, 'survey_questions_locked');
@@ -305,9 +310,9 @@ export class SurveysService {
     return counts;
   }
 
-  /** POST /v1/surveys/run: the triggers of this company now (the worker does it every minute). */
+  /** POST /v1/surveys/run: the triggers of this company now (the worker does it every minute); an agency member runs only their brands' surveys (review CW-5). */
   async runNow(company: CompanyContext, now = new Date()) {
-    return this.sender.runCompany(company.tenantId, now);
+    return this.sender.runCompany(company.tenantId, now, company.brandIds);
   }
 
   /** GET /v1/surveys/:id/responses?category=: newest first (names only with contacts:view). */
@@ -379,7 +384,7 @@ export class SurveysService {
           [id],
         )
       ).rows;
-      const comments = rows.flatMap((row) => commentsOf(survey.questions, row.answers as never)).map((text) => text.slice(0, 500));
+      const comments = rows.flatMap((row) => commentsOf(survey.questions, row.answers as never)).slice(0, 200).map((text) => text.slice(0, 500)); // at most 200 comments (WD-217, review CW-6)
       const names = rows.flatMap((row) => [row.display_name, row.first_name, row.last_name]).filter((name): name is string => !!name && name !== 'erased');
       return { cached: null, survey, comments, names };
     });

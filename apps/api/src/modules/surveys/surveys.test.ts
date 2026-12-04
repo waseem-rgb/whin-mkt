@@ -4,6 +4,7 @@
 // throttle; after-delivery and quarterly triggers; the builder (logic checked, hidden answers
 // dropped, required ones needed), the hosted link (anonymous), CSV export with and without names;
 // feedback segments; the promoter's referral invite; the AI theme summary (fake provider).
+import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -212,7 +213,8 @@ describe('Surveys and feedback (M16)', () => {
     await pub.post(`/v1/public/surveys/${key}/answer`).send({ answers: { visit: 1, improve: '=HYPERLINK("x")' } }).expect(200);
     await pub.post(`/v1/public/surveys/${key}/answer`).send({ answers: { visit: 5, improve: 'ignored', looked: ['sofas', 'beds'], again: 'yes' }, embed: true }).expect(200);
     const rows = (await owner.get(`/v1/surveys/${made.id}/responses`).expect(200)).body.items;
-    expect(rows.map((row: { via: string; anonymous: boolean; answers: Record<string, unknown> }) => [row.via, row.anonymous, row.answers.improve ?? null])).toEqual([
+    // (An anonymous survey's answer times are cut to the hour, so the order within the hour is not fixed.)
+    expect(rows.map((row: { via: string; anonymous: boolean; answers: Record<string, unknown> }) => [row.via, row.anonymous, row.answers.improve ?? null]).sort()).toEqual([
       ['embed', true, null],
       ['link', true, '=HYPERLINK("x")'],
     ]);
@@ -226,6 +228,61 @@ describe('Surveys and feedback (M16)', () => {
     expect(csv.text).toContain('"sofas; beds"');
     const plain = await viewer.get(`/v1/surveys/${made.id}/export`).expect(200);
     expect(plain.text).not.toContain('contact_name');
+  });
+
+  it('review fixes: an anonymous invite cannot be joined to its answer; anonymous is locked once used; the hosted link is not capped at 20 an hour', async () => {
+    // MUST-FIX 1: anonymous survey by invite — the invite has no answer time, the answer's time is cut to the hour.
+    const id = await activeNps({ anonymous: true });
+    const person = await newContact();
+    expect((await marketer.post(`/v1/surveys/${id}/send`).send({ contactId: person.id }).expect(200)).body.sent).toBe(1);
+    // CW-4: anonymous is locked once an invite has gone out.
+    await marketer.put(`/v1/surveys/${id}`).send({ anonymous: false }).expect(409);
+    const token = tokenIn(emailsTo(person.email).at(-1)!);
+    await pub.post(`/v1/public/surveys/${token}/answer`).send({ answers: { nps: 2, reason: 'Private complaint' } }).expect(200);
+    const linked = await asAdmin(async (client) => {
+      const invite = (await client.query<{ status: string; answered_at: Date | null }>(`SELECT status, answered_at FROM surveys.invites WHERE survey_id = $1`, [id])).rows;
+      const response = (await client.query<{ contact_id: string | null; invite_id: string | null; submitted_at: Date }>(`SELECT contact_id, invite_id, submitted_at FROM surveys.responses WHERE survey_id = $1`, [id])).rows;
+      const joined = (
+        await client.query(
+          `SELECT 1 FROM surveys.invites i JOIN surveys.responses r ON r.survey_id = i.survey_id
+            WHERE i.survey_id = $1 AND (r.invite_id = i.id OR r.contact_id = i.contact_id OR r.submitted_at = i.answered_at
+                  OR date_trunc('minute', r.submitted_at) = date_trunc('minute', i.answered_at) OR i.answered_at IS NOT NULL)`,
+          [id],
+        )
+      ).rowCount;
+      return { invite, response, joined };
+    });
+    expect(linked.invite).toEqual([{ status: 'answered', answered_at: null }]);
+    expect(linked.response).toHaveLength(1);
+    expect(linked.response[0]).toMatchObject({ contact_id: null, invite_id: null });
+    expect(linked.response[0]!.submitted_at.getTime() % 3_600_000).toBe(0);
+    expect(linked.joined).toBe(0);
+    // Nothing on the contact's timeline either.
+    expect((await owner.get(`/v1/contacts/${person.id}/events`).expect(200)).body.items.some((event: { type: string }) => event.type === 'survey_answered')).toBe(false);
+    // CW-1: the invite's limit is keyed on the token's hash; the raw token is never stored.
+    const keys = await asAdmin(async (client) => (await client.query<{ key: string }>(`SELECT key FROM identity.rate_limits WHERE key LIKE 'v1:survey-answer:%'`)).rows.map((row) => row.key));
+    expect(keys.some((key) => key.includes(token))).toBe(false);
+    expect(keys).toContain(`v1:survey-answer:invite:${createHash('sha256').update(token).digest('hex')}`);
+
+    // MUST-FIX 2: the hosted link takes more than 20 answers an hour (each address has its own limit).
+    const open = (await marketer.post('/v1/surveys').send({ template: 'nps', brandId: lotusHome, name: `Open ${tag}` }).expect(201)).body;
+    await marketer.post(`/v1/surveys/${open.id}/status`).send({ status: 'active' }).expect(200);
+    const key = ((await owner.get(`/v1/surveys/${open.id}`).expect(200)).body.survey.links.hosted as string).split('/s/')[1]!;
+    const clearAddress = () => asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:survey-answer:ip:%'`));
+    for (let round = 0; round < 25; round += 1) {
+      if (round % 10 === 0) await clearAddress();
+      await pub.post(`/v1/public/surveys/${key}/answer`).send({ answers: { nps: 9 } }).expect(200);
+    }
+    // Junk bodies do not count against the shared link.
+    await clearAddress();
+    await pub.post(`/v1/public/surveys/${key}/answer`).send({ nonsense: true }).expect(400);
+    const count = async () => asAdmin(async (client) => (await client.query<{ count: number }>(`SELECT count FROM identity.rate_limits WHERE key = $1`, [`v1:survey-answer:key:${key}`])).rows[0]?.count);
+    expect(await count()).toBe(25);
+    // The flood ceiling still holds.
+    await asAdmin((client) => client.query(`UPDATE identity.rate_limits SET count = 2000 WHERE key = $1`, [`v1:survey-answer:key:${key}`]));
+    await pub.post(`/v1/public/surveys/${key}/answer`).send({ answers: { nps: 9 } }).expect(429);
+    await clearAddress();
+    await marketer.post(`/v1/surveys/${open.id}/status`).send({ status: 'closed' }).expect(200);
   });
 
   // ------------------------------------------------------------------ M16-03

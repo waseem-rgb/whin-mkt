@@ -2890,6 +2890,11 @@ const MESSAGES = {
     ar: 'وصلت إجابات، لذا لا يمكن تغيير الأسئلة. أنشئ استبيانًا جديدًا بدلًا من ذلك.',
     hi: 'जवाब आ चुके हैं, इसलिए सवाल अब नहीं बदल सकते। इसकी जगह नया सर्वे बनाएँ।',
   },
+  survey_anonymous_locked: {
+    en: 'Invites have gone out or answers have come in, so whether the survey is anonymous can no longer change. Make a new survey instead.',
+    ar: 'أُرسلت دعوات أو وصلت إجابات، لذا لا يمكن تغيير كون الاستبيان مجهول الهوية. أنشئ استبيانًا جديدًا بدلًا من ذلك.',
+    hi: 'न्योते भेजे जा चुके हैं या जवाब आ चुके हैं, इसलिए सर्वे गुमनाम है या नहीं, यह अब नहीं बदल सकता। इसकी जगह नया सर्वे बनाएँ।',
+  },
   survey_status_invalid: {
     en: 'The survey cannot move to that status from its current one.',
     ar: 'لا يمكن نقل الاستبيان إلى هذه الحالة من حالته الحالية.',

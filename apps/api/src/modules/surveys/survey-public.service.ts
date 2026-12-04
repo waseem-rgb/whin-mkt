@@ -25,7 +25,7 @@ import { PreferencesService } from '../privacy/preferences.service.js';
 import { checkAnswers, composeReferral, fillBrand, hashToken, INVITE_TOKEN, type Lang, LANGS, PUBLIC_KEY, scoreOf, textIn } from './survey-rules.js';
 import { loadSurvey, type SurveyRow } from './survey-sender.service.js';
 
-type Found = { tenantId: string; survey: SurveyRow; invite: { id: string; contact_id: string; channel: 'email' | 'whatsapp'; language: Lang; status: string; expires_at: Date | null } | null };
+type Found = { tenantId: string; survey: SurveyRow; invite: { id: string; contact_id: string | null; channel: 'email' | 'whatsapp'; language: Lang; status: string; expires_at: Date | null } | null };
 
 @Injectable()
 export class SurveyPublicService {
@@ -119,16 +119,20 @@ export class SurveyPublicService {
     const language = this.languageFor(found, input.language);
     const { score, category } = scoreOf(survey.questions, checked.answers);
     // Anonymous surveys and the hosted link keep nobody with the answer (WD-216).
-    const contactId = invite && !survey.anonymous ? invite.contact_id : null;
+    const contactId = invite && !survey.anonymous ? (invite.contact_id ?? null) : null;
     const via = invite ? invite.channel : input.embed === true ? 'embed' : 'link';
+    // M16 review MUST-FIX 1: for an anonymous survey nothing carries a time that could join the
+    // invite to the answer — the invite is marked answered without a time, and the answer's time is
+    // cut to the hour.
+    const submittedAt = survey.anonymous ? new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000) : now;
     const saved = await this.database.inTenant(tenantId, async (client) => {
       if (invite) {
-        const claimed = await client.query(`UPDATE surveys.invites SET status = 'answered', answered_at = $2 WHERE id = $1 AND status <> 'answered'`, [invite.id, now]);
+        const claimed = await client.query(`UPDATE surveys.invites SET status = 'answered', answered_at = $2 WHERE id = $1 AND status <> 'answered'`, [invite.id, survey.anonymous ? null : now]);
         if (!claimed.rowCount) throw new ApiError(409, 'survey_already_answered');
       }
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO surveys.responses (survey_id, invite_id, contact_id, via, language, score, category, answers, submitted_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-        [survey.id, contactId ? invite!.id : null, contactId, via, language, score, category, JSON.stringify(checked.answers), now],
+        [survey.id, contactId ? invite!.id : null, contactId, via, language, score, category, JSON.stringify(checked.answers), submittedAt],
       );
       const id = rows[0]!.id;
       if (contactId) {
@@ -171,6 +175,8 @@ export class SurveyPublicService {
   /**
    * M16-03: the promoter's referral invite. Only for an active member of the company's loyalty
    * programme with referrals on (they have a referral code); the email is marketing (WD-213).
+   * Only when the programme is the survey's brand's (review CW-8): the email goes out under the
+   * survey brand's name, so another brand's programme gets nothing ('not_member').
    * Returns the referral page for the thank-you screen (null when there is none).
    */
   private async promoterReferral(survey: SurveyRow, responseId: string, contactId: string, language: Lang, now: Date): Promise<string | null> {
@@ -183,8 +189,8 @@ export class SurveyPublicService {
           (
             await client.query<{ referral_code: string; email: string | null }>(
               `SELECT m.referral_code, c.email FROM loyalty.members m JOIN loyalty.programmes p ON p.tenant_id = m.tenant_id JOIN contacts.contacts c ON c.id = m.contact_id
-                WHERE m.contact_id = $1 AND m.status = 'active' AND m.referral_code IS NOT NULL AND p.status = 'active' AND p.referral_enabled`,
-              [contactId],
+                WHERE m.contact_id = $1 AND m.status = 'active' AND m.referral_code IS NOT NULL AND p.status = 'active' AND p.referral_enabled AND p.brand_id = $2`,
+              [contactId, survey.brand_id],
             )
           ).rows[0] ?? null
         );

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { proxy } from '../proxy';
-import { contentSecurityPolicy } from './csp';
+import { contentSecurityPolicy, isEmbeddablePage } from './csp';
 
 describe('Content-Security-Policy (R1 CW-3)', () => {
   it('production: nonce scripts only, no eval, no inline script without the nonce, no framing by others', () => {
@@ -19,5 +19,13 @@ describe('Content-Security-Policy (R1 CW-3)', () => {
     const policies = [first, second].map((answer) => answer.headers.get('content-security-policy') ?? '');
     for (const policy of policies) expect(policy).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
     expect(policies[0]!.match(/nonce-([^']+)/)![1]).not.toBe(policies[1]!.match(/nonce-([^']+)/)![1]);
+  });
+
+  it('M16 review CW-2: only the hosted survey page (public key) may be framed, not a personal invite page', () => {
+    expect(isEmbeddablePage('/s/abcdefgh12345678')).toBe(true);
+    expect(isEmbeddablePage(`/s/${'A'.repeat(43)}`)).toBe(false);
+    expect(isEmbeddablePage(`/s/${'a1_-'.repeat(10)}abc`)).toBe(false);
+    expect(isEmbeddablePage('/f/key')).toBe(true);
+    expect(isEmbeddablePage('/settings')).toBe(false);
   });
 });

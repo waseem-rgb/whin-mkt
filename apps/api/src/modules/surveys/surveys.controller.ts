@@ -5,7 +5,17 @@ import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { checkLimits } from '../identity/request-limits.js';
 import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { SurveyPublicService } from './survey-public.service.js';
+import { hashToken, INVITE_TOKEN, PUBLIC_KEY } from './survey-rules.js';
 import { SurveysService } from './surveys.service.js';
+
+/** The hosted link / embed: a flood ceiling for all visitors together (each address has its own limit). */
+export const PUBLIC_KEY_ANSWERS_PER_HOUR = 2000;
+
+/** An answer body's shape (an object with at least one answer): junk does not count against the shared link. */
+function looksLikeAnswer(body: unknown): boolean {
+  const answers = (body as { answers?: unknown } | null)?.answers;
+  return typeof answers === 'object' && answers !== null && !Array.isArray(answers) && Object.keys(answers).length > 0;
+}
 
 function clientIp(request: Request): string | null {
   const address = request.headers[CLIENT_IP_HEADER];
@@ -124,11 +134,15 @@ export class PublicSurveysController {
   async answer(@Req() request: Request, @Param('token') token: string, @Body() body: unknown) {
     const language = (body as { language?: unknown } | null)?.language;
     if (language === 'en' || language === 'ar' || language === 'hi') request.headers['accept-language'] = language;
-    // Per link and per address: a person answers once or twice; a flood stops here.
-    await checkLimits(this.database.pool, [
-      { key: `survey-answer:token:${String(token).slice(0, 43)}`, max: 20, seconds: 60 * 60 },
-      { key: `survey-answer:ip:${clientIp(request) ?? 'unknown'}`, max: 30, seconds: 10 * 60 },
-    ]);
+    // Per address always. A personal invite link (one person) also has its own limit, keyed on the
+    // token's SHA-256 so the token itself is never stored (review CW-1). The hosted link / embed is
+    // shared by every visitor, so its key gets only a high flood ceiling (review MUST-FIX 2), and
+    // only bodies that look like an answer count towards it.
+    const clean = typeof token === 'string' ? token.trim() : '';
+    const limits = [{ key: `survey-answer:ip:${clientIp(request) ?? 'unknown'}`, max: 30, seconds: 10 * 60 }];
+    if (INVITE_TOKEN.test(clean)) limits.push({ key: `survey-answer:invite:${hashToken(clean)}`, max: 20, seconds: 60 * 60 });
+    else if (PUBLIC_KEY.test(clean) && looksLikeAnswer(body)) limits.push({ key: `survey-answer:key:${clean}`, max: PUBLIC_KEY_ANSWERS_PER_HOUR, seconds: 60 * 60 });
+    await checkLimits(this.database.pool, limits);
     return this.surveys.answer(token, body);
   }
 }
