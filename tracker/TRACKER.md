@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 104 of 106 stories done (98%) · To do: 0 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 104
+**Progress:** 105 of 106 stories done (99%) · To do: 0 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 105
 
 ## Modules
 
@@ -25,7 +25,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M14 | Events and webinars [10] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M14-review.md) | [guide](../docs/testing/M14-events-and-webinars.md) |
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
-| M17 | Autopilot and advanced AI [16] | P3 | Building | 2/4 | █████░░░░░ 50% | — | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
+| M17 | Autopilot and advanced AI [16] | P3 | Building | 3/4 | ████████░░ 75% | — | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -256,5 +256,5 @@ Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, 
 | --- | --- | --- | --- | --- | --- | --- |
 | M17-01 | Autopilot mode | Must | L | Done | `story/M17-01-autopilot-mode` | 2026-12-04 |
 | M17-02 | Send-time optimisation | Should | M | Done | `story/M17-02-send-time-optimisation` | 2026-12-04 |
-| M17-03 | Predictive lead and churn scores | Should | L | Built | `story/M17-03-predictive-lead-and-churn-scores` |  |
+| M17-03 | Predictive lead and churn scores | Should | L | Done | `story/M17-03-predictive-lead-and-churn-scores` | 2026-12-04 |
 | M17-04 | MCP server | Could | M | In progress | `story/M17-04-mcp-server` |  |
