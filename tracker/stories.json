@@ -2161,11 +2161,11 @@
    ],
    "priority": "Should",
    "size": "L",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M12-03-unified-social-inbox",
    "startedAt": "2026-12-03",
-   "builtAt": null,
+   "builtAt": "2026-12-04",
    "doneAt": null,
    "commit": "",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11 closed (--force)."
