@@ -223,6 +223,9 @@ export async function seedLeadSamples(client: pg.Client, country: 'IN' | 'AE', o
     { id: 'email-click', kind: 'behaviour', label: 'Clicked an email link', event: 'email_clicked', points: 8, cap: 24, windowDays: 90, decay: { kind: 'half_life', days: 30 } },
     { id: 'whatsapp-reply', kind: 'behaviour', label: 'Replied on WhatsApp', event: 'whatsapp_reply', points: 10, cap: 30, windowDays: 90, decay: { kind: 'half_life', days: 30 } },
     { id: 'page-visit', kind: 'behaviour', label: 'Visited a page', event: 'page_visit', points: 2, cap: 10, windowDays: 60, decay: { kind: 'step', lose: 1, everyDays: 14 } },
+    // M14-04: coming to an event (checked in or marked attended); registering and not coming.
+    { id: 'event-attended', kind: 'behaviour', label: 'Came to an event', event: 'event_attended', points: 15, cap: 30, windowDays: 180, decay: { kind: 'half_life', days: 60 } },
+    { id: 'event-no-show', kind: 'behaviour', label: 'Registered but did not come', event: 'event_no_show', points: -5, cap: 10, windowDays: 90, decay: { kind: 'none' } },
   ];
   const modelId = country === 'IN' ? SEED_LEADS.lotusModel : SEED_LEADS.desertModel;
   await client.query(

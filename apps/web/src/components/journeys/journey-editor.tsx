@@ -28,6 +28,7 @@ import {
   PUSH_CATEGORIES,
   SETTABLE_FIELDS,
   SETTABLE_LEAD_STATUSES,
+  EVENT_TRIGGER_KINDS,
   TRIGGER_KINDS,
   type TriggerKind,
 } from '@/lib/journeys';
@@ -219,6 +220,9 @@ export function TriggerEditor(props: { definition: Definition; options: JourneyO
         )}
         {trigger.kind === 'lead_stage_changed' && (
           <SelectField label={t('journeys.editor.stage')} value={trigger.stage ?? ''} error={err('stage')} options={[{ value: '', label: t('journeys.editor.anyStage') }, ...LEAD_STAGES.map((stage) => ({ value: stage, label: t(k(`journeys.stage.${stage}`)) }))]} onChange={(event) => set({ stage: event.target.value || null })} />
+        )}
+        {EVENT_TRIGGER_KINDS.includes(trigger.kind) && (
+          <SelectField label={t('journeys.editor.event')} value={trigger.eventId ?? ''} error={err('eventId')} options={[{ value: '', label: t('journeys.editor.anyEvent') }, ...(props.options.events ?? []).filter((item) => item.brandId === props.brandId).map((item) => ({ value: item.id, label: item.name }))]} onChange={(event) => set({ eventId: event.target.value || null })} />
         )}
         {trigger.kind === 'crm_stage_changed' && <TextField label={t('journeys.editor.crmStage')} value={trigger.stage ?? ''} error={err('stage')} maxLength={60} onChange={(event) => set({ stage: event.target.value || null })} />}
         {trigger.kind === 'score_changed' && <TextField label={t('journeys.editor.atLeast')} required inputMode="numeric" value={trigger.atLeast ? String(trigger.atLeast) : ''} error={err('atLeast')} onChange={(event) => set({ atLeast: Number(event.target.value) || null })} />}

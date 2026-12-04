@@ -2,7 +2,7 @@
 
 export const FIT_FIELDS = ['country', 'city', 'language', 'company_name', 'source', 'email_domain', 'tags'] as const;
 export const FIT_OPERATORS = ['equals', 'not_equals', 'in', 'contains', 'is_set'] as const;
-export const BEHAVIOUR_EVENTS = ['form_submitted', 'email_opened', 'email_clicked', 'whatsapp_reply', 'sms_reply', 'link_clicked', 'page_visit', 'purchase'] as const;
+export const BEHAVIOUR_EVENTS = ['form_submitted', 'email_opened', 'email_clicked', 'whatsapp_reply', 'sms_reply', 'link_clicked', 'page_visit', 'purchase', 'event_attended', 'event_no_show'] as const;
 
 export type Decay = { kind: 'none' } | { kind: 'half_life'; days: number } | { kind: 'step'; lose: number; everyDays: number };
 export type FitRule = { id: string; kind: 'fit'; label: string; field: string; operator: (typeof FIT_OPERATORS)[number]; value: string | string[] | null; points: number };

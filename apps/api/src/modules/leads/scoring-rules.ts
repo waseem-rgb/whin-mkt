@@ -14,7 +14,7 @@ export const FIT_FIELDS = ['country', 'city', 'language', 'company_name', 'sourc
 export type FitField = (typeof FIT_FIELDS)[number] | `custom:${string}`;
 export const FIT_OPERATORS = ['equals', 'not_equals', 'in', 'contains', 'is_set'] as const;
 export type FitOperator = (typeof FIT_OPERATORS)[number];
-export const BEHAVIOUR_EVENTS = ['form_submitted', 'email_opened', 'email_clicked', 'whatsapp_reply', 'sms_reply', 'link_clicked', 'page_visit', 'purchase'] as const;
+export const BEHAVIOUR_EVENTS = ['form_submitted', 'email_opened', 'email_clicked', 'whatsapp_reply', 'sms_reply', 'link_clicked', 'page_visit', 'purchase', /* M14-04 */ 'event_attended', 'event_no_show'] as const;
 export type BehaviourEvent = (typeof BEHAVIOUR_EVENTS)[number];
 export const MAX_RULES = 50;
 export const MAX_POINTS = 100;
@@ -216,5 +216,8 @@ export function starterRules(country: string): ScoringRule[] {
     { id: 'email-open', kind: 'behaviour', label: '', event: 'email_opened', points: 2, cap: 10, windowDays: 90, decay: { kind: 'step', lose: 1, everyDays: 30 } },
     { id: 'email-click', kind: 'behaviour', label: '', event: 'email_clicked', points: 5, cap: 20, windowDays: 90, decay: { kind: 'half_life', days: 30 } },
     { id: 'whatsapp-reply', kind: 'behaviour', label: '', event: 'whatsapp_reply', points: 10, cap: 30, windowDays: 90, decay: { kind: 'half_life', days: 30 } },
+    // M14-04: coming to an event counts; not coming after registering counts a little against.
+    { id: 'event-attended', kind: 'behaviour', label: '', event: 'event_attended', points: 15, cap: 30, windowDays: 180, decay: { kind: 'half_life', days: 60 } },
+    { id: 'event-no-show', kind: 'behaviour', label: '', event: 'event_no_show', points: -5, cap: 10, windowDays: 90, decay: { kind: 'none' } },
   ];
 }

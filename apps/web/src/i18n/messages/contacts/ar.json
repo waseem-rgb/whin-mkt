@@ -232,5 +232,7 @@
   "contacts.event.site-event": "قام بإجراء على الموقع",
   "contacts.event.event-registered": "سجّل في فعالية",
   "contacts.event.event-cancelled": "ألغى تسجيله في فعالية",
-  "contacts.event.event-checked-in": "سجّل حضوره في فعالية"
+  "contacts.event.event-checked-in": "سجّل حضوره في فعالية",
+  "contacts.event.event-attended": "حضر فعالية",
+  "contacts.event.event-no-show": "لم يحضر فعالية"
 }

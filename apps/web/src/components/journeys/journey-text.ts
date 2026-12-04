@@ -36,6 +36,12 @@ export function triggerDetail(t: Translate, trigger: Trigger, options: JourneyOp
       return `≥ ${trigger.atLeast ?? ''}`;
     case 'purchase':
       return [t(key(`journeys.editor.source.${trigger.source ?? 'any'}`)), trigger.minAmount ? `≥ ${trigger.minAmount}` : ''].filter(Boolean).join(' · ');
+    case 'event_registered':
+    case 'event_waitlisted':
+    case 'event_cancelled':
+    case 'event_attended':
+    case 'event_no_show':
+      return named(options?.events, trigger.eventId) || t('journeys.editor.anyEvent');
     case 'date': {
       const field = options?.dateFields.find((item) => item.key === trigger.field)?.label ?? trigger.field ?? '';
       const offset = trigger.offsetDays ? ` ${trigger.offsetDays > 0 ? '+' : ''}${trigger.offsetDays}` : '';

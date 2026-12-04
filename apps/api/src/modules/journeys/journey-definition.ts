@@ -18,9 +18,17 @@ export const TRIGGER_KINDS = [
   'sms_replied',
   'purchase',
   'crm_stage_changed',
+  // M14-04: an event's registrations (a place, the waitlist, cancelled) and, after it ended, who came and who did not.
+  'event_registered',
+  'event_waitlisted',
+  'event_cancelled',
+  'event_attended',
+  'event_no_show',
   'date',
   'manual',
 ] as const;
+/** M14-04: the event triggers (each may name one event; else any event of the journey's brand). */
+export const EVENT_TRIGGER_KINDS = ['event_registered', 'event_waitlisted', 'event_cancelled', 'event_attended', 'event_no_show'] as const;
 export type TriggerKind = (typeof TRIGGER_KINDS)[number];
 
 export const SEND_TYPES = ['send_email', 'send_whatsapp', 'send_sms', 'send_push'] as const;
@@ -75,6 +83,8 @@ export type Trigger = {
   formId?: string | null;
   pageId?: string | null;
   segmentId?: string | null;
+  /** M14-04: the event an event trigger listens to (null: any event of the brand). */
+  eventId?: string | null;
   stage?: string | null;
   atLeast?: number | null;
   source?: 'any' | 'finance' | 'manual';
@@ -246,7 +256,7 @@ function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['co
     return { kind: 'manual' };
   }
   const trigger: Trigger = { kind };
-  const optionalId = (key: 'formId' | 'pageId' | 'segmentId') => {
+  const optionalId = (key: 'formId' | 'pageId' | 'segmentId' | 'eventId') => {
     if (raw[key] === undefined || raw[key] === null || raw[key] === '') trigger[key] = null;
     else if (isUuid(raw[key])) trigger[key] = raw[key] as string;
     else bad(`trigger.${key}`);
@@ -257,6 +267,13 @@ function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['co
       break;
     case 'page_visit':
       optionalId('pageId');
+      break;
+    case 'event_registered':
+    case 'event_waitlisted':
+    case 'event_cancelled':
+    case 'event_attended':
+    case 'event_no_show':
+      optionalId('eventId');
       break;
     case 'segment_joined':
       optionalId('segmentId');
@@ -665,6 +682,12 @@ export function triggerMatches(trigger: Trigger, event: TriggerEvent): boolean {
       const statusChanged = event.data.status !== event.data.fromStatus && event.data.status === trigger.stage;
       return stageChanged || statusChanged;
     }
+    case 'event_registered':
+    case 'event_waitlisted':
+    case 'event_cancelled':
+    case 'event_attended':
+    case 'event_no_show':
+      return event.type === trigger.kind && (!trigger.eventId || summary.eventId === trigger.eventId);
     case 'crm_stage_changed':
       return event.type === 'crm_stage_changed' && (!trigger.stage || String(event.data.stage ?? '').toLowerCase() === trigger.stage.toLowerCase());
     case 'score_changed': {

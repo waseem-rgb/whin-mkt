@@ -97,5 +97,7 @@
   "scoring.trigger.activity": "नई गतिविधि के बाद",
   "scoring.trigger.recompute": "फिर से स्कोरिंग पर",
   "scoring.trigger.rules-changed": "नियम बदले",
-  "scoring.trigger.decay": "समय के साथ अंक घटे"
+  "scoring.trigger.decay": "समय के साथ अंक घटे",
+  "scoring.eventName.event-attended": "इवेंट में आए",
+  "scoring.eventName.event-no-show": "रजिस्टर किया पर नहीं आए"
 }

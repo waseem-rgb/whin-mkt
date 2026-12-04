@@ -36,6 +36,9 @@ export const EVENT_TYPES = [
   'event_registered',
   'event_cancelled',
   'event_checked_in',
+  // M14-04: after the event ended: came (checked in, or marked by the team) or did not come.
+  'event_attended',
+  'event_no_show',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

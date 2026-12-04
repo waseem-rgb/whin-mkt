@@ -228,7 +228,7 @@
   "journeys.editor.cond.field": "Contact field",
   "journeys.editor.cond.score": "Lead score",
   "journeys.editor.cond.tag": "Tag",
-  "journeys.editor.event": "Event since they entered",
+  "journeys.editor.event": "Event",
   "journeys.editor.happened": "Happened",
   "journeys.editor.didNotHappen": "Did not happen",
   "journeys.editor.purpose": "Purpose",
@@ -462,5 +462,11 @@
   "journeys.test.factsNever": "Not in this journey yet: branches on what they do depend on what happens after they enter.",
   "journeys.outcome.waiting": "Waiting",
   "journeys.outcome.alreadyDone": "Already done",
-  "journeys.outcome.alreadySent": "Already sent"
+  "journeys.outcome.alreadySent": "Already sent",
+  "journeys.trigger.eventRegistered": "Registered for an event",
+  "journeys.trigger.eventWaitlisted": "Joined an event's waitlist",
+  "journeys.trigger.eventCancelled": "Cancelled an event registration",
+  "journeys.trigger.eventAttended": "Came to an event",
+  "journeys.trigger.eventNoShow": "Registered but did not come",
+  "journeys.editor.anyEvent": "Any event of the brand"
 }

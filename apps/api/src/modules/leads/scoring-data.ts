@@ -38,7 +38,7 @@ export async function loadActivity(client: Pick<pg.PoolClient, 'query'>, contact
   const { rows } = await client.query<{ contact_id: string; type: BehaviourEvent; at: Date }>(
     `SELECT contact_id, type, at FROM (
         SELECT contact_id, CASE
-            WHEN type IN ('form_submitted', 'page_visit', 'purchase') THEN type
+            WHEN type IN ('form_submitted', 'page_visit', 'purchase', 'event_attended', 'event_no_show') THEN type
             WHEN type = 'message_opened' AND channel = 'email' THEN 'email_opened'
             WHEN type = 'message_clicked' AND channel = 'email' THEN 'email_clicked'
             WHEN type = 'message_clicked' THEN 'link_clicked' END AS type, occurred_at AS at

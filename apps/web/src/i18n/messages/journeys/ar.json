@@ -228,7 +228,7 @@
   "journeys.editor.cond.field": "حقل العميل",
   "journeys.editor.cond.score": "درجة العميل المحتمل",
   "journeys.editor.cond.tag": "الوسم",
-  "journeys.editor.event": "حدث منذ دخولهم",
+  "journeys.editor.event": "الفعالية",
   "journeys.editor.happened": "حدث",
   "journeys.editor.didNotHappen": "لم يحدث",
   "journeys.editor.purpose": "الغرض",
@@ -462,5 +462,11 @@
   "journeys.test.factsNever": "ليس في هذه الرحلة بعد: التفرعات المبنية على ما يفعله تعتمد على ما يحدث بعد دخوله.",
   "journeys.outcome.waiting": "قيد الانتظار",
   "journeys.outcome.alreadyDone": "تم بالفعل",
-  "journeys.outcome.alreadySent": "أُرسلت بالفعل"
+  "journeys.outcome.alreadySent": "أُرسلت بالفعل",
+  "journeys.trigger.eventRegistered": "سجّل في فعالية",
+  "journeys.trigger.eventWaitlisted": "انضم إلى قائمة انتظار فعالية",
+  "journeys.trigger.eventCancelled": "ألغى تسجيله في فعالية",
+  "journeys.trigger.eventAttended": "حضر فعالية",
+  "journeys.trigger.eventNoShow": "سجّل ولم يحضر",
+  "journeys.editor.anyEvent": "أي فعالية للعلامة التجارية"
 }

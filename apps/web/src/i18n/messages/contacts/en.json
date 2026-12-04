@@ -232,5 +232,7 @@
   "contacts.event.site-event": "Did something on the website",
   "contacts.event.event-registered": "Registered for an event",
   "contacts.event.event-cancelled": "Cancelled an event registration",
-  "contacts.event.event-checked-in": "Checked in at an event"
+  "contacts.event.event-checked-in": "Checked in at an event",
+  "contacts.event.event-attended": "Attended an event",
+  "contacts.event.event-no-show": "Did not come to an event"
 }

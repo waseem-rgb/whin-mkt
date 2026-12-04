@@ -232,5 +232,7 @@
   "contacts.event.site-event": "वेबसाइट पर कोई काम किया",
   "contacts.event.event-registered": "एक इवेंट के लिए पंजीकरण किया",
   "contacts.event.event-cancelled": "इवेंट पंजीकरण रद्द किया",
-  "contacts.event.event-checked-in": "इवेंट में चेक-इन किया"
+  "contacts.event.event-checked-in": "इवेंट में चेक-इन किया",
+  "contacts.event.event-attended": "इवेंट में शामिल हुए",
+  "contacts.event.event-no-show": "इवेंट में नहीं आए"
 }

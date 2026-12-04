@@ -97,5 +97,7 @@
   "scoring.trigger.activity": "بعد نشاط جديد",
   "scoring.trigger.recompute": "عند إعادة التقييم",
   "scoring.trigger.rules-changed": "تغيّرت القواعد",
-  "scoring.trigger.decay": "تناقصت النقاط مع الوقت"
+  "scoring.trigger.decay": "تناقصت النقاط مع الوقت",
+  "scoring.eventName.event-attended": "حضر فعالية",
+  "scoring.eventName.event-no-show": "سجّل ولم يحضر"
 }

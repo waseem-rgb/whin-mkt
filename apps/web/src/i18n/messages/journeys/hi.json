@@ -228,7 +228,7 @@
   "journeys.editor.cond.field": "संपर्क फ़ील्ड",
   "journeys.editor.cond.score": "लीड स्कोर",
   "journeys.editor.cond.tag": "टैग",
-  "journeys.editor.event": "प्रवेश के बाद की घटना",
+  "journeys.editor.event": "इवेंट",
   "journeys.editor.happened": "हुआ",
   "journeys.editor.didNotHappen": "नहीं हुआ",
   "journeys.editor.purpose": "उद्देश्य",
@@ -462,5 +462,11 @@
   "journeys.test.factsNever": "अभी इस जर्नी में नहीं: उनके किए पर आधारित शाखाएँ इस पर निर्भर हैं कि जुड़ने के बाद क्या होता है।",
   "journeys.outcome.waiting": "प्रतीक्षा में",
   "journeys.outcome.alreadyDone": "पहले ही हो चुका",
-  "journeys.outcome.alreadySent": "पहले ही भेजा गया"
+  "journeys.outcome.alreadySent": "पहले ही भेजा गया",
+  "journeys.trigger.eventRegistered": "इवेंट के लिए रजिस्टर किया",
+  "journeys.trigger.eventWaitlisted": "इवेंट की वेटलिस्ट में जुड़े",
+  "journeys.trigger.eventCancelled": "इवेंट रजिस्ट्रेशन रद्द किया",
+  "journeys.trigger.eventAttended": "इवेंट में आए",
+  "journeys.trigger.eventNoShow": "रजिस्टर किया पर नहीं आए",
+  "journeys.editor.anyEvent": "ब्रांड का कोई भी इवेंट"
 }

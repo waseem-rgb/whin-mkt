@@ -97,5 +97,7 @@
   "scoring.trigger.activity": "after new activity",
   "scoring.trigger.recompute": "on rescoring",
   "scoring.trigger.rules-changed": "rules changed",
-  "scoring.trigger.decay": "points faded with time"
+  "scoring.trigger.decay": "points faded with time",
+  "scoring.eventName.event-attended": "Came to an event",
+  "scoring.eventName.event-no-show": "Registered but did not come"
 }

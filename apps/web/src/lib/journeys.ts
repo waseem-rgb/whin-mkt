@@ -21,9 +21,16 @@ export const TRIGGER_KINDS = [
   'sms_replied',
   'purchase',
   'crm_stage_changed',
+  // M14-04: event triggers (optionally for one event).
+  'event_registered',
+  'event_waitlisted',
+  'event_cancelled',
+  'event_attended',
+  'event_no_show',
   'date',
   'manual',
 ] as const;
+export const EVENT_TRIGGER_KINDS: readonly TriggerKind[] = ['event_registered', 'event_waitlisted', 'event_cancelled', 'event_attended', 'event_no_show'];
 export type TriggerKind = (typeof TRIGGER_KINDS)[number];
 
 export const NODE_TYPES = ['send_email', 'send_whatsapp', 'send_sms', 'send_push', 'wait', 'branch', 'update_field', 'tag', 'list', 'lead_stage', 'assign_owner', 'create_task', 'notify', 'crm', 'ad_audience', 'webhook', 'exit'] as const;
@@ -45,7 +52,7 @@ export type Condition =
   | { kind: 'event'; event: string; happened: boolean }
   | { kind: 'tag'; tag: string; has: boolean };
 
-export type Trigger = { kind: TriggerKind; formId?: string | null; pageId?: string | null; segmentId?: string | null; stage?: string | null; atLeast?: number | null; source?: 'any' | 'finance' | 'manual'; minAmount?: string | null; field?: string | null; offsetDays?: number; time?: string };
+export type Trigger = { kind: TriggerKind; formId?: string | null; pageId?: string | null; segmentId?: string | null; stage?: string | null; atLeast?: number | null; source?: 'any' | 'finance' | 'manual'; minAmount?: string | null; field?: string | null; offsetDays?: number; time?: string; eventId?: string | null };
 export type Entry = { reEntry: 'never' | 'after_exit' | 'after_days'; days?: number };
 export type JourneyNode = { id: string; type: NodeType; position: { x: number; y: number }; config: Record<string, unknown> };
 export type JourneyEdge = { from: string; to: string; branch?: 'yes' | 'no' };
@@ -138,6 +145,8 @@ export type JourneyOptions = {
   dateFields: { key: string; label: string }[];
   customFields: { key: string; label: string; type: string }[];
   campaigns: { id: string; name: string; brandId: string | null }[];
+  /** M14-04: the brands' events, for the event triggers. */
+  events?: { id: string; brandId: string; name: string }[];
 };
 export type JourneySettings = { capMessages: number; capDays: number; webhookHosts: string[]; webhookSecretLast4: string | null; updatedBy: string | null; updatedAt: string | null; canEdit: boolean };
 export type TestResult = {
@@ -187,6 +196,11 @@ export const TRIGGER_ICON: Record<TriggerKind, IconName> = {
   sms_replied: 'phone',
   purchase: 'invoices',
   crm_stage_changed: 'external',
+  event_registered: 'calendar',
+  event_waitlisted: 'clock',
+  event_cancelled: 'close',
+  event_attended: 'check',
+  event_no_show: 'person',
   date: 'calendar',
   manual: 'person',
 };

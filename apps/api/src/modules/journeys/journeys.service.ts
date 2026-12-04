@@ -231,6 +231,8 @@ export class JourneysService {
       );
       const forms = await client.query<{ id: string; brand_id: string; name: string }>(`SELECT id, brand_id, name FROM forms.forms WHERE brand_id = ANY($1::uuid[]) AND status <> 'archived' ORDER BY name`, [ids]);
       const pages = await client.query<{ id: string; brand_id: string; name: string }>(`SELECT id, brand_id, name FROM pages.pages WHERE brand_id = ANY($1::uuid[]) AND status <> 'archived' ORDER BY name`, [ids]);
+      // M14-04: events for the event triggers (newest first).
+      const events = await client.query<{ id: string; brand_id: string; name: string }>(`SELECT id, brand_id, name FROM events.events WHERE brand_id = ANY($1::uuid[]) AND status <> 'cancelled' ORDER BY starts_at DESC LIMIT 200`, [ids]);
       const segments = await client.query<{ id: string; brand_id: string | null; name: string; kind: string }>(
         `SELECT id, brand_id, name, kind FROM segments.segments WHERE status = 'active' AND (brand_id IS NULL OR brand_id = ANY($1::uuid[])) ORDER BY name`,
         [ids],
@@ -244,6 +246,7 @@ export class JourneysService {
         whatsapp: whatsapp.rows.map((item) => ({ brandId: item.brand_id, name: item.meta_name, language: item.language, category: item.category, label: item.label })),
         forms: forms.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),
         pages: pages.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),
+        events: events.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),
         segments: segments.rows.filter((item) => item.kind === 'segment').map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),
         lists: segments.rows.filter((item) => item.kind === 'list').map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),
         members: company.brandIds === null ? members.rows : [],
@@ -263,6 +266,7 @@ export class JourneysService {
     const trigger = definition.trigger;
     if (trigger.formId && !(await client.query('SELECT 1 FROM forms.forms WHERE id = $1 AND brand_id = $2', [trigger.formId, brandId])).rowCount) bad('trigger.formId');
     if (trigger.pageId && !(await client.query('SELECT 1 FROM pages.pages WHERE id = $1 AND brand_id = $2', [trigger.pageId, brandId])).rowCount) bad('trigger.pageId');
+    if (trigger.eventId && !(await client.query('SELECT 1 FROM events.events WHERE id = $1 AND brand_id = $2', [trigger.eventId, brandId])).rowCount) bad('trigger.eventId');
     if (trigger.segmentId && !(await client.query(`SELECT 1 FROM segments.segments WHERE id = $1 AND kind = 'segment' AND status = 'active' AND (brand_id IS NULL OR brand_id = $2)`, [trigger.segmentId, brandId])).rowCount) bad('trigger.segmentId');
     if (trigger.kind === 'date' && trigger.field && !(await client.query(`SELECT 1 FROM contacts.custom_fields WHERE key = $1 AND type = 'date' AND status = 'active'`, [trigger.field])).rowCount) bad('trigger.field');
     const settings = (await client.query<{ webhook_hosts: string[]; webhook_secret_last4: string | null }>('SELECT webhook_hosts, webhook_secret_last4 FROM journeys.settings')).rows[0];
