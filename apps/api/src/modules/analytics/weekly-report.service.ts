@@ -195,7 +195,7 @@ export class WeeklyReportService implements OnModuleInit, OnModuleDestroy {
     this.registry.register<Record<string, never>>({
       name: ANALYST_FIGURES_TOOL,
       description: 'The week\'s aggregated marketing figures (totals per currency, campaign and lead source, this week and last week, best and worst, signals). Counts and amounts only: no person.',
-      agentScope: ['analyst', 'copilot'],
+      agentScope: ['analyst', 'copilot', 'assistant'],
       permission: 'analytics:view',
       kind: 'read',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },

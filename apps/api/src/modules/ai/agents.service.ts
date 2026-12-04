@@ -19,7 +19,7 @@ import type { Decider, RequestForType, RequestTypeDefinition } from '../inbox/in
 import { InboxService } from '../inbox/inbox.service.js';
 import { AiGateway } from './ai-gateway.js';
 import { type AgentSettings, AiSettingsService } from './ai-settings.service.js';
-import { type AgentKey, AGENTS, isAgentKey } from './agents.js';
+import { type AgentKey, AGENTS, ASSISTANT, isAgentKey } from './agents.js';
 import { frame } from './injection.js';
 import type { AiMessage } from './providers.js';
 import { type AiFeature, countUse, purposeTag } from './ai-scope.js';
@@ -292,7 +292,10 @@ export class AgentsService implements OnModuleInit {
       const proposal = { tool: tool.name, input: maskPersonalData(call.input), wouldDo: tool.preview?.(call.input) ?? null };
       if (settings.autonomy === 'suggest') return log({ outcome: 'suggested', output: proposal }, usage, client);
       if (call.dryRun) return log({ outcome: 'dry_run', output: { ...proposal, autonomy: settings.autonomy } }, usage, client);
-      if (settings.autonomy === 'approve') {
+      // M17-04 (WD-224): an outside assistant never sends or spends on its own: such a tool always
+      // waits for approval, whatever the autonomy says.
+      const mustAsk = call.agent === ASSISTANT && (Boolean(usage.sends) || compareAmounts(usage.spend ?? '0', '0') > 0 || tool.limits?.sends !== undefined || tool.limits?.spend !== undefined);
+      if (settings.autonomy === 'approve' || mustAsk) {
         const stepId = await this.insertPendingStep(client, call, tool);
         const requestId = await this.inbox.raise(client, {
           type: AGENT_ACTION_TYPE,
@@ -332,6 +335,34 @@ export class AgentsService implements OnModuleInit {
       await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: settled.outcome, code: settled.code ?? null, output: settled.output ?? null, usage: settled.outcome === 'executed' ? usage : {}, started });
       return settled;
     });
+  }
+
+  /**
+   * M17-04: one tool call from an outside assistant (the MCP server) for the person: a run of its
+   * own (visible in the run log) with one tool step, checked exactly as an agent's call
+   * (callTool: the person's permission and the agent role, schema, limits, caps, autonomy, audit).
+   * `only` limits it to the tools the person's token may use.
+   */
+  async assistantCall(company: CompanyContext, language: Language, name: string, input: Record<string, unknown>, only: string[]): Promise<ToolResult & { runId: string }> {
+    const runId = await this.database.inTenant(company.tenantId, async (client) => {
+      await this.ensureUsable(client, ASSISTANT);
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO ai.runs (agent, on_behalf_of, on_behalf_of_name, dry_run, input, purpose) VALUES ($1, $2, $3, false, $4, $5) RETURNING id`,
+        [ASSISTANT, company.userId, company.userName, `Tool call: ${name.slice(0, 80)}`, purposeTag()],
+      );
+      return rows[0]!.id;
+    });
+    try {
+      const result = await this.callTool({ runId, seq: 1, agent: ASSISTANT, company, language, dryRun: false, name, input, only });
+      await this.database.inTenant(company.tenantId, (client) =>
+        client.query(`UPDATE ai.runs SET status = 'done', outcome_code = $2, answer = $3, finished_at = now() WHERE id = $1`, [runId, result.code ?? null, JSON.stringify({ outcome: result.outcome })]),
+      );
+      return { ...result, runId };
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : 'internal_error';
+      await this.database.inTenant(company.tenantId, (client) => client.query(`UPDATE ai.runs SET status = 'failed', outcome_code = $2, finished_at = now() WHERE id = $1`, [runId, code]));
+      throw error;
+    }
   }
 
   private async settleStep(tenantId: string, runId: string, seq: number, step: { outcome: ToolOutcome; code?: string | null; output: unknown; usage: ToolUsage; started: number }): Promise<void> {

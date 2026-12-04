@@ -80,6 +80,8 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `scores:view` | See predicted conversion and churn scores with their reasons, and make segments by score | ✓ | ✓ | ✓ | – | – | – |
 | `scores:train` | Retrain the score models now | ✓ | ✓ | – | – | – | – |
 | `approvals:decide` | Approve, send back or reject requests in the Inbox | ✓ | ✓ | – | – | – | – |
+| `assistants:use` | Make and revoke your own assistant tokens, to use WHIN-MKT from an AI assistant (MCP) with your own permissions | ✓ | ✓ | ✓ | – | ✓ | – |
+| `assistants:manage` | See and revoke everyone’s assistant tokens in the company | ✓ | – | – | – | – | – |
 <!-- matrix:end -->
 
 ## How the API checks it

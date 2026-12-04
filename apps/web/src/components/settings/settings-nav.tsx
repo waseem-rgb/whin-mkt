@@ -28,6 +28,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'privacy-requests', label: t('privacy.nav'), href: '/settings/privacy-requests', permission: 'privacy:manage' },
     // M02-05: AI & agents (everyone reads; Owners change).
     { id: 'ai', label: t('ai.nav'), href: '/settings/ai' },
+    // M17-04: a person's assistant tokens (MCP).
+    { id: 'assistants', label: t('assistants.nav'), href: '/settings/assistants', permission: 'assistants:use' },
     // M02-06: brand voice and knowledge (content:view reads; brand:voice changes).
     { id: 'brand-voice', label: t('voice.nav'), href: '/settings/brand-voice', permission: 'content:view' },
     // M08-04: lead scoring (campaigns:view reads; company:edit changes).

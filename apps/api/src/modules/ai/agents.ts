@@ -1,13 +1,20 @@
 // M02-04, M02-05: the agent team (PRODUCT_PLAN §6) and each agent's defaults. The Compliance guard
 // is a gate, not an assistant: always on, never configurable, never run as an agent.
 
-export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social', 'copilot'] as const;
+export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social', 'copilot', 'assistant'] as const;
 export type AgentKey = (typeof AGENT_KEYS)[number];
 
 export const AUTONOMY = ['suggest', 'approve', 'limits'] as const;
 export type Autonomy = (typeof AUTONOMY)[number];
 
 export const COMPLIANCE_GUARD: AgentKey = 'compliance';
+
+/**
+ * M17-04: an outside AI assistant (Claude or another MCP client) driving WHIN-MKT for one person
+ * through the MCP server. Not run in the app (the assistant is the model); it acts only through
+ * registered tools, like every agent, with its own on/off switch, autonomy and daily caps.
+ */
+export const ASSISTANT: AgentKey = 'assistant';
 
 export type AgentProfile = {
   key: AgentKey;
@@ -99,6 +106,9 @@ export const AGENTS: Record<AgentKey, AgentProfile> = {
       '{"page":"countryPackCheck","pack":"IN","channel":"sms","category":"promotional","text":"..."}, {"page":"contacts","query":"..."}, {"page":"contact","id":"..."}, ' +
       '{"page":"segment","id":"..."}, {"page":"segments"}, {"page":"inbox"}, {"page":"aiSettings"}.',
   ),
+  // M17-04 (WD-224): its default is "Act with approval"; whatever its autonomy, a tool that would
+  // send or spend always waits for approval in the Inbox (agents.service.ts).
+  assistant: profile('assistant', 'Assistant (via MCP)', 'You are an outside AI assistant working for one person through the MCP server.', false),
 };
 
 export function isAgentKey(value: unknown): value is AgentKey {

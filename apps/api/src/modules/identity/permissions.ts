@@ -73,6 +73,9 @@ export const PERMISSION_INFO = {
   'scores:view': 'See predicted conversion and churn scores with their reasons, and make segments by score',
   'scores:train': 'Retrain the score models now',
   'approvals:decide': 'Approve, send back or reject requests in the Inbox',
+  // M17-04: the MCP server (an outside AI assistant acting as the person, with their permissions).
+  'assistants:use': 'Make and revoke your own assistant tokens, to use WHIN-MKT from an AI assistant (MCP) with your own permissions',
+  'assistants:manage': 'See and revoke everyone’s assistant tokens in the company',
 } as const;
 
 export type Permission = keyof typeof PERMISSION_INFO;
@@ -98,7 +101,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
   // Everything; sets limits and agent autonomy; approves above limits.
   owner: ALL,
   // Plan, budget, campaigns, approvals within limits, settings except roles, limits and agents.
-  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure', 'segments:include-non-consented'),
+  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure', 'segments:include-non-consented', 'assistants:manage'),
   // Creates content, segments, campaigns, journeys; sends within limits.
   marketer: [
     'users:view',
@@ -132,6 +135,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'surveys:send',
     'autopilot:view',
     'scores:view',
+    'assistants:use',
   ],
   // Reads reports and calendars. No contacts (personal data).
   viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view', 'loyalty:view', 'surveys:view', 'autopilot:view'],
@@ -159,6 +163,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'surveys:view',
     'surveys:edit',
     'surveys:send',
+    'assistants:use',
   ],
   // Drafts and proposes through registered tools; never approves, exports or configures.
   ai_agent: [

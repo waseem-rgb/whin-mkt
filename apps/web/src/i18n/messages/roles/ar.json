@@ -135,5 +135,8 @@
   "roles.permission.scoresView": "عرض الدرجات المتوقعة وأسبابها",
   "roles.permission.scoresTrain": "إعادة تدريب نماذج الدرجات",
   "roles.area.autopilot": "الطيار الآلي",
-  "roles.area.scores": "الدرجات المتوقعة"
+  "roles.area.scores": "الدرجات المتوقعة",
+  "roles.permission.assistantsUse": "استخدام WHIN-MKT من مساعد ذكاء اصطناعي برموزك الخاصة",
+  "roles.permission.assistantsManage": "عرض رموز المساعد للجميع وإلغاؤها",
+  "roles.area.assistants": "مساعدو الذكاء الاصطناعي (MCP)"
 }

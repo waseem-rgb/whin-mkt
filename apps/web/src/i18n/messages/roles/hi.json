@@ -135,5 +135,8 @@
   "roles.permission.scoresView": "अनुमानित स्कोर और उनके कारण देखें",
   "roles.permission.scoresTrain": "स्कोर मॉडल फिर से ट्रेन करें",
   "roles.area.autopilot": "ऑटोपायलट",
-  "roles.area.scores": "अनुमानित स्कोर"
+  "roles.area.scores": "अनुमानित स्कोर",
+  "roles.permission.assistantsUse": "अपने टोकन से AI असिस्टेंट में WHIN-MKT इस्तेमाल करें",
+  "roles.permission.assistantsManage": "सबके असिस्टेंट टोकन देखें और रद्द करें",
+  "roles.area.assistants": "AI असिस्टेंट (MCP)"
 }

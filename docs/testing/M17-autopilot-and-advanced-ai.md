@@ -10,7 +10,7 @@ Result: Pending
 | Browser / device | |
 | Companies used | India (Lotus Retail Pvt Ltd), UAE (Desert Bloom Trading LLC) |
 
-M17 wave 1 covers **M17-01** (Autopilot mode: your own mode with a company default, a weekly agent plan in the Inbox, one-tap approve / edit / skip, undo, a kill switch and a weekly outcome report), **M17-02** (send-time optimisation: each person's best time per channel, quiet hours respected, the audience's best time for new people, a control group to measure the lift) and **M17-03** (predicted "likely to buy" and "churn risk" scores with their top reasons, segments by score, a monthly retrain and a daily drift check). Everything is in the **AI agents** app (Menu → My work), on Home in Autopilot mode, and on each contact. The AI is the local fake provider: nothing leaves this Mac. Working decisions: WD-218 to WD-222 (`docs/compliance/working-decisions.md`). M17-04 (MCP server) is not in this wave.
+M17 wave 1 covers **M17-01** (Autopilot mode: your own mode with a company default, a weekly agent plan in the Inbox, one-tap approve / edit / skip, undo, a kill switch and a weekly outcome report), **M17-02** (send-time optimisation: each person's best time per channel, quiet hours respected, the audience's best time for new people, a control group to measure the lift) and **M17-03** (predicted "likely to buy" and "churn risk" scores with their top reasons, segments by score, a monthly retrain and a daily drift check). Everything is in the **AI agents** app (Menu → My work), on Home in Autopilot mode, and on each contact. The AI is the local fake provider: nothing leaves this Mac. Working decisions: WD-218 to WD-222 (`docs/compliance/working-decisions.md`). Wave 2 adds **M17-04** (MCP server: use WHIN-MKT from Claude or another AI assistant with your own token; WD-223, WD-224).
 
 ## Before you start
 
@@ -70,6 +70,69 @@ You test the main copy at http://localhost:3200. A review copy uses its own port
 8. Who may: **Rohan** (Viewer) and the **Agency** member do not see the Scores tab or scores on contacts; **Arjun** sees scores but has no Retrain now.
 9. Erasure: erase a scored contact (Audience → contact → Privacy → erase). Their scores and send-time profiles are deleted.
 
+## M17-04 · MCP server (use WHIN-MKT from an AI assistant)
+
+An AI assistant such as Claude can look things up in WHIN-MKT and propose changes for you. It works only as **you**, with **your** permissions, through a token you make and can revoke. It never sends, spends or publishes; changes wait in the Inbox. Everything stays on this Mac.
+
+**Make and revoke tokens**
+
+1. As **Arjun** (Marketer), Settings → **Assistants**. Expected: "AI assistants (MCP)", two short notes (acts only as you; never sends, spends or publishes) and an empty list.
+2. Press **Make a token**. Name: `Claude on my laptop`, Access: **Read only**, Expires after: **90 days**. Press **Make a token**. Expected: a window "Your token for “Claude on my laptop”" with a long token starting `whmkt_`, a **Copy** button, the server address (e.g. `http://localhost:4220/v1/mcp` on copy B) and the header to send. Copy the token into a private note for the steps below. Press **I have copied it**.
+3. Expected: the list shows the token's name, only its first characters (`whmkt_ab12…`), **Read only**, the expiry date, **Last used: Never**, **Calls: 0**, **Active**. The full token is never shown again (reload the page to check).
+4. Make a second token `Claude can propose`, Access **Read and propose changes**. Then try a sixth active token: after 5, "You already have 5 active assistant tokens."
+5. **Rohan** (Viewer) has no Assistants tab (Viewers cannot use assistants). **Priya** (Owner) sees everyone's tokens with a **Person** column and can revoke any of them; **Kavya** (Marketing manager) sees only her own.
+
+**Try it without an assistant (Terminal)**
+
+Replace `PASTE_YOUR_TOKEN` with the token you copied (keep it out of files you share), and 4200 with your copy's API port (4220 on copy B):
+
+```sh
+curl -s http://localhost:4200/v1/mcp -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer PASTE_YOUR_TOKEN' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+6. Expected: a list of tools: `contacts_search`, `contacts_count`, `segments_list`, `segments_preview`, `campaigns_list`, `analytics_weeklyFigures`, `countryPacks_check`. A **Read only** token never lists `segments_create` or `campaigns_draft`.
+7. Ask a question: `-d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"contacts_count","arguments":{"marketableFor":["email"]}}}'`. Expected: `"outcome": "executed"` and the totals (all contacts, how many you may email, how many are left out).
+8. Change one letter of the token and try again. Expected: HTTP 401 and "This assistant token is not valid…".
+
+**Connect a local assistant (example: Claude Desktop or Claude Code)**
+
+9. Most assistants start a local command (stdio). Add this to the assistant's MCP settings (Claude Desktop: Settings → Developer → Edit config, `claude_desktop_config.json`), with your own folder, port and token:
+
+```json
+{
+  "mcpServers": {
+    "whin-mkt": {
+      "command": "node",
+      "args": ["/Users/YOU/Projects/whinora-marketing/whin-mkt/apps/api/scripts/mcp-stdio.mjs"],
+      "env": {
+        "WHINMKT_MCP_URL": "http://localhost:4200/v1/mcp",
+        "WHINMKT_ASSISTANT_TOKEN": "PASTE_YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+   For Claude Code in Terminal: `claude mcp add whin-mkt -e WHINMKT_ASSISTANT_TOKEN=PASTE_YOUR_TOKEN -- node ~/Projects/whinora-marketing/whin-mkt/apps/api/scripts/mcp-stdio.mjs`. Assistants that speak HTTP directly can use the server address with the header `Authorization: Bearer PASTE_YOUR_TOKEN`.
+10. Restart the assistant and ask: "How many Lotus customers in India can I email?" and "List my draft campaigns". Expected: answers that match Audience and Campaigns in WHIN-MKT.
+
+**Changes wait for approval**
+
+11. With the **Read and propose changes** token, ask the assistant: "Make a draft campaign called Year-end test for sales by email" (or with curl: `"name":"campaigns_draft","arguments":{"name":"Year-end test","objective":"sales","channels":["email"]}`). Expected: the answer says the request **waits in the Inbox**; no campaign exists yet.
+12. As **Priya**, open the **Inbox**. Expected: "Assistant (via MCP): campaigns.draft", requested by the assistant **for Arjun**. Approve it. Expected: Campaigns shows **Year-end test** as a **Draft** (nothing is scheduled or sent; the campaign still needs its own approval, consent and the Compliance guard).
+13. As **Priya**, Settings → **AI & agents**: the agent **Assistant (via MCP)** is listed with "Act with approval", 20 actions a day, no sends, no spend. Set it to **Suggest only** and repeat step 11: the answer says nothing was changed. Switch it **off**: every assistant call answers "This agent is switched off". Put it back on **Act with approval**. (It is not offered in "Run a test agent": it is driven from the assistant.)
+
+**Audit, permissions, revoking**
+
+14. As **Priya**, Settings → **Audit log**. Expected: each assistant call as **Assistant (via MCP)** for Arjun (`run_tool`, or `refuse` with the reason for a refused call), and the tokens made and revoked (never the token itself). AI & agents → recent runs shows one run per call.
+15. Ask with the **Read only** token for something it may not do (curl `"name":"segments_create"`). Expected: `"outcome": "refused"`, `"code": "tool_not_allowed"`; nothing is made; the refusal is in the audit log.
+16. Make **Arjun** a Viewer (Settings → Users), then ask "search contacts named Asha". Expected: refused at once (Viewers cannot see contacts). Make him a Marketer again.
+17. On the Assistants page press **⋯ → Revoke** on a token and confirm. Expected: **Revoked**; the assistant using it gets "not valid" on its next call.
+18. Desert Bloom: as **Layla**, make a token and list campaigns with it. Expected: only Desert Bloom's campaigns, never Lotus's; Lotus tokens are not in her list. The page reads right to left in Arabic.
+19. Speed limit: more than 60 calls in a minute with one token answer "Too many attempts. Please wait a moment and try again." until the minute is over.
+
 ## Screens
 
-EN Lotus and AR Desert Bloom at 1440 px and 390 px: `screens/m17/` (Home with proposals, the weekly plan, send times, scores, a contact's predictions).
+EN Lotus and AR Desert Bloom at 1440 px and 390 px: `screens/m17/` (Home with proposals, the weekly plan, send times, scores, a contact's predictions; M17-04: `*-6-assistants-*` the token list and `*-7-assistant-make-*` making a token).

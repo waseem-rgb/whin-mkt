@@ -182,6 +182,9 @@ describe('roles and permissions (M00-05)', () => {
         // M16: the survey page and its answer (an invite token or the survey's public key).
         'GET /v1/public/surveys/:token',
         'POST /v1/public/surveys/:token/answer',
+        // M17-04: the MCP endpoint (a person's assistant token is the key; GET only says 405).
+        'GET /v1/mcp',
+        'POST /v1/mcp',
       ].sort());
     });
 

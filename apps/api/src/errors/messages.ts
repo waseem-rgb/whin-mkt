@@ -548,6 +548,22 @@ const MESSAGES = {
     ar: 'حارس الامتثال يفحص كل إرسال تلقائيًا؛ ولا يُشغَّل كوكيل.',
     hi: 'कंप्लायंस गार्ड हर भेजे जाने वाले संदेश को ख़ुद जाँचता है; इसे एजेंट की तरह नहीं चलाया जाता।',
   },
+  // M17-04: assistant tokens and the MCP server.
+  assistant_token_invalid: {
+    en: 'This assistant token is not valid: it is unknown, expired or revoked. Make a new one in Settings → Assistants.',
+    ar: 'رمز المساعد هذا غير صالح: غير معروف أو منتهي الصلاحية أو مُلغى. أنشئ رمزًا جديدًا من الإعدادات ← المساعدون.',
+    hi: 'यह असिस्टेंट टोकन मान्य नहीं है: अज्ञात, समाप्त या रद्द है। सेटिंग्स → असिस्टेंट में नया बनाएँ।',
+  },
+  assistant_token_limit: {
+    en: 'You already have 5 active assistant tokens. Revoke one before making another.',
+    ar: 'لديك بالفعل 5 رموز مساعد نشطة. ألغِ أحدها قبل إنشاء رمز آخر.',
+    hi: 'आपके पास पहले से 5 सक्रिय असिस्टेंट टोकन हैं। नया बनाने से पहले एक रद्द करें।',
+  },
+  assistant_token_revoked: {
+    en: 'This assistant token is already revoked.',
+    ar: 'رمز المساعد هذا مُلغى بالفعل.',
+    hi: 'यह असिस्टेंट टोकन पहले ही रद्द हो चुका है।',
+  },
   compliance_guard_locked: {
     en: 'The Compliance guard is always on and cannot be changed.',
     ar: 'حارس الامتثال يعمل دائمًا ولا يمكن تغييره.',

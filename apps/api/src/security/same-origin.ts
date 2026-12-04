@@ -60,6 +60,12 @@ const AD_LEAD_WEBHOOK_PATH = /^\/v1\/public\/(ad-leads|missed-calls|site-leads)\
 const JOURNEY_API_PATH = /^\/v1\/public\/journeys\/[0-9a-f-]{36}\/enrol$/;
 const SOCIAL_WEBHOOK_PATH = /^\/v1\/public\/social-webhooks\/[0-9a-f-]{36}$/;
 const PAYMENT_WEBHOOK_PATH = /^\/v1\/public\/payment-webhooks\/mock-gateway\/[0-9a-f-]{36}$/;
+/**
+ * M17-04: the MCP endpoint is called by AI assistants with a bearer token (never a cookie), so the
+ * token is the only key. A request that does carry an Origin (a browser page) must still come from
+ * the web app itself (DNS-rebinding protection the MCP specification asks for).
+ */
+export const MCP_PATH = /^\/v1\/mcp$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
@@ -83,6 +89,11 @@ export function sameOriginGuard(webOrigin: string) {
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();
+    if (request.method === 'POST' && MCP_PATH.test(request.path)) {
+      if (request.headers.origin !== undefined && request.headers.origin !== webOrigin) return refuse(request, response, 403, 'forbidden');
+      if (hasBody(request) && (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') return refuse(request, response, 415, 'unsupported_media_type');
+      return next();
+    }
     const origin = request.headers.origin;
     const fetchSite = request.headers['sec-fetch-site'];
     const sameOrigin = origin === webOrigin || (origin === undefined && fetchSite === 'same-origin');

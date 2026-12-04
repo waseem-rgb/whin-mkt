@@ -85,7 +85,7 @@ export class BuiltinTools implements OnModuleInit {
       },
       handler: async ({ company }, input) => {
         const rules: Record<string, unknown>[] = [];
-        if (input.country) rules.push({ type: 'field', field: 'country', operator: 'equals', value: input.country.toUpperCase() });
+        if (input.country) rules.push({ type: 'field', field: 'country', operator: 'in', value: [input.country.toUpperCase()] });
         if (input.city) rules.push({ type: 'field', field: 'city', operator: 'equals', value: input.city });
         if (input.tag) rules.push({ type: 'field', field: 'tags', operator: 'in', value: [input.tag.toLowerCase()] });
         // No filter: every contact (a group cannot be empty).

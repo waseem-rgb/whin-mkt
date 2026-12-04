@@ -61,6 +61,8 @@ export const PERMISSIONS = [
   'scores:view',
   'scores:train',
   'approvals:decide',
+  'assistants:use',
+  'assistants:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

@@ -98,5 +98,6 @@
   "ai.outcome.approved": "मंज़ूर",
   "ai.outcome.rejected": "अस्वीकार",
   "ai.outcome.refused": "सिस्टम ने मना किया",
-  "ai.agent.copilot": "WHIN AI कोपायलट"
+  "ai.agent.copilot": "WHIN AI कोपायलट",
+  "ai.agent.assistant": "असिस्टेंट (MCP से)"
 }

@@ -51,6 +51,10 @@ describe('permission matrix (M00-05)', () => {
     expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'autopilot:view'))).toEqual(['owner', 'marketing_manager', 'marketer', 'viewer']);
     expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'scores:view'))).toEqual(['owner', 'marketing_manager', 'marketer']);
     expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'scores:train'))).toEqual(['owner', 'marketing_manager']);
+    // M17-04: assistant tokens for the people who work in the app (never Viewers or the agents
+    // themselves); only Owners see and revoke everyone's.
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'assistants:use'))).toEqual(['owner', 'marketing_manager', 'marketer', 'agency']);
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'assistants:manage'))).toEqual(['owner']);
   });
 });
 

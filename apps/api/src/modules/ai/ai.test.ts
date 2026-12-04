@@ -417,7 +417,7 @@ describe('AI & agents settings (M02-05)', () => {
     const view = await marketer.get('/v1/ai/settings').expect(200);
     expect(view.body.provider).toMatchObject({ id: 'fake', region: 'local' });
     expect(view.body.settings).toEqual({ piiRedaction: true, aiProcessing: 'in-region-only', monthlyBudget: '25.00', budgetIsDefault: true });
-    expect(view.body.agents).toHaveLength(10);
+    expect(view.body.agents).toHaveLength(11);
     expect(view.body.agents.find((agent: { agent: string }) => agent.agent === 'compliance')).toMatchObject({ enabled: true, locked: true });
 
     await marketer.patch('/v1/ai/settings').send({ piiRedaction: false }).expect(403);

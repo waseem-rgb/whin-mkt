@@ -135,5 +135,8 @@
   "roles.permission.scoresView": "See predicted scores and their reasons",
   "roles.permission.scoresTrain": "Retrain the score models",
   "roles.area.autopilot": "Autopilot",
-  "roles.area.scores": "Predicted scores"
+  "roles.area.scores": "Predicted scores",
+  "roles.permission.assistantsUse": "Use WHIN-MKT from an AI assistant with your own tokens",
+  "roles.permission.assistantsManage": "See and revoke everyone’s assistant tokens",
+  "roles.area.assistants": "AI assistants (MCP)"
 }

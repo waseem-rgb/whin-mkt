@@ -63,6 +63,8 @@ const AGENT_KEYS: Record<string, MessageKey> = {
   lead: 'ai.agent.lead',
   analyst: 'ai.agent.analyst',
   social: 'ai.agent.social',
+  // M17-04: an outside assistant through the MCP server (Settings → Assistants).
+  assistant: 'ai.agent.assistant',
 };
 const AUTONOMY_KEYS: Record<Autonomy, { label: MessageKey; help: MessageKey }> = {
   suggest: { label: 'ai.autonomy.suggest', help: 'ai.autonomy.suggestHelp' },
@@ -371,7 +373,8 @@ function AgentSheet(props: { row: AgentRow; currency: string; onClose: () => voi
 /** Owners: try an agent through the runtime. A dry run (the default) changes nothing. */
 function TestRun(props: { agents: AgentRow[] }) {
   const { t } = useI18n();
-  const runnable = props.agents.filter((row) => !row.locked);
+  // M17-04: the outside assistant is driven from the assistant itself, never run here.
+  const runnable = props.agents.filter((row) => !row.locked && row.agent !== 'assistant');
   const [agent, setAgent] = useState('audience');
   const [input, setInput] = useState('');
   const [dryRun, setDryRun] = useState(true);
