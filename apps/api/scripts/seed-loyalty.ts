@@ -136,7 +136,7 @@ export async function seedLoyaltySamples(client: pg.Client, country: 'IN' | 'AE'
     await client.query(
       `INSERT INTO loyalty.ledger (tenant_id, member_id, kind, points, source, source_ref, idem_key, amount, currency, expires_at, multiplier, created_at, sample)
        VALUES ($1, $2, 'earn', $3, 'mkt_purchase', $4, $5, $6, $7, $8, 1, $9, true) ON CONFLICT DO NOTHING`,
-      [tenantId, memberId, points, `order:${order}`, `mkt:order:${order}:earn`, row.amount, currency, expires, row.occurred_at],
+      [tenantId, memberId, points, `${row.contact_id}:order:${order}`, `mkt:${row.contact_id}:order:${order}:earn`, row.amount, currency, expires, row.occurred_at],
     );
   }
   const memberOf = async (name: string) => {
@@ -175,7 +175,7 @@ export async function seedLoyaltySamples(client: pg.Client, country: 'IN' | 'AE'
       await client.query(
         `INSERT INTO loyalty.referrals (id, tenant_id, referrer_member_id, friend_contact_id, via, status, purchase_ref, purchase_amount, purchase_currency, purchase_at, rewarded_at, device_hash, ip_hash, created_at, sample)
          VALUES ($1, $2, $3, $4, 'link', 'rewarded', $5, $6, 'INR', $7, $7, $8, $9, $10, true)`,
-        [id, tenantId, aarav.member, rohan.contact.id, `order:${first.order}`, first.amount, first.occurred_at, hex('device-rohan'), hex('ip-rohan'), new Date(first.occurred_at.getTime() - 5 * day)],
+        [id, tenantId, aarav.member, rohan.contact.id, `${rohan.contact.id}:order:${first.order}`, first.amount, first.occurred_at, hex('device-rohan'), hex('ip-rohan'), new Date(first.occurred_at.getTime() - 5 * day)],
       );
       await client.query(`INSERT INTO loyalty.ledger (tenant_id, member_id, kind, points, source, source_ref, idem_key, created_at, sample) VALUES ($1, $2, 'referral', 500, 'referral', $3, $4, $5, true), ($1, $6, 'referral', 250, 'referral', $3, $7, $5, true)`, [tenantId, aarav.member, `referral:${id}`, `referral:${id}:referrer`, first.occurred_at, rohan.member, `referral:${id}:friend`]);
       await client.query(`INSERT INTO loyalty.messages (tenant_id, member_id, kind, key, status, created_at, sample) VALUES ($1, $2, 'referral_rewarded', $3, 'sent', $4, true)`, [tenantId, aarav.member, `referral:${id}:${aarav.member}`, first.occurred_at]);
@@ -187,7 +187,7 @@ export async function seedLoyaltySamples(client: pg.Client, country: 'IN' | 'AE'
       await client.query(
         `INSERT INTO loyalty.referrals (id, tenant_id, referrer_member_id, friend_contact_id, via, status, flags, purchase_ref, purchase_amount, purchase_currency, purchase_at, device_hash, ip_hash, created_at, sample)
          VALUES ($1, $2, $3, $4, 'link', 'flagged', '{same_device,same_network}', $5, $6, 'INR', $7, $8, $9, $10, true)`,
-        [SEED_LOYALTY.flaggedReferral, tenantId, kabir.member, riya.contact.id, first ? `order:${first.order}` : null, first?.amount ?? null, first?.occurred_at ?? null, hex('device-kabir'), hex('ip-kabir'), new Date((first?.occurred_at ?? now).getTime() - 3 * day)],
+        [SEED_LOYALTY.flaggedReferral, tenantId, kabir.member, riya.contact.id, first ? `${riya.contact.id}:order:${first.order}` : null, first?.amount ?? null, first?.occurred_at ?? null, hex('device-kabir'), hex('ip-kabir'), new Date((first?.occurred_at ?? now).getTime() - 3 * day)],
       );
     }
     const neha = await contact('Neha Agarwal');

@@ -258,17 +258,18 @@ export class LoyaltyService {
     const { source } = objectWithOnly(body, ['source']);
     if (source !== 'mkt' && source !== 'finance') throw ApiError.invalidFields([{ field: 'source', code: 'invalid_choice' }]);
     const mails: Mail[] = [];
-    const current = await this.database.inTenant(company.tenantId, async (client) => {
-      const programme = await this.programmeOrFail(client);
-      if (programme.source === source) return programme;
-      if (source === 'finance' && !(await financeConnected(client))) throw new ApiError(409, 'loyalty_finance_not_connected');
-      return null;
-    });
-    if (current) return this.programmeView(current);
-    // Catch up with WHIN-MKT purchases recorded before the switch.
-    await this.database.inTenant(company.tenantId, (client) => this.engine.processMkt(client, now, mails));
+    // One transaction, the programme locked: the catch-up with WHIN-MKT purchases recorded before
+    // the switch and the switch itself (no purchase falls between the two).
     const view = await this.database.inTenant(company.tenantId, async (client) => {
       const programme = await this.programmeOrFail(client, true);
+      if (programme.source === source) return this.programmeView(programme);
+      if (source === 'finance' && !(await financeConnected(client))) throw new ApiError(409, 'loyalty_finance_not_connected');
+      for (let batch = 0, cursor = programme.mkt_cursor; batch < 50; batch++) {
+        await this.engine.processMkt(client, now, mails);
+        const next = (await loadProgramme(client))!.mkt_cursor;
+        if (next === cursor) break;
+        cursor = next;
+      }
       await client.query(`UPDATE loyalty.programmes SET source = $2, source_since = $3, finance_cursors = CASE WHEN $2 = 'finance' THEN '{}'::jsonb ELSE finance_cursors END, updated_by = $4, updated_at = $3 WHERE id = $1`, [programme.id, source, now, company.userId]);
       await this.audit.record(client, { action: 'update', record: { type: 'loyalty_programme', id: programme.id }, before: { source: programme.source }, after: { source, cutOver: now.toISOString() } });
       return this.programmeView((await loadProgramme(client))!);
@@ -593,17 +594,20 @@ export class LoyaltyService {
     return { id: made.id, code: made.code, delivery: made.linked ? 'credit_note' : 'code', status: status.status, creditNote: status.credit_note_number, balance: made.balance };
   }
 
-  /** POST /v1/loyalty/redemptions/:id/cancel (loyalty:edit): an unused code; the points come back. */
+  /** POST /v1/loyalty/redemptions/:id/cancel (loyalty:edit): an unused, valid code or a reward waiting for its credit note; the points come back. */
   async cancelRedemption(company: CompanyContext, id: string, now = new Date()) {
     if (!isUuid(id)) throw ApiError.notFound();
     return this.database.inTenant(company.tenantId, async (client) => {
       const programme = await this.programmeOrFail(client);
-      const row = (await client.query<{ id: string; member_id: string; points: number; status: string; delivery: string }>(`SELECT id, member_id, points, status, delivery FROM loyalty.redemptions WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      const row = (await client.query<{ id: string; member_id: string; points: number; status: string; delivery: string; expires_at: Date | null }>(`SELECT id, member_id, points, status, delivery, expires_at FROM loyalty.redemptions WHERE id = $1 FOR UPDATE`, [id])).rows[0];
       if (!row) throw ApiError.notFound();
-      if (row.status !== 'issued' || row.delivery !== 'code') throw new ApiError(409, 'loyalty_redemption_not_cancellable');
+      // An unused code that is still valid (WD-210: one past its date gives nothing back), or a
+      // reward still waiting for its WHIN-Finance credit note (none was made: the points come back).
+      const openCode = row.status === 'issued' && row.delivery === 'code' && !(row.expires_at && row.expires_at <= now);
+      if (!openCode && row.status !== 'pending_credit_note') throw new ApiError(409, 'loyalty_redemption_not_cancellable');
       await client.query(`UPDATE loyalty.redemptions SET status = 'cancelled', updated_at = $2 WHERE id = $1`, [id, now]);
       await post(client, { memberId: row.member_id, kind: 'adjust', points: row.points, source: 'redemption_cancelled', sourceRef: `redemption:${id}`, idemKey: `redeem:${id}:cancel`, expiresAt: creditExpiry(programme, now), createdBy: company.userId, at: now });
-      await this.audit.record(client, { action: 'cancel', record: { type: 'loyalty_redemption', id }, before: { status: 'issued' }, after: { status: 'cancelled', pointsBack: row.points } });
+      await this.audit.record(client, { action: 'cancel', record: { type: 'loyalty_redemption', id }, before: { status: row.status }, after: { status: 'cancelled', pointsBack: row.points } });
       return { status: 'cancelled' };
     });
   }

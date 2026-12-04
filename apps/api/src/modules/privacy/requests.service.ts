@@ -669,7 +669,9 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
         [row.contact_id, contact.email ?? null],
       );
       // M15 (WD-212): their loyalty membership closes (its referral code and short link stop); the
-      // points ledger keeps only amounts; the device and network hashes of their referrals go.
+      // points ledger keeps only amounts and ids (its free-text notes are blanked); the device and
+      // network hashes of their referrals go.
+      await client.query(`SELECT loyalty.erase_ledger_notes($1)`, [row.contact_id]);
       await client.query(`UPDATE tracking.links SET status = 'archived' WHERE id IN (SELECT referral_link_id FROM loyalty.members WHERE contact_id = $1 AND referral_link_id IS NOT NULL)`, [row.contact_id]);
       await client.query(`UPDATE loyalty.members SET status = 'closed', referral_code = NULL, referral_short_url = NULL, updated_at = now() WHERE contact_id = $1`, [row.contact_id]);
       await client.query(

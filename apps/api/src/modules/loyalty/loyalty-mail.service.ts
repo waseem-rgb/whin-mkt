@@ -3,7 +3,8 @@
 // the Compliance guard decide). WD-209: messages about the member's own account (a reward code,
 // points about to expire, a referral reward) are transactional; a tier change advertises benefits,
 // so it is marketing: it needs email consent and carries the unsubscribe link (and the country's
-// promotional rules apply). Each message is kept once per key (loyalty.messages).
+// promotional rules apply). Each message is kept once per key (loyalty.messages): the key is claimed
+// (status "pending") before anything is sent, so two runs at once never send the same email twice.
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { ChannelsService } from '../email/channels.service.js';
@@ -62,18 +63,20 @@ export class LoyaltyMailService {
 
   /** Sends one message once per key. Never throws (what it reports stands either way). */
   async send(tenantId: string, memberId: string, kind: LoyaltyMailKind, key: string, facts: MailFacts, now = new Date()): Promise<'sent' | 'blocked' | 'failed' | 'already'> {
+    let claimed = false;
     try {
+      claimed = await this.claim(tenantId, memberId, kind, key);
+      if (!claimed) return 'already';
       return await this.sendOrThrow(tenantId, memberId, kind, key, facts, now);
     } catch (error) {
       this.logger.warn(`Loyalty email failed: ${(error as Error).message.split('\n')[0]}`);
-      await this.log(tenantId, memberId, kind, key, 'failed', [{ code: 'loyalty_email_failed' }], null).catch(() => {});
+      if (claimed) await this.log(tenantId, memberId, kind, key, 'failed', [{ code: 'loyalty_email_failed' }], null).catch(() => {});
       return 'failed';
     }
   }
 
   private async sendOrThrow(tenantId: string, memberId: string, kind: LoyaltyMailKind, key: string, facts: MailFacts, now: Date) {
     const setup = await this.database.inTenant(tenantId, async (client) => {
-      if ((await client.query('SELECT 1 FROM loyalty.messages WHERE key = $1', [key])).rowCount) return 'already' as const;
       const row = (
         await client.query<{ contact_id: string; email: string | null; first_name: string | null; display_name: string; language: Lang; brand_id: string; brand_name: string; name: Record<string, string>; balance: number }>(
           `SELECT m.contact_id, c.email, c.first_name, c.display_name, c.language, p.brand_id, b.name AS brand_name, p.name,
@@ -87,7 +90,6 @@ export class LoyaltyMailService {
       const domain = (await client.query<{ domain: string }>(`SELECT domain FROM email.sending_domains WHERE brand_id = $1 ORDER BY (status = 'verified') DESC, domain LIMIT 1`, [row.brand_id])).rows[0]?.domain ?? null;
       return { row, domain, config: await this.channels.configRow(client, row.brand_id) };
     });
-    if (setup === 'already') return 'already' as const;
     if (!setup?.row.email) {
       await this.log(tenantId, memberId, kind, key, 'blocked', [{ code: 'loyalty_no_email' }], null);
       return 'blocked' as const;
@@ -122,9 +124,17 @@ export class LoyaltyMailService {
     return status;
   }
 
-  private async log(tenantId: string, memberId: string, kind: LoyaltyMailKind, key: string, status: string, reasons: unknown[], messageId: string | null) {
+  /** Claims the key (a "pending" row); false when it was claimed before. */
+  private async claim(tenantId: string, memberId: string, kind: LoyaltyMailKind, key: string): Promise<boolean> {
+    return this.database.inTenant(tenantId, async (client) =>
+      Boolean((await client.query(`INSERT INTO loyalty.messages (member_id, kind, key, status) VALUES ($1, $2, $3, 'pending') ON CONFLICT (tenant_id, key) DO NOTHING`, [memberId, kind, key.slice(0, 200)])).rowCount),
+    );
+  }
+
+  /** What became of a claimed message. */
+  private async log(tenantId: string, _memberId: string, _kind: LoyaltyMailKind, key: string, status: string, reasons: unknown[], messageId: string | null) {
     await this.database.inTenant(tenantId, (client) =>
-      client.query(`INSERT INTO loyalty.messages (member_id, kind, key, status, reasons, provider_message_id) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (tenant_id, key) DO NOTHING`, [memberId, kind, key.slice(0, 200), status, JSON.stringify(reasons), messageId?.slice(0, 300) ?? null]),
+      client.query(`UPDATE loyalty.messages SET status = $2, reasons = $3, provider_message_id = $4 WHERE key = $1 AND status = 'pending'`, [key.slice(0, 200), status, JSON.stringify(reasons), messageId?.slice(0, 300) ?? null]),
     );
   }
 }

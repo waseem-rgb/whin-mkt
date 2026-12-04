@@ -183,6 +183,31 @@ describe('Loyalty, rewards and referrals (M15)', () => {
     expect(audit).toEqual(['create', 'update']);
   });
 
+  it("an order number is the contact's own: the same number for two contacts earns twice; another contact's refund takes nothing", async () => {
+    const first = await newContact(owner);
+    const second = await newContact(owner);
+    const stranger = await newContact(owner);
+    const order = `SAME-${tag}`;
+    await buy(owner, first.id, order, '3000.00');
+    await buy(owner, second.id, order, '2000.00');
+    await run();
+    expect((await memberOf(owner, first.id))!.balance).toBe(30);
+    expect((await memberOf(owner, second.id))!.balance).toBe(20);
+    // A refund recorded on another contact with that order number touches nobody else's points.
+    await refund(owner, stranger.id, order, '3000.00');
+    await run();
+    expect((await memberOf(owner, first.id))!.balance).toBe(30);
+    expect((await memberOf(owner, second.id))!.balance).toBe(20);
+    expect(await memberOf(owner, stranger.id)).toBeNull();
+    // The second contact's own refund takes back only their points.
+    await refund(owner, second.id, order, '2000.00');
+    await run();
+    expect((await memberOf(owner, second.id))!.balance).toBe(0);
+    expect((await memberOf(owner, first.id))!.balance).toBe(30);
+    const keys = await asAdmin(async (client) => (await client.query<{ idem_key: string }>(`SELECT idem_key FROM loyalty.ledger WHERE kind = 'earn' AND source_ref LIKE $1 ORDER BY idem_key`, [`%:order:${order}`])).rows.map((row) => row.idem_key));
+    expect(keys.sort()).toEqual([`mkt:${first.id}:order:${order}:earn`, `mkt:${second.id}:order:${order}:earn`].sort());
+  });
+
   it('tiers: points in the period move a member up with the multiplier; the tier message is marketing (consent)', async () => {
     const person = await newContact(owner);
     await owner.post(`/v1/contacts/${person.id}/consent`).send({ purpose: 'email', status: 'given', source: 'manual' }).expect(201);
@@ -260,6 +285,11 @@ describe('Loyalty, rewards and referrals (M15)', () => {
     const second = (await marketer.post(`/v1/loyalty/members/${member.id}/redeem`).send({ rewardId: reward.id }).expect(201)).body;
     await marketer.post(`/v1/loyalty/redemptions/${second.id}/cancel`).expect(200);
     expect((await memberOf(marketer, person.id))!.balance).toBe(45);
+    // A code past its date (not yet marked expired by the daily run) cannot be cancelled (WD-210).
+    const third = (await marketer.post(`/v1/loyalty/members/${member.id}/redeem`).send({ rewardId: reward.id }).expect(201)).body;
+    await asAdmin((client) => client.query(`UPDATE loyalty.redemptions SET expires_at = now() - interval '1 minute' WHERE id = $1`, [third.id]));
+    expect((await marketer.post(`/v1/loyalty/redemptions/${third.id}/cancel`).expect(409)).body.error.code).toBe('loyalty_redemption_not_cancellable');
+    expect((await memberOf(marketer, person.id))!.balance).toBe(15);
     // A reward above the member's tier is not available.
     const tiers = (await owner.get('/v1/loyalty').expect(200)).body.tiers;
     const goldOnly = (await marketer.post('/v1/loyalty/rewards').send({ name: { en: `Gold gift ${tag}` }, pointsCost: 1, kind: 'fixed', value: '10', minTierId: tiers[1].id }).expect(201)).body;
@@ -308,8 +338,18 @@ describe('Loyalty, rewards and referrals (M15)', () => {
     const made = (await desert.post(`/v1/loyalty/members/${member.id}/redeem`).send({ rewardId: voucher.id }).expect(201)).body;
     expect(made).toMatchObject({ delivery: 'credit_note', status: 'issued', code: null, balance: 20 });
     expect(made.creditNote).toMatch(/^CN-MOCK-/);
+    // A reward whose credit note was made cannot be cancelled; one still waiting for it can (points back).
+    await desert.post(`/v1/loyalty/redemptions/${made.id}/cancel`).expect(409);
+    await asAdmin((client) => client.query(`UPDATE loyalty.redemptions SET status = 'pending_credit_note', credit_note_number = NULL WHERE id = $1`, [made.id]));
+    await desert.post(`/v1/loyalty/redemptions/${made.id}/cancel`).expect(200);
+    expect((await memberOf(desert, person.id))!.balance).toBe(120);
     // Back to WHIN-MKT purchases (a new cut-over).
     await desert.post('/v1/loyalty/programme/source').send({ source: 'mkt' }).expect(200);
+    // A credit note still takes points back while WHIN-MKT is the source (WD-206): 150 AED of the invoice.
+    await asAdmin((client) => client.query(`INSERT INTO integrations.mock_records (tenant_id, system, kind, external_id, data) VALUES ($1, 'finance', 'credit_note', $2, $3)`, [DESERT_BLOOM_ID, `loy-${tag}-cn2`, JSON.stringify({ id: `loy-${tag}-cn2`, number: 'CN-2', status: 'posted', reference: 'y', customerId: 'cust-1', invoiceId: invoice.id, reason: 'Returned', amount: { amount: '150.00', currency: 'AED' }, createdAt: new Date().toISOString() })]));
+    await run(DESERT_BLOOM_ID);
+    await run(DESERT_BLOOM_ID);
+    expect((await memberOf(desert, person.id))!.balance).toBe(105);
   });
 
   // ------------------------------------------------------------------ M15-03

@@ -53,7 +53,7 @@ export type MemberDetail = {
   referredBy: { memberId: string; name: string; status: string } | null;
   ledger: { id: string; kind: string; points: number; source: string; sourceRef: string | null; note: string | null; amount: { amount: string; currency: string } | null; expiresAt: string | null; at: string }[];
   redemptions: { id: string; reward: Texts; points: number; kind: string; value: string; currency: string; delivery: 'code' | 'credit_note'; code: string | null; creditNote: string | null; status: string; expiresAt: string | null; usedAt: string | null; at: string; by: string }[];
-  messages: { id: string; kind: string; status: 'sent' | 'blocked' | 'failed'; reasons: string[]; at: string }[];
+  messages: { id: string; kind: string; status: 'sent' | 'blocked' | 'failed' | 'pending'; reasons: string[]; at: string }[];
   referrals: { id: string; status: string; flags: string[]; via: string; friend: string; at: string }[];
   rewards: Reward[];
 };
@@ -87,7 +87,7 @@ export const keyOf = (code: string) => code.replaceAll('_', '-');
 export const REWARD_TONE: Record<RewardState, Tone> = { active: 'success', scheduled: 'info', ended: 'neutral', out_of_stock: 'warning', archived: 'neutral' };
 export const REFERRAL_TONE: Record<ReferralStatus, Tone> = { signed_up: 'info', rewarded: 'success', flagged: 'warning', rejected: 'error', reversed: 'neutral' };
 export const REDEMPTION_TONE: Record<string, Tone> = { issued: 'info', used: 'success', expired: 'neutral', cancelled: 'neutral', pending_credit_note: 'warning' };
-export const MESSAGE_TONE: Record<string, Tone> = { sent: 'success', blocked: 'warning', failed: 'error' };
+export const MESSAGE_TONE: Record<string, Tone> = { sent: 'success', blocked: 'warning', failed: 'error', pending: 'info' };
 
 /** "+120" / "−40" (a real minus sign). */
 export function signedPoints(points: number): string {

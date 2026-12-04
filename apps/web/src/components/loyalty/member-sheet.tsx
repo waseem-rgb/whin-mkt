@@ -164,9 +164,9 @@ export function MemberSheet(props: { memberId: string; overview: LoyaltyOverview
                       </span>
                     </span>
                     <StatusChip tone={REDEMPTION_TONE[r.status] ?? 'neutral'}>{t(`loyalty.redemption.${keyOf(r.status)}` as MessageKey)}</StatusChip>
-                    {props.overview.can.edit && r.status === 'issued' && r.delivery === 'code' && (
+                    {props.overview.can.edit && ((r.status === 'issued' && r.delivery === 'code' && (!r.expiresAt || Date.parse(r.expiresAt) > Date.now())) || r.status === 'pending_credit_note') && (
                       <Button size="sm" variant="tertiary" loading={busy === r.id} onClick={() => void act(r.id, `/v1/loyalty/redemptions/${r.id}/cancel`, undefined, () => t('loyalty.saved'))}>
-                        {t('loyalty.member.cancelCode')}
+                        {t(r.status === 'pending_credit_note' ? 'loyalty.member.cancelPending' : 'loyalty.member.cancelCode')}
                       </Button>
                     )}
                   </li>
