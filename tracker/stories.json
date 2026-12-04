@@ -2491,14 +2491,14 @@
    ],
    "priority": "Must",
    "size": "S",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M16-03-feedback-to-segments-and-crm",
+   "startedAt": "2026-12-04",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15 closed (--force)."
   },
   {
    "id": "M17-01",
