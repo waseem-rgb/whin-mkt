@@ -234,5 +234,9 @@
   "contacts.event.event-cancelled": "Cancelled an event registration",
   "contacts.event.event-checked-in": "Checked in at an event",
   "contacts.event.event-attended": "Attended an event",
-  "contacts.event.event-no-show": "Did not come to an event"
+  "contacts.event.event-no-show": "Did not come to an event",
+  "contacts.event.purchase-refunded": "Purchase refunded",
+  "contacts.event.loyalty-reward-redeemed": "Loyalty reward redeemed",
+  "contacts.event.loyalty-tier-changed": "Loyalty tier changed",
+  "contacts.event.referral-signed-up": "Joined through a referral"
 }

@@ -234,5 +234,9 @@
   "contacts.event.event-cancelled": "इवेंट पंजीकरण रद्द किया",
   "contacts.event.event-checked-in": "इवेंट में चेक-इन किया",
   "contacts.event.event-attended": "इवेंट में शामिल हुए",
-  "contacts.event.event-no-show": "इवेंट में नहीं आए"
+  "contacts.event.event-no-show": "इवेंट में नहीं आए",
+  "contacts.event.purchase-refunded": "ख़रीदारी का रिफ़ंड",
+  "contacts.event.loyalty-reward-redeemed": "लॉयल्टी इनाम भुनाया",
+  "contacts.event.loyalty-tier-changed": "लॉयल्टी टियर बदला",
+  "contacts.event.referral-signed-up": "रेफ़रल से जुड़े"
 }

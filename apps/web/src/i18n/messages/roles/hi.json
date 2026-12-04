@@ -120,5 +120,9 @@
   "roles.permission.eventsView": "इवेंट और लाइव उपस्थिति देखें",
   "roles.permission.eventsEdit": "इवेंट बनाएँ, बदलें, प्रकाशित करें और रद्द करें",
   "roles.permission.eventsCheckin": "मेहमानों का चेक-इन करें और वॉक-इन दर्ज करें",
-  "roles.permission.eventsManage": "चेक-इन स्टाफ़ चुनें, क्षमता से ऊपर वॉक-इन की अनुमति दें और टिकट रिफ़ंड करें"
+  "roles.permission.eventsManage": "चेक-इन स्टाफ़ चुनें, क्षमता से ऊपर वॉक-इन की अनुमति दें और टिकट रिफ़ंड करें",
+  "roles.area.loyalty": "लॉयल्टी",
+  "roles.permission.loyaltyView": "लॉयल्टी प्रोग्राम, इनाम, टियर और रेफ़रल रिपोर्ट देखें",
+  "roles.permission.loyaltyEdit": "कमाई के नियम, टियर और इनाम बदलें; इनाम भुनाएँ और रेफ़रल दर्ज करें",
+  "roles.permission.loyaltyManage": "प्रोग्राम और उसका पॉइंट स्रोत बदलें, पॉइंट बदलें, फ़्लैग हुए रेफ़रल की समीक्षा करें"
 }

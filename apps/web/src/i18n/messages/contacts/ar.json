@@ -234,5 +234,9 @@
   "contacts.event.event-cancelled": "ألغى تسجيله في فعالية",
   "contacts.event.event-checked-in": "سجّل حضوره في فعالية",
   "contacts.event.event-attended": "حضر فعالية",
-  "contacts.event.event-no-show": "لم يحضر فعالية"
+  "contacts.event.event-no-show": "لم يحضر فعالية",
+  "contacts.event.purchase-refunded": "استرداد عملية شراء",
+  "contacts.event.loyalty-reward-redeemed": "استبدال مكافأة ولاء",
+  "contacts.event.loyalty-tier-changed": "تغيّر فئة الولاء",
+  "contacts.event.referral-signed-up": "انضم عبر إحالة"
 }

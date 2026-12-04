@@ -120,5 +120,9 @@
   "roles.permission.eventsView": "See events and live attendance",
   "roles.permission.eventsEdit": "Create, change, publish and cancel events",
   "roles.permission.eventsCheckin": "Check guests in and register walk-ins",
-  "roles.permission.eventsManage": "Choose check-in staff, let walk-ins in above capacity and refund tickets"
+  "roles.permission.eventsManage": "Choose check-in staff, let walk-ins in above capacity and refund tickets",
+  "roles.area.loyalty": "Loyalty",
+  "roles.permission.loyaltyView": "See the loyalty programme, rewards, tiers and the referral report",
+  "roles.permission.loyaltyEdit": "Change earn rules, tiers and rewards; redeem rewards and record referrals",
+  "roles.permission.loyaltyManage": "Change the programme and its points source, adjust points, review flagged referrals"
 }

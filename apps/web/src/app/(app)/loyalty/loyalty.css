@@ -1,0 +1,99 @@
+/* M15: Loyalty & referrals. Tokens and logical properties only. */
+.loyalty-stack {
+  display: grid;
+  gap: var(--sp-4);
+}
+.loyalty-form {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.loyalty-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+.loyalty-inline > * {
+  min-inline-size: 0;
+}
+.loyalty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.loyalty-search {
+  margin-block-end: var(--sp-3);
+}
+.loyalty-balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.loyalty-balance-value {
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  color: var(--text);
+}
+.loyalty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.loyalty-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-block-end: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+}
+.loyalty-list > li:last-child {
+  border-block-end: 0;
+}
+.loyalty-plus {
+  color: var(--success);
+  font-weight: 600;
+}
+.loyalty-minus {
+  color: var(--error);
+  font-weight: 600;
+}
+.loyalty-warn {
+  color: var(--warning);
+  font-weight: 600;
+}
+.loyalty-tiers {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.loyalty-tier {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+}
+.loyalty-tier > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.loyalty-tier p {
+  margin: 0;
+}
+/* A long consent sentence must not squeeze the box. */
+.field.checkbox.loyalty-consent {
+  align-items: flex-start;
+}
+.field.checkbox.loyalty-consent input {
+  flex: none;
+  margin-block-start: 3px;
+}

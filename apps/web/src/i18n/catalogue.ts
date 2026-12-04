@@ -63,6 +63,9 @@ import emailReportsHi from './messages/email-reports/hi.json';
 import eventsAr from './messages/events/ar.json';
 import eventsEn from './messages/events/en.json';
 import eventsHi from './messages/events/hi.json';
+import loyaltyAr from './messages/loyalty/ar.json';
+import loyaltyEn from './messages/loyalty/en.json';
+import loyaltyHi from './messages/loyalty/hi.json';
 import formsAr from './messages/forms/ar.json';
 import formsEn from './messages/forms/en.json';
 import formsHi from './messages/forms/hi.json';
@@ -174,6 +177,7 @@ const NAMESPACES = {
   emailReports: { en: emailReportsEn, ar: emailReportsAr, hi: emailReportsHi },
   events: { en: eventsEn, ar: eventsAr, hi: eventsHi },
   forms: { en: formsEn, ar: formsAr, hi: formsHi },
+  loyalty: { en: loyaltyEn, ar: loyaltyAr, hi: loyaltyHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
   imports: { en: importsEn, ar: importsAr, hi: importsHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
