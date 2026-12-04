@@ -165,6 +165,32 @@ describe('Event registration (M14-01)', () => {
     expect(url).toBe('/api/v1/public/events/ev_lotushome_diwali_01/register');
     expect(JSON.parse(String(init.body))).toMatchObject({ token: 'start-token', language: 'en', answers: { email: 'guest@lotus-guests.example' }, consents: [] });
   });
+  it('M14-02: offers the tickets, sends the chosen one with the promo code and an idempotency key, and goes to the payment page', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: 'pending_payment', token: 'tok', checkoutUrl: '/pay/mock/abc' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const paid: PublicEventPage = {
+      ...page,
+      hasPromo: true,
+      ticketTypes: [
+        { id: 't-vip', name: 'VIP preview', description: 'Early entry', kind: 'paid', price: '1499.00', currency: 'INR', state: 'on_sale' },
+        { id: 't-free', name: 'Showroom entry', description: '', kind: 'free', price: '0', currency: 'INR', state: 'sold_out' },
+      ],
+    };
+    renderIn('en', <EventRegistration event={paid} />);
+    expect((screen.getByRole('radio', { name: /Showroom entry/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('Sold out')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /VIP preview/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Promo code/ }), { target: { value: ' diwali10 ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /^Email/ }), { target: { value: 'guest@lotus-guests.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/pay/mock/abc'));
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({ ticketTypeId: 't-vip', promoCode: 'diwali10' });
+    expect(body.idempotencyKey).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+  });
 });
 
 describe('Events list (M14-01)', () => {

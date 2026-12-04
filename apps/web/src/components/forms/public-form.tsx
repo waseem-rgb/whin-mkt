@@ -6,6 +6,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { type PublicField, type PublicForm, type SubmitAnswer, solveProofOfWork, trackingFrom } from '@/lib/forms';
 
 type Values = Record<string, string | string[] | boolean>;
+type ExtraBody = Record<string, unknown>;
 
 /** Tells the embedding page (embed.js) how tall the form is, so its frame fits without a scroll bar. */
 function reportHeight(key: string) {
@@ -26,6 +27,12 @@ export function PublicFormView(props: {
   submitUrl?: string;
   /** M14-01: what to show once sent (the answer is that endpoint's); null keeps the form's own thank-you. */
   renderDone?: (answer: unknown) => ReactNode | null;
+  /** M14-02: more fields for that endpoint (the chosen ticket, a promo code, the idempotency key). */
+  extraBody?: () => ExtraBody;
+  /** M14-02: problems with those fields (their names), shown next to them by the caller. */
+  onFieldErrors?: (errors: Record<string, string>) => void;
+  /** M14-02: shown before the form's fields (the ticket choice). */
+  beforeFields?: ReactNode;
 }) {
   const { t } = useI18n();
   const form = props.form;
@@ -67,6 +74,7 @@ export function PublicFormView(props: {
       answers: values,
       consents: ticked,
       tracking: trackingFrom(search, window.location.href, document.referrer),
+      ...(props.extraBody ? props.extraBody() : {}),
     };
     try {
       const response = await fetch(props.submitUrl ?? `/api/v1/public/forms/${encodeURIComponent(form.key)}/submit`, {
@@ -78,7 +86,9 @@ export function PublicFormView(props: {
       const answer = (await response.json().catch(() => null)) as (SubmitAnswer & { error?: { code: string; message: string; fields?: { field: string; message: string }[] } }) | null;
       if (!response.ok) {
         const fields = answer?.error?.fields ?? [];
-        setErrors(Object.fromEntries(fields.map((field) => [field.field.replace(/^answers\./, ''), field.message])));
+        const byField = Object.fromEntries(fields.map((field) => [field.field.replace(/^answers\./, ''), field.message]));
+        setErrors(byField);
+        props.onFieldErrors?.(byField);
         setProblem(answer?.error?.message || t('forms.public.failed'));
         return;
       }
@@ -119,6 +129,7 @@ export function PublicFormView(props: {
     <form className="public-form" onSubmit={(event) => void submit(event)} noValidate>
       {form.title && <h1>{form.title}</h1>}
       {form.intro && <p className="muted">{form.intro}</p>}
+      {props.beforeFields}
       {form.fields.map((field) => (
         <FieldInput key={field.key} field={field} value={values[field.key]} error={errors[field.key]} onChange={(value) => set(field.key, value)} />
       ))}

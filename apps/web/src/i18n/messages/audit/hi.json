@@ -142,5 +142,10 @@
   "audit.type.adBudgetChange": "विज्ञापन बजट बदलाव",
   "audit.type.event": "इवेंट",
   "audit.type.eventRegistration": "इवेंट पंजीकरण",
-  "audit.type.eventStaff": "इवेंट चेक-इन स्टाफ़"
+  "audit.type.eventStaff": "इवेंट चेक-इन स्टाफ़",
+  "audit.type.eventTicketType": "इवेंट टिकट का प्रकार",
+  "audit.type.eventPromoCode": "इवेंट प्रोमो कोड",
+  "audit.type.eventOrder": "टिकट ऑर्डर",
+  "audit.type.eventRefund": "टिकट रिफ़ंड",
+  "audit.type.eventPaymentSettings": "भुगतान और रसीद की सेटिंग"
 }

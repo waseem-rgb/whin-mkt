@@ -120,5 +120,5 @@
   "roles.permission.eventsView": "इवेंट और लाइव उपस्थिति देखें",
   "roles.permission.eventsEdit": "इवेंट बनाएँ, बदलें, प्रकाशित करें और रद्द करें",
   "roles.permission.eventsCheckin": "मेहमानों का चेक-इन करें और वॉक-इन दर्ज करें",
-  "roles.permission.eventsManage": "चेक-इन स्टाफ़ चुनें और क्षमता से ऊपर वॉक-इन की अनुमति दें"
+  "roles.permission.eventsManage": "चेक-इन स्टाफ़ चुनें, क्षमता से ऊपर वॉक-इन की अनुमति दें और टिकट रिफ़ंड करें"
 }

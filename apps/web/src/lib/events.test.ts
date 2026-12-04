@@ -2,7 +2,7 @@
 // without a connection, the queue, the server's answers (first scan wins) and the store.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { applySync, bodyOf, type CheckInState, hashTicket, inputOf, localCounts, memoryStore, nextBatch, type Roster, readTicketText, SYNC_BATCH, scanTicket, stateFromRoster, type EventSummary } from './events';
+import { applySync, bodyOf, newIdempotencyKey, promoBodyOf, promoInputOf, ticketBodyOf, ticketInputOf, type CheckInState, hashTicket, inputOf, localCounts, memoryStore, nextBatch, type Roster, readTicketText, SYNC_BATCH, scanTicket, stateFromRoster, type EventSummary } from './events';
 
 const CODE = 'AbCdEf012345_-ghIJklmn';
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -153,5 +153,25 @@ describe('Public addresses (M14-01, M14-03)', () => {
     expect(isPublicPage('/checkin/e7e00000-0000-4000-8000-110000000001/manifest.webmanifest')).toBe(true);
     expect(isPublicPage('/checkin/e7e00000-0000-4000-8000-110000000001')).toBe(false);
     expect(isPublicPage('/events')).toBe(false);
+  });
+});
+
+describe('Tickets and promo codes in the form (M14-02)', () => {
+  it('turns the ticket form into the API body: free tickets cost 0, empty fields become null', () => {
+    const input = { ...ticketInputOf(null), name: { en: 'VIP preview' }, price: ' 1499.00 ', capacity: '10' };
+    expect(ticketBodyOf(input, 0)).toMatchObject({ kind: 'paid', price: '1499.00', capacity: 10, salesStartLocal: null, salesEndLocal: null, position: 0, status: 'active' });
+    expect(ticketBodyOf({ ...input, kind: 'free', capacity: '' }, 1)).toMatchObject({ kind: 'free', price: '0', capacity: null, position: 1 });
+  });
+
+  it('keeps a fixed discount as a decimal string and a percentage as a number', () => {
+    const input = { ...promoInputOf(null), code: ' diwali10 ', kind: 'percent' as const, value: '10' };
+    expect(promoBodyOf(input)).toMatchObject({ code: 'diwali10', kind: 'percent', value: 10, maxUses: null, validFromLocal: null });
+    expect(promoBodyOf({ ...input, kind: 'fixed', value: ' 150.50 ', maxUses: '20' })).toMatchObject({ kind: 'fixed', value: '150.50', maxUses: 20 });
+  });
+
+  it('makes an idempotency key the API accepts (16 to 64 letters, digits, - or _)', () => {
+    const key = newIdempotencyKey(() => '0f8e5b2c-1d3a-4b6c-9e7f-a1b2c3d4e5f6');
+    expect(key).toBe('reg-0f8e5b2c-1d3a-4b6c-9e7f-a1b2c3d4e5f6');
+    expect(newIdempotencyKey()).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
   });
 });

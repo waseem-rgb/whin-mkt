@@ -304,9 +304,17 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M14-01 | No "event block" inside M08 landing pages: a landing page links to the event's own page `/e/<key>` (button block); the event page cannot be embedded in another site (WD-189) | M14 wave 2 or later |
 | M14-01 | Calendar invite and QR attachments go through the mock and SMTP email adapters only; the HTTP providers (SES, SendGrid, Brevo, Mailgun) send the email without them (the ticket page link still works) | With live email providers |
 | M14-01 | Invites use UTC times (no VTIMEZONE block): calendars show the right moment in the reader's own zone, not the event's zone (WD-195). No reminder emails before the event yet | M14 wave 2 (reminders) |
-| M14-01 | Registration journeys: the contact timeline gets "Registered", "Cancelled" and "Checked in", but there are no M09 journey triggers on them yet | M14-04 |
+| M14-01 | ~~Registration journeys: no M09 journey triggers yet~~ Done in M14-04 (event triggers: registered, waitlisted, cancelled, came, did not come) | Done |
 | M14-01 | The event's time zone is typed (IANA name, e.g. Asia/Dubai), not chosen from a list; no recurring events, ticket prices, paid tickets, sessions/agenda or speakers | Later wave |
 | M14-03 | Camera scanning uses the browser's own QR reader (BarcodeDetector: Chrome and Edge on Android and desktop). On iPhone Safari and Firefox the staff type the code under the QR instead | When a scanning library is added |
 | M14-03 | The check-in app opens offline only after it was opened once online on that device (the service worker keeps it then); in development mode (`pnpm start:all`) offline reloads may miss files that change on each build | By design |
 | M14-03 | Live attendance and the check-in counts are polled every 10 seconds, not pushed | Later |
 | M14-03 | A ticket cannot be reissued (a new code) from the app, and a check-in cannot be undone | Later wave |
+| M14-02 | No real payment gateway: only the local mock (refused in production) and the WHIN-Finance mock. Card details, 3-D Secure, UPI, payouts and chargebacks are not modelled (WD-200) | With a live payment provider |
+| M14-02 | One ticket per registration (no baskets, no group bookings, no add-ons); a ticket's price and kind lock once sold; prices are tax included at one pack rate (WD-196) | Later wave |
+| M14-02 | Standalone receipts are payment receipts, not tax invoices; GST/VAT invoices only come from WHIN-Finance when linked. The tax rates in the packs must be checked by a person before production (WD-196) | Before production |
+| M14-02 | Ticket revenue is shown on the event's Orders tab only; the M10 ROI and attribution dashboards do not include event ticket revenue yet | M10 follow-up |
+| M14-02 | The payment worker (holds, receipts, late-payment refunds) runs inside the API every 15 seconds; while the API is stopped holds do not expire | When jobs run outside the API |
+| M14-04 | Online attendance is marked by hand from the webinar tool's list; there is no Zoom / Teams / Meet integration and no watch-time | With webinar integrations |
+| M14-04 | Follow-ups run once per event and attendance locks after; the survey is a link to an outside survey (no built-in survey or answers) | Later wave |
+| M14-04 | The built-in thank-you / missed-you emails have fixed texts in EN/AR/HI (not editable in the email builder); use a journey on the "came" / "did not come" triggers for custom content | Later wave |

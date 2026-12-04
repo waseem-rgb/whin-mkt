@@ -65,7 +65,7 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `events:view` | See events, their registration pages and live attendance (registrants’ names need contacts:view) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | `events:edit` | Create, change, publish and cancel events; cancel a registration | ✓ | ✓ | ✓ | – | ✓ | – |
 | `events:checkin` | Check guests in and register walk-ins at events where the person is staff | ✓ | ✓ | ✓ | – | ✓ | – |
-| `events:manage` | Choose each event’s check-in staff, check in at every event, let walk-ins in above capacity | ✓ | ✓ | – | – | – | – |
+| `events:manage` | Choose each event’s check-in staff, check in at every event, let walk-ins in above capacity, refund tickets, set the company details on receipts | ✓ | ✓ | – | – | – | – |
 | `agents:use` | Ask AI agents for drafts and proposals | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:configure` | Set each agent’s autonomy and limits | ✓ | – | – | – | – | – |
 | `approvals:decide` | Approve, send back or reject requests in the Inbox | ✓ | ✓ | – | – | – | – |

@@ -16,7 +16,14 @@
   "numberGrouping": "lakh",
   "tax": {
     "label": "GST",
-    "note": "GST is charged on invoices raised through WHIN-Finance; WHIN-MKT never calculates tax itself."
+    "note": "GST is charged on invoices raised through WHIN-Finance; WHIN-MKT never calculates tax itself.",
+    "registrationLabel": "GSTIN",
+    "eventTickets": {
+      "rate": "18",
+      "pricesIncludeTax": true,
+      "source": "CBIC GST rate schedule for services: admission to events, exhibitions and entertainment (SAC 9996), standard rate 18%. Working decision WD-196: checked by a person before production.",
+      "note": "Ticket prices are entered with GST included; a standalone receipt only shows the GST part inside the price. It is a payment receipt, not a tax invoice: tax invoices come from WHIN-Finance when it is linked."
+    }
   },
   "laws": [
     {

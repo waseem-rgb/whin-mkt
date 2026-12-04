@@ -65,3 +65,60 @@
   margin: 0;
   font-size: var(--fs-small);
 }
+
+/* M14-02: the ticket choice on the event page and the payment pages. */
+.event-ticket-choice {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.event-ticket-choice legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.event-ticket-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  cursor: pointer;
+}
+.event-ticket-option:has(input:checked) {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+.event-ticket-option[data-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.event-ticket-option input {
+  margin-block-start: var(--sp-1);
+  accent-color: var(--brand);
+}
+.event-ticket-text {
+  display: grid;
+  gap: var(--sp-1);
+}
+.event-ticket-price {
+  display: grid;
+  justify-items: end;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+.event-pay-summary {
+  display: grid;
+  gap: var(--sp-2);
+}
+.event-pay-total {
+  font-size: var(--fs-h1);
+  font-weight: 700;
+}
+.event-mock-note {
+  border-inline-start: 4px solid var(--warning);
+  padding-inline-start: var(--sp-3);
+}

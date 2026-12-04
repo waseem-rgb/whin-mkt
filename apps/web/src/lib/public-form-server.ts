@@ -3,7 +3,7 @@
 // fetch between them).
 import { cache } from 'react';
 import { isLocale, type Locale } from '@/i18n/locale-basics';
-import type { PublicEventPage, PublicTicket } from '@/lib/events';
+import type { MockCheckout, MockFinancePay, PublicEventPage, PublicTicket } from '@/lib/events';
 import type { PublicForm } from '@/lib/forms';
 import { SERVER_API_URL } from '@/lib/request-context';
 
@@ -63,4 +63,15 @@ async function publicEventLocale(url: URL): Promise<Locale | null> {
   if (parts[1] === 'ticket' && parts.length === 3) return (await loadPublicTicket(decodeURIComponent(parts[2]!), lang))?.language ?? (isLocale(lang) ? lang : null);
   if (parts.length !== 2) return null;
   return (await loadPublicEvent(decodeURIComponent(parts[1]!), lang))?.language ?? (isLocale(lang) ? lang : null);
+}
+
+/** M14-02: the local mock payment pages (/pay/mock/<token>, /pay/finance/<token>). */
+export async function loadMockPayment(kind: 'gateway' | 'finance', token: string): Promise<MockCheckout | MockFinancePay | null> {
+  try {
+    const path = kind === 'gateway' ? `mock-gateway/checkouts/${encodeURIComponent(token)}` : `mock-finance/pay/${encodeURIComponent(token)}`;
+    const response = await fetch(`${SERVER_API_URL}/v1/public/${path}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return response.ok ? ((await response.json()) as MockCheckout | MockFinancePay) : null;
+  } catch {
+    return null;
+  }
 }

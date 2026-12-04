@@ -142,5 +142,10 @@
   "audit.type.adBudgetChange": "تغيير ميزانية إعلان",
   "audit.type.event": "فعالية",
   "audit.type.eventRegistration": "تسجيل في فعالية",
-  "audit.type.eventStaff": "فريق تسجيل الحضور"
+  "audit.type.eventStaff": "فريق تسجيل الحضور",
+  "audit.type.eventTicketType": "نوع تذكرة الفعالية",
+  "audit.type.eventPromoCode": "رمز خصم الفعالية",
+  "audit.type.eventOrder": "طلب تذكرة",
+  "audit.type.eventRefund": "استرداد تذكرة",
+  "audit.type.eventPaymentSettings": "إعدادات الدفع والإيصالات"
 }

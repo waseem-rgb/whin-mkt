@@ -34,6 +34,8 @@ export const SITE_LEAD_WEBHOOK_ROUTE = '/v1/public/site-leads/:id';
 export const JOURNEY_API_ROUTE = '/v1/public/journeys/:id/enrol';
 /** M12-03: a social network's signed webhook (comments, direct messages, mentions; the mock network): same exemption. */
 export const SOCIAL_WEBHOOK_ROUTE = '/v1/public/social-webhooks/:accountId';
+/** M14-02: the payment gateway's signed webhook (the local mock gateway): same exemption. */
+export const PAYMENT_WEBHOOK_ROUTE = '/v1/public/payment-webhooks/mock-gateway/:companyId';
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
@@ -57,6 +59,7 @@ const LEAD_WEBHOOK_PATH = /^\/v1\/public\/lead-sources\/[0-9a-f-]{36}$/;
 const AD_LEAD_WEBHOOK_PATH = /^\/v1\/public\/(ad-leads|missed-calls|site-leads)\/[0-9a-f-]{36}$/;
 const JOURNEY_API_PATH = /^\/v1\/public\/journeys\/[0-9a-f-]{36}\/enrol$/;
 const SOCIAL_WEBHOOK_PATH = /^\/v1\/public\/social-webhooks\/[0-9a-f-]{36}$/;
+const PAYMENT_WEBHOOK_PATH = /^\/v1\/public\/payment-webhooks\/mock-gateway\/[0-9a-f-]{36}$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
@@ -76,7 +79,7 @@ function hasBody(request: Request): boolean {
 export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
-    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path) || SOCIAL_WEBHOOK_PATH.test(request.path))) return next();
+    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path) || SOCIAL_WEBHOOK_PATH.test(request.path) || PAYMENT_WEBHOOK_PATH.test(request.path))) return next();
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();

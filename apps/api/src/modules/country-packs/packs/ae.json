@@ -16,7 +16,14 @@
   "numberGrouping": "international",
   "tax": {
     "label": "VAT",
-    "note": "VAT is charged on invoices raised through WHIN-Finance; WHIN-MKT never calculates tax itself."
+    "note": "VAT is charged on invoices raised through WHIN-Finance; WHIN-MKT never calculates tax itself.",
+    "registrationLabel": "TRN",
+    "eventTickets": {
+      "rate": "5",
+      "pricesIncludeTax": true,
+      "source": "UAE Federal Decree-Law No. 8 of 2017 on VAT, standard rate 5%; prices shown to consumers include VAT. Working decision WD-196: checked by a person before production.",
+      "note": "Ticket prices are entered with VAT included; a standalone receipt only shows the VAT part inside the price. It is a payment receipt, not a tax invoice: tax invoices come from WHIN-Finance when it is linked."
+    }
   },
   "laws": [
     {

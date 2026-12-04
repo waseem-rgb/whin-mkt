@@ -10,6 +10,11 @@
 //   GET  /v1/public/event-tickets/:token          the registrant's own page: status, QR, join link
 //   GET  /v1/public/event-tickets/:token/calendar.ics   the calendar file
 //   POST /v1/public/event-tickets/:token/cancel   the registrant cancels (the waitlist moves up)
+//   POST /v1/public/event-tickets/:token/pay      M14-02: (again) to the payment checkout of a held seat
+//   GET  /v1/public/event-tickets/:token/receipt.pdf   M14-02: the payment receipt
+// M14-02: an event with ticket types asks for one; a paid one holds the seat while the person pays
+// (CHECKOUT_HOLD_MINUTES) and is confirmed only by the payment provider's webhook. A promo code
+// lowers the price. The same idempotency key sent twice gives the first answer again.
 // The join link is shown only to confirmed registrants (ticket page and email), never on the page.
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -32,7 +37,9 @@ import { b64ToUuid, uuidToB64 } from '../privacy/preferences.service.js';
 import { qrSvg } from '../tracking/qr-svg.js';
 import { EventMailService, eventTimeText, MAIL_COLUMNS, type MailRegistration } from './event-mail.service.js';
 import { type AttendMode, calendarLinks, codeGroups, displayNameOf, manageToken, modeFor, placeFor, qrPayload, readManageToken, type RegistrationState, textOf, ticketCode, ticketHash } from './event-rules.js';
-import { attendanceCounts, EVENT_COLUMNS, EVENT_FROM, type EventRow, formOf, promoteWaitlist, seatsUsed, stateOf } from './event-store.js';
+import { attendanceCounts, EVENT_COLUMNS, EVENT_FROM, type EventRow, formOf, promoteWaitlist, seatsUsed, stateOf, ticketTypeSold } from './event-store.js';
+import { CHECKOUT_HOLD_MINUTES, cleanCode, normalised, promoRefusal, ticketSaleState } from './payment-rules.js';
+import { PaymentsService, TICKET_COLUMNS, type TicketTypeRow } from './payments.service.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const EVENT_KEY = /^ev_[A-Za-z0-9_-]{16,40}$/;
@@ -40,7 +47,8 @@ const EVENT_KEY = /^ev_[A-Za-z0-9_-]{16,40}$/;
 export const EVENT_CONFIRM_DAYS = 7;
 
 type Proof = { ip: string | null; userAgent: string | null };
-type Outcome = { status: 'confirmed' | 'waitlisted' | 'check_email'; token: string | null };
+type Outcome = { status: 'confirmed' | 'waitlisted' | 'pending_payment' | 'check_email'; token: string | null; checkoutUrl?: string | null };
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{16,64}$/;
 
 @Injectable()
 export class EventsPublicService {
@@ -56,7 +64,13 @@ export class EventsPublicService {
     @Inject(EventMailService) private readonly mail: EventMailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(PaymentsService) private readonly payments: PaymentsService,
   ) {}
+
+  /** M14-02: the event's ticket types (shown in position order). */
+  private async ticketTypes(client: pg.PoolClient, eventId: string): Promise<TicketTypeRow[]> {
+    return (await client.query<TicketTypeRow>(`SELECT ${TICKET_COLUMNS} FROM events.ticket_types WHERE event_id = $1 AND status = 'active' ORDER BY position, created_at`, [eventId])).rows;
+  }
 
   /** A published (or cancelled) event by its public key; drafts are "not found". */
   private async find(key: string): Promise<{ tenantId: string; id: string }> {
@@ -107,9 +121,25 @@ export class EventsPublicService {
       const pack = this.packs.get(event.company_country);
       const notice = await this.notices.currentNotice(event.tenant_id, language, client);
       const fallback = event.default_language;
+      const types = await this.ticketTypes(client, event.id);
+      const ticketTypes = [];
+      for (const type of types) {
+        ticketTypes.push({
+          id: type.id,
+          name: textOf(type.name, language, fallback),
+          description: textOf(type.description, language, fallback),
+          kind: type.kind,
+          price: normalised(type.price, type.currency),
+          currency: type.currency,
+          state: ticketSaleState({ status: type.status, capacity: type.capacity, salesStartAt: type.sales_start_at, salesEndAt: type.sales_end_at }, await ticketTypeSold(client, type.id), now),
+        });
+      }
+      const hasPromo = types.some((type) => type.kind === 'paid') && (await client.query(`SELECT 1 FROM events.promo_codes WHERE event_id = $1 AND active LIMIT 1`, [event.id])).rows.length > 0;
       return {
         key,
         ...this.details(event, language),
+        ticketTypes,
+        hasPromo,
         language,
         languages: event.languages,
         direction: language === 'ar' ? 'rtl' : 'ltr',
@@ -153,8 +183,15 @@ export class EventsPublicService {
 
   /** POST /v1/public/events/:key/register { token, website?, language, answers, consents, tracking } */
   async register(key: string, body: unknown, proof: Proof, now = new Date()): Promise<Outcome> {
-    const input = objectWithOnly(body, ['token', 'nonce', 'captcha', HONEYPOT, 'language', 'answers', 'consents', 'tracking']);
+    const input = objectWithOnly(body, ['token', 'nonce', 'captcha', HONEYPOT, 'language', 'answers', 'consents', 'tracking', 'ticketTypeId', 'promoCode', 'idempotencyKey']);
     const found = await this.find(key);
+    const idempotencyKey = typeof input.idempotencyKey === 'string' && IDEMPOTENCY_KEY.test(input.idempotencyKey) ? input.idempotencyKey : null;
+    if (input.idempotencyKey !== undefined && input.idempotencyKey !== null && !idempotencyKey) throw ApiError.invalidFields([{ field: 'idempotencyKey', code: 'field_invalid' }]);
+    // M14-02: the same request again (a double click, a retry) gets the first answer, nothing new.
+    if (idempotencyKey) {
+      const again = await this.replay(found.tenantId, found.id, idempotencyKey);
+      if (again) return again;
+    }
     // 1. The honeypot: answered as if all went well (a bot learns nothing).
     if (typeof input[HONEYPOT] === 'string' && input[HONEYPOT].trim() !== '') return { status: 'check_email', token: null };
     // 2. The start token: ours, for this event, not older than a day, and not too fast.
@@ -176,8 +213,37 @@ export class EventsPublicService {
       const mode = modeFor(event.type, checked.answers.attend);
       if (!mode && !checked.problems.some((problem) => problem.field === 'answers.attend')) checked.problems.push({ field: 'answers.attend', code: 'field_required' });
       if (checked.problems.length) throw ApiError.invalidFields(checked.problems);
+      // M14-02: the ticket type (asked for when the event has any) and the promo code.
+      const types = await this.ticketTypes(client, event.id);
+      let ticket: TicketTypeRow | null = null;
+      if (types.length > 0) {
+        ticket = types.find((type) => type.id === input.ticketTypeId) ?? null;
+        if (!ticket) throw ApiError.invalidFields([{ field: 'ticketTypeId', code: input.ticketTypeId ? 'invalid_choice' : 'field_required' }]);
+        await client.query('SELECT 1 FROM events.ticket_types WHERE id = $1 FOR UPDATE', [ticket.id]);
+        const sale = ticketSaleState({ status: ticket.status, capacity: ticket.capacity, salesStartAt: ticket.sales_start_at, salesEndAt: ticket.sales_end_at }, await ticketTypeSold(client, ticket.id), now);
+        if (sale === 'sold_out') throw new ApiError(409, 'event_ticket_sold_out');
+        if (sale !== 'on_sale') throw new ApiError(409, 'event_ticket_unavailable');
+      }
+      let promoId: string | null = null;
+      const promoText = typeof input.promoCode === 'string' ? input.promoCode.trim() : '';
+      if (promoText && ticket) {
+        const code = cleanCode(promoText);
+        const promo = code
+          ? (await client.query<{ id: string; kind: 'percent' | 'fixed'; value: string; ticket_type_ids: string[]; max_uses: number | null; valid_from: Date | null; valid_until: Date | null; active: boolean }>(
+              `SELECT id, kind, value::text, ticket_type_ids, max_uses, valid_from, valid_until, active FROM events.promo_codes WHERE event_id = $1 AND code = $2 FOR UPDATE`,
+              [event.id, code],
+            )).rows[0]
+          : undefined;
+        if (!promo) throw ApiError.invalidFields([{ field: 'promoCode', code: 'event_promo_not_valid' }]);
+        const uses = (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM events.registrations WHERE promo_code_id = $1 AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > now()))`, [promo.id])).rows[0]!.n;
+        const refusal = promoRefusal({ kind: promo.kind, value: promo.value, ticketTypeIds: promo.ticket_type_ids, maxUses: promo.max_uses, validFrom: promo.valid_from, validUntil: promo.valid_until, active: promo.active }, { id: ticket.id, kind: ticket.kind }, uses, now);
+        if (refusal) throw ApiError.invalidFields([{ field: 'promoCode', code: refusal }]);
+        promoId = promo.id;
+      }
       const place = placeFor(event, mode!, await seatsUsed(client, event));
       if (place === 'full') throw new ApiError(409, 'event_full');
+      // A paid ticket with a place: the seat is held while the person pays.
+      const taken: 'confirmed' | 'waitlisted' | 'pending_payment' = place === 'confirmed' && ticket?.kind === 'paid' ? 'pending_payment' : place;
       const email = checked.person.email!;
       // 4. The same address again: nothing new; their registration is emailed to them again.
       const existing = await client.query<{ id: string; status: string }>(`SELECT id, status FROM events.registrations WHERE event_id = $1 AND email = $2 AND status <> 'cancelled'`, [event.id, email]);
@@ -208,7 +274,7 @@ export class EventsPublicService {
         campaignId: event.campaign_id,
         ip: proof.ip,
         userAgent: proof.userAgent,
-        event: { type: 'event_registered', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: place, mode: mode! } },
+        event: { type: 'event_registered', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: taken, mode: mode! } },
         occurredAt: now,
       };
       const result = await this.intake.intake(client, event.tenant_id, intakeInput);
@@ -217,7 +283,7 @@ export class EventsPublicService {
         return { status: 'check_email' as const, token: null, mails: [], system: null };
       }
       const held = result.status === 'held_unverified';
-      const status = held ? 'awaiting_email' : place;
+      const status = held ? 'awaiting_email' : taken;
       const secret = held ? randomBytes(24).toString('base64url') : null;
       await this.insertRegistration(client, event, {
         id: registrationId,
@@ -235,26 +301,57 @@ export class EventsPublicService {
         confirmExpiresAt: secret ? new Date(now.getTime() + EVENT_CONFIRM_DAYS * 86_400_000) : null,
         proof,
         now,
+        ticketTypeId: ticket?.id ?? null,
+        promoCodeId: promoId,
+        holdExpiresAt: status === 'pending_payment' ? new Date(now.getTime() + CHECKOUT_HOLD_MINUTES * 60_000) : null,
+        idempotencyKey,
       });
       await this.audit.record(client, {
         action: 'create',
         actor: SYSTEM,
         record: { type: 'event_registration', id: registrationId, label: event.name },
-        after: { eventId: event.id, status, mode: mode!, outcome: result.status, contactCreated: 'contactCreated' in result && result.contactCreated, leadId: result.leadId, consents: ticked.join(', '), consentsNotRecorded: consents.filter((consent) => consent.purpose !== 'email').map((consent) => consent.purpose).join(', '), ...tracking.utm },
+        after: { eventId: event.id, status, mode: mode!, ticketTypeId: ticket?.id ?? null, promoCodeId: promoId, outcome: result.status, contactCreated: 'contactCreated' in result && result.contactCreated, leadId: result.leadId, consents: ticked.join(', '), consentsNotRecorded: consents.filter((consent) => consent.purpose !== 'email').map((consent) => consent.purpose).join(', '), ...tracking.utm },
       });
       if (held) {
         const token = `${uuidToB64(event.tenant_id)}.${uuidToB64(registrationId)}.${secret}`;
         const url = `${this.config.webOrigin}/e/confirm/${token}?lang=${language}`;
         return { status: 'check_email' as const, token: null, mails: [], system: buildEmail('event_confirm', email, language, { brand: event.brand_name, event: textOf(event.title, language, event.default_language) || event.name }, url) };
       }
-      return { status: place as 'confirmed' | 'waitlisted', token: manageToken(this.config.authSecret, event.tenant_id, registrationId), mails: [registrationId], system: null };
+      return { status: taken, token: manageToken(this.config.authSecret, event.tenant_id, registrationId), mails: taken === 'pending_payment' ? [] : [registrationId], system: null, registrationId };
     });
     if (outcome.system) await this.mailer.send(outcome.system).catch((error: Error) => this.logger.warn(`Event confirmation email failed: ${error.message.split('\n')[0]}`));
     for (const registrationId of outcome.mails) {
-      const kind = outcome.status === 'check_email' ? 'reminder_link' : outcome.status;
+      const kind = outcome.status === 'check_email' ? 'reminder_link' : outcome.status === 'pending_payment' ? 'confirmed' : outcome.status;
       await this.mail.send(found.tenantId, registrationId, kind, now);
     }
+    if (outcome.status === 'pending_payment' && 'registrationId' in outcome && outcome.registrationId) {
+      // To the provider's checkout. When it cannot be reached the seat stays held: "Pay now" on the ticket page tries again.
+      const checkoutUrl = await this.payments
+        .startCheckout(found.tenantId, outcome.registrationId, now)
+        .then((made) => made.checkoutUrl)
+        .catch((error: ApiError) => {
+          this.logger.warn(`Checkout not started: ${error.message.split('\n')[0]}`);
+          return null;
+        });
+      return { status: outcome.status, token: outcome.token, checkoutUrl };
+    }
     return { status: outcome.status, token: outcome.token };
+  }
+
+  /** M14-02: the answer a registration sent with this idempotency key got (null: none yet). */
+  private async replay(tenantId: string, eventId: string, idempotencyKey: string): Promise<Outcome | null> {
+    const row = await this.database.inTenant(tenantId, async (client) =>
+      (await client.query<{ id: string; status: string; event_id: string; checkout_url: string | null }>(
+        `SELECT r.id, r.status, r.event_id, (SELECT o.checkout_url FROM events.orders o WHERE o.registration_id = r.id AND o.status = 'pending' LIMIT 1) AS checkout_url
+           FROM events.registrations r WHERE r.idempotency_key = $1`,
+        [idempotencyKey],
+      )).rows[0] ?? null,
+    );
+    if (!row || row.event_id !== eventId) return null;
+    if (row.status === 'awaiting_email' || row.status === 'cancelled') return { status: 'check_email', token: null };
+    const token = this.tokenOf(tenantId, row.id);
+    if (row.status === 'pending_payment') return { status: 'pending_payment', token, checkoutUrl: row.checkout_url };
+    return { status: row.status as 'confirmed' | 'waitlisted', token };
   }
 
   private confirmHash(registrationId: string, secret: string): string {
@@ -280,12 +377,16 @@ export class EventsPublicService {
       confirmExpiresAt: Date | null;
       proof: Proof;
       now: Date;
+      ticketTypeId?: string | null;
+      promoCodeId?: string | null;
+      holdExpiresAt?: Date | null;
+      idempotencyKey?: string | null;
     },
   ): Promise<void> {
     await client.query(
       `INSERT INTO events.registrations (id, event_id, brand_id, contact_id, lead_id, status, attend_mode, source, language, display_name, email, consents, utm, ticket_hash, confirm_hash, confirm_expires_at, held_intake,
-          waitlisted_at, confirmed_at, ip, user_agent, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22)`,
+          waitlisted_at, confirmed_at, ip, user_agent, created_at, updated_at, ticket_type_id, promo_code_id, hold_expires_at, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22, $23, $24, $25, $26)`,
       [
         values.id,
         event.id,
@@ -309,6 +410,10 @@ export class EventsPublicService {
         values.proof.ip?.slice(0, 100) ?? null,
         values.proof.userAgent?.slice(0, 500) ?? null,
         values.now,
+        values.ticketTypeId ?? null,
+        values.promoCodeId ?? null,
+        values.holdExpiresAt ?? null,
+        values.idempotencyKey ?? null,
       ],
     );
   }
@@ -329,8 +434,9 @@ export class EventsPublicService {
       const eventId = (await client.query<{ event_id: string }>(`SELECT event_id FROM events.registrations WHERE id = $1`, [registrationId])).rows[0]?.event_id;
       if (!eventId) throw invalid();
       const event = await this.load(client, eventId, true);
-      const { rows } = await client.query<{ id: string; status: string; attend_mode: AttendMode; language: ContactLanguage; email: string | null; consents: IntakeConsent[]; held_intake: Omit<IntakeInput, 'occurredAt'> | null; confirm_hash: string | null; confirm_expires_at: Date | null }>(
-        `SELECT id, status, attend_mode, language, email, consents, held_intake, confirm_hash, confirm_expires_at FROM events.registrations WHERE id = $1 FOR UPDATE`,
+      const { rows } = await client.query<{ id: string; status: string; attend_mode: AttendMode; language: ContactLanguage; email: string | null; consents: IntakeConsent[]; held_intake: Omit<IntakeInput, 'occurredAt'> | null; confirm_hash: string | null; confirm_expires_at: Date | null; ticket_kind: string | null }>(
+        `SELECT r.id, r.status, r.attend_mode, r.language, r.email, r.consents, r.held_intake, r.confirm_hash, r.confirm_expires_at, t.kind AS ticket_kind
+           FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id WHERE r.id = $1 FOR UPDATE OF r`,
         [registrationId],
       );
       const row = rows[0];
@@ -338,7 +444,9 @@ export class EventsPublicService {
       if (!timingSafeEqual(Buffer.from(row.confirm_hash), Buffer.from(this.confirmHash(row.id, secret)))) throw invalid();
       const state = stateOf(event, await seatsUsed(client, event), now);
       if (state === 'cancelled' || state === 'closed') throw new ApiError(409, state === 'cancelled' ? 'event_cancelled' : 'event_registration_closed');
-      const place = placeFor(event, row.attend_mode, await seatsUsed(client, event));
+      const seat = placeFor(event, row.attend_mode, await seatsUsed(client, event));
+      // M14-02: a paid ticket's place is held while the person pays.
+      const place: 'confirmed' | 'waitlisted' | 'pending_payment' | 'full' = seat === 'confirmed' && row.ticket_kind === 'paid' ? 'pending_payment' : seat;
       const held = row.held_intake;
       const emailConsents = row.consents.filter((consent) => consent.purpose === 'email');
       const result = await this.intake.intake(client, tenantId, {
@@ -363,14 +471,16 @@ export class EventsPublicService {
       }
       await client.query(
         `UPDATE events.registrations SET status = $2, contact_id = $3, lead_id = $4, held_intake = NULL, confirm_hash = NULL, waitlisted_at = CASE WHEN $2 = 'waitlisted' THEN $5::timestamptz END,
-            confirmed_at = CASE WHEN $2 = 'confirmed' THEN $5::timestamptz END, updated_at = $5 WHERE id = $1`,
-        [row.id, place, result.contactId, result.leadId, now],
+            confirmed_at = CASE WHEN $2 = 'confirmed' THEN $5::timestamptz END, hold_expires_at = CASE WHEN $2 = 'pending_payment' THEN $6::timestamptz END, updated_at = $5 WHERE id = $1`,
+        [row.id, place, result.contactId, result.leadId, now, new Date(now.getTime() + CHECKOUT_HOLD_MINUTES * 60_000)],
       );
       await this.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: 'awaiting_email' }, after: { status: place, confirmedBy: 'email', outcome: result.status, leadId: result.leadId } });
-      return { status: place as 'confirmed' | 'waitlisted', language: row.language };
+      return { status: place, language: row.language };
     });
-    if (outcome.status !== 'check_email') await this.mail.send(tenantId, registrationId, outcome.status, now);
-    return { status: outcome.status, token: outcome.status === 'check_email' ? null : this.tokenOf(tenantId, registrationId), language: outcome.language };
+    if (outcome.status === 'confirmed' || outcome.status === 'waitlisted') await this.mail.send(tenantId, registrationId, outcome.status, now);
+    let checkoutUrl: string | null = null;
+    if (outcome.status === 'pending_payment') checkoutUrl = await this.payments.startCheckout(tenantId, registrationId, now).then((made) => made.checkoutUrl, () => null);
+    return { status: outcome.status, token: outcome.status === 'check_email' ? null : this.tokenOf(tenantId, registrationId), language: outcome.language, checkoutUrl };
   }
 
   private tokenOf(tenantId: string, registrationId: string): string {
@@ -402,6 +512,7 @@ export class EventsPublicService {
       const title = textOf(row.title, language, row.default_language);
       const confirmed = row.status === 'confirmed' && row.event_status === 'published';
       const code = ticketCode(this.config.authSecret, tenantId, row.id, row.ticket_version);
+      const payment = await this.paymentOf(client, row.id, language, row.default_language);
       const location = row.attend_mode === 'online' ? null : [row.venue_name, row.venue_address].filter(Boolean).join(', ') || null;
       const links = calendarLinks({ summary: title, description: row.brand_name, location, start: row.starts_at, end: row.ends_at });
       return {
@@ -426,10 +537,46 @@ export class EventsPublicService {
         joinUrl: confirmed && row.attend_mode === 'online' ? row.join_url : null,
         checkedInAt: row.checked_in_at?.toISOString() ?? null,
         calendar: confirmed ? { google: links.google, outlook: links.outlook, ics: `/api/v1/public/event-tickets/${token}/calendar.ics` } : null,
-        canCancel: (row.status === 'confirmed' || row.status === 'waitlisted') && row.event_status === 'published' && now.getTime() < row.starts_at.getTime() && !row.checked_in_at,
+        // WD-197: a paid ticket is not cancelled here (the team refunds it); a held seat can be let go.
+        canCancel: (row.status === 'confirmed' || row.status === 'waitlisted' || row.status === 'pending_payment') && !payment.paid && row.event_status === 'published' && now.getTime() < row.starts_at.getTime() && !row.checked_in_at,
+        ticket: payment.ticket,
+        holdExpiresAt: row.status === 'pending_payment' ? payment.holdExpiresAt : null,
+        canPay: row.status === 'pending_payment' && row.event_status === 'published' && !!payment.holdExpiresAt && new Date(payment.holdExpiresAt).getTime() > now.getTime(),
+        order: payment.order,
+        receiptUrl: payment.paid ? `/api/v1/public/event-tickets/${token}/receipt.pdf` : null,
         eventUrl: `/e/${row.public_key}`,
       };
     });
+  }
+
+  /** M14-02: the ticket, the latest order and whether it was paid (for the registrant's page). */
+  private async paymentOf(client: pg.PoolClient, registrationId: string, language: ContactLanguage, fallback: ContactLanguage) {
+    const { rows } = await client.query<{ name: Record<string, string> | null; kind: string | null; hold_expires_at: Date | null; status: string | null; total: string | null; currency: string | null; refunded: string | null; paid_at: Date | null }>(
+      `SELECT t.name, t.kind, r.hold_expires_at, o.status, o.total::text, o.currency, o.refunded::text, o.paid_at
+         FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id
+         LEFT JOIN LATERAL (SELECT * FROM events.orders WHERE registration_id = r.id ORDER BY created_at DESC LIMIT 1) o ON true WHERE r.id = $1`,
+      [registrationId],
+    );
+    const row = rows[0];
+    const paid = !!row?.paid_at;
+    return {
+      paid,
+      holdExpiresAt: row?.hold_expires_at?.toISOString() ?? null,
+      ticket: row?.name ? { name: textOf(row.name, language, fallback), kind: row.kind } : null,
+      order: row?.status && row.currency ? { status: row.status, total: normalised(row.total!, row.currency), refunded: normalised(row.refunded!, row.currency), currency: row.currency } : null,
+    };
+  }
+
+  /** POST /v1/public/event-tickets/:token/pay: to the checkout of a seat held for payment. */
+  async pay(token: string, now = new Date()): Promise<{ checkoutUrl: string }> {
+    const { tenantId, registrationId } = this.readToken(token);
+    return this.payments.startCheckout(tenantId, registrationId, now);
+  }
+
+  /** GET /v1/public/event-tickets/:token/receipt.pdf */
+  async receipt(token: string): Promise<{ pdf: Uint8Array; number: string }> {
+    const { tenantId, registrationId } = this.readToken(token);
+    return this.payments.receiptPdf(tenantId, registrationId);
   }
 
   /** GET /v1/public/event-tickets/:token/calendar.ics */
@@ -450,14 +597,20 @@ export class EventsPublicService {
       const eventId = (await client.query<{ event_id: string }>(`SELECT event_id FROM events.registrations WHERE id = $1`, [registrationId])).rows[0]?.event_id;
       if (!eventId) throw new ApiError(404, 'event_ticket_invalid');
       const event = await this.load(client, eventId, true);
-      const { rows } = await client.query<{ id: string; status: string; contact_id: string | null; checked_in_at: Date | null }>(`SELECT id, status, contact_id, checked_in_at FROM events.registrations WHERE id = $1 FOR UPDATE`, [registrationId]);
+      const { rows } = await client.query<{ id: string; status: string; contact_id: string | null; checked_in_at: Date | null; paid: boolean }>(
+        `SELECT id, status, contact_id, checked_in_at, EXISTS (SELECT 1 FROM events.orders o WHERE o.registration_id = r.id AND o.paid_at IS NOT NULL) AS paid FROM events.registrations r WHERE id = $1 FOR UPDATE`,
+        [registrationId],
+      );
       const row = rows[0]!;
-      if (!(row.status === 'confirmed' || row.status === 'waitlisted') || event.status !== 'published' || now.getTime() >= event.starts_at.getTime() || row.checked_in_at) throw new ApiError(409, 'event_cannot_cancel');
-      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'registrant', updated_at = $2 WHERE id = $1`, [row.id, now]);
+      if (!(row.status === 'confirmed' || row.status === 'waitlisted' || row.status === 'pending_payment') || event.status !== 'published' || now.getTime() >= event.starts_at.getTime() || row.checked_in_at) throw new ApiError(409, 'event_cannot_cancel');
+      // WD-197: a paid ticket is refunded by the team (who decide how much), not cancelled here.
+      if (row.paid) throw new ApiError(409, 'event_paid_use_refund');
+      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'registrant', hold_expires_at = NULL, updated_at = $2 WHERE id = $1`, [row.id, now]);
+      await client.query(`UPDATE events.orders SET status = 'expired', updated_at = $2 WHERE registration_id = $1 AND status = 'pending'`, [row.id, now]);
       await this.audit.record(client, { action: 'cancel', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: row.status }, after: { status: 'cancelled', by: 'registrant' } });
-      if (row.contact_id) await this.contactEvents.record(client, { contactId: row.contact_id, type: 'event_cancelled', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, by: 'registrant' } });
+      if (row.contact_id && row.status !== 'pending_payment') await this.contactEvents.record(client, { contactId: row.contact_id, type: 'event_cancelled', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, by: 'registrant' } });
       const promoted = await promoteWaitlist(client, { audit: this.audit, events: this.contactEvents }, event, now);
-      return [{ registrationId: row.id, kind: 'cancelled' as const }, ...promoted.map((id) => ({ registrationId: id, kind: 'promoted' as const }))];
+      return [...(row.status === 'pending_payment' ? [] : [{ registrationId: row.id, kind: 'cancelled' as const }]), ...promoted];
     });
     for (const mail of mails) await this.mail.send(tenantId, mail.registrationId, mail.kind, now);
     return { cancelled: true };

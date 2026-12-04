@@ -65,6 +65,15 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
   const tax = pack.object('tax');
   tax?.string('label');
   tax?.string('note');
+  // M14-02: what a ticket receipt shows (the registration number's name, the rate inside ticket prices).
+  tax?.string('registrationLabel', { optional: true });
+  const tickets = tax?.object('eventTickets', { optional: true });
+  if (tickets) {
+    tickets.string('rate', { pattern: /^\d{1,2}(\.\d{1,3})?$/ });
+    tickets.boolean('pricesIncludeTax');
+    tickets.string('source');
+    tickets.string('note');
+  }
 
   // M01-05, M01-08: rights-request response time and the opt-out / opt-in keywords with their replies.
   const privacy = pack.object('privacy', { optional: true });

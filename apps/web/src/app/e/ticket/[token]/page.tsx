@@ -1,14 +1,15 @@
 import '../../../f/forms-public.css';
 import '../../events-public.css';
-import { Card, EmptyState, QrFigure, StatusChip, SupportBanner } from '@whinora/whin-ui';
+import { Amount, Card, EmptyState, QrFigure, StatusChip, SupportBanner } from '@whinora/whin-ui';
 import type { Metadata } from 'next';
-import { TicketCancelButton } from '@/components/events/event-public';
+import { TicketCancelButton, TicketPayButton } from '@/components/events/event-public';
 import { WhinUiProviders } from '@/components/whin-ui-providers';
 import { type MessageKey, MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import { directionOf, isLocale, type Locale } from '@/i18n/locale-basics';
 import { translator } from '@/i18n/translate';
-import { svgDataUrl, keyOf } from '@/lib/events';
+import { amountDigits } from '@/i18n/format';
+import { groupingOf, svgDataUrl, keyOf } from '@/lib/events';
 import { loadPublicTicket } from '@/lib/public-form-server';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,10 @@ export default async function TicketPage(props: { params: Promise<{ token: strin
   const ticket = await loadPublicTicket(token, lang);
   const shown: Locale = ticket?.language ?? (isLocale(lang) ? lang : 'en');
   const t = translator(MESSAGES[shown]);
-  const tone = ticket?.status === 'confirmed' && !ticket.eventCancelled ? 'success' : ticket?.status === 'waitlisted' ? 'warning' : 'neutral';
+  const tone = ticket?.status === 'confirmed' && !ticket.eventCancelled ? 'success' : ticket?.status === 'waitlisted' || ticket?.status === 'pending_payment' ? 'warning' : 'neutral';
+  const order = ticket?.order ?? null;
+  const money = (amount: string) => (order ? <Amount value={amountDigits(amount, order.currency, groupingOf(order.currency))} currency={order.currency} /> : null);
+  const holdUntil = ticket?.holdExpiresAt ? new Intl.DateTimeFormat(shown === 'ar' ? 'ar-AE-u-nu-latn' : shown === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: ticket.timeZone }).format(new Date(ticket.holdExpiresAt)) : '';
   return (
     <main className="form-page" lang={shown} dir={directionOf(shown)}>
       <div className="form-sheet">
@@ -44,8 +48,37 @@ export default async function TicketPage(props: { params: Promise<{ token: strin
                     <dt>{t('events.public.where')}</dt>
                     <dd>{ticket.mode === 'online' ? t('events.public.online') : [ticket.venueName, ticket.venueAddress].filter(Boolean).join(', ')}</dd>
                   </div>
+                  {ticket.ticket && (
+                    <div>
+                      <dt>{t('events.ticket.ticket')}</dt>
+                      <dd>{ticket.ticket.name}</dd>
+                    </div>
+                  )}
                 </dl>
               </header>
+              {ticket.status === 'pending_payment' && (
+                <Card title={t('events.ticket.payTitle')}>
+                  <div className="event-ticket">
+                    {order && <p className="event-pay-total">{money(order.total)}</p>}
+                    <p className="muted">{ticket.canPay ? t('events.ticket.payHeld', { time: holdUntil }) : t('events.ticket.payExpired')}</p>
+                    {order?.status === 'failed' && <SupportBanner title={t('events.ticket.payFailedTitle')} text={t('events.ticket.payFailedText')} />}
+                    {ticket.canPay && <TicketPayButton token={token} language={shown} />}
+                  </div>
+                </Card>
+              )}
+              {order && ticket.receiptUrl && (
+                <Card title={t('events.ticket.paymentTitle')}>
+                  <div className="event-ticket">
+                    <p>
+                      {t(`events.order.${keyOf(order.status)}` as MessageKey)} · {money(order.total)}
+                    </p>
+                    {order.refunded !== '0.00' && order.refunded !== '0' && Number(order.refunded) > 0 && <p className="muted">{t('events.ticket.refunded', { amount: `${order.currency} ${amountDigits(order.refunded, order.currency, groupingOf(order.currency))}` })}</p>}
+                    <a className="btn btn-outline" href={ticket.receiptUrl} download>
+                      {t('events.ticket.receipt')}
+                    </a>
+                  </div>
+                </Card>
+              )}
               {ticket.qr && (
                 <Card title={t('events.ticket.qrTitle')}>
                   <div className="event-ticket">

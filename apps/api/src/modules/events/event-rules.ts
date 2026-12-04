@@ -356,7 +356,7 @@ export function codeGroups(code: string): string {
   return code.match(/.{1,6}/g)!.join(' ');
 }
 
-function sign(secret: string, kind: string, tenantId: string, id: string): string {
+export function sign(secret: string, kind: string, tenantId: string, id: string): string {
   return createHmac('sha256', secret).update(`${kind}:${tenantId}:${id}`).digest('base64url').slice(0, 32);
 }
 

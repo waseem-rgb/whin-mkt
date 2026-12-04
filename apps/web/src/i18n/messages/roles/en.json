@@ -120,5 +120,5 @@
   "roles.permission.eventsView": "See events and live attendance",
   "roles.permission.eventsEdit": "Create, change, publish and cancel events",
   "roles.permission.eventsCheckin": "Check guests in and register walk-ins",
-  "roles.permission.eventsManage": "Choose check-in staff and let walk-ins in above capacity"
+  "roles.permission.eventsManage": "Choose check-in staff, let walk-ins in above capacity and refund tickets"
 }

@@ -2609,6 +2609,166 @@ const MESSAGES = {
     ar: 'ينتمي هذا الشخص إلى علامة تجارية لا تعمل عليها.',
     hi: 'यह व्यक्ति ऐसे ब्रांड का है जिस पर आप काम नहीं करते।',
   },
+  event_ticket_price_invalid: {
+    en: 'Enter a price above zero for a paid ticket (in the company\'s currency).',
+    ar: 'أدخل سعرًا أكبر من صفر للتذكرة المدفوعة (بعملة الشركة).',
+    hi: 'सशुल्क टिकट के लिए शून्य से ज़्यादा कीमत डालें (कंपनी की मुद्रा में)।',
+  },
+  event_promo_code_invalid: {
+    en: 'Use 3 to 30 letters, digits, - or _ for the code.',
+    ar: 'استخدم من 3 إلى 30 حرفًا أو رقمًا أو - أو _ للرمز.',
+    hi: 'कोड में 3 से 30 अक्षर, अंक, - या _ इस्तेमाल करें।',
+  },
+  event_promo_value_invalid: {
+    en: 'Enter a discount: a percentage from 1 to 100, or an amount above zero.',
+    ar: 'أدخل خصمًا: نسبة من 1 إلى 100، أو مبلغًا أكبر من صفر.',
+    hi: 'छूट डालें: 1 से 100 प्रतिशत, या शून्य से ज़्यादा रकम।',
+  },
+  event_promo_not_valid: {
+    en: 'This promo code is not valid.',
+    ar: 'رمز الخصم هذا غير صالح.',
+    hi: 'यह प्रोमो कोड मान्य नहीं है।',
+  },
+  event_promo_used_up: {
+    en: 'This promo code has been used up.',
+    ar: 'تم استنفاد رمز الخصم هذا.',
+    hi: 'यह प्रोमो कोड पूरा इस्तेमाल हो चुका है।',
+  },
+  event_promo_not_for_ticket: {
+    en: 'This promo code does not apply to the ticket you chose.',
+    ar: 'رمز الخصم هذا لا ينطبق على التذكرة التي اخترتها.',
+    hi: 'यह प्रोमो कोड आपके चुने टिकट पर लागू नहीं होता।',
+  },
+  event_promo_code_taken: {
+    en: 'This event already has a promo code with this name.',
+    ar: 'لدى هذه الفعالية رمز خصم بهذا الاسم بالفعل.',
+    hi: 'इस इवेंट में इस नाम का प्रोमो कोड पहले से है।',
+  },
+  event_promo_codes_too_many: {
+    en: 'An event can have at most 50 promo codes.',
+    ar: 'يمكن أن تحتوي الفعالية على 50 رمز خصم كحد أقصى.',
+    hi: 'एक इवेंट में ज़्यादा से ज़्यादा 50 प्रोमो कोड हो सकते हैं।',
+  },
+  event_ticket_types_too_many: {
+    en: 'An event can have at most 10 ticket types.',
+    ar: 'يمكن أن تحتوي الفعالية على 10 أنواع تذاكر كحد أقصى.',
+    hi: 'एक इवेंट में ज़्यादा से ज़्यादा 10 तरह के टिकट हो सकते हैं।',
+  },
+  event_ticket_capacity_over: {
+    en: 'A ticket type cannot have more places than the event.',
+    ar: 'لا يمكن أن يحتوي نوع التذكرة على أماكن أكثر من الفعالية.',
+    hi: 'किसी टिकट में इवेंट से ज़्यादा जगहें नहीं हो सकतीं।',
+  },
+  event_ticket_price_locked: {
+    en: 'Tickets of this type were already sold: its price and kind cannot change. Add a new type instead.',
+    ar: 'بيعت تذاكر من هذا النوع بالفعل: لا يمكن تغيير سعره ونوعه. أضف نوعًا جديدًا بدلًا من ذلك.',
+    hi: 'इस टिकट की बिक्री हो चुकी है: इसकी कीमत और प्रकार नहीं बदल सकते। इसकी जगह नया टिकट जोड़ें।',
+  },
+  event_ticket_unavailable: {
+    en: 'This ticket is not on sale now.',
+    ar: 'هذه التذكرة غير معروضة للبيع الآن.',
+    hi: 'यह टिकट अभी बिक्री पर नहीं है।',
+  },
+  event_ticket_sold_out: {
+    en: 'This ticket is sold out. Choose another one.',
+    ar: 'نفدت هذه التذكرة. اختر تذكرة أخرى.',
+    hi: 'यह टिकट बिक चुका है। कोई दूसरा चुनें।',
+  },
+  event_payment_not_due: {
+    en: 'There is nothing to pay for this registration.',
+    ar: 'لا يوجد ما يجب دفعه لهذا التسجيل.',
+    hi: 'इस रजिस्ट्रेशन के लिए कुछ भुगतान नहीं करना है।',
+  },
+  event_hold_expired: {
+    en: 'The time to pay ran out and the place was released. Register again if places are left.',
+    ar: 'انتهى وقت الدفع وتم تحرير المكان. سجّل مرة أخرى إن بقيت أماكن.',
+    hi: 'भुगतान का समय ख़त्म हो गया और जगह छोड़ दी गई। जगह बची हो तो फिर से रजिस्टर करें।',
+  },
+  payments_mock_not_in_production: {
+    en: 'The test payment gateway works only on a test system. Connect a real payment provider.',
+    ar: 'تعمل بوابة الدفع التجريبية على نظام الاختبار فقط. اربط مزود دفع حقيقيًا.',
+    hi: 'टेस्ट पेमेंट गेटवे सिर्फ़ टेस्ट सिस्टम पर चलता है। असली पेमेंट प्रोवाइडर जोड़ें।',
+  },
+  payments_provider_unavailable: {
+    en: 'The payment provider could not be reached. Try again in a minute.',
+    ar: 'تعذّر الوصول إلى مزود الدفع. حاول مرة أخرى بعد دقيقة.',
+    hi: 'पेमेंट प्रोवाइडर से संपर्क नहीं हो सका। एक मिनट बाद फिर कोशिश करें।',
+  },
+  payments_checkout_unknown: {
+    en: 'This payment page is not valid.',
+    ar: 'صفحة الدفع هذه غير صالحة.',
+    hi: 'यह भुगतान पेज मान्य नहीं है।',
+  },
+  payments_checkout_done: {
+    en: 'This payment was already completed.',
+    ar: 'اكتملت هذه الدفعة بالفعل.',
+    hi: 'यह भुगतान पहले ही पूरा हो चुका है।',
+  },
+  payments_receipt_unknown: {
+    en: 'There is no receipt for this registration.',
+    ar: 'لا يوجد إيصال لهذا التسجيل.',
+    hi: 'इस रजिस्ट्रेशन की कोई रसीद नहीं है।',
+  },
+  payments_refund_failed: {
+    en: 'The refund could not be made. Nothing was changed; try again.',
+    ar: 'تعذّر إجراء الاسترداد. لم يتغير شيء؛ حاول مرة أخرى.',
+    hi: 'रिफ़ंड नहीं हो सका। कुछ नहीं बदला; फिर कोशिश करें।',
+  },
+  event_order_not_refundable: {
+    en: 'This order has nothing left to refund.',
+    ar: 'لا يوجد في هذا الطلب ما يمكن استرداده.',
+    hi: 'इस ऑर्डर में रिफ़ंड के लिए कुछ नहीं बचा।',
+  },
+  event_refund_amount_invalid: {
+    en: 'Enter an amount above zero and not more than what is left to refund.',
+    ar: 'أدخل مبلغًا أكبر من صفر ولا يزيد على المتبقي للاسترداد.',
+    hi: 'शून्य से ज़्यादा और बची रकम से कम या बराबर रकम डालें।',
+  },
+  event_paid_use_refund: {
+    en: 'This ticket was paid for. Refund it instead (the refund cancels the ticket).',
+    ar: 'تم دفع ثمن هذه التذكرة. استردّ المبلغ بدلًا من ذلك (الاسترداد يلغي التذكرة).',
+    hi: 'इस टिकट का भुगतान हुआ है। इसकी जगह रिफ़ंड करें (रिफ़ंड से टिकट रद्द हो जाता है)।',
+  },
+  event_link_invalid: {
+    en: 'Enter a full https:// link.',
+    ar: 'أدخل رابط https:// كاملًا.',
+    hi: 'पूरा https:// लिंक डालें।',
+  },
+  event_recording_online_only: {
+    en: 'A recording link is for online and hybrid events.',
+    ar: 'رابط التسجيل مخصص للفعاليات عبر الإنترنت والهجينة.',
+    hi: 'रिकॉर्डिंग लिंक ऑनलाइन और हाइब्रिड इवेंट के लिए है।',
+  },
+  event_attendance_not_yet: {
+    en: 'Attendance can be marked once the event has started.',
+    ar: 'يمكن تسجيل الحضور بعد بدء الفعالية.',
+    hi: 'इवेंट शुरू होने के बाद ही हाज़िरी लगाई जा सकती है।',
+  },
+  event_attendance_not_confirmed: {
+    en: 'Only confirmed registrations can be marked as attended.',
+    ar: 'يمكن تسجيل حضور التسجيلات المؤكدة فقط.',
+    hi: 'सिर्फ़ पक्के रजिस्ट्रेशन की हाज़िरी लगाई जा सकती है।',
+  },
+  event_attendance_scanned: {
+    en: 'This person was checked in by QR code; that cannot be undone here.',
+    ar: 'تم تسجيل حضور هذا الشخص برمز QR؛ لا يمكن التراجع عن ذلك هنا.',
+    hi: 'इस व्यक्ति का चेक-इन QR कोड से हुआ है; इसे यहाँ बदला नहीं जा सकता।',
+  },
+  event_followup_done: {
+    en: 'This event was already followed up.',
+    ar: 'تمت متابعة هذه الفعالية بالفعل.',
+    hi: 'इस इवेंट का फ़ॉलो-अप पहले ही हो चुका है।',
+  },
+  event_not_ended: {
+    en: 'The event has not ended yet.',
+    ar: 'لم تنتهِ الفعالية بعد.',
+    hi: 'इवेंट अभी ख़त्म नहीं हुआ है।',
+  },
+  event_no_contact: {
+    en: 'This registration has no contact, so marketing emails cannot be sent.',
+    ar: 'لا يرتبط هذا التسجيل بجهة اتصال، لذا لا يمكن إرسال رسائل تسويقية.',
+    hi: 'इस रजिस्ट्रेशन से कोई कॉन्टैक्ट जुड़ा नहीं है, इसलिए मार्केटिंग ईमेल नहीं भेजे जा सकते।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

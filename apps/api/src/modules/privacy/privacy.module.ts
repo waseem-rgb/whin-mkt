@@ -18,6 +18,6 @@ import { RightsRequestsService } from './requests.service.js';
   imports: [ContactsModule, CountryPacksModule, IdentityModule, InboxModule],
   controllers: [PrivacyController, PreferenceLinkController, PublicPreferencesController],
   providers: [PreferencesService, InboundKeywordsService, RightsRequestsService, PdfRenderer],
-  exports: [PreferencesService, InboundKeywordsService, RightsRequestsService],
+  exports: [PreferencesService, InboundKeywordsService, RightsRequestsService, /* M14-02 receipts */ PdfRenderer],
 })
 export class PrivacyModule {}

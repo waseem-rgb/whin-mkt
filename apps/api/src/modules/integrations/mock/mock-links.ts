@@ -146,8 +146,12 @@ export class MockFinanceLink implements FinanceLink {
   readonly mode = 'mock' as const;
   private readonly store: MockStore;
 
+  /** The tax word on the mock's own documents (Finance's real invoices carry their own). */
+  private readonly taxLabel: string;
+
   constructor(database: Database, tenantId: string, private readonly apiKey: string | null, taxLabelOf?: (country: string) => string) {
     this.store = new MockStore(database, tenantId, 'finance', taxLabelOf);
+    this.taxLabel = 'Tax';
   }
 
   async test(): Promise<TestOutcome> {
@@ -188,6 +192,51 @@ export class MockFinanceLink implements FinanceLink {
       const id = `pl-${randomUUID()}`;
       return { ...input, id, url: `http://localhost/mock-finance/pay/${id}`, status: 'open' as const, createdAt: now() };
     });
+  }
+
+  /**
+   * M14-02 (mock only, not part of FinanceLink): someone paid the payment link made for `reference`
+   * on the mock's pay page. Like WHIN-Finance, the mock marks the link paid and makes a posted
+   * invoice and its payment (once: paying again returns the same).
+   */
+  async payPaymentLink(reference: string, at: Date = new Date()): Promise<{ link: PaymentLink; invoice: Invoice }> {
+    const link = await this.store.find<PaymentLink>('payment_link', reference);
+    if (!link) throw new MockFinanceRefused('payment_link_not_found');
+    const invoiceKey = `pl-invoice-${reference}`;
+    const existing = await this.store.find<Invoice>('invoice', invoiceKey);
+    if (link.status === 'paid' && existing) return { link, invoice: existing };
+    const day = at.toISOString().slice(0, 10);
+    const invoice: Invoice = existing ?? {
+      id: `inv-${randomUUID()}`,
+      number: `INV-MOCK-${String(Date.now()).slice(-6)}`,
+      status: 'paid',
+      date: day,
+      total: link.amount,
+      subtotal: link.amount,
+      tax: { label: this.taxLabel, rate: '0', amount: { amount: '0', currency: link.amount.currency } },
+      costCentreCode: null,
+      marketingReference: reference,
+      updatedAt: at.toISOString(),
+      customerId: link.customerId,
+      contactEmail: null,
+      amountDue: { amount: '0', currency: link.amount.currency },
+    };
+    await this.store.put('invoice', invoiceKey, invoice);
+    await this.store.put('payment', `pl-payment-${reference}`, {
+      id: `pay-${randomUUID()}`,
+      number: `PAY-MOCK-${String(Date.now()).slice(-6)}`,
+      status: 'posted',
+      date: day,
+      total: link.amount,
+      costCentreCode: null,
+      marketingReference: reference,
+      updatedAt: at.toISOString(),
+      customerId: link.customerId,
+      invoiceIds: [invoice.id],
+      method: 'payment_link',
+    } satisfies Payment);
+    const paid = await this.store.put('payment_link', reference, { ...link, status: 'paid' as const });
+    return { link: paid, invoice };
   }
 
   createCreditNote(input: CreditNoteInput): Promise<CreditNote> {

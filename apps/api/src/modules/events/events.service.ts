@@ -17,12 +17,14 @@ import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { EventMailService, type EventMailKind } from './event-mail.service.js';
+import { FollowUpsService } from './followups.service.js';
+import { PaymentsService } from './payments.service.js';
 import { type EventInput, publishProblems, readEventInput, shortName, wallClock } from './event-rules.js';
 import { attendanceCounts, EVENT_COLUMNS, EVENT_FROM, type EventRow, loadEvent, promoteWaitlist, stateOf } from './event-store.js';
 
 type Mail = { registrationId: string; kind: EventMailKind };
 
-const REGISTRATION_STATUSES = ['awaiting_email', 'confirmed', 'waitlisted', 'cancelled'];
+const REGISTRATION_STATUSES = ['awaiting_email', 'pending_payment', 'confirmed', 'waitlisted', 'cancelled'];
 
 @Injectable()
 export class EventsService {
@@ -32,6 +34,8 @@ export class EventsService {
     @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
     @Inject(EventMailService) private readonly mail: EventMailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(PaymentsService) private readonly payments: PaymentsService,
+    @Inject(FollowUpsService) private readonly followUps: FollowUpsService,
   ) {}
 
   /** May this person check guests in at this event (staff of the event, or events:manage)? */
@@ -89,6 +93,12 @@ export class EventsService {
       publicUrl: event.status === 'draft' ? null : this.publicUrl(event),
       publicKey: event.public_key,
       counts,
+      // M14-04: after the event.
+      recordingUrl: event.recording_url,
+      surveyUrl: event.survey_url,
+      followUpEmails: event.follow_up_emails,
+      followUpsDoneAt: event.followups_done_at?.toISOString() ?? null,
+      ended: now.getTime() >= event.ends_at.getTime(),
       sample: event.sample,
       createdByName: event.created_by_name,
       updatedAt: event.updated_at.toISOString(),
@@ -270,6 +280,12 @@ export class EventsService {
           checkIn: EventsService.mayCheckIn(company, event, staffIds) && event.status === 'published',
           seeRegistrants: can(company, 'contacts:view'),
           overbook: can(company, 'events:manage'),
+          // M14-02, M14-04
+          editTickets: can(company, 'events:edit') && event.status !== 'cancelled',
+          refund: can(company, 'events:manage'),
+          seeOrders: can(company, 'contacts:view'),
+          followUpNow: can(company, 'events:edit') && event.status === 'published' && !event.followups_done_at && now.getTime() >= event.ends_at.getTime(),
+          markAttendance: can(company, 'events:edit') && event.status === 'published' && now.getTime() >= event.starts_at.getTime(),
         },
       };
     });
@@ -338,7 +354,7 @@ export class EventsService {
       // More places (or no limit any more): people move up from the waitlist.
       const fresh = (await loadEvent(client, event.id))!;
       const promoted = await promoteWaitlist(client, { audit: this.audit, events: this.contactEvents }, fresh, now);
-      out.push(...promoted.map((registrationId) => ({ registrationId, kind: 'promoted' as const })));
+      out.push(...promoted);
       return out;
     });
     await this.sendAll(company.tenantId, mails);
@@ -365,11 +381,14 @@ export class EventsService {
       if (event.status === 'cancelled') throw new ApiError(409, 'event_not_editable');
       await client.query(`UPDATE events.events SET status = 'cancelled', cancelled_at = $2, sequence = sequence + 1, updated_by = $3, updated_at = $2 WHERE id = $1`, [event.id, now, company.userId]);
       const open = await client.query<{ id: string; status: string; email: string | null }>(`SELECT id, status, email FROM events.registrations WHERE event_id = $1 AND status <> 'cancelled' FOR UPDATE`, [event.id]);
-      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'event', updated_at = $2 WHERE event_id = $1 AND status <> 'cancelled'`, [event.id, now]);
+      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'event', hold_expires_at = NULL, updated_at = $2 WHERE event_id = $1 AND status <> 'cancelled'`, [event.id, now]);
+      // M14-02: open checkouts end; paid orders are refunded by the system right after (WD-197).
+      await client.query(`UPDATE events.orders SET status = 'expired', updated_at = $2 WHERE event_id = $1 AND status IN ('pending', 'failed')`, [event.id, now]);
       await this.audit.record(client, { action: 'cancel', record: { type: 'event', id: event.id, label: event.name }, before: { status: event.status }, after: { status: 'cancelled', registrationsCancelled: open.rowCount ?? 0 } });
       return event.status === 'published' ? open.rows.filter((row) => row.email && row.status !== 'awaiting_email').map((row) => ({ registrationId: row.id, kind: 'event_cancelled' as const })) : [];
     });
     await this.sendAll(company.tenantId, mails);
+    await this.payments.runCompany(company.tenantId, now);
     return this.get(company, id, now);
   }
 
@@ -403,13 +422,18 @@ export class EventsService {
         checked_in_device: string | null;
         overbooked: boolean;
         consents: { purpose: string }[];
+        ticket_name: Record<string, string> | null;
+        hold_expires_at: Date | null;
+        no_show_at: Date | null;
+        order_status: string | null;
         last_email: { kind: string; status: string; reasons: { code: string; message?: string }[]; at: string } | null;
       }>(
         `SELECT r.id, r.seq, r.status, r.attend_mode, r.source, r.language, r.display_name, r.email, r.contact_id, r.created_at, r.waitlisted_at, r.promoted_at, r.cancelled_at, r.cancelled_by,
-                r.checked_in_at, r.checked_in_by_name, r.checked_in_device, r.overbooked, r.consents,
+                r.checked_in_at, r.checked_in_by_name, r.checked_in_device, r.overbooked, r.consents, t.name AS ticket_name, r.hold_expires_at, r.no_show_at,
+                (SELECT o.status FROM events.orders o WHERE o.registration_id = r.id ORDER BY o.created_at DESC LIMIT 1) AS order_status,
                 (SELECT jsonb_build_object('kind', m.kind, 'status', m.status, 'reasons', m.reasons, 'at', m.created_at) FROM events.messages m WHERE m.registration_id = r.id ORDER BY m.created_at DESC LIMIT 1) AS last_email
-           FROM events.registrations r WHERE ${where.join(' AND ')}
-          ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'waitlisted' THEN 1 WHEN 'awaiting_email' THEN 2 ELSE 3 END, coalesce(r.waitlisted_at, r.created_at), r.seq LIMIT 2000`,
+           FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id WHERE ${where.join(' AND ')}
+          ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'pending_payment' THEN 1 WHEN 'waitlisted' THEN 2 WHEN 'awaiting_email' THEN 3 ELSE 4 END, coalesce(r.waitlisted_at, r.created_at), r.seq LIMIT 2000`,
         params,
       );
       return {
@@ -433,9 +457,15 @@ export class EventsService {
           checkedInDevice: row.checked_in_device,
           overbooked: row.overbooked,
           consents: row.consents.map((consent) => consent.purpose),
+          ticket: row.ticket_name ? row.ticket_name[event.default_language] || Object.values(row.ticket_name)[0] || null : null,
+          holdExpiresAt: row.hold_expires_at?.toISOString() ?? null,
+          noShowAt: row.no_show_at?.toISOString() ?? null,
+          orderStatus: row.order_status,
+          attendanceMarked: row.checked_in_device === 'marked',
           lastEmail: row.last_email,
         })),
         canCancel: can(company, 'events:edit') && event.status !== 'cancelled',
+        canMarkAttendance: can(company, 'events:edit') && event.status === 'published' && Date.now() >= event.starts_at.getTime(),
       };
     });
   }
@@ -452,12 +482,15 @@ export class EventsService {
       const row = rows[0];
       if (!row) throw ApiError.notFound();
       if (row.status === 'cancelled') throw new ApiError(409, 'event_registration_cancelled');
-      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'staff', updated_at = $2 WHERE id = $1`, [row.id, now]);
+      // M14-02: a paid place ends with its refund (Orders), which also frees the seat.
+      if ((await client.query(`SELECT 1 FROM events.orders WHERE registration_id = $1 AND status IN ('paid', 'partly_refunded')`, [row.id])).rowCount) throw new ApiError(409, 'event_paid_use_refund');
+      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'staff', hold_expires_at = NULL, updated_at = $2 WHERE id = $1`, [row.id, now]);
+      await client.query(`UPDATE events.orders SET status = 'expired', updated_at = $2 WHERE registration_id = $1 AND status IN ('pending', 'failed')`, [row.id, now]);
       await this.audit.record(client, { action: 'cancel', record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: row.status }, after: { status: 'cancelled', by: 'staff' } });
       if (row.contact_id) await this.contactEvents.record(client, { contactId: row.contact_id, type: 'event_cancelled', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, by: 'staff' } });
       const out: Mail[] = row.email && row.status !== 'awaiting_email' && event.status === 'published' ? [{ registrationId: row.id, kind: 'cancelled' }] : [];
       const promoted = await promoteWaitlist(client, { audit: this.audit, events: this.contactEvents }, event, now);
-      return [...out, ...promoted.map((rid) => ({ registrationId: rid, kind: 'promoted' as const }))];
+      return [...out, ...promoted];
     });
     await this.sendAll(company.tenantId, mails);
     return { cancelled: true };
@@ -510,5 +543,59 @@ export class EventsService {
       await this.audit.record(client, { action: 'update', record: { type: 'event_staff', id: event.id, label: event.name }, before: { staff: before.join(', ') }, after: { staff: [...(ids as string[])].sort().join(', ') } });
     });
     return this.get(company, id);
+  }
+
+  // ------------------------------------------------------------------ M14-02 tickets, promo codes, orders
+
+  /** GET /v1/events/:id/tickets */
+  async tickets(company: CompanyContext, id: string, now = new Date()) {
+    return this.database.inTenant(company.tenantId, async (client) => this.payments.tickets(company, await this.visible(client, company, id), client, now));
+  }
+
+  /** POST /v1/events/:id/ticket-types, PUT /v1/events/:id/ticket-types/:type (events:edit). */
+  async saveTicketType(company: CompanyContext, id: string, typeId: string | null, body: unknown, now = new Date()) {
+    await this.database.inTenant(company.tenantId, async (client) => this.payments.saveTicketType(company, client, await this.visible(client, company, id, true), typeId, body, now));
+    // More room in a type can move people up from the waitlist.
+    const mails = await this.database.inTenant(company.tenantId, async (client) => promoteWaitlist(client, { audit: this.audit, events: this.contactEvents }, (await loadEvent(client, id, true))!, now));
+    await this.sendAll(company.tenantId, mails);
+    return this.tickets(company, id, now);
+  }
+
+  /** POST /v1/events/:id/promo-codes, PUT /v1/events/:id/promo-codes/:promo (events:edit). */
+  async savePromo(company: CompanyContext, id: string, promoId: string | null, body: unknown, now = new Date()) {
+    await this.database.inTenant(company.tenantId, async (client) => this.payments.savePromo(company, client, await this.visible(client, company, id, true), promoId, body, now));
+    return this.tickets(company, id, now);
+  }
+
+  /** GET /v1/events/:id/orders (contacts:view; revenue with budget:view). */
+  async orders(company: CompanyContext, id: string) {
+    return this.database.inTenant(company.tenantId, async (client) => this.payments.orders(company, client, await this.visible(client, company, id)));
+  }
+
+  /** POST /v1/events/:id/orders/:order/refund (events:manage). */
+  async refund(company: CompanyContext, id: string, orderId: string, body: unknown) {
+    const event = await this.database.inTenant(company.tenantId, (client) => this.visible(client, company, id));
+    return this.payments.refund(company, event, orderId, body);
+  }
+
+  // ------------------------------------------------------------------ M14-04 follow-ups
+
+  /** PUT /v1/events/:id/follow-up (events:edit). */
+  async saveFollowUp(company: CompanyContext, id: string, body: unknown, now = new Date()) {
+    await this.database.inTenant(company.tenantId, async (client) => this.followUps.saveSettings(company, client, await this.visible(client, company, id, true), body, now));
+    return this.get(company, id, now);
+  }
+
+  /** POST /v1/events/:id/follow-up/run (events:edit): "Follow up now" once the event has ended. */
+  async followUpNow(company: CompanyContext, id: string, now = new Date()) {
+    await this.database.inTenant(company.tenantId, (client) => this.visible(client, company, id));
+    const result = await this.followUps.process(company.tenantId, id, now, { id: company.userId, name: company.userName });
+    return { ...result, event: await this.get(company, id, now) };
+  }
+
+  /** POST /v1/events/:id/registrations/:rid/attendance (events:edit). */
+  async markAttendance(company: CompanyContext, id: string, registrationId: string, body: unknown, now = new Date()) {
+    await this.database.inTenant(company.tenantId, async (client) => this.followUps.markAttendance(company, client, await this.visible(client, company, id, true), registrationId, body, now));
+    return { saved: true };
   }
 }

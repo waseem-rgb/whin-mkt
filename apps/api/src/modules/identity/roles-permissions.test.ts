@@ -166,6 +166,16 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/sites/:siteKey/collect',
         'GET /v1/public/sites/:siteKey/consent',
         'GET /v1/public/links/:code',
+        // M14-02: the registrant's "Pay now" and receipt (the signed ticket link is the key), the local
+        // mock gateway's hosted checkout and its signed webhook, and the mock WHIN-Finance pay page
+        // (signed links; refused in production).
+        'GET /v1/public/event-tickets/:token/receipt.pdf',
+        'POST /v1/public/event-tickets/:token/pay',
+        'GET /v1/public/mock-gateway/checkouts/:token',
+        'POST /v1/public/mock-gateway/checkouts/:token/complete',
+        'POST /v1/public/payment-webhooks/mock-gateway/:companyId',
+        'GET /v1/public/mock-finance/pay/:token',
+        'POST /v1/public/mock-finance/pay/:token',
       ].sort());
     });
 

@@ -288,9 +288,9 @@ describe('Events, registration and QR check-in (M14-01, M14-03)', () => {
 
   it('the registrant list: contacts:view only, with the last email’s result; the team can cancel a place', async () => {
     const list = (await marketer.get(`/v1/events/${SEED.diwali}/registrations`).expect(200)).body;
-    expect(list.items).toHaveLength(33);
+    expect(list.items).toHaveLength(34);
     expect(list.items[0]).toMatchObject({ status: 'confirmed', mode: 'in_person' });
-    expect(list.items.at(-1)).toMatchObject({ status: 'waitlisted' });
+    expect(list.items.at(-1)).toMatchObject({ status: 'cancelled', cancelledBy: 'refund' });
     const waiting = (await marketer.get(`/v1/events/${SEED.diwali}/registrations`).query({ status: 'waitlisted' }).expect(200)).body.items;
     expect(waiting).toHaveLength(3);
   });

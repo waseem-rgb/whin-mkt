@@ -46,12 +46,13 @@ import {
   STATE_TONE,
   keyOf,
 } from '@/lib/events';
+import { FollowUpPanel, OrdersPanel, TicketsPanel } from './event-tickets';
 import { seatsText } from './events-list';
 
 /** How often the live numbers are asked again (M14-03: polling, no socket). */
 export const ATTENDANCE_POLL_MS = 10_000;
 
-const REGISTRATION_TONE: Record<Registration['status'], 'success' | 'warning' | 'neutral' | 'info'> = { confirmed: 'success', waitlisted: 'warning', awaiting_email: 'info', cancelled: 'neutral' };
+const REGISTRATION_TONE: Record<Registration['status'], 'success' | 'warning' | 'neutral' | 'info'> = { confirmed: 'success', waitlisted: 'warning', awaiting_email: 'info', pending_payment: 'info', cancelled: 'neutral' };
 
 /** One event (M14-01, M14-03): live attendance, the event's details, its registrations and check-in staff. */
 export function EventDetailView(props: { initial: EventDetail; options: EventOptions | null; timeZone: string }) {
@@ -81,6 +82,9 @@ export function EventDetailView(props: { initial: EventDetail; options: EventOpt
     { id: 'live', label: t('events.tab.live') },
     { id: 'details', label: t('events.tab.details') },
     ...(event.can.seeRegistrants ? [{ id: 'registrations', label: t('events.tab.registrations'), count: event.counts.confirmed + event.counts.waitlisted }] : []),
+    { id: 'tickets', label: t('events.tab.tickets') },
+    ...(event.can.seeOrders ? [{ id: 'orders', label: t('events.tab.orders') }] : []),
+    { id: 'followup', label: t('events.tab.followUp') },
     { id: 'staff', label: t('events.tab.staff'), count: event.staff.length },
   ];
 
@@ -132,6 +136,17 @@ export function EventDetailView(props: { initial: EventDetail; options: EventOpt
           {tab === 'registrations' && <RegistrationsPanel event={event} timeZone={props.timeZone} />}
         </TabPanel>
       )}
+      <TabPanel tabsId="event" id="tickets" selected={tab === 'tickets'}>
+        {tab === 'tickets' && <TicketsPanel event={event} />}
+      </TabPanel>
+      {event.can.seeOrders && (
+        <TabPanel tabsId="event" id="orders" selected={tab === 'orders'}>
+          {tab === 'orders' && <OrdersPanel event={event} />}
+        </TabPanel>
+      )}
+      <TabPanel tabsId="event" id="followup" selected={tab === 'followup'}>
+        {tab === 'followup' && <FollowUpPanel event={event} onSaved={setEvent} />}
+      </TabPanel>
       <TabPanel tabsId="event" id="staff" selected={tab === 'staff'}>
         <StaffPanel event={event} onSaved={setEvent} />
       </TabPanel>
@@ -239,6 +254,8 @@ function LivePanel(props: { event: EventDetail }) {
               { id: 'page', label: t('events.detail.page'), value: event.publicUrl ?? t('events.detail.notPublished'), ltr: Boolean(event.publicUrl) },
               { id: 'campaign', label: t('events.list.campaign'), value: event.campaign?.name ?? '' },
               { id: 'awaiting', label: t('events.live.awaitingEmail'), value: String(counts.awaitingEmail) },
+              { id: 'paying', label: t('events.live.awaitingPayment'), value: String(counts.awaitingPayment ?? 0) },
+              ...(event.followUpsDoneAt ? [{ id: 'noShows', label: t('events.live.noShows'), value: String(counts.noShows ?? 0) }] : []),
             ]}
           />
         </Card>
@@ -401,14 +418,16 @@ function RegistrationsPanel(props: { event: EventDetail; timeZone: string }) {
   const toast = useToast();
   const [rows, setRows] = useState<Registration[] | null>(null);
   const [canCancel, setCanCancel] = useState(false);
+  const [canMark, setCanMark] = useState(false);
   const [cancelling, setCancelling] = useState<Registration | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const result = await api<{ items: Registration[]; canCancel: boolean }>(`/v1/events/${props.event.id}/registrations`);
+    const result = await api<{ items: Registration[]; canCancel: boolean; canMarkAttendance?: boolean }>(`/v1/events/${props.event.id}/registrations`);
     if (result.ok) {
       setRows(result.data.items);
       setCanCancel(result.data.canCancel);
+      setCanMark(result.data.canMarkAttendance === true);
     } else toast.show({ tone: 'error', message: result.problem.message });
   }, [props.event.id, toast]);
 
@@ -427,6 +446,17 @@ function RegistrationsPanel(props: { event: EventDetail; timeZone: string }) {
       return;
     }
     toast.show({ tone: 'success', message: t('events.registrations.cancelled') });
+    await load();
+  }
+
+  /** M14-04: the team marks an online (or forgotten) guest as having come, or takes the mark back. */
+  async function mark(row: Registration, attended: boolean) {
+    const result = await api(`/v1/events/${props.event.id}/registrations/${row.id}/attendance`, { method: 'PUT', body: { attended } });
+    if (!result.ok) {
+      toast.show({ tone: 'error', message: result.problem.message });
+      return;
+    }
+    toast.show({ tone: 'success', message: t(attended ? 'events.registrations.markedAttended' : 'events.registrations.unmarked') });
     await load();
   }
 
@@ -458,10 +488,13 @@ function RegistrationsPanel(props: { event: EventDetail; timeZone: string }) {
                 {row.promotedAt && <StatusChip tone="info">{t('events.registrations.promoted')}</StatusChip>}
                 {row.source === 'walk_in' && <StatusChip tone="info">{t('events.live.walkIn')}</StatusChip>}
                 {row.overbooked && <StatusChip tone="warning">{t('events.registrations.overbooked')}</StatusChip>}
+                {row.noShowAt && !row.checkedInAt && <StatusChip tone="neutral">{t('events.registrations.noShow')}</StatusChip>}
+                {row.orderStatus === 'refunded' && <StatusChip tone="neutral">{t('events.order.refunded')}</StatusChip>}
               </span>
             ),
             mobile: true,
           },
+          { id: 'ticket', header: t('events.orders.ticket'), value: (row) => row.ticket ?? '', render: (row) => row.ticket ?? '—', desktopOnly: true },
           { id: 'mode', header: t('events.registrations.mode'), value: (row) => t(`events.mode.${keyOf(row.mode)}` as MessageKey), desktopOnly: true },
           { id: 'checkedIn', header: t('events.list.checkedIn'), value: (row) => (row.checkedInAt ? formatDateTime(t, row.checkedInAt, props.event.timeZone) : ''), mobile: true },
           {
@@ -482,12 +515,25 @@ function RegistrationsPanel(props: { event: EventDetail; timeZone: string }) {
             id: 'actions',
             header: t('events.registrations.actions'),
             value: () => '',
-            render: (row) =>
-              canCancel && row.status !== 'cancelled' && !row.checkedInAt ? (
-                <Button size="sm" onClick={() => setCancelling(row)}>
-                  {t('events.registrations.cancel')}
-                </Button>
-              ) : null,
+            render: (row) => (
+              <span className="events-chips">
+                {canMark && row.status === 'confirmed' && !row.checkedInAt && (
+                  <Button size="sm" onClick={() => void mark(row, true)}>
+                    {t('events.registrations.markAttended')}
+                  </Button>
+                )}
+                {canMark && row.attendanceMarked && (
+                  <Button size="sm" onClick={() => void mark(row, false)}>
+                    {t('events.registrations.unmark')}
+                  </Button>
+                )}
+                {canCancel && row.status !== 'cancelled' && !row.checkedInAt && row.orderStatus !== 'paid' && row.orderStatus !== 'partly_refunded' && (
+                  <Button size="sm" onClick={() => setCancelling(row)}>
+                    {t('events.registrations.cancel')}
+                  </Button>
+                )}
+              </span>
+            ),
             align: 'end',
           },
         ]}

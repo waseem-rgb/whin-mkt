@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { type AuditService, SYSTEM } from '../audit/audit.service.js';
 import type { ContactEventsService } from '../contacts/contact-events.service.js';
 import type { ContactLanguage } from '../contacts/contact-input.js';
+import { PROMOTED_HOLD_HOURS } from './payment-rules.js';
 import { type EventConsent, type EventStatus, type EventType, promotable, type RegistrationState, registrationForm, registrationState } from './event-rules.js';
 
 export type EventRow = {
@@ -38,6 +39,10 @@ export type EventRow = {
   published_at: Date | null;
   cancelled_at: Date | null;
   sample: boolean;
+  recording_url: string | null;
+  survey_url: string | null;
+  follow_up_emails: boolean;
+  followups_done_at: Date | null;
   created_by_name: string;
   created_at: Date;
   updated_at: Date;
@@ -47,7 +52,7 @@ export type EventRow = {
 
 export const EVENT_COLUMNS = `e.id, e.tenant_id, e.brand_id, b.name AS brand_name, e.campaign_id, c.name AS campaign_name, e.public_key, e.name, e.type, e.status, e.languages, e.default_language,
   e.title, e.description, e.starts_at, e.ends_at, e.time_zone, e.venue_name, e.venue_address, e.join_url, e.capacity, e.waitlist, e.registration_opens_at, e.registration_closes_at,
-  e.consents, e.ask_phone, e.ask_company, e.sequence, e.published_at, e.cancelled_at, e.sample, e.created_by_name, e.created_at, e.updated_at, co.country AS company_country, co.time_zone AS company_time_zone`;
+  e.consents, e.ask_phone, e.ask_company, e.sequence, e.published_at, e.cancelled_at, e.sample, e.recording_url, e.survey_url, e.follow_up_emails, e.followups_done_at, e.created_by_name, e.created_at, e.updated_at, co.country AS company_country, co.time_zone AS company_time_zone`;
 export const EVENT_FROM = `events.events e JOIN tenant.brands b ON b.id = e.brand_id JOIN tenant.companies co ON co.id = e.tenant_id LEFT JOIN campaigns.campaigns c ON c.id = e.campaign_id`;
 
 export async function loadEvent(client: pg.PoolClient, id: string, lock = false): Promise<EventRow | null> {
@@ -56,12 +61,21 @@ export async function loadEvent(client: pg.PoolClient, id: string, lock = false)
   return rows[0] ?? null;
 }
 
-/** Confirmed registrations that take a seat (in person; every one of an online event). */
+/** SQL: a registration that holds a place now (confirmed, or a seat held while the person pays). */
+export const HOLDS_PLACE = `(status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > now()))`;
+
+/** Confirmed registrations (and seats held for payment, M14-02) that take a seat (in person; every one of an online event). */
 export async function seatsUsed(client: pg.PoolClient, event: Pick<EventRow, 'id' | 'type'>): Promise<number> {
   const { rows } = await client.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM events.registrations WHERE event_id = $1 AND status = 'confirmed' AND ($2 = 'online' OR attend_mode = 'in_person')`,
+    `SELECT count(*)::int AS n FROM events.registrations WHERE event_id = $1 AND ${HOLDS_PLACE} AND ($2 = 'online' OR attend_mode = 'in_person')`,
     [event.id, event.type],
   );
+  return rows[0]!.n;
+}
+
+/** M14-02: places of one ticket type taken or held now. */
+export async function ticketTypeSold(client: pg.PoolClient, ticketTypeId: string): Promise<number> {
+  const { rows } = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM events.registrations WHERE ticket_type_id = $1 AND ${HOLDS_PLACE}`, [ticketTypeId]);
   return rows[0]!.n;
 }
 
@@ -74,25 +88,41 @@ export function stateOf(event: EventRow, used: number, now: Date) {
 }
 
 /**
- * Places that opened (a cancellation, more capacity): the longest-waiting people move up, first
- * come first served. Call with the event row locked. Returns the registrations moved up (they get
- * the "a place opened up" email after the transaction).
+ * Places that opened (a cancellation, a refund, more capacity): the longest-waiting people move up,
+ * first come first served. Call with the event row locked. A person waiting for a free ticket gets
+ * the place at once; one waiting for a paid ticket (M14-02) gets it held for PROMOTED_HOLD_HOURS to
+ * pay (WD-197). A ticket type that is sold out is skipped. Returns who moved up and the email each
+ * gets after the transaction ("a place opened up" / "a place opened up: pay to keep it").
  */
-export async function promoteWaitlist(client: pg.PoolClient, deps: { audit: AuditService; events: ContactEventsService }, event: EventRow, now: Date): Promise<string[]> {
+export async function promoteWaitlist(client: pg.PoolClient, deps: { audit: AuditService; events: ContactEventsService }, event: EventRow, now: Date): Promise<{ registrationId: string; kind: 'promoted' | 'promoted_pay' }[]> {
   if (event.status !== 'published' || now.getTime() >= event.ends_at.getTime()) return [];
   const used = await seatsUsed(client, event);
-  const waiting = await client.query<{ id: string; contact_id: string | null }>(
-    `SELECT id, contact_id FROM events.registrations WHERE event_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, seq FOR UPDATE`,
+  const waiting = await client.query<{ id: string; contact_id: string | null; ticket_type_id: string | null; kind: string | null; capacity: number | null }>(
+    `SELECT r.id, r.contact_id, r.ticket_type_id, t.kind, t.capacity FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id
+      WHERE r.event_id = $1 AND r.status = 'waitlisted' ORDER BY r.waitlisted_at, r.seq FOR UPDATE OF r`,
     [event.id],
   );
   const count = promotable(event.capacity, used, waiting.rows.length);
-  const moved = waiting.rows.slice(0, count);
-  for (const row of moved) {
-    await client.query(`UPDATE events.registrations SET status = 'confirmed', promoted_at = $2, confirmed_at = $2, updated_at = $2 WHERE id = $1`, [row.id, now]);
-    await deps.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: 'waitlisted' }, after: { status: 'confirmed', reason: 'waitlist_promoted' } });
-    if (row.contact_id) await deps.events.record(client, { contactId: row.contact_id, type: 'event_registered', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: 'confirmed', promoted: true } });
+  const moved: { registrationId: string; kind: 'promoted' | 'promoted_pay' }[] = [];
+  const soldOf = new Map<string, number>();
+  for (const row of waiting.rows) {
+    if (moved.length >= count) break;
+    if (row.ticket_type_id && row.capacity !== null) {
+      const sold = soldOf.get(row.ticket_type_id) ?? (await ticketTypeSold(client, row.ticket_type_id));
+      if (sold >= row.capacity) continue;
+      soldOf.set(row.ticket_type_id, sold + 1);
+    }
+    const paid = row.kind === 'paid';
+    if (paid) {
+      await client.query(`UPDATE events.registrations SET status = 'pending_payment', promoted_at = $2, hold_expires_at = $3, updated_at = $2 WHERE id = $1`, [row.id, now, new Date(now.getTime() + PROMOTED_HOLD_HOURS * 3_600_000)]);
+    } else {
+      await client.query(`UPDATE events.registrations SET status = 'confirmed', promoted_at = $2, confirmed_at = $2, updated_at = $2 WHERE id = $1`, [row.id, now]);
+    }
+    await deps.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: 'waitlisted' }, after: { status: paid ? 'pending_payment' : 'confirmed', reason: 'waitlist_promoted' } });
+    if (row.contact_id && !paid) await deps.events.record(client, { contactId: row.contact_id, type: 'event_registered', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: 'confirmed', promoted: true } });
+    moved.push({ registrationId: row.id, kind: paid ? 'promoted_pay' : 'promoted' });
   }
-  return moved.map((row) => row.id);
+  return moved;
 }
 
 /** Live counts of an event. */
@@ -101,6 +131,9 @@ export async function attendanceCounts(client: pg.PoolClient, event: Pick<EventR
     confirmed: number;
     waitlisted: number;
     awaiting: number;
+    held: number;
+    held_in_person: number;
+    no_show: number;
     cancelled: number;
     checked_in: number;
     walk_ins: number;
@@ -113,6 +146,9 @@ export async function attendanceCounts(client: pg.PoolClient, event: Pick<EventR
     `SELECT count(*) FILTER (WHERE status = 'confirmed')::int AS confirmed,
             count(*) FILTER (WHERE status = 'waitlisted')::int AS waitlisted,
             count(*) FILTER (WHERE status = 'awaiting_email')::int AS awaiting,
+            count(*) FILTER (WHERE status = 'pending_payment' AND hold_expires_at > now())::int AS held,
+            count(*) FILTER (WHERE status = 'pending_payment' AND hold_expires_at > now() AND attend_mode = 'in_person')::int AS held_in_person,
+            count(*) FILTER (WHERE status = 'confirmed' AND no_show_at IS NOT NULL)::int AS no_show,
             count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
             count(*) FILTER (WHERE status = 'confirmed' AND checked_in_at IS NOT NULL)::int AS checked_in,
             count(*) FILTER (WHERE status = 'confirmed' AND source = 'walk_in')::int AS walk_ins,
@@ -125,11 +161,14 @@ export async function attendanceCounts(client: pg.PoolClient, event: Pick<EventR
     [event.id],
   );
   const row = rows[0]!;
-  const seats = event.type === 'online' ? row.confirmed : row.in_person;
+  // Seats held while people pay (M14-02) count as taken.
+  const seats = event.type === 'online' ? row.confirmed + row.held : row.in_person + row.held_in_person;
   return {
     confirmed: row.confirmed,
     waitlisted: row.waitlisted,
     awaitingEmail: row.awaiting,
+    awaitingPayment: row.held,
+    noShows: row.no_show,
     cancelled: row.cancelled,
     checkedIn: row.checked_in,
     walkIns: row.walk_ins,

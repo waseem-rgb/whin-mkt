@@ -120,5 +120,5 @@
   "roles.permission.eventsView": "عرض الفعاليات والحضور المباشر",
   "roles.permission.eventsEdit": "إنشاء الفعاليات وتعديلها ونشرها وإلغاؤها",
   "roles.permission.eventsCheckin": "تسجيل دخول الضيوف وتسجيل الحضور دون حجز مسبق",
-  "roles.permission.eventsManage": "اختيار فريق تسجيل الدخول والسماح بالحضور فوق السعة"
+  "roles.permission.eventsManage": "اختيار فريق تسجيل الدخول والسماح بالحضور فوق السعة واسترداد ثمن التذاكر"
 }

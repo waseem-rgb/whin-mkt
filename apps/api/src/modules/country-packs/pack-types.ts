@@ -98,7 +98,17 @@ export type CountryPack = {
   numberGrouping: 'lakh' | 'international';
   /** M00-11: a new company's fiscal year starts in this month (1 = January … 12 = December). */
   fiscalYearStartMonth: number;
-  tax: { label: string; note: string };
+  tax: {
+    label: string;
+    note: string;
+    /** M14-02: the name of the company's tax registration number on receipts (GSTIN, TRN). */
+    registrationLabel?: string;
+    /**
+     * M14-02: the rate of tax inside an event ticket's price (a decimal string, e.g. "18"), used
+     * only to show the tax part on a standalone receipt (WD-196). WHIN-Finance works out its own.
+     */
+    eventTickets?: { rate: string; pricesIncludeTax: boolean; source: string; note: string };
+  };
   laws: Law[];
   jurisdictions: Array<{ code: string; name: LocalText; lawIds: string[] }>;
   consent: { purposes: Array<{ purpose: string; label: LocalText; basis: string; note: string }> };

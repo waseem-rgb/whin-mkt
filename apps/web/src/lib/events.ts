@@ -28,6 +28,9 @@ export type AttendanceCounts = {
   seatsUsed: number;
   placesLeft: number | null;
   lastCheckInAt: string | null;
+  /** M14-02: seats held while people pay. M14-04: confirmed people marked as no-shows. */
+  awaitingPayment?: number;
+  noShows?: number;
 };
 
 export type EventSummary = {
@@ -76,8 +79,163 @@ export type EventList = {
 export type EventDetail = EventSummary & {
   staff: { id: string; name: string }[];
   staffOptions: { id: string; name: string; role: string }[];
-  can: { edit: boolean; publish: boolean; cancel: boolean; manageStaff: boolean; checkIn: boolean; seeRegistrants: boolean; overbook: boolean };
+  can: { edit: boolean; publish: boolean; cancel: boolean; manageStaff: boolean; checkIn: boolean; seeRegistrants: boolean; overbook: boolean; editTickets?: boolean; refund?: boolean; seeOrders?: boolean; followUpNow?: boolean; markAttendance?: boolean };
+  /** M14-04: the follow-up after the event. */
+  recordingUrl?: string | null;
+  surveyUrl?: string | null;
+  followUpEmails?: boolean;
+  followUpsDoneAt?: string | null;
+  ended?: boolean;
 };
+
+// ---- M14-02 tickets, promo codes, orders ------------------------------------------------------
+
+export type TicketKind = 'free' | 'paid';
+export type TicketSaleState = 'on_sale' | 'not_yet' | 'ended' | 'sold_out' | 'hidden';
+export type TicketType = {
+  id: string;
+  name: Partial<Record<EventLanguage, string>>;
+  description: Partial<Record<EventLanguage, string>>;
+  kind: TicketKind;
+  price: string;
+  currency: string;
+  capacity: number | null;
+  salesStartLocal: string | null;
+  salesEndLocal: string | null;
+  position: number;
+  status: 'active' | 'hidden';
+  sold: number;
+  state: TicketSaleState;
+};
+export type PromoCode = {
+  id: string;
+  code: string;
+  kind: 'percent' | 'fixed';
+  value: string;
+  ticketTypeIds: string[];
+  maxUses: number | null;
+  uses: number;
+  validFromLocal: string | null;
+  validUntilLocal: string | null;
+  active: boolean;
+};
+export type PaymentProvider = 'mock_gateway' | 'finance';
+export type EventTickets = {
+  currency: string;
+  tax: { label: string; rate: string } | null;
+  provider: PaymentProvider;
+  providerReady: boolean;
+  ticketTypes: TicketType[];
+  promoCodes: PromoCode[];
+  can: { edit: boolean; refund: boolean; seeOrders: boolean; seeRevenue: boolean };
+};
+export type OrderStatus = 'pending' | 'paid' | 'failed' | 'expired' | 'refunded' | 'partly_refunded';
+export type Order = {
+  id: string;
+  number: string | null;
+  status: OrderStatus;
+  provider: PaymentProvider;
+  registrationId: string;
+  registrationStatus: string;
+  buyer: string;
+  email: string | null;
+  ticket: string;
+  promoCode: string | null;
+  currency: string;
+  listPrice: string;
+  discount: string;
+  total: string;
+  refunded: string;
+  invoiceNumber: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  refunds: { id: string; amount: string; reason: string; status: string; creditNote: string | null; ticketCancelled: boolean; by: string; at: string }[];
+};
+export type EventOrders = { provider: PaymentProvider; revenue: { currency: string; paid: string; refunded: string; net: string }[] | null; canRefund: boolean; items: Order[] };
+export type PaymentSettings = {
+  provider: PaymentProvider;
+  providerReady: boolean;
+  legalName: string;
+  currency: string;
+  taxRegistrationLabel: string | null;
+  tax: { label: string; rate: string } | null;
+  taxNote: string;
+  taxRegistration: string;
+  address: string;
+  canEdit: boolean;
+};
+
+export const ORDER_TONE: Record<OrderStatus, 'success' | 'warning' | 'neutral' | 'info' | 'error'> = {
+  pending: 'info',
+  paid: 'success',
+  failed: 'error',
+  expired: 'neutral',
+  refunded: 'neutral',
+  partly_refunded: 'warning',
+};
+
+/** The number grouping for an amount: lakh for rupees, international otherwise. */
+export const groupingOf = (currency: string) => (currency === 'INR' ? 'IN' : 'international');
+
+/** The editable values of a ticket type (strings, as typed). */
+export type TicketInput = { name: Partial<Record<EventLanguage, string>>; description: Partial<Record<EventLanguage, string>>; kind: TicketKind; price: string; capacity: string; salesStartLocal: string; salesEndLocal: string; status: 'active' | 'hidden' };
+
+export function ticketInputOf(type: TicketType | null): TicketInput {
+  return {
+    name: type?.name ?? {},
+    description: type?.description ?? {},
+    kind: type?.kind ?? 'paid',
+    price: type && type.kind === 'paid' ? type.price : '',
+    capacity: type?.capacity ? String(type.capacity) : '',
+    salesStartLocal: type?.salesStartLocal ?? '',
+    salesEndLocal: type?.salesEndLocal ?? '',
+    status: type?.status ?? 'active',
+  };
+}
+
+export function ticketBodyOf(input: TicketInput, position: number) {
+  const text = (value: string) => (value.trim() === '' ? null : value.trim());
+  return {
+    name: input.name,
+    description: input.description,
+    kind: input.kind,
+    price: input.kind === 'paid' ? input.price.trim() : '0',
+    capacity: input.capacity.trim() === '' ? null : Number(input.capacity),
+    salesStartLocal: text(input.salesStartLocal),
+    salesEndLocal: text(input.salesEndLocal),
+    position,
+    status: input.status,
+  };
+}
+
+export type PromoInput = { code: string; kind: 'percent' | 'fixed'; value: string; ticketTypeIds: string[]; maxUses: string; validFromLocal: string; validUntilLocal: string; active: boolean };
+
+export function promoInputOf(promo: PromoCode | null): PromoInput {
+  return {
+    code: promo?.code ?? '',
+    kind: promo?.kind ?? 'percent',
+    value: promo?.value ?? '',
+    ticketTypeIds: promo?.ticketTypeIds ?? [],
+    maxUses: promo?.maxUses ? String(promo.maxUses) : '',
+    validFromLocal: promo?.validFromLocal ?? '',
+    validUntilLocal: promo?.validUntilLocal ?? '',
+    active: promo?.active ?? true,
+  };
+}
+
+export function promoBodyOf(input: PromoInput) {
+  const text = (value: string) => (value.trim() === '' ? null : value.trim());
+  return {
+    code: input.code.trim(),
+    kind: input.kind,
+    value: input.kind === 'percent' ? Number(input.value) : input.value.trim(),
+    ticketTypeIds: input.ticketTypeIds,
+    maxUses: input.maxUses.trim() === '' ? null : Number(input.maxUses),
+    validFromLocal: text(input.validFromLocal),
+    validUntilLocal: text(input.validUntilLocal),
+    active: input.active,
+  };
+}
 
 export type EventOptions = {
   brands: { id: string; name: string; defaultLanguage: EventLanguage }[];
@@ -89,7 +247,7 @@ export type EventOptions = {
 export type Registration = {
   id: string;
   number: number;
-  status: 'awaiting_email' | 'confirmed' | 'waitlisted' | 'cancelled';
+  status: 'awaiting_email' | 'pending_payment' | 'confirmed' | 'waitlisted' | 'cancelled';
   mode: AttendMode;
   source: 'form' | 'walk_in';
   language: EventLanguage;
@@ -106,6 +264,12 @@ export type Registration = {
   checkedInDevice: string | null;
   overbooked: boolean;
   consents: string[];
+  /** M14-02: the ticket's name, the seat hold and the latest order. M14-04: no-show, marked by the team. */
+  ticket?: string | null;
+  holdExpiresAt?: string | null;
+  orderStatus?: OrderStatus | null;
+  noShowAt?: string | null;
+  attendanceMarked?: boolean;
   lastEmail: { kind: string; status: string; reasons: { code: string; message?: string }[]; at: string } | null;
 };
 
@@ -212,9 +376,17 @@ export type PublicEventPage = {
   state: EventState;
   placesLeft: number | null;
   form: import('./forms').PublicForm;
+  /** M14-02: the tickets on offer (none: free registration as before) and whether a code can be typed. */
+  ticketTypes?: { id: string; name: string; description: string; kind: TicketKind; price: string; currency: string; state: TicketSaleState }[];
+  hasPromo?: boolean;
 };
 
-export type RegisterAnswer = { status: 'confirmed' | 'waitlisted' | 'check_email'; token: string | null };
+export type RegisterAnswer = { status: 'confirmed' | 'waitlisted' | 'pending_payment' | 'check_email'; token: string | null; checkoutUrl?: string | null };
+
+/** A key the browser makes once per registration attempt, so a double click or retry is one registration. */
+export function newIdempotencyKey(random: () => string = () => crypto.randomUUID()): string {
+  return `reg-${random().replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 64);
+}
 
 export type PublicTicket = {
   language: EventLanguage;
@@ -230,7 +402,7 @@ export type PublicTicket = {
   venueName: string | null;
   venueAddress: string | null;
   eventCancelled: boolean;
-  status: 'confirmed' | 'waitlisted' | 'cancelled';
+  status: 'confirmed' | 'waitlisted' | 'pending_payment' | 'cancelled';
   mode: AttendMode;
   firstName: string;
   qr: { svg: string; code: string } | null;
@@ -239,7 +411,17 @@ export type PublicTicket = {
   calendar: { google: string; outlook: string; ics: string } | null;
   canCancel: boolean;
   eventUrl: string;
+  /** M14-02 */
+  ticket?: { name: string; kind: string | null } | null;
+  holdExpiresAt?: string | null;
+  canPay?: boolean;
+  order?: { status: OrderStatus; total: string; refunded: string; currency: string } | null;
+  receiptUrl?: string | null;
 };
+
+/** The mock gateway's hosted checkout and the mock WHIN-Finance pay page (local only). */
+export type MockCheckout = { status: 'open' | 'succeeded' | 'failed' | 'pending'; orderStatus: OrderStatus; amount: string; currency: string; description: string; language: EventLanguage; returnUrl: string };
+export type MockFinancePay = { status: OrderStatus; amount: string; currency: string; description: string; invoiceNumber: string | null; language: EventLanguage; returnUrl: string };
 
 /** An SVG as an <img> source (the QR is drawn by the API; no script, no outside request). */
 export function svgDataUrl(svg: string): string {
