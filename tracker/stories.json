@@ -233,8 +233,8 @@
    ],
    "phase": "P3",
    "summary": "NPS, CSAT, survey builder, results feeding segments and CRM tasks.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M16-review.md",
    "handTest": "docs/testing/M16-surveys-and-feedback.md",
    "closedAt": null
   },
