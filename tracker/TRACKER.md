@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 96 of 106 stories done (91%) · To do: 7 · In progress: 2 · Built: 1 · In review: 0 · Fixing: 0 · Done: 96
+**Progress:** 97 of 106 stories done (92%) · To do: 7 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 97
 
 ## Modules
 
@@ -23,7 +23,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M12 | Social media [8] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M12-review.md) | [guide](../docs/testing/M12-social-media.md) |
 | M13 | Ads integration [13] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M13-review.md) | [guide](../docs/testing/M13-ads-integration.md) |
 | M14 | Events and webinars [10] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M14-review.md) | [guide](../docs/testing/M14-events-and-webinars.md) |
-| M15 | Loyalty and referrals [14] | P3 | Building | 0/3 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
+| M15 | Loyalty and referrals [14] | P3 | Building | 1/3 | ███░░░░░░░ 33% | — | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 
@@ -234,7 +234,7 @@ Points from Finance invoices, rewards, tiers, referral codes.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M15-01 | Loyalty programme and points | Must | M | Built | `story/M15-01-loyalty-programme-and-points` |  |
+| M15-01 | Loyalty programme and points | Must | M | Done | `story/M15-01-loyalty-programme-and-points` | 2026-12-04 |
 | M15-02 | Rewards and tiers | Must | M | In progress | `story/M15-02-rewards-and-tiers` |  |
 | M15-03 | Referral codes | Must | S | In progress | `story/M15-03-referral-codes` |  |
 
