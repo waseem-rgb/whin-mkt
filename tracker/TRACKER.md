@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 95 of 106 stories done (90%) · To do: 10 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 95
+**Progress:** 96 of 106 stories done (91%) · To do: 10 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 96
 
 ## Modules
 
@@ -22,7 +22,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M11 | Website tracking, UTM and SEO [11] | P2 | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M11-review.md) | [guide](../docs/testing/M11-website-tracking-utm-and-seo.md) |
 | M12 | Social media [8] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M12-review.md) | [guide](../docs/testing/M12-social-media.md) |
 | M13 | Ads integration [13] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M13-review.md) | [guide](../docs/testing/M13-ads-integration.md) |
-| M14 | Events and webinars [10] | P2 | Building | 3/4 | ████████░░ 75% | — | [guide](../docs/testing/M14-events-and-webinars.md) |
+| M14 | Events and webinars [10] | P2 | Building | 4/4 | ██████████ 100% | — | [guide](../docs/testing/M14-events-and-webinars.md) |
 | M15 | Loyalty and referrals [14] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -226,7 +226,7 @@ Events, registration, tickets, QR check-in, follow-ups.
 | M14-01 | Events and registration | Must | M | Done | `story/M14-01-events-and-registration` | 2026-12-04 |
 | M14-02 | Tickets and payments | Should | M | Done | `story/M14-02-tickets-and-payments` | 2026-12-04 |
 | M14-03 | QR check-in | Must | S | Done | `story/M14-03-qr-check-in` | 2026-12-04 |
-| M14-04 | Event follow-ups | Must | S | Built | `story/M14-04-event-follow-ups` |  |
+| M14-04 | Event follow-ups | Must | S | Done | `story/M14-04-event-follow-ups` | 2026-12-04 |
 
 ## M15 · Loyalty and referrals — Not started
 
