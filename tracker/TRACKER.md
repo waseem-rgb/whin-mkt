@@ -25,7 +25,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M14 | Events and webinars [10] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M14-review.md) | [guide](../docs/testing/M14-events-and-webinars.md) |
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
-| M17 | Autopilot and advanced AI [16] | P3 | Building | 4/4 | ██████████ 100% | — | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
+| M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -248,7 +248,7 @@ NPS, CSAT, survey builder, results feeding segments and CRM tasks.
 | M16-02 | Survey builder | Should | M | Done | `story/M16-02-survey-builder` | 2026-12-04 |
 | M16-03 | Feedback to segments and CRM | Must | S | Done | `story/M16-03-feedback-to-segments-and-crm` | 2026-12-04 |
 
-## M17 · Autopilot and advanced AI — Building
+## M17 · Autopilot and advanced AI — In review
 
 Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, MCP server.
 

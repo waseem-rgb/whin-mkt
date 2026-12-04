@@ -246,8 +246,8 @@
    ],
    "phase": "P3",
    "summary": "Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, MCP server.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M17-review.md",
    "handTest": "docs/testing/M17-autopilot-and-advanced-ai.md",
    "closedAt": null
   }
