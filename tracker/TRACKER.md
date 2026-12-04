@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 102 of 106 stories done (96%) · To do: 4 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 102
+**Progress:** 102 of 106 stories done (96%) · To do: 3 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 102
 
 ## Modules
 
@@ -25,7 +25,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M14 | Events and webinars [10] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M14-review.md) | [guide](../docs/testing/M14-events-and-webinars.md) |
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
-| M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
+| M17 | Autopilot and advanced AI [16] | P3 | Building | 0/4 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -248,13 +248,13 @@ NPS, CSAT, survey builder, results feeding segments and CRM tasks.
 | M16-02 | Survey builder | Should | M | Done | `story/M16-02-survey-builder` | 2026-12-04 |
 | M16-03 | Feedback to segments and CRM | Must | S | Done | `story/M16-03-feedback-to-segments-and-crm` | 2026-12-04 |
 
-## M17 · Autopilot and advanced AI — Not started
+## M17 · Autopilot and advanced AI — Building
 
 Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, MCP server.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M17-01 | Autopilot mode | Must | L | To do |  |  |
+| M17-01 | Autopilot mode | Must | L | In progress | `story/M17-01-autopilot-mode` |  |
 | M17-02 | Send-time optimisation | Should | M | To do |  |  |
 | M17-03 | Predictive lead and churn scores | Should | L | To do |  |  |
 | M17-04 | MCP server | Could | M | To do |  |  |
