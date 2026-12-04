@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 103 of 106 stories done (97%) · To do: 0 · In progress: 3 · Built: 0 · In review: 0 · Fixing: 0 · Done: 103
+**Progress:** 103 of 106 stories done (97%) · To do: 0 · In progress: 2 · Built: 1 · In review: 0 · Fixing: 0 · Done: 103
 
 ## Modules
 
@@ -255,6 +255,6 @@ Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M17-01 | Autopilot mode | Must | L | Done | `story/M17-01-autopilot-mode` | 2026-12-04 |
-| M17-02 | Send-time optimisation | Should | M | In progress | `story/M17-02-send-time-optimisation` |  |
+| M17-02 | Send-time optimisation | Should | M | Built | `story/M17-02-send-time-optimisation` |  |
 | M17-03 | Predictive lead and churn scores | Should | L | In progress | `story/M17-03-predictive-lead-and-churn-scores` |  |
 | M17-04 | MCP server | Could | M | In progress | `story/M17-04-mcp-server` |  |
