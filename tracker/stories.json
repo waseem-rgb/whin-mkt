@@ -220,7 +220,7 @@
    ],
    "phase": "P3",
    "summary": "Points from Finance invoices, rewards, tiers, referral codes.",
-   "status": "Not started",
+   "status": "Building",
    "review": null,
    "handTest": "docs/testing/M15-loyalty-and-referrals.md",
    "closedAt": null
@@ -2381,14 +2381,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M15-01-loyalty-programme-and-points",
+   "startedAt": "2026-12-04",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": ""
+   "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14 closed (--force)."
   },
   {
    "id": "M15-02",
