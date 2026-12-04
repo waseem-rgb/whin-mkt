@@ -648,7 +648,17 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       await client.query('DELETE FROM messaging.inbound_messages WHERE from_phone = ANY($1::text[])', [phones]);
       await client.query('UPDATE messaging.messages SET body = NULL WHERE contact_id = $1 AND body IS NOT NULL', [row.contact_id]);
       // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
-      await client.query(`UPDATE pipeline.records SET title = 'erased', note = NULL, details = '{}', ai_summary = '{}', ai_line = '{}', updated_at = now() WHERE contact_id = $1`, [row.contact_id]);
+      // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
+      // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).
+      await client.query(
+        `UPDATE pipeline.records SET title = 'erased', note = NULL, details = '{}', ai_summary = '{}', ai_line = '{}', click_ids = '{}'::jsonb,
+                utm = utm - 'utm_term' - 'utm_content' - 'utm_id' - 'gclid' - 'fbclid' - 'li_fat_id',
+                ad = CASE WHEN ad IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object('platform', ad->'platform', 'campaignId', ad->'campaignId', 'campaignName', ad->'campaignName')) END,
+                updated_at = now() WHERE contact_id = $1`,
+        [row.contact_id],
+      );
+      // The page address of their form answers can carry the click id (?gclid=…): it goes, with the referrer and the same UTM parts.
+      await client.query(`UPDATE forms.submissions SET page = NULL, referrer = NULL, utm = utm - 'utm_term' - 'utm_content' - 'utm_id' WHERE contact_id = $1`, [row.contact_id]);
       await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [row.contact_id]);
       // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
       // every item of the same person on the same account, not only the one the lead came from.

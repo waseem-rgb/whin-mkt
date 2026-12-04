@@ -13,11 +13,16 @@ import { AGENCY, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEW
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { AdsAccountsService } from './ads-accounts.service.js';
 import { AdsJob } from './ads-job.js';
-import { sha256 } from './ads-rules.js';
+import { addDays, sha256 } from './ads-rules.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 const DIWALI = 'ca400000-0000-4000-8000-100000000001';
 const SEEDED = { google: 'ad510000-0000-4000-8000-110000000001', meta: 'ad510000-0000-4000-8000-110000000002', linkedin: 'ad510000-0000-4000-8000-110000000003', audience: 'ad510000-0000-4000-8000-120000000001' };
+const DIWALI_ADS_LINE = '91a00000-0000-4000-8000-410000000002';
+const DIWALI_WHATSAPP_LINE = '91a00000-0000-4000-8000-410000000001';
+/** The month of the seeded "Meta Platforms (sample)" bill on the Diwali campaign (seed-analytics). */
+const sampleMonth = async () =>
+  asAdmin(async (client) => (await client.query<{ m: string }>(`SELECT to_char(entry_date, 'YYYY-MM') AS m FROM spend.entries WHERE tenant_id = $1 AND vendor = 'Meta Platforms (sample)'`, [LOTUS_ID])).rows[0]!.m);
 const mobile = () => `+9198${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
 
 describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
@@ -96,14 +101,31 @@ describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
     const rows = await asAdmin(
       async (client) =>
         (
-          await client.query<{ mapped: number; diwali: number; untagged: number }>(
-            `SELECT count(*) FILTER (WHERE e.campaign_id IS NOT NULL)::int AS mapped, count(*) FILTER (WHERE e.campaign_id = $1 AND e.plan_id IS NOT NULL)::int AS diwali, count(*) FILTER (WHERE e.campaign_id IS NULL)::int AS untagged
-               FROM spend.entries e JOIN ads.campaigns c ON c.id = e.ads_campaign_id WHERE c.account_id = ANY($2::uuid[]) AND NOT e.removed`,
-            [DIWALI, [SEEDED.google, SEEDED.meta]],
+          await client.query<{ mapped: number; diwali: number; untagged: number; adsLine: number }>(
+            `SELECT count(*) FILTER (WHERE e.campaign_id IS NOT NULL AND NOT e.removed)::int AS mapped, count(*) FILTER (WHERE e.campaign_id = $1 AND e.plan_id IS NOT NULL AND NOT e.removed)::int AS diwali,
+                    count(*) FILTER (WHERE e.campaign_id IS NULL AND NOT e.removed)::int AS untagged, count(*) FILTER (WHERE e.slot_id = $3 AND NOT e.removed)::int AS "adsLine"
+               FROM spend.entries e JOIN ads.campaigns c ON c.id = e.ads_campaign_id WHERE c.account_id = ANY($2::uuid[])`,
+            [DIWALI, [SEEDED.google, SEEDED.meta], DIWALI_ADS_LINE],
           )
         ).rows[0]!,
     );
-    expect(rows.mapped).toBe(42);
+    // MF1 (WD-183): every Diwali day is on the campaign's ads budget line, not its WhatsApp line.
+    // The sample "Meta Platforms" bill on the Diwali campaign holds back that month's Meta days only.
+    const held = await asAdmin(
+      async (client) =>
+        (
+          await client.query<{ n: number; other: number }>(
+            `SELECT count(*)::int AS n, count(*) FILTER (WHERE c.account_id <> $2 OR to_char(d.day, 'YYYY-MM') <> $3)::int AS other
+               FROM ads.campaign_days d JOIN ads.campaigns c ON c.id = d.ad_campaign_id
+              WHERE c.account_id = ANY($1::uuid[]) AND c.campaign_id IS NOT NULL AND d.spend > 0
+                AND NOT EXISTS (SELECT 1 FROM spend.entries e WHERE e.ads_campaign_id = d.ad_campaign_id AND e.ads_day = d.day AND NOT e.removed)`,
+            [[SEEDED.google, SEEDED.meta], SEEDED.meta, await sampleMonth()],
+          )
+        ).rows[0]!,
+    );
+    expect(rows.mapped + held.n).toBe(42);
+    expect(rows.adsLine).toBe(rows.mapped);
+    expect(held.other).toBe(0);
     expect(rows.untagged).toBe(14);
     const campaigns = (await owner.get('/v1/ads/campaigns').query({ brandId: lotusHome }).expect(200)).body;
     const display = campaigns.items.find((item: { name: string; account: { id: string } }) => item.name === 'Display · Remarketing' && item.account.id === SEEDED.google);
@@ -116,6 +138,14 @@ describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
     const agencyView = (await agency.get('/v1/ads/campaigns').expect(200)).body;
     expect(agencyView.items.every((item: { spend: string | null; costPerResult: string | null }) => item.spend === null && item.costPerResult === null)).toBe(true);
     expect(agencyView.items.some((item: { results: number }) => item.results > 0)).toBe(true);
+    // CW6: Agency is not offered campaigns of every brand (it may not pick them); its own brand's are.
+    const everyBrand = await asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM campaigns.campaigns WHERE tenant_id = $1 AND brand_id IS NULL AND status <> 'archived'`, [LOTUS_ID])).rows.map((row) => row.id));
+    expect(everyBrand.length).toBeGreaterThan(0);
+    const offered = agencyView.items.flatMap((item: { options: { id: string }[] }) => item.options.map((option) => option.id));
+    expect(offered).toContain(DIWALI);
+    expect(offered.filter((id: string) => everyBrand.includes(id))).toEqual([]);
+    const ownerOffered = (await owner.get('/v1/ads/campaigns').query({ brandId: lotusHome }).expect(200)).body.items.flatMap((item: { options: { id: string }[] }) => item.options.map((option) => option.id));
+    expect(ownerOffered.some((id: string) => everyBrand.includes(id))).toBe(true);
     // Synced spend cannot be changed by hand.
     const entry = await asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM spend.entries WHERE ads_campaign_id IS NOT NULL AND NOT removed AND tenant_id = $1 LIMIT 1`, [LOTUS_ID])).rows[0]!.id);
     expect((await owner.patch(`/v1/spend/entries/${entry}`).send({ amount: '1' }).expect(409)).body.error.code).toBe('spend_entry_synced');
@@ -128,8 +158,13 @@ describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
     await viewer.put(`/v1/ads/campaigns/${reels.id}/mapping`).send({ campaignId: DIWALI }).expect(403);
     const mapped = (await marketer.put(`/v1/ads/campaigns/${reels.id}/mapping`).send({ campaignId: DIWALI }).expect(200)).body;
     expect(mapped.campaign).toMatchObject({ id: DIWALI });
-    const moved = await asAdmin(async (client) => (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM spend.entries WHERE ads_campaign_id = $1 AND campaign_id = $2 AND plan_id IS NOT NULL AND NOT removed`, [reels.id, DIWALI])).rows[0]!.n);
-    expect(moved).toBe(14);
+    const moved = await asAdmin(
+      async (client) =>
+        (await client.query<{ n: number; held: number }>(`SELECT count(*) FILTER (WHERE NOT removed)::int AS n, count(*) FILTER (WHERE removed)::int AS held FROM spend.entries WHERE ads_campaign_id = $1 AND campaign_id = $2 AND slot_id = $3`, [reels.id, DIWALI, DIWALI_ADS_LINE]))
+          .rows[0]!,
+    );
+    // On the Diwali ads line; the month of the sample Meta bill on the Diwali campaign is held back.
+    expect(moved.n + moved.held).toBe(14);
     // Unmapped again: back to untagged spend (not on a campaign or budget line; months with
     // untagged Meta spend typed by hand stay left out).
     await marketer.put(`/v1/ads/campaigns/${reels.id}/mapping`).send({ campaignId: null }).expect(200);
@@ -141,34 +176,51 @@ describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
     expect(audit.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('spend typed by hand for the same budget line and month is not counted twice', async () => {
-    const line = await asAdmin(async (client) => (await client.query<{ plan_id: string; slot_id: string }>('SELECT plan_id, slot_id FROM campaigns.campaigns WHERE id = $1', [DIWALI])).rows[0]!);
+  it('spend typed by hand on the campaign\'s ads budget line is not counted twice (MF1); the account shows which entry left days out', async () => {
+    const plan = await asAdmin(async (client) => (await client.query<{ plan_id: string }>('SELECT plan_id FROM campaigns.campaigns WHERE id = $1', [DIWALI])).rows[0]!.plan_id);
+    // The seeded sample bill on the Diwali campaign is set aside here, so only this test's entry counts.
+    await asAdmin((client) => client.query(`UPDATE spend.entries SET removed = true WHERE tenant_id = $1 AND vendor = 'Meta Platforms (sample)'`, [LOTUS_ID]));
+    await owner.post(`/v1/ads/accounts/${SEEDED.meta}/sync`).expect(200);
     const day = await asAdmin(async (client) => (await client.query<{ day: string }>(`SELECT max(d.day)::text AS day FROM ads.campaign_days d JOIN ads.campaigns c ON c.id = d.ad_campaign_id WHERE c.account_id = $1`, [SEEDED.meta])).rows[0]!.day);
+    const month = day.slice(0, 7);
+    const count = async (removed: boolean) =>
+      asAdmin(async (client) =>
+        (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM spend.entries e JOIN ads.campaigns c ON c.id = e.ads_campaign_id WHERE c.account_id = $1 AND c.campaign_id = $2 AND to_char(e.ads_day, 'YYYY-MM') = $3 AND e.removed = $4`, [SEEDED.meta, DIWALI, month, removed])).rows[0]!.n,
+      );
+    const postedBefore = await count(false);
+    expect(postedBefore).toBeGreaterThan(0);
+    // The report's case: the bill on the Diwali **ads** line (the campaign itself is tied to its WhatsApp line).
     const manual = (
-      await owner.post('/v1/spend/entries').send({ date: day, amount: '25000', vendor: 'Meta Platforms Ireland', channel: 'ads', status: 'actual', planId: line.plan_id, slotId: line.slot_id, description: `Meta invoice ${tag}` }).expect(201)
+      await owner.post('/v1/spend/entries').send({ date: day, amount: '25000', vendor: 'Meta Platforms Ireland', channel: 'ads', status: 'actual', planId: plan, slotId: DIWALI_ADS_LINE, description: `Meta invoice ${tag}` }).expect(201)
     ).body;
     const synced = (await owner.post(`/v1/ads/accounts/${SEEDED.meta}/sync`).expect(200)).body;
     expect(synced.runs[0]).toMatchObject({ status: 'ok', trigger: 'manual' });
-    expect(synced.runs[0].notPosted).toBeGreaterThan(0);
+    expect(synced.runs[0].notPosted).toBe(postedBefore);
     expect(synced.sync.warnings).toContain('entered_by_hand');
-    const month = day.slice(0, 7);
-    const left0 = await asAdmin(async (client) =>
-      (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM spend.entries e JOIN ads.campaigns c ON c.id = e.ads_campaign_id WHERE c.account_id = $1 AND c.campaign_id = $2 AND to_char(e.ads_day, 'YYYY-MM') = $3 AND e.removed`, [SEEDED.meta, DIWALI, month])).rows[0]!.n,
-    );
-    expect(left0).toBeGreaterThan(0);
-    const left = await asAdmin(async (client) =>
-      (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM spend.entries e JOIN ads.campaigns c ON c.id = e.ads_campaign_id WHERE c.account_id = $1 AND c.campaign_id = $2 AND to_char(e.ads_day, 'YYYY-MM') = $3 AND NOT e.removed`, [SEEDED.meta, DIWALI, month])).rows[0]!.n,
-    );
-    expect(left).toBe(0);
+    expect(await count(false)).toBe(0);
+    expect(await count(true)).toBe(postedBefore);
+    // CW5: the account says which hand entry left the days out.
+    expect(synced.leftOutBy).toEqual([expect.objectContaining({ id: manual.id, vendor: 'Meta Platforms Ireland', amount: '25000', why: 'line', months: [month] })]);
+    // Nothing synced sits on the WhatsApp line any more.
+    const onWhatsApp = await asAdmin(async (client) => (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM spend.entries WHERE slot_id = $1 AND ads_campaign_id IS NOT NULL`, [DIWALI_WHATSAPP_LINE])).rows[0]!.n);
+    expect(onWhatsApp).toBe(0);
     // The hand entry goes: the synced days come back at the next sync.
     await owner.post(`/v1/spend/entries/${manual.id}/remove`).send({}).expect(200);
     const again = (await owner.post(`/v1/ads/accounts/${SEEDED.meta}/sync`).expect(200)).body;
-    // (Other campaigns may still be left out for months entered by hand without a budget line.)
-    expect(again.runs[0].notPosted).toBe(synced.runs[0].notPosted - left0);
-    const back = await asAdmin(async (client) =>
-      (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM spend.entries e JOIN ads.campaigns c ON c.id = e.ads_campaign_id WHERE c.account_id = $1 AND c.campaign_id = $2 AND to_char(e.ads_day, 'YYYY-MM') = $3 AND NOT e.removed`, [SEEDED.meta, DIWALI, month])).rows[0]!.n,
-    );
-    expect(back).toBeGreaterThan(0);
+    expect(again.runs[0].notPosted).toBe(0);
+    expect(again.leftOutBy).toEqual([]);
+    expect(await count(false)).toBe(postedBefore);
+    // An untagged "Meta" bill that names no account hides nothing (CW5); one naming the account does.
+    const loose = (await owner.post('/v1/spend/entries').send({ date: day, amount: '900', vendor: 'Meta ads', channel: 'ads', status: 'actual', description: `Boosted post ${tag}` }).expect(201)).body;
+    expect((await owner.post(`/v1/ads/accounts/${SEEDED.meta}/sync`).expect(200)).body.runs[0].notPosted).toBe(0);
+    const account = (await owner.get(`/v1/ads/accounts/${SEEDED.meta}`).expect(200)).body;
+    const named = (await owner.post('/v1/spend/entries').send({ date: day, amount: '900', vendor: 'Meta ads', channel: 'ads', status: 'actual', description: `Invoice for ${account.externalId} ${tag}` }).expect(201)).body;
+    const byAccount = (await owner.post(`/v1/ads/accounts/${SEEDED.meta}/sync`).expect(200)).body;
+    expect(byAccount.runs[0].notPosted).toBeGreaterThan(0);
+    expect(byAccount.leftOutBy.map((entry: { id: string; why: string }) => [entry.id, entry.why])).toEqual([[named.id, 'account']]);
+    for (const entry of [loose, named]) await owner.post(`/v1/spend/entries/${entry.id}/remove`).send({}).expect(200);
+    await asAdmin((client) => client.query(`UPDATE spend.entries SET removed = false WHERE tenant_id = $1 AND vendor = 'Meta Platforms (sample)'`, [LOTUS_ID]));
+    await owner.post(`/v1/ads/accounts/${SEEDED.meta}/sync`).expect(200);
   });
 
   it('connecting: consent page with the scopes, the account picker, state once and only for its person, denied, twice', async () => {
@@ -245,6 +297,18 @@ describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
     const fixed = (await owner.post(`/v1/ads/accounts/${account.id}/sync`).expect(200)).body;
     expect(fixed.sync).toMatchObject({ status: 'ok', error: null });
     expect((await asAdmin((client) => client.query(`SELECT status FROM inbox.requests WHERE record_id = $1 AND type = 'ads.account'`, [account.id]))).rows[0].status).toBe('withdrawn');
+    // MF5 (WD-185): it never synced well before, so its first good sync reads the first-sync 30 days.
+    expect(fixed.runs[0]).toMatchObject({ status: 'ok', from: addDays(fixed.runs[0].to, -29) });
+    // An outage of 12 days: failed syncs do not move the last good day, and the next good one reads every missed day.
+    const lastGood = addDays(fixed.runs[0].to, -12);
+    const flip = (from: string, to: string) => asAdmin((client) => client.query(`UPDATE ads.accounts SET external_id = replace(external_id, $2, $3) WHERE id = $1`, [account.id, from, to]));
+    await asAdmin((client) => client.query(`UPDATE ads.accounts SET last_good_day = $2::date WHERE id = $1`, [account.id, lastGood]));
+    await flip('sponsoredAccount:5', 'sponsoredAccount:9');
+    expect((await owner.post(`/v1/ads/accounts/${account.id}/sync`).expect(200)).body.sync.status).toBe('failed');
+    expect((await asAdmin((client) => client.query(`SELECT last_good_day::text AS day FROM ads.accounts WHERE id = $1`, [account.id]))).rows[0].day).toBe(lastGood);
+    await flip('sponsoredAccount:9', 'sponsoredAccount:5');
+    const caughtUp = (await owner.post(`/v1/ads/accounts/${account.id}/sync`).expect(200)).body;
+    expect(caughtUp.runs[0]).toMatchObject({ status: 'ok', from: addDays(lastGood, 1), to: fixed.runs[0].to });
   });
 
   it('token check: warns before a long token ends, marks it Needs reconnect when it ended; reconnecting brings it back', async () => {

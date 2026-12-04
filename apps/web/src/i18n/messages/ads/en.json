@@ -120,7 +120,7 @@
   "ads.warning.currency-differs": "Other currency",
   "ads.warning.currency-differs.long": "This account is not in {currency}: results sync, but its spend is not added to budgets.",
   "ads.warning.entered-by-hand": "Some months entered by hand",
-  "ads.warning.entered-by-hand.long": "Some months already have this platform's bill entered by hand on the same budget line, so those synced days are left out (not counted twice).",
+  "ads.warning.entered-by-hand.long": "Some months already have this platform's bill entered by hand (on the campaign's budget lines, on the campaign, or naming this account), so those synced days are left out (not counted twice).",
   "ads.warning.campaign-errors": "Some campaigns have errors",
   "ads.warning.campaign-errors.long": "Some campaigns could not be read in full. See Ad campaigns.",
   "ads.warning.unmapped-campaigns": "Some campaigns not mapped",
@@ -356,7 +356,15 @@
   "ads.pacing.reason.pacing-budget-limited": "It spends {used}% of its daily budget and brought {results} results in 7 days.",
   "ads.pacing.reason.pacing-room-left": "{remaining} is left for {days} days, enough for the raise.",
   "ads.pacing.reason.pacing-undo": "Undo of an earlier change",
+  "ads.pacing.reason.pacing-cap-ended": "The campaign or its budget line has ended, so the ad campaign should not spend any more ({remaining} left).",
   "ads.conversions.eventWithName": "{event} ({name})",
   "ads.pacing.reason.pacing-over-campaign-budget-spent": "The campaign budget is already over by {remaining}; at today's budgets the ad campaigns would spend {planned} more in {days} days.",
-  "ads.pacing.reason.pacing-over-line-budget-spent": "The budget line is already over by {remaining}; at today's budgets the ad campaigns would spend {planned} more in {days} days."
+  "ads.pacing.reason.pacing-over-line-budget-spent": "The budget line is already over by {remaining}; at today's budgets the ad campaigns would spend {planned} more in {days} days.",
+  "ads.account.leftOutBy": "Left out of budgets because of these hand entries",
+  "ads.account.leftOutBy.line": "{date} · {vendor} {amount} on the campaign's budget line: synced days of {months} left out.",
+  "ads.account.leftOutBy.campaign": "{date} · {vendor} {amount} on the campaign: synced days of {months} left out.",
+  "ads.account.leftOutBy.account": "{date} · {vendor} {amount} names this account: synced days of {months} left out.",
+  "ads.kpi.leads": "Leads from ads",
+  "ads.kpi.resultsOther": "also {conversions} conversions · {clicks} clicks",
+  "ads.kpi.spendLeftOut": "{amount} of it is left out of budgets (entered by hand)"
 }

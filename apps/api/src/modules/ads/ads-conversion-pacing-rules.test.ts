@@ -29,16 +29,24 @@ describe('M13-03 offline conversion rules', () => {
   it('consent (WD-177): nothing without profiling; each identifier with its own consent; the click id with profiling', () => {
     expect(conversionIdentity(person, consents('email', 'whatsapp'), STRICT_CONVERSION_RULE, 'meta', { fbclid: 'IwAR1234abcd' })).toEqual({ ok: false, reason: 'no_consent' });
     const email = conversionIdentity(person, consents('profiling', 'email'), STRICT_CONVERSION_RULE, 'google', {});
-    expect(email).toEqual({ ok: true, identity: { emailHash: sha256('asha.rao@example.test'), phoneHash: null, clickId: null }, matchedWith: ['email'] });
+    expect(email).toEqual({ ok: true, identity: { emailHash: sha256('asha.rao@example.test'), phoneHash: null, phone2Hash: null, clickId: null }, matchedWith: ['email'] });
     const all = conversionIdentity(person, consents('profiling', 'email', 'sms'), STRICT_CONVERSION_RULE, 'meta', { fbclid: 'IwAR1234abcd' });
     expect(all).toMatchObject({ ok: true, identity: { phoneHash: sha256('919812345678'), clickId: 'IwAR1234abcd' }, matchedWith: ['email', 'phone', 'click_id'] });
     // Profiling only, and a click id: the click id goes alone.
     expect(conversionIdentity(person, consents('profiling'), STRICT_CONVERSION_RULE, 'linkedin', { li_fat_id: 'li-0123456789' })).toMatchObject({ ok: true, matchedWith: ['click_id'] });
     expect(conversionIdentity({ email: null, phone: null, whatsapp: null }, consents('profiling'), STRICT_CONVERSION_RULE, 'google', {})).toEqual({ ok: false, reason: 'no_identifier' });
+    // MF4 (WD-184): the phone number without SMS consent is never sent; the WhatsApp number with WhatsApp consent is.
+    const two = { email: null, phone: '+919876543212', whatsapp: '+971501234567' };
+    const sent = conversionIdentity(two, consents('profiling', 'whatsapp'), STRICT_CONVERSION_RULE, 'meta', {});
+    expect(sent).toMatchObject({ ok: true, identity: { phoneHash: sha256('971501234567'), phone2Hash: null }, matchedWith: ['phone'] });
+    const both = conversionIdentity(two, consents('profiling', 'whatsapp', 'sms'), STRICT_CONVERSION_RULE, 'meta', {});
+    expect(JSON.stringify(conversionPayload('meta', { externalId: 'act_1' }, [{ eventId: 'whin-a-lead', event: 'lead', occurredAt: new Date(), value: null, currency: null, identity: (both as unknown as { identity: never }).identity }]))).toContain(
+      `"ph":["${sha256('919876543212')}","${sha256('971501234567')}"]`,
+    );
   });
 
   it('each platform gets its own body, with hashes only and the event id for dedupe', () => {
-    const identity = { emailHash: sha256('asha.rao@example.test'), phoneHash: sha256('+919812345678'), clickId: 'Cj0-test-gclid' };
+    const identity = { emailHash: sha256('asha.rao@example.test'), phoneHash: sha256('+919812345678'), phone2Hash: null, clickId: 'Cj0-test-gclid' };
     const event = { eventId: conversionEventId('AAAAAAAA-1111-4111-8111-000000000001', 'won'), event: 'won' as const, occurredAt: new Date('2026-12-01T10:00:00Z'), value: '50000', currency: 'INR', identity };
     expect(event.eventId).toBe('whin-aaaaaaaa-1111-4111-8111-000000000001-won');
     expect(conversionEventId('a', 'paid', 'INV/001')).toBe('whin-a-paid-inv001');
@@ -120,5 +128,36 @@ describe('M13-04 pacing rules', () => {
     expect(tight.map((item) => [item.adCampaignId, item.afterCents / 100])).toEqual([['cheap', 1200]]);
     // No end date: never raised.
     expect(suggest(list, caps(100_000, null), 20)).toEqual([]);
+  });
+
+  it('MF2 (WD-186): an ended cap refuses every raise, and active campaigns on it are lowered to 0', () => {
+    const a = campaign('a', 3960, 3960, 10);
+    // ₹100 left, the end date passed (0 days): no raise, not even a small one or an undo (no per-change limit).
+    expect(checkChange({ campaign: a, afterCents: 475_200, campaigns: [a], caps: caps(100, 0), maxRaisePercent: null })).toEqual({ ok: false, code: 'ads_pacing_ended' });
+    expect(checkChange({ campaign: a, afterCents: 400_000, campaigns: [a], caps: caps(100, 0), maxRaisePercent: 20 })).toEqual({ ok: false, code: 'ads_pacing_ended' });
+    // The line ended while the campaign runs on: the same.
+    expect(checkChange({ campaign: campaign('a', 1000, 0, 0, ['c:1', 'l:1']), afterCents: 110_000, campaigns: [a], caps: caps(99_000, 10, { remaining: 99_000, days: 0 }), maxRaisePercent: 20 })).toEqual({ ok: false, code: 'ads_pacing_ended' });
+    // Lowering stays allowed.
+    expect(checkChange({ campaign: a, afterCents: 0, campaigns: [a], caps: caps(100, 0), maxRaisePercent: 20 })).toEqual({ ok: true, cap: null });
+    const out = suggest([a, campaign('b', 1000, 950, 5), { ...campaign('c', 500, 0, 0), active: false }], caps(100, 0), 20);
+    expect(out.map((item) => [item.adCampaignId, item.direction, item.afterCents])).toEqual([
+      ['a', 'lower', 0],
+      ['b', 'lower', 0],
+    ]);
+    expect(out[0]!.reasons[0]).toMatchObject({ code: 'pacing_cap_ended' });
+  });
+
+  it('CW7 (WD-186): planned days are the cap days, but never more than the campaign\'s own days left from its start', () => {
+    // A line with 28 days and ₹14,000 left; the WHIN campaign ends in 12: planned 12 days, so no lowering.
+    const short = { ...campaign('s', 1000, 0, 0, ['l:1']), ownDays: 12 };
+    const lineOnly = new Map<string, Cap>([['l:1', { key: 'l:1', kind: 'line', label: 'Diwali offer', remainingCents: 14_000 * 100, daysLeft: 28 }]]);
+    expect(suggest([short], lineOnly, 20)).toEqual([]);
+    expect(checkChange({ campaign: short, afterCents: 110_000, campaigns: [short], caps: lineOnly, maxRaisePercent: 20 })).toMatchObject({ ok: true, cap: { plannedCents: 12 * 110_000 } });
+    // Without its own days it is planned over the whole 28 and lowered.
+    expect(suggest([campaign('s', 1000, 0, 0, ['l:1'])], lineOnly, 20).map((item) => item.afterCents)).toEqual([50_000]);
+    // A campaign that has not started is planned over its own run (counted from its start), not the line's days.
+    const later = { ...campaign('r', 1000, 0, 0, ['l:1']), ownDays: 31 };
+    const longLine = new Map<string, Cap>([['l:1', { key: 'l:1', kind: 'line', label: 'Ramadan', remainingCents: 40_000 * 100, daysLeft: 106 }]]);
+    expect(suggest([later], longLine, 20)).toEqual([]);
   });
 });

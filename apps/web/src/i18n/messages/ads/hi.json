@@ -120,7 +120,7 @@
   "ads.warning.currency-differs": "अन्य मुद्रा",
   "ads.warning.currency-differs.long": "यह खाता {currency} में नहीं है: परिणाम सिंक होते हैं, पर इसका खर्च बजट में नहीं जुड़ता।",
   "ads.warning.entered-by-hand": "कुछ महीने हाथ से दर्ज",
-  "ads.warning.entered-by-hand.long": "कुछ महीनों में इसी बजट लाइन पर इस प्लेटफ़ॉर्म का बिल हाथ से दर्ज है, इसलिए वे सिंक दिन छोड़े गए हैं (दो बार नहीं गिने जाते)।",
+  "ads.warning.entered-by-hand.long": "कुछ महीनों में इस प्लेटफ़ॉर्म का बिल हाथ से दर्ज है (कैंपेन की बजट लाइनों पर, कैंपेन पर, या इस खाते के नाम से), इसलिए वे सिंक दिन छोड़े गए हैं (दो बार नहीं गिने जाते)।",
   "ads.warning.campaign-errors": "कुछ अभियानों में त्रुटियाँ",
   "ads.warning.campaign-errors.long": "कुछ अभियान पूरी तरह पढ़े नहीं जा सके। विज्ञापन अभियान देखें।",
   "ads.warning.unmapped-campaigns": "कुछ अभियान नहीं जुड़े",
@@ -356,7 +356,15 @@
   "ads.pacing.reason.pacing-budget-limited": "यह अपने दैनिक बजट का {used}% खर्च करता है और 7 दिनों में {results} परिणाम लाया।",
   "ads.pacing.reason.pacing-room-left": "{days} दिनों के लिए {remaining} बचा है, बढ़ोतरी के लिए काफ़ी।",
   "ads.pacing.reason.pacing-undo": "पिछले बदलाव को पूर्ववत करना",
+  "ads.pacing.reason.pacing-cap-ended": "कैंपेन या उसकी बजट लाइन ख़त्म हो चुकी है, इसलिए विज्ञापन कैंपेन को अब और ख़र्च नहीं करना चाहिए ({remaining} बाकी)।",
   "ads.conversions.eventWithName": "{event} (प्लेटफ़ॉर्म पर: {name})",
   "ads.pacing.reason.pacing-over-campaign-budget-spent": "अभियान बजट पहले ही {remaining} से ऊपर है; आज के बजट पर विज्ञापन अभियान {days} दिनों में {planned} और खर्च करेंगे।",
-  "ads.pacing.reason.pacing-over-line-budget-spent": "बजट लाइन पहले ही {remaining} से ऊपर है; आज के बजट पर विज्ञापन अभियान {days} दिनों में {planned} और खर्च करेंगे।"
+  "ads.pacing.reason.pacing-over-line-budget-spent": "बजट लाइन पहले ही {remaining} से ऊपर है; आज के बजट पर विज्ञापन अभियान {days} दिनों में {planned} और खर्च करेंगे।",
+  "ads.account.leftOutBy": "इन हाथ से दर्ज एंट्री के कारण बजट से छोड़े गए",
+  "ads.account.leftOutBy.line": "{date} · {vendor} {amount} कैंपेन की बजट लाइन पर: {months} के सिंक दिन छोड़े गए।",
+  "ads.account.leftOutBy.campaign": "{date} · {vendor} {amount} कैंपेन पर: {months} के सिंक दिन छोड़े गए।",
+  "ads.account.leftOutBy.account": "{date} · {vendor} {amount} में इस खाते का नाम है: {months} के सिंक दिन छोड़े गए।",
+  "ads.kpi.leads": "विज्ञापनों से लीड",
+  "ads.kpi.resultsOther": "साथ में {conversions} कन्वर्ज़न · {clicks} क्लिक",
+  "ads.kpi.spendLeftOut": "इसमें से {amount} बजट से छोड़ा गया है (हाथ से दर्ज)"
 }

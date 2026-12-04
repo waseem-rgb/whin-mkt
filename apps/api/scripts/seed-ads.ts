@@ -13,6 +13,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { SecretBox } from '../src/modules/integrations/secret-box.ts';
 import { adsMockKey, mockAdAccounts, mockCampaigns, type PlatformCampaign } from '../src/modules/ads/ads-mock-data.ts';
+import { type ConsentState, eligibility, PLATFORM_RULES, STRICT_AUDIENCE_RULE } from '../src/modules/ads/ads-rules.ts';
+import { postAdSpend } from '../src/modules/ads/ads-spend-lines.ts';
 
 const id = (c: 'a' | 'b', kind: number, n: number) => `ad510000-0000-4000-8000-${c === 'a' ? '1' : '2'}${kind}${String(n).padStart(10, '0')}`;
 export const SEED_ADS = {
@@ -33,7 +35,6 @@ const SCOPES: Record<string, string[]> = {
   meta: ['ads_read', 'ads_management', 'business_management'],
   linkedin: ['r_ads', 'r_ads_reporting', 'rw_dmp_segments'],
 };
-const VENDOR: Record<string, string> = { google: 'Google Ads', meta: 'Meta ads', linkedin: 'LinkedIn ads' };
 type Person = { id: string; name: string };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -89,12 +90,12 @@ export async function seedAdsSamples(client: pg.Client, country: 'IN' | 'AE', pe
     const refresh = account.refresh ? seal(`mockrefreshseed${randomBytes(18).toString('base64url')}`, `${tenantId}/ad-account/${account.id}/refresh`) : null;
     await client.query(
       `INSERT INTO ads.accounts (id, brand_id, platform, mode, external_id, name, currency, access_token_sealed, refresh_token_sealed, token_expires_at, scopes,
-         sync_status, sync_error, sync_warnings, last_sync_at, last_sync_day, error_request_id, connected_by, connected_by_name, connected_at, sample)
-       VALUES ($1, $2, $3, 'mock', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::date, $16, $17, $18, $19, true)`,
+         sync_status, sync_error, sync_warnings, last_sync_at, last_sync_day, error_request_id, connected_by, connected_by_name, connected_at, last_good_day, sample)
+       VALUES ($1, $2, $3, 'mock', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::date, $16, $17, $18, $19, $20::date, true)`,
       [
         account.id, brand, account.platform, choice.externalId, choice.name, choice.currency, access, refresh, account.expires, SCOPES[account.platform],
         account.synced ? 'ok' : 'failed', account.synced ? null : 'billing_issue', account.synced ? ['unmapped_campaigns'].filter(() => account.platform === 'meta' && c === 'a') : [], at(0, -30), company.today,
-        account.synced ? null : SEED_ADS.linkedinRequest, owner.id, owner.name, at(-20),
+        account.synced ? null : SEED_ADS.linkedinRequest, owner.id, owner.name, at(-20), account.synced ? to : null,
       ],
     );
     if (!account.synced) {
@@ -104,14 +105,12 @@ export async function seedAdsSamples(client: pg.Client, country: 'IN' | 'AE', pe
       ]);
       continue;
     }
-    const plan = (await client.query<{ plan_id: string | null; slot_id: string | null }>('SELECT plan_id, slot_id FROM campaigns.campaigns WHERE id = $1', [DIWALI])).rows[0];
-    const ramadan = (await client.query<{ plan_id: string | null; slot_id: string | null }>('SELECT plan_id, slot_id FROM campaigns.campaigns WHERE id = $1', [RAMADAN])).rows[0];
     let days = 0;
     let posted = 0;
+    let notPosted = 0;
     const campaigns = mockCampaigns(key, account.platform, { externalId: choice.externalId, currency: choice.currency }, from, to);
     for (const campaign of campaigns) {
       const mapped = account.mapped(campaign);
-      const target = mapped === DIWALI ? plan : mapped === RAMADAN ? ramadan : undefined;
       const exists = mapped ? (await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [mapped])).rowCount : 0;
       const campaignId = exists ? mapped : null;
       const saved = await client.query<{ id: string }>(
@@ -121,26 +120,25 @@ export async function seedAdsSamples(client: pg.Client, country: 'IN' | 'AE', pe
       );
       const adCampaign = saved.rows[0]!.id;
       for (const one of campaign.days) {
-        const spend = (one.spendMinor / 100).toFixed(2);
         await client.query(`INSERT INTO ads.campaign_days (ad_campaign_id, day, spend, currency, impressions, clicks, results, synced_at, sample) VALUES ($1, $2, $3::numeric, $4, $5, $6, $7, $8, true)`, [
-          adCampaign, one.day, spend, choice.currency, one.impressions, one.clicks, one.results, at(0, -30),
+          adCampaign, one.day, (one.spendMinor / 100).toFixed(2), choice.currency, one.impressions, one.clicks, one.results, at(0, -30),
         ]);
         days += 1;
-        if (one.spendMinor <= 0 || choice.currency !== currency) continue;
-        const line = campaignId && target?.plan_id && target.slot_id ? target : null;
-        await client.query(
-          `INSERT INTO spend.entries (entry_date, amount, currency, vendor, description, channel, plan_id, slot_id, status, campaign_id, ads_campaign_id, ads_day, created_by_name, sample)
-           VALUES ($1, $2::numeric, $3, $4, $5, 'ads', $6, $7, 'actual', $8, $9, $1, 'WHIN-MKT (ads sync)', true)`,
-          [one.day, spend, currency, VENDOR[account.platform], `${VENDOR[account.platform]} · ${campaign.name}`, line?.plan_id ?? null, line?.slot_id ?? null, campaignId, adCampaign],
-        );
-        posted += 1;
+      }
+      // The spend entries exactly as a sync makes them (the WHIN campaign's ads line; months of a bill entered by hand left out: WD-183).
+      if (choice.currency === currency) {
+        const result = await postAdSpend(client, PLATFORM_RULES[account.platform], { externalId: choice.externalId, name: choice.name }, { id: adCampaign, name: campaign.name, campaign_id: campaignId }, currency, null);
+        posted += result.posted;
+        notPosted += result.notPosted;
       }
     }
+    await client.query(`UPDATE spend.entries SET sample = true WHERE ads_campaign_id IN (SELECT id FROM ads.campaigns WHERE account_id = $1)`, [account.id]);
+    const warnings = [...(notPosted > 0 ? ['entered_by_hand'] : []), ...(account.platform === 'google' ? ['campaign_errors'] : []), ...(account.platform === 'meta' && c === 'a' ? ['unmapped_campaigns'] : [])];
     await client.query(
-      `INSERT INTO ads.sync_runs (account_id, trigger, started_at, finished_at, status, from_day, to_day, campaigns, days, spend_posted, warnings, sample) VALUES ($1, 'connect', $2, $2, 'ok', $3, $4, $5, $6, $7, $8, true)`,
-      [account.id, at(0, -30), from, to, campaigns.length, days, posted, account.platform === 'google' ? ['campaign_errors'] : account.platform === 'meta' && c === 'a' ? ['unmapped_campaigns'] : []],
+      `INSERT INTO ads.sync_runs (account_id, trigger, started_at, finished_at, status, from_day, to_day, campaigns, days, spend_posted, not_posted, warnings, sample) VALUES ($1, 'connect', $2, $2, 'ok', $3, $4, $5, $6, $7, $8, $9, true)`,
+      [account.id, at(0, -30), from, to, campaigns.length, days, posted, notPosted, warnings],
     );
-    if (account.platform === 'google') await client.query(`UPDATE ads.accounts SET sync_warnings = '{campaign_errors}' WHERE id = $1`, [account.id]);
+    await client.query(`UPDATE ads.accounts SET sync_warnings = $2 WHERE id = $1`, [account.id, warnings]);
   }
 
   if (c !== 'a') return;
@@ -176,10 +174,13 @@ export async function seedAdsSamples(client: pg.Client, country: 'IN' | 'AE', pe
     [SEED_ADS.audience, SEED_ADS.meta, brand, RECENT_SIGNUPS, platformAudience, agreed.length, members.length - agreed.length, at(0, -40), company.today, people.marketer.id, people.marketer.name, at(-10)],
   );
   for (const member of agreed) {
-    const email = member.email!.trim().toLowerCase();
-    const digits = (member.phone ?? member.whatsapp ?? '').replace(/[\s()-]/g, '').replace(/^\+/, '');
-    const phone = (member.whatsapp_ok || member.sms_ok) && /^[1-9][0-9]{6,14}$/.test(digits) ? digits : null;
-    await client.query('INSERT INTO ads.audience_members (audience_id, contact_id, email_hash, phone_hash, added_at, sample) VALUES ($1, $2, $3, $4, $5, true)', [SEED_ADS.audience, member.id, sha256(email), phone ? sha256(phone) : null, at(-10)]);
+    // The same rule as a refresh (WD-173, WD-184): each number only with its own channel's consent.
+    const consents = new Map<string, ConsentState>([['profiling', 'given'], ['email', 'given'], ...(member.whatsapp_ok ? [['whatsapp', 'given'] as [string, ConsentState]] : []), ...(member.sms_ok ? [['sms', 'given'] as [string, ConsentState]] : [])]);
+    const answer = eligibility(member, consents, STRICT_AUDIENCE_RULE, 'meta');
+    if (!answer.ok) continue;
+    await client.query('INSERT INTO ads.audience_members (audience_id, contact_id, email_hash, phone_hash, phone2_hash, added_at, sample) VALUES ($1, $2, $3, $4, $5, $6, true)', [
+      SEED_ADS.audience, member.id, answer.hashes.emailHash, answer.hashes.phoneHash, answer.hashes.phone2Hash, at(-10),
+    ]);
   }
   await client.query(`INSERT INTO ads.audience_log (audience_id, at, kind, trigger, added, sample) VALUES ($1, $2, 'create', 'person', $3, true), ($1, $4, 'refresh', 'daily', 0, true)`, [SEED_ADS.audience, at(-10), agreed.length, at(0, -40)]);
   await client.query(

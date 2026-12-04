@@ -9,9 +9,11 @@
 //    "predictive audience" in the mocks (WD-175: what each real platform offers is checked when the
 //    live providers are built).
 import { createHash } from 'node:crypto';
-import { AD_PLATFORMS, type AdPlatform } from '../leads/ad-lead-providers.js';
+import type { AdPlatform } from '../leads/ad-lead-providers.js';
 
-export { AD_PLATFORMS, type AdPlatform };
+export type { AdPlatform };
+/** The same three as the lead forms' AD_PLATFORMS (a copy: the seed loads this file without the leads module). */
+export const AD_PLATFORMS = ['meta', 'google', 'linkedin'] as const satisfies readonly AdPlatform[];
 
 export function isAdPlatform(value: unknown): value is AdPlatform {
   return typeof value === 'string' && (AD_PLATFORMS as readonly string[]).includes(value);
@@ -67,6 +69,8 @@ export const PLATFORM_RULES: Record<AdPlatform, PlatformRules> = {
 /** WD-171: days the first sync reads, and days every later sync reads again (platforms restate recent days). */
 export const FIRST_SYNC_DAYS = 30;
 export const RESYNC_DAYS = 7;
+/** WD-185: the most days a sync reads back after an outage. */
+export const CATCH_UP_DAYS = 90;
 /** WD-171: the daily sync runs from this hour, company time. */
 export const SYNC_HOUR = 6;
 /** WD-174: audiences are refreshed every day from this hour, company time. */
@@ -113,22 +117,47 @@ export type AudienceConsentRule = {
 /** WD-173 default when a pack has no `ads` section: the strictest reading. */
 export const STRICT_AUDIENCE_RULE: AudienceConsentRule = { requires: ['profiling'], identifiers: { email: ['email'], phone: ['whatsapp', 'sms'] } };
 
-export type MemberHashes = { emailHash: string | null; phoneHash: string | null };
+export type MemberHashes = { emailHash: string | null; phoneHash: string | null; phone2Hash: string | null };
 export type Eligibility = { ok: true; hashes: MemberHashes } | { ok: false; reason: 'no_consent' | 'no_identifier' };
+
+/** WD-184: the consent purpose each mobile number needs (its own channel): the phone SMS, the WhatsApp number WhatsApp. */
+export const NUMBER_PURPOSE = { phone: 'sms', whatsapp: 'whatsapp' } as const;
 
 /**
  * Whether a contact may be in an ad audience on this platform, and the hashes to send. Never
  * returns a plain identifier. A purpose counts only when its latest record is "given".
+ * WD-184: each number goes only with the consent of its own channel (and only when the pack lets
+ * that purpose stand for the phone identifier): the phone number with SMS consent, the WhatsApp
+ * number (whatsapp, else phone, as WhatsApp messages are sent) with WhatsApp consent; both when
+ * both (one hash when they are the same number; the second number's hash is phone2Hash).
  */
 export function eligibility(contact: ContactIdentifiers, consents: ReadonlyMap<string, ConsentState>, rule: AudienceConsentRule, platform: AdPlatform): Eligibility {
   if (!rule.requires.every((purpose) => consents.get(purpose) === 'given')) return { ok: false, reason: 'no_consent' };
   const kinds = PLATFORM_RULES[platform].identifiers;
-  const consented = (kind: 'email' | 'phone') => rule.identifiers[kind].some((purpose) => consents.get(purpose) === 'given');
-  const values = { email: normaliseAdEmail(contact.email), phone: normaliseAdPhone(contact.phone ?? contact.whatsapp, platform) };
-  const email = kinds.includes('email') && consented('email') ? values.email : null;
-  const phone = kinds.includes('phone') && consented('phone') ? values.phone : null;
-  if (!email && !phone) return { ok: false, reason: kinds.some((kind) => values[kind] !== null) ? 'no_consent' : 'no_identifier' };
-  return { ok: true, hashes: { emailHash: email ? sha256(email) : null, phoneHash: phone ? sha256(phone) : null } };
+  const given = (purpose: string) => consents.get(purpose) === 'given';
+  const emailValue = normaliseAdEmail(contact.email);
+  const phoneValue = normaliseAdPhone(contact.phone, platform);
+  // The WhatsApp number is the one WhatsApp messages go to (as the Compliance guard): whatsapp, else phone.
+  const whatsappValue = normaliseAdPhone(contact.whatsapp ?? contact.phone, platform);
+  const numberOk = (field: 'phone' | 'whatsapp') => kinds.includes('phone') && rule.identifiers.phone.includes(NUMBER_PURPOSE[field]) && given(NUMBER_PURPOSE[field]);
+  const email = kinds.includes('email') && rule.identifiers.email.some(given) ? emailValue : null;
+  // The consented numbers, each once: the phone (SMS) first, then the WhatsApp number.
+  const numbers = [...new Set([numberOk('phone') ? phoneValue : null, numberOk('whatsapp') ? whatsappValue : null].filter((value): value is string => value !== null))];
+  if (!email && numbers.length === 0) {
+    const any = (kinds.includes('email') && emailValue !== null) || (kinds.includes('phone') && (phoneValue !== null || whatsappValue !== null));
+    return { ok: false, reason: any ? 'no_consent' : 'no_identifier' };
+  }
+  return { ok: true, hashes: { emailHash: email ? sha256(email) : null, phoneHash: numbers[0] ? sha256(numbers[0]) : null, phone2Hash: numbers[1] ? sha256(numbers[1]) : null } };
+}
+
+/** Every hash of a member (no repeats). */
+export function memberHashList(hashes: MemberHashes): string[] {
+  return [...new Set([hashes.emailHash, hashes.phoneHash, hashes.phone2Hash].filter((hash): hash is string => hash !== null))];
+}
+
+/** Whether two members hold the same hashes. */
+export function sameHashes(a: MemberHashes, b: MemberHashes): boolean {
+  return a.emailHash === b.emailHash && a.phoneHash === b.phoneHash && a.phone2Hash === b.phone2Hash;
 }
 
 /** What changes between who the platform has and who should be there now. */
@@ -139,7 +168,7 @@ export function audienceDiff(current: ReadonlyMap<string, MemberHashes>, wanted:
   for (const [contactId, hashes] of wanted) {
     const before = current.get(contactId);
     if (!before) add.push({ contactId, hashes });
-    else if (before.emailHash !== hashes.emailHash || before.phoneHash !== hashes.phoneHash) replace.push({ contactId, before, after: hashes });
+    else if (!sameHashes(before, hashes)) replace.push({ contactId, before, after: hashes });
   }
   for (const [contactId, hashes] of current) if (!wanted.has(contactId)) remove.push({ contactId, hashes });
   return { add, remove, replace };
@@ -147,11 +176,19 @@ export function audienceDiff(current: ReadonlyMap<string, MemberHashes>, wanted:
 
 // ------------------------------------------------------------------ spend
 
-/** The days a sync reads: the first time FIRST_SYNC_DAYS up to yesterday, later RESYNC_DAYS. */
-export function syncWindow(today: string, lastSyncDay: string | null, firstDays = FIRST_SYNC_DAYS): { from: string; to: string } {
+/**
+ * The days a sync reads (WD-185, changes WD-171), always up to yesterday: an account that never
+ * synced successfully reads FIRST_SYNC_DAYS; later, from the day after its last good day, but at
+ * least the last RESYNC_DAYS (platforms restate recent days) and at most CATCH_UP_DAYS back.
+ */
+export function syncWindow(today: string, lastGoodDay: string | null, firstDays = FIRST_SYNC_DAYS): { from: string; to: string } {
   const to = addDays(today, -1);
-  const span = lastSyncDay ? RESYNC_DAYS : firstDays;
-  return { from: addDays(to, -(span - 1)), to };
+  if (!lastGoodDay) return { from: addDays(to, -(firstDays - 1)), to };
+  const resync = addDays(to, -(RESYNC_DAYS - 1));
+  const missed = addDays(lastGoodDay, 1);
+  const from = missed < resync ? missed : resync;
+  const oldest = addDays(to, -(CATCH_UP_DAYS - 1));
+  return { from: from < oldest ? oldest : from, to };
 }
 
 export function addDays(day: string, days: number): string {

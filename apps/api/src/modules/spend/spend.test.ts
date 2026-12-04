@@ -194,7 +194,13 @@ describe('Budget & spend over the API (M03-04, M03-03)', () => {
     expect((await owner.post('/v1/spend/source').send({ source: 'finance' }).expect(409)).body.error.code).toBe('spend_finance_not_connected');
     const builtin = (await viewer.get(`/v1/spend/plans/${SEEDED_PLAN}`).expect(200)).body;
     expect(builtin.source).toBe('builtin');
-    expect(builtin.byLine[2]).toMatchObject({ actual: '118000', committed: '95000' });
+    // M13 (WD-183): the Diwali ads line also holds the synced ad spend of the campaigns mapped to Diwali.
+    const synced = await asAdmin(
+      async (client) => (await client.query<{ total: string }>(`SELECT coalesce(sum(amount), 0)::text AS total FROM spend.entries WHERE tenant_id = $1 AND slot_id = $2 AND ads_campaign_id IS NOT NULL AND NOT removed`, [LOTUS_ID, builtin.byLine[2].slotId])).rows[0]!.total,
+    );
+    const builtinActual = sum(['118000', synced]);
+    expect(Number(synced)).toBeGreaterThan(0);
+    expect(builtin.byLine[2]).toMatchObject({ actual: builtinActual, committed: '95000' });
     await connectFinance();
     const switched = (await owner.post('/v1/spend/source').send({ source: 'finance' }).expect(200)).body;
     expect(switched).toMatchObject({ source: 'finance', refreshStatus: 'ok' });
@@ -211,7 +217,7 @@ describe('Budget & spend over the API (M03-04, M03-03)', () => {
     expect(entries.items.length).toBeGreaterThan(0);
     // Back to built in: exactly the built-in figures again.
     await owner.post('/v1/spend/source').send({ source: 'builtin' }).expect(200);
-    expect((await viewer.get(`/v1/spend/plans/${SEEDED_PLAN}`).expect(200)).body.byLine[2]).toMatchObject({ actual: '118000', committed: '95000' });
+    expect((await viewer.get(`/v1/spend/plans/${SEEDED_PLAN}`).expect(200)).body.byLine[2]).toMatchObject({ actual: builtinActual, committed: '95000' });
     const audit = (await owner.get('/v1/audit?recordType=spend_source').expect(200)).body.items;
     expect(audit.slice(0, 2).map((item: { after: { source: string } }) => item.after.source)).toEqual(['builtin', 'finance']);
     await owner.post('/v1/spend/source').send({ source: 'finance' }).expect(200);

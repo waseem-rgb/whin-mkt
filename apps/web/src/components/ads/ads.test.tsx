@@ -11,6 +11,7 @@ import type { Locale } from '@/i18n/locale-basics';
 import type { AccountsAnswer, AdAccount, AdCampaign, AudiencesAnswer, CampaignsAnswer, Grant } from '@/lib/ads';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { AccountsPanel } from './accounts-panel';
+import { AdsHome } from './ads-home';
 import { AudiencesPanel } from './audiences-panel';
 import { CampaignsPanel } from './campaigns-panel';
 import { AccountPicker } from './connect-pages';
@@ -109,6 +110,47 @@ describe('Ads screens (M13-01, M13-02)', () => {
     expect(screen.getByRole('button', { name: 'Connect ad account' })).toBeTruthy();
     expect(screen.getAllByText('The platform reports a billing problem on this account').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Connected').length).toBeGreaterThan(0);
+  });
+
+  it('M13 fix round: a failed sync shows on the phone card too; the account lists the hand entries that left days out', async () => {
+    const failed = account({ sync: { status: 'failed', error: 'billing_issue', warnings: [], lastSyncAt: null, lastSyncDay: null } });
+    const detail = {
+      ...account({ sync: { status: 'ok', error: null, warnings: ['entered_by_hand'], lastSyncAt: '2026-12-04T01:00:00.000Z', lastSyncDay: '2026-12-04' } }),
+      canConnect: true,
+      runs: [],
+      leftOutBy: [{ id: 'e1', date: '2026-12-03', vendor: 'Meta Platforms Ireland', amount: '25000', currency: 'INR', why: 'line', months: ['2026-12'] }],
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => json(detail)));
+    renderIn('en', <AccountsPanel initial={accounts([failed])} currency="INR" timeZone="Asia/Kolkata" grouping="lakh" connected={failed.id} onChanged={() => undefined} />);
+    // The sync column is one of the phone card's fields now (not desktop only).
+    expect(screen.getAllByText('Sync failed').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Left out of budgets because of these hand entries')).toBeTruthy();
+    expect(screen.getByText(/Meta Platforms Ireland .*25,000.* on the campaign's budget line: synced days of 2026-12 left out\./)).toBeTruthy();
+  });
+
+  it('M13 fix round: the cards show leads apart from conversions and clicks, and the spend left out of budgets', () => {
+    const items = [campaign({ resultType: 'leads', results: 40, spendLeftOut: '1500' }), campaign({ id: 'ad510000-0000-4000-8000-130000000002', resultType: 'clicks', results: 13000 }), campaign({ id: 'ad510000-0000-4000-8000-130000000003', resultType: 'conversions', results: 43 })];
+    renderIn(
+      'en',
+      <AdsHome
+        tab="campaigns"
+        accounts={accounts([account()])}
+        campaigns={{ from: '2026-11-04', to: '2026-12-03', canMap: true, canSeeSpend: true, items }}
+        audiences={null}
+        conversions={null}
+        pacing={null}
+        currency="INR"
+        country="IN"
+        timeZone="Asia/Kolkata"
+        grouping="lakh"
+        connected={null}
+      />,
+    );
+    const leads = screen.getByRole('region', { name: 'Leads from ads' });
+    expect(leads.textContent).toContain('40');
+    expect(leads.textContent).toContain('also 43 conversions · 13,000 clicks');
+    expect(leads.textContent).not.toContain('13,083');
+    expect(screen.getByRole('region', { name: 'Ad spend' }).textContent).toMatch(/1,500.* of it is left out of budgets/);
   });
 
   it('no Connect button and no spend column without the permissions', () => {

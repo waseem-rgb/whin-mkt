@@ -31,6 +31,8 @@ import {
   eligibility,
   localDayHour,
   type MemberHashes,
+  memberHashList,
+  sameHashes,
   MOCK_LOOKALIKE_MIN,
   PLATFORM_RULES,
   STRICT_AUDIENCE_RULE,
@@ -250,8 +252,8 @@ export class AdsAudiencesService {
   }
 
   private async current(client: pg.PoolClient, audienceId: string): Promise<Map<string, MemberHashes>> {
-    const { rows } = await client.query<{ contact_id: string; email_hash: string | null; phone_hash: string | null }>('SELECT contact_id, email_hash, phone_hash FROM ads.audience_members WHERE audience_id = $1', [audienceId]);
-    return new Map(rows.map((row) => [row.contact_id, { emailHash: row.email_hash, phoneHash: row.phone_hash }]));
+    const { rows } = await client.query<{ contact_id: string; email_hash: string | null; phone_hash: string | null; phone2_hash: string | null }>('SELECT contact_id, email_hash, phone_hash, phone2_hash FROM ads.audience_members WHERE audience_id = $1', [audienceId]);
+    return new Map(rows.map((row) => [row.contact_id, { emailHash: row.email_hash, phoneHash: row.phone_hash, phone2Hash: row.phone2_hash }]));
   }
 
   private async log(client: pg.PoolClient, audienceId: string, kind: 'create' | 'refresh' | 'removal' | 'lookalike' | 'delete' | 'error', trigger: Trigger, counts: { added?: number; removed?: number; error?: string | null }) {
@@ -314,9 +316,9 @@ export class AdsAudiencesService {
       }
       for (const item of diff.remove) await client.query('DELETE FROM ads.audience_members WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId]);
       for (const item of diff.add)
-        await client.query('INSERT INTO ads.audience_members (audience_id, contact_id, email_hash, phone_hash) VALUES ($1, $2, $3, $4)', [row.id, item.contactId, item.hashes.emailHash, item.hashes.phoneHash]);
+        await client.query('INSERT INTO ads.audience_members (audience_id, contact_id, email_hash, phone_hash, phone2_hash) VALUES ($1, $2, $3, $4, $5)', [row.id, item.contactId, item.hashes.emailHash, item.hashes.phoneHash, item.hashes.phone2Hash]);
       for (const item of diff.replace)
-        await client.query('UPDATE ads.audience_members SET email_hash = $3, phone_hash = $4, recheck = false, recheck_reason = NULL WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId, item.after.emailHash, item.after.phoneHash]);
+        await client.query('UPDATE ads.audience_members SET email_hash = $3, phone_hash = $4, phone2_hash = $5, recheck = false, recheck_reason = NULL WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId, item.after.emailHash, item.after.phoneHash, item.after.phone2Hash]);
       // Whoever is still in and qualifies needs no re-check any more.
       await client.query('UPDATE ads.audience_members SET recheck = false, recheck_reason = NULL WHERE audience_id = $1 AND recheck', [row.id]);
       await this.recount(client, row.id, { noConsent, noIdentifier, error: null, refreshed: now, day: local });
@@ -361,8 +363,8 @@ export class AdsAudiencesService {
     for (const audienceId of audiences) {
       await this.database.inTenant(tenantId, async (client) => {
         const row = await this.audienceRow(client, null, audienceId, true);
-        const { rows: flagged } = await client.query<{ contact_id: string; email_hash: string | null; phone_hash: string | null; recheck_reason: string | null }>(
-          'SELECT contact_id, email_hash, phone_hash, recheck_reason FROM ads.audience_members WHERE audience_id = $1 AND recheck FOR UPDATE',
+        const { rows: flagged } = await client.query<{ contact_id: string; email_hash: string | null; phone_hash: string | null; phone2_hash: string | null; recheck_reason: string | null }>(
+          'SELECT contact_id, email_hash, phone_hash, phone2_hash, recheck_reason FROM ads.audience_members WHERE audience_id = $1 AND recheck FOR UPDATE',
           [row.id],
         );
         if (!flagged.length) return;
@@ -380,15 +382,15 @@ export class AdsAudiencesService {
         const gone: typeof flagged = [];
         const changed: { contactId: string; after: MemberHashes }[] = [];
         for (const item of flagged) {
-          const before = { emailHash: item.email_hash, phoneHash: item.phone_hash };
+          const before = { emailHash: item.email_hash, phoneHash: item.phone_hash, phone2Hash: item.phone2_hash };
           const after = wanted.get(item.contact_id);
           if (!after) {
             toRemove.push(...hashList(before));
             gone.push(item);
-          } else if (after.emailHash !== before.emailHash || after.phoneHash !== before.phoneHash) {
+          } else if (!sameHashes(after, before)) {
             toRemove.push(...hashList(onlyIn(before, after)));
             // Kept: only identifiers the platform already had and that still qualify.
-            changed.push({ contactId: item.contact_id, after: { emailHash: before.emailHash && before.emailHash === after.emailHash ? before.emailHash : null, phoneHash: before.phoneHash && before.phoneHash === after.phoneHash ? before.phoneHash : null } });
+            changed.push({ contactId: item.contact_id, after: keptOf(before, after) });
           }
         }
         if (toRemove.length) {
@@ -403,8 +405,8 @@ export class AdsAudiencesService {
         for (const item of gone) await client.query('DELETE FROM ads.audience_members WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contact_id]);
         for (const item of changed) {
           // Only what is left of the identifiers the platform already had (a new identifier waits for the daily refresh).
-          if (!item.after.emailHash && !item.after.phoneHash) await client.query('DELETE FROM ads.audience_members WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId]);
-          else await client.query('UPDATE ads.audience_members SET email_hash = $3, phone_hash = $4 WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId, item.after.emailHash, item.after.phoneHash]);
+          if (memberHashList(item.after).length === 0) await client.query('DELETE FROM ads.audience_members WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId]);
+          else await client.query('UPDATE ads.audience_members SET email_hash = $3, phone_hash = $4, phone2_hash = $5 WHERE audience_id = $1 AND contact_id = $2', [row.id, item.contactId, item.after.emailHash, item.after.phoneHash, item.after.phone2Hash]);
         }
         await client.query('UPDATE ads.audience_members SET recheck = false, recheck_reason = NULL WHERE audience_id = $1 AND recheck', [row.id]);
         await this.recount(client, row.id, { error: null });
@@ -557,10 +559,19 @@ export class AdsAudiencesService {
 }
 
 function hashList(hashes: MemberHashes): string[] {
-  return [hashes.emailHash, hashes.phoneHash].filter((hash): hash is string => hash !== null);
+  return memberHashList(hashes);
 }
 
-/** The hashes of `a` that `b` does not have. */
+/** The hashes of `a` that `b` does not have (by value: a number may move between the phone fields). */
 function onlyIn(a: MemberHashes, b: MemberHashes): MemberHashes {
-  return { emailHash: a.emailHash && a.emailHash !== b.emailHash ? a.emailHash : null, phoneHash: a.phoneHash && a.phoneHash !== b.phoneHash ? a.phoneHash : null };
+  const theirs = new Set(memberHashList(b));
+  const keep = (hash: string | null) => (hash && !theirs.has(hash) ? hash : null);
+  return { emailHash: keep(a.emailHash), phoneHash: keep(a.phoneHash), phone2Hash: keep(a.phone2Hash) };
+}
+
+/** After a re-check: only the hashes the platform already had and that still qualify (a new one waits for the daily refresh). */
+function keptOf(before: MemberHashes, after: MemberHashes): MemberHashes {
+  const still = new Set(memberHashList(after));
+  const numbers = [before.phoneHash, before.phone2Hash].filter((hash): hash is string => hash !== null && still.has(hash));
+  return { emailHash: before.emailHash && still.has(before.emailHash) ? before.emailHash : null, phoneHash: numbers[0] ?? null, phone2Hash: numbers[1] ?? null };
 }

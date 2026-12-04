@@ -34,6 +34,7 @@ import {
   conversionEventId,
   conversionIdentity,
   isConversionEvent,
+  isFinalCode,
   nextAttempt,
   type OutgoingConversion,
   PLATFORM_EVENT_NAMES,
@@ -137,6 +138,9 @@ export class AdsConversionsService implements OnModuleInit {
     if (accounts.length === 0) return 0;
     const wantsPaid = accounts.some((account) => account.conversion_events.includes('paid'));
     const invoices = wantsPaid ? await this.paidInvoices(tenantId) : [];
+    // CW4 (WD-188): each fully paid invoice belongs to ONE won lead: the lead its marketing reference
+    // names, else the latest won lead of the contact with that email that was created by the invoice date.
+    const invoiceLead = invoices.length ? await this.database.inTenant(tenantId, (client) => this.invoiceLeads(client, invoices)) : new Map<string, string>();
     let added = 0;
     for (const account of accounts) {
       added += await this.database.inTenant(tenantId, async (client) => {
@@ -158,6 +162,9 @@ export class AdsConversionsService implements OnModuleInit {
           );
           count += inserted.rowCount ?? 0;
         };
+        // CW3 (WD-188): an event left out for missing consent is looked at again while the platform
+        // still takes it: once the person gave the consent, it waits to be sent again.
+        added += await this.reconsider(client, account, since, now);
         for (const lead of leads) {
           if (!cameFrom({ clickIds: lead.click_ids ?? {}, adPlatform: lead.ad_platform, utmSource: lead.utm_source }, account.platform)) continue;
           const events = new Set(account.conversion_events);
@@ -166,14 +173,11 @@ export class AdsConversionsService implements OnModuleInit {
           if (lead.status === 'won' && lead.closed_at) {
             if (events.has('won')) await add(lead, 'won', lead.closed_at, lead.won_amount && lead.won_currency ? { amount: lead.won_amount, currency: lead.won_currency.trim() } : null);
             if (events.has('paid')) {
-              const since = lead.created_at.toISOString().slice(0, 10);
               for (const invoice of invoices) {
-                const mine = invoice.marketingReference === `lead:${lead.id}` || (lead.email && invoice.contactEmail?.toLowerCase() === lead.email.toLowerCase());
-                if (!mine || invoice.date < since || !['paid', 'partly_paid'].includes(invoice.status)) continue;
-                const paid = (Number(invoice.total.amount) - Number(invoice.amountDue.amount)).toFixed(2);
-                if (Number(paid) <= 0) continue;
+                // Only when fully paid, with the whole amount (one event per invoice).
+                if (invoiceLead.get(invoice.id) !== lead.id || invoice.status !== 'paid' || Number(invoice.amountDue.amount) > 0) continue;
                 const at = new Date(Number.isNaN(Date.parse(invoice.updatedAt)) ? `${invoice.date}T12:00:00Z` : invoice.updatedAt);
-                await add(lead, 'paid', at, { amount: paid, currency: invoice.total.currency }, invoice.id);
+                await add(lead, 'paid', at, { amount: Number(invoice.total.amount).toFixed(2), currency: invoice.total.currency }, invoice.id);
               }
             }
           }
@@ -182,6 +186,46 @@ export class AdsConversionsService implements OnModuleInit {
       });
     }
     return added;
+  }
+
+  /** CW4: the one won lead each invoice is for (by its marketing reference, else by the contact's email). */
+  private async invoiceLeads(client: pg.PoolClient, invoices: Invoice[]): Promise<Map<string, string>> {
+    const { rows } = await client.query<{ id: string; created_at: Date; closed_at: Date; email: string | null }>(
+      `SELECT r.id, r.created_at, r.closed_at, lower(c.email) AS email FROM pipeline.records r JOIN contacts.contacts c ON c.id = r.contact_id
+        WHERE r.kind = 'lead' AND r.status = 'won' AND r.closed_at IS NOT NULL ORDER BY r.closed_at DESC, r.id`,
+    );
+    const byId = new Set(rows.map((row) => row.id));
+    const out = new Map<string, string>();
+    for (const invoice of invoices) {
+      const referenced = invoice.marketingReference?.startsWith('lead:') ? invoice.marketingReference.slice(5) : null;
+      if (referenced && byId.has(referenced)) {
+        out.set(invoice.id, referenced);
+        continue;
+      }
+      const email = invoice.contactEmail?.toLowerCase();
+      if (!email) continue;
+      const lead = rows.find((row) => row.email === email && row.created_at.toISOString().slice(0, 10) <= invoice.date);
+      if (lead) out.set(invoice.id, lead.id);
+    }
+    return out;
+  }
+
+  /** CW3: no-consent events of an account still inside the platform's window that may now be sent go back to waiting. */
+  private async reconsider(client: pg.PoolClient, account: AdAccountRow, since: Date, now: Date): Promise<number> {
+    const { rows } = await client.query<{ id: string; contact_id: string; email: string | null; phone: string | null; whatsapp: string | null; click_ids: Record<string, string> }>(
+      `SELECT v.id, c.id AS contact_id, c.email, c.phone, c.whatsapp, r.click_ids FROM ads.conversions v JOIN pipeline.records r ON r.id = v.lead_id JOIN contacts.contacts c ON c.id = r.contact_id
+        WHERE v.account_id = $1 AND v.status = 'skipped' AND v.reason = 'no_consent' AND v.occurred_at >= $2 AND c.status = 'active' AND c.merged_into IS NULL AND c.erased_at IS NULL`,
+      [account.id, since],
+    );
+    if (rows.length === 0) return 0;
+    const { rows: consentRows } = await client.query<{ contact_id: string; purpose: string; status: ConsentState }>(`SELECT contact_id, purpose, status FROM contacts.consent_current WHERE contact_id = ANY($1::uuid[])`, [rows.map((row) => row.contact_id)]);
+    const consents = new Map<string, Map<string, ConsentState>>();
+    for (const row of consentRows) consents.set(row.contact_id, (consents.get(row.contact_id) ?? new Map()).set(row.purpose, row.status));
+    const rule = await this.rule(client);
+    const ready = rows.filter((row) => conversionIdentity(row, consents.get(row.contact_id) ?? new Map(), rule, account.platform, row.click_ids ?? {}).ok).map((row) => row.id);
+    if (ready.length === 0) return 0;
+    const updated = await client.query(`UPDATE ads.conversions SET status = 'pending', reason = NULL, next_attempt_at = $2, updated_at = now() WHERE id = ANY($1::uuid[]) AND status = 'skipped'`, [ready, now]);
+    return updated.rowCount ?? 0;
   }
 
   /** WHIN-Finance's paid and partly paid invoices (the mock here), when Finance is linked (ADR-0002). */
@@ -252,6 +296,8 @@ export class AdsConversionsService implements OnModuleInit {
         outgoing.push({ rowId: row.id, attempts: row.attempts, eventId: row.event_id, event: row.event, occurredAt: row.occurred_at, value: row.value, currency: row.currency?.trim() ?? null, identity: identity.identity, matchedWith: identity.matchedWith });
       }
       let accountError: string | null = null;
+      // CW2: per-event refusals that a retry could fix (not a bad click id or hash).
+      let retryable = 0;
       if (outgoing.length > 0) {
         const token = account.status === 'connected' ? await this.accounts.usableToken(client, account, now) : null;
         const answer = token ? this.accounts.providers[account.platform].uploadConversions(token, { externalId: account.external_id }, outgoing, now) : ({ ok: false, code: 'token_expired' } as const);
@@ -276,6 +322,7 @@ export class AdsConversionsService implements OnModuleInit {
             } else {
               await this.fail(client, item.rowId, item.attempts + 1, answered?.code ?? 'temporary', uploadId, now);
               result.failed += 1;
+              if (!isFinalCode(answered?.code ?? 'temporary')) retryable += 1;
             }
           }
         }
@@ -293,7 +340,7 @@ export class AdsConversionsService implements OnModuleInit {
       ]);
       // Keep the 200 latest uploads of an account.
       await client.query(`DELETE FROM ads.conversion_uploads WHERE account_id = $1 AND id NOT IN (SELECT id FROM ads.conversion_uploads WHERE account_id = $1 ORDER BY at DESC LIMIT 200)`, [accountId]);
-      await this.alert(client, account, result, now);
+      await this.alert(client, account, result, accountError !== null || (result.sent === 0 && retryable > 0));
       await this.audit.record(client, {
         action: 'send',
         actor: SYSTEM,
@@ -310,8 +357,10 @@ export class AdsConversionsService implements OnModuleInit {
   }
 
   /** Three failed uploads in a row tell the Inbox once; a good upload closes it. */
-  private async alert(client: pg.PoolClient, account: AdAccountRow & { conversion_fail_streak: number; conversion_alert_request_id: string | null }, result: UploadResult, _now: Date) {
-    if (result.status === 'failed') {
+  private async alert(client: pg.PoolClient, account: AdAccountRow & { conversion_fail_streak: number; conversion_alert_request_id: string | null }, result: UploadResult, counts: boolean) {
+    // CW2 (WD-188): only an account-level failure, or events refused for a reason that may pass,
+    // count toward the streak; an upload whose events were all refused for good (a bad click id) does not.
+    if (counts) {
       const streak = account.conversion_fail_streak + 1;
       await client.query('UPDATE ads.accounts SET conversion_fail_streak = $2 WHERE id = $1', [account.id, streak]);
       if (streak >= ALERT_AFTER_FAILED_UPLOADS && !account.conversion_alert_request_id) {

@@ -2408,6 +2408,11 @@ const MESSAGES = {
     ar: "لا يوجد تاريخ انتهاء للحملة أو لبند ميزانيتها، لذا يمكن خفض ميزانيتها اليومية فقط.",
     hi: "कैंपेन या उसकी बजट लाइन की कोई अंतिम तारीख़ नहीं है, इसलिए इसका दैनिक बजट सिर्फ़ घटाया जा सकता है।",
   },
+  ads_pacing_ended: {
+    en: "The campaign or its budget line has ended, so its daily budget can only be lowered.",
+    ar: "انتهت الحملة أو بند ميزانيتها، لذا يمكن خفض ميزانيتها اليومية فقط.",
+    hi: "कैंपेन या उसकी बजट लाइन ख़त्म हो चुकी है, इसलिए इसका दैनिक बजट सिर्फ़ घटाया जा सकता है।",
+  },
   ads_pacing_change_too_big: {
     en: "This raise is larger than the pacing settings allow for one change.",
     ar: "هذه الزيادة أكبر مما تسمح به إعدادات الوتيرة لتغيير واحد.",

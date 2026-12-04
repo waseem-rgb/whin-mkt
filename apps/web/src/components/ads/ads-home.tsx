@@ -29,7 +29,9 @@ export function AdsHome(props: { tab: AdsTab; accounts: AccountsAnswer; campaign
   const items = props.campaigns.items;
   const sameCurrency = items.filter((item) => item.currency === props.currency);
   const spend = sameCurrency.reduce((sum, item) => sum + Number(item.spend ?? 0), 0);
-  const results = items.reduce((sum, item) => sum + item.results, 0);
+  // CW9: results are of different kinds (leads, conversions, clicks): never added into one number.
+  const resultsOf = (type: 'leads' | 'conversions' | 'clicks') => items.filter((item) => item.resultType === type).reduce((sum, item) => sum + item.results, 0);
+  const leftOut = sameCurrency.reduce((sum, item) => sum + Number(item.spendLeftOut ?? 0), 0);
   const attention = props.accounts.items.filter((account) => account.state !== 'connected' || account.sync.status === 'failed').length;
   const refresh = () => setVersion((now) => now + 1);
   void version;
@@ -37,8 +39,15 @@ export function AdsHome(props: { tab: AdsTab; accounts: AccountsAnswer; campaign
     <>
       <PageHeader title={t('ads.app.title')} subtitle={t('ads.app.subtitle')} />
       <KpiStrip label={t('ads.kpi.label')}>
-        {props.campaigns.canSeeSpend && <KpiCard label={t('ads.kpi.spend')} value={formatMoney(spend.toFixed(2), props.currency, props.grouping)} icon="expenses" />}
-        <KpiCard label={t('ads.kpi.results')} value={n(results)} icon="check" />
+        {props.campaigns.canSeeSpend && (
+          <KpiCard
+            label={t('ads.kpi.spend')}
+            value={formatMoney(spend.toFixed(2), props.currency, props.grouping)}
+            unit={leftOut > 0 ? t('ads.kpi.spendLeftOut', { amount: formatMoney(leftOut.toFixed(2), props.currency, props.grouping) }) : undefined}
+            icon="expenses"
+          />
+        )}
+        <KpiCard label={t('ads.kpi.leads')} value={n(resultsOf('leads'))} unit={t('ads.kpi.resultsOther', { conversions: n(resultsOf('conversions')), clicks: n(resultsOf('clicks')) })} icon="check" />
         <KpiCard label={t('ads.kpi.unmapped')} value={n(items.filter((item) => !item.campaign).length)} icon="mkt-plan" />
         <KpiCard label={t('ads.kpi.attention')} value={n(attention)} icon="warning" />
       </KpiStrip>

@@ -4,8 +4,8 @@
 //  - Who: a lead is sent to an ad account of its brand only when it came from that platform (its
 //    click id, the platform's lead form, or a UTM source naming the platform: WD-179), and only
 //    with the consent the country pack asks (`ads.conversions`, WD-177): personalised advertising
-//    (profiling) given; the email hash with email consent, the phone hash with WhatsApp or SMS
-//    consent, the click id with profiling. Identifiers are normalised and hashed with SHA-256 as
+//    (profiling) given; the email hash with email consent, each phone number's hash with its own
+//    channel's consent (the phone with SMS, the WhatsApp number with WhatsApp: WD-184), the click id with profiling. Identifiers are normalised and hashed with SHA-256 as
 //    for audiences (WD-173); plain details never leave WHIN-MKT and are never logged or kept.
 //  - Dedupe: each event has one id (whin-<lead>-<event>[-<invoice>]) that the platform also gets.
 //  - Retries: a temporary failure is tried again after 5 min, 30 min, 2 h and 12 h; then it fails.
@@ -75,7 +75,7 @@ export function cameFrom(lead: LeadSignals, platform: AdPlatform): boolean {
 /** WD-177 default when a pack has no `ads.conversions`: the strictest reading (as audiences). */
 export const STRICT_CONVERSION_RULE: AudienceConsentRule = { requires: ['profiling'], identifiers: { email: ['email'], phone: ['whatsapp', 'sms'] } };
 
-export type ConversionIdentity = { emailHash: string | null; phoneHash: string | null; clickId: string | null };
+export type ConversionIdentity = { emailHash: string | null; phoneHash: string | null; phone2Hash: string | null; clickId: string | null };
 export type ConversionEligibility = { ok: true; identity: ConversionIdentity; matchedWith: string[] } | { ok: false; reason: 'no_consent' | 'no_identifier' };
 
 /**
@@ -94,9 +94,10 @@ export function conversionIdentity(
   const clickId = clickIds[CLICK_ID_OF[platform]] ?? null;
   const emailHash = answer.ok ? answer.hashes.emailHash : null;
   const phoneHash = answer.ok ? answer.hashes.phoneHash : null;
+  const phone2Hash = answer.ok ? answer.hashes.phone2Hash : null;
   if (!emailHash && !phoneHash && !clickId) return { ok: false, reason: answer.ok ? 'no_identifier' : answer.reason };
   const matchedWith = [emailHash ? 'email' : null, phoneHash ? 'phone' : null, clickId ? 'click_id' : null].filter((item): item is string => item !== null);
-  return { ok: true, identity: { emailHash, phoneHash, clickId }, matchedWith };
+  return { ok: true, identity: { emailHash, phoneHash, phone2Hash, clickId }, matchedWith };
 }
 
 export type OutgoingConversion = { eventId: string; event: ConversionEvent; occurredAt: Date; value: string | null; currency: string | null; identity: ConversionIdentity };
@@ -116,7 +117,7 @@ export function conversionPayload(platform: AdPlatform, account: { externalId: s
         eventTimestamp: item.occurredAt.toISOString(),
         conversionAction: names[item.event],
         ...(item.value !== null && { conversionValue: Number(item.value), currency: item.currency }),
-        userData: { userIdentifiers: [...(item.identity.emailHash ? [{ emailAddress: item.identity.emailHash }] : []), ...(item.identity.phoneHash ? [{ phoneNumber: item.identity.phoneHash }] : [])] },
+        userData: { userIdentifiers: [...(item.identity.emailHash ? [{ emailAddress: item.identity.emailHash }] : []), ...[item.identity.phoneHash, item.identity.phone2Hash].filter((hash): hash is string => hash !== null).map((hash) => ({ phoneNumber: hash }))] },
         ...(item.identity.clickId && { adIdentifiers: { gclid: item.identity.clickId } }),
       })),
     };
@@ -129,7 +130,7 @@ export function conversionPayload(platform: AdPlatform, account: { externalId: s
         action_source: 'system_generated',
         user_data: {
           ...(item.identity.emailHash && { em: [item.identity.emailHash] }),
-          ...(item.identity.phoneHash && { ph: [item.identity.phoneHash] }),
+          ...(item.identity.phoneHash && { ph: [item.identity.phoneHash, ...(item.identity.phone2Hash ? [item.identity.phone2Hash] : [])] }),
           ...(item.identity.clickId && { fbc: `fb.1.${item.occurredAt.getTime()}.${item.identity.clickId}` }),
         },
         ...(item.value !== null && { custom_data: { value: Number(item.value), currency: item.currency } }),

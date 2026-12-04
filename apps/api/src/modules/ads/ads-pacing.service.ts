@@ -43,6 +43,7 @@ import { AdsAccountsService, trimAmount } from './ads-accounts.service.js';
 import { amountOfCents, type Cap, centsOf, checkChange, daysLeft, type PacedCampaign, suggest, type Suggestion } from './ads-pacing-rules.js';
 import type { AdPlatform } from './ads-rules.js';
 import { localDayHour } from './ads-rules.js';
+import { campaignSpendLines } from './ads-spend-lines.js';
 
 export const ADS_PACING_NOTICE = 'ads.pacing';
 /** The daily check runs from this hour, company time (after the 06:00 sync). */
@@ -256,13 +257,14 @@ export class AdsPacingService implements OnModuleInit {
       whin_name: string | null;
       whin_budget: string | null;
       whin_ends_on: string | null;
+      whin_starts_on: string | null;
       plan_id: string | null;
       slot_id: string | null;
       avg_spend: string | null;
       results7: number;
     }>(
       `SELECT c.id, c.name, c.external_id, c.platform_status, c.daily_budget::text, a.id AS account_id, a.name AS account_name, a.platform, a.currency::text AS account_currency, a.status AS account_status,
-              a.external_id AS account_external_id, a.brand_id, a.connected_by, a.connected_by_name, w.id AS whin_id, w.name AS whin_name, w.budget::text AS whin_budget, w.ends_on::text AS whin_ends_on, w.plan_id, w.slot_id,
+              a.external_id AS account_external_id, a.brand_id, a.connected_by, a.connected_by_name, w.id AS whin_id, w.name AS whin_name, w.budget::text AS whin_budget, w.ends_on::text AS whin_ends_on, w.starts_on::text AS whin_starts_on, w.plan_id, w.slot_id,
               (SELECT (sum(d.spend) / 7)::text FROM ads.campaign_days d WHERE d.ad_campaign_id = c.id AND d.day BETWEEN $1::date - 7 AND $1::date - 1) AS avg_spend,
               (SELECT coalesce(sum(d.results), 0)::int FROM ads.campaign_days d WHERE d.ad_campaign_id = c.id AND d.day BETWEEN $1::date - 7 AND $1::date - 1) AS results7
          FROM ads.campaigns c JOIN ads.accounts a ON a.id = c.account_id LEFT JOIN campaigns.campaigns w ON w.id = c.campaign_id AND w.status <> 'archived'
@@ -283,7 +285,13 @@ export class AdsPacingService implements OnModuleInit {
         caps.set(`c:${row.whin_id}`, { key: `c:${row.whin_id}`, kind: 'campaign', label: row.whin_name ?? '', remainingCents: centsOf(row.whin_budget) - used, daysLeft: daysLeft(today, row.whin_ends_on) });
       }
     }
-    // Caps of the budget lines (the plan's version in force; spend as Budget & spend counts it).
+    // Caps of the budget lines (the plan's version in force; spend as Budget & spend counts it). An
+    // ad campaign's line is the one its synced spend goes to: the WHIN campaign's ads line, else its own (WD-183).
+    const spendLine = new Map<string, string>();
+    for (const whinId of new Set(rows.filter((row) => row.whin_id && row.plan_id && row.slot_id).map((row) => row.whin_id!))) {
+      const lines = await campaignSpendLines(client, whinId);
+      if (lines) spendLine.set(whinId, `l:${lines.planId}:${lines.postSlotId}`);
+    }
     const planIds = [...new Set(rows.filter((row) => row.plan_id && row.slot_id).map((row) => row.plan_id!))];
     for (const planId of planIds) {
       const plan = (await client.query<{ starts_on: string; ends_on: string; status: string }>(`SELECT starts_on::text, ends_on::text, status FROM planning.plans WHERE id = $1`, [planId])).rows[0];
@@ -296,7 +304,10 @@ export class AdsPacingService implements OnModuleInit {
     }
     const campaigns: CampaignInfo[] = rows.map((row) => {
       const sameCurrency = row.account_currency.trim() === currency;
-      const capKeys = sameCurrency && row.whin_id ? [`c:${row.whin_id}`, `l:${row.plan_id}:${row.slot_id}`].filter((key) => caps.has(key)) : [];
+      const lineKey = row.whin_id ? (spendLine.get(row.whin_id) ?? `l:${row.plan_id}:${row.slot_id}`) : null;
+      const capKeys = sameCurrency && row.whin_id ? [`c:${row.whin_id}`, lineKey!].filter((key) => caps.has(key)) : [];
+      // WD-186: the days its WHIN campaign still runs, from today or from its start when that is later.
+      const runsFrom = row.whin_starts_on && row.whin_starts_on > today ? row.whin_starts_on : today;
       return {
         id: row.id,
         name: row.name,
@@ -307,6 +318,7 @@ export class AdsPacingService implements OnModuleInit {
         avgSpendCents: centsOf(row.avg_spend ?? '0'),
         results7: row.results7,
         capKeys,
+        ownDays: row.whin_id && row.whin_ends_on ? daysLeft(runsFrom, row.whin_ends_on) : null,
         account: { id: row.account_id, name: row.account_name, platform: row.platform, currency: row.account_currency.trim(), status: row.account_status, brandId: row.brand_id, externalId: row.account_external_id, connectedBy: row.connected_by, connectedByName: row.connected_by_name },
         whin: row.whin_id ? { id: row.whin_id, name: row.whin_name ?? '' } : null,
         usable: row.account_status === 'connected' && sameCurrency,
@@ -430,7 +442,7 @@ export class AdsPacingService implements OnModuleInit {
       await this.applyChange(company, row.ad_campaign_id, centsOf(row.after_budget), { by: 'person', suggestionId: row.id, checkId: row.check_id, now });
     } catch (error) {
       // The figures moved since (spend synced, a budget changed): the suggestion is out of date.
-      if (error instanceof ApiError && ['ads_pacing_cap', 'ads_pacing_no_change', 'ads_pacing_change_too_big'].includes(error.code)) {
+      if (error instanceof ApiError && ['ads_pacing_cap', 'ads_pacing_no_change', 'ads_pacing_change_too_big', 'ads_pacing_ended'].includes(error.code)) {
         await this.database.inTenant(company.tenantId, (client) => client.query(`UPDATE ads.budget_changes SET status = 'outdated', refused_code = $2 WHERE id = $1 AND status = 'suggested'`, [row.id, error.code]));
       }
       throw error;

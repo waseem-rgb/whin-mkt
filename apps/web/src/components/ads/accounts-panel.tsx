@@ -78,7 +78,7 @@ export function AccountsPanel(props: { initial: AccountsAnswer; currency: string
             { id: 'account', header: t('ads.account.name'), value: (row) => row.name, render: (row) => <bdi>{row.name}</bdi>, mobile: 'title', sortable: true },
             { id: 'platform', header: t('ads.account.platform'), value: (row) => platformName(row.platform), mobile: 'subtitle', sortable: true },
             { id: 'brand', header: t('ads.brand'), value: (row) => row.brand.name, sortable: true, desktopOnly: true },
-            { id: 'sync', header: t('ads.account.lastSync'), value: (row) => syncText(row), render: (row) => <SyncCell row={row} />, desktopOnly: true },
+            { id: 'sync', header: t('ads.account.lastSync'), value: (row) => syncText(row), render: (row) => <SyncCell row={row} />, mobile: true },
             ...(answer.canSeeSpend
               ? [{ id: 'spend', header: t('ads.account.spend30'), value: (row: AdAccount) => Number(row.spend30 ?? 0), render: (row: AdAccount) => <span className="ads-number">{row.spend30 === null ? '' : formatMoney(row.spend30, row.currency, props.grouping)}</span>, desktopOnly: true, sortable: true }]
               : []),
@@ -252,6 +252,23 @@ function AccountSheet(props: { id: string; currency: string; timeZone: string; g
               {t(`ads.warning.${codePart(code)}.long` as MessageKey, { currency: props.currency })}
             </p>
           ))}
+          {(account.leftOutBy ?? []).length > 0 && (
+            <section className="ads-stack" aria-label={t('ads.account.leftOutBy')}>
+              <h3 className="h3">{t('ads.account.leftOutBy')}</h3>
+              <ul className="ads-list">
+                {account.leftOutBy!.map((entry) => (
+                  <li key={entry.id}>
+                    {t(`ads.account.leftOutBy.${entry.why}` as MessageKey, {
+                      date: day(entry.date),
+                      vendor: entry.vendor,
+                      amount: entry.amount === null ? '' : formatMoney(entry.amount, entry.currency, props.grouping),
+                      months: entry.months.join(', '),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {account.canConnect && (
             <div className="ads-inline">
               {account.status === 'connected' && (

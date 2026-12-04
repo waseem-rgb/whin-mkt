@@ -39,7 +39,9 @@ export type AdAccount = {
 
 export type SyncRun = { id: string; trigger: 'daily' | 'manual' | 'connect'; at: string; status: 'ok' | 'failed'; error: string | null; from: string | null; to: string | null; campaigns: number; days: number; spendPosted: number; notPosted: number; warnings: string[] };
 
-export type AccountDetail = AdAccount & { canConnect: boolean; runs: SyncRun[] };
+/** CW5: a hand-made spend entry that left synced days of the account out of budgets (WD-183). */
+export type LeftOutBy = { id: string; date: string; vendor: string; amount: string | null; currency: string; why: 'line' | 'campaign' | 'account'; months: string[] };
+export type AccountDetail = AdAccount & { canConnect: boolean; runs: SyncRun[]; leftOutBy?: LeftOutBy[] };
 
 export type AccountsAnswer = {
   items: AdAccount[];
@@ -75,6 +77,8 @@ export type AdCampaign = {
   lastSyncedAt: string | null;
   currency: string;
   spend: string | null;
+  /** CW9: spend of days left out of budgets (a bill entered by hand). */
+  spendLeftOut?: string | null;
   impressions: number;
   clicks: number;
   results: number;

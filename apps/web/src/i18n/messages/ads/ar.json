@@ -120,7 +120,7 @@
   "ads.warning.currency-differs": "عملة أخرى",
   "ads.warning.currency-differs.long": "هذا الحساب ليس بعملة {currency}: تُزامَن النتائج لكن لا يُضاف إنفاقه إلى الميزانيات.",
   "ads.warning.entered-by-hand": "بعض الأشهر أُدخلت يدويًا",
-  "ads.warning.entered-by-hand.long": "بعض الأشهر بها فاتورة هذه المنصة مدخلة يدويًا على بند الميزانية نفسه، لذا تُستبعد أيام المزامنة تلك (لا تُحتسب مرتين).",
+  "ads.warning.entered-by-hand.long": "بعض الأشهر بها فاتورة هذه المنصة مدخلة يدويًا (على بنود ميزانية الحملة أو على الحملة أو باسم هذا الحساب)، لذا تُستبعد أيام المزامنة تلك (لا تُحتسب مرتين).",
   "ads.warning.campaign-errors": "بعض الحملات بها أخطاء",
   "ads.warning.campaign-errors.long": "تعذّرت قراءة بعض الحملات كاملة. راجع الحملات الإعلانية.",
   "ads.warning.unmapped-campaigns": "بعض الحملات غير مربوطة",
@@ -356,7 +356,15 @@
   "ads.pacing.reason.pacing-budget-limited": "تنفق {used}% من ميزانيتها اليومية وجلبت {results} نتيجة في 7 أيام.",
   "ads.pacing.reason.pacing-room-left": "يتبقى {remaining} لمدة {days} أيام، وهذا يكفي للزيادة.",
   "ads.pacing.reason.pacing-undo": "تراجع عن تغيير سابق",
+  "ads.pacing.reason.pacing-cap-ended": "انتهت الحملة أو بند ميزانيتها، لذا يجب ألا تنفق الحملة الإعلانية أكثر ({remaining} متبقٍ).",
   "ads.conversions.eventWithName": "{event} (على المنصة: {name})",
   "ads.pacing.reason.pacing-over-campaign-budget-spent": "تجاوزت ميزانية الحملة حدها بمقدار {remaining}؛ وبالميزانيات الحالية ستنفق الحملات الإعلانية {planned} إضافية خلال {days} أيام.",
-  "ads.pacing.reason.pacing-over-line-budget-spent": "تجاوز بند الميزانية حده بمقدار {remaining}؛ وبالميزانيات الحالية ستنفق الحملات الإعلانية {planned} إضافية خلال {days} أيام."
+  "ads.pacing.reason.pacing-over-line-budget-spent": "تجاوز بند الميزانية حده بمقدار {remaining}؛ وبالميزانيات الحالية ستنفق الحملات الإعلانية {planned} إضافية خلال {days} أيام.",
+  "ads.account.leftOutBy": "مستبعدة من الميزانيات بسبب هذه الإدخالات اليدوية",
+  "ads.account.leftOutBy.line": "{date} · {vendor} {amount} على بند ميزانية الحملة: استُبعدت أيام المزامنة في {months}.",
+  "ads.account.leftOutBy.campaign": "{date} · {vendor} {amount} على الحملة: استُبعدت أيام المزامنة في {months}.",
+  "ads.account.leftOutBy.account": "{date} · {vendor} {amount} يذكر هذا الحساب: استُبعدت أيام المزامنة في {months}.",
+  "ads.kpi.leads": "العملاء المحتملون من الإعلانات",
+  "ads.kpi.resultsOther": "وأيضًا {conversions} تحويلات · {clicks} نقرات",
+  "ads.kpi.spendLeftOut": "{amount} منه مستبعد من الميزانيات (مدخل يدويًا)"
 }

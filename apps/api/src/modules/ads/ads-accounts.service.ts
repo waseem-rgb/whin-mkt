@@ -23,6 +23,7 @@ import { hashOAuthState, newOAuthState, OAUTH_STATE_MINUTES, plausibleOAuthState
 import { SecretBox } from '../integrations/secret-box.js';
 import { type AdAccountChoice, mockAdsProviders, type MockAdsProvider, type TokenSet } from './ads-providers.js';
 import { AD_PLATFORMS, type AdPlatform, EXPIRY_WARNING_DAYS, GRANT_MINUTES, isAdPlatform, PLATFORM_RULES } from './ads-rules.js';
+import { campaignSpendLines, coveringHandEntries, type HandEntry } from './ads-spend-lines.js';
 
 export const ADS_ACCOUNT_ALERT = 'ads.account';
 const REFRESH_BEFORE_MS = 10 * 60_000;
@@ -49,6 +50,8 @@ export type AdAccountRow = {
   sync_warnings: string[];
   last_sync_at: Date | null;
   last_sync_day: string | null;
+  /** WD-185: the last day read by a good sync (a failed sync leaves it). */
+  last_good_day: string | null;
   error_request_id: string | null;
   expiry_request_id: string | null;
   connected_by: string | null;
@@ -57,7 +60,7 @@ export type AdAccountRow = {
   sample: boolean;
 };
 
-export const AD_ACCOUNT_SELECT = `SELECT a.*, a.last_sync_day::text AS last_sync_day, a.currency::text AS currency, b.name AS brand_name FROM ads.accounts a JOIN tenant.brands b ON b.id = a.brand_id`;
+export const AD_ACCOUNT_SELECT = `SELECT a.*, a.last_sync_day::text AS last_sync_day, a.last_good_day::text AS last_good_day, a.currency::text AS currency, b.name AS brand_name FROM ads.accounts a JOIN tenant.brands b ON b.id = a.brand_id`;
 
 /** The account's state as the screens show it: Connected, Access ends soon, Needs reconnect, Disconnected. */
 export function adAccountState(row: Pick<AdAccountRow, 'status' | 'token_expires_at' | 'refresh_token_sealed'>, now = new Date()): 'connected' | 'expiring' | 'needs_reconnect' | 'disconnected' {
@@ -216,9 +219,27 @@ export class AdsAccountsService implements OnModuleInit {
         `SELECT id, trigger, started_at, status, error, from_day::text, to_day::text, campaigns, days, spend_posted, not_posted, warnings FROM ads.sync_runs WHERE account_id = $1 ORDER BY started_at DESC LIMIT 10`,
         [row.id],
       );
+      // CW5: the hand-made entries that left days of this account out of budgets (WD-183).
+      const { rows: leftOut } = await client.query<{ id: string; name: string; campaign_id: string | null; months: string[] }>(
+        `SELECT c.id, c.name, c.campaign_id, array_agg(DISTINCT to_char(e.ads_day, 'YYYY-MM')) AS months
+           FROM ads.campaigns c JOIN spend.entries e ON e.ads_campaign_id = c.id AND e.removed WHERE c.account_id = $1 GROUP BY c.id`,
+        [row.id],
+      );
+      const causes = new Map<string, HandEntry & { months: Set<string> }>();
+      for (const campaign of leftOut) {
+        const lines = campaign.campaign_id ? await campaignSpendLines(client, campaign.campaign_id) : null;
+        for (const entry of await coveringHandEntries(client, PLATFORM_RULES[row.platform], { externalId: row.external_id, name: row.name }, campaign.campaign_id, lines)) {
+          if (!campaign.months.includes(entry.month)) continue;
+          const known = causes.get(entry.id) ?? { ...entry, months: new Set<string>() };
+          known.months.add(entry.month);
+          causes.set(entry.id, known);
+        }
+      }
+      const money = can(company, 'budget:view');
       return {
         ...this.view(row, company, extras.get(row.id), now),
         canConnect: can(company, 'integrations:manage'),
+        leftOutBy: [...causes.values()].map((entry) => ({ id: entry.id, date: entry.entryDate, vendor: entry.vendor, amount: money ? trimAmount(entry.amount) : null, currency: entry.currency, why: entry.why, months: [...entry.months].sort() })),
         runs: runs.map((run) => ({ id: run.id, trigger: run.trigger, at: run.started_at.toISOString(), status: run.status, error: run.error, from: run.from_day, to: run.to_day, campaigns: run.campaigns, days: run.days, spendPosted: run.spend_posted, notPosted: run.not_posted, warnings: run.warnings })),
       };
     });

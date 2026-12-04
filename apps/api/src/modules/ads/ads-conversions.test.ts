@@ -151,12 +151,38 @@ describe('Offline conversions (M13-03)', () => {
       const invoice = { id: `conv-${tag}`, number: `INV-CONV-${tag}`, status: 'partly_paid', date: new Date().toISOString().slice(0, 10), total: { amount: '60000.00', currency: 'INR' }, amountDue: { amount: '10000.00', currency: 'INR' }, marketingReference: `lead:${asha.id}`, customerId: 'cust-conv', contactEmail: null, costCentreCode: null, updatedAt: new Date().toISOString() };
       await client.query(`INSERT INTO integrations.mock_records (tenant_id, system, kind, external_id, data) VALUES ($1, 'finance', 'invoice', $2, $3)`, [LOTUS_ID, invoice.id, JSON.stringify(invoice)]);
     });
+    // CW4 (WD-188): a partly paid invoice sends nothing yet.
     await service.run(LOTUS_ID, new Date(), { collect: true });
-    expect((await events(asha.id)).find((row) => row.event === 'paid')).toMatchObject({ status: 'sent', value: '50000.0000', currency: 'INR' });
+    expect((await events(asha.id)).filter((row) => row.event === 'paid')).toEqual([]);
+    // Fully paid: one Paid event with the whole amount.
+    await asAdmin((client) => client.query(`UPDATE integrations.mock_records SET data = data || '{"status": "paid", "amountDue": {"amount": "0.00", "currency": "INR"}}'::jsonb WHERE tenant_id = $1 AND external_id = $2`, [LOTUS_ID, `conv-${tag}`]));
+    await service.run(LOTUS_ID, new Date(), { collect: true });
+    expect((await events(asha.id)).filter((row) => row.event === 'paid')).toMatchObject([{ status: 'sent', value: '60000.0000', currency: 'INR' }]);
+    // An invoice matched by email belongs to one lead only: the latest won lead of that person.
+    const older = await asAdmin(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO pipeline.records (tenant_id, kind, brand_id, contact_id, title, status, source, system, click_ids, created_at, closed_at, won_amount, won_currency)
+         VALUES ($1, 'lead', $2, $3, $4, 'won', 'form', 'built_in', $5, now() - interval '3 days', now() - interval '2 days', 1000, 'INR') RETURNING id`,
+        [LOTUS_ID, lotusHome, asha.contactId, `Diwali enquiry ${tag} (older)`, JSON.stringify({ fbclid: `IwAR-old-${tag}` })],
+      );
+      const invoice = { id: `conv-mail-${tag}`, number: `INV-MAIL-${tag}`, status: 'paid', date: new Date().toISOString().slice(0, 10), total: { amount: '7000.00', currency: 'INR' }, amountDue: { amount: '0.00', currency: 'INR' }, marketingReference: null, customerId: 'cust-conv', contactEmail: asha.email.toUpperCase(), costCentreCode: null, updatedAt: new Date().toISOString() };
+      await client.query(`INSERT INTO integrations.mock_records (tenant_id, system, kind, external_id, data) VALUES ($1, 'finance', 'invoice', $2, $3)`, [LOTUS_ID, invoice.id, JSON.stringify(invoice)]);
+      return rows[0]!.id;
+    });
+    await service.run(LOTUS_ID, new Date(), { collect: true });
+    expect((await events(asha.id)).filter((row) => row.event === 'paid').map((row) => row.value)).toEqual(['60000.0000', '7000.0000']);
+    expect((await events(older)).filter((row) => row.event === 'paid')).toEqual([]);
+
+    // CW3 (WD-188): Bina gives profiling consent later: her left-out event is looked at again and sent.
+    await owner.post(`/v1/contacts/${bina.contactId}/consent`).send({ purpose: 'profiling', status: 'given' }).expect(201);
+    await service.run(LOTUS_ID, new Date(), { collect: true });
+    expect(await events(bina.id)).toMatchObject([{ event: 'lead', status: 'sent', reason: null }]);
   });
 
   it('a click id the platform refuses fails for that event only; it can be retried by hand', async () => {
     const dev = await lead('Dev', ['profiling'], { clickIds: { fbclid: `IwAR-bad-${tag}` } });
+    const streak = async () => asAdmin(async (client) => (await client.query(`SELECT conversion_fail_streak AS n FROM ads.accounts WHERE id = $1`, [META])).rows[0].n as number);
+    const streakBefore = await streak();
     await service.run(LOTUS_ID, new Date(), { collect: true });
     const [row] = await asAdmin(async (client) => (await client.query(`SELECT id, status, reason, attempts FROM ads.conversions WHERE lead_id = $1`, [dev.id])).rows);
     expect(row).toMatchObject({ status: 'failed', reason: 'invalid_click_id', attempts: 1 });
@@ -164,6 +190,8 @@ describe('Offline conversions (M13-03)', () => {
     const retried = (await owner.post(`/v1/ads/conversions/${row.id}/retry`).expect(200)).body;
     expect(retried.result).toMatchObject({ failed: 1, status: 'failed' });
     expect((await owner.post(`/v1/ads/conversions/${row.id}/retry`).expect(200)).body.items.find((item: { id: string }) => item.id === row.id)).toMatchObject({ status: 'failed', reason: 'invalid_click_id' });
+    // CW2 (WD-188): a refusal for good (a bad click id) is not an account problem: no streak, no Inbox notice.
+    expect(await streak()).toBe(streakBefore);
     // Sent events cannot be "retried".
     const sent = await asAdmin(async (client) => (await client.query(`SELECT id FROM ads.conversions WHERE status = 'sent' AND account_id = $1 LIMIT 1`, [META])).rows[0].id);
     expect((await owner.post(`/v1/ads/conversions/${sent}/retry`).expect(409)).body.error.code).toBe('ads_conversion_not_failed');
@@ -212,5 +240,23 @@ describe('Offline conversions (M13-03)', () => {
     await owner.put(`/v1/ads/accounts/${META}/conversions`).send({ enabled: false }).expect(200);
     expect(await events(fay.id)).toMatchObject([{ status: 'skipped', reason: 'turned_off' }]);
     expect((await owner.post(`/v1/ads/accounts/${META}/conversions/upload`).expect(409)).body.error.code).toBe('ads_conversions_off');
+  });
+
+  it('MF3 (WD-187): erasure clears the lead\'s ad click ids and the ad / UTM identifiers', async () => {
+    const gil = await lead('Gil', ['profiling', 'email'], { clickIds: { gclid: `TeSt-gclid-${tag}`, fbclid: `IwAR-gil-${tag}` }, utmSource: 'google' });
+    await asAdmin((client) =>
+      client.query(`UPDATE pipeline.records SET utm = utm || $2::jsonb, ad = $3::jsonb WHERE id = $1`, [
+        gil.id,
+        JSON.stringify({ utm_medium: 'cpc', utm_campaign: 'diwali', utm_term: `gil ${tag}`, utm_content: 'gil-ad', utm_id: 'gil-1' }),
+        JSON.stringify({ platform: 'google', campaignId: '2000001', campaignName: 'Diwali offer', adsetId: '150001', adId: '600001', formId: '40001', formName: 'Enquiry' }),
+      ]),
+    );
+    const request = (await owner.post('/v1/privacy/requests').send({ contactId: gil.contactId, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
+    await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+    const row = await asAdmin(async (client) => (await client.query(`SELECT click_ids, utm, ad FROM pipeline.records WHERE id = $1`, [gil.id])).rows[0]);
+    expect(row.click_ids).toEqual({});
+    expect(row.utm).toEqual({ utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'diwali' });
+    expect(row.ad).toEqual({ platform: 'google', campaignId: '2000001', campaignName: 'Diwali offer' });
+    expect(JSON.stringify(row)).not.toContain(tag);
   });
 });

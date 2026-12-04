@@ -6,9 +6,10 @@
 //    / "Meta ads" / "LinkedIn ads") per day, of the WHIN campaign it is mapped to and that campaign's
 //    budget line — so budgets, ROI and attribution (M03, M08-10, M10) count it with no change. An
 //    unmapped ad campaign's spend is posted untagged. Only in the company's currency (no conversion).
-//  - No double counting with spend typed or imported by hand (WD-172): when a hand-made "ads" entry
-//    on the mapped campaign's budget line names this platform as vendor in a month, that month's days of
-//    the platform's campaigns on that budget line are not posted (and are taken out if they were).
+//    WD-183: a mapped campaign's days go to the WHIN campaign's "ads" budget line (else its own line).
+//  - No double counting with spend typed or imported by hand (WD-172, WD-183): when a hand-made "ads"
+//    entry naming this platform as vendor is on one of the WHIN campaign's lines, tagged to the WHIN
+//    campaign, or names this ad account, that month's days are not posted (and are taken out if they were).
 //  - A failed sync is kept with its code (shown per account) and tells the Inbox once; an ad
 //    campaign whose report failed shows its own error; access that ended marks the account
 //    "Needs reconnect".
@@ -22,7 +23,8 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { InboxService } from '../inbox/inbox.service.js';
 import type { Requester } from '../inbox/inbox-types.js';
 import { AD_ACCOUNT_SELECT, ADS_ACCOUNT_ALERT, type AdAccountRow, AdsAccountsService, trimAmount } from './ads-accounts.service.js';
-import { type AdPlatform, amountOf, localDayHour, monthOf, PLATFORM_RULES, SYNC_HOUR, syncWindow, vendorIsPlatform } from './ads-rules.js';
+import { type AdPlatform, amountOf, localDayHour, PLATFORM_RULES, SYNC_HOUR, syncWindow } from './ads-rules.js';
+import { postAdSpend } from './ads-spend-lines.js';
 
 export type SyncTrigger = 'daily' | 'manual' | 'connect';
 export type SyncResult = { status: 'ok' | 'failed' | 'skipped'; error: string | null; campaigns: number; days: number; spendPosted: number; notPosted: number; warnings: string[] };
@@ -79,7 +81,7 @@ export class AdsSyncService {
       if (!row || row.status !== 'connected') return { status: 'skipped', error: null, campaigns: 0, days: 0, spendPosted: 0, notPosted: 0, warnings: [] } as SyncResult;
       const info = await this.companyInfo(client);
       const today = localDayHour(now, info.timeZone).day;
-      const window = syncWindow(today, row.last_sync_day);
+      const window = syncWindow(today, row.last_good_day);
       const token = await this.accounts.usableToken(client, row, now);
       // M13-04: the mock keeps budgets in memory; tell it the ones WHIN-MKT set (after a restart).
       if (row.mode === 'mock') {
@@ -134,7 +136,7 @@ export class AdsSyncService {
       if (row.currency.trim() !== info.currency) warnings.add('currency_differs');
       else
         for (const campaign of touched) {
-          const result = await this.postSpend(client, row.platform, campaign, info.currency, window.from);
+          const result = await this.postSpend(client, row.platform, { externalId: row.external_id, name: row.name }, campaign, info.currency, window.from);
           posted.spendPosted += result.posted;
           posted.notPosted += result.notPosted;
         }
@@ -142,7 +144,7 @@ export class AdsSyncService {
       if (answer.campaigns.some((campaign) => campaign.error)) warnings.add('campaign_errors');
       if (touched.some((campaign) => !campaign.campaign_id)) warnings.add('unmapped_campaigns');
       const result: SyncResult = { status: 'ok', error: null, campaigns: answer.campaigns.length, days, ...posted, warnings: [...warnings] };
-      await client.query(`UPDATE ads.accounts SET sync_status = 'ok', sync_error = NULL, sync_warnings = $2, last_sync_at = $3, last_sync_day = $4::date, updated_at = now() WHERE id = $1`, [row.id, result.warnings, now, today]);
+      await client.query(`UPDATE ads.accounts SET sync_status = 'ok', sync_error = NULL, sync_warnings = $2, last_sync_at = $3, last_sync_day = $4::date, last_good_day = $5::date, updated_at = now() WHERE id = $1`, [row.id, result.warnings, now, today, window.to]);
       if (row.error_request_id) {
         await this.inbox.withdrawByModule(client, row.error_request_id, this.accounts.requester(row), 'Sync works again');
         await client.query('UPDATE ads.accounts SET error_request_id = NULL WHERE id = $1', [row.id]);
@@ -168,77 +170,9 @@ export class AdsSyncService {
     await client.query(`DELETE FROM ads.sync_runs WHERE account_id = $1 AND id NOT IN (SELECT id FROM ads.sync_runs WHERE account_id = $1 ORDER BY started_at DESC LIMIT 60)`, [accountId]);
   }
 
-  /**
-   * Brings an ad campaign's synced spend entries in step with its days from `from` on (all days when
-   * null): one actual entry per day with spend, of the mapped WHIN campaign and its budget line.
-   * Days of a month in which spend of this platform was entered by hand on the same budget line
-   * (or, unmapped, untagged) are left out (WD-172). Returns how many days are posted and how many are left out.
-   */
-  async postSpend(client: pg.PoolClient, platform: AdPlatform, campaign: AdCampaignRow, currency: string, from: string | null): Promise<{ posted: number; notPosted: number; amount: string }> {
-    const target = campaign.campaign_id
-      ? (await client.query<{ id: string; plan_id: string | null; slot_id: string | null; name: string }>('SELECT id, plan_id, slot_id, name FROM campaigns.campaigns WHERE id = $1', [campaign.campaign_id])).rows[0] ?? null
-      : null;
-    // The budget line the synced days go to (the mapped WHIN campaign's line; none when unmapped).
-    const line = target?.plan_id && target.slot_id ? { planId: target.plan_id, slotId: target.slot_id } : null;
-    // Hand-made spend is tagged to budget lines (not campaigns): the same line, or both untagged.
-    const handMade = await client.query<{ vendor: string; month: string }>(
-      `SELECT DISTINCT vendor, to_char(entry_date, 'YYYY-MM') AS month FROM spend.entries
-        WHERE NOT removed AND status = 'actual' AND channel = 'ads' AND ads_campaign_id IS NULL AND broadcast_id IS NULL
-          AND plan_id IS NOT DISTINCT FROM $1 AND slot_id IS NOT DISTINCT FROM $2`,
-      [line?.planId ?? null, line?.slotId ?? null],
-    );
-    const covered = new Set(handMade.rows.filter((entry) => vendorIsPlatform(entry.vendor, platform)).map((entry) => entry.month));
-    const { rows: days } = await client.query<{ day: string; spend: string; currency: string; entry_id: string | null; amount: string | null; removed: boolean | null; plan_id: string | null; slot_id: string | null; entry_campaign: string | null }>(
-      `SELECT d.day::text, d.spend::text, d.currency::text, e.id AS entry_id, e.amount::text, e.removed, e.plan_id, e.slot_id, e.campaign_id AS entry_campaign
-         FROM ads.campaign_days d LEFT JOIN spend.entries e ON e.ads_campaign_id = d.ad_campaign_id AND e.ads_day = d.day
-        WHERE d.ad_campaign_id = $1 AND ($2::date IS NULL OR d.day >= $2::date) ORDER BY d.day`,
-      // Whole months, so a month entered by hand is left out (or put back) for every one of its days.
-      [campaign.id, from === null ? null : `${monthOf(from)}-01`],
-    );
-    const vendor = PLATFORM_RULES[platform].vendor;
-    const description = `${vendor} · ${campaign.name}`.slice(0, 500);
-    let posted = 0;
-    let notPosted = 0;
-    let total = 0;
-    for (const day of days) {
-      const want = Number(day.spend) > 0 && day.currency.trim() === currency && !covered.has(monthOf(day.day));
-      if (Number(day.spend) > 0 && covered.has(monthOf(day.day))) notPosted += 1;
-      // Mapped: the WHIN campaign's line. Unmapped: a line a person tagged it to stays; the line it
-      // had from an earlier mapping (the entry still names that campaign) goes with the mapping.
-      const fromMapping = day.entry_campaign !== null;
-      const planId = target ? (line?.planId ?? null) : fromMapping ? null : (day.plan_id ?? null);
-      const slotId = target ? (line?.slotId ?? null) : fromMapping ? null : (day.slot_id ?? null);
-      if (!day.entry_id) {
-        if (!want) continue;
-        await client.query(
-          `INSERT INTO spend.entries (entry_date, amount, currency, vendor, description, channel, plan_id, slot_id, status, campaign_id, ads_campaign_id, ads_day, created_by_name)
-           VALUES ($1, $2::numeric, $3, $4, $5, 'ads', $6, $7, 'actual', $8, $9, $1, 'WHIN-MKT (ads sync)')`,
-          [day.day, day.spend, currency, vendor, description, planId, slotId, campaign.campaign_id, campaign.id],
-        );
-        posted += 1;
-        total += Number(day.spend);
-        continue;
-      }
-      if (!want) {
-        // Left out (but kept on the mapping's campaign and line, so it comes back in the right place).
-        if (!day.removed || day.entry_campaign !== campaign.campaign_id || day.plan_id !== planId || day.slot_id !== slotId)
-          await client.query('UPDATE spend.entries SET removed = true, campaign_id = $2, plan_id = $3, slot_id = $4, updated_at = now() WHERE id = $1', [day.entry_id, campaign.campaign_id, planId, slotId]);
-        continue;
-      }
-      const same = !day.removed && day.amount !== null && Number(day.amount) === Number(day.spend) && day.entry_campaign === campaign.campaign_id && day.plan_id === planId && day.slot_id === slotId;
-      if (!same)
-        await client.query(`UPDATE spend.entries SET amount = $2::numeric, removed = false, campaign_id = $3, plan_id = $4, slot_id = $5, description = $6, updated_at = now() WHERE id = $1`, [
-          day.entry_id,
-          day.spend,
-          campaign.campaign_id,
-          planId,
-          slotId,
-          description,
-        ]);
-      posted += 1;
-      total += Number(day.spend);
-    }
-    return { posted, notPosted, amount: total.toFixed(2) };
+  /** An ad campaign's synced spend entries in step with its days (WD-172, WD-183: `postAdSpend`). */
+  async postSpend(client: pg.PoolClient, platform: AdPlatform, account: { externalId: string; name: string }, campaign: AdCampaignRow, currency: string, from: string | null) {
+    return postAdSpend(client, PLATFORM_RULES[platform], account, campaign, currency, from);
   }
 
   // ------------------------------------------------------------ the campaigns screen and mapping
@@ -279,14 +213,17 @@ export class AdsSyncService {
         impressions: number;
         clicks: number;
         results: number;
+        left_out: string | null;
         account_status: string;
       }>(
         `SELECT c.id, c.account_id, a.name AS account_name, a.platform, a.brand_id, b.name AS brand_name, a.currency::text AS currency, a.status AS account_status, c.external_id, c.name, c.objective,
                 c.platform_status, c.result_type, c.campaign_id, w.name AS campaign_name, c.sync_error, c.last_synced_at, c.daily_budget::text AS daily_budget,
-                sum(d.spend)::text AS spend, coalesce(sum(d.impressions), 0)::int AS impressions, coalesce(sum(d.clicks), 0)::int AS clicks, coalesce(sum(d.results), 0)::int AS results
+                sum(d.spend)::text AS spend, coalesce(sum(d.impressions), 0)::int AS impressions, coalesce(sum(d.clicks), 0)::int AS clicks, coalesce(sum(d.results), 0)::int AS results,
+                sum(d.spend) FILTER (WHERE e.removed)::text AS left_out
            FROM ads.campaigns c JOIN ads.accounts a ON a.id = c.account_id JOIN tenant.brands b ON b.id = a.brand_id
            LEFT JOIN campaigns.campaigns w ON w.id = c.campaign_id
            LEFT JOIN ads.campaign_days d ON d.ad_campaign_id = c.id AND d.day BETWEEN $1::date AND $2::date
+           LEFT JOIN spend.entries e ON e.ads_campaign_id = d.ad_campaign_id AND e.ads_day = d.day
           WHERE ($3::uuid IS NULL OR a.brand_id = $3) AND ($4::uuid IS NULL OR a.id = $4)
           GROUP BY c.id, a.id, b.name, w.name
           ORDER BY b.name, a.platform, a.name, c.name`,
@@ -323,6 +260,8 @@ export class AdsSyncService {
             lastSyncedAt: row.last_synced_at?.toISOString() ?? null,
             currency: row.currency.trim(),
             spend: money ? spend : null,
+            // CW9: spend of days left out of budgets (the same bill was entered by hand, WD-183).
+            spendLeftOut: money ? (row.left_out === null ? '0' : trimAmount(row.left_out)) : null,
             // M13-04: the platform's daily budget (money: budget:view).
             dailyBudget: money && row.daily_budget !== null ? trimAmount(row.daily_budget) : null,
             impressions: row.impressions,
@@ -330,7 +269,8 @@ export class AdsSyncService {
             results: row.results,
             costPerResult: money && row.results > 0 ? (Number(spend) / row.results).toFixed(2) : null,
             // The WHIN campaigns it may be mapped to: of the same brand or of every brand.
-            options: canMap ? options.filter((option) => option.brand_id === null || option.brand_id === row.brand_id).map((option) => ({ id: option.id, name: option.name })) : [],
+            // CW6: Agency users are not offered campaigns of every brand (they may not pick them, WD-146).
+            options: canMap ? options.filter((option) => (option.brand_id === null && company.brandIds === null) || option.brand_id === row.brand_id).map((option) => ({ id: option.id, name: option.name })) : [],
           };
         }),
       };
@@ -359,8 +299,8 @@ export class AdsSyncService {
     if (!isUuid(id)) throw ApiError.notFound();
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = (
-        await client.query<AdCampaignRow & { brand_id: string; platform: AdPlatform; account_name: string; account_currency: string; old_name: string | null }>(
-          `SELECT c.id, c.account_id, c.external_id, c.name, c.campaign_id, a.brand_id, a.platform, a.name AS account_name, a.currency::text AS account_currency, w.name AS old_name
+        await client.query<AdCampaignRow & { brand_id: string; platform: AdPlatform; account_name: string; account_external_id: string; account_currency: string; old_name: string | null }>(
+          `SELECT c.id, c.account_id, c.external_id, c.name, c.campaign_id, a.brand_id, a.platform, a.name AS account_name, a.external_id AS account_external_id, a.currency::text AS account_currency, w.name AS old_name
              FROM ads.campaigns c JOIN ads.accounts a ON a.id = c.account_id LEFT JOIN campaigns.campaigns w ON w.id = c.campaign_id WHERE c.id = $1 FOR UPDATE OF c`,
           [id],
         )
@@ -377,7 +317,7 @@ export class AdsSyncService {
       if ((target?.id ?? null) === row.campaign_id) return;
       await client.query('UPDATE ads.campaigns SET campaign_id = $2, mapped_by = $3, mapped_by_name = $4, mapped_at = now() WHERE id = $1', [row.id, target?.id ?? null, company.userId, company.userName.slice(0, 200)]);
       const info = await this.companyInfo(client);
-      const spend = row.account_currency.trim() === info.currency ? await this.postSpend(client, row.platform, { ...row, campaign_id: target?.id ?? null }, info.currency, null) : null;
+      const spend = row.account_currency.trim() === info.currency ? await this.postSpend(client, row.platform, { externalId: row.account_external_id, name: row.account_name }, { ...row, campaign_id: target?.id ?? null }, info.currency, null) : null;
       await this.audit.record(client, {
         action: 'update',
         record: { type: 'ad_campaign', id: row.id, label: `${row.name} (${row.account_name})` },

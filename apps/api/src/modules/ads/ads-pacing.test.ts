@@ -219,6 +219,24 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
     await manager.put('/v1/ads/pacing/settings').send({ mode: 'suggest' }).expect(200);
   });
 
+  it('MF2 (WD-186): a campaign past its end date takes no raise at all, and the check lowers its running ad campaigns to 0', async () => {
+    await asAdmin((client) => client.query(`UPDATE campaigns.campaigns SET ends_on = $2::date - 1 WHERE id = $1`, [ids.up, today]));
+    // Plenty of budget left, within the per-change percent: still refused, by a person and by the agent.
+    await expect(pacing.applyChange(ownerContext, ids.r1, 110_000, { by: 'person' })).rejects.toMatchObject({ code: 'ads_pacing_ended' });
+    const seen = (await owner.get('/v1/ads/pacing').expect(200)).body;
+    expect(seen.campaigns.find((item: { id: string }) => item.id === ids.r1).caps).toEqual([expect.objectContaining({ kind: 'campaign', daysLeft: 0 })]);
+    const answer = (await manager.post('/v1/ads/pacing/check').expect(200)).body;
+    expect(mine(answer.changes, ids.r1)[0]).toMatchObject({ status: 'suggested', after: '0', direction: 'lower', reasons: [{ code: 'pacing_cap_ended' }] });
+    // Lowering stays possible.
+    await pacing.applyChange(ownerContext, ids.r1, 50_000, { by: 'person' });
+    expect(await budget(ids.r1)).toBe('500.0000');
+    await asAdmin(async (client) => {
+      await client.query(`UPDATE campaigns.campaigns SET ends_on = $2::date + 9 WHERE id = $1`, [ids.up, today]);
+      await client.query(`UPDATE ads.campaigns SET daily_budget = 1000 WHERE id = $1`, [ids.r1]);
+      await client.query(`UPDATE ads.budget_changes SET status = 'dismissed' WHERE status = 'suggested' AND ad_campaign_id = ANY($1::uuid[])`, [[ids.l1, ids.l2, ids.r1]]);
+    });
+  });
+
   it('the daily check runs once a day from 07:00 company time, for the first Owner; off when the agent is off', async () => {
     const day = '2031-03-10';
     // 06:30 and 07:30 in India.

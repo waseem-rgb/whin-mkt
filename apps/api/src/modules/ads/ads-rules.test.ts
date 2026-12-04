@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { MockCodeSigner, hashOAuthState, plausibleOAuthState } from '../integrations/mock-oauth.js';
 import { MOCK_BILLING_PREFIX, mockAdAccounts, adsMockKey } from './ads-mock-data.js';
 import { mockAdsProviders } from './ads-providers.js';
-import { addDays, amountOf, audienceDiff, eligibility, localDayHour, normaliseAdEmail, normaliseAdPhone, PLATFORM_RULES, sha256, STRICT_AUDIENCE_RULE, syncWindow, vendorIsPlatform } from './ads-rules.js';
+import { AD_PLATFORMS as LEAD_PLATFORMS } from '../leads/ad-lead-providers.js';
+import { AD_PLATFORMS, addDays, amountOf, audienceDiff, eligibility, localDayHour, normaliseAdEmail, normaliseAdPhone, PLATFORM_RULES, sha256, STRICT_AUDIENCE_RULE, syncWindow, vendorIsPlatform } from './ads-rules.js';
 
 const KEY = 'a-test-integrations-key-of-at-least-32-chars';
 const consents = (entries: Record<string, 'given' | 'withdrawn' | 'objected'>) => new Map(Object.entries(entries));
@@ -28,11 +29,11 @@ describe('ads rules (M13-01, M13-02)', () => {
     expect(eligibility(contact, consents({ email: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'meta')).toEqual({ ok: false, reason: 'no_consent' });
     // Profiling and email: only the email hash.
     const emailOnly = eligibility(contact, consents({ profiling: 'given', email: 'given' }), STRICT_AUDIENCE_RULE, 'meta');
-    expect(emailOnly).toEqual({ ok: true, hashes: { emailHash: sha256('a@example.test'), phoneHash: null } });
+    expect(emailOnly).toEqual({ ok: true, hashes: { emailHash: sha256('a@example.test'), phoneHash: null, phone2Hash: null } });
     // Profiling and WhatsApp: only the phone hash, in Meta's format (digits only).
-    expect(eligibility(contact, consents({ profiling: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'meta')).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('919820012345') } });
+    expect(eligibility(contact, consents({ profiling: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'meta')).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('919820012345'), phone2Hash: null } });
     // Google keeps the "+".
-    expect(eligibility(contact, consents({ profiling: 'given', sms: 'given' }), STRICT_AUDIENCE_RULE, 'google')).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('+919820012345') } });
+    expect(eligibility(contact, consents({ profiling: 'given', sms: 'given' }), STRICT_AUDIENCE_RULE, 'google')).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('+919820012345'), phone2Hash: null } });
     // LinkedIn takes emails only: a phone-only consent is not enough.
     expect(eligibility(contact, consents({ profiling: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'linkedin')).toEqual({ ok: false, reason: 'no_consent' });
     // Withdrawn or objected never counts.
@@ -44,8 +45,32 @@ describe('ads rules (M13-01, M13-02)', () => {
     expect(JSON.stringify(emailOnly)).not.toContain('example');
   });
 
+  it('MF4 (WD-184): each number goes only with its own channel consent; both when both; never one without it', () => {
+    // Phone (SMS number) and a different WhatsApp number; consent for WhatsApp only.
+    const two = { email: null, phone: '+919876543212', whatsapp: '+971501234567' };
+    const whatsappOnly = eligibility(two, consents({ profiling: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'meta');
+    expect(whatsappOnly).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('971501234567'), phone2Hash: null } });
+    expect(JSON.stringify(whatsappOnly)).not.toContain(sha256('919876543212'));
+    // SMS only: the phone number, never the WhatsApp number.
+    expect(eligibility(two, consents({ profiling: 'given', sms: 'given' }), STRICT_AUDIENCE_RULE, 'meta')).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('919876543212'), phone2Hash: null } });
+    // Both: both numbers.
+    expect(eligibility(two, consents({ profiling: 'given', sms: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'google')).toEqual({
+      ok: true,
+      hashes: { emailHash: null, phoneHash: sha256('+919876543212'), phone2Hash: sha256('+971501234567') },
+    });
+    // The same number with both consents: one hash.
+    const same = { email: null, phone: '+919876543212', whatsapp: '+919876543212' };
+    expect(eligibility(same, consents({ profiling: 'given', sms: 'given', whatsapp: 'given' }), STRICT_AUDIENCE_RULE, 'meta')).toEqual({ ok: true, hashes: { emailHash: null, phoneHash: sha256('919876543212'), phone2Hash: null } });
+    // A pack that lets only WhatsApp stand for the phone: SMS consent sends nothing.
+    const whatsappRule = { requires: ['profiling'], identifiers: { email: ['email'], phone: ['whatsapp'] } };
+    expect(eligibility(two, consents({ profiling: 'given', sms: 'given' }), whatsappRule, 'meta')).toEqual({ ok: false, reason: 'no_consent' });
+    // Moving a number between the fields is not a change of who is sent.
+    const before = { emailHash: null, phoneHash: 'p', phone2Hash: 'w' };
+    expect(audienceDiff(new Map([['a', before]]), new Map([['a', { emailHash: null, phoneHash: 'w', phone2Hash: null }]])).replace).toHaveLength(1);
+  });
+
   it('the audience diff adds, removes and replaces by contact', () => {
-    const h = (e: string | null, p: string | null = null) => ({ emailHash: e, phoneHash: p });
+    const h = (e: string | null, p: string | null = null) => ({ emailHash: e, phoneHash: p, phone2Hash: null });
     const current = new Map([['a', h('1')], ['b', h('2')], ['c', h('3', '4')]]);
     const wanted = new Map([['a', h('1')], ['c', h('3')], ['d', h('5')]]);
     const diff = audienceDiff(current, wanted);
@@ -56,7 +81,10 @@ describe('ads rules (M13-01, M13-02)', () => {
 
   it('sync window: 30 days the first time, then the last 7 again, always up to yesterday', () => {
     expect(syncWindow('2026-12-04', null)).toEqual({ from: '2026-11-04', to: '2026-12-03' });
-    expect(syncWindow('2026-12-04', '2026-12-03')).toEqual({ from: '2026-11-27', to: '2026-12-03' });
+    expect(syncWindow('2026-12-04', '2026-12-02')).toEqual({ from: '2026-11-27', to: '2026-12-03' });
+    // MF5 (WD-185): after an outage, from the day after the last good day (at most 90 days back).
+    expect(syncWindow('2026-12-04', '2026-11-10')).toEqual({ from: '2026-11-11', to: '2026-12-03' });
+    expect(syncWindow('2026-12-04', '2026-01-01')).toEqual({ from: '2026-09-05', to: '2026-12-03' });
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(localDayHour(new Date('2026-12-03T20:00:00Z'), 'Asia/Kolkata')).toEqual({ day: '2026-12-04', hour: 1 });
     expect(localDayHour(new Date('2026-12-03T20:00:00Z'), 'Asia/Dubai')).toEqual({ day: '2026-12-04', hour: 0 });
@@ -70,6 +98,10 @@ describe('ads rules (M13-01, M13-02)', () => {
     expect(vendorIsPlatform('Facebook ads card spend', 'meta')).toBe(true);
     expect(vendorIsPlatform('Print & signage vendor', 'meta')).toBe(false);
     expect(vendorIsPlatform('LinkedIn Singapore', 'google')).toBe(false);
+  });
+
+  it('the ad platforms are the lead forms\' platforms', () => {
+    expect([...AD_PLATFORMS]).toEqual([...LEAD_PLATFORMS]);
   });
 
   it('platform support for look-alikes is modelled per platform', () => {

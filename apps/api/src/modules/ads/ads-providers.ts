@@ -165,9 +165,9 @@ class MockAdsProvider implements AdsProvider {
     const results = events.map((event) => {
       const key = `${account.externalId}:${event.eventId}`;
       if (this.received.has(key)) return { eventId: event.eventId, ok: true, duplicate: true };
-      const { emailHash, phoneHash, clickId } = event.identity;
+      const { emailHash, phoneHash, phone2Hash, clickId } = event.identity;
       if (!emailHash && !phoneHash && !clickId) return { eventId: event.eventId, ok: false, code: 'no_identifier' };
-      if ([emailHash, phoneHash].some((hash) => hash !== null && !/^[0-9a-f]{64}$/.test(hash))) return { eventId: event.eventId, ok: false, code: 'invalid_hash' };
+      if ([emailHash, phoneHash, phone2Hash].some((hash) => hash !== null && !/^[0-9a-f]{64}$/.test(hash))) return { eventId: event.eventId, ok: false, code: 'invalid_hash' };
       if (clickId?.toLowerCase().includes(MOCK_BAD_CLICK)) return { eventId: event.eventId, ok: false, code: 'invalid_click_id' };
       this.received.add(key);
       return { eventId: event.eventId, ok: true };
