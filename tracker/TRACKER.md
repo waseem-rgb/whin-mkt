@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 92 of 106 stories done (87%) · To do: 12 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 92
+**Progress:** 92 of 106 stories done (87%) · To do: 12 · In progress: 1 · Built: 1 · In review: 0 · Fixing: 0 · Done: 92
 
 ## Modules
 
@@ -22,7 +22,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M11 | Website tracking, UTM and SEO [11] | P2 | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M11-review.md) | [guide](../docs/testing/M11-website-tracking-utm-and-seo.md) |
 | M12 | Social media [8] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M12-review.md) | [guide](../docs/testing/M12-social-media.md) |
 | M13 | Ads integration [13] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M13-review.md) | [guide](../docs/testing/M13-ads-integration.md) |
-| M14 | Events and webinars [10] | P2 | Building | 0/4 | ░░░░░░░░░░ 0% | — | — |
+| M14 | Events and webinars [10] | P2 | Building | 0/4 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M14-events-and-webinars.md) |
 | M15 | Loyalty and referrals [14] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
@@ -223,7 +223,7 @@ Events, registration, tickets, QR check-in, follow-ups.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M14-01 | Events and registration | Must | M | In progress | `story/M14-01-events-and-registration` |  |
+| M14-01 | Events and registration | Must | M | Built | `story/M14-01-events-and-registration` |  |
 | M14-02 | Tickets and payments | Should | M | To do |  |  |
 | M14-03 | QR check-in | Must | S | In progress | `story/M14-03-qr-check-in` |  |
 | M14-04 | Event follow-ups | Must | S | To do |  |  |
