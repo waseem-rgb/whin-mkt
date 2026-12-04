@@ -71,7 +71,7 @@ export const PATH_HEADER = 'x-whin-path';
 
 /** Pages anyone can open. Every other page needs a session. */
 /** M00-11: sign-up and password reset pages are public too. */
-export const PUBLIC_PAGES = ['/sign-in', '/accept-invite', '/sign-up', '/forgot-password', '/reset-password', '/privacy', '/preferences', '/unsubscribe', '/u', '/eu', '/r', '/link-invalid', '/push-subscribe', '/f', /* M08-02, M08-03 */ '/p', '/t', '/site-host', /* M11-03 */ '/l', /* M14-01 */ '/e', /* M14-02: the local mock payment pages (refused in production by the API) */ '/pay'];
+export const PUBLIC_PAGES = ['/sign-in', '/accept-invite', '/sign-up', '/forgot-password', '/reset-password', '/privacy', '/preferences', '/unsubscribe', '/u', '/eu', '/r', '/link-invalid', '/push-subscribe', '/f', /* M08-02, M08-03 */ '/p', '/t', '/site-host', /* M11-03 */ '/l', /* M14-01 */ '/e', /* M15-03: the referral page */ '/ref', /* M14-02: the local mock payment pages (refused in production by the API) */ '/pay'];
 
 export function isPublicPage(pathname: string): boolean {
   // M14-03: the check-in app's install manifest (nothing personal in it; browsers fetch it without cookies).
