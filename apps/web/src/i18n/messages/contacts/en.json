@@ -229,5 +229,8 @@
   "contacts.purpose.site-marketing": "Website marketing cookies",
   "contacts.consentSource.cookie-banner": "Cookie banner on the brand's website",
   "contacts.event.page-view": "Viewed a page on the website",
-  "contacts.event.site-event": "Did something on the website"
+  "contacts.event.site-event": "Did something on the website",
+  "contacts.event.event-registered": "Registered for an event",
+  "contacts.event.event-cancelled": "Cancelled an event registration",
+  "contacts.event.event-checked-in": "Checked in at an event"
 }

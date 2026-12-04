@@ -115,5 +115,10 @@
   "roles.area.segments": "Lists and segments",
   "roles.permission.segmentsView": "See lists and segments",
   "roles.permission.segmentsEdit": "Create and change lists and segments",
-  "roles.permission.segmentsIncludeNonConsented": "Include people without consent (service messages)"
+  "roles.permission.segmentsIncludeNonConsented": "Include people without consent (service messages)",
+  "roles.area.events": "Events",
+  "roles.permission.eventsView": "See events and live attendance",
+  "roles.permission.eventsEdit": "Create, change, publish and cancel events",
+  "roles.permission.eventsCheckin": "Check guests in and register walk-ins",
+  "roles.permission.eventsManage": "Choose check-in staff and let walk-ins in above capacity"
 }

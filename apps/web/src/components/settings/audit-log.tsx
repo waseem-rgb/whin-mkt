@@ -126,6 +126,9 @@ const RECORD_TYPES = [
   "ad_conversions",
   "ads_pacing",
   "ad_budget_change",
+  "event",
+  "event_registration",
+  "event_staff",
 ];
 
 function camel(code: string): string {

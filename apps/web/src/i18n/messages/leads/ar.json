@@ -355,5 +355,6 @@
   "leads.qualifying.event.blocked": "أوقفها حارس الامتثال",
   "leads.qualifying.event.failed": "تعذر الإرسال",
   "leads.qualifying.event.expired": "لا إجابة خلال 24 ساعة",
-  "leads.source.social": "الوارد الاجتماعي"
+  "leads.source.social": "الوارد الاجتماعي",
+  "leads.source.event": "فعالية"
 }

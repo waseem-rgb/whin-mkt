@@ -83,5 +83,6 @@
   "calendar.quietWeeks": "Empty weeks (no activity): weeks starting {weeks}.",
   "calendar.socialPost": "Social post",
   "calendar.openPost": "Open the post",
-  "calendar.noCampaign": "No campaign"
+  "calendar.noCampaign": "No campaign",
+  "calendar.eventItem": "Event"
 }

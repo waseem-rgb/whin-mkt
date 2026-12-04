@@ -355,5 +355,6 @@
   "leads.qualifying.event.blocked": "कंप्लायंस गार्ड ने रोके",
   "leads.qualifying.event.failed": "नहीं भेजे जा सके",
   "leads.qualifying.event.expired": "24 घंटे में जवाब नहीं",
-  "leads.source.social": "सोशल इनबॉक्स"
+  "leads.source.social": "सोशल इनबॉक्स",
+  "leads.source.event": "इवेंट"
 }

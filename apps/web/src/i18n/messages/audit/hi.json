@@ -139,5 +139,8 @@
   "audit.type.adAudience": "विज्ञापन ऑडियंस",
   "audit.type.adConversions": "ऑफ़लाइन कन्वर्ज़न",
   "audit.type.adsPacing": "विज्ञापन पेसिंग",
-  "audit.type.adBudgetChange": "विज्ञापन बजट बदलाव"
+  "audit.type.adBudgetChange": "विज्ञापन बजट बदलाव",
+  "audit.type.event": "इवेंट",
+  "audit.type.eventRegistration": "इवेंट पंजीकरण",
+  "audit.type.eventStaff": "इवेंट चेक-इन स्टाफ़"
 }

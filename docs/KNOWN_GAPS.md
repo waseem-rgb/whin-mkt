@@ -301,3 +301,12 @@ Can-wait items from reviews: not wrong today, to be done in the story named. Rem
 | M13 fix round (MF1) | When a WHIN campaign's plan has several "ads" lines with the campaign's name (e.g. one per quarter), synced spend goes to the first (same quarter as the campaign's own line first), not split by day across quarters | Later |
 | M13 fix round (MF3) | Erasure clears the click ids, page address and UTM ids of the person's form answers, but the answers themselves on `forms.submissions` are kept as before (outside M13; to review with the M08 forms owner) | Later |
 | M13 fix round (MF4) | The journey step "Add to an ad audience" (M09 mock, WD-98) still hashes the phone with profiling consent alone; it is a mock with no platform call, unlike Ads audiences (WD-184) | When journeys send to live ad platforms |
+| M14-01 | No "event block" inside M08 landing pages: a landing page links to the event's own page `/e/<key>` (button block); the event page cannot be embedded in another site (WD-189) | M14 wave 2 or later |
+| M14-01 | Calendar invite and QR attachments go through the mock and SMTP email adapters only; the HTTP providers (SES, SendGrid, Brevo, Mailgun) send the email without them (the ticket page link still works) | With live email providers |
+| M14-01 | Invites use UTC times (no VTIMEZONE block): calendars show the right moment in the reader's own zone, not the event's zone (WD-195). No reminder emails before the event yet | M14 wave 2 (reminders) |
+| M14-01 | Registration journeys: the contact timeline gets "Registered", "Cancelled" and "Checked in", but there are no M09 journey triggers on them yet | M14-04 |
+| M14-01 | The event's time zone is typed (IANA name, e.g. Asia/Dubai), not chosen from a list; no recurring events, ticket prices, paid tickets, sessions/agenda or speakers | Later wave |
+| M14-03 | Camera scanning uses the browser's own QR reader (BarcodeDetector: Chrome and Edge on Android and desktop). On iPhone Safari and Firefox the staff type the code under the QR instead | When a scanning library is added |
+| M14-03 | The check-in app opens offline only after it was opened once online on that device (the service worker keeps it then); in development mode (`pnpm start:all`) offline reloads may miss files that change on each build | By design |
+| M14-03 | Live attendance and the check-in counts are polled every 10 seconds, not pushed | Later |
+| M14-03 | A ticket cannot be reissued (a new code) from the app, and a check-in cannot be undone | Later wave |

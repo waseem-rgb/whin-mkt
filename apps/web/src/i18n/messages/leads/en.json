@@ -355,5 +355,6 @@
   "leads.qualifying.event.blocked": "stopped by the Compliance guard",
   "leads.qualifying.event.failed": "could not be sent",
   "leads.qualifying.event.expired": "no answer in 24 hours",
-  "leads.source.social": "Social inbox"
+  "leads.source.social": "Social inbox",
+  "leads.source.event": "Event"
 }

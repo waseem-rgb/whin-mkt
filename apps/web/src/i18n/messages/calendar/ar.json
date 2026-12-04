@@ -83,5 +83,6 @@
   "calendar.quietWeeks": "أسابيع فارغة (بلا نشاط): الأسابيع التي تبدأ في {weeks}.",
   "calendar.socialPost": "منشور اجتماعي",
   "calendar.openPost": "فتح المنشور",
-  "calendar.noCampaign": "بدون حملة"
+  "calendar.noCampaign": "بدون حملة",
+  "calendar.eventItem": "فعالية"
 }

@@ -139,5 +139,8 @@
   "audit.type.adAudience": "Ad audience",
   "audit.type.adConversions": "Offline conversions",
   "audit.type.adsPacing": "Ads pacing",
-  "audit.type.adBudgetChange": "Ad budget change"
+  "audit.type.adBudgetChange": "Ad budget change",
+  "audit.type.event": "Event",
+  "audit.type.eventRegistration": "Event registration",
+  "audit.type.eventStaff": "Event check-in staff"
 }

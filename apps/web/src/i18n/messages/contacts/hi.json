@@ -229,5 +229,8 @@
   "contacts.purpose.site-marketing": "वेबसाइट मार्केटिंग कुकीज़",
   "contacts.consentSource.cookie-banner": "ब्रांड की वेबसाइट पर कुकी बैनर",
   "contacts.event.page-view": "वेबसाइट पर एक पेज देखा",
-  "contacts.event.site-event": "वेबसाइट पर कोई काम किया"
+  "contacts.event.site-event": "वेबसाइट पर कोई काम किया",
+  "contacts.event.event-registered": "एक इवेंट के लिए पंजीकरण किया",
+  "contacts.event.event-cancelled": "इवेंट पंजीकरण रद्द किया",
+  "contacts.event.event-checked-in": "इवेंट में चेक-इन किया"
 }

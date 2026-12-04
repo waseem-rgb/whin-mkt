@@ -1,0 +1,67 @@
+/* M14-01: the hosted event page and the registrant's ticket. Tokens and logical properties only. */
+.event-hero {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+}
+.event-hero h1 {
+  margin: 0;
+  font-size: var(--fs-h1);
+}
+.event-hero p {
+  margin: 0;
+}
+.event-facts {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.event-facts div {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr;
+  gap: var(--sp-3);
+}
+.event-facts dt {
+  color: var(--ink-2);
+}
+.event-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.event-description {
+  white-space: pre-line;
+}
+.event-languages {
+  display: flex;
+  gap: var(--sp-3);
+}
+.event-languages a[aria-current] {
+  font-weight: 700;
+  text-decoration: none;
+}
+.event-ticket {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: center;
+  text-align: center;
+}
+.event-ticket p {
+  margin: 0;
+}
+.event-qr .qr-figure-image {
+  inline-size: 224px;
+  block-size: 224px;
+  border-radius: var(--radius-input);
+}
+.event-code {
+    letter-spacing: 0.05em;
+}
+.event-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.event-back {
+  margin: 0;
+  font-size: var(--fs-small);
+}

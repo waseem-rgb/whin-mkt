@@ -139,5 +139,8 @@
   "audit.type.adAudience": "جمهور إعلاني",
   "audit.type.adConversions": "التحويلات غير المتصلة",
   "audit.type.adsPacing": "وتيرة إنفاق الإعلانات",
-  "audit.type.adBudgetChange": "تغيير ميزانية إعلان"
+  "audit.type.adBudgetChange": "تغيير ميزانية إعلان",
+  "audit.type.event": "فعالية",
+  "audit.type.eventRegistration": "تسجيل في فعالية",
+  "audit.type.eventStaff": "فريق تسجيل الحضور"
 }

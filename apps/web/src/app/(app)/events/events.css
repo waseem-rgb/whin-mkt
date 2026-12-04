@@ -1,0 +1,79 @@
+/* M14-01, M14-03: Events. Tokens and logical properties only. */
+.events-page,
+.events-stack {
+  display: grid;
+  gap: var(--sp-4);
+}
+.events-stack p {
+  margin: 0;
+}
+.events-subtitle,
+.events-chips,
+.events-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.events-inline {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.events-inline legend,
+.events-staff legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-4);
+  align-items: start;
+}
+.events-grid-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+.events-language {
+  display: grid;
+  gap: var(--sp-3);
+  padding-block-start: var(--sp-3);
+  border-block-start: 1px solid var(--border);
+}
+.events-staff {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.events-recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.events-recent li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+}
+.events-updated {
+  margin-block-start: var(--sp-3) !important;
+  font-size: var(--fs-small);
+}
+.events-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+.events-grid .fact-list dd {
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}

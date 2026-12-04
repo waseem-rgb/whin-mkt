@@ -3,6 +3,7 @@
 // fetch between them).
 import { cache } from 'react';
 import { isLocale, type Locale } from '@/i18n/locale-basics';
+import type { PublicEventPage, PublicTicket } from '@/lib/events';
 import type { PublicForm } from '@/lib/forms';
 import { SERVER_API_URL } from '@/lib/request-context';
 
@@ -21,6 +22,7 @@ export const loadPublicForm = cache(async (key: string, lang?: string): Promise<
  * the form's own language (it may not offer the one asked for), else the asked one. Null elsewhere.
  */
 export async function publicFormLocale(path: string | null): Promise<Locale | null> {
+  if (path?.startsWith('/e/')) return publicEventLocale(new URL(path, 'http://local'));
   if (!path?.startsWith('/f/')) return null;
   const url = new URL(path, 'http://local');
   const lang = url.searchParams.get('lang') ?? undefined;
@@ -29,4 +31,36 @@ export async function publicFormLocale(path: string | null): Promise<Locale | nu
   if (parts.length !== 2) return null;
   const form = await loadPublicForm(decodeURIComponent(parts[1]!), lang);
   return form?.language ?? (isLocale(lang) ? lang : null);
+}
+
+/** M14-01: the hosted event page /e/<key>, loaded once per request (page and layout share it). */
+export const loadPublicEvent = cache(async (key: string, lang?: string): Promise<PublicEventPage | null> => {
+  try {
+    const query = lang && isLocale(lang) ? `?lang=${lang}` : '';
+    const response = await fetch(`${SERVER_API_URL}/v1/public/events/${encodeURIComponent(key)}${query}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return response.ok ? ((await response.json()) as PublicEventPage) : null;
+  } catch {
+    return null;
+  }
+});
+
+/** M14-01: a registrant's ticket page /e/ticket/<token>. */
+export const loadPublicTicket = cache(async (token: string, lang?: string): Promise<PublicTicket | null> => {
+  try {
+    const query = lang && isLocale(lang) ? `?lang=${lang}` : '';
+    const response = await fetch(`${SERVER_API_URL}/v1/public/event-tickets/${encodeURIComponent(token)}${query}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return response.ok ? ((await response.json()) as PublicTicket) : null;
+  } catch {
+    return null;
+  }
+});
+
+/** M14-01: the language of an event page (/e/<key>, /e/ticket/<token>, /e/confirm/<token>). */
+async function publicEventLocale(url: URL): Promise<Locale | null> {
+  const lang = url.searchParams.get('lang') ?? undefined;
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (parts[1] === 'confirm') return isLocale(lang) ? lang : null;
+  if (parts[1] === 'ticket' && parts.length === 3) return (await loadPublicTicket(decodeURIComponent(parts[2]!), lang))?.language ?? (isLocale(lang) ? lang : null);
+  if (parts.length !== 2) return null;
+  return (await loadPublicEvent(decodeURIComponent(parts[1]!), lang))?.language ?? (isLocale(lang) ? lang : null);
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, CheckboxField, SelectField, SupportBanner, TextAreaField, TextField } from '@whinora/whin-ui';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type PublicField, type PublicForm, type SubmitAnswer, solveProofOfWork, trackingFrom } from '@/lib/forms';
 
@@ -19,7 +19,14 @@ function reportHeight(key: string) {
  * hidden honeypot, the start token and (when the form asks for it) a proof of work found by this
  * browser. Answers go to the lead intake; errors come back in the form's language.
  */
-export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
+export function PublicFormView(props: {
+  form: PublicForm;
+  preview?: boolean;
+  /** M14-01: another public endpoint takes the answers (an event's registration); default: the form's own. */
+  submitUrl?: string;
+  /** M14-01: what to show once sent (the answer is that endpoint's); null keeps the form's own thank-you. */
+  renderDone?: (answer: unknown) => ReactNode | null;
+}) {
   const { t } = useI18n();
   const form = props.form;
   const [values, setValues] = useState<Values>({});
@@ -29,6 +36,7 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState('');
   const [done, setDone] = useState<SubmitAnswer | null>(null);
+  const [customDone, setCustomDone] = useState<ReactNode | null>(null);
   const nonce = useRef<Promise<string> | null>(null);
 
   useEffect(() => {
@@ -61,7 +69,7 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
       tracking: trackingFrom(search, window.location.href, document.referrer),
     };
     try {
-      const response = await fetch(`/api/v1/public/forms/${encodeURIComponent(form.key)}/submit`, {
+      const response = await fetch(props.submitUrl ?? `/api/v1/public/forms/${encodeURIComponent(form.key)}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept-Language': form.language },
         body: JSON.stringify(body),
@@ -74,10 +82,17 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
         setProblem(answer?.error?.message || t('forms.public.failed'));
         return;
       }
+      if (props.renderDone) {
+        const shown = props.renderDone(answer);
+        if (shown !== null) {
+          setCustomDone(shown);
+          return;
+        }
+      }
       // M08-03: a pop-up (or landing page) around this frame learns the form was sent.
       // M11-01: with the receipt of a linked answer, the brand's site script may name the visitor (with consent).
       if (window.parent !== window) window.parent.postMessage({ whinForm: form.key, submitted: true, ...(answer?.receipt ? { receipt: answer.receipt } : {}) }, '*');
-      if (answer?.thankYou.kind === 'redirect') {
+      if (answer?.thankYou?.kind === 'redirect') {
         (window.top ?? window).location.href = answer.thankYou.url;
         return;
       }
@@ -90,10 +105,11 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
   }
 
   if (form.closed) return <SupportBanner title={t('forms.public.closedTitle')} text={t('forms.public.closedText')} />;
+  if (customDone !== null) return <>{customDone}</>;
   if (done) {
     return (
       <div className="public-form-done" role="status">
-        <p className="public-form-thanks">{done.thankYou.kind === 'message' ? done.thankYou.message || t('forms.public.thanks') : t('forms.public.thanks')}</p>
+        <p className="public-form-thanks">{done.thankYou?.kind === 'message' ? done.thankYou.message || t('forms.public.thanks') : t('forms.public.thanks')}</p>
         {done.confirmByEmail && <p className="muted">{t('forms.public.checkEmail')}</p>}
       </div>
     );
@@ -101,7 +117,7 @@ export function PublicFormView(props: { form: PublicForm; preview?: boolean }) {
 
   return (
     <form className="public-form" onSubmit={(event) => void submit(event)} noValidate>
-      <h1>{form.title}</h1>
+      {form.title && <h1>{form.title}</h1>}
       {form.intro && <p className="muted">{form.intro}</p>}
       {form.fields.map((field) => (
         <FieldInput key={field.key} field={field} value={values[field.key]} error={errors[field.key]} onChange={(value) => set(field.key, value)} />

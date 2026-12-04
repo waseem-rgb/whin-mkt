@@ -115,5 +115,10 @@
   "roles.area.segments": "القوائم والشرائح",
   "roles.permission.segmentsView": "عرض القوائم والشرائح",
   "roles.permission.segmentsEdit": "إنشاء القوائم والشرائح وتعديلها",
-  "roles.permission.segmentsIncludeNonConsented": "تضمين أشخاص دون موافقة (رسائل خدمية)"
+  "roles.permission.segmentsIncludeNonConsented": "تضمين أشخاص دون موافقة (رسائل خدمية)",
+  "roles.area.events": "الفعاليات",
+  "roles.permission.eventsView": "عرض الفعاليات والحضور المباشر",
+  "roles.permission.eventsEdit": "إنشاء الفعاليات وتعديلها ونشرها وإلغاؤها",
+  "roles.permission.eventsCheckin": "تسجيل دخول الضيوف وتسجيل الحضور دون حجز مسبق",
+  "roles.permission.eventsManage": "اختيار فريق تسجيل الدخول والسماح بالحضور فوق السعة"
 }

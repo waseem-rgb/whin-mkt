@@ -83,5 +83,6 @@
   "calendar.quietWeeks": "ख़ाली हफ़्ते (कोई गतिविधि नहीं): {weeks} से शुरू होने वाले हफ़्ते।",
   "calendar.socialPost": "सोशल पोस्ट",
   "calendar.openPost": "पोस्ट खोलें",
-  "calendar.noCampaign": "कोई अभियान नहीं"
+  "calendar.noCampaign": "कोई अभियान नहीं",
+  "calendar.eventItem": "इवेंट"
 }

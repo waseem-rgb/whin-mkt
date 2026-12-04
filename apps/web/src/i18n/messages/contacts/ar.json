@@ -229,5 +229,8 @@
   "contacts.purpose.site-marketing": "ملفات تعريف الارتباط التسويقية على الموقع",
   "contacts.consentSource.cookie-banner": "شريط ملفات تعريف الارتباط على موقع العلامة",
   "contacts.event.page-view": "شاهد صفحة على الموقع",
-  "contacts.event.site-event": "قام بإجراء على الموقع"
+  "contacts.event.site-event": "قام بإجراء على الموقع",
+  "contacts.event.event-registered": "سجّل في فعالية",
+  "contacts.event.event-cancelled": "ألغى تسجيله في فعالية",
+  "contacts.event.event-checked-in": "سجّل حضوره في فعالية"
 }

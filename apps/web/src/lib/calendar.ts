@@ -33,6 +33,8 @@ export type Clash = { date: string; type: ActivityType; brandId: string | null; 
 /** M12-02: a social post on the calendar, at its publishing time (company time zone, YYYY-MM-DDTHH:MM). */
 export type CalendarPost = { id: string; name: string; status: string; at: string; on: string; brandId: string; brandName: string; campaign: { id: string; name: string } | null; networks: string[] };
 
+export type CalendarEvent = { id: string; name: string; status: string; type: string; at: string; endsAt: string; on: string; brandId: string; brandName: string; campaign: { id: string; name: string } | null };
+
 export type CalendarData = {
   from: string;
   to: string;
@@ -44,6 +46,8 @@ export type CalendarData = {
   activities: CalendarActivity[];
   /** M12-02 (older answers may not have it). */
   posts?: CalendarPost[];
+  /** M14-01 (with events:view; older answers may not have it). */
+  events?: CalendarEvent[];
   campaigns: CalendarCampaign[];
   holidays: Holiday[];
   clashes: Clash[];

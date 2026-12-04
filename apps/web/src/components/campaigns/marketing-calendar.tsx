@@ -64,7 +64,18 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
     flagged: clashed.has(activity.id),
     description: [typeName(activity.type), activity.campaignName, t(activityStatusKey(activity.status)), clashed.has(activity.id) ? t('calendar.inClash') : ''].filter(Boolean).join(' · '),
   }));
-  const items = [...activityItems, ...postItems];
+  // M14-01: events at their start (in the company's zone); opening one goes to the event.
+  const eventItems: CalendarEntry[] = (data.events ?? []).map((event) => ({
+    id: `event:${event.id}`,
+    label: event.name,
+    prefix: event.at.slice(11, 16),
+    startsOn: event.on,
+    endsOn: event.endsAt.slice(0, 10) < event.on ? event.on : event.endsAt.slice(0, 10),
+    hue: ACTIVITY_HUE.event,
+    draggable: false,
+    description: [t('calendar.eventItem'), t(`events.type.${codePart(event.type)}` as MessageKey), event.brandName, event.campaign?.name ?? '', t(`events.state.${codePart(event.status)}` as MessageKey)].filter(Boolean).join(' · '),
+  }));
+  const items = [...activityItems, ...postItems, ...eventItems];
   const seasons = data.holidays.filter((holiday) => holiday.endsOn > holiday.startsOn);
   const spans: CalendarEntry[] = [
     ...data.campaigns.map((campaign) => ({
@@ -86,6 +97,10 @@ export function MarketingCalendar(props: { data: CalendarData; query: CalendarQu
   function open(entry: CalendarEntry, kind: 'span' | 'item') {
     setMoveTo('');
     if (kind === 'item') {
+      if (entry.id.startsWith('event:')) {
+        router.push(`/events/${entry.id.slice('event:'.length)}`);
+        return;
+      }
       if (entry.id.startsWith('post:')) {
         const post = data.posts?.find((one) => entry.id === `post:${one.id}`);
         if (post) setSelected({ kind: 'post', post });
