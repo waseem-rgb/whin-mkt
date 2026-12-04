@@ -388,6 +388,7 @@
   "events.followUp.runNow": "अभी फ़ॉलो-अप करें",
   "events.followUp.notEnded": "इवेंट ख़त्म होने के बाद उपलब्ध।",
   "events.followUp.done": "फ़ॉलो-अप हो गया: {attended} आए, {noShows} नहीं आए, {emails} ईमेल भेजे गए।",
+  "events.followUp.doneQueued": "फ़ॉलो-अप हो गया: {attended} आए, {noShows} नहीं आए। {queued} ईमेल प्रचार वाले समय का इंतज़ार कर रहे हैं और उसके शुरू होते ही भेजे जाएँगे।",
   "events.public.chooseTicket": "अपना टिकट चुनें",
   "events.public.promoCode": "प्रोमो कोड (अगर हो)",
   "events.public.payNote": "अगले पेज पर भुगतान करते समय आपकी जगह 15 मिनट तक रोकी जाएगी।",

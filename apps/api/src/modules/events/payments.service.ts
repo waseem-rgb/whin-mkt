@@ -33,7 +33,7 @@ import { ScoringService } from '../leads/scoring.service.js';
 import { PdfRenderer } from '../privacy/pdf-renderer.js';
 import { EventMailService, eventTimeText, type EventMailKind, type MailExtra } from './event-mail.service.js';
 import { manageToken, textOf, wallClock } from './event-rules.js';
-import { type EventRow, loadEvent, promoteWaitlist, ticketTypeSold } from './event-store.js';
+import { type EventRow, HOLDS_PLACE, loadEvent, promoteWaitlist, ticketTypeSold } from './event-store.js';
 import {
   CHECKOUT_HOLD_MINUTES,
   linkToken,
@@ -305,6 +305,7 @@ export class PaymentsService {
 
   /** GET /v1/events/payment-settings: the provider in use and the company details on receipts. */
   async settings(company: CompanyContext) {
+    const manage = can(company, 'events:manage');
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = (await client.query<{ tax_registration: string | null; address: string | null }>(`SELECT tax_registration, address FROM events.payment_settings`)).rows[0];
       const co = (await client.query<{ legal_name: string; country: string; currency: string }>(`SELECT legal_name, country, currency FROM tenant.companies WHERE id = $1`, [company.tenantId])).rows[0]!;
@@ -318,9 +319,10 @@ export class PaymentsService {
         taxRegistrationLabel: pack.tax.registrationLabel ?? null,
         tax: this.taxOf(co.country),
         taxNote: pack.tax.eventTickets?.note ?? pack.tax.note,
-        taxRegistration: row?.tax_registration ?? '',
-        address: row?.address ?? '',
-        canEdit: can(company, 'events:manage'),
+        // CW7 (WD-201): the receipt company details only for events:manage.
+        taxRegistration: manage ? (row?.tax_registration ?? '') : null,
+        address: manage ? (row?.address ?? '') : null,
+        canEdit: manage,
       };
     });
   }
@@ -357,8 +359,8 @@ export class PaymentsService {
    */
   async startCheckout(tenantId: string, registrationId: string, now = new Date()): Promise<{ checkoutUrl: string }> {
     const prepared = await this.database.inTenant(tenantId, async (client) => {
-      const reg = (await client.query<{ id: string; event_id: string; status: string; hold_expires_at: Date | null; ticket_type_id: string | null; promo_code_id: string | null; display_name: string; email: string | null; contact_id: string | null; language: ContactLanguage }>(
-        `SELECT id, event_id, status, hold_expires_at, ticket_type_id, promo_code_id, display_name, email, contact_id, language FROM events.registrations WHERE id = $1 FOR UPDATE`,
+      const reg = (await client.query<{ id: string; event_id: string; status: string; hold_expires_at: Date | null; ticket_type_id: string | null; promo_code_id: string | null; promo_kind: 'percent' | 'fixed' | null; promo_value: string | null; display_name: string; email: string | null; contact_id: string | null; language: ContactLanguage }>(
+        `SELECT id, event_id, status, hold_expires_at, ticket_type_id, promo_code_id, promo_kind, promo_value::text, display_name, email, contact_id, language FROM events.registrations WHERE id = $1 FOR UPDATE`,
         [registrationId],
       )).rows[0];
       if (!reg || reg.status !== 'pending_payment' || !reg.ticket_type_id) throw new ApiError(409, 'event_payment_not_due');
@@ -372,7 +374,10 @@ export class PaymentsService {
       if (!order) {
         const type = (await client.query<TicketTypeRow>(`SELECT ${TICKET_COLUMNS} FROM events.ticket_types WHERE id = $1`, [reg.ticket_type_id])).rows[0]!;
         const promo = reg.promo_code_id ? ((await client.query<PromoRow>(`SELECT ${PROMO_COLUMNS} FROM events.promo_codes WHERE id = $1`, [reg.promo_code_id])).rows[0] ?? null) : null;
-        const price = priceAfter(normalised(type.price, type.currency), type.currency, promo);
+        // CW6 (WD-202): the code's value as it was when the person registered.
+        const price = priceAfter(normalised(type.price, type.currency), type.currency, promo && reg.promo_kind && reg.promo_value !== null ? { kind: reg.promo_kind, value: reg.promo_value } : null);
+        // MF1: nothing to pay is never an order (such a place is confirmed when it is given).
+        if ((toMinor(price.total, type.currency) ?? 0n) <= 0n) throw new ApiError(409, 'event_payment_not_due');
         const tax = provider === 'mock_gateway' ? this.taxOf(event.company_country) : null;
         const taxAmount = tax ? fromMinor(taxInside(toMinor(price.total, type.currency) ?? 0n, tax.rate), type.currency) : null;
         order = (await client.query<OrderRow>(
@@ -401,8 +406,11 @@ export class PaymentsService {
       const link = await this.integrations.finance(tenantId);
       const made = await link.createPaymentLink({ reference: order.id, customerId, description, amount: { amount: normalised(order.total, order.currency), currency: order.currency }, expiresAt: order.expires_at.toISOString() });
       ref = made.id;
+      // CW5 (WD-200): the WHIN-Finance mock's payment page is never offered in production.
+      if (link.mode === 'mock' && this.production) throw new ApiError(409, 'payments_mock_not_in_production');
       url = link.mode === 'mock' ? `${this.config.webOrigin}/pay/finance/${linkToken(this.config.authSecret, 'mock-finance', tenantId, order.id)}` : made.url;
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       this.logger.warn(`Payment link not made (${(error as Error).name})`);
       throw new ApiError(503, 'payments_provider_unavailable');
     }
@@ -526,6 +534,7 @@ export class PaymentsService {
 
   /** GET /v1/public/mock-finance/pay/:token: the mock WHIN-Finance payment link page. */
   async mockFinancePage(token: string) {
+    this.mockOnly();
     const found = readLinkToken(this.config.authSecret, 'mock-finance', token);
     if (!found) throw new ApiError(404, 'payments_checkout_unknown');
     return this.database.inTenant(found.tenantId, async (client) => {
@@ -551,6 +560,7 @@ export class PaymentsService {
    * invoice and the payment, then sends its signed `payment_link.paid` through the real webhook path.
    */
   async payMockFinance(token: string, now = new Date()) {
+    this.mockOnly();
     const found = readLinkToken(this.config.authSecret, 'mock-finance', token);
     if (!found) throw new ApiError(404, 'payments_checkout_unknown');
     const order = await this.database.inTenant(found.tenantId, async (client) => (await client.query<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM events.orders o WHERE o.id = $1 AND o.provider = 'finance'`, [found.id])).rows[0]);
@@ -577,18 +587,31 @@ export class PaymentsService {
   async markPaid(client: pg.PoolClient, order: OrderRow, info: { invoiceRef?: string | null; invoiceNumber?: string | null }, now: Date): Promise<string> {
     if (order.status === 'paid' || order.status === 'refunded' || order.status === 'partly_refunded') return 'already_paid';
     const event = (await loadEvent(client, order.event_id, true))!;
-    const reg = (await client.query<{ id: string; status: string; hold_expires_at: Date | null; contact_id: string | null; attend_mode: string; display_name: string }>(
-      `SELECT id, status, hold_expires_at, contact_id, attend_mode, display_name FROM events.registrations WHERE id = $1 FOR UPDATE`,
+    const reg = (await client.query<{ id: string; status: string; hold_expires_at: Date | null; contact_id: string | null; attend_mode: string; display_name: string; ticket_type_id: string | null }>(
+      `SELECT id, status, hold_expires_at, contact_id, attend_mode, display_name, ticket_type_id FROM events.registrations WHERE id = $1 FOR UPDATE`,
       [order.registration_id],
     )).rows[0]!;
     const zone = event.company_time_zone;
     const number = receiptNumber(localTime(now, zone).day.slice(0, 4), order.seq);
     await client.query(`UPDATE events.orders SET status = 'paid', paid_at = $2, number = $3, invoice_ref = coalesce($4, invoice_ref), invoice_number = coalesce($5, invoice_number), updated_at = $2 WHERE id = $1`, [order.id, now, number, info.invoiceRef ?? null, info.invoiceNumber ?? null]);
-    // Seat still held (or held moments ago and nobody took it): the place is confirmed.
+    // MF2 (WD-197): the place is confirmed only while its hold still runs and the event and the
+    // ticket type still have room (checked again under the event lock). Otherwise the payment is
+    // late: the registration is cancelled by the payment and the system refunds it.
     let confirmed = false;
     if (reg.status === 'pending_payment') {
-      await client.query(`UPDATE events.registrations SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL, updated_at = $2 WHERE id = $1`, [reg.id, now]);
-      confirmed = true;
+      const held = reg.hold_expires_at !== null && reg.hold_expires_at.getTime() > now.getTime();
+      if (held && (await this.stillFits(client, event, reg))) {
+        await client.query(`UPDATE events.registrations SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL, updated_at = $2 WHERE id = $1`, [reg.id, now]);
+        confirmed = true;
+      } else {
+        await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'payment', hold_expires_at = NULL, updated_at = $2 WHERE id = $1`, [reg.id, now]);
+        await client.query(`UPDATE events.orders SET status = 'expired', updated_at = $2 WHERE registration_id = $1 AND id <> $3 AND status IN ('pending', 'failed')`, [reg.id, now, order.id]);
+        await this.audit.record(client, { action: 'cancel', actor: SYSTEM, record: { type: 'event_registration', id: reg.id, label: event.name }, before: { status: 'pending_payment' }, after: { status: 'cancelled', reason: held ? 'no_room' : 'hold_expired', payment: 'paid_late' } });
+        // The seat it held is free again: the waitlist moves up (their emails go from the worker).
+        for (const moved of await promoteWaitlist(client, { audit: this.audit, events: this.contactEvents }, event, now)) {
+          await client.query(`UPDATE events.registrations SET mail_due = $2 WHERE id = $1`, [moved.registrationId, moved.kind]);
+        }
+      }
     } else if (reg.status !== 'confirmed') {
       // The hold ran out before the money came (or the event was cancelled): refunded by the system.
       await client.query(`UPDATE events.registrations SET cancelled_by = CASE WHEN cancelled_by = 'event' THEN 'event' ELSE 'payment' END WHERE id = $1 AND status = 'cancelled'`, [reg.id]);
@@ -600,8 +623,8 @@ export class PaymentsService {
       before: { status: order.status },
       after: { status: 'paid', number, total: `${normalised(order.total, order.currency)} ${order.currency}`, provider: order.provider, invoice: info.invoiceNumber ?? null, registration: confirmed ? 'confirmed' : 'not_held' },
     });
-    if (reg.contact_id) {
-      if (confirmed) await this.contactEvents.record(client, { contactId: reg.contact_id, type: 'event_registered', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: 'confirmed', mode: reg.attend_mode, paid: true } });
+    if (reg.contact_id && confirmed) {
+      await this.contactEvents.record(client, { contactId: reg.contact_id, type: 'event_registered', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: 'confirmed', mode: reg.attend_mode, paid: true } });
       // The ticket is a purchase on the timeline (journeys' purchase trigger, the purchase score rule).
       await this.contactEvents.record(client, {
         contactId: reg.contact_id,
@@ -616,6 +639,25 @@ export class PaymentsService {
     return confirmed ? 'paid' : 'paid_late';
   }
 
+  /** MF2: the event and the ticket type still have room for this held registration (walk-ins let in above capacity aside). */
+  private async stillFits(client: pg.PoolClient, event: EventRow, reg: { id: string; attend_mode: string; ticket_type_id: string | null }): Promise<boolean> {
+    if (event.capacity !== null && (event.type === 'online' || reg.attend_mode === 'in_person')) {
+      const others = (await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM events.registrations WHERE event_id = $1 AND id <> $2 AND ${HOLDS_PLACE} AND NOT overbooked AND ($3 = 'online' OR attend_mode = 'in_person')`,
+        [event.id, reg.id, event.type],
+      )).rows[0]!.n;
+      if (others >= event.capacity) return false;
+    }
+    if (reg.ticket_type_id) {
+      const type = (await client.query<{ capacity: number | null }>(`SELECT capacity FROM events.ticket_types WHERE id = $1`, [reg.ticket_type_id])).rows[0];
+      if (type?.capacity != null) {
+        const others = (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM events.registrations WHERE ticket_type_id = $1 AND id <> $2 AND ${HOLDS_PLACE}`, [reg.ticket_type_id, reg.id])).rows[0]!.n;
+        if (others >= type.capacity) return false;
+      }
+    }
+    return true;
+  }
+
   /** The provider says the payment failed: the order fails; the seat stays held so the person can try again. */
   async markFailed(client: pg.PoolClient, order: OrderRow, now: Date): Promise<string> {
     if (order.status !== 'pending') return 'ignored';
@@ -628,7 +670,7 @@ export class PaymentsService {
   async afterPayment(tenantId: string, orderId: string, now = new Date()): Promise<void> {
     await this.sendReceipt(tenantId, orderId, now);
     const late = await this.database.inTenant(tenantId, async (client) =>
-      (await client.query(`SELECT 1 FROM events.orders o JOIN events.registrations r ON r.id = o.registration_id WHERE o.id = $1 AND o.status = 'paid' AND r.status = 'cancelled' AND r.cancelled_by IN ('payment', 'event')`, [orderId])).rowCount,
+      (await client.query(`SELECT 1 FROM events.orders o JOIN events.registrations r ON r.id = o.registration_id WHERE o.id = $1 AND o.status IN ('paid', 'partly_refunded') AND r.status = 'cancelled' AND r.cancelled_by IN ('payment', 'event')`, [orderId])).rowCount,
     );
     if (late) await this.refundBySystem(tenantId, orderId, now).catch((error: Error) => this.logger.warn(`Automatic refund failed: ${error.message.split('\n')[0]}`));
   }
@@ -852,11 +894,17 @@ export class PaymentsService {
       // Not again within the hour after a failed try.
       refunds: (await client.query<{ id: string }>(
         `SELECT o.id FROM events.orders o JOIN events.registrations r ON r.id = o.registration_id
-          WHERE o.status = 'paid' AND r.status = 'cancelled' AND r.cancelled_by IN ('payment', 'event')
+          WHERE o.status IN ('paid', 'partly_refunded') AND r.status = 'cancelled' AND r.cancelled_by IN ('payment', 'event')
             AND NOT EXISTS (SELECT 1 FROM events.refunds f WHERE f.order_id = o.id AND f.status = 'failed' AND f.created_at > $1) LIMIT 50`,
         [new Date(now.getTime() - 3_600_000)],
       )).rows.map((row) => row.id),
     }));
+    // MF2: "a place opened up" emails of people moved up inside a payment webhook.
+    const moved = await this.database.inTenant(tenantId, async (client) =>
+      (await client.query<{ id: string; mail_due: 'promoted' | 'promoted_pay' }>(`WITH due AS (SELECT id, mail_due FROM events.registrations WHERE mail_due IN ('promoted', 'promoted_pay') LIMIT 100 FOR UPDATE)
+         UPDATE events.registrations r SET mail_due = NULL FROM due WHERE r.id = due.id RETURNING r.id, due.mail_due`)).rows,
+    );
+    for (const row of moved) await this.mail.send(tenantId, row.id, row.mail_due, now);
     let receipts = 0;
     for (const id of due.receipts) if (await this.sendReceipt(tenantId, id, now)) receipts += 1;
     let refunds = 0;

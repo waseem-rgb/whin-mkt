@@ -376,8 +376,8 @@ function ReceiptSettingsCard() {
     void api<PaymentSettings>('/v1/events/payment-settings').then((result) => {
       if (!result.ok) return;
       setData(result.data);
-      setTaxRegistration(result.data.taxRegistration);
-      setAddress(result.data.address);
+      setTaxRegistration(result.data.taxRegistration ?? '');
+      setAddress(result.data.address ?? '');
     });
   }, []);
 
@@ -408,10 +408,13 @@ function ReceiptSettingsCard() {
           ]}
         />
         <p className="muted">{data.taxNote}</p>
-        <div className="events-grid-form">
-          <TextField label={data.taxRegistrationLabel ?? t('events.receipts.taxRegistration')} dir="ltr" disabled={!data.canEdit} value={taxRegistration} error={errors.taxRegistration} maxLength={40} onChange={(e) => setTaxRegistration(e.target.value)} />
-          <TextAreaField label={t('events.receipts.address')} disabled={!data.canEdit} value={address} error={errors.address} maxLength={500} onChange={(e) => setAddress(e.target.value)} />
-        </div>
+        {/* CW7 (WD-201): the receipt company details only for events:manage. */}
+        {data.canEdit && (
+          <div className="events-grid-form">
+            <TextField label={data.taxRegistrationLabel ?? t('events.receipts.taxRegistration')} dir="ltr" value={taxRegistration} error={errors.taxRegistration} maxLength={40} onChange={(e) => setTaxRegistration(e.target.value)} />
+            <TextAreaField label={t('events.receipts.address')} value={address} error={errors.address} maxLength={500} onChange={(e) => setAddress(e.target.value)} />
+          </div>
+        )}
         {data.canEdit && (
           <div className="events-actions">
             <Button loading={busy} onClick={() => void save()}>
@@ -588,14 +591,16 @@ export function FollowUpPanel(props: { event: EventDetail; onSaved: (event: Even
 
   async function run() {
     setBusy('run');
-    const result = await api<{ attended: number; noShows: number; emails: number; event: EventDetail }>(`/v1/events/${event.id}/follow-up/run`, { method: 'POST' });
+    const result = await api<{ attended: number; noShows: number; emails: number; queued: number; event: EventDetail }>(`/v1/events/${event.id}/follow-up/run`, { method: 'POST' });
     setBusy(null);
     if (!result.ok) {
       toast.show({ tone: 'error', message: result.problem.message });
       return;
     }
     props.onSaved(result.data.event);
-    toast.show({ tone: 'success', message: t('events.followUp.done', { attended: result.data.attended, noShows: result.data.noShows, emails: result.data.emails }) });
+    const done = { attended: result.data.attended, noShows: result.data.noShows, emails: result.data.emails, queued: result.data.queued };
+    // CW4: marketing follow-ups outside the promotional window wait for it.
+    toast.show({ tone: 'success', message: t(result.data.queued > 0 ? 'events.followUp.doneQueued' : 'events.followUp.done', done) });
   }
 
   return (

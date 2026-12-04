@@ -105,16 +105,31 @@ export class FollowUpsService {
       await client.query(`UPDATE events.registrations SET checked_in_at = NULL, checked_in_by = NULL, checked_in_by_name = NULL, checked_in_device = NULL, attended_marked_by = NULL, no_show_at = CASE WHEN $3 THEN $2::timestamptz END, updated_at = $2 WHERE id = $1`, [reg.id, now, ended]);
     }
     await this.audit.record(client, { action: 'update', record: { type: 'event_registration', id: reg.id, label: event.name }, before: { attended: !attended }, after: { attended, by: 'team' } });
-    // Once the follow-ups ran, a correction counts at once (timeline, journeys, score).
-    if (ended && reg.contact_id) {
-      await this.contactEvents.record(client, { contactId: reg.contact_id, type: attended ? 'event_attended' : 'event_no_show', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, mode: reg.attend_mode, correction: true } });
-      await this.scoring.scoreContact(client, event.tenant_id, reg.contact_id, now, 'activity');
-    }
+    if (ended) await this.recordCorrection(client, event, reg, attended, now);
+  }
+
+  /**
+   * CW2 / CW3 (WD-203): once the follow-ups ran, the first correction of a registration's attendance
+   * (a mark by the team, or a late offline scan) counts at once: came / did not come on the timeline
+   * (journeys) and the score. Later changes of the same registration still change the mark, but are
+   * not recorded again (no repeated journey starts, no score swings).
+   */
+  async recordCorrection(client: pg.PoolClient, event: Pick<EventRow, 'id' | 'name' | 'brand_id' | 'tenant_id'>, reg: { id: string; contact_id: string | null; attend_mode: string }, attended: boolean, now: Date): Promise<boolean> {
+    const first = await client.query(`UPDATE events.registrations SET attendance_corrected_at = $2 WHERE id = $1 AND attendance_corrected_at IS NULL`, [reg.id, now]);
+    if (!first.rowCount || !reg.contact_id) return false;
+    await this.contactEvents.record(client, { contactId: reg.contact_id, type: attended ? 'event_attended' : 'event_no_show', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, mode: reg.attend_mode, correction: true } });
+    await this.scoring.scoreContact(client, event.tenant_id, reg.contact_id, now, 'activity');
+    return true;
   }
 
   /** Whether the automatic follow-up may run now: an hour after the end, inside the promotional window. */
   dueNow(event: Pick<EventRow, 'ends_at' | 'time_zone' | 'company_country'>, now: Date): boolean {
     if (now.getTime() < event.ends_at.getTime() + FOLLOW_UP_AFTER_MS) return false;
+    return this.windowOpen(event, now);
+  }
+
+  /** Inside the country pack's promotional window in the event's time zone (WD-199). */
+  windowOpen(event: Pick<EventRow, 'time_zone' | 'company_country'>, now: Date): boolean {
     const window = this.packs.get(event.company_country).quietHours?.promotional;
     if (!window) return true;
     return isOpen(now, event.time_zone, minutesOf(window.start), minutesOf(window.end));
@@ -124,7 +139,7 @@ export class FollowUpsService {
    * The follow-up of one ended event: no-shows marked, attended / no-show on each timeline (journeys,
    * scores), then the emails. Once per event. `manual`: "Follow up now" (events:edit), any time after the end.
    */
-  async process(tenantId: string, eventId: string, now: Date, by: { id: string; name: string } | null): Promise<{ attended: number; noShows: number; emails: number }> {
+  async process(tenantId: string, eventId: string, now: Date, by: { id: string; name: string } | null): Promise<{ attended: number; noShows: number; emails: number; queued: number }> {
     const work = await this.database.inTenant(tenantId, async (client) => {
       const event = await loadEvent(client, eventId, true);
       if (!event) throw ApiError.notFound();
@@ -149,17 +164,51 @@ export class FollowUpsService {
         record: { type: 'event', id: event.id, label: event.name },
         after: { followUp: by ? 'started_by_hand' : 'after_event', attended: attended.length, noShows: missed.length, emails: event.follow_up_emails },
       });
-      if (!event.follow_up_emails) return { event, mails: [] as { id: string; kind: 'thank_you' | 'missed_you' }[], attended: attended.length, noShows: missed.length };
+      if (!event.follow_up_emails) return { event, mails: [] as { id: string; kind: 'thank_you' | 'missed_you' }[], attended: attended.length, noShows: missed.length, queued: 0 };
       const mails = [...attended.filter((reg) => reg.email).map((reg) => ({ id: reg.id, kind: 'thank_you' as const })), ...missed.filter((reg) => reg.email).map((reg) => ({ id: reg.id, kind: 'missed_you' as const }))];
-      return { event, mails, attended: attended.length, noShows: missed.length };
+      // CW4 (WD-199): marketing follow-ups ("Follow up now" outside the promotional window) wait
+      // for the window; the worker sends them then.
+      if (followUpContent(event, event.default_language).marketing && !this.windowOpen(event, now)) {
+        for (const mail of mails) await client.query(`UPDATE events.registrations SET mail_due = $2 WHERE id = $1`, [mail.id, mail.kind]);
+        return { event, mails: [], attended: attended.length, noShows: missed.length, queued: mails.length };
+      }
+      return { event, mails, attended: attended.length, noShows: missed.length, queued: 0 };
     });
+    const emails = await this.sendAll(tenantId, work.event, work.mails, now);
+    return { attended: work.attended, noShows: work.noShows, emails, queued: work.queued };
+  }
+
+  private async sendAll(tenantId: string, event: EventRow, mails: { id: string; kind: 'thank_you' | 'missed_you' }[], now: Date): Promise<number> {
     let emails = 0;
-    for (const mail of work.mails) {
+    for (const mail of mails) {
       const language = await this.database.inTenant(tenantId, async (client) => (await client.query<{ language: ContactLanguage }>(`SELECT language FROM events.registrations WHERE id = $1`, [mail.id])).rows[0]?.language ?? 'en');
-      const sent = await this.mail.send(tenantId, mail.id, mail.kind, now, followUpContent(work.event, language));
+      const sent = await this.mail.send(tenantId, mail.id, mail.kind, now, followUpContent(event, language));
       if (sent.status === 'sent') emails += 1;
     }
-    return { attended: work.attended, noShows: work.noShows, emails };
+    return emails;
+  }
+
+  /** CW4: follow-up emails that waited for the promotional window, sent once it is open. */
+  async sendQueued(tenantId: string, now: Date): Promise<number> {
+    const work = await this.database.inTenant(tenantId, async (client) => {
+      const ids = (await client.query<{ event_id: string }>(`SELECT DISTINCT event_id FROM events.registrations WHERE mail_due IN ('thank_you', 'missed_you') LIMIT 20`)).rows;
+      const out: { event: EventRow; mails: { id: string; kind: 'thank_you' | 'missed_you' }[] }[] = [];
+      for (const { event_id } of ids) {
+        const event = (await loadEvent(client, event_id))!;
+        if (!this.windowOpen(event, now)) continue;
+        const mails = (await client.query<{ id: string; kind: 'thank_you' | 'missed_you' }>(
+          `WITH due AS (SELECT id, mail_due FROM events.registrations WHERE event_id = $1 AND mail_due IN ('thank_you', 'missed_you') FOR UPDATE)
+           UPDATE events.registrations r SET mail_due = NULL FROM due WHERE r.id = due.id RETURNING r.id, due.mail_due AS kind`,
+          [event_id],
+        )).rows;
+        // A cancelled event, or emails switched off meanwhile: nothing goes.
+        if (event.status === 'published' && event.follow_up_emails) out.push({ event, mails });
+      }
+      return out;
+    });
+    let sent = 0;
+    for (const item of work) sent += await this.sendAll(tenantId, item.event, item.mails, now);
+    return sent;
   }
 
   /** The worker: ended events of the company whose follow-up is due now. */
@@ -176,6 +225,7 @@ export class FollowUpsService {
       }
       return out;
     });
+    await this.sendQueued(tenantId, now);
     let done = 0;
     for (const id of due) {
       try {

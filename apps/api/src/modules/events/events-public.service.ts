@@ -37,7 +37,7 @@ import { b64ToUuid, uuidToB64 } from '../privacy/preferences.service.js';
 import { qrSvg } from '../tracking/qr-svg.js';
 import { EventMailService, eventTimeText, MAIL_COLUMNS, type MailRegistration } from './event-mail.service.js';
 import { type AttendMode, calendarLinks, codeGroups, displayNameOf, manageToken, modeFor, placeFor, qrPayload, readManageToken, type RegistrationState, textOf, ticketCode, ticketHash } from './event-rules.js';
-import { attendanceCounts, EVENT_COLUMNS, EVENT_FROM, type EventRow, formOf, promoteWaitlist, seatsUsed, stateOf, ticketTypeSold } from './event-store.js';
+import { attendanceCounts, EVENT_COLUMNS, EVENT_FROM, type EventRow, formOf, freeAfterPromo, keepPromo, promoteWaitlist, seatsUsed, stateOf, ticketTypeSold } from './event-store.js';
 import { CHECKOUT_HOLD_MINUTES, cleanCode, normalised, promoRefusal, ticketSaleState } from './payment-rules.js';
 import { PaymentsService, TICKET_COLUMNS, type TicketTypeRow } from './payments.service.js';
 
@@ -225,6 +225,7 @@ export class EventsPublicService {
         if (sale !== 'on_sale') throw new ApiError(409, 'event_ticket_unavailable');
       }
       let promoId: string | null = null;
+      let promoSnapshot: { kind: 'percent' | 'fixed' | null; value: string | null } = { kind: null, value: null };
       const promoText = typeof input.promoCode === 'string' ? input.promoCode.trim() : '';
       if (promoText && ticket) {
         const code = cleanCode(promoText);
@@ -239,11 +240,14 @@ export class EventsPublicService {
         const refusal = promoRefusal({ kind: promo.kind, value: promo.value, ticketTypeIds: promo.ticket_type_ids, maxUses: promo.max_uses, validFrom: promo.valid_from, validUntil: promo.valid_until, active: promo.active }, { id: ticket.id, kind: ticket.kind }, uses, now);
         if (refusal) throw ApiError.invalidFields([{ field: 'promoCode', code: refusal }]);
         promoId = promo.id;
+        promoSnapshot = { kind: promo.kind, value: promo.value };
       }
       const place = placeFor(event, mode!, await seatsUsed(client, event));
       if (place === 'full') throw new ApiError(409, 'event_full');
-      // A paid ticket with a place: the seat is held while the person pays.
-      const taken: 'confirmed' | 'waitlisted' | 'pending_payment' = place === 'confirmed' && ticket?.kind === 'paid' ? 'pending_payment' : place;
+      // A paid ticket with a place: the seat is held while the person pays. MF1 (WD-202): one that
+      // costs nothing after the promo code is confirmed at once (no order, no payment step).
+      const toPay = ticket?.kind === 'paid' && !freeAfterPromo(ticket, promoSnapshot);
+      const taken: 'confirmed' | 'waitlisted' | 'pending_payment' = place === 'confirmed' && toPay ? 'pending_payment' : place;
       const email = checked.person.email!;
       // 4. The same address again: nothing new; their registration is emailed to them again.
       const existing = await client.query<{ id: string; status: string }>(`SELECT id, status FROM events.registrations WHERE event_id = $1 AND email = $2 AND status <> 'cancelled'`, [event.id, email]);
@@ -303,6 +307,7 @@ export class EventsPublicService {
         now,
         ticketTypeId: ticket?.id ?? null,
         promoCodeId: promoId,
+        promo: promoSnapshot,
         holdExpiresAt: status === 'pending_payment' ? new Date(now.getTime() + CHECKOUT_HOLD_MINUTES * 60_000) : null,
         idempotencyKey,
       });
@@ -379,14 +384,15 @@ export class EventsPublicService {
       now: Date;
       ticketTypeId?: string | null;
       promoCodeId?: string | null;
+      promo?: { kind: 'percent' | 'fixed' | null; value: string | null };
       holdExpiresAt?: Date | null;
       idempotencyKey?: string | null;
     },
   ): Promise<void> {
     await client.query(
       `INSERT INTO events.registrations (id, event_id, brand_id, contact_id, lead_id, status, attend_mode, source, language, display_name, email, consents, utm, ticket_hash, confirm_hash, confirm_expires_at, held_intake,
-          waitlisted_at, confirmed_at, ip, user_agent, created_at, updated_at, ticket_type_id, promo_code_id, hold_expires_at, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22, $23, $24, $25, $26)`,
+          waitlisted_at, confirmed_at, ip, user_agent, created_at, updated_at, ticket_type_id, promo_code_id, hold_expires_at, idempotency_key, promo_kind, promo_value)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22, $23, $24, $25, $26, $27, $28)`,
       [
         values.id,
         event.id,
@@ -414,6 +420,8 @@ export class EventsPublicService {
         values.promoCodeId ?? null,
         values.holdExpiresAt ?? null,
         values.idempotencyKey ?? null,
+        values.promo?.kind ?? null,
+        values.promo?.value ?? null,
       ],
     );
   }
@@ -434,8 +442,9 @@ export class EventsPublicService {
       const eventId = (await client.query<{ event_id: string }>(`SELECT event_id FROM events.registrations WHERE id = $1`, [registrationId])).rows[0]?.event_id;
       if (!eventId) throw invalid();
       const event = await this.load(client, eventId, true);
-      const { rows } = await client.query<{ id: string; status: string; attend_mode: AttendMode; language: ContactLanguage; email: string | null; consents: IntakeConsent[]; held_intake: Omit<IntakeInput, 'occurredAt'> | null; confirm_hash: string | null; confirm_expires_at: Date | null; ticket_kind: string | null }>(
-        `SELECT r.id, r.status, r.attend_mode, r.language, r.email, r.consents, r.held_intake, r.confirm_hash, r.confirm_expires_at, t.kind AS ticket_kind
+      const { rows } = await client.query<{ id: string; status: string; attend_mode: AttendMode; language: ContactLanguage; email: string | null; consents: IntakeConsent[]; held_intake: Omit<IntakeInput, 'occurredAt'> | null; confirm_hash: string | null; confirm_expires_at: Date | null; ticket_kind: string | null; price: string | null; currency: string | null; promo_code_id: string | null; promo_kind: 'percent' | 'fixed' | null; promo_value: string | null }>(
+        `SELECT r.id, r.status, r.attend_mode, r.language, r.email, r.consents, r.held_intake, r.confirm_hash, r.confirm_expires_at, t.kind AS ticket_kind,
+                t.price::text, t.currency, r.promo_code_id, r.promo_kind, r.promo_value::text
            FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id WHERE r.id = $1 FOR UPDATE OF r`,
         [registrationId],
       );
@@ -445,8 +454,11 @@ export class EventsPublicService {
       const state = stateOf(event, await seatsUsed(client, event), now);
       if (state === 'cancelled' || state === 'closed') throw new ApiError(409, state === 'cancelled' ? 'event_cancelled' : 'event_registration_closed');
       const seat = placeFor(event, row.attend_mode, await seatsUsed(client, event));
-      // M14-02: a paid ticket's place is held while the person pays.
-      const place: 'confirmed' | 'waitlisted' | 'pending_payment' | 'full' = seat === 'confirmed' && row.ticket_kind === 'paid' ? 'pending_payment' : seat;
+      // M14-02: a paid ticket's place is held while the person pays. CW6: the promo code's use limit
+      // again; MF1: a ticket that costs nothing after the code is confirmed at once.
+      const kept = row.ticket_kind === 'paid' && seat === 'confirmed' && (await keepPromo(client, row.id, row.promo_code_id));
+      const free = kept && freeAfterPromo({ price: row.price!, currency: row.currency! }, { kind: row.promo_kind, value: row.promo_value });
+      const place: 'confirmed' | 'waitlisted' | 'pending_payment' | 'full' = seat === 'confirmed' && row.ticket_kind === 'paid' && !free ? 'pending_payment' : seat;
       const held = row.held_intake;
       const emailConsents = row.consents.filter((consent) => consent.purpose === 'email');
       const result = await this.intake.intake(client, tenantId, {

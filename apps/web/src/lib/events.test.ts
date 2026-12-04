@@ -2,7 +2,7 @@
 // without a connection, the queue, the server's answers (first scan wins) and the store.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { applySync, bodyOf, newIdempotencyKey, promoBodyOf, promoInputOf, ticketBodyOf, ticketInputOf, type CheckInState, hashTicket, inputOf, localCounts, memoryStore, nextBatch, type Roster, readTicketText, SYNC_BATCH, scanTicket, stateFromRoster, type EventSummary } from './events';
+import { applySync, bodyOf, newIdempotencyKey, promoBodyOf, promoInputOf, ticketBodyOf, ticketInputOf, type CheckInState, hashTicket, inputOf, localCounts, memoryStore, nextBatch, type Roster, readTicketText, rosterExpired, FORGET_ROSTER_STATUSES, SYNC_BATCH, scanTicket, stateFromRoster, type EventSummary } from './events';
 
 const CODE = 'AbCdEf012345_-ghIJklmn';
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -127,6 +127,13 @@ describe('The device store (M14-03, WD-192)', () => {
     expect((await store.load('e2')).roster).toBeNull();
     await store.clear('e1');
     expect(await store.load('e1')).toEqual({ roster: null, queue: [] });
+  });
+
+  it('CW1: a kept guest list is forgotten a day after the event ended, and when the server says no (signed out, not staff, gone)', () => {
+    const kept = { event: { endsAt: '2026-12-04T12:00:00.000Z' } } as Pick<Roster, 'event'>;
+    expect(rosterExpired(kept, new Date('2026-12-05T11:59:00.000Z'))).toBe(false);
+    expect(rosterExpired(kept, new Date('2026-12-05T12:00:00.000Z'))).toBe(true);
+    expect(FORGET_ROSTER_STATUSES).toEqual([401, 403, 404]);
   });
 
   it('the roster holds no email address or phone number', () => {

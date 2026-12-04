@@ -388,6 +388,7 @@
   "events.followUp.runNow": "Follow up now",
   "events.followUp.notEnded": "Available once the event has ended.",
   "events.followUp.done": "Followed up: {attended} came, {noShows} did not, {emails} emails sent.",
+  "events.followUp.doneQueued": "Followed up: {attended} came, {noShows} did not. {queued} emails wait for the promotional window and go out when it opens.",
   "events.public.chooseTicket": "Choose your ticket",
   "events.public.promoCode": "Promo code (if you have one)",
   "events.public.payNote": "Your place is held for 15 minutes while you pay on the next page.",

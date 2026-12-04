@@ -31,6 +31,7 @@ import { displayNameOf, modeFor, shortName, takesSeat, walkInAllowed } from './e
 import { attendanceCounts, type EventRow, seatsUsed } from './event-store.js';
 import { EventsPublicService } from './events-public.service.js';
 import { EventsService } from './events.service.js';
+import { FollowUpsService } from './followups.service.js';
 
 export const MAX_SYNC_OPS = 500;
 const HASH = /^[0-9a-f]{64}$/;
@@ -49,6 +50,7 @@ export class CheckInService {
     @Inject(LeadIntakeService) private readonly intake: LeadIntakeService,
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
     @Inject(NoticesService) private readonly notices: NoticesService,
+    @Inject(FollowUpsService) private readonly followUps: FollowUpsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -109,7 +111,7 @@ export class CheckInService {
       return { id: (op.id as string).toLowerCase(), hash: op.hash, scannedAt };
     });
     return this.database.inTenant(company.tenantId, async (client) => {
-      const event = await this.staffEvent(client, company, id);
+      const event = await this.staffEvent(client, company, id, true);
       if (event.status !== 'published') throw new ApiError(409, 'event_not_published');
       const results: { id: string; outcome: ScanOutcome; name: string | null; at: string | null; device: string | null; mode: string | null }[] = [];
       for (const op of ops) {
@@ -131,11 +133,13 @@ export class CheckInService {
         else {
           outcome = 'checked_in';
           const at = op.scannedAt;
-          await client.query(`UPDATE events.registrations SET checked_in_at = $2, checked_in_by = $3, checked_in_by_name = $4, checked_in_device = $5, updated_at = $6 WHERE id = $1`, [row.id, at, company.userId, company.userName, device, now]);
+          await client.query(`UPDATE events.registrations SET checked_in_at = $2, checked_in_by = $3, checked_in_by_name = $4, checked_in_device = $5, no_show_at = NULL, updated_at = $6 WHERE id = $1`, [row.id, at, company.userId, company.userName, device, now]);
           row.checked_in_at = at;
           row.checked_in_device = device;
           await this.audit.record(client, { action: 'update', record: { type: 'event_registration', id: row.id, label: event.name }, after: { checkedInAt: at.toISOString(), device, offline: at.getTime() < now.getTime() - 60_000 } });
           if (row.contact_id) await this.contactEvents.record(client, { contactId: row.contact_id, type: 'event_checked_in', occurredAt: at, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id } });
+          // CW2 (WD-203): a scan that reaches us after the follow-up ran is a correction (no longer a no-show; came, once).
+          if (event.followups_done_at) await this.followUps.recordCorrection(client, event, row, true, now);
         }
         await client.query(`INSERT INTO events.checkin_ops (event_id, op_id, registration_id, outcome, device, scanned_at, user_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [event.id, op.id, row?.id ?? null, outcome, device, op.scannedAt, company.userId]);
         results.push({ id: op.id, outcome, name: row && outcome !== 'unknown' ? shortName(row.display_name) : null, at: row?.checked_in_at?.toISOString() ?? null, device: row?.checked_in_device ?? null, mode: row?.attend_mode ?? null });

@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENCY, DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, ORIGIN, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { APP_CONFIG } from '../../config.module.js';
@@ -112,7 +112,7 @@ describe('Tickets, payments and follow-ups (M14-02, M14-04)', () => {
     lotusHome = (await owner.get('/v1/brands').expect(200)).body.items.find((item: { name: string }) => item.name === 'Lotus Home').id;
     desertBloom = (await desert.get('/v1/brands').expect(200)).body.items.find((item: { name: string }) => item.name === 'Desert Bloom').id;
     await asAdmin(async (client) => {
-      await client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'event-%' OR key LIKE 'mock-%'`);
+      await client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:event-%' OR key LIKE 'v1:mock-%'`);
       lotusFinance = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance'`, [LOTUS_ID])).rows[0]?.status ?? null;
       desertFinance = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance'`, [DESERT_BLOOM_ID])).rows[0]?.status ?? null;
       desertMockSeq = (await client.query<{ seq: string }>(`SELECT coalesce(max(seq), 0)::text AS seq FROM integrations.mock_records`)).rows[0]!.seq;
@@ -473,5 +473,157 @@ describe('Tickets, payments and follow-ups (M14-02, M14-04)', () => {
     expect(followUps.dueNow(event, new Date('2026-12-01T13:31:00Z'))).toBe(true);
     // 23:30 IST: inside the quiet hours (no marketing email at night).
     expect(followUps.dueNow(event, new Date('2026-12-01T18:00:00Z'))).toBe(false);
+  });
+
+  // ------------------------------------------------------------------ M14 system test fix round
+
+  // The public registration limit per address: these tests register many people.
+  beforeEach(() => asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:event-%'`)));
+
+  const orderOf = (registrationId: string) => asAdmin(async (client) => (await client.query<{ id: string; status: string; total: string; discount: string; refunded: string }>(`SELECT id, status, total::text, discount::text, refunded::text FROM events.orders WHERE registration_id = $1 ORDER BY created_at`, [registrationId])).rows);
+  const gatewayPaid = (order: { id: string; total: string }) => {
+    const raw = JSON.stringify({ id: `evt_${randomUUID()}`, type: 'payment.succeeded', data: { orderId: order.id, amount: order.total.replace(/0$/, ''), currency: 'INR' } });
+    return request(app.getHttpServer()).post(`/v1/public/payment-webhooks/mock-gateway/${LOTUS_ID}`).set('Content-Type', 'application/json').set('whinora-signature', signWebhookBody([mockGatewaySecret(SECRET, LOTUS_ID)], raw)).send(raw).expect(200);
+  };
+
+  it('MF1: a promo code that brings the price to 0 confirms the place at once (no order, no payment, the confirmation email, the use counted)', async () => {
+    const event = await makeEvent(marketer, { capacity: 1 });
+    const types = (await marketer.post(`/v1/events/${event.id}/ticket-types`).send({ name: { en: 'Webinar pass' }, kind: 'paid', price: '499' }).expect(201)).body.ticketTypes;
+    await marketer.post(`/v1/events/${event.id}/promo-codes`).send({ code: 'FREE100', kind: 'percent', value: 100, maxUses: 1 }).expect(201);
+    await marketer.post(`/v1/events/${event.id}/promo-codes`).send({ code: 'MINUS600', kind: 'fixed', value: '600' }).expect(201);
+    const email = `free100.${tag}@example.test`;
+    const answer = (await register(event.publicKey, { first_name: 'Kavya', email }, { ticketTypeId: types[0].id, promoCode: 'free100' }).expect(201)).body;
+    expect(answer.status).toBe('confirmed');
+    expect(answer.checkoutUrl).toBeUndefined();
+    expect(await orderOf(registrationOf(answer.token))).toEqual([]);
+    const ticket = (await pub.get(`/v1/public/event-tickets/${answer.token}`).expect(200)).body;
+    expect(ticket).toMatchObject({ status: 'confirmed', canPay: false });
+    expect(ticket.qr).not.toBeNull();
+    const mails = emailsTo(email);
+    expect(mails).toHaveLength(1);
+    expect(textOf(mails[0]!)).not.toContain('Payment receipt');
+    const codes = (await marketer.get(`/v1/events/${event.id}/tickets`).expect(200)).body.promoCodes;
+    expect(codes.find((code: { code: string }) => code.code === 'FREE100').uses).toBe(1);
+    // A fixed amount above the price, from the waitlist: the place is confirmed when it opens.
+    const waiting = (await register(event.publicKey, { first_name: 'Later', email: `minus.${tag}@example.test` }, { ticketTypeId: types[0].id, promoCode: 'MINUS600' }).expect(201)).body;
+    expect(waiting.status).toBe('waitlisted');
+    await marketer.post(`/v1/events/${event.id}/registrations/${registrationOf(answer.token)}/cancel`).expect(200);
+    expect((await regRow(registrationOf(waiting.token))).status).toBe('confirmed');
+    expect(await orderOf(registrationOf(waiting.token))).toEqual([]);
+  });
+
+  it('MF2: a payment after its hold ran out is late: cancelled by the payment, refunded, never oversold; the waitlist moves up', async () => {
+    // The report's case: a ticket type with room for one.
+    const event = await makeEvent(marketer, { capacity: 10 });
+    const types = (await marketer.post(`/v1/events/${event.id}/ticket-types`).send({ name: { en: 'Seat' }, kind: 'paid', price: '300', capacity: 1 }).expect(201)).body.ticketTypes;
+    const b = (await register(event.publicKey, { first_name: 'B', email: `late-b.${tag}@example.test` }, { ticketTypeId: types[0].id }).expect(201)).body;
+    await asAdmin((client) => client.query(`UPDATE events.registrations SET hold_expires_at = now() - interval '1 minute' WHERE id = $1`, [registrationOf(b.token)]));
+    const c = (await register(event.publicKey, { first_name: 'C', email: `late-c.${tag}@example.test` }, { ticketTypeId: types[0].id }).expect(201)).body;
+    expect(c.status).toBe('pending_payment');
+    await gatewayPaid((await orderOf(registrationOf(b.token)))[0]!);
+    expect(await regRow(registrationOf(b.token))).toMatchObject({ status: 'cancelled', cancelled_by: 'payment' });
+    expect((await orderOf(registrationOf(b.token)))[0]).toMatchObject({ status: 'refunded', refunded: '300.000' });
+    expect((await regRow(registrationOf(c.token))).status).toBe('pending_payment');
+    expect((await marketer.get(`/v1/events/${event.id}/tickets`).expect(200)).body.ticketTypes[0].sold).toBe(1);
+    // The event full, someone waiting: the late payer's seat goes to them (their email from the worker).
+    const full = await makeEvent(marketer, { capacity: 1 });
+    const seat = (await marketer.post(`/v1/events/${full.id}/ticket-types`).send({ name: { en: 'Seat' }, kind: 'paid', price: '300' }).expect(201)).body.ticketTypes;
+    const slow = (await register(full.publicKey, { first_name: 'Slow', email: `late-slow.${tag}@example.test` }, { ticketTypeId: seat[0].id }).expect(201)).body;
+    const next = `late-next.${tag}@example.test`;
+    const wait = (await register(full.publicKey, { first_name: 'Next', email: next }, { ticketTypeId: seat[0].id }).expect(201)).body;
+    expect(wait.status).toBe('waitlisted');
+    await asAdmin((client) => client.query(`UPDATE events.registrations SET hold_expires_at = now() - interval '1 minute' WHERE id = $1`, [registrationOf(slow.token)]));
+    await gatewayPaid((await orderOf(registrationOf(slow.token)))[0]!);
+    expect((await regRow(registrationOf(slow.token))).status).toBe('cancelled');
+    expect((await regRow(registrationOf(wait.token))).status).toBe('pending_payment');
+    expect(emailsTo(next).map((mail) => textOf(mail)).join('\n')).not.toMatch(/pay/i);
+    await payments.runCompany(LOTUS_ID);
+    expect(emailsTo(next).map((mail) => textOf(mail)).join('\n')).toMatch(/pay/i);
+    const due = await asAdmin(async (client) => (await client.query<{ mail_due: string | null }>(`SELECT mail_due FROM events.registrations WHERE id = $1`, [registrationOf(wait.token)])).rows[0]!.mail_due);
+    expect(due).toBeNull();
+  });
+
+  it('MF3: cancelling an event refunds what is left of a partly refunded order', async () => {
+    const event = await makeEvent(marketer, { capacity: 5 });
+    const types = (await marketer.post(`/v1/events/${event.id}/ticket-types`).send({ name: { en: 'Seat' }, kind: 'paid', price: '449.10' }).expect(201)).body.ticketTypes;
+    const answer = (await register(event.publicKey, { first_name: 'Part', email: `part.${tag}@example.test` }, { ticketTypeId: types[0].id }).expect(201)).body;
+    await pub.post(`/v1/public/mock-gateway/checkouts/${tokenOf(answer.checkoutUrl, '/pay/mock/')}/complete`).send({ outcome: 'success' }).expect(200);
+    const orderId = (await orderOf(registrationOf(answer.token)))[0]!.id;
+    await owner.post(`/v1/events/${event.id}/orders/${orderId}/refund`).send({ amount: '100', reason: 'Late start' }).expect(200);
+    await owner.post(`/v1/events/${event.id}/cancel`).expect(200);
+    expect((await orderOf(registrationOf(answer.token)))[0]).toMatchObject({ status: 'refunded', refunded: '449.100' });
+  });
+
+  it('CW5, CW6, CW7: the Finance mock page refused in production; the promo limit and value at the waitlist; receipt details for events:manage only', async () => {
+    const config = app.get<AppConfig>(APP_CONFIG);
+    const before = config.nodeEnv;
+    (config as { nodeEnv: string }).nodeEnv = 'production';
+    try {
+      expect((await pub.get('/v1/public/mock-finance/pay/anything').expect(404)).body.error.code).toBe('payments_mock_not_in_production');
+      expect((await pub.post('/v1/public/mock-finance/pay/anything').expect(404)).body.error.code).toBe('payments_mock_not_in_production');
+    } finally {
+      (config as { nodeEnv: string }).nodeEnv = before;
+    }
+    // CW6: a waiting person whose code was used up meanwhile pays the full price; a code edited after registering keeps its old value.
+    const event = await makeEvent(marketer, { capacity: 1 });
+    const types = (await marketer.post(`/v1/events/${event.id}/ticket-types`).send({ name: { en: 'Seat' }, kind: 'paid', price: '1000' }).expect(201)).body.ticketTypes;
+    const once = (await marketer.post(`/v1/events/${event.id}/promo-codes`).send({ code: 'ONE', kind: 'percent', value: 10, maxUses: 1 }).expect(201)).body.promoCodes[0].id;
+    const holder = (await register(event.publicKey, { first_name: 'Holder', email: `holder.${tag}@example.test` }, { ticketTypeId: types[0].id }).expect(201)).body;
+    const w1 = (await register(event.publicKey, { first_name: 'W1', email: `w1.${tag}@example.test` }, { ticketTypeId: types[0].id, promoCode: 'ONE' }).expect(201)).body;
+    const w2 = (await register(event.publicKey, { first_name: 'W2', email: `w2.${tag}@example.test` }, { ticketTypeId: types[0].id, promoCode: 'ONE' }).expect(201)).body;
+    expect([w1.status, w2.status]).toEqual(['waitlisted', 'waitlisted']);
+    await marketer.put(`/v1/events/${event.id}/promo-codes/${once}`).send({ code: 'ONE', kind: 'percent', value: 50, maxUses: 1 }).expect(200);
+    await asAdmin((client) => client.query(`UPDATE events.registrations SET hold_expires_at = now() - interval '1 minute' WHERE id = $1`, [registrationOf(holder.token)]));
+    await payments.expireHolds(LOTUS_ID);
+    expect((await regRow(registrationOf(w1.token))).status).toBe('pending_payment');
+    await pub.post(`/v1/public/event-tickets/${w1.token}/pay`).expect(200);
+    expect((await orderOf(registrationOf(w1.token)))[0]).toMatchObject({ total: '900.000', discount: '100.000' });
+    // W1 holds the only use: W2 moves up next (one more place) without the code.
+    await asAdmin((client) => client.query(`UPDATE events.events SET capacity = 2 WHERE id = $1`, [event.id]));
+    await marketer.put(`/v1/events/${event.id}/ticket-types/${types[0].id}`).send({ name: { en: 'Seat' }, kind: 'paid', price: '1000' }).expect(200);
+    const w2row = await asAdmin(async (client) => (await client.query<{ status: string; promo_code_id: string | null }>(`SELECT status, promo_code_id FROM events.registrations WHERE id = $1`, [registrationOf(w2.token)])).rows[0]!);
+    expect(w2row).toEqual({ status: 'pending_payment', promo_code_id: null });
+    // CW7: Viewer and Agency see no receipt company details.
+    for (const agent of [viewer, agency]) expect((await agent.get('/v1/events/payment-settings').expect(200)).body).toMatchObject({ taxRegistration: null, address: null, canEdit: false });
+    expect(typeof (await owner.get('/v1/events/payment-settings').expect(200)).body.taxRegistration).toBe('string');
+  });
+
+  it('CW2, CW3, CW4: a late scan after the follow-up is a correction (once); "Follow up now" outside the window queues the marketing emails', async () => {
+    const event = await makeEvent(marketer, { capacity: 20 });
+    const lateEmail = `late-scan.${tag}@example.test`;
+    const late = (await register(event.publicKey, { first_name: 'Late', email: lateEmail }).expect(201)).body;
+    const toggled = (await register(event.publicKey, { first_name: 'Toggle', email: `toggle.${tag}@example.test` }).expect(201)).body;
+    await marketer.put(`/v1/events/${event.id}/follow-up`).send({ surveyUrl: 'https://forms.lotus-home.example/s2' }).expect(200);
+    await asAdmin((client) => client.query(`UPDATE events.events SET starts_at = now() - interval '3 hours', ends_at = now() - interval '2 hours' WHERE id = $1`, [event.id]));
+    // 23:30 IST: outside the promotional window. The marks and timeline happen now; the emails wait.
+    const night = noonIst();
+    night.setUTCHours(18, 0, 0, 0);
+    const result = await followUps.process(LOTUS_ID, event.id, night, { id: 'x', name: 'Tester' });
+    expect(result).toMatchObject({ attended: 0, noShows: 2, emails: 0, queued: 2 });
+    const kinds = async () => asAdmin(async (client) => (await client.query<{ kind: string }>(`SELECT kind FROM events.messages WHERE registration_id = ANY($1::uuid[]) AND kind = 'missed_you'`, [[registrationOf(late.token), registrationOf(toggled.token)]])).rows);
+    expect(await kinds()).toHaveLength(0);
+    await followUps.runCompany(LOTUS_ID, night);
+    expect(await kinds()).toHaveLength(0);
+    await followUps.runCompany(LOTUS_ID, noonIst());
+    expect(await kinds()).toHaveLength(2);
+    // CW2: the offline scan reaches us after the follow-up ran.
+    const lateId = registrationOf(late.token);
+    const hash = await asAdmin(async (client) => (await client.query<{ ticket_hash: string }>(`SELECT ticket_hash FROM events.registrations WHERE id = $1`, [lateId])).rows[0]!.ticket_hash);
+    const synced = (await owner.post(`/v1/events/${event.id}/checkin/sync`).send({ device: 'Door 1', ops: [{ id: randomUUID(), hash, at: new Date(Date.now() - 2.5 * 3_600_000).toISOString() }] }).expect(200)).body;
+    expect(synced.results[0].outcome).toBe('checked_in');
+    const lateRow = await asAdmin(async (client) => (await client.query<{ no_show_at: Date | null; checked_in_at: Date | null; contact_id: string }>(`SELECT no_show_at, checked_in_at, contact_id FROM events.registrations WHERE id = $1`, [lateId])).rows[0]!);
+    expect(lateRow.no_show_at).toBeNull();
+    expect(lateRow.checked_in_at).not.toBeNull();
+    const count = (contactId: string, type: string) => asAdmin(async (client) => (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM contacts.events WHERE contact_id = $1 AND type = $2 AND summary->>'eventId' = $3`, [contactId, type, event.id])).rows[0]!.n);
+    expect(await count(lateRow.contact_id, 'event_attended')).toBe(1);
+    // CW3: marks still change after the follow-up, but only the first change is recorded.
+    const toggledId = registrationOf(toggled.token);
+    for (const attended of [true, false, true, false]) await marketer.put(`/v1/events/${event.id}/registrations/${toggledId}/attendance`).send({ attended }).expect(200);
+    const contact = (await regRow(toggledId)).contact_id!;
+    expect(await count(contact, 'event_attended')).toBe(1);
+    expect(await count(contact, 'event_no_show')).toBe(1);
+    const row = await asAdmin(async (client) => (await client.query<{ no_show_at: Date | null; checked_in_at: Date | null }>(`SELECT no_show_at, checked_in_at FROM events.registrations WHERE id = $1`, [toggledId])).rows[0]!);
+    expect(row.checked_in_at).toBeNull();
+    expect(row.no_show_at).not.toBeNull();
   });
 });

@@ -388,6 +388,7 @@
   "events.followUp.runNow": "المتابعة الآن",
   "events.followUp.notEnded": "متاح بعد انتهاء الفعالية.",
   "events.followUp.done": "تمت المتابعة: حضر {attended}، ولم يحضر {noShows}، وأُرسلت {emails} رسالة.",
+  "events.followUp.doneQueued": "تمت المتابعة: حضر {attended}، ولم يحضر {noShows}. تنتظر {queued} رسالة فترة الرسائل الترويجية وتُرسل عند بدئها.",
   "events.public.chooseTicket": "اختر تذكرتك",
   "events.public.promoCode": "رمز الخصم (إن وُجد)",
   "events.public.payNote": "يُحجز مكانك لمدة 15 دقيقة أثناء الدفع في الصفحة التالية.",

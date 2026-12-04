@@ -381,7 +381,7 @@ export class EventsService {
       if (event.status === 'cancelled') throw new ApiError(409, 'event_not_editable');
       await client.query(`UPDATE events.events SET status = 'cancelled', cancelled_at = $2, sequence = sequence + 1, updated_by = $3, updated_at = $2 WHERE id = $1`, [event.id, now, company.userId]);
       const open = await client.query<{ id: string; status: string; email: string | null }>(`SELECT id, status, email FROM events.registrations WHERE event_id = $1 AND status <> 'cancelled' FOR UPDATE`, [event.id]);
-      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'event', hold_expires_at = NULL, updated_at = $2 WHERE event_id = $1 AND status <> 'cancelled'`, [event.id, now]);
+      await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'event', hold_expires_at = NULL, mail_due = NULL, updated_at = $2 WHERE event_id = $1 AND status <> 'cancelled'`, [event.id, now]);
       // M14-02: open checkouts end; paid orders are refunded by the system right after (WD-197).
       await client.query(`UPDATE events.orders SET status = 'expired', updated_at = $2 WHERE event_id = $1 AND status IN ('pending', 'failed')`, [event.id, now]);
       await this.audit.record(client, { action: 'cancel', record: { type: 'event', id: event.id, label: event.name }, before: { status: event.status }, after: { status: 'cancelled', registrationsCancelled: open.rowCount ?? 0 } });

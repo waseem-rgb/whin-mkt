@@ -26,6 +26,7 @@ import { NoAccess } from '@/components/no-access';
 import { NoticesBell } from '@/components/notices-bell';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, savePreferences } from '@/lib/api-client';
+import { forgetCheckInData } from '@/lib/events';
 import { applyTheme, type Theme, THEME_COOKIE, THEMES } from '@/lib/appearance';
 import { type RoleKey, roleLabelKey, type SessionInfo } from '@/lib/session';
 import { localeCookie } from '@/i18n/locale-basics';
@@ -322,6 +323,8 @@ function AvatarMenu(props: { theme: Theme; session?: SessionInfo }) {
   async function switchCompany(companyId: string) {
     setBusy(true);
     const result = await api('/v1/session/company', { method: 'PUT', body: { companyId } });
+    // CW1: guest lists kept for the check-in app belong to the other company.
+    if (result.ok) await forgetCheckInData().catch(() => undefined);
     // A full reload: every page shows the other company's data from the start.
     if (result.ok) window.location.assign('/');
     else setBusy(false);
@@ -330,6 +333,8 @@ function AvatarMenu(props: { theme: Theme; session?: SessionInfo }) {
   async function signOut() {
     setBusy(true);
     await api('/auth/sign-out', { method: 'POST', body: {} });
+    // CW1: no guest list stays on the device after sign-out.
+    await forgetCheckInData().catch(() => undefined);
     window.location.assign('/sign-in');
   }
 

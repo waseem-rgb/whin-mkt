@@ -160,8 +160,9 @@ export type PaymentSettings = {
   taxRegistrationLabel: string | null;
   tax: { label: string; rate: string } | null;
   taxNote: string;
-  taxRegistration: string;
-  address: string;
+  /** CW7: null without events:manage. */
+  taxRegistration: string | null;
+  address: string | null;
   canEdit: boolean;
 };
 
@@ -607,6 +608,27 @@ export function indexedDbStore(factory: IDBFactory = indexedDB): CheckInStore {
       await run('queues', 'readwrite', (s) => s.delete(id));
     },
   };
+}
+
+/** CW1: a kept guest list is dropped this long after its event ended. */
+export const KEEP_ROSTER_AFTER_END_MS = 24 * 3_600_000;
+
+/** CW1: whether a kept roster's event ended long enough ago to forget it. */
+export function rosterExpired(roster: Pick<Roster, 'event'>, now: Date): boolean {
+  const end = new Date(roster.event.endsAt).getTime();
+  return Number.isFinite(end) && now.getTime() >= end + KEEP_ROSTER_AFTER_END_MS;
+}
+
+/** CW1: the answers after which this device must forget an event's guest list (signed out, not staff, gone). */
+export const FORGET_ROSTER_STATUSES = [401, 403, 404];
+
+/** CW1: on sign-out (and company switch) every kept guest list and queue on this device goes. */
+export async function forgetCheckInData(factory: IDBFactory | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB): Promise<void> {
+  if (!factory) return;
+  await new Promise<void>((resolve) => {
+    const req = factory.deleteDatabase(DB_NAME);
+    req.onsuccess = req.onerror = req.onblocked = () => resolve();
+  });
 }
 
 /** A code as part of a message key ("in_person" → "in-person"). */

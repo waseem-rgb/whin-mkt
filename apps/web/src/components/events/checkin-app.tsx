@@ -13,14 +13,17 @@ import {
   type CheckInState,
   type CheckInStore,
   deviceName,
+  FORGET_ROSTER_STATUSES,
   hashTicket,
   indexedDbStore,
   type LocalScan,
+  type QueuedScan,
   localCounts,
   memoryStore,
   nextBatch,
   type Roster,
   readTicketText,
+  rosterExpired,
   type SyncResult,
   scanTicket,
   stateFromRoster,
@@ -104,6 +107,14 @@ export function CheckInApp(props: { eventId: string }) {
     const result = await api<Roster>(`/v1/events/${props.eventId}/checkin/roster`);
     if (!result.ok) {
       if (result.problem.status !== 0) setProblem(result.problem.message);
+      // CW1: no longer staff, signed out or the event is gone: this device forgets its guest list.
+      if (FORGET_ROSTER_STATUSES.includes(result.problem.status)) {
+        await store.current?.clear(props.eventId).catch(() => undefined);
+        setRoster(null);
+        setCounts(null);
+        stateRef.current = { tickets: {}, queue: [], conflicts: [] };
+        setState(stateRef.current);
+      }
       return;
     }
     setProblem(null);
@@ -119,7 +130,12 @@ export function CheckInApp(props: { eventId: string }) {
     device.current = deviceOf();
     setOnline(navigator.onLine);
     void (async () => {
-      const kept = await store.current!.load(props.eventId).catch(() => ({ roster: null, queue: [] }));
+      let kept = await store.current!.load(props.eventId).catch(() => ({ roster: null, queue: [] as QueuedScan[] }));
+      // CW1: a day after the event ended, the kept guest list is forgotten.
+      if (kept.roster && rosterExpired(kept.roster, new Date())) {
+        await store.current!.clear(props.eventId).catch(() => undefined);
+        kept = { roster: null, queue: [] };
+      }
       if (kept.roster) {
         setRoster(kept.roster);
         setCounts(kept.roster.counts);

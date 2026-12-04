@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { type AuditService, SYSTEM } from '../audit/audit.service.js';
 import type { ContactEventsService } from '../contacts/contact-events.service.js';
 import type { ContactLanguage } from '../contacts/contact-input.js';
-import { PROMOTED_HOLD_HOURS } from './payment-rules.js';
+import { normalised, PROMOTED_HOLD_HOURS, priceAfter, toMinor } from './payment-rules.js';
 import { type EventConsent, type EventStatus, type EventType, promotable, type RegistrationState, registrationForm, registrationState } from './event-rules.js';
 
 export type EventRow = {
@@ -87,6 +87,30 @@ export function stateOf(event: EventRow, used: number, now: Date) {
   );
 }
 
+/** MF1 / CW6: whether a paid ticket costs nothing after the promo as it was when the person registered. */
+export function freeAfterPromo(type: { price: string; currency: string }, promo: { kind: 'percent' | 'fixed' | null; value: string | null }): boolean {
+  if (!promo.kind || promo.value === null) return false;
+  return toMinor(priceAfter(normalised(type.price, type.currency), type.currency, { kind: promo.kind, value: promo.value }).total, type.currency) === 0n;
+}
+
+/**
+ * CW6 (WD-202): a registration's promo code checked against its use limit again (someone moving up
+ * from the waitlist, or confirming their email, after the code was used up by others). A used-up
+ * code is taken off the registration: the person pays the full price. Returns whether it was kept.
+ */
+export async function keepPromo(client: pg.PoolClient, registrationId: string, promoCodeId: string | null): Promise<boolean> {
+  if (!promoCodeId) return false;
+  const { rows } = await client.query<{ max_uses: number | null; uses: number }>(
+    `SELECT p.max_uses, (SELECT count(*)::int FROM events.registrations r WHERE r.promo_code_id = p.id AND r.id <> $2 AND (r.status = 'confirmed' OR (r.status = 'pending_payment' AND r.hold_expires_at > now()))) AS uses
+       FROM events.promo_codes p WHERE p.id = $1 FOR UPDATE`,
+    [promoCodeId, registrationId],
+  );
+  const row = rows[0];
+  if (row && (row.max_uses === null || row.uses < row.max_uses)) return true;
+  await client.query(`UPDATE events.registrations SET promo_code_id = NULL, promo_kind = NULL, promo_value = NULL WHERE id = $1`, [registrationId]);
+  return false;
+}
+
 /**
  * Places that opened (a cancellation, a refund, more capacity): the longest-waiting people move up,
  * first come first served. Call with the event row locked. A person waiting for a free ticket gets
@@ -97,8 +121,8 @@ export function stateOf(event: EventRow, used: number, now: Date) {
 export async function promoteWaitlist(client: pg.PoolClient, deps: { audit: AuditService; events: ContactEventsService }, event: EventRow, now: Date): Promise<{ registrationId: string; kind: 'promoted' | 'promoted_pay' }[]> {
   if (event.status !== 'published' || now.getTime() >= event.ends_at.getTime()) return [];
   const used = await seatsUsed(client, event);
-  const waiting = await client.query<{ id: string; contact_id: string | null; ticket_type_id: string | null; kind: string | null; capacity: number | null }>(
-    `SELECT r.id, r.contact_id, r.ticket_type_id, t.kind, t.capacity FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id
+  const waiting = await client.query<{ id: string; contact_id: string | null; ticket_type_id: string | null; kind: string | null; capacity: number | null; price: string | null; currency: string | null; promo_code_id: string | null; promo_kind: 'percent' | 'fixed' | null; promo_value: string | null }>(
+    `SELECT r.id, r.contact_id, r.ticket_type_id, t.kind, t.capacity, t.price::text, t.currency, r.promo_code_id, r.promo_kind, r.promo_value::text FROM events.registrations r LEFT JOIN events.ticket_types t ON t.id = r.ticket_type_id
       WHERE r.event_id = $1 AND r.status = 'waitlisted' ORDER BY r.waitlisted_at, r.seq FOR UPDATE OF r`,
     [event.id],
   );
@@ -112,13 +136,15 @@ export async function promoteWaitlist(client: pg.PoolClient, deps: { audit: Audi
       if (sold >= row.capacity) continue;
       soldOf.set(row.ticket_type_id, sold + 1);
     }
-    const paid = row.kind === 'paid';
+    // CW6: the code's use limit again; MF1: a ticket that costs nothing after the code is confirmed at once.
+    const kept = row.kind === 'paid' && (await keepPromo(client, row.id, row.promo_code_id));
+    const paid = row.kind === 'paid' && !(kept && freeAfterPromo({ price: row.price!, currency: row.currency! }, { kind: row.promo_kind, value: row.promo_value }));
     if (paid) {
       await client.query(`UPDATE events.registrations SET status = 'pending_payment', promoted_at = $2, hold_expires_at = $3, updated_at = $2 WHERE id = $1`, [row.id, now, new Date(now.getTime() + PROMOTED_HOLD_HOURS * 3_600_000)]);
     } else {
       await client.query(`UPDATE events.registrations SET status = 'confirmed', promoted_at = $2, confirmed_at = $2, updated_at = $2 WHERE id = $1`, [row.id, now]);
     }
-    await deps.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: 'waitlisted' }, after: { status: paid ? 'pending_payment' : 'confirmed', reason: 'waitlist_promoted' } });
+    await deps.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, before: { status: 'waitlisted' }, after: { status: paid ? 'pending_payment' : 'confirmed', reason: 'waitlist_promoted', ...(row.kind === 'paid' && row.promo_code_id && !kept ? { promoCode: 'used_up' } : {}) } });
     if (row.contact_id && !paid) await deps.events.record(client, { contactId: row.contact_id, type: 'event_registered', occurredAt: now, source: 'event', summary: { event: event.name.slice(0, 120), eventId: event.id, brandId: event.brand_id, status: 'confirmed', promoted: true } });
     moved.push({ registrationId: row.id, kind: paid ? 'promoted_pay' : 'promoted' });
   }

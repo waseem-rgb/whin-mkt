@@ -81,7 +81,7 @@ describe('Events, registration and QR check-in (M14-01, M14-03)', () => {
     pub = request.agent(app.getHttpServer());
     pub.set('Origin', ORIGIN);
     lotusHome = (await owner.get('/v1/brands').expect(200)).body.items.find((item: { name: string }) => item.name === 'Lotus Home').id;
-    await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'event-%'`));
+    await asAdmin((client) => client.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:event-%'`));
   });
 
   afterAll(async () => {
