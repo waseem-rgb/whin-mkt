@@ -1,0 +1,103 @@
+/* M14-03: the check-in app (phone first, full screen). Tokens and logical properties only. */
+.checkin {
+  min-block-size: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  padding: var(--sp-4);
+  display: grid;
+  gap: var(--sp-4);
+  align-content: start;
+  max-inline-size: 720px;
+  margin-inline: auto;
+}
+.checkin-head {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.checkin-head h1 {
+  margin: 0;
+  font-size: var(--fs-h1);
+}
+.checkin-brand {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.checkin-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-3);
+}
+.checkin-counts > div {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-1);
+}
+.checkin-number {
+  font-size: var(--fs-h1);
+  font-weight: 700;
+}
+.checkin-answer {
+  border-radius: var(--radius-card);
+  padding: var(--sp-4);
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+.checkin-answer p {
+  margin: 0;
+}
+.checkin-answer-title {
+  font-size: var(--fs-h1);
+  font-weight: 700;
+}
+.checkin-answer.is-success {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+.checkin-answer.is-warning {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+.checkin-answer.is-error {
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+.checkin-scan {
+  display: grid;
+  gap: var(--sp-3);
+}
+.checkin-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.checkin-camera {
+  display: grid;
+  gap: var(--sp-2);
+}
+.checkin-camera video {
+  inline-size: 100%;
+  max-block-size: 50vh;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  object-fit: cover;
+}
+.checkin-conflicts h2 {
+  font-size: var(--fs-body);
+  margin: 0 0 var(--sp-2);
+}
+.checkin-conflicts ul {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-1);
+}
+.checkin-note {
+  margin: 0;
+  font-size: var(--fs-small);
+}
