@@ -23,7 +23,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M12 | Social media [8] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M12-review.md) | [guide](../docs/testing/M12-social-media.md) |
 | M13 | Ads integration [13] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M13-review.md) | [guide](../docs/testing/M13-ads-integration.md) |
 | M14 | Events and webinars [10] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M14-review.md) | [guide](../docs/testing/M14-events-and-webinars.md) |
-| M15 | Loyalty and referrals [14] | P3 | Building | 3/3 | ██████████ 100% | — | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
+| M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
 | M17 | Autopilot and advanced AI [16] | P3 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 
@@ -228,7 +228,7 @@ Events, registration, tickets, QR check-in, follow-ups.
 | M14-03 | QR check-in | Must | S | Done | `story/M14-03-qr-check-in` | 2026-12-04 |
 | M14-04 | Event follow-ups | Must | S | Done | `story/M14-04-event-follow-ups` | 2026-12-04 |
 
-## M15 · Loyalty and referrals — Building
+## M15 · Loyalty and referrals — In review
 
 Points from Finance invoices, rewards, tiers, referral codes.
 

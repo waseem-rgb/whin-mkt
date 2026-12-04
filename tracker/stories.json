@@ -220,8 +220,8 @@
    ],
    "phase": "P3",
    "summary": "Points from Finance invoices, rewards, tiers, referral codes.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M15-review.md",
    "handTest": "docs/testing/M15-loyalty-and-referrals.md",
    "closedAt": null
   },
