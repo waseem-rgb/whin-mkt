@@ -181,8 +181,8 @@
    ],
    "phase": "P2",
    "summary": "Account connections, post scheduler, unified inbox, basic listening.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M12-review.md",
    "handTest": "docs/testing/M12-social-media.md",
    "closedAt": null
   },

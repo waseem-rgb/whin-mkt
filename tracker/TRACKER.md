@@ -20,7 +20,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M09 | Journeys and automation [4] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M09-review.md) | [guide](../docs/testing/M09-journeys-and-automation.md) |
 | M10 | Analytics, attribution and ROI [6] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M10-review.md) | [guide](../docs/testing/M10-analytics-attribution-and-roi.md) |
 | M11 | Website tracking, UTM and SEO [11] | P2 | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M11-review.md) | [guide](../docs/testing/M11-website-tracking-utm-and-seo.md) |
-| M12 | Social media [8] | P2 | Building | 4/4 | ██████████ 100% | — | [guide](../docs/testing/M12-social-media.md) |
+| M12 | Social media [8] | P2 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M12-review.md) | [guide](../docs/testing/M12-social-media.md) |
 | M13 | Ads integration [13] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M14 | Events and webinars [10] | P2 | Not started | 0/4 | ░░░░░░░░░░ 0% | — | — |
 | M15 | Loyalty and referrals [14] | P3 | Not started | 0/3 | ░░░░░░░░░░ 0% | — | — |
@@ -195,7 +195,7 @@ Tracking script, visitor identity, UTM builder, page analytics, SEO checks, cook
 | M11-04 | Page analytics | Should | M | Done | `story/M11-04-page-analytics` | 2026-12-03 |
 | M11-05 | SEO checks | Could | M | Done | `story/M11-05-seo-checks` | 2026-12-03 |
 
-## M12 · Social media — Building
+## M12 · Social media — In review
 
 Account connections, post scheduler, unified inbox, basic listening.
 
