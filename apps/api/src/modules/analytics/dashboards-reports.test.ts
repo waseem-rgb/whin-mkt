@@ -44,8 +44,14 @@ describe('Home figures, dashboards and the Analyst weekly report (M10-01, M10-05
   const reports: string[] = [];
   let today: string;
   let saved: { ai: unknown[]; agents: unknown[]; reportSettings: unknown[]; subscriptions: unknown[] };
+  let financeBefore: { id: string; status: string } | undefined;
 
   beforeAll(async () => {
+    // Revenue here is the MKT won amount: make sure no other file left Lotus linked to Finance (which would switch the source).
+    await asAdmin(async (client) => {
+      financeBefore = (await client.query<{ id: string; status: string }>(`SELECT id, status FROM integrations.connections WHERE tenant_id = $1 AND system = 'finance'`, [LOTUS_ID])).rows[0];
+      if (financeBefore) await client.query(`UPDATE integrations.connections SET status = 'not_connected' WHERE id = $1`, [financeBefore.id]);
+    });
     await resetSignInLimits();
     app = await createTestApp(mailer);
     holder = app.get(AiProviderHolder);
@@ -112,6 +118,7 @@ describe('Home figures, dashboards and the Analyst weekly report (M10-01, M10-05
   afterAll(async () => {
     HOME_CACHE.ttlMs = 0;
     await asAdmin(async (client) => {
+      if (financeBefore) await client.query(`UPDATE integrations.connections SET status = $2 WHERE id = $1`, [financeBefore.id, financeBefore.status]);
       // Every Inbox notice about these reports (a held report has two: "held", then the delivered one).
       const requests = (await client.query<{ id: string }>(`SELECT id FROM inbox.requests WHERE record_type = 'analyst_report' AND record_id = ANY($1::text[])`, [reports])).rows.map((row) => row.id);
       await client.query(`DELETE FROM inbox.request_history WHERE request_id = ANY($1::uuid[])`, [requests]);

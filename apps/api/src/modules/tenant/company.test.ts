@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER } from '../../../test/sample-data.js';
-import { createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
+import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 
 describe('company and brands (M00-04)', () => {
@@ -128,6 +128,8 @@ describe('company and brands (M00-04)', () => {
     await desertOwner.patch(`/v1/brands/${active[0].id}`).send({ status: 'archived' }).expect(200);
     await desertOwner.patch(`/v1/brands/${second.body.id}`).send({ status: 'archived' }).expect(409);
     await desertOwner.patch(`/v1/brands/${active[0].id}`).send({ status: 'active' }).expect(200);
+    // Leave Desert Bloom with its one seeded brand: other files list Desert Bloom's brands, kits and channels.
+    await asAdmin((client) => client.query(`DELETE FROM tenant.brands WHERE id = $1`, [second.body.id]));
   });
 
   it('tenant isolation: a Lotus person cannot read Desert Bloom’s company or brands even with their ids (404)', async () => {
