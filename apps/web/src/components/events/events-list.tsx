@@ -89,7 +89,7 @@ export function EventsList(props: { list: EventList; options: EventOptions | nul
               render: (row) => <StatusChip tone={STATE_TONE[row.state]}>{t(`events.state.${keyOf(row.state)}` as MessageKey)}</StatusChip>,
               mobile: true,
             },
-            { id: 'seats', header: t('events.list.seats'), value: (row) => row.counts.seatsUsed, render: (row) => <span className="ltr">{seatsText(t, row)}</span>, align: 'end', mobile: true },
+            { id: 'seats', header: t('events.list.seats'), value: (row) => row.counts.seatsUsed, render: (row) => seatsText(t, row), align: 'end', mobile: true },
             { id: 'waitlisted', header: t('events.list.waitlisted'), value: (row) => row.counts.waitlisted, align: 'end', sortable: true },
             { id: 'checkedIn', header: t('events.list.checkedIn'), value: (row) => row.counts.checkedIn, align: 'end', sortable: true, desktopOnly: true },
             { id: 'campaign', header: t('events.list.campaign'), value: (row) => row.campaign?.name ?? '', desktopOnly: true },

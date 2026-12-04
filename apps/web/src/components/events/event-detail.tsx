@@ -189,13 +189,13 @@ function LivePanel(props: { event: EventDetail }) {
       <KpiStrip label={t('events.live.label')}>
         <KpiCard
           label={t('events.live.seats')}
-          value={<span className="ltr">{seatsText(t, { counts })}</span>}
+          value={seatsText(t, { counts })}
           icon="customers"
           progress={counts.capacity ? { value: counts.seatsUsed, max: counts.capacity, valueText: seatsText(t, { counts }), tone: counts.seatsUsed >= counts.capacity ? 'warning' : 'brand' } : undefined}
         />
         <KpiCard
           label={t('events.live.checkedIn')}
-          value={<span className="ltr">{t('events.seatsOf', { used: arrived, capacity: expected })}</span>}
+          value={t('events.seatsOf', { used: arrived, capacity: expected })}
           icon="check"
           progress={expected > 0 ? { value: arrived, max: expected, valueText: t('events.seatsOf', { used: arrived, capacity: expected }) } : undefined}
         />

@@ -1,6 +1,6 @@
 import '../../../f/forms-public.css';
 import '../../events-public.css';
-import { buttonClass, Card, EmptyState, QrFigure, StatusChip, SupportBanner } from '@whinora/whin-ui';
+import { Card, EmptyState, QrFigure, StatusChip, SupportBanner } from '@whinora/whin-ui';
 import type { Metadata } from 'next';
 import { TicketCancelButton } from '@/components/events/event-public';
 import { WhinUiProviders } from '@/components/whin-ui-providers';
@@ -57,7 +57,7 @@ export default async function TicketPage(props: { params: Promise<{ token: strin
               {ticket.joinUrl && (
                 <Card title={t('events.ticket.joinTitle')}>
                   <div className="event-ticket">
-                    <a className={buttonClass('primary')} href={ticket.joinUrl} target="_blank" rel="noopener noreferrer">
+                    <a className="btn btn-primary" href={ticket.joinUrl} target="_blank" rel="noopener noreferrer">
                       {t('events.ticket.join')}
                     </a>
                     <p className="muted">{t('events.ticket.joinHelp')}</p>
@@ -68,13 +68,13 @@ export default async function TicketPage(props: { params: Promise<{ token: strin
               {ticket.calendar && (
                 <Card title={t('events.ticket.calendarTitle')}>
                   <div className="event-links">
-                    <a className={buttonClass()} href={ticket.calendar.google} target="_blank" rel="noopener noreferrer">
+                    <a className="btn btn-outline" href={ticket.calendar.google} target="_blank" rel="noopener noreferrer">
                       {t('events.ticket.google')}
                     </a>
-                    <a className={buttonClass()} href={ticket.calendar.outlook} target="_blank" rel="noopener noreferrer">
+                    <a className="btn btn-outline" href={ticket.calendar.outlook} target="_blank" rel="noopener noreferrer">
                       {t('events.ticket.outlook')}
                     </a>
-                    <a className={buttonClass()} href={ticket.calendar.ics} download="invite.ics">
+                    <a className="btn btn-outline" href={ticket.calendar.ics} download="invite.ics">
                       {t('events.ticket.ics')}
                     </a>
                   </div>
