@@ -2337,13 +2337,13 @@
    ],
    "priority": "Must",
    "size": "S",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M14-03-qr-check-in",
    "startedAt": "2026-12-04",
    "builtAt": "2026-12-04",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-04",
+   "commit": "f49ac7d",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13 closed (--force)."
   },
   {
