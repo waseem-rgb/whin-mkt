@@ -153,6 +153,10 @@ describe('Public addresses (M14-01, M14-03)', () => {
     expect(isPublicPage('/checkin/e7e00000-0000-4000-8000-110000000001/manifest.webmanifest')).toBe(true);
     expect(isPublicPage('/checkin/e7e00000-0000-4000-8000-110000000001')).toBe(false);
     expect(isPublicPage('/events')).toBe(false);
+    // M14-02: the buyer pays on the mock pages without a team sign-in.
+    expect(isPublicPage('/pay/mock/abc')).toBe(true);
+    expect(isPublicPage('/pay/finance/abc')).toBe(true);
+    expect(isPublicPage('/payments')).toBe(false);
   });
 });
 
