@@ -46,6 +46,8 @@ describe('WHIN app shell (M00-03)', () => {
   });
 
   it('the Menu drawer lists Favourites, then the app groups; unbuilt apps say Coming soon', () => {
+    // M17: every default Favourite is built now; the Email builder (not built yet) is starred on this device.
+    window.localStorage.setItem('whinmkt.favourites', JSON.stringify(['email', 'campaigns']));
     renderShell();
     fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
@@ -80,18 +82,19 @@ describe('WHIN app shell (M00-03)', () => {
     expect(screen.getAllByText('Inbox').length).toBeGreaterThan(1);
   });
 
-  it('a default Favourite that is not built yet can be unstarred, and still cannot be opened', () => {
+  it('a Favourite that is not built yet can be unstarred, and still cannot be opened', () => {
+    // M17: AI agents is built now; the Email builder is a Favourite on this device that is not.
+    window.localStorage.setItem('whinmkt.favourites', JSON.stringify(['email', 'campaigns']));
     renderShell();
     fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
-    // M10: Analytics is built now; AI agents is still a default Favourite that is not.
-    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'agents' } });
+    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'email builder' } });
     expect(drawer.textContent).toContain('Coming soon');
-    expect(within(drawer).queryByRole('link', { name: /AI agents/ })).toBeNull();
-    const star = within(drawer).getByRole('button', { name: 'Favourite: AI agents' });
+    expect(within(drawer).queryByRole('link', { name: /Email builder/ })).toBeNull();
+    const star = within(drawer).getByRole('button', { name: 'Favourite: Email builder' });
     expect(star).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(star);
-    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('agents');
+    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('email');
   });
 
   it('the avatar menu switches the theme: light, dark or system', () => {

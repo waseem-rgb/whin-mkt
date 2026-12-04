@@ -32,6 +32,7 @@ import { AdsModule } from './modules/ads/ads.module.js';
 import { EventsModule } from './modules/events/events.module.js';
 import { LoyaltyModule } from './modules/loyalty/loyalty.module.js';
 import { SurveysModule } from './modules/surveys/surveys.module.js';
+import { AutopilotModule } from './modules/autopilot/autopilot.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -94,6 +95,8 @@ import { SurveysModule } from './modules/surveys/surveys.module.js';
     EventsModule,
     LoyaltyModule,
     SurveysModule,
+    // M17-01, M17-02, M17-03: autopilot, send-time optimisation, predictive scores.
+    AutopilotModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

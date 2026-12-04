@@ -74,6 +74,11 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `surveys:send` | Send survey invites and run the survey triggers now | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:use` | Ask AI agents for drafts and proposals | ✓ | ✓ | ✓ | – | ✓ | – |
 | `agents:configure` | Set each agent’s autonomy and limits | ✓ | – | – | – | – | – |
+| `autopilot:view` | See the weekly agent plan, its proposals and the weekly outcome report | ✓ | ✓ | ✓ | ✓ | – | – |
+| `autopilot:decide` | Approve, edit, skip and undo autopilot proposals (with approvals:decide) | ✓ | ✓ | – | – | – | – |
+| `autopilot:configure` | Set the company’s default mode, the plan day, the send-time control group and the autopilot kill switch | ✓ | ✓ | – | – | – | – |
+| `scores:view` | See predicted conversion and churn scores with their reasons, and make segments by score | ✓ | ✓ | ✓ | – | – | – |
+| `scores:train` | Retrain the score models now | ✓ | ✓ | – | – | – | – |
 | `approvals:decide` | Approve, send back or reject requests in the Inbox | ✓ | ✓ | – | – | – | – |
 <!-- matrix:end -->
 

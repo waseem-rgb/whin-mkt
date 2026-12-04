@@ -53,6 +53,8 @@ export const AI_LIMITS = {
   'social.draft': 20,
   // M16-03: the Analyst agent's theme summary of a survey's comments.
   'surveys.themes': 10,
+  // M17-01: "Prepare now" of the weekly autopilot plan.
+  'autopilot.plan': 3,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

@@ -4,7 +4,7 @@
 //    gone out, so it is never sent again (a restart never sends twice);
 // 2. a scheduled send whose time has come lists its recipients once (email consent filter, the
 //    brand's contacts with an address; idempotent per send and address), each due at the send time
-//    or, with send-time optimisation, at their own best hour (WD-39);
+//    or, with send-time optimisation, at their planned time (M17-02, WD-220);
 // 3. due messages go out in batches of the provider's per-second limit, within the day's limit
 //    (configured, lowered by the warm-up step), engaged contacts first; every batch passes the
 //    sending gate and the Compliance guard again, per recipient; refused people are "skipped"
@@ -29,6 +29,7 @@ import { type RenderKit, renderFor, unsubscribeToken, valuesFor, type Recipient 
 import { type Audience, type SendRow, SendsService } from './sends.service.js';
 import type { StoredGuardResult } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
+import { SendTimesService } from '../autopilot/send-times.service.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
 export const TICK_SECONDS = 5;
@@ -58,6 +59,7 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
     @Inject(PreferencesService) private readonly preferences: PreferencesService,
     @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
     @Inject(EmailReportsService) private readonly reports: EmailReportsService,
+    @Inject(SendTimesService) private readonly sendTimes: SendTimesService,
   ) {}
 
   onModuleInit(): void {
@@ -116,27 +118,32 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
     }
     const ids = await this.sends.consentedIds(tenantId, send.segment_id);
     const audience: Audience = await this.sends.audience(tenantId, send);
+    // M17-02 (WD-220, replaces WD-39's own-hour rule): with send-time optimisation each person's
+    // time comes from their send-time profile, else the audience's best hour, else the chosen time;
+    // a control group keeps the chosen time so the lift can be measured.
+    const planned = send.sto ? await this.sendTimes.plan(tenantId, { sendId: send.id, channel: 'email', category: 'promotional', contactIds: ids, at: send.scheduled_at!, now }) : null;
     await this.database.inTenant(tenantId, async (client) => {
       const locked = await client.query<{ status: string }>('SELECT status FROM email.sends WHERE id = $1 FOR UPDATE', [send.id]);
       if (locked.rows[0]?.status !== 'scheduled') return;
       for (let index = 0; index < ids.length; index += 1000) {
+        const chunk = ids.slice(index, index + 1000);
         await client.query(
-          `INSERT INTO email.send_messages (send_id, brand_id, contact_id, email, due_at, engaged)
-           SELECT $1, $2, c.id, c.email,
-                  CASE WHEN $5 AND best.h IS NOT NULL THEN
-                    CASE WHEN (($3::timestamptz AT TIME ZONE $4)::date + make_interval(hours => best.h)) AT TIME ZONE $4 >= $3::timestamptz
-                         THEN (($3::timestamptz AT TIME ZONE $4)::date + make_interval(hours => best.h)) AT TIME ZONE $4
-                         ELSE (($3::timestamptz AT TIME ZONE $4)::date + 1 + make_interval(hours => best.h)) AT TIME ZONE $4 END
-                  ELSE $3::timestamptz END,
-                  EXISTS (SELECT 1 FROM email.provider_events e WHERE e.email = c.email AND e.type IN ('opened', 'clicked') AND e.received_at > now() - interval '90 days')
+          `INSERT INTO email.send_messages (send_id, brand_id, contact_id, email, due_at, engaged, sto_group)
+           SELECT $1, $2, c.id, c.email, coalesce(u.due_at, $3::timestamptz),
+                  EXISTS (SELECT 1 FROM email.provider_events e WHERE e.email = c.email AND e.type IN ('opened', 'clicked') AND e.received_at > now() - interval '90 days'),
+                  u.grp
              FROM contacts.contacts c
-             LEFT JOIN LATERAL (
-               SELECT extract(hour FROM coalesce(e.occurred_at, e.received_at) AT TIME ZONE $4)::int AS h, count(*) AS n
-                 FROM email.provider_events e WHERE $5 AND e.email = c.email AND e.type = 'opened' AND e.received_at > now() - interval '180 days'
-                GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1) best ON true
-            WHERE c.id = ANY($6::uuid[]) AND c.email IS NOT NULL AND $2::uuid = ANY(c.brand_ids) AND c.status = 'active' AND c.erased_at IS NULL AND c.merged_into IS NULL
+             LEFT JOIN unnest($4::uuid[], $5::timestamptz[], $6::text[]) AS u(id, due_at, grp) ON u.id = c.id
+            WHERE c.id = ANY($4::uuid[]) AND c.email IS NOT NULL AND $2::uuid = ANY(c.brand_ids) AND c.status = 'active' AND c.erased_at IS NULL AND c.merged_into IS NULL
            ON CONFLICT (tenant_id, send_id, email) DO NOTHING`,
-          [send.id, send.brand_id, send.scheduled_at, send.time_zone, send.sto, ids.slice(index, index + 1000)],
+          [
+            send.id,
+            send.brand_id,
+            send.scheduled_at,
+            chunk,
+            chunk.map((id) => planned?.get(id)?.due ?? send.scheduled_at),
+            chunk.map((id) => planned?.get(id)?.group ?? null),
+          ],
         );
       }
       await client.query(`UPDATE email.sends SET status = 'sending', started_at = $2, audience = $3, updated_at = now() WHERE id = $1`, [send.id, now, JSON.stringify(audience)]);

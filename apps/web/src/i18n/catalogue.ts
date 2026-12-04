@@ -21,6 +21,9 @@ import analyticsHi from './messages/analytics/hi.json';
 import auditAr from './messages/audit/ar.json';
 import auditEn from './messages/audit/en.json';
 import auditHi from './messages/audit/hi.json';
+import autopilotAr from './messages/autopilot/ar.json';
+import autopilotEn from './messages/autopilot/en.json';
+import autopilotHi from './messages/autopilot/hi.json';
 import authAr from './messages/auth/ar.json';
 import authEn from './messages/auth/en.json';
 import authHi from './messages/auth/hi.json';
@@ -166,6 +169,7 @@ const NAMESPACES = {
   analytics: { en: analyticsEn, ar: analyticsAr, hi: analyticsHi },
   audit: { en: auditEn, ar: auditAr, hi: auditHi },
   auth: { en: authEn, ar: authAr, hi: authHi },
+  autopilot: { en: autopilotEn, ar: autopilotAr, hi: autopilotHi },
   brandVoice: { en: brandVoiceEn, ar: brandVoiceAr, hi: brandVoiceHi },
   calendar: { en: calendarEn, ar: calendarAr, hi: calendarHi },
   campaigns: { en: campaignsEn, ar: campaignsAr, hi: campaignsHi },

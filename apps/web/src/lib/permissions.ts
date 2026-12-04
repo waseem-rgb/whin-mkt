@@ -55,6 +55,11 @@ export const PERMISSIONS = [
   'surveys:send',
   'agents:use',
   'agents:configure',
+  'autopilot:view',
+  'autopilot:decide',
+  'autopilot:configure',
+  'scores:view',
+  'scores:train',
   'approvals:decide',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];

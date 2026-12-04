@@ -65,6 +65,13 @@ export const PERMISSION_INFO = {
   'surveys:send': 'Send survey invites and run the survey triggers now',
   'agents:use': 'Ask AI agents for drafts and proposals',
   'agents:configure': 'Set each agent’s autonomy and limits',
+  // M17-01: autopilot (the weekly agent plan, its proposals and outcome, the kill switch).
+  'autopilot:view': 'See the weekly agent plan, its proposals and the weekly outcome report',
+  'autopilot:decide': 'Approve, edit, skip and undo autopilot proposals (with approvals:decide)',
+  'autopilot:configure': 'Set the company’s default mode, the plan day, the send-time control group and the autopilot kill switch',
+  // M17-03: predicted conversion and churn scores (profiling: only for contacts with profiling consent).
+  'scores:view': 'See predicted conversion and churn scores with their reasons, and make segments by score',
+  'scores:train': 'Retrain the score models now',
   'approvals:decide': 'Approve, send back or reject requests in the Inbox',
 } as const;
 
@@ -123,9 +130,11 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
     'surveys:view',
     'surveys:edit',
     'surveys:send',
+    'autopilot:view',
+    'scores:view',
   ],
   // Reads reports and calendars. No contacts (personal data).
-  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view', 'loyalty:view', 'surveys:view'],
+  viewer: ['users:view', 'country-packs:view', 'integrations:view', 'channels:view', 'segments:view', 'plan:view', 'budget:view', 'campaigns:view', 'content:view', 'journeys:view', 'analytics:view', 'events:view', 'loyalty:view', 'surveys:view', 'autopilot:view'],
   // Works on assigned brands only; cannot export contacts; does not see the company's people.
   agency: [
     'country-packs:view',

@@ -175,5 +175,13 @@
   "segments.survey.answer": "أجاب عن سؤال بـ…",
   "segments.survey.any": "أجاب عن أي استبيان",
   "segments.survey.question": "مفتاح السؤال",
-  "segments.survey.value": "الإجابة"
+  "segments.survey.value": "الإجابة",
+  "segments.what.score": "الدرجة المتوقعة",
+  "segments.score.model": "الدرجة",
+  "segments.score.churn": "خطر المغادرة",
+  "segments.score.conversion": "احتمال الشراء",
+  "segments.score.band": "الفئة",
+  "segments.score.high": "مرتفعة",
+  "segments.score.medium": "متوسطة",
+  "segments.score.low": "منخفضة"
 }

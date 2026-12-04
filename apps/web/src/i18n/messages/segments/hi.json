@@ -175,5 +175,13 @@
   "segments.survey.answer": "किसी सवाल का जवाब दिया…",
   "segments.survey.any": "कोई भी सर्वे भरा",
   "segments.survey.question": "सवाल की कुंजी",
-  "segments.survey.value": "जवाब"
+  "segments.survey.value": "जवाब",
+  "segments.what.score": "अनुमानित स्कोर",
+  "segments.score.model": "स्कोर",
+  "segments.score.churn": "छोड़ने का जोखिम",
+  "segments.score.conversion": "ख़रीदने की संभावना",
+  "segments.score.band": "श्रेणी",
+  "segments.score.high": "ऊँचा",
+  "segments.score.medium": "मध्यम",
+  "segments.score.low": "कम"
 }

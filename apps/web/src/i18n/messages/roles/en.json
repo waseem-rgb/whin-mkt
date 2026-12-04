@@ -128,5 +128,12 @@
   "roles.area.surveys": "Surveys",
   "roles.permission.surveysView": "See surveys, their results and comments",
   "roles.permission.surveysEdit": "Create and change surveys, their questions and follow-ups",
-  "roles.permission.surveysSend": "Send survey invites and run the triggers now"
+  "roles.permission.surveysSend": "Send survey invites and run the triggers now",
+  "roles.permission.autopilotView": "See the weekly agent plan and its outcome",
+  "roles.permission.autopilotDecide": "Approve, edit, skip and undo autopilot proposals",
+  "roles.permission.autopilotConfigure": "Set the default mode, the plan day and the autopilot kill switch",
+  "roles.permission.scoresView": "See predicted scores and their reasons",
+  "roles.permission.scoresTrain": "Retrain the score models",
+  "roles.area.autopilot": "Autopilot",
+  "roles.area.scores": "Predicted scores"
 }

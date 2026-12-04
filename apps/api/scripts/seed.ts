@@ -33,6 +33,7 @@ import { seedAdsSamples } from './seed-ads.ts';
 import { seedEventSamples } from './seed-events.ts';
 import { seedLoyaltySamples } from './seed-loyalty.ts';
 import { seedSurveySamples } from './seed-surveys.ts';
+import { seedAutopilotSamples } from './seed-autopilot.ts';
 
 type Role = 'owner' | 'marketing_manager' | 'marketer' | 'viewer' | 'agency';
 
@@ -226,6 +227,8 @@ export async function seed(adminUrl: string, password: string, log = console.log
       await seedLoyaltySamples(client, company.country);
       // M16-01, M16-02, M16-03: Lotus Home's Customer NPS (promoters, a passive, detractors with comments about delivery and price), Delivery CSAT and an anonymous showroom survey in draft; Desert Bloom's Arabic NPS.
       await seedSurveySamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
+      // M17-01, M17-02, M17-03: this week's agent plan in the Inbox (Lotus in English with last week's outcome report; Desert Bloom in Arabic, company default Autopilot), the Lotus Owner in Autopilot mode, profiling consent for Desert Bloom's customers.
+      await seedAutopilotSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
       await seedReportSamples(client, company.country, person(company.country === 'IN' ? 'owner@lotusretail.test' : 'owner@desertbloom.test'));
     }
     await client.query('COMMIT');

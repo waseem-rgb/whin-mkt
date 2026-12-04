@@ -2930,6 +2930,37 @@ const MESSAGES = {
     ar: 'تحتاج دعوات الاستبيان عبر واتساب إلى قالب من فئة التسويق لدى Meta.',
     hi: 'WhatsApp पर सर्वे न्योते के लिए Meta की मार्केटिंग श्रेणी का टेम्पलेट चाहिए।',
   },
+  // M17-01: autopilot.
+  autopilot_paused: {
+    en: 'Autopilot is paused (kill switch). An Owner or Marketing manager can turn it back on in Agents → Weekly plan.',
+    ar: 'الطيار الآلي متوقف (مفتاح الإيقاف). يمكن للمالك أو مدير التسويق تشغيله مجددًا من الوكلاء ← الخطة الأسبوعية.',
+    hi: 'ऑटोपायलट रुका हुआ है (किल स्विच)। कोई Owner या मार्केटिंग मैनेजर इसे एजेंट → साप्ताहिक योजना में फिर से चालू कर सकता है।',
+  },
+  autopilot_plan_exists: {
+    en: 'This week’s plan is already prepared.',
+    ar: 'تم إعداد خطة هذا الأسبوع بالفعل.',
+    hi: 'इस हफ़्ते की योजना पहले से तैयार है।',
+  },
+  autopilot_plan_not_ready: {
+    en: 'This plan has no proposals, so there is no outcome to report.',
+    ar: 'لا تحتوي هذه الخطة على مقترحات، لذلك لا توجد نتيجة للإبلاغ عنها.',
+    hi: 'इस योजना में कोई प्रस्ताव नहीं है, इसलिए बताने को कोई नतीजा नहीं है।',
+  },
+  autopilot_proposal_closed: {
+    en: 'This proposal was already decided or replaced.',
+    ar: 'تم البت في هذا المقترح أو استبداله بالفعل.',
+    hi: 'इस प्रस्ताव पर पहले ही फ़ैसला हो चुका है या उसे बदल दिया गया है।',
+  },
+  autopilot_undo_not_possible: {
+    en: 'This can no longer be undone: the 24 hours have passed, or what it made was changed since.',
+    ar: 'لم يعد التراجع ممكنًا: مرت 24 ساعة، أو تم تغيير ما أنشأه منذ ذلك الحين.',
+    hi: 'अब इसे वापस नहीं लिया जा सकता: 24 घंटे बीत चुके हैं, या जो बना था वह तब से बदल चुका है।',
+  },
+  autopilot_nothing_to_propose: {
+    en: 'The agent found nothing to propose this week.',
+    ar: 'لم يجد الوكيل ما يقترحه هذا الأسبوع.',
+    hi: 'एजेंट को इस हफ़्ते प्रस्ताव के लिए कुछ नहीं मिला।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

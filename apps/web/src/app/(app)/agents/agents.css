@@ -1,0 +1,48 @@
+/* M17: the AI agents page, the Home proposals and the contact's scores. Tokens and logical properties only. */
+.autopilot-page,
+.autopilot-stack,
+.autopilot-cards {
+  display: grid;
+  gap: var(--sp-4);
+}
+.autopilot-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.autopilot-form {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin-block-start: var(--sp-3);
+}
+.autopilot-grid {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.autopilot-list {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-1);
+}
+.autopilot-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.autopilot-channels legend {
+  font-weight: 600;
+  margin-block-end: var(--sp-2);
+}
+.autopilot-paused {
+  border-inline-start: 4px solid var(--error);
+}
+.autopilot-score + .autopilot-score {
+  margin-block-start: var(--sp-3);
+}

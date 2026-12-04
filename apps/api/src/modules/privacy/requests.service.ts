@@ -689,6 +689,9 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
         [row.contact_id],
       );
       await client.query(`UPDATE surveys.invites SET token_hash = NULL, answered_at = NULL, contact_id = NULL WHERE contact_id = $1`, [row.contact_id]);
+      // M17 (WD-222): their predicted scores and send-time profiles go (both are profiling about the person).
+      await client.query('DELETE FROM predict.scores WHERE contact_id = $1', [row.contact_id]);
+      await client.query('DELETE FROM predict.send_times WHERE contact_id = $1', [row.contact_id]);
       // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
       // every item of the same person on the same account, not only the one the lead came from.
       await client.query(

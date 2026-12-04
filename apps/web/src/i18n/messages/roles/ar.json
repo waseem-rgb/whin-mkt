@@ -128,5 +128,12 @@
   "roles.area.surveys": "الاستبيانات",
   "roles.permission.surveysView": "عرض الاستبيانات ونتائجها وتعليقاتها",
   "roles.permission.surveysEdit": "إنشاء الاستبيانات وتغيير أسئلتها وإجراءاتها اللاحقة",
-  "roles.permission.surveysSend": "إرسال دعوات الاستبيان وتشغيل المشغّلات الآن"
+  "roles.permission.surveysSend": "إرسال دعوات الاستبيان وتشغيل المشغّلات الآن",
+  "roles.permission.autopilotView": "عرض خطة الوكلاء الأسبوعية ونتيجتها",
+  "roles.permission.autopilotDecide": "الموافقة على مقترحات الطيار الآلي وتعديلها وتخطيها والتراجع عنها",
+  "roles.permission.autopilotConfigure": "ضبط الوضع الافتراضي ويوم الخطة ومفتاح إيقاف الطيار الآلي",
+  "roles.permission.scoresView": "عرض الدرجات المتوقعة وأسبابها",
+  "roles.permission.scoresTrain": "إعادة تدريب نماذج الدرجات",
+  "roles.area.autopilot": "الطيار الآلي",
+  "roles.area.scores": "الدرجات المتوقعة"
 }

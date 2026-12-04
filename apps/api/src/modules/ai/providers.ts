@@ -2,6 +2,7 @@
 // off, Cerebras (OpenAI-style HTTPS, no SDK) and Anthropic (Messages API over HTTPS). A provider
 // never sees the database, and its errors carry only a short reason: never the prompt, the answer
 // or a key.
+import { fakeAutopilotOutcome, fakeAutopilotPlan } from './fake-autopilot.js';
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
 import { guessCategory } from '../messaging/whatsapp-template-rules.js';
@@ -190,6 +191,9 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   if (request.purpose === 'summarise.lead') return fakeLeadSummary(request.meta as Parameters<typeof fakeLeadSummary>[0]);
   if (request.purpose === 'summarise.lead_line') return fakeLeadLine(request.meta as Parameters<typeof fakeLeadLine>[0]);
   // M16-03: the theme summary of survey comments (deterministic, in the asked language).
+  // M17-01: the weekly autopilot plan (Strategist) and its outcome summary (Analyst).
+  if (request.purpose === 'autopilot.plan') return fakeAutopilotPlan(request.meta as Parameters<typeof fakeAutopilotPlan>[0]);
+  if (request.purpose === 'autopilot.outcome') return fakeAutopilotOutcome(request.meta as Parameters<typeof fakeAutopilotOutcome>[0]);
   if (request.purpose === 'summarise.survey_themes') return fakeSurveyThemes(request.meta as Parameters<typeof fakeSurveyThemes>[0]);
   if (request.purpose === 'suggest.scoring_weights') return fakeScoringWeights(request.meta as Parameters<typeof fakeScoringWeights>[0]);
   if (request.purpose === 'suggest.conversation_reply') return fakeConversationReply((request.meta?.facts ?? {}) as { lastCustomer?: string; language?: string; windowOpen?: boolean | null });

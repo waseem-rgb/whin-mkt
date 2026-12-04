@@ -128,5 +128,12 @@
   "roles.area.surveys": "सर्वे",
   "roles.permission.surveysView": "सर्वे, उनके नतीजे और टिप्पणियाँ देखें",
   "roles.permission.surveysEdit": "सर्वे, उनके सवाल और आगे के कदम बनाएँ और बदलें",
-  "roles.permission.surveysSend": "सर्वे न्योते भेजें और ट्रिगर अभी चलाएँ"
+  "roles.permission.surveysSend": "सर्वे न्योते भेजें और ट्रिगर अभी चलाएँ",
+  "roles.permission.autopilotView": "साप्ताहिक एजेंट योजना और उसका नतीजा देखें",
+  "roles.permission.autopilotDecide": "ऑटोपायलट प्रस्ताव मंज़ूर करें, बदलें, छोड़ें और वापस लें",
+  "roles.permission.autopilotConfigure": "डिफ़ॉल्ट मोड, योजना का दिन और ऑटोपायलट किल स्विच सेट करें",
+  "roles.permission.scoresView": "अनुमानित स्कोर और उनके कारण देखें",
+  "roles.permission.scoresTrain": "स्कोर मॉडल फिर से ट्रेन करें",
+  "roles.area.autopilot": "ऑटोपायलट",
+  "roles.area.scores": "अनुमानित स्कोर"
 }

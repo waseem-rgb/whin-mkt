@@ -435,6 +435,8 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
 
   it('schedule later with send-time optimisation, cancel back to draft', async () => {
     const { list, people } = await audienceOf(2);
+    // M17-02: no control group here (WD-220), so the optimised person's time is predictable.
+    await asAdmin((client) => client.query(`INSERT INTO autopilot.settings (tenant_id, sto_control_percent) VALUES ($1, 0) ON CONFLICT (tenant_id) DO UPDATE SET sto_control_percent = 0`, [LOTUS_ID]));
     // The first person opened emails around 18:00 India time before.
     await asAdmin((client) =>
       client.query(
@@ -495,6 +497,8 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     expect((await messagesOf(send.id)).every((row) => row.status === 'sent')).toBe(true);
     const audit = await asAdmin((client) => client.query(`SELECT action, actor_type FROM audit.entries WHERE record_type = 'email_send' AND record_id = $1 ORDER BY seq`, [send.id]));
     expect(audit.rows.map((row) => row.action)).toEqual(expect.arrayContaining(['schedule', 'cancel', 'send']));
+    expect((await asAdmin((client) => client.query(`SELECT email, sto_group FROM email.send_messages WHERE send_id = $1`, [send.id]))).rows.find((row) => row.email === people[0]!.email)!.sto_group).toBe('contact');
+    await asAdmin((client) => client.query(`UPDATE autopilot.settings SET sto_control_percent = 10 WHERE tenant_id = $1`, [LOTUS_ID]));
   });
 
   it('bounces: soft bounces are retried, then suppressed (3 in 30 days); a hard bounce suppresses and shows on the timeline', async () => {

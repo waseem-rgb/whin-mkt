@@ -76,7 +76,15 @@ export type MemberCondition = { type: 'member'; of: string; member: boolean };
  */
 export const SURVEY_CATEGORIES = ['promoter', 'passive', 'detractor'] as const;
 export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; category?: (typeof SURVEY_CATEGORIES)[number][]; question?: string; answer?: string; lastDays?: number };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition;
+/**
+ * M17-03: a predicted score (WD-221, WD-222). The contact's latest conversion or churn score is in
+ * one of the bands, or at least / at most a number (0–100). Only contacts whose profiling consent
+ * is given ever match (scores exist only for them, and the condition checks the consent again).
+ */
+export const SCORE_MODELS = ['conversion', 'churn'] as const;
+export const SCORE_BANDS = ['high', 'medium', 'low'] as const;
+export type ScoreCondition = { type: 'score'; model: (typeof SCORE_MODELS)[number]; band?: (typeof SCORE_BANDS)[number][]; atLeast?: number; atMost?: number };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition;
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };
 
@@ -105,7 +113,7 @@ export const RULES_SCHEMA = {
     condition: {
       type: 'object',
       required: ['type'],
-      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey'] } },
+      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score'] } },
       allOf: [
         {
           if: { properties: { type: { const: 'field' } } },
@@ -170,6 +178,20 @@ export const RULES_SCHEMA = {
               question: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,39}$' },
               answer: { type: 'string', minLength: 1, maxLength: 200 },
               lastDays: { type: 'integer', minimum: 1, maximum: 3650 },
+            },
+          },
+        },
+        {
+          if: { properties: { type: { const: 'score' } } },
+          then: {
+            additionalProperties: false,
+            required: ['type', 'model'],
+            properties: {
+              type: true,
+              model: { enum: SCORE_MODELS },
+              band: { type: 'array', minItems: 1, maxItems: 3, items: { enum: SCORE_BANDS } },
+              atLeast: { type: 'integer', minimum: 0, maximum: 100 },
+              atMost: { type: 'integer', minimum: 0, maximum: 100 },
             },
           },
         },
@@ -298,6 +320,10 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
     case 'survey':
       // A question needs its answer and the other way round.
       return (rule.question === undefined) !== (rule.answer === undefined) ? 'field_invalid' : null;
+    case 'score':
+      // A band or a range; a range that cannot match is refused.
+      if (!rule.band && rule.atLeast === undefined && rule.atMost === undefined) return 'field_invalid';
+      return rule.atLeast !== undefined && rule.atMost !== undefined && rule.atLeast > rule.atMost ? 'field_invalid' : null;
   }
 }
 
@@ -449,6 +475,15 @@ function surveySql(rule: SurveyCondition, params: Params, tzParam: () => string)
   return rule.did ? sql : `NOT ${sql}`;
 }
 
+/** M17-03: the contact's predicted score (predict.scores p), only with profiling consent given. */
+function scoreSql(rule: ScoreCondition, params: Params): string {
+  const where = ['p.contact_id = c.id', `p.kind = ${params.p(rule.model)}`];
+  if (rule.band) where.push(`p.band = ANY(${params.p(rule.band, '::text[]')})`);
+  if (rule.atLeast !== undefined) where.push(`p.score >= ${params.p(rule.atLeast, '::int')}`);
+  if (rule.atMost !== undefined) where.push(`p.score <= ${params.p(rule.atMost, '::int')}`);
+  return `(EXISTS (SELECT 1 FROM predict.scores p WHERE ${where.join(' AND ')}) AND coalesce(${latestConsentSql(params.p('profiling'))} = 'given', false))`;
+}
+
 /** The latest consent status of one purpose (null: never asked), via the (contact, purpose, time) index. */
 export const latestConsentSql = (purposeSql: string) =>
   `(SELECT r.status FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = ${purposeSql} ORDER BY r.occurred_at DESC, r.seq DESC LIMIT 1)`;
@@ -500,6 +535,8 @@ function conditionSql(rule: Condition, context: CompileContext, params: Params, 
     }
     case 'survey':
       return surveySql(rule, params, tzParam);
+    case 'score':
+      return scoreSql(rule, params);
   }
 }
 

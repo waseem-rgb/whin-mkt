@@ -25,6 +25,7 @@ type Words = {
   notInList: string;
   empty: string;
   survey: { did: string; didNot: string; category: string; notCategory: string; answer: string; categories: Record<string, string> };
+  score: { band: string; atLeast: string; atMost: string; models: Record<string, string>; bands: Record<string, string> };
 };
 
 const WORDS: Record<Language, Words> = {
@@ -41,6 +42,7 @@ const WORDS: Record<Language, Words> = {
     and: ' and ', or: ' or ', did: '{event} at least {n} times', didNot: 'not {event}', times: '', lastDays: ' in the last {n} days', between: ' between {from} and {to}', ever: '', amount: ', spending at least {amount}', channel: ' by {channel}',
     consent: '{purpose} consent {status}', inList: 'in “{name}”', notInList: 'not in “{name}”', empty: 'everyone',
     survey: { did: 'answered a survey', didNot: 'did not answer a survey', category: 'latest survey answer is {category}', notCategory: 'latest survey answer is not {category}', answer: 'answered {answer} to {question}', categories: { promoter: 'promoter', passive: 'passive', detractor: 'detractor' } },
+    score: { band: '{model} score is {band}', atLeast: '{model} score at least {n}', atMost: '{model} score at most {n}', models: { conversion: 'Conversion', churn: 'Churn' }, bands: { high: 'high', medium: 'medium', low: 'low' } },
   },
   ar: {
     fields: { name: 'الاسم', email_domain: 'نطاق البريد', city: 'المدينة', company: 'الشركة', source: 'المصدر', country: 'الدولة', phone_country: 'دولة الهاتف', language: 'اللغة', owner: 'المسؤول', brand: 'العلامة التجارية', tags: 'الوسوم', created_at: 'تاريخ الإضافة', updated_at: 'آخر تحديث' },
@@ -55,6 +57,7 @@ const WORDS: Record<Language, Words> = {
     and: ' و', or: ' أو ', did: '{event} {n} مرات على الأقل', didNot: 'لم {event}', times: '', lastDays: ' خلال آخر {n} يومًا', between: ' بين {from} و{to}', ever: '', amount: '، بإنفاق {amount} على الأقل', channel: ' عبر {channel}',
     consent: 'موافقة {purpose} {status}', inList: 'ضمن «{name}»', notInList: 'ليس ضمن «{name}»', empty: 'الجميع',
     survey: { did: 'أجاب عن استبيان', didNot: 'لم يُجب عن استبيان', category: 'آخر إجابة استبيان: {category}', notCategory: 'آخر إجابة استبيان ليست {category}', answer: 'أجاب {answer} على {question}', categories: { promoter: 'مروّج', passive: 'محايد', detractor: 'منتقد' } },
+    score: { band: 'درجة {model} {band}', atLeast: 'درجة {model} {n} على الأقل', atMost: 'درجة {model} {n} على الأكثر', models: { conversion: 'الشراء', churn: 'المغادرة' }, bands: { high: 'مرتفعة', medium: 'متوسطة', low: 'منخفضة' } },
   },
   hi: {
     fields: { name: 'नाम', email_domain: 'ईमेल डोमेन', city: 'शहर', company: 'कंपनी', source: 'स्रोत', country: 'देश', phone_country: 'फ़ोन का देश', language: 'भाषा', owner: 'ज़िम्मेदार व्यक्ति', brand: 'ब्रांड', tags: 'टैग', created_at: 'जोड़ने की तारीख़', updated_at: 'आख़िरी बदलाव' },
@@ -69,6 +72,7 @@ const WORDS: Record<Language, Words> = {
     and: ' और ', or: ' या ', did: 'कम से कम {n} बार {event}', didNot: '{event} नहीं', times: '', lastDays: ' पिछले {n} दिनों में', between: ' {from} और {to} के बीच', ever: '', amount: ', कम से कम {amount} ख़र्च', channel: ' {channel} पर',
     consent: '{purpose} सहमति {status}', inList: '“{name}” में', notInList: '“{name}” में नहीं', empty: 'सभी',
     survey: { did: 'सर्वे का जवाब दिया', didNot: 'सर्वे का जवाब नहीं दिया', category: 'आख़िरी सर्वे जवाब: {category}', notCategory: 'आख़िरी सर्वे जवाब {category} नहीं है', answer: '{question} का जवाब {answer} दिया', categories: { promoter: 'प्रमोटर', passive: 'पैसिव', detractor: 'डिट्रैक्टर' } },
+    score: { band: '{model} स्कोर {band} है', atLeast: '{model} स्कोर कम से कम {n}', atMost: '{model} स्कोर ज़्यादा से ज़्यादा {n}', models: { conversion: 'ख़रीद', churn: 'छोड़ने का जोखिम' }, bands: { high: 'ऊँचा', medium: 'मध्यम', low: 'कम' } },
   },
 };
 
@@ -110,6 +114,14 @@ function condition(rule: Condition, words: Words, names: Map<string, string>, cu
       else text = rule.did ? words.survey.did : words.survey.didNot;
       if (rule.lastDays) text += fill(words.lastDays, { n: rule.lastDays });
       return text;
+    }
+    case 'score': {
+      const model = words.score.models[rule.model] ?? rule.model;
+      const parts: string[] = [];
+      if (rule.band) parts.push(fill(words.score.band, { model, band: rule.band.map((one) => words.score.bands[one] ?? one).join(words.or) }));
+      if (rule.atLeast !== undefined) parts.push(fill(words.score.atLeast, { model, n: rule.atLeast }));
+      if (rule.atMost !== undefined) parts.push(fill(words.score.atMost, { model, n: rule.atMost }));
+      return parts.join(words.and);
     }
   }
 }

@@ -18,6 +18,7 @@ import { EmailReportsService } from './reports.service.js';
 import { EmailReportsController, PublicClickController, PublicUnsubscribeController, SendsController, SuppressionsController } from './sends.controller.js';
 import { SendsService } from './sends.service.js';
 import { SuppressionsService } from './suppressions.service.js';
+import { SendTimesService } from '../autopilot/send-times.service.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -39,6 +40,8 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     SuppressionsService,
     // M06-05: reports, click tracking.
     EmailReportsService,
+    // M17-02: send-time profiles and planning (the dispatcher uses it; the autopilot module shows it).
+    SendTimesService,
     // Tests never look anything up on the network; they override this with a fake resolver.
     { provide: DNS_RESOLVER, useFactory: () => (underTests() ? new NoNetworkResolver() : new SystemResolver()) },
     {
@@ -48,6 +51,6 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
         new DefaultEmailDelivery(config.smtpUrl, { production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests()),
     },
   ],
-  exports: [SendingGateService, ChannelsService, EmailEventsService, SendsService],
+  exports: [SendingGateService, ChannelsService, EmailEventsService, SendsService, SendTimesService],
 })
 export class EmailModule {}

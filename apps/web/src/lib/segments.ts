@@ -14,7 +14,9 @@ export type ConsentCondition = { type: 'consent'; purpose: Purpose; status: 'giv
 export type MemberCondition = { type: 'member'; of: string; member: boolean };
 /** M16-03: a survey answer (the latest NPS / CSAT category, or an answer to a question). */
 export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; category?: ('promoter' | 'passive' | 'detractor')[]; question?: string; answer?: string; lastDays?: number };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition;
+/** M17-03: a predicted score's band or range (only people with profiling consent ever match). */
+export type ScoreCondition = { type: 'score'; model: 'conversion' | 'churn'; band?: ('high' | 'medium' | 'low')[]; atLeast?: number; atMost?: number };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition;
 export type RuleValue = string | number | string[] | { from: string; to: string };
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };

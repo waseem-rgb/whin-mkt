@@ -44,6 +44,13 @@ describe('permission matrix (M00-05)', () => {
     expect(ROLE_PERMISSIONS.viewer.every((permission) => permission.endsWith(':view'))).toBe(true);
     // Agents never approve, decide, configure, invite or export.
     expect(ROLE_PERMISSIONS.ai_agent.some((permission) => /approve|decide|configure|manage|invite|export|activate/.test(permission))).toBe(false);
+     // M17: autopilot proposals are decided by Owners and Marketing managers; the kill switch and
+    // retraining too; scores (profiling) are not for Viewers, Agency or the agents themselves.
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'autopilot:decide'))).toEqual(['owner', 'marketing_manager']);
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'autopilot:configure'))).toEqual(['owner', 'marketing_manager']);
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'autopilot:view'))).toEqual(['owner', 'marketing_manager', 'marketer', 'viewer']);
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'scores:view'))).toEqual(['owner', 'marketing_manager', 'marketer']);
+    expect(ALL_ROLE_KEYS.filter((role) => roleHas(role, 'scores:train'))).toEqual(['owner', 'marketing_manager']);
   });
 });
 

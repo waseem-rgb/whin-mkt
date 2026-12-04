@@ -4,6 +4,7 @@ import { Button, Card, CheckboxField, ConfirmDialog, FilterSelect, IconButton, P
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import type { MessageKey } from '@/i18n/catalogue';
 import { formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { SegmentAiDraft } from './segment-ai-draft';
@@ -67,6 +68,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
     if (value === 'event') return props.onChange({ type: 'event', event: 'purchase', did: true });
     if (value === 'consent') return props.onChange({ type: 'consent', purpose: 'email', status: 'given' });
     if (value === 'survey') return props.onChange({ type: 'survey', did: true, category: ['detractor'] });
+    if (value === 'score') return props.onChange({ type: 'score', model: 'churn', band: ['high'] });
     if (value === 'member' && context.references[0]) return props.onChange({ type: 'member', of: context.references[0].id, member: true });
   };
   const disabled = props.readOnly;
@@ -169,6 +171,29 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
         />
       </>
     );
+  } else if (condition.type === 'score') {
+    // M17-03: a predicted score in a band (profiling consent is always required).
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.score.model')}
+          value={condition.model}
+          disabled={disabled}
+          options={[
+            { value: 'churn', label: t('segments.score.churn') },
+            { value: 'conversion', label: t('segments.score.conversion') },
+          ]}
+          onChange={(e) => props.onChange({ ...condition, model: e.target.value as 'churn' | 'conversion' })}
+        />
+        <FilterSelect
+          label={t('segments.score.band')}
+          value={condition.band?.[0] ?? 'high'}
+          disabled={disabled}
+          options={(['high', 'medium', 'low'] as const).map((band) => ({ value: band, label: t(`segments.score.${band}` as MessageKey) }))}
+          onChange={(e) => props.onChange({ type: 'score', model: condition.model, band: [e.target.value as 'high' | 'medium' | 'low'] })}
+        />
+      </>
+    );
   } else if (condition.type === 'survey') {
     // M16-03: the latest survey category, or an answer to one question.
     const mode = condition.category ? 'category' : condition.question !== undefined ? 'answer' : 'any';
@@ -262,6 +287,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
               { value: 'event', label: t('segments.what.event') },
               { value: 'consent', label: t('segments.what.consent') },
               { value: 'survey', label: t('segments.what.survey') },
+              { value: 'score', label: t('segments.what.score') },
               { value: 'member', label: t('segments.what.member'), disabled: !context.references.length },
             ],
           },
