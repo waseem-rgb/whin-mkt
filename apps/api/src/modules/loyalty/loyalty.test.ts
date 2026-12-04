@@ -314,7 +314,8 @@ describe('Loyalty, rewards and referrals (M15)', () => {
     // After the cut-over: an MKT purchase earns nothing (never both)…
     await buy(desert, person.id, `F-${tag}-2`, '500.00', {}, 'AED');
     // …a paid Finance invoice for the same person does.
-    const today = new Date().toISOString().slice(0, 10);
+    // The company's own day (Desert Bloom is in Dubai): an invoice dated by the UTC day is "before the cut-over" just after local midnight.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
     const invoice = { id: `loy-${tag}-inv`, number: `INV-${tag}`, status: 'paid', date: today, total: { amount: '1500.00', currency: 'AED' }, subtotal: { amount: '1428.57', currency: 'AED' }, tax: { label: 'VAT', rate: '5', amount: { amount: '71.43', currency: 'AED' } }, costCentreCode: null, marketingReference: null, updatedAt: new Date().toISOString(), customerId: 'cust-1', contactEmail: person.email.toUpperCase(), amountDue: { amount: '0', currency: 'AED' } };
     const old = { ...invoice, id: `loy-${tag}-old`, number: `INV-${tag}-OLD`, date: '2026-01-05' };
     // The mock fills in its sample records on first use: let it, before adding ours (other tests read them).
