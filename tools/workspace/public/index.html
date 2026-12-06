@@ -18,6 +18,7 @@ const done = data.stories.filter(s => s.status === 'Done').length, total = data.
 const current = data.modules.find(m => m.status !== 'Done');
 const next = current && data.stories.find(s => s.module === current.id && ['Fixing','In progress','To do'].includes(s.status));
 const tiles = [
+  ['/guide/', 'book-open', 'Platform guide', 'Tester\'s and presenter\'s handbook: every module, demo scripts, Q&A'],
   ['/tracker/', 'list-checks', 'Build tracker', `${done} of ${total} stories done · ${data.modules.filter(m=>m.status==='Done').length} of ${data.modules.length} modules`],
   ['/docs.html?f=docs/REQUIREMENTS.md', 'file-text', 'Requirements', 'Scope, roles, modules, AI, country packs, integrations, NFRs'],
   ['/docs.html?f=docs/WORKFLOW.md', 'workflow', 'Workflow', 'Story → module → review → fix → next, with commands'],

@@ -25,7 +25,7 @@ test('tracker API returns modules and stories', async () => {
 });
 
 test('pages are served', async () => {
-  for (const p of ['/', '/tracker/', '/docs.html', '/prototype/', '/css/whin-tokens.css']) {
+  for (const p of ['/', '/tracker/', '/guide/', '/docs.html', '/prototype/', '/css/whin-tokens.css']) {
     const r = await fetch(base + p);
     assert.equal(r.status, 200, p);
   }
