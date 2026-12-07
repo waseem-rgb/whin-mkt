@@ -45,18 +45,16 @@ describe('WHIN app shell (M00-03)', () => {
     expect(bar.getByRole('button', { name: /Your menu/ })).toBeInTheDocument();
   });
 
-  it('the Menu drawer lists Favourites, then the app groups; unbuilt apps say Coming soon', () => {
-    // M17: every default Favourite is built now; the Email builder (not built yet) is starred on this device.
-    window.localStorage.setItem('whinmkt.favourites', JSON.stringify(['email', 'campaigns']));
+  it('the Menu drawer lists the app groups, with no Favourites section or stars', () => {
     renderShell();
     fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
     const text = drawer.textContent ?? '';
-    expect(text).toContain('Favourites');
+    expect(text).not.toContain('Favourites');
+    expect(within(drawer).queryAllByRole('button', { name: /^Favourite:/ })).toEqual([]);
     for (const group of ['My work', 'Plan', 'Create', 'Audience', 'Channels', 'Automate', 'Insights', 'Administration']) {
       expect(text).toContain(group);
     }
-    expect(within(drawer).getAllByText(/Coming soon/).length).toBeGreaterThan(0);
   });
 
   it('search in the Menu finds apps by name and hint', () => {
@@ -70,31 +68,20 @@ describe('WHIN app shell (M00-03)', () => {
     expect(drawer.textContent).toContain('No apps match “zzzz”');
   });
 
-  it('a star adds an app to Favourites and Home shows it; the choice is kept on the device', () => {
+  it('Home shows the default apps, whatever was once saved on this device', () => {
+    window.localStorage.setItem('whinmkt.favourites', JSON.stringify(['inbox']));
     renderShell();
-    fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
-    const drawer = screen.getByRole('dialog', { name: 'Menu' });
-    fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'inbox' } });
-    const star = within(drawer).getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'false');
-    expect(star).toBeTruthy();
-    fireEvent.click(star!);
-    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).toContain('inbox');
-    expect(screen.getAllByText('Inbox').length).toBeGreaterThan(1);
+    const top = screen.getByText('Top apps').closest('section') ?? document.body;
+    for (const name of ['Campaigns', 'Journeys', 'AI agents']) expect(within(top as HTMLElement).getAllByText(name).length).toBeGreaterThan(0);
   });
 
-  it('a Favourite that is not built yet can be unstarred, and still cannot be opened', () => {
-    // M17: AI agents is built now; the Email builder is a Favourite on this device that is not.
-    window.localStorage.setItem('whinmkt.favourites', JSON.stringify(['email', 'campaigns']));
+  it('an app that is not built yet shows Coming soon and cannot be opened', () => {
     renderShell();
     fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
     fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'email builder' } });
     expect(drawer.textContent).toContain('Coming soon');
     expect(within(drawer).queryByRole('link', { name: /Email builder/ })).toBeNull();
-    const star = within(drawer).getByRole('button', { name: 'Favourite: Email builder' });
-    expect(star).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(star);
-    expect(JSON.parse(window.localStorage.getItem('whinmkt.favourites') ?? '[]')).not.toContain('email');
   });
 
   it('the avatar menu switches the theme: light, dark or system', () => {
@@ -171,17 +158,8 @@ describe('WHIN app shell (M00-03)', () => {
       expect(screen.getByRole('button', { name: 'تسجيل الخروج' })).toBeInTheDocument();
     });
 
-    it('Favourites and theme are saved on the person', () => {
+    it('the theme is saved on the person', () => {
       renderShell('en', <HomeTopApps />, session);
-      // The person's own Favourites, not this device's.
-      expect(screen.getAllByText('Inbox').length).toBeGreaterThan(1);
-      fireEvent.click(within(header()).getByRole('button', { name: 'Menu' }));
-      const drawer = screen.getByRole('dialog', { name: 'Menu' });
-      fireEvent.change(within(drawer).getByRole('searchbox'), { target: { value: 'campaigns' } });
-      fireEvent.click(within(drawer).getByRole('button', { name: 'Favourite: Campaigns' }));
-      const saved = fetchMock.mock.calls.find((call) => call[0] === '/api/v1/me/preferences');
-      expect(JSON.parse(saved![1].body)).toEqual({ favourites: ['inbox', 'campaigns'] });
-      fireEvent.keyDown(drawer, { key: 'Escape' });
       fireEvent.click(within(header()).getByRole('button', { name: /Sam Agency/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
       expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({ theme: 'dark' });

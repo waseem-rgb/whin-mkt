@@ -145,10 +145,9 @@ The language switch is on the sign-in pages and in the avatar menu. The language
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 3.1 | Signed in as Priya Sharma (`owner@lotusretail.test`), open http://localhost:3200 on a wide screen (1440 px) | Dark navy header: **Menu** pill, the **whin MKT** logo (MKT on the amber box), a centred **Search apps** pill, the Inbox icon with an amber **4** and a round avatar with your initials **PS**. Below: the navy Home hero "Your marketing, from budget to ROI" and the **Top apps** card | | |
-| 3.2 | Click **Menu** | A drawer opens from the start side: search box, **Favourites**, then the groups My work · Plan · Create · Audience · Channels · Automate · Insights · Administration. Apps not built yet say **Coming soon** in their description and cannot be opened (Tab skips them; the arrow keys reach them). Pressing Tab repeatedly stays inside the drawer | | |
+| 3.2 | Click **Menu** | A drawer opens from the start side: search box, then the groups (no Favourites section and no stars) My work · Plan · Create · Audience · Channels · Automate · Insights · Administration. Apps not built yet say **Coming soon** in their description and cannot be opened (Tab skips them; the arrow keys reach them). Pressing Tab repeatedly stays inside the drawer | | |
 | 3.3 | In the drawer type `whats` | Only **WhatsApp, SMS & push** remains. Type `zzz`: "No apps match “zzz”" | | |
-| 3.4 | Clear the search; under **My work** click the star next to **Inbox** | Inbox is added to Favourites (top of the drawer and on Home's Top apps). Reload: still there | | |
-| 3.4b | In **Favourites** click the star next to **Campaigns** | Campaigns leaves Favourites and Home's Top apps; reload: still gone. Star it again to bring it back | | |
+| 3.4 | Clear the search; close the drawer and look at Home's **Top apps** | It shows the default apps: Campaigns, WhatsApp, SMS & push, Journeys, Contacts & segments, Analytics & ROI, Budget & spend, AI agents, then **All apps** | | |
 | 3.5 | Press **Esc** | The drawer closes and focus returns to the Menu pill | | |
 | 3.6 | Click the **Search apps** pill in the header | The Menu opens with the cursor in its search box | | |
 | 3.6b | On Home click the **Campaigns** tile | The Menu opens (Campaigns is not built yet). Then type http://localhost:3200/campaigns in the address bar: inside the usual header, a page **Page not found** — "The address may be wrong, or this part of WHIN-MKT is not ready yet." — with a **Back to Home** button that takes you Home | | |

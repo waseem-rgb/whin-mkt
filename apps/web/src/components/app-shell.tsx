@@ -37,7 +37,6 @@ import {
   appHintKey,
   appLabelKey,
   APPS,
-  appById,
   appOfPath,
   appsFor,
   favouritesFrom,
@@ -98,7 +97,8 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
   }, [personal]);
   // M00-05: only apps the person may open (the API refuses the rest anyway).
   const session = props.session;
-  const favourites = useMemo(() => favouritesFrom(saved, session), [saved, session]);
+  // The Menu no longer has stars, so Home's Top apps and the phone tab bar use the fixed default list.
+  const favourites = useMemo(() => favouritesFrom(null, session), [session]);
   // M00-08: what waits for this person's decision (GET /v1/inbox/count), fresh on every page.
   const [inboxCount, setInboxCount] = useState(props.inboxCount ?? 0);
   const refreshInbox = useCallback(() => {
@@ -231,27 +231,24 @@ function AppMenu(props: { apps: readonly MktApp[]; open: boolean; query: string;
   }, [props.open, pathname]);
 
   if (!shell) return null;
-  const favouriteIds = shell.favourites.map((app) => app.id);
   const currentId = appOfPath(pathname)?.id;
 
   const entry = (app: MktApp): LauncherEntry => ({
     id: app.id,
     label: t(appLabelKey(app)),
-    // Not built yet: no address (can't be opened) and "Coming soon" in the hint. Not whin-ui's
-    // `preview`, which also hides the star, so a Favourite could never be removed.
+    // Not built yet: no address (can't be opened) and "Coming soon" in the hint.
     hint: app.delivered ? t(appHintKey(app)) : `${t('shell.comingSoon')} · ${t(appHintKey(app))}`,
     icon: app.icon,
     hue: app.hue,
     href: app.delivered ? app.href : undefined,
-    starred: favouriteIds.includes(app.id),
     current: app.id === currentId,
   });
 
   const text = props.query.trim();
   const sections: LauncherSection[] = text
     ? [{ id: 'apps', label: t('shell.apps'), entries: props.apps.map(entry).filter((e) => matches(e, text)), alwaysOpen: true }]
-    : [
-        { id: 'favourites', label: t('shell.favourites'), entries: shell.favourites.map(entry), alwaysOpen: true, icon: 'star', hue: 'amber' },
+    : // No Favourites section or stars: the owner found them confusing in the Menu (7 Dec 2026).
+      [
         ...APP_GROUPS.map((group) => ({
           id: group,
           label: t(appGroupKey(group)),
@@ -279,7 +276,6 @@ function AppMenu(props: { apps: readonly MktApp[]; open: boolean; query: string;
       }}
       noResults={t('shell.menuNoResults', { query: text })}
       starLabel={(item) => t('shell.starLabel', { app: item.label })}
-      onToggleStar={(item) => appById(item.id) && shell.toggleFavourite(item.id)}
       onPick={() => props.onClose()}
       footer={copilot.enabled && text ? (
         <Button
