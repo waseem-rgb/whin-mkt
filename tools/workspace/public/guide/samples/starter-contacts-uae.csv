@@ -1,0 +1,26 @@
+First name,Last name,Email,Mobile,City,Country,Language,Tags,Email consent,WhatsApp consent,SMS consent,Profiling consent
+Hamad,Al Mazrouei,hamad.almazrouei@customers.test,+971 50 100 0010,Dubai,UAE,Arabic,vip,yes,yes,yes,yes
+Mariam,Al Suwaidi,mariam.alsuwaidi@customers.test,+971 50 100 0011,Dubai,UAE,Arabic,ramadan,yes,no,,yes
+Khalid,Al Falasi,khalid.alfalasi@customers.test,+971 50 100 0012,Dubai,UAE,Arabic,"vip, ramadan",yes,yes,yes,
+Aisha,Al Marri,aisha.almarri@customers.test,+971 50 100 0013,Dubai,UAE,Arabic,newsletter,no,yes,,yes
+Rashid,Al Ketbi,rashid.alketbi@customers.test,+971 50 107 9190,Dubai,UAE,Arabic,,yes,,yes,
+Sana,Mirza,sana.mirza@customers.test,+971 50 100 0015,Dubai,UAE,English,showroom,yes,yes,,yes
+Daniel,Brooks,daniel.brooks@customers.test,+971 50 100 0016,Dubai,UAE,English,newsletter,,yes,yes,yes
+Priti,Menezes,priti.menezes@customers.test,+971 50 100 0017,Dubai,UAE,English,vip,yes,no,,
+Yousef,Haddadin,yousef.haddadin@customers.test,+971 50 100 0018,Dubai,UAE,Arabic,showroom,yes,yes,yes,yes
+Elena,Petrova,elena.petrova@customers.test,+971 50 100 0019,Dubai,UAE,English,,yes,yes,,
+Saeed,Al Nuaimi,saeed.alnuaimi@customers.test,+971 50 100 0020,Abu Dhabi,UAE,Arabic,vip,yes,,yes,yes
+Hessa,Al Dhaheri,hessa.aldhaheri@customers.test,+971 50 100 0021,Abu Dhabi,UAE,Arabic,ramadan,no,yes,,yes
+Faisal,Al Hammadi,faisal.alhammadi@customers.test,+971 50 100 0022,Abu Dhabi,UAE,Arabic,,yes,yes,yes,
+Nadia,Karam,nadia.karam@customers.test,+971 50 100 0023,Abu Dhabi,UAE,English,newsletter,yes,no,,yes
+Joseph,Mathew,joseph.mathew@customers.test,+971 50 100 0024,Abu Dhabi,UAE,English,showroom,,yes,yes,
+Ahmed,Al Shamsi,ahmed.alshamsi@customers.test,+971 50 100 0025,Abu Dhabi,UAE,Arabic,vip,yes,yes,,yes
+Latifa,Al Qasimi,latifa.alqasimi@customers.test,+971 50 100 0026,Sharjah,UAE,Arabic,ramadan,yes,,yes,yes
+Omar,Bakr,omar.bakr@customers.test,+971 50 100 0027,Sharjah,UAE,Arabic,,yes,yes,,
+Rania,Fares,rania.fares@customers.test,+971 50 100 0028,Sharjah,UAE,English,newsletter,yes,yes,yes,yes
+Tariq,Hassan,tariq.hassan@customers.test,+971 50 100 0029,Sharjah,UAE,Arabic,showroom,no,no,,
+Zainab,Ali,zainab.ali@customers.test,+971 50 100 0030,Sharjah,UAE,English,vip,yes,yes,yes,yes
+Majid,Al Zaabi,majid.alzaabi@customers.test,+971 50 100 0031,Ajman,UAE,Arabic,,yes,yes,,yes
+Grace,Fernandes,grace.fernandes@customers.test,+971 50 100 0032,Ajman,UAE,English,newsletter,,,yes,
+Sultan,Al Ameri,sultan.alameri@customers.test,+971 50 100 0033,Al Ain,UAE,Arabic,ramadan,yes,yes,,yes
+Mona,Saleh,mona.saleh@customers.test,+971 50 100 0034,Al Ain,UAE,Arabic,showroom,yes,yes,yes,

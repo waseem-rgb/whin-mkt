@@ -1,0 +1,26 @@
+First name,Last name,Email,Mobile,City,Country,Language,Tags,Email consent,WhatsApp consent,SMS consent,Profiling consent
+Aditi,Rao,aditi.rao@customers.test,+91 98200 10010,Mumbai,India,English,"vip, festive",yes,yes,yes,yes
+Kiran,Desai,kiran.desai@customers.test,+91 98200 10011,Mumbai,India,Hindi,festive,yes,no,,yes
+Sneha,Patil,sneha.patil@customers.test,+91 98200 10012,Mumbai,India,English,newsletter,yes,yes,yes,
+Rakesh,Jain,rakesh.jain@customers.test,+91 98200 10013,Mumbai,India,Hindi,vip,no,yes,,yes
+Farah,Shaikh,farah.shaikh@customers.test,+91 98201 74218,Mumbai,India,English,showroom,yes,,yes,
+Manoj,Kamath,manoj.kamath@customers.test,+91 98200 10015,Mumbai,India,English,"festive, showroom",yes,yes,,yes
+Pallavi,Ghosh,pallavi.ghosh@customers.test,+91 98200 10016,Mumbai,India,English,,,yes,yes,yes
+Imran,Qureshi,imran.qureshi@customers.test,+91 98200 10017,Mumbai,India,Hindi,vip,yes,no,,
+Nikhil,Joglekar,nikhil.joglekar@customers.test,+91 98200 10018,Pune,India,English,newsletter,yes,yes,yes,yes
+Swati,Kale,swati.kale@customers.test,+91 98200 10019,Pune,India,Hindi,festive,yes,yes,,
+Ajay,Thakur,ajay.thakur@customers.test,+91 98200 10020,Pune,India,English,,yes,,yes,yes
+Ritu,Bhosale,ritu.bhosale@customers.test,+91 98200 10021,Pune,India,English,showroom,no,yes,,yes
+Harsh,Malhotra,harsh.malhotra@customers.test,+91 98200 10022,Delhi,India,Hindi,"vip, festive",yes,yes,yes,
+Simran,Kohli,simran.kohli@customers.test,+91 98200 10023,Delhi,India,English,newsletter,yes,no,,yes
+Varun,Saxena,varun.saxena@customers.test,+91 98200 10024,Delhi,India,Hindi,,,yes,yes,
+Neelam,Arora,neelam.arora@customers.test,+91 98200 10025,Delhi,India,Hindi,festive,yes,yes,,yes
+Suresh,Hegde,suresh.hegde@customers.test,+91 98200 10026,Bengaluru,India,English,showroom,yes,,yes,yes
+Lakshmi,Gowda,lakshmi.gowda@customers.test,+91 98200 10027,Bengaluru,India,English,vip,yes,yes,,
+Rahim,Baig,rahim.baig@customers.test,+91 98200 10028,Bengaluru,India,English,newsletter,yes,yes,yes,yes
+Deepa,Shenoy,deepa.shenoy@customers.test,+91 98200 10029,Bengaluru,India,English,,no,no,,
+Karthik,Iyer,karthik.iyer@customers.test,+91 98200 10030,Chennai,India,English,festive,yes,yes,yes,yes
+Janani,Iyer,janani.iyer@customers.test,+91 98200 10031,Chennai,India,English,vip,yes,yes,,yes
+Senthil,Murugan,senthil.murugan@customers.test,+91 98200 10032,Chennai,India,English,,,,yes,
+Anil,Varghese,anil.varghese@customers.test,+91 98200 10033,Kochi,India,English,showroom,yes,yes,,yes
+Bindu,Thomas,bindu.thomas@customers.test,+91 98200 10034,Kochi,India,English,newsletter,yes,yes,yes,
