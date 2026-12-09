@@ -501,6 +501,19 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     await asAdmin((client) => client.query(`UPDATE autopilot.settings SET sto_control_percent = 10 WHERE tenant_id = $1`, [LOTUS_ID]));
   });
 
+  it('QA-13: two "Schedule" presses at the same moment schedule the send once; the other is refused', async () => {
+    const { list } = await audienceOf(1);
+    const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
+    const day = localOf(new Date(Date.now() + 86_400_000), 'Asia/Kolkata').slice(0, 10);
+    const press = () => marketer.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'later', at: `${day}T10:00`, timeZone: 'Asia/Kolkata' });
+    const answers = await Promise.all([press(), press()]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(answers.find((answer) => answer.status === 409)!.body.error.code).toBe('email_send_not_draft');
+    const audit = await asAdmin((client) => client.query(`SELECT 1 FROM audit.entries WHERE record_id = $1 AND action = 'schedule'`, [send.id]));
+    expect(audit.rowCount).toBe(1);
+    await marketer.post(`/v1/email/sends/${send.id}/cancel`).expect(200);
+  });
+
   it('bounces: soft bounces are retried, then suppressed (3 in 30 days); a hard bounce suppresses and shows on the timeline', async () => {
     const { list, people } = await audienceOf(2);
     const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;

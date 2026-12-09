@@ -48,8 +48,8 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0(@types/pg@8.23.1)(pg@8.23.1)
       nodemailer:
-        specifier: 10.1.2
-        version: 10.1.2
+        specifier: 10.1.4
+        version: 10.1.4
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -2467,8 +2467,8 @@ packages:
       '@types/pg':
         optional: true
 
-  nodemailer@10.1.2:
-    resolution: {integrity: sha512-rnQn9Rzh8RAwcp42MVsIvxbsv6YZ2a2/av+uyJ/LPU1+2QSlrRgFsWWZTKenyRUqkIl8urOI0c4+CEcmFdsvQw==}
+  nodemailer@10.1.4:
+    resolution: {integrity: sha512-EsMnOR2oRv4LGnWvHgcVYkkQ4O2j8KO4WTw6l+PHR4sOXo8SAgIraxtEnGDmotjbhv0hDsu3IuDIFZm8iXwO4A==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -5318,7 +5318,7 @@ snapshots:
     optionalDependencies:
       '@types/pg': 8.23.1
 
-  nodemailer@10.1.2: {}
+  nodemailer@10.1.4: {}
 
   normalize-path@3.0.0: {}
 

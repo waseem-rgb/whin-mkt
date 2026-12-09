@@ -389,6 +389,33 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       expect(await app.get(InboundKeywordsService).handle({ tenantId: LOTUS_ID, channel: 'sms', from: contact.phone, text: 'STOP' })).toMatchObject({ result: 'already', contacts: 0 });
     });
 
+    it('QA-01: erasure leaves no plain email or phone in the send history, journey events, form answers or provider events', async () => {
+      const contact = await newContact();
+      const [stored] = await sql<{ email: string; phone: string; brand: string }>('SELECT email, phone, brand_ids[1] AS brand FROM contacts.contacts WHERE id = $1', [contact.id]);
+      const { email, phone } = stored!;
+      const brand = stored!.brand ?? lotusBrands[0]!.id;
+      await asAdmin(async (client) => {
+        await client.query(`SELECT set_config('app.tenant_id', $1, false)`, [LOTUS_ID]);
+        // A copy of the sample email send, with one message to this person.
+        const send = (await client.query<{ id: string }>(
+          `INSERT INTO email.sends SELECT (jsonb_populate_record(NULL::email.sends, to_jsonb(s) || $2::jsonb)).* FROM email.sends s WHERE s.id = $1 RETURNING id`,
+          ['e3a10000-0000-4000-8000-500000000001', JSON.stringify({ id: crypto.randomUUID(), brand_id: brand, campaign_id: null, name: `QA-01 ${unique()}`, sample: false })],
+        )).rows[0]!.id;
+        await client.query(`INSERT INTO email.send_messages (tenant_id, send_id, brand_id, contact_id, email, status, due_at, sent_at) VALUES ($1, $2, $3, $4, $5, 'sent', now(), now())`, [LOTUS_ID, send, brand, contact.id, email]);
+        // An SMS sent to them, a journey event about them, a form answer's confirmation address and a provider event for their number.
+        await client.query(`INSERT INTO messaging.messages (tenant_id, brand_id, contact_id, channel, category, status, compliance, to_phone) VALUES ($1, $2, $3, 'sms', 'promotional', 'sent', '{"decision": "allow", "reasons": []}'::jsonb, $4)`, [LOTUS_ID, brand, contact.id, phone]);
+        await client.query(`INSERT INTO journeys.events (tenant_id, source, source_id, type, contact_id, email, data) VALUES ($1, 'qa', $2, 'qa_event', $3, $4, $5::jsonb)`, [LOTUS_ID, `qa-${unique()}`, contact.id, email, JSON.stringify({ email, phone })]);
+      });
+      const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
+      await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+      expect(await sql('SELECT 1 FROM email.send_messages WHERE email = $1', [email])).toHaveLength(0);
+      expect(await sql('SELECT 1 FROM email.send_messages WHERE contact_id = $1', [contact.id])).toHaveLength(1); // the delivery row stays for the report
+      expect(await sql('SELECT 1 FROM messaging.messages WHERE to_phone = $1', [phone])).toHaveLength(0);
+      expect(await sql(`SELECT 1 FROM journeys.events WHERE email = $1 OR data::text LIKE '%' || $1 || '%' OR data::text LIKE '%' || $2 || '%'`, [email, phone])).toHaveLength(0);
+      expect(await sql('SELECT 1 FROM forms.submissions WHERE confirm_email = $1', [email])).toHaveLength(0);
+      expect(await sql('SELECT 1 FROM messaging.provider_events WHERE phone = $1', [phone])).toHaveLength(0);
+    });
+
     it('objection and withdrawal record a status for every purpose; preference-page requests wait for confirmation', async () => {
       const contact = await newContact();
       const objection = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'objection', receivedVia: 'letter' }).expect(201)).body;

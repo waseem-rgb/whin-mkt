@@ -217,6 +217,8 @@ export class SocialInboxService implements OnModuleInit {
     } catch {
       throw new ApiError(400, 'bad_request');
     }
+    // QA-04: valid JSON that is not an object (null, a number, a list) is a bad request too.
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'bad_request');
     if (body.account !== account.external_id || !Array.isArray(body.events) || body.events.length > MAX_EVENTS) throw new ApiError(400, 'bad_request');
     const events = body.events.map(parseEvent).filter((event): event is InboundEvent => event !== null && (event.kind !== 'dm' || DM_NETWORKS.includes(account.network)));
     const result = { received: body.events.length, stored: 0, duplicates: 0, ignored: body.events.length - events.length, ids: [] as string[] };
