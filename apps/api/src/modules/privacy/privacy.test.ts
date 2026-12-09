@@ -9,6 +9,7 @@ import { ContactsService } from '../contacts/contacts.service.js';
 import { ImportsService, suggestMapping } from '../contacts/imports.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { InboundKeywordsService, keywordOf } from './inbound-keywords.service.js';
+import { EmailEventsService } from '../email/events.service.js';
 import { PreferencesService } from './preferences.service.js';
 import { RightsRequestsService } from './requests.service.js';
 
@@ -414,6 +415,79 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       expect(await sql(`SELECT 1 FROM journeys.events WHERE email = $1 OR data::text LIKE '%' || $1 || '%' OR data::text LIKE '%' || $2 || '%'`, [email, phone])).toHaveLength(0);
       expect(await sql('SELECT 1 FROM forms.submissions WHERE confirm_email = $1', [email])).toHaveLength(0);
       expect(await sql('SELECT 1 FROM messaging.provider_events WHERE phone = $1', [phone])).toHaveLength(0);
+    });
+
+    it('QA-02/20/22: erasure also clears provider history, missed calls, qualifying chats, orders, typed form answers and contacts merged into the person', async () => {
+      const contact = await newContact();
+      const merged = await newContact();
+      const [a] = await sql<{ email: string; phone: string }>('SELECT email, phone FROM contacts.contacts WHERE id = $1', [contact.id]);
+      const [b] = await sql<{ email: string; phone: string }>('SELECT email, phone FROM contacts.contacts WHERE id = $1', [merged.id]);
+      const brand = lotusBrands[0]!.id;
+      const formAnswers = await asAdmin(async (client) => {
+        await client.query(`SELECT set_config('app.tenant_id', $1, false)`, [LOTUS_ID]);
+        // The second contact was merged into the first earlier.
+        await client.query(`UPDATE contacts.contacts SET status = 'archived', merged_into = $2, archived_at = now() WHERE id = $1`, [merged.id, contact.id]);
+        const send = (await client.query<{ id: string }>(
+          `INSERT INTO email.sends SELECT (jsonb_populate_record(NULL::email.sends, to_jsonb(s) || $2::jsonb)).* FROM email.sends s WHERE s.id = $1 RETURNING id`,
+          ['e3a10000-0000-4000-8000-500000000001', JSON.stringify({ id: crypto.randomUUID(), brand_id: brand, campaign_id: null, name: `QA-22 ${unique()}`, sample: false })],
+        )).rows[0]!.id;
+        await client.query(`INSERT INTO email.send_messages (tenant_id, send_id, brand_id, contact_id, email, status, due_at, sent_at) VALUES ($1, $2, $3, $4, $5, 'sent', now(), now())`, [LOTUS_ID, send, brand, merged.id, b!.email]);
+        const config = (await client.query<{ id: string }>(`SELECT id FROM email.provider_configs LIMIT 1`)).rows[0]!.id;
+        for (const email of [a!.email, b!.email]) {
+          await client.query(`INSERT INTO email.provider_events (tenant_id, config_id, provider, event_id, type, email) VALUES ($1, $2, 'mock', $3, 'delivered', $4)`, [LOTUS_ID, config, `qa-${unique()}`, email]);
+        }
+        const number = (await client.query<{ id: string }>('SELECT id FROM leads.missed_call_numbers LIMIT 1')).rows[0]!.id;
+        await client.query(`INSERT INTO leads.missed_calls (tenant_id, number_id, call_id, from_phone, outcome) VALUES ($1, $2, $3, $4, 'repeat')`, [LOTUS_ID, number, `qa-${unique()}`, a!.phone]);
+        const lead = (await client.query<{ id: string }>('SELECT id FROM pipeline.records LIMIT 1')).rows[0]!.id;
+        await client.query(`INSERT INTO leads.qualifying_runs (tenant_id, brand_id, lead_id, contact_id, phone, questions, state, answers) VALUES ($1, $2, $3, $4, $5, '[]'::jsonb, 'waiting', '{"budget": "50000"}'::jsonb)`, [LOTUS_ID, brand, lead, contact.id, a!.phone]);
+        await client.query(`INSERT INTO sales.orders (tenant_id, brand_id, source, external_id, currency, amount, ordered_at, contact_id, email) VALUES ($1, $2, 'manual', $3, 'INR', 100, now(), $4, $5)`, [LOTUS_ID, brand, `qa-${unique()}`, merged.id, b!.email]);
+        // A form answer of theirs: every field of the published form filled in.
+        const form = (await client.query<{ id: string; version: number; brand_id: string; fields: { key: string; type: string }[] }>(
+          `SELECT f.id, v.version, f.brand_id, v.definition -> 'fields' AS fields FROM forms.forms f JOIN forms.versions v ON v.form_id = f.id AND v.version = f.published_version LIMIT 1`,
+        )).rows[0]!;
+        const answers = Object.fromEntries(form.fields.map((field) => [field.key, field.type === 'email' ? a!.email : field.type === 'phone' ? a!.phone : `typed ${field.key}`]));
+        await client.query(
+          `INSERT INTO forms.submissions (tenant_id, form_id, version, brand_id, status, answers, contact_id, ip, user_agent) VALUES ($1, $2, $3, $4, 'received', $5::jsonb, $6, '203.0.113.7', 'QA browser')`,
+          [LOTUS_ID, form.id, form.version, form.brand_id, JSON.stringify(answers), contact.id],
+        );
+        return { fields: form.fields };
+      });
+      const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
+      await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+      for (const email of [a!.email, b!.email]) {
+        expect(await sql('SELECT 1 FROM email.provider_events WHERE email = $1', [email])).toHaveLength(0);
+        expect(await sql('SELECT 1 FROM email.send_messages WHERE email = $1', [email])).toHaveLength(0);
+        expect(await sql('SELECT 1 FROM sales.orders WHERE email = $1', [email])).toHaveLength(0);
+        expect(await sql('SELECT 1 FROM contacts.contacts WHERE email = $1', [email])).toHaveLength(0);
+      }
+      expect(await sql('SELECT 1 FROM leads.missed_calls WHERE from_phone = $1', [a!.phone])).toHaveLength(0);
+      const [run] = await sql<{ phone: string | null; answers: unknown; state: string }>('SELECT phone, answers, state FROM leads.qualifying_runs WHERE contact_id = $1', [contact.id]);
+      expect(run).toMatchObject({ phone: null, answers: {}, state: 'expired' });
+      const [submission] = await sql<{ answers: Record<string, unknown>; ip: string | null; user_agent: string | null }>('SELECT answers, ip, user_agent FROM forms.submissions WHERE contact_id = $1', [contact.id]);
+      const kept = formAnswers.fields.filter((field) => ['number', 'select', 'multi_select', 'checkbox'].includes(field.type)).map((field) => field.key);
+      expect(Object.keys(submission!.answers).sort()).toEqual(kept.sort());
+      expect(submission).toMatchObject({ ip: null, user_agent: null });
+      // The merged contact is erased too (it keeps its merge link), and tombstones keep both people's addresses out.
+      const [mergedRow] = await sql<{ merged_into: string; erased_at: Date | null; phone: string | null }>('SELECT merged_into, erased_at, phone FROM contacts.contacts WHERE id = $1', [merged.id]);
+      expect(mergedRow).toMatchObject({ merged_into: contact.id, phone: null });
+      expect(mergedRow!.erased_at).not.toBeNull();
+      expect(await sql('SELECT 1 FROM contacts.tombstones WHERE contact_id = $1', [contact.id])).toHaveLength(4);
+    });
+
+    it('QA-21: an open or click that arrives after the erasure is kept without the address, and journeys never see it', async () => {
+      const contact = await newContact();
+      const [stored] = await sql<{ email: string }>('SELECT email FROM contacts.contacts WHERE id = $1', [contact.id]);
+      const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
+      await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+      const [config] = await sql<{ id: string; tenant_id: string; provider: string; mode: string; brand_id: string }>(`SELECT id, tenant_id, provider, mode, brand_id FROM email.provider_configs WHERE tenant_id = $1 LIMIT 1`, [LOTUS_ID]);
+      const eventId = `qa-late-${unique()}`;
+      await app.get(EmailEventsService).ingest(config! as never, [
+        { eventId, type: 'opened', email: stored!.email, bounce: null, messageId: null, occurredAt: null, url: null, reason: null } as never,
+      ]);
+      const [event] = await sql<{ id: string; email: string }>('SELECT id, email FROM email.provider_events WHERE event_id = $1', [eventId]);
+      expect(event!.email).toBe('erased@erased.invalid');
+      expect(await sql('SELECT 1 FROM email.provider_events WHERE email = $1', [stored!.email])).toHaveLength(0);
+      expect(await sql('SELECT 1 FROM journeys.events WHERE email = $1 OR email LIKE $2', [stored!.email, '%@erased.invalid'])).toHaveLength(0);
     });
 
     it('objection and withdrawal record a status for every purpose; preference-page requests wait for confirmation', async () => {

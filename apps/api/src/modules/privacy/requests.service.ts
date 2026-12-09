@@ -11,7 +11,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ConsentService } from '../contacts/consent.service.js';
 import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { isUuid, objectWithOnly, PURPOSES } from '../contacts/contact-input.js';
-import { addTombstones } from '../contacts/tombstones.js';
+import { addTombstones, ERASED_EMAIL } from '../contacts/tombstones.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { privacyOf } from '../country-packs/pack-types.js';
 import type { CompanyContext } from '../identity/session-context.js';
@@ -142,6 +142,9 @@ const PRIVACY_DUE_DEFINITION = (onApproved: RequestTypeDefinition['onApproved'])
  * (`privacy.rightsResponseDays`); export (JSON, PDF), erasure with a tombstone, objection and
  * withdrawal act on the contact; requests due within 3 days or overdue raise an Inbox item.
  */
+/** A contact being erased: the person, or a contact merged into them (QA-22). */
+type ErasedPerson = { id: string; email: string | null; phone: string | null; whatsapp: string | null };
+
 @Injectable()
 export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('RightsRequests');
@@ -619,106 +622,27 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       if (row.status === 'completed' || row.status === 'rejected') throw new ApiError(409, 'privacy_request_closed');
       if (row.type !== 'erasure') throw new ApiError(409, 'privacy_wrong_type');
       this.refuseUnconfirmed(row);
-      const { rows } = await client.query<{ email: string | null; phone: string | null; whatsapp: string | null; erased_at: Date | null }>(
-        'SELECT email, phone, whatsapp, erased_at FROM contacts.contacts WHERE id = $1 FOR UPDATE',
-        [row.contact_id],
-      );
-      const contact = rows[0]!;
-      if (contact.erased_at) throw new ApiError(409, 'contact_erased');
+      const { rows } = await client.query<{ erased_at: Date | null }>('SELECT erased_at FROM contacts.contacts WHERE id = $1 FOR UPDATE', [row.contact_id]);
+      if (rows[0]!.erased_at) throw new ApiError(409, 'contact_erased');
+      // QA-22: contacts merged into this person (at any depth) are the same person: their records go too.
+      const people = (
+        await client.query<ErasedPerson>(
+          `WITH RECURSIVE merged AS (SELECT $1::uuid AS id UNION SELECT c.id FROM contacts.contacts c JOIN merged m ON c.merged_into = m.id)
+           SELECT c.id, c.email, c.phone, c.whatsapp FROM contacts.contacts c JOIN merged USING (id) ORDER BY (c.id = $1) DESC FOR UPDATE OF c`,
+          [row.contact_id],
+        )
+      ).rows;
+      const emails = [...new Set(people.map((person) => person.email).filter((email): email is string => !!email))];
+      const allPhones = [...new Set(people.flatMap((person) => [person.phone, person.whatsapp]).filter((phone): phone is string => !!phone))];
       const tombstones = await addTombstones(client, row.contact_id, [
-        ...(contact.email ? [{ kind: 'email' as const, value: contact.email }] : []),
-        ...[...new Set([contact.phone, contact.whatsapp].filter((phone): phone is string => !!phone))].map((value) => ({ kind: 'phone' as const, value })),
+        ...emails.map((value) => ({ kind: 'email' as const, value })),
+        ...allPhones.map((value) => ({ kind: 'phone' as const, value })),
       ]);
-      await client.query(
-        `UPDATE contacts.contacts SET first_name = NULL, last_name = NULL, display_name = 'erased', email = NULL, phone = NULL, whatsapp = NULL,
-           city = NULL, company_name = NULL, custom = '{}', tags = '{}', crm_id = NULL, owner_id = NULL, status = 'archived',
-           archived_at = coalesce(archived_at, now()), erased_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`,
-        [row.contact_id, company.userId],
-      );
-      const blanked = await client.query(`UPDATE contacts.events SET summary = '{"erased": true}'::jsonb WHERE contact_id = $1 AND summary <> '{}'::jsonb`, [row.contact_id]);
-      await client.query('UPDATE contacts.preference_tokens SET revoked_at = now() WHERE contact_id = $1 AND revoked_at IS NULL', [row.contact_id]);
-      // Request notes may name the person: cleared on every request about them.
-      await client.query('UPDATE privacy.requests SET details = NULL WHERE contact_id = $1', [row.contact_id]);
-      // M07-01: their WhatsApp / SMS replies (kept for the shared inbox) go too.
-      const replies = await client.query('DELETE FROM messaging.inbound_messages WHERE contact_id = $1', [row.contact_id]);
-      // M07-03: the number a broadcast went to is blanked (the delivery row itself stays for the report).
-      await client.query('UPDATE messaging.broadcast_recipients SET phone = NULL WHERE contact_id = $1', [row.contact_id]);
-      // M07-04: their conversations (with notes) go; the text of messages sent to them is blanked;
-      // leads and tasks made from their chats keep only the fact that they existed.
-      const phones = [...new Set([contact.phone, contact.whatsapp].filter((phone): phone is string => !!phone))];
-      const conversations = await client.query('DELETE FROM messaging.conversations WHERE contact_id = $1 OR phone = ANY($2::text[])', [row.contact_id, phones]);
-      await client.query('DELETE FROM messaging.inbound_messages WHERE from_phone = ANY($1::text[])', [phones]);
-      await client.query('UPDATE messaging.messages SET body = NULL, to_phone = NULL WHERE contact_id = $1 AND (body IS NOT NULL OR to_phone IS NOT NULL)', [row.contact_id]);
-      if (phones.length) await client.query('UPDATE messaging.provider_events SET phone = NULL WHERE phone = ANY($1::text[])', [phones]);
-      // QA-01: the address on each email sent to them is replaced (the delivery row stays for the report;
-      // the column is required and unique per send, so each row gets its own placeholder); journey
-      // events about them lose the address and their details; form answers lose the confirmation address.
-      await client.query(`UPDATE email.send_messages SET email = 'erased-' || id || '@erased.invalid', updated_at = now() WHERE contact_id = $1 AND email NOT LIKE 'erased-%@erased.invalid'`, [row.contact_id]);
-      await client.query(
-        `UPDATE journeys.events SET email = NULL, data = '{}'::jsonb WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)`,
-        [row.contact_id, contact.email ?? null],
-      );
-      await client.query('UPDATE forms.submissions SET confirm_email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)', [row.contact_id, contact.email ?? null]);
-      // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
-      // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
-      // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).
-      await client.query(
-        `UPDATE pipeline.records SET title = 'erased', note = NULL, details = '{}', ai_summary = '{}', ai_line = '{}', click_ids = '{}'::jsonb,
-                utm = utm - 'utm_term' - 'utm_content' - 'utm_id' - 'gclid' - 'fbclid' - 'li_fat_id',
-                ad = CASE WHEN ad IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object('platform', ad->'platform', 'campaignId', ad->'campaignId', 'campaignName', ad->'campaignName')) END,
-                updated_at = now() WHERE contact_id = $1`,
-        [row.contact_id],
-      );
-      // The page address of their form answers can carry the click id (?gclid=…): it goes, with the referrer and the same UTM parts.
-      await client.query(`UPDATE forms.submissions SET page = NULL, referrer = NULL, utm = utm - 'utm_term' - 'utm_content' - 'utm_id' WHERE contact_id = $1`, [row.contact_id]);
-      await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [row.contact_id]);
-      // M14-01: their event registrations keep only the fact (status, check-in); name, email, consent words and held answers go.
-      await client.query(
-        `UPDATE events.registrations SET display_name = 'erased', email = NULL, held_intake = NULL, confirm_hash = NULL, consents = '[]'::jsonb, utm = '{}'::jsonb, ip = NULL, user_agent = NULL,
-                status = CASE WHEN status = 'awaiting_email' THEN 'cancelled' ELSE status END, cancelled_at = CASE WHEN status = 'awaiting_email' THEN now() ELSE cancelled_at END,
-                cancelled_by = CASE WHEN status = 'awaiting_email' THEN 'event' ELSE cancelled_by END, updated_at = now()
-          WHERE contact_id = $1 OR (contact_id IS NULL AND $2::text IS NOT NULL AND email = $2)`,
-        [row.contact_id, contact.email ?? null],
-      );
-      // M15 (WD-212): their loyalty membership closes (its referral code and short link stop); the
-      // points ledger keeps only amounts and ids (its free-text notes are blanked); the device and
-      // network hashes of their referrals go.
-      await client.query(`SELECT loyalty.erase_ledger_notes($1)`, [row.contact_id]);
-      await client.query(`UPDATE tracking.links SET status = 'archived' WHERE id IN (SELECT referral_link_id FROM loyalty.members WHERE contact_id = $1 AND referral_link_id IS NOT NULL)`, [row.contact_id]);
-      await client.query(`UPDATE loyalty.members SET status = 'closed', referral_code = NULL, referral_short_url = NULL, updated_at = now() WHERE contact_id = $1`, [row.contact_id]);
-      await client.query(
-        `UPDATE loyalty.referrals SET device_hash = NULL, ip_hash = NULL, updated_at = now()
-          WHERE friend_contact_id = $1 OR referrer_member_id IN (SELECT id FROM loyalty.members WHERE contact_id = $1)`,
-        [row.contact_id],
-      );
-      // M16 (WD-217): their survey answers stay for the scores but are unlinked from them and lose
-      // every free-text comment; their invites stop working and no longer name them (or carry a time).
-      await client.query(
-        `UPDATE surveys.responses r SET contact_id = NULL, invite_id = NULL,
-                answers = coalesce((SELECT jsonb_object_agg(a.key, a.value) FROM jsonb_each(r.answers) a
-                                     WHERE a.key NOT IN (SELECT q ->> 'key' FROM surveys.surveys s, jsonb_array_elements(s.questions) q WHERE s.id = r.survey_id AND q ->> 'type' = 'text')), '{}'::jsonb)
-          WHERE r.contact_id = $1`,
-        [row.contact_id],
-      );
-      await client.query(`UPDATE surveys.invites SET token_hash = NULL, answered_at = NULL, contact_id = NULL WHERE contact_id = $1`, [row.contact_id]);
-      // M17 (WD-222): their predicted scores and send-time profiles go (both are profiling about the person).
-      await client.query('DELETE FROM predict.scores WHERE contact_id = $1', [row.contact_id]);
-      await client.query('DELETE FROM predict.send_times WHERE contact_id = $1', [row.contact_id]);
-      // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
-      // every item of the same person on the same account, not only the one the lead came from.
-      await client.query(
-        `DELETE FROM social.inbox_items i USING (SELECT DISTINCT account_id, author_id FROM social.inbox_items WHERE contact_id = $1) p
-          WHERE i.account_id = p.account_id AND i.author_id = p.author_id`,
-        [row.contact_id],
-      );
-      await client.query('DELETE FROM social.inbox_items WHERE contact_id = $1', [row.contact_id]);
-      // M07-07: their push subscriptions stop and lose the device address and keys.
-      await client.query(`UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, now()), endpoint = 'https://erased.invalid/' || id, p256dh = NULL, auth = NULL WHERE contact_id = $1`, [row.contact_id]);
-      // M11-01: their website visits (visitor ids and every page view / event of them) go; their
-      // cookie banner choices stay as anonymous proofs (no longer linked to them).
-      const visits = await client.query('DELETE FROM tracking.events WHERE visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [row.contact_id]);
-      await client.query('UPDATE tracking.consent_proofs SET contact_id = NULL, visitor_id = NULL WHERE contact_id = $1 OR visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [row.contact_id]);
-      await client.query('DELETE FROM tracking.visitors WHERE contact_id = $1', [row.contact_id]);
+      const totals = { blanked: 0, replies: 0, conversations: 0, visits: 0 };
+      for (const person of people) {
+        const counts = await this.eraseRecords(client, person, company.userId);
+        for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += counts[key];
+      }
       await this.history(client, row.id, 'erased', null, company.userName);
       // The audit entry says what was erased, never the erased values.
       await this.audit.record(client, {
@@ -727,10 +651,11 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
         after: {
           request: `#${row.seq}`,
           fieldsErased: ['firstName', 'lastName', 'displayName', 'email', 'phone', 'whatsapp', 'city', 'companyName', 'custom', 'tags'],
-          eventsBlanked: blanked.rowCount ?? 0,
-          repliesDeleted: replies.rowCount ?? 0,
-          conversationsDeleted: conversations.rowCount ?? 0,
-          websiteVisitsDeleted: visits.rowCount ?? 0,
+          eventsBlanked: totals.blanked,
+          repliesDeleted: totals.replies,
+          conversationsDeleted: totals.conversations,
+          websiteVisitsDeleted: totals.visits,
+          mergedContactsErased: people.length - 1,
           tombstones,
           consentRecordsKept: true,
         },
@@ -738,5 +663,118 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       await this.close(client, company, row, 'completed', null);
     });
     return this.get(company, id);
+  }
+
+  /** QA-22: one contact's records (the erased person, or a contact merged into them). Returns counts for the audit entry. */
+  private async eraseRecords(client: pg.PoolClient, person: ErasedPerson, userId: string): Promise<{ blanked: number; replies: number; conversations: number; visits: number }> {
+    await client.query(
+      `UPDATE contacts.contacts SET first_name = NULL, last_name = NULL, display_name = 'erased', email = NULL, phone = NULL, whatsapp = NULL,
+         city = NULL, company_name = NULL, custom = '{}', tags = '{}', crm_id = NULL, owner_id = NULL, status = 'archived',
+         archived_at = coalesce(archived_at, now()), erased_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`,
+      [person.id, userId],
+    );
+    const blanked = await client.query(`UPDATE contacts.events SET summary = '{"erased": true}'::jsonb WHERE contact_id = $1 AND summary <> '{}'::jsonb`, [person.id]);
+    await client.query('UPDATE contacts.preference_tokens SET revoked_at = now() WHERE contact_id = $1 AND revoked_at IS NULL', [person.id]);
+    // Request notes may name the person: cleared on every request about them.
+    await client.query('UPDATE privacy.requests SET details = NULL WHERE contact_id = $1', [person.id]);
+    // M07-01: their WhatsApp / SMS replies (kept for the shared inbox) go too.
+    const replies = await client.query('DELETE FROM messaging.inbound_messages WHERE contact_id = $1', [person.id]);
+    const phones = [...new Set([person.phone, person.whatsapp].filter((phone): phone is string => !!phone))];
+    // M07-03: the number a broadcast went to is blanked (the delivery row itself stays for the report).
+    await client.query('UPDATE messaging.broadcast_recipients SET phone = NULL WHERE contact_id = $1', [person.id]);
+    // M07-04: their conversations (with notes) go; the text of messages sent to them is blanked;
+    // leads and tasks made from their chats keep only the fact that they existed.
+    const conversations = await client.query('DELETE FROM messaging.conversations WHERE contact_id = $1 OR phone = ANY($2::text[])', [person.id, phones]);
+    await client.query('DELETE FROM messaging.inbound_messages WHERE from_phone = ANY($1::text[])', [phones]);
+    await client.query('UPDATE messaging.messages SET body = NULL, to_phone = NULL WHERE contact_id = $1 AND (body IS NOT NULL OR to_phone IS NOT NULL)', [person.id]);
+    if (phones.length) await client.query('UPDATE messaging.provider_events SET phone = NULL WHERE phone = ANY($1::text[])', [phones]);
+    // QA-01: the address on each email sent to them is replaced (the delivery row stays for the report;
+    // the column is required and unique per send, so each row gets its own placeholder); journey
+    // events about them lose the address and their details; form answers lose the confirmation address.
+    await client.query(`UPDATE email.send_messages SET email = 'erased-' || id || '@erased.invalid', updated_at = now() WHERE contact_id = $1 AND email NOT LIKE 'erased-%@erased.invalid'`, [person.id]);
+    await client.query(
+      `UPDATE journeys.events SET email = NULL, data = '{}'::jsonb WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)`,
+      [person.id, person.email ?? null],
+    );
+    // QA-02: the provider's delivery / open / click history keyed by their address, the missed calls
+    // from their numbers, their lead-qualifying chats (stopped) and the address on their orders.
+    if (person.email) await client.query('UPDATE email.provider_events SET email = $2 WHERE email = $1', [person.email, ERASED_EMAIL]);
+    if (phones.length) await client.query('UPDATE leads.missed_calls SET from_phone = NULL WHERE from_phone = ANY($1::text[])', [phones]);
+    await client.query(
+      `UPDATE leads.qualifying_runs SET phone = NULL, answers = '{}'::jsonb, state = CASE WHEN state IN ('queued', 'waiting') THEN 'expired' ELSE state END, updated_at = now() WHERE contact_id = $1`,
+      [person.id],
+    );
+    await client.query('UPDATE sales.orders SET email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)', [person.id, person.email ?? null]);
+    await client.query('UPDATE forms.submissions SET confirm_email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)', [person.id, person.email ?? null]);
+    // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
+    // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
+    // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).
+    await client.query(
+      `UPDATE pipeline.records SET title = 'erased', note = NULL, details = '{}', ai_summary = '{}', ai_line = '{}', click_ids = '{}'::jsonb,
+              utm = utm - 'utm_term' - 'utm_content' - 'utm_id' - 'gclid' - 'fbclid' - 'li_fat_id',
+              ad = CASE WHEN ad IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object('platform', ad->'platform', 'campaignId', ad->'campaignId', 'campaignName', ad->'campaignName')) END,
+              updated_at = now() WHERE contact_id = $1`,
+      [person.id],
+    );
+    // The page address of their form answers can carry the click id (?gclid=…): it goes, with the referrer and the same UTM parts.
+    // QA-20 (as WD-217 for surveys): their answers keep only number and choice fields (for the form's
+    // figures); typed text, email, phone, date and hidden fields go, as do the device details.
+    await client.query(
+      `UPDATE forms.submissions s SET page = NULL, referrer = NULL, utm = utm - 'utm_term' - 'utm_content' - 'utm_id', ip = NULL, user_agent = NULL, fingerprint = NULL, held_intake = NULL,
+              answers = coalesce((SELECT jsonb_object_agg(a.key, a.value) FROM jsonb_each(s.answers) a
+                                   WHERE a.key IN (SELECT f ->> 'key' FROM forms.versions v, jsonb_array_elements(v.definition -> 'fields') f
+                                                    WHERE v.form_id = s.form_id AND v.version = s.version AND f ->> 'type' IN ('number', 'select', 'multi_select', 'checkbox'))), '{}'::jsonb)
+        WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)`,
+      [person.id, person.email ?? null],
+    );
+    await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [person.id]);
+    // M14-01: their event registrations keep only the fact (status, check-in); name, email, consent words and held answers go.
+    await client.query(
+      `UPDATE events.registrations SET display_name = 'erased', email = NULL, held_intake = NULL, confirm_hash = NULL, consents = '[]'::jsonb, utm = '{}'::jsonb, ip = NULL, user_agent = NULL,
+              status = CASE WHEN status = 'awaiting_email' THEN 'cancelled' ELSE status END, cancelled_at = CASE WHEN status = 'awaiting_email' THEN now() ELSE cancelled_at END,
+              cancelled_by = CASE WHEN status = 'awaiting_email' THEN 'event' ELSE cancelled_by END, updated_at = now()
+        WHERE contact_id = $1 OR (contact_id IS NULL AND $2::text IS NOT NULL AND email = $2)`,
+      [person.id, person.email ?? null],
+    );
+    // M15 (WD-212): their loyalty membership closes (its referral code and short link stop); the
+    // points ledger keeps only amounts and ids (its free-text notes are blanked); the device and
+    // network hashes of their referrals go.
+    await client.query(`SELECT loyalty.erase_ledger_notes($1)`, [person.id]);
+    await client.query(`UPDATE tracking.links SET status = 'archived' WHERE id IN (SELECT referral_link_id FROM loyalty.members WHERE contact_id = $1 AND referral_link_id IS NOT NULL)`, [person.id]);
+    await client.query(`UPDATE loyalty.members SET status = 'closed', referral_code = NULL, referral_short_url = NULL, updated_at = now() WHERE contact_id = $1`, [person.id]);
+    await client.query(
+      `UPDATE loyalty.referrals SET device_hash = NULL, ip_hash = NULL, updated_at = now()
+        WHERE friend_contact_id = $1 OR referrer_member_id IN (SELECT id FROM loyalty.members WHERE contact_id = $1)`,
+      [person.id],
+    );
+    // M16 (WD-217): their survey answers stay for the scores but are unlinked from them and lose
+    // every free-text comment; their invites stop working and no longer name them (or carry a time).
+    await client.query(
+      `UPDATE surveys.responses r SET contact_id = NULL, invite_id = NULL,
+              answers = coalesce((SELECT jsonb_object_agg(a.key, a.value) FROM jsonb_each(r.answers) a
+                                   WHERE a.key NOT IN (SELECT q ->> 'key' FROM surveys.surveys s, jsonb_array_elements(s.questions) q WHERE s.id = r.survey_id AND q ->> 'type' = 'text')), '{}'::jsonb)
+        WHERE r.contact_id = $1`,
+      [person.id],
+    );
+    await client.query(`UPDATE surveys.invites SET token_hash = NULL, answered_at = NULL, contact_id = NULL WHERE contact_id = $1`, [person.id]);
+    // M17 (WD-222): their predicted scores and send-time profiles go (both are profiling about the person).
+    await client.query('DELETE FROM predict.scores WHERE contact_id = $1', [person.id]);
+    await client.query('DELETE FROM predict.send_times WHERE contact_id = $1', [person.id]);
+    // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
+    // every item of the same person on the same account, not only the one the lead came from.
+    await client.query(
+      `DELETE FROM social.inbox_items i USING (SELECT DISTINCT account_id, author_id FROM social.inbox_items WHERE contact_id = $1) p
+        WHERE i.account_id = p.account_id AND i.author_id = p.author_id`,
+      [person.id],
+    );
+    await client.query('DELETE FROM social.inbox_items WHERE contact_id = $1', [person.id]);
+    // M07-07: their push subscriptions stop and lose the device address and keys.
+    await client.query(`UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, now()), endpoint = 'https://erased.invalid/' || id, p256dh = NULL, auth = NULL WHERE contact_id = $1`, [person.id]);
+    // M11-01: their website visits (visitor ids and every page view / event of them) go; their
+    // cookie banner choices stay as anonymous proofs (no longer linked to them).
+    const visits = await client.query('DELETE FROM tracking.events WHERE visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [person.id]);
+    await client.query('UPDATE tracking.consent_proofs SET contact_id = NULL, visitor_id = NULL WHERE contact_id = $1 OR visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [person.id]);
+    await client.query('DELETE FROM tracking.visitors WHERE contact_id = $1', [person.id]);
+    return { blanked: blanked.rowCount ?? 0, replies: replies.rowCount ?? 0, conversations: conversations.rowCount ?? 0, visits: visits.rowCount ?? 0 };
   }
 }

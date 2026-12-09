@@ -47,7 +47,7 @@ type NumberRow = {
   created_at: Date;
 };
 
-type CallRow = { id: string; number_id: string; call_id: string; from_phone: string; lead_id: string | null; outcome: string; called_at: Date; auto_reply: { status?: string; channel?: string } | null; auto_reply_due_at: Date | null };
+type CallRow = { id: string; number_id: string; call_id: string; from_phone: string | null; lead_id: string | null; outcome: string; called_at: Date; auto_reply: { status?: string; channel?: string } | null; auto_reply_due_at: Date | null };
 export type MissedCallCounts = { received: number; created: number; updated: number; repeat: number; held: number; invalid: number };
 
 @Injectable()
