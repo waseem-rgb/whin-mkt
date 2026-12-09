@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InboxController } from './inbox.controller.js';
 import { InboxService } from './inbox.service.js';
+import { SendApprovals } from './send-approval.js';
 import { SampleAgentProposalType } from './sample-agent-proposal.js';
 
 /**
@@ -11,7 +12,7 @@ import { SampleAgentProposalType } from './sample-agent-proposal.js';
 @Module({
   imports: [IdentityModule],
   controllers: [InboxController],
-  providers: [InboxService, SampleAgentProposalType],
-  exports: [InboxService],
+  providers: [InboxService, SampleAgentProposalType, SendApprovals],
+  exports: [InboxService, SendApprovals],
 })
 export class InboxModule {}

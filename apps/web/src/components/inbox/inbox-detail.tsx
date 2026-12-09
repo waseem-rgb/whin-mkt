@@ -13,6 +13,8 @@ import { historyKey, type InboxDetail as Detail, STATUS_TONES, statusKey } from 
 import { ContentReview } from '@/components/templates/content-review';
 import { type InboxFormat, requesterText, useInboxFormat } from './inbox-format';
 
+const SEND_PAGES: Record<string, string> = { email_send: '/campaigns/sends', messaging_broadcast: '/campaigns/broadcasts', push_send: '/campaigns/push' };
+
 type Action = 'approve' | 'send-back' | 'reject' | 'resubmit' | 'withdraw';
 
 const DONE: Record<Action, MessageKey> = {
@@ -198,6 +200,14 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
             <Card title={t('inbox.weeklyReport')} icon="reports">
               <Link href={`/analytics/reports/${request.record.id}`} className={buttonClass('primary', 'sm')}>
                 {t('inbox.openWeeklyReport')}
+              </Link>
+            </Card>
+          )}
+          {/* WD-227: a send waiting for approval opens on its own page. */}
+          {request.type === 'send.approval' && request.record.id && SEND_PAGES[request.record.type] && (
+            <Card title={t('inbox.send')} icon="mail">
+              <Link href={`${SEND_PAGES[request.record.type]}/${request.record.id}`} className={buttonClass('primary', 'sm')}>
+                {t('inbox.openSend')}
               </Link>
             </Card>
           )}

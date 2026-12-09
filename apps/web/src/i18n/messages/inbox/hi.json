@@ -98,5 +98,7 @@
   "inbox.reason": "कारण",
   "inbox.reasonRequired": "बताएँ कि इसे क्यों अस्वीकार किया गया।",
   "inbox.weeklyReport": "साप्ताहिक रिपोर्ट",
-  "inbox.openWeeklyReport": "पूरी रिपोर्ट खोलें"
+  "inbox.openWeeklyReport": "पूरी रिपोर्ट खोलें",
+  "inbox.send": "भेजना",
+  "inbox.openSend": "भेजना खोलें"
 }

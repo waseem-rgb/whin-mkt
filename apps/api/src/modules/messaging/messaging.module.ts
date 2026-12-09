@@ -25,6 +25,7 @@ import { IntegrationsModule } from '../integrations/integrations.module.js';
 import { ConversationsController } from './conversations.controller.js';
 import { ConversationsService } from './conversations.service.js';
 import { PipelineService } from './pipeline.service.js';
+import { InboxModule } from '../inbox/inbox.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
@@ -36,7 +37,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * (M07-03), templates (M07-02) and the inbox (M07-04) build on MessagingSendService and the adapters.
  */
 @Module({
-  imports: [IdentityModule, AiModule, ComplianceModule, ContactsModule, ContentModule, CountryPacksModule, IntegrationsModule, PrivacyModule, SegmentsModule],
+  imports: [IdentityModule, InboxModule, AiModule, ComplianceModule, ContactsModule, ContentModule, CountryPacksModule, IntegrationsModule, PrivacyModule, SegmentsModule],
   controllers: [MessagingController, WhatsAppController, BroadcastsController, ConversationsController],
   providers: [
     MessagingChannelsService,

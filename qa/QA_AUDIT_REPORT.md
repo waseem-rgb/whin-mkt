@@ -132,3 +132,10 @@ Branch `qa/rest-2026-12-10`. Build passes; full suite 2,296/2,296 (node 13, whin
 - **QA-19:** weak assertions tightened. TOTP lockout test added.
 - **QA-24:** erasure finds held form answers by phone and email too.
 - **QA-11:** could not reproduce in 4 full runs.
+
+## Final round (10 Dec)
+Branch `qa/final-2026-12-10`.
+- **QA-07:** `pnpm audit` reports no known vulnerabilities. node-pg-migrate went to 9.0.1, and glob/minimatch overrides were added. archiver never calls glob.
+- **QA-16:** a finished send keeps its final totals (migration 1770900000000), so the lists count only sends still running.
+- **QA-14:** a send outside a campaign that is over the sender's limit now waits for approval in the Inbox, instead of being refused (migration 1771000000000, WD-227). This applies to email, WhatsApp/SMS and push. The send page shows "Awaiting approval", and the Inbox links to the send.
+- QA-11 (flaky web tests) is still not reproduced. No open defects remain.

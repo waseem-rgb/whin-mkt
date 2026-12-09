@@ -206,5 +206,9 @@
   "sends.unsubscribe.failed": "لم ينجح ذلك. حاول مرة أخرى بعد قليل.",
   "sends.unsubscribe.invalidTitle": "هذا الرابط لا يعمل",
   "sends.unsubscribe.invalidText": "قد يكون ناقصًا. استخدم الرابط في البريد مرة أخرى.",
-  "sends.test.person": "{name}، {email}"
+  "sends.test.person": "{name}، {email}",
+  "sends.status.awaitingApproval": "بانتظار الاعتماد",
+  "sends.awaiting.title": "بانتظار الاعتماد",
+  "sends.awaiting.text": "يصل هذا إلى عدد أكبر من الأشخاص مما يسمح به حدّك، لذا ينتظر في صندوق الوارد شخصًا يغطي حده هذا العدد. بعد الاعتماد يُرسَل في موعده، أو فورًا إذا فات الموعد. الإلغاء يعيده إلى مسودة.",
+  "sends.toast.awaiting": "أُرسل للاعتماد في صندوق الوارد"
 }

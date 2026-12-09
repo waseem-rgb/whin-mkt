@@ -99,7 +99,7 @@ export function PushList(props: { items: PushSummary[]; canSend: boolean; timeZo
               label={t('push.col.status')}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              options={[{ value: '', label: t('push.list.allStatuses') }, ...(['draft', 'scheduled', 'sending', 'sent', 'cancelled'] as const).map((item) => ({ value: item, label: t(pushStatusKey(item)) }))]}
+              options={[{ value: '', label: t('push.list.allStatuses') }, ...(['draft', 'awaiting_approval', 'scheduled', 'sending', 'sent', 'cancelled'] as const).map((item) => ({ value: item, label: t(pushStatusKey(item)) }))]}
             />
           }
         />
@@ -204,7 +204,7 @@ export function PushPage(props: { push: PushSend; options: PushOptions | null; t
   const p = props.push;
   const [cancel, setCancel] = useState(false);
   useEffect(() => {
-    if (p.status !== 'sending' && p.status !== 'scheduled') return;
+    if (p.status !== 'sending' && p.status !== 'scheduled' && p.status !== 'awaiting_approval') return;
     const timer = setInterval(() => router.refresh(), 5000);
     return () => clearInterval(timer);
   }, [p.status, router]);
@@ -244,6 +244,7 @@ export function PushPage(props: { push: PushSend; options: PushOptions | null; t
           </>
         }
       />
+      {p.status === 'awaiting_approval' && <SupportBanner tone="info" icon="clock" title={t('push.awaiting.title')} text={t('push.awaiting.text')} />}
       <div className="send-layout">
         <div className="send-stack">
           {p.status === 'draft' && p.can.edit && props.options ? <PushForm options={props.options} push={p} /> : <Summary push={p} timeZone={props.timeZone} />}
@@ -360,7 +361,7 @@ function Schedule(props: { push: PushSend; timeZone: string }) {
       toast.show({ tone: 'error', message: result.problem.message });
       return;
     }
-    toast.show({ tone: 'success', message: when === 'now' ? t('push.toast.sending') : t('push.toast.scheduled') });
+    toast.show({ tone: 'success', message: result.data.status === 'awaiting_approval' ? t('push.toast.awaiting') : when === 'now' ? t('push.toast.sending') : t('push.toast.scheduled') });
     router.refresh();
   }
   return (

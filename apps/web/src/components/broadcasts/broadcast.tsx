@@ -467,7 +467,7 @@ function ScheduleCard(props: { broadcast: Broadcast; timeZone: string }) {
       return;
     }
     const moved = result.data.window ? t('broadcasts.toast.moved', { when: formatDateTime(t, result.data.window.first, result.data.window.timeZone) }) : null;
-    toast.show({ tone: 'success', message: moved ?? (when === 'now' ? t('broadcasts.toast.sending') : t('broadcasts.toast.scheduled')) });
+    toast.show({ tone: 'success', message: result.data.status === 'awaiting_approval' ? t('broadcasts.toast.awaiting') : (moved ?? (when === 'now' ? t('broadcasts.toast.sending') : t('broadcasts.toast.scheduled'))) });
     router.refresh();
   }
   return (
@@ -674,7 +674,7 @@ export function BroadcastPage(props: { broadcast: Broadcast; options: BroadcastO
   }
   // A draft is edited only by people who may send; everyone else reads its facts.
   const draft = broadcast.status === 'draft' && broadcast.can.edit;
-  const pending = broadcast.status === 'scheduled' || broadcast.status === 'draft';
+  const pending = broadcast.status === 'scheduled' || broadcast.status === 'awaiting_approval' || broadcast.status === 'draft';
   const facts = [
     { id: 'channel', label: t('broadcasts.col.channel'), value: `${t(channelKey(broadcast.channel))} · ${t(categoryKey(broadcast.category))}` },
     { id: 'template', label: t('broadcasts.field.template'), value: <bdi>{t('broadcasts.field.templateOption', { name: broadcast.template.name, version: broadcast.template.version })}</bdi> },
@@ -705,7 +705,7 @@ export function BroadcastPage(props: { broadcast: Broadcast; options: BroadcastO
         actions={
           broadcast.can.cancel && (
             <Button variant="outline" icon="close" loading={busy} onClick={() => setCancelling(true)}>
-              {broadcast.status === 'scheduled' ? t('broadcasts.cancel.schedule') : t('broadcasts.cancel.sending')}
+              {broadcast.status !== 'sending' ? t('broadcasts.cancel.schedule') : t('broadcasts.cancel.sending')}
             </Button>
           )
         }
@@ -713,6 +713,7 @@ export function BroadcastPage(props: { broadcast: Broadcast; options: BroadcastO
       {!broadcast.template.approved && <SupportBanner tone="warning" icon="error" title={t('broadcasts.notApproved.title')} text={t('broadcasts.notApproved.text')} />}
       {broadcast.channel === 'whatsapp' && broadcast.template.meta?.status !== 'approved' && <SupportBanner tone="warning" icon="error" title={t('broadcasts.notAtMeta.title')} text={t('broadcasts.notAtMeta.text')} />}
       {broadcast.channel === 'sms' && broadcast.country === 'IN' && !broadcast.template.dlt.templateId && <SupportBanner tone="warning" icon="error" title={t('broadcasts.dlt.missingTitle')} text={t('broadcasts.dlt.missingText')} />}
+      {broadcast.status === 'awaiting_approval' && <SupportBanner tone="info" icon="clock" title={t('broadcasts.awaiting.title')} text={t('broadcasts.awaiting.text')} />}
       {broadcast.waitingForCampaign && <SupportBanner tone="warning" icon="clock" title={t('broadcasts.waitingCampaign.title')} text={t('broadcasts.waitingCampaign.text')} />}
       <WindowBanner broadcast={broadcast} />
       <div className={draft ? 'send-layout' : 'send-stack'}>
@@ -746,8 +747,8 @@ export function BroadcastPage(props: { broadcast: Broadcast; options: BroadcastO
         open={cancelling}
         onCancel={() => setCancelling(false)}
         onConfirm={() => void cancel()}
-        title={broadcast.status === 'scheduled' ? t('broadcasts.cancel.schedule') : t('broadcasts.cancel.sending')}
-        description={broadcast.status === 'scheduled' ? t('broadcasts.cancel.scheduleText') : t('broadcasts.cancel.sendingText')}
+        title={broadcast.status !== 'sending' ? t('broadcasts.cancel.schedule') : t('broadcasts.cancel.sending')}
+        description={broadcast.status !== 'sending' ? t('broadcasts.cancel.scheduleText') : t('broadcasts.cancel.sendingText')}
         confirmLabel={t('broadcasts.cancel.confirm')}
       />
     </>

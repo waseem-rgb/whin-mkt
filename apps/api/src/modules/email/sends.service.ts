@@ -30,9 +30,10 @@ import { type RenderKit, renderFor, valuesFor } from './send-render.js';
 import { ComplianceGuardService, type GuardSummary } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 import { mailboxUrl } from '../../mocks.js';
+import { SendApprovals } from '../inbox/send-approval.js';
 import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 
-export type SendStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
+export type SendStatus = 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type SendRow = {
   id: string;
   tenant_id: string;
@@ -53,6 +54,7 @@ export type SendRow = {
   subject: string;
   preheader: string;
   status: SendStatus;
+  inbox_request_id: string | null;
   scheduled_at: Date | null;
   time_zone: string;
   send_now: boolean;
@@ -149,6 +151,7 @@ export class SendsService {
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
+    @Inject(SendApprovals) private readonly approvals: SendApprovals,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -261,8 +264,10 @@ export class SendsService {
                 counts.sent, counts.total
            FROM email.sends s JOIN tenant.brands b ON b.id = s.brand_id
            LEFT JOIN campaigns.campaigns c ON c.id = s.campaign_id LEFT JOIN campaigns.activities a ON a.id = s.activity_id
-           -- QA-16: the messages of each send are counted in one pass (sent and total together).
-           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE m.status = 'sent'))::int AS sent, count(*)::int AS total FROM email.send_messages m WHERE m.send_id = s.id) counts
+           -- QA-16: a finished send keeps its final totals (migration 1770900000000); only sends still
+           -- running are counted live, in one pass.
+           LEFT JOIN LATERAL (SELECT (count(*) FILTER (WHERE m.status = 'sent'))::int AS sent, count(*)::int AS total FROM email.send_messages m WHERE m.send_id = s.id AND s.final_total IS NULL) live ON true
+           CROSS JOIN LATERAL (SELECT coalesce(s.final_sent, live.sent) AS sent, coalesce(s.final_total, live.total) AS total) counts
           WHERE ($1::uuid[] IS NULL OR s.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR s.campaign_id = $2)
           ORDER BY coalesce(s.scheduled_at, s.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId],
@@ -355,7 +360,7 @@ export class SendsService {
         can: {
           edit: editable && row.status === 'draft',
           schedule: editable && row.status === 'draft',
-          cancel: editable && (row.status === 'scheduled' || row.status === 'sending'),
+          cancel: editable && (row.status === 'awaiting_approval' || row.status === 'scheduled' || row.status === 'sending'),
           test: editable && row.status !== 'cancelled',
           seeAddresses: can(company, 'contacts:view'),
         },
@@ -740,7 +745,8 @@ export class SendsService {
     if (!gate.allowed) throw new ApiError(409, 'email_send_blocked', [], {}, { reasons: gate.reasons.map((reason) => reason.code) });
     const audience = await this.audience(company.tenantId, row);
     if (audience.willSend === 0) throw new ApiError(409, 'email_send_no_recipients', [], {}, { breakdown: audience });
-    if (!row.campaign_id) await this.limits.refuseSendOverLimit(company, audience.willSend);
+    // QA-14 (WD-227): outside a campaign, over the sender's audience limit it waits for approval.
+    const overLimit = row.campaign_id ? null : await this.limits.sendOverLimit(company, audience.willSend);
     // M07-08: the Compliance guard over the audience at schedule time (it runs again per message
     // when each one goes out). Kept with the send; nobody allowed → refused with the reasons.
     const recipients = (await this.consentedIds(company.tenantId, row.segment_id)).map((contactId) => ({ contactId }));
@@ -755,15 +761,24 @@ export class SendsService {
     await this.database.inTenant(company.tenantId, async (client) => {
       const locked = await this.row(client, company, id, true);
       if (locked.status !== 'draft') throw new ApiError(409, 'email_send_not_draft');
+      const requestId =
+        overLimit === null
+          ? null
+          : await this.approvals.raise(client, company, { kind: 'email_send', id: row.id, name: row.name, previousRequestId: locked.inbox_request_id }, { size: audience.willSend, limit: overLimit }, {
+              channel: 'Email',
+              recipients: String(audience.willSend),
+              when: input.when === 'now' ? 'As soon as approved' : `${at.toISOString()} (${timeZone})`,
+            });
+      const status = requestId ? 'awaiting_approval' : 'scheduled';
       await client.query(
-        `UPDATE email.sends SET status = 'scheduled', scheduled_at = $2, time_zone = $3, send_now = $4, sto = $5, subject = $6, preheader = $7, cancelled_at = NULL, updated_by = $8, compliance_summary = $9, updated_at = now() WHERE id = $1`,
-        [row.id, at, timeZone, input.when === 'now', sto, (kit.body.subject ?? '').slice(0, 300), (kit.body.preheader ?? '').slice(0, 300), company.userId, JSON.stringify(summary)],
+        `UPDATE email.sends SET status = $10, inbox_request_id = coalesce($11, inbox_request_id), scheduled_at = $2, time_zone = $3, send_now = $4, sto = $5, subject = $6, preheader = $7, cancelled_at = NULL, updated_by = $8, compliance_summary = $9, updated_at = now() WHERE id = $1`,
+        [row.id, at, timeZone, input.when === 'now', sto, (kit.body.subject ?? '').slice(0, 300), (kit.body.preheader ?? '').slice(0, 300), company.userId, JSON.stringify(summary), status, requestId],
       );
       await this.audit.record(client, {
-        action: input.when === 'now' ? 'send' : 'schedule',
+        action: requestId ? 'submit' : input.when === 'now' ? 'send' : 'schedule',
         record: { type: 'email_send', id: row.id, label: row.name },
         before: { status: 'draft' },
-        after: { status: 'scheduled', when: input.when as string, scheduledAt: at.toISOString(), timeZone, sendTimeOptimisation: sto, expectedRecipients: audience.willSend, complianceAllowed: summary.allow, complianceWarned: summary.warn, complianceBlocked: summary.block },
+        after: { status, when: input.when as string, scheduledAt: at.toISOString(), timeZone, sendTimeOptimisation: sto, expectedRecipients: audience.willSend, complianceAllowed: summary.allow, complianceWarned: summary.warn, complianceBlocked: summary.block },
       });
     });
     return this.get(company, id);
@@ -789,9 +804,11 @@ export class SendsService {
   async cancel(company: CompanyContext, id: string) {
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
-      if (row.status === 'scheduled') {
+      if (row.status === 'scheduled' || row.status === 'awaiting_approval') {
+        // WD-227: waiting for approval, its Inbox request is withdrawn too.
+        if (row.status === 'awaiting_approval') await this.approvals.withdraw(client, company, row.inbox_request_id);
         await client.query(`UPDATE email.sends SET status = 'draft', scheduled_at = NULL, send_now = false, sto = false, cancelled_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`, [row.id, company.userId]);
-        await this.audit.record(client, { action: 'cancel', record: { type: 'email_send', id: row.id, label: row.name }, before: { status: 'scheduled', scheduledAt: row.scheduled_at?.toISOString() ?? null }, after: { status: 'draft' } });
+        await this.audit.record(client, { action: 'cancel', record: { type: 'email_send', id: row.id, label: row.name }, before: { status: row.status, scheduledAt: row.scheduled_at?.toISOString() ?? null }, after: { status: 'draft' } });
         return;
       }
       if (row.status !== 'sending') throw new ApiError(409, 'email_send_not_cancellable');
