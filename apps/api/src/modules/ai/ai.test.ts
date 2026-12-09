@@ -88,6 +88,8 @@ describe('AI gateway (M02-01)', () => {
     expect(aiConfigFromEnv({ AI_PROVIDER: 'cerebras', CEREBRAS_API_KEY: 'k', ANTHROPIC_API_KEY: 'a', AI_FALLBACKS: 'anthropic' }).fallbacks).toEqual(['anthropic']);
     expect(aiConfigFromEnv({ AI_PROVIDER: 'fake', AI_RESIDENCY_DEV_ALLOW: 'on' }).residencyDevAllow).toBe(true);
     expect(aiConfigFromEnv({ AI_PROVIDER: 'fake', AI_RESIDENCY_DEV_ALLOW: 'on', NODE_ENV: 'production' }).residencyDevAllow).toBe(false);
+    // The hosted test site (made-up data only) may allow it.
+    expect(aiConfigFromEnv({ AI_PROVIDER: 'cerebras', CEREBRAS_API_KEY: 'test-key', AI_RESIDENCY_DEV_ALLOW: 'on', NODE_ENV: 'production', PILOT_MODE: 'true' }).residencyDevAllow).toBe(true);
     expect(() => loadConfig({ ...BASE_ENV, AI_PROVIDER: 'nonsense' })).toThrow(/AI_PROVIDER/);
     const production = { ...BASE_ENV, NODE_ENV: 'production', BETTER_AUTH_SECRET: 'p'.repeat(40), INTEGRATIONS_KEY: 'q'.repeat(40), WEB_ORIGIN: 'https://a.example', API_PUBLIC_URL: 'https://api.example' };
     expect(() => loadConfig({ ...production, AI_PROVIDER: 'cerebras' })).toThrow(/CEREBRAS_API_KEY/);

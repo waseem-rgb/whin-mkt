@@ -33,13 +33,6 @@ html[lang='hi'] {
   gap: var(--sp-3);
 }
 
-/* Hosted test site (PILOT_MODE): the strip on top of every page. */
-.pilot-banner .support-banner {
-  margin: 0;
-  border-radius: 0;
-  justify-content: center;
-}
-
 /* Platform admin portal (/platform). */
 .platform-totp-steps {
   display: grid;
