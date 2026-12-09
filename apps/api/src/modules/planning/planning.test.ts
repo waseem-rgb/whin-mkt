@@ -101,7 +101,7 @@ describe('Marketing plans over the API (M03-01, M03-02)', () => {
     const plan = (await manager.post('/v1/plans').send(lotusPlan({ goals: [{ metric: 'leads', target: 1000 }, { metric: 'revenue', target: '100' }, { metric: 'won_deals', target: 10 }, { metric: 'sqls', target: 5 }, { metric: 'roi', target: '10' }, { metric: 'custom', label: 'Store visits', target: '50' }] })).expect(201)).body;
     const bySource = Object.fromEntries(plan.progress.map((p: { source: string; goalId: string }, i: number) => [plan.version.goals[i].metric, p]));
     expect(bySource.leads.source).toBe('mkt_contacts');
-    expect(Number(bySource.leads.value)).toBeGreaterThanOrEqual(0);
+    expect(String(bySource.leads.value)).toMatch(/^\d+(\.\d+)?$/); // QA-19: a number, never NaN or negative
     expect(bySource.revenue.source).toBe('mkt_purchases');
     expect(bySource.won_deals.source).toBe('mkt_purchases');
     expect(bySource.sqls).toMatchObject({ value: null, source: 'lead_stages_later' });
