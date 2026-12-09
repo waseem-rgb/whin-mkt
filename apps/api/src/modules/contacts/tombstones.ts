@@ -40,8 +40,9 @@ export async function addTombstones(client: pg.PoolClient, contactId: string, va
 export async function erasedValues(client: pg.PoolClient, values: { kind: TombstoneKind; value: string }[]): Promise<Set<string>> {
   const found = new Set<string>();
   if (!values.length) return found;
-  const count = await client.query<{ n: number }>('SELECT count(*)::int AS n FROM contacts.tombstones');
-  if (!count.rows[0]!.n) return found;
+  // QA-24: a cheap "any at all?" first (most companies never erased anyone).
+  const any = await client.query<{ any: boolean }>('SELECT EXISTS (SELECT 1 FROM contacts.tombstones) AS any');
+  if (!any.rows[0]!.any) return found;
   const salt = await saltOf(client);
   const byHash = new Map(values.map((item) => [`${item.kind}:${hashWith(salt, item.kind, item.value)}`, `${item.kind}:${item.value}`]));
   const { rows } = await client.query<{ kind: TombstoneKind; hash: string }>(
