@@ -1,0 +1,29 @@
+# Docker build context for deploy/api.Dockerfile and deploy/web.Dockerfile (context = repository root).
+# Never secrets, never local build output, never screenshots or test artefacts.
+.git
+.gitignore
+**/node_modules
+**/.env
+**/.env*
+**/*.pem
+**/*.key
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/coverage
+**/test-results
+**/playwright-report
+**/screens
+**/screenshots
+**/*.log
+**/.DS_Store
+.whin-ui-mkt-keep
+data
+design
+docs
+tracker
+tools
+deploy
+*.md
+!apps/**/*.md
+!packages/**/*.md

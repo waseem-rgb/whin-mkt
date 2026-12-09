@@ -1,0 +1,16 @@
+# LOCAL CHECK ONLY (never on the server): runs the production stack on this Mac, beside the dev
+# containers, without touching them. Caddy serves https on high ports with its own local CA
+# (CADDY_TLS=internal in the throwaway env file), so NODE_ENV=production + PILOT_MODE keep their
+# https-only checks exactly as on the server.
+#   docker compose -p whinmkt-prodcheck -f deploy/docker-compose.prod.yml \
+#     -f deploy/docker-compose.local-check.yml --env-file <scratch env> up -d --build --wait
+#   curl -k --resolve mkt.localhost:18443:127.0.0.1 https://mkt.localhost:18443/sign-up
+#   docker compose -p whinmkt-prodcheck down -v      (removes only this project)
+# The env file sets WEB_ORIGIN=https://mkt.localhost:18443, API_PUBLIC_URL=…/api,
+# MKT_DOMAIN=mkt.localhost, ADMIN_DOMAIN=admin.localhost, GUIDE_DOMAIN=guide.localhost,
+# MAILBOX_DOMAIN=mailbox.localhost, MKT_ORIGIN=https://mkt.localhost:18443, CADDY_TLS=internal.
+services:
+  caddy:
+    ports: !override
+      - '127.0.0.1:18080:80'
+      - '127.0.0.1:18443:443'

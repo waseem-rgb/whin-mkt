@@ -104,11 +104,7 @@ pnpm --filter @whin-mkt/api platform:create-admin owner@example.com --name "Site
 **Hosting notes.**
 
 - **admin.mkt.whinerp.com.** Sign-in cookies and the API's same-origin check are bound to `WEB_ORIGIN` (`https://mkt.whinerp.com`). So the simplest working mapping is a Caddy redirect: `admin.mkt.whinerp.com { redir https://mkt.whinerp.com/platform{uri} }`. Serving the portal on its own host would need a second trusted origin and a separate sign-in. That is not built.
-- **Mailbox password.** This is Caddy basic auth on `mailbox.mkt.whinerp.com`, not something in the app. To change it:
-  1. Run `caddy hash-password` and enter the new password.
-  2. Put the hash in the `basic_auth` block of the Caddyfile.
-  3. Run `caddy reload`.
-  4. Tell the testers.
+- **Mailbox password.** This is Caddy basic auth on `mailbox.mkt.whinerp.com`, not something in the app. Its bcrypt hash is `MAILBOX_PASSWORD_HASH` in the server's `.env.prod`. To change it, follow [RUNBOOK.md](RUNBOOK.md) section 6 (`make-env.sh --set-mailbox-password`, then re-create the caddy container), then tell the testers.
 - **Full wipe without the app** (runbook alternative to "Reset test site"):
   1. Stop the API.
   2. Drop and recreate the `whinmkt` database.

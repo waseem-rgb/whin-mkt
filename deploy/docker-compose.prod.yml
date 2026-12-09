@@ -1,0 +1,169 @@
+# WHIN-MKT hosted TEST site (one 2 vCPU / 4 GB droplet). Run through deploy/scripts/deploy.sh, or by hand:
+#   cd /opt/whin-mkt/current/deploy
+#   docker compose -f docker-compose.prod.yml --env-file /opt/whin-mkt/.env.prod <command>
+# Settings come from /opt/whin-mkt/.env.prod (made by deploy/scripts/make-env.sh, mode 600).
+# Only Caddy publishes ports (80, 443). PostgreSQL, Mailpit, the API and the web app stay on the
+# private compose network. No Redis: the app does not use it.
+name: whinmkt-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+x-app-env: &app-env
+  env_file:
+    - path: ${WHIN_ENV_FILE:-/opt/whin-mkt/.env.prod}
+      required: true
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env.prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env.prod}
+      TZ: UTC
+      PGTZ: UTC
+    # Sized for a 4 GB machine shared with the API, the web app and Chromium (PDFs).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=60
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    shm_size: 128m
+    mem_limit: 1g
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  # The shared test mailbox: every email to contacts lands here (pilot mode). Testers read it at
+  # mailbox.<domain> through Caddy's password. SMTP for the API: smtp://mailpit:1025.
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: '5000'
+      MP_MAX_AGE: 30d
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+      MP_DISABLE_VERSION_CHECK: 'true'
+      TZ: UTC
+    volumes:
+      - mailpit-data:/data
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  api:
+    <<: *app-env
+    image: whin-mkt-api:${WHIN_RELEASE:-current}
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    restart: unless-stopped
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: '4200'
+      NODE_OPTIONS: --max-old-space-size=640
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    # Chromium (privacy PDFs) needs a bigger /dev/shm than Docker's 64 MB default.
+    shm_size: 256m
+    mem_limit: 1200m
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4200/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+    logging: *logging
+
+  web:
+    <<: *app-env
+    image: whin-mkt-web:${WHIN_RELEASE:-current}
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    environment:
+      # The web app's /api proxy and server pages reach the API on the private network.
+      API_URL: http://api:4200
+      HOSTNAME: 0.0.0.0
+      PORT: '3200'
+      NODE_OPTIONS: --max-old-space-size=512
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 768m
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3200/sign-in',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      # Site names (the defaults are the real ones; the local check overrides them).
+      MKT_DOMAIN: ${MKT_DOMAIN:-mkt.whinerp.com}
+      MKT_ORIGIN: ${MKT_ORIGIN:-https://mkt.whinerp.com}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.mkt.whinerp.com}
+      GUIDE_DOMAIN: ${GUIDE_DOMAIN:-guide.mkt.whinerp.com}
+      MAILBOX_DOMAIN: ${MAILBOX_DOMAIN:-mailbox.mkt.whinerp.com}
+      # "tls <email>" (Let's Encrypt account email) on the server; "tls internal" for the local check.
+      CADDY_TLS: ${CADDY_TLS:?set CADDY_TLS in .env.prod (the ACME email)}
+      MAILBOX_USER: ${MAILBOX_USER:?set MAILBOX_USER in .env.prod}
+      MAILBOX_PASSWORD_HASH: ${MAILBOX_PASSWORD_HASH:?set MAILBOX_PASSWORD_HASH in .env.prod}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../tools/workspace/public/guide:/srv/guide:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+volumes:
+  postgres-data:
+  mailpit-data:
+  caddy-data:
+  caddy-config:

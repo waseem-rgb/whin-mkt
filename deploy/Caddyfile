@@ -1,0 +1,67 @@
+# WHIN-MKT hosted TEST site. Site names and secrets come from the caddy container's environment
+# (deploy/docker-compose.prod.yml, values from /opt/whin-mkt/.env.prod). Automatic HTTPS (Let's Encrypt).
+
+{
+	# No outside access to Caddy's admin API (it listens inside the container only).
+	admin 127.0.0.1:2019
+}
+
+(common) {
+	tls {$CADDY_TLS}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+		-X-Powered-By
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+# The app. Caddy does not trust X-Forwarded-For from visitors (no trusted_proxies), so it sends the
+# address it saw itself as X-Forwarded-For; the web app's /api proxy takes the RIGHTMOST entry.
+# The app sets its own Content-Security-Policy (with a nonce), X-Frame-Options (except on the
+# embeddable form/pop-up/survey pages), Referrer-Policy and X-Content-Type-Options per page, so
+# Caddy adds none of those here.
+{$MKT_DOMAIN} {
+	import common
+	reverse_proxy web:3200
+}
+
+# The platform admin portal lives at /platform on the app's own origin (sign-in cookies are bound to it).
+{$ADMIN_DOMAIN} {
+	import common
+	redir {$MKT_ORIGIN}/platform permanent
+}
+
+# The static testers' guide.
+{$GUIDE_DOMAIN} {
+	import common
+	root * /srv/guide
+	@html path / *.html
+	header @html Cache-Control "public, max-age=300, must-revalidate"
+	@assets not path / *.html
+	header @assets Cache-Control "public, max-age=3600"
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+	file_server
+}
+
+# The shared test mailbox (Mailpit) behind a password (bcrypt hash from MAILBOX_PASSWORD_HASH).
+{$MAILBOX_DOMAIN} {
+	import common
+	basic_auth {
+		{$MAILBOX_USER} {$MAILBOX_PASSWORD_HASH}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Robots-Tag "noindex, nofollow"
+	}
+	reverse_proxy mailpit:8025
+}

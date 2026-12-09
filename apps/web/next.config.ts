@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 // Local development reads settings from the repository's .env file.
@@ -12,6 +13,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@whinora/whin-ui'],
   devIndicators: false,
   poweredByHeader: false,
+  // Server image (deploy/web.Dockerfile sets NEXT_OUTPUT=standalone): a self-contained server with
+  // only the files it needs, traced from the repository root (pnpm workspace). Off for local runs.
+  ...(process.env.NEXT_OUTPUT === 'standalone'
+    ? { output: 'standalone' as const, outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)) }
+    : {}),
   async headers() {
     return [
       {
