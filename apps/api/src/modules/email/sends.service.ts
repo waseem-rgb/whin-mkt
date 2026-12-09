@@ -30,6 +30,7 @@ import { type RenderKit, renderFor, valuesFor } from './send-render.js';
 import { ComplianceGuardService, type GuardSummary } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 import { mailboxUrl } from '../../mocks.js';
+import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 
 export type SendStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type SendRow = {
@@ -147,6 +148,7 @@ export class SendsService {
     @Inject(BrandKitsService) private readonly kits: BrandKitsService,
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
+    @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -737,6 +739,7 @@ export class SendsService {
     if (!gate.allowed) throw new ApiError(409, 'email_send_blocked', [], {}, { reasons: gate.reasons.map((reason) => reason.code) });
     const audience = await this.audience(company.tenantId, row);
     if (audience.willSend === 0) throw new ApiError(409, 'email_send_no_recipients', [], {}, { breakdown: audience });
+    if (!row.campaign_id) await this.limits.refuseSendOverLimit(company, audience.willSend);
     // M07-08: the Compliance guard over the audience at schedule time (it runs again per message
     // when each one goes out). Kept with the send; nobody allowed → refused with the reasons.
     const recipients = (await this.consentedIds(company.tenantId, row.segment_id)).map((contactId) => ({ contactId }));

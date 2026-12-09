@@ -101,6 +101,16 @@ export class ApprovalLimitsService {
     return needsApprovalWithin(await this.limitOf(user.tenantId, user.role), check);
   }
 
+  /**
+   * QA-14: a send outside a campaign (a campaign's audience was approved with the campaign) goes only
+   * within the sender's audience limit; over it the send is refused (send_over_limit) and someone
+   * whose limit covers it (or an approved campaign) must send it.
+   */
+  async refuseSendOverLimit(company: { tenantId: string; role: AnyRoleKey }, audienceSize: number): Promise<void> {
+    const answer = await this.needsApproval(company, { audienceSize });
+    if (answer.needed) throw new ApiError(409, 'send_over_limit', [], {}, { audience: audienceSize, limit: answer.limit.maxAudience });
+  }
+
   /** An Owner sets one role's limits; null = no limit. */
   set(tenantId: string, userId: string, role: AnyRoleKey, body: Record<string, unknown>): Promise<RoleLimits[]> {
     if (!(LIMITED_ROLES as readonly string[]).includes(role)) throw ApiError.notFound();

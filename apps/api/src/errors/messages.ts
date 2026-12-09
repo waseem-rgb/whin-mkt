@@ -1302,6 +1302,11 @@ const MESSAGES = {
     ar: 'يجب اعتماد الحملة (مجدولة أو جارية) قبل جدولة رسائلها.',
     hi: 'ईमेल शेड्यूल करने से पहले कैंपेन स्वीकृत (शेड्यूल्ड या चालू) होना चाहिए।',
   },
+  send_over_limit: {
+    en: 'This goes to more people than your approval limit allows. Ask someone whose limit covers it (an Owner or Marketing manager) to send it, or send it as part of an approved campaign.',
+    ar: 'هذا الإرسال يصل إلى عدد أكبر من الأشخاص مما يسمح به حد الموافقة لديك. اطلب من شخص يغطي حده هذا العدد (المالك أو مدير التسويق) إرساله، أو أرسله ضمن حملة معتمدة.',
+    hi: 'यह आपकी अनुमोदन सीमा से ज़्यादा लोगों तक जाता है। जिसकी सीमा इसे कवर करती है (ओनर या मार्केटिंग मैनेजर), उससे भेजने को कहें, या इसे किसी स्वीकृत कैंपेन के हिस्से के रूप में भेजें।',
+  },
   email_send_no_recipients: {
     en: 'Nobody in this audience can receive the email (consent, suppression list, sandbox). Check the audience breakdown.',
     ar: 'لا يمكن لأحد في هذا الجمهور تلقي الرسالة (الموافقة، قائمة الحظر، وضع الاختبار). راجع تفاصيل الجمهور.',

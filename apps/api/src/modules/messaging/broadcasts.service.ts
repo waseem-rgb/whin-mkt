@@ -40,6 +40,7 @@ import { maskPhone } from './messaging-send.service.js';
 import type { MessagingChannel } from './providers/types.js';
 import { RateCardService } from './rate-card.service.js';
 import { OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
+import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 
 export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type BroadcastRow = {
@@ -169,6 +170,7 @@ export class BroadcastsService {
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(RateCardService) private readonly rateCard: RateCardService,
+    @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -996,6 +998,7 @@ export class BroadcastsService {
       if (preview.summary.total > 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: preview.summary, breakdown: preview.breakdown });
       throw new ApiError(409, 'messaging_broadcast_no_recipients', [], {}, { breakdown: preview.breakdown });
     }
+    if (!row.campaign_id) await this.limits.refuseSendOverLimit(company, preview.breakdown.willSend);
     // A quick check first (a clear answer before any lock is taken) ...
     const early = await this.budget(company.tenantId, row, preview.estimate);
     if (early.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget: early });
