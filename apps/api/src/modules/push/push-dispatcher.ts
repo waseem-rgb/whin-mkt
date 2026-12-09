@@ -119,10 +119,13 @@ export class PushDispatcher implements OnModuleInit, OnModuleDestroy {
         [row.id, now],
       );
       const { rows } = await client.query<DeliveryRow>(
-        `UPDATE push.deliveries d SET status = 'sending', claimed_at = $3, updated_at = now()
-           FROM push.subscriptions s
-          WHERE d.id IN (SELECT id FROM push.deliveries WHERE send_id = $1 AND status = 'queued' AND due_at <= $3 ORDER BY due_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)
-            AND s.id = d.subscription_id AND s.status = 'active'
+        // QA-09: a MATERIALIZED CTE fixes the picked rows once (an IN (… LIMIT) sub-select may be run
+        // again and pick more), as the email dispatcher does.
+        `WITH picked AS MATERIALIZED (
+           SELECT id FROM push.deliveries WHERE send_id = $1 AND status = 'queued' AND due_at <= $3 ORDER BY due_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)
+         UPDATE push.deliveries d SET status = 'sending', claimed_at = $3, updated_at = now()
+           FROM push.subscriptions s, picked
+          WHERE d.id = picked.id AND s.id = d.subscription_id AND s.status = 'active'
         RETURNING d.id, d.send_id, d.subscription_id, d.contact_id, s.platform, s.endpoint, s.p256dh, s.auth`,
         [row.id, BATCH, now],
       );

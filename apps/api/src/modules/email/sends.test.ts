@@ -514,6 +514,27 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     await marketer.post(`/v1/email/sends/${send.id}/cancel`).expect(200);
   });
 
+  it('QA-14: a send outside a campaign goes only within the sender\u2019s audience limit; an Owner may send it', async () => {
+    const { list } = await audienceOf(2);
+    const [before] = (await asAdmin((client) => client.query<{ max_audience: number | null; max_spend: string | null }>(`SELECT max_audience, max_spend::text FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'marketer'`, [LOTUS_ID]))).rows;
+    await owner.put('/v1/roles/marketer/limits').send({ maxAudience: 1, maxSpend: before ? before.max_spend : '1000000' }).expect(200);
+    try {
+      const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
+      const day = localOf(new Date(Date.now() + 86_400_000), 'Asia/Kolkata').slice(0, 10);
+      const refused = (await marketer.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'later', at: `${day}T10:00`, timeZone: 'Asia/Kolkata' }).expect(409)).body;
+      expect(refused.error.code).toBe('send_over_limit');
+      expect(refused.error.details).toMatchObject({ audience: 2, limit: 1 });
+      expect((await marketer.get(`/v1/email/sends/${send.id}`).expect(200)).body.status).toBe('draft');
+      // The Owner has no limit: the same send goes.
+      await owner.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'later', at: `${day}T10:00`, timeZone: 'Asia/Kolkata' }).expect(200);
+      await owner.post(`/v1/email/sends/${send.id}/cancel`).expect(200);
+    } finally {
+      // Back as it was: the saved limit, or the role's default (no saved row).
+      if (before) await owner.put('/v1/roles/marketer/limits').send({ maxAudience: before.max_audience, maxSpend: before.max_spend }).expect(200);
+      else await asAdmin((client) => client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'marketer'`, [LOTUS_ID]));
+    }
+  });
+
   it('bounces: soft bounces are retried, then suppressed (3 in 30 days); a hard bounce suppresses and shows on the timeline', async () => {
     const { list, people } = await audienceOf(2);
     const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;

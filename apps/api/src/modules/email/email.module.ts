@@ -19,6 +19,7 @@ import { EmailReportsController, PublicClickController, PublicUnsubscribeControl
 import { SendsService } from './sends.service.js';
 import { SuppressionsService } from './suppressions.service.js';
 import { SendTimesService } from '../autopilot/send-times.service.js';
+import { IdentityModule } from '../identity/identity.module.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -28,7 +29,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * imports this module and calls SendingGateService.check before every send.
  */
 @Module({
-  imports: [ComplianceModule, ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
+  imports: [IdentityModule, ComplianceModule, ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
   controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController, EmailReportsController, PublicClickController],
   providers: [
     ChannelsService,

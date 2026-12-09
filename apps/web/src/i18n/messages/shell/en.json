@@ -70,6 +70,7 @@
   "home.eyebrow": "WHIN-MKT",
   "home.title": "Your marketing, from budget to ROI",
   "home.summary": "Plan, build, launch, engage and measure — in one place.",
+  "home.loadFailed": "Some of your figures could not be loaded. Reload the page to try again.",
   "home.topApps": "Top apps",
   "home.allApps": "All apps",
   "shell.starLabel": "Favourite: {app}",

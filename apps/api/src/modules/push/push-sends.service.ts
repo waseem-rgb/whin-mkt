@@ -24,6 +24,7 @@ import { SegmentsService } from '../segments/segments.service.js';
 import { recordPushClick } from './push-clicks.js';
 import { pushRate } from './push-rules.js';
 import { mocksAllowed } from '../../mocks.js';
+import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 
 export const PUSH_CATEGORIES = ['promotional', 'transactional', 'service'] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
@@ -71,6 +72,7 @@ export class PushSendsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(SegmentsService) private readonly segments: SegmentsService,
+    @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -350,6 +352,7 @@ export class PushSendsService {
       if (audience.summary.total > 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: audience.summary, breakdown: audience.breakdown });
       throw new ApiError(409, 'push_no_subscribers', [], {}, { breakdown: audience.breakdown });
     }
+    await this.limits.refuseSendOverLimit(company, audience.breakdown.willSend);
     const scheduledAt = new Date(Math.max(audience.firstAt!.getTime(), at.getTime()));
     await this.database.inTenant(company.tenantId, async (client) => {
       const locked = await this.row(client, company, id, true);

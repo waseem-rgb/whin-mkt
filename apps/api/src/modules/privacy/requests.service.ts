@@ -723,8 +723,10 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
               answers = coalesce((SELECT jsonb_object_agg(a.key, a.value) FROM jsonb_each(s.answers) a
                                    WHERE a.key IN (SELECT f ->> 'key' FROM forms.versions v, jsonb_array_elements(v.definition -> 'fields') f
                                                     WHERE v.form_id = s.form_id AND v.version = s.version AND f ->> 'type' IN ('number', 'select', 'multi_select', 'checkbox'))), '{}'::jsonb)
-        WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)`,
-      [person.id, person.email ?? null],
+        WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)
+           -- QA-24: answers held for their details (not linked to them), found by the typed email or number.
+           OR (held_intake IS NOT NULL AND (held_intake -> 'person' ->> 'email' = $2 OR held_intake -> 'person' ->> 'phone' = ANY($3::text[]) OR held_intake -> 'person' ->> 'whatsapp' = ANY($3::text[])))`,
+      [person.id, person.email ?? null, phones],
     );
     await client.query(`UPDATE pipeline.lead_events SET data = data - 'note' WHERE lead_id IN (SELECT id FROM pipeline.records WHERE contact_id = $1) AND data ? 'note'`, [person.id]);
     // M14-01: their event registrations keep only the fact (status, check-in); name, email, consent words and held answers go.

@@ -352,7 +352,7 @@ describe('Social inbox and listening (M12-03, M12-04)', () => {
     expect(JSON.stringify(inboxList)).toMatch(/Teak Sofa \(Lotus Home\)/);
     // The next poll an hour later only adds what is new.
     const later = await listening.poll(LOTUS_ID, { now: new Date(Date.now() + 3 * 3_600_000), only: [teak.id] });
-    expect(later.found).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(later.found) && later.found >= 0).toBe(true); // QA-19: a count, whatever the mock adds
     const again = await listening.poll(LOTUS_ID, { now: new Date(Date.now() + 3 * 3_600_000), only: [teak.id] });
     expect(again.found).toBe(0);
   });

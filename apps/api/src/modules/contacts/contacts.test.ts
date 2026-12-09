@@ -407,6 +407,24 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
 
   // ------------------------------------------------------------ CRM (optional link)
 
+  it('QA-15: a "contains" search can use the trigram indexes for every part (name, email, company, numbers)', async () => {
+    const plan = await asAdmin(async (client) => {
+      await client.query('BEGIN');
+      try {
+        await client.query('SET LOCAL enable_seqscan = off');
+        return (
+          await client.query<{ 'QUERY PLAN': string }>(
+            `EXPLAIN (COSTS OFF) SELECT 1 FROM contacts.contacts c WHERE lower(c.display_name) LIKE '%priya%' OR lower(coalesce(c.email, '')) LIKE '%priya%'
+               OR lower(coalesce(c.company_name, '')) LIKE '%priya%' OR c.phone LIKE '%98765%' OR c.whatsapp LIKE '%98765%'`,
+          )
+        ).rows.map((row) => row['QUERY PLAN']).join('\n');
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+    for (const index of ['name', 'email', 'company', 'phone', 'whatsapp']) expect(plan).toContain(`contacts_search_${index}_trgm`);
+  });
+
   it('pushes saves to a connected CRM after commit; a CRM failure never blocks a save', async () => {
     // Not linked: nothing is pushed.
     const alone = (await create(owner, {})).body;

@@ -455,6 +455,11 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
           `INSERT INTO forms.submissions (tenant_id, form_id, version, brand_id, status, answers, confirm_email, link_status, held_intake, ip, user_agent) VALUES ($1, $2, $3, $4, 'received', $5::jsonb, $6, 'awaiting_confirmation', $7::jsonb, '203.0.113.8', 'QA browser')`,
           [LOTUS_ID, form.id, form.version, form.brand_id, JSON.stringify(answers), a!.email, JSON.stringify({ email: a!.email, phone: a!.phone })],
         );
+        // An answer held for their number only (no email typed, so never linked).
+        await client.query(
+          `INSERT INTO forms.submissions (tenant_id, form_id, version, brand_id, status, answers, link_status, held_intake, ip, user_agent) VALUES ($1, $2, $3, $4, 'received', $5::jsonb, 'not_linked', $6::jsonb, '203.0.113.9', 'QA browser')`,
+          [LOTUS_ID, form.id, form.version, form.brand_id, JSON.stringify({ ...answers, email: undefined }), JSON.stringify({ person: { email: null, phone: a!.phone, whatsapp: null, name: 'Typed Name' } })],
+        );
         return { fields: form.fields };
       });
       const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
@@ -474,6 +479,7 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
       expect(submission).toMatchObject({ ip: null, user_agent: null });
       // The answer held for their address (not linked to them yet) loses it too.
       expect(await sql(`SELECT 1 FROM forms.submissions WHERE answers::text LIKE '%' || $1 || '%' OR held_intake::text LIKE '%' || $1 || '%'`, [a!.email])).toHaveLength(0);
+      expect(await sql(`SELECT 1 FROM forms.submissions WHERE answers::text LIKE '%' || $1 || '%' OR held_intake::text LIKE '%' || $1 || '%'`, [a!.phone])).toHaveLength(0);
       // The merged contact is erased too (it keeps its merge link), and tombstones keep both people's addresses out.
       const [mergedRow] = await sql<{ merged_into: string; erased_at: Date | null; phone: string | null }>('SELECT merged_into, erased_at, phone FROM contacts.contacts WHERE id = $1', [merged.id]);
       expect(mergedRow).toMatchObject({ merged_into: contact.id, phone: null });

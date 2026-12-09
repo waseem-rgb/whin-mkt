@@ -70,6 +70,7 @@
   "home.eyebrow": "WHIN-MKT",
   "home.title": "تسويقك، من الميزانية إلى العائد",
   "home.summary": "خطّط وأنشئ وأطلق وتفاعل وقِس — في مكان واحد.",
+  "home.loadFailed": "تعذر تحميل بعض أرقامك. أعد تحميل الصفحة للمحاولة مرة أخرى.",
   "home.topApps": "أهم التطبيقات",
   "home.allApps": "كل التطبيقات",
   "shell.starLabel": "مفضّل: {app}",

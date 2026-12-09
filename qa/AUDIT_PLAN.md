@@ -57,3 +57,5 @@ Logs: qa/baseline-build.log, qa/baseline-test.log.
 - Next: fresh verifier for QA-01 (only P1 fix), full regression, then (owner request 10 Dec) merge to main, push origin main, deploy to mkt.whinerp.com.
 - 10 Dec: QA-01..06, 12, 13 merged to main, pushed and deployed (release 82c18c7).
 - Follow-up (owner approved 10 Dec): QA-02, 20, 21, 22 on branch qa/erasure-followup (6e2bdb7). Fresh verifier: NOT VERIFIED (held answers missed, QA-23) → fixed, test extended (fails on 6e2bdb7), full suite 2291/2291 + build pass. Then merge, push, deploy with migration 1770700000000.
+- 10 Dec: erasure follow-up merged, pushed, deployed (release ef53697, migration 1770700000000).
+- "Fix the rest" (owner, 10 Dec) on branch qa/rest-2026-12-10: QA-07, 08, 09, 14, 15, 16, 17, 18, 19, 24 fixed; QA-11 not reproduced. Build + full suite 2296/2296 pass. Migration 1770800000000 (pg_trgm + indexes).

@@ -1,6 +1,6 @@
 import './analytics/analytics.css';
 import './agents/agents.css';
-import { HomeHero } from '@whinora/whin-ui';
+import { ErrorState, HomeHero } from '@whinora/whin-ui';
 import { HomeFiguresCard } from '@/components/analytics/home-figures';
 import { HomeProposals } from '@/components/autopilot/home-proposals';
 import { HomeTopApps } from '@/components/home-top-apps';
@@ -21,7 +21,11 @@ export default async function HomePage() {
   const figures = signedIn && can(signedIn, 'analytics:view') ? await serverGet<HomeFigures>('/v1/analytics/home') : null;
   // M17-01: in Autopilot mode (the person's own, else the company default) Home leads with the agents' proposals.
   const mode = signedIn?.company ? await serverGet<ModeInfo>('/v1/autopilot/mode') : null;
-  const autopilot = mode?.mode === 'autopilot' && signedIn && can(signedIn, 'autopilot:view') ? await serverGet<AutopilotView>('/v1/autopilot') : null;
+  const wantsProposals = mode?.mode === 'autopilot' && !!signedIn && can(signedIn, 'autopilot:view');
+  const autopilot = wantsProposals ? await serverGet<AutopilotView>('/v1/autopilot') : null;
+  // QA-18: something this person may see could not be loaded: say so (it used to just disappear).
+  const wantsFigures = !!signedIn && can(signedIn, 'analytics:view');
+  const loadFailed = (wantsFigures && !figures) || (wantsProposals && !autopilot) || (!!signedIn?.company && !mode);
   return (
     <>
       <HomeHero
@@ -32,6 +36,7 @@ export default async function HomePage() {
         // server page cannot hand Next's Link to this client component.
         count={inbox ? { label: t('inbox.waitingForYou'), value: inbox.count, href: '/inbox' } : undefined}
       />
+      {loadFailed && <ErrorState title={t('home.loadFailed')} />}
       {autopilot && <HomeProposals view={autopilot} timeZone={signedIn?.company?.timeZone ?? 'UTC'} />}
       <HomeTopApps />
       {figures && <HomeFiguresCard first={figures} grouping={signedIn?.company?.numberFormat ?? 'international'} />}

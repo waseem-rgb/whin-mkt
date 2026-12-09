@@ -30,6 +30,7 @@ import { type RenderKit, renderFor, valuesFor } from './send-render.js';
 import { ComplianceGuardService, type GuardSummary } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 import { mailboxUrl } from '../../mocks.js';
+import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 
 export type SendStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type SendRow = {
@@ -147,6 +148,7 @@ export class SendsService {
     @Inject(BrandKitsService) private readonly kits: BrandKitsService,
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
+    @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -256,10 +258,11 @@ export class SendsService {
       const campaignId = typeof query.campaignId === 'string' && isUuid(query.campaignId) ? query.campaignId : null;
       const { rows } = await client.query<SendRow & { brand_name: string; campaign_name: string | null; activity_name: string | null; sent: number; total: number }>(
         `SELECT s.*, b.name AS brand_name, c.name AS campaign_name, a.name AS activity_name,
-                (SELECT count(*)::int FROM email.send_messages m WHERE m.send_id = s.id AND m.status = 'sent') AS sent,
-                (SELECT count(*)::int FROM email.send_messages m WHERE m.send_id = s.id) AS total
+                counts.sent, counts.total
            FROM email.sends s JOIN tenant.brands b ON b.id = s.brand_id
            LEFT JOIN campaigns.campaigns c ON c.id = s.campaign_id LEFT JOIN campaigns.activities a ON a.id = s.activity_id
+           -- QA-16: the messages of each send are counted in one pass (sent and total together).
+           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE m.status = 'sent'))::int AS sent, count(*)::int AS total FROM email.send_messages m WHERE m.send_id = s.id) counts
           WHERE ($1::uuid[] IS NULL OR s.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR s.campaign_id = $2)
           ORDER BY coalesce(s.scheduled_at, s.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId],
@@ -737,6 +740,7 @@ export class SendsService {
     if (!gate.allowed) throw new ApiError(409, 'email_send_blocked', [], {}, { reasons: gate.reasons.map((reason) => reason.code) });
     const audience = await this.audience(company.tenantId, row);
     if (audience.willSend === 0) throw new ApiError(409, 'email_send_no_recipients', [], {}, { breakdown: audience });
+    if (!row.campaign_id) await this.limits.refuseSendOverLimit(company, audience.willSend);
     // M07-08: the Compliance guard over the audience at schedule time (it runs again per message
     // when each one goes out). Kept with the send; nobody allowed → refused with the reasons.
     const recipients = (await this.consentedIds(company.tenantId, row.segment_id)).map((contactId) => ({ contactId }));

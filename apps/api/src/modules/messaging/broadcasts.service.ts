@@ -40,6 +40,7 @@ import { maskPhone } from './messaging-send.service.js';
 import type { MessagingChannel } from './providers/types.js';
 import { RateCardService } from './rate-card.service.js';
 import { OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
+import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
 
 export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type BroadcastRow = {
@@ -169,6 +170,7 @@ export class BroadcastsService {
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(RateCardService) private readonly rateCard: RateCardService,
+    @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -298,9 +300,10 @@ export class BroadcastsService {
       const channel = query.channel === 'whatsapp' || query.channel === 'sms' ? query.channel : null;
       const { rows } = await client.query<BroadcastRow & { brand_name: string; campaign_name: string | null; sent: number; total: number }>(
         `SELECT b.*, br.name AS brand_name, c.name AS campaign_name,
-                (SELECT count(*)::int FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id AND r.status = 'sent') AS sent,
-                (SELECT count(*)::int FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id) AS total
+                counts.sent, counts.total
            FROM messaging.broadcasts b JOIN tenant.brands br ON br.id = b.brand_id LEFT JOIN campaigns.campaigns c ON c.id = b.campaign_id
+           -- QA-16: the recipients of each broadcast are counted in one pass (sent and total together).
+           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE r.status = 'sent'))::int AS sent, count(*)::int AS total FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id) counts
           WHERE ($1::uuid[] IS NULL OR b.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR b.campaign_id = $2) AND ($3::text IS NULL OR b.channel = $3)
           ORDER BY coalesce(b.scheduled_at, b.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId, channel],
@@ -996,6 +999,7 @@ export class BroadcastsService {
       if (preview.summary.total > 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: preview.summary, breakdown: preview.breakdown });
       throw new ApiError(409, 'messaging_broadcast_no_recipients', [], {}, { breakdown: preview.breakdown });
     }
+    if (!row.campaign_id) await this.limits.refuseSendOverLimit(company, preview.breakdown.willSend);
     // A quick check first (a clear answer before any lock is taken) ...
     const early = await this.budget(company.tenantId, row, preview.estimate);
     if (early.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget: early });

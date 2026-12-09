@@ -294,9 +294,16 @@ export class AuditService implements OnModuleDestroy {
   /** The people (and agents' principals) who appear in the log, for the "Who" filter. */
   actors(tenantId: string): Promise<{ id: string; name: string }[]> {
     return this.database.inTenant(tenantId, async (client) => {
+      // QA-17: a skip scan over (tenant_id, actor_id, seq DESC): one index probe per person, not a walk
+      // over every entry of the company (Postgres has no skip scan of its own).
       const { rows } = await client.query<{ id: string; name: string }>(
-        `SELECT DISTINCT ON (actor_id) actor_id AS id, actor_name AS name
-           FROM audit.entries WHERE actor_id IS NOT NULL ORDER BY actor_id, seq DESC`,
+        `WITH RECURSIVE actor AS (
+           (SELECT actor_id FROM audit.entries WHERE actor_id IS NOT NULL ORDER BY actor_id LIMIT 1)
+           UNION ALL
+           SELECT (SELECT e.actor_id FROM audit.entries e WHERE e.actor_id > actor.actor_id ORDER BY e.actor_id LIMIT 1) FROM actor WHERE actor.actor_id IS NOT NULL
+         )
+         SELECT actor.actor_id AS id, (SELECT e.actor_name FROM audit.entries e WHERE e.actor_id = actor.actor_id ORDER BY e.seq DESC LIMIT 1) AS name
+           FROM actor WHERE actor.actor_id IS NOT NULL`,
       );
       return rows.sort((a, b) => a.name.localeCompare(b.name));
     });

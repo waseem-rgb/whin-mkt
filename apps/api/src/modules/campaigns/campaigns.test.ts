@@ -134,9 +134,11 @@ describe('Campaigns over the API (M04-01, M04-04, M04-06)', () => {
     expect(item.type).toBe('campaign.approval');
     expect(JSON.stringify(item)).toContain('campaign_budget_over_rule');
     expect(item.after).toMatchObject({ budget: 'INR 20,000', channels: 'email' });
-    expect(item.after.audience).toBeDefined();
-    expect(item.after.leftOut).toBeDefined();
-    expect(item.after.slotRemaining).toBeDefined();
+    // QA-19: the counts are formatted whole numbers (lakh grouping), the slot's remaining money or ''.
+    expect(item.after.audience).toMatch(/^\d{1,3}(,\d{2})*(,\d{3})?$|^\d+$/);
+    expect(item.after.leftOut).toMatch(/^\d{1,3}(,\d{2})*(,\d{3})?$|^\d+$/);
+    expect(typeof item.after.slotRemaining).toBe('string');
+    expect(item.after.slotRemaining === '' || /^INR [\d,]+(\.\d{2})?$/.test(item.after.slotRemaining)).toBe(true);
 
     await rules(owner, { always: true, maxAudience: null, maxBudget: null }).expect(200);
     const always = await draft(manager, { budget: '1' });
