@@ -648,7 +648,17 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       const phones = [...new Set([contact.phone, contact.whatsapp].filter((phone): phone is string => !!phone))];
       const conversations = await client.query('DELETE FROM messaging.conversations WHERE contact_id = $1 OR phone = ANY($2::text[])', [row.contact_id, phones]);
       await client.query('DELETE FROM messaging.inbound_messages WHERE from_phone = ANY($1::text[])', [phones]);
-      await client.query('UPDATE messaging.messages SET body = NULL WHERE contact_id = $1 AND body IS NOT NULL', [row.contact_id]);
+      await client.query('UPDATE messaging.messages SET body = NULL, to_phone = NULL WHERE contact_id = $1 AND (body IS NOT NULL OR to_phone IS NOT NULL)', [row.contact_id]);
+      if (phones.length) await client.query('UPDATE messaging.provider_events SET phone = NULL WHERE phone = ANY($1::text[])', [phones]);
+      // QA-01: the address on each email sent to them is replaced (the delivery row stays for the report;
+      // the column is required and unique per send, so each row gets its own placeholder); journey
+      // events about them lose the address and their details; form answers lose the confirmation address.
+      await client.query(`UPDATE email.send_messages SET email = 'erased-' || id || '@erased.invalid', updated_at = now() WHERE contact_id = $1 AND email NOT LIKE 'erased-%@erased.invalid'`, [row.contact_id]);
+      await client.query(
+        `UPDATE journeys.events SET email = NULL, data = '{}'::jsonb WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)`,
+        [row.contact_id, contact.email ?? null],
+      );
+      await client.query('UPDATE forms.submissions SET confirm_email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)', [row.contact_id, contact.email ?? null]);
       // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
       // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
       // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).
