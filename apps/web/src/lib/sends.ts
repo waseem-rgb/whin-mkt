@@ -2,9 +2,9 @@
 import type { Tone } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
 
-export type SendStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
-export const SEND_TONE: Record<SendStatus, Tone> = { draft: 'neutral', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'neutral', failed: 'error' };
-export const sendStatusKey = (status: string) => `sends.status.${status}` as MessageKey;
+export type SendStatus = 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
+export const SEND_TONE: Record<SendStatus, Tone> = { draft: 'neutral', awaiting_approval: 'warning', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'neutral', failed: 'error' };
+export const sendStatusKey = (status: string) => `sends.status.${status.replace(/_(\w)/g, (_, c: string) => c.toUpperCase())}` as MessageKey;
 
 export type Breakdown = { members: number; noConsent: number; suppressed: number; sandbox: number; unreachable: number; willSend: number };
 

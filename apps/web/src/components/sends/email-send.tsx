@@ -339,7 +339,7 @@ function Schedule(props: { send: Send; timeZone: string }) {
       toast.show({ tone: 'error', message: result.problem.message });
       return;
     }
-    toast.show({ tone: 'success', message: when === 'now' ? t('sends.toast.sending') : t('sends.toast.scheduled') });
+    toast.show({ tone: 'success', message: result.data.status === 'awaiting_approval' ? t('sends.toast.awaiting') : when === 'now' ? t('sends.toast.sending') : t('sends.toast.scheduled') });
     router.refresh();
   }
   const reasons = (problem?.details as { reasons?: string[] } | undefined)?.reasons;
@@ -512,12 +512,13 @@ export function EmailSendPage(props: { send: Send; options: SendOptions; userId:
         actions={
           send.can.cancel && (
             <Button variant="outline" icon="close" loading={busy} onClick={() => setCancelling(true)}>
-              {send.status === 'scheduled' ? t('sends.cancel.schedule') : t('sends.cancel.sending')}
+              {send.status !== 'sending' ? t('sends.cancel.schedule') : t('sends.cancel.sending')}
             </Button>
           )
         }
       />
       {!send.template.approved && <SupportBanner tone="warning" icon="error" title={t('sends.notApproved.title')} text={t('sends.notApproved.text')} />}
+      {send.status === 'awaiting_approval' && <SupportBanner tone="info" icon="clock" title={t('sends.awaiting.title')} text={t('sends.awaiting.text')} />}
       {send.waitingForCampaign && <SupportBanner tone="warning" icon="clock" title={t('sends.waitingCampaign.title')} text={t('sends.waitingCampaign.text')} />}
       <div className={draft ? 'send-layout' : 'send-stack'}>
         {draft ? (
@@ -546,8 +547,8 @@ export function EmailSendPage(props: { send: Send; options: SendOptions; userId:
         open={cancelling}
         onCancel={() => setCancelling(false)}
         onConfirm={() => void cancel()}
-        title={send.status === 'scheduled' ? t('sends.cancel.schedule') : t('sends.cancel.sending')}
-        description={send.status === 'scheduled' ? t('sends.cancel.scheduleText') : t('sends.cancel.sendingText')}
+        title={send.status !== 'sending' ? t('sends.cancel.schedule') : t('sends.cancel.sending')}
+        description={send.status !== 'sending' ? t('sends.cancel.scheduleText') : t('sends.cancel.sendingText')}
         confirmLabel={t('sends.cancel.confirm')}
       />
     </>

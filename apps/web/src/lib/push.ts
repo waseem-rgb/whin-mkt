@@ -18,10 +18,10 @@ export type PushSettings = {
   subscribeUrl: string | null;
 };
 
-export type PushStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
-export const PUSH_TONE: Record<PushStatus, Tone> = { draft: 'neutral', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'neutral' };
+export type PushStatus = 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
+export const PUSH_TONE: Record<PushStatus, Tone> = { draft: 'neutral', awaiting_approval: 'warning', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'neutral' };
 export const DELIVERY_TONE: Record<string, Tone> = { queued: 'neutral', sending: 'info', sent: 'info', delivered: 'success', failed: 'error', skipped: 'warning', cancelled: 'neutral' };
-export const pushStatusKey = (status: string) => `push.status.${status}` as MessageKey;
+export const pushStatusKey = (status: string) => `push.status.${status.replace(/_(\w)/g, (_, c: string) => c.toUpperCase())}` as MessageKey;
 export const deliveryStatusKey = (status: string) => `push.delivery.${status}` as MessageKey;
 export const pushCategoryKey = (category: string) => `push.category.${category}` as MessageKey;
 export const pushReasonKey = (code: string) => `push.reason.${code.replace(/_/g, '-')}` as MessageKey;

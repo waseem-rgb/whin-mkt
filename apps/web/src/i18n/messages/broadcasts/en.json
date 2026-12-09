@@ -269,5 +269,9 @@
   "broadcasts.rateCard.never": "Not synced yet: estimates use the provider's own rates.",
   "broadcasts.rateCard.category": "Category",
   "broadcasts.rateCard.price": "Per message",
-  "broadcasts.rateCard.note": "Used for WhatsApp cost estimates and the cost charged per message. Live Meta prices are fetched only when live calls are switched on."
+  "broadcasts.rateCard.note": "Used for WhatsApp cost estimates and the cost charged per message. Live Meta prices are fetched only when live calls are switched on.",
+  "broadcasts.status.awaitingApproval": "Awaiting approval",
+  "broadcasts.awaiting.title": "Waiting for approval",
+  "broadcasts.awaiting.text": "This goes to more people than your limit allows, so it waits in the Inbox for someone whose limit covers it. Once approved it goes out as scheduled, or straight away if that time has passed. Cancel takes it back to a draft.",
+  "broadcasts.toast.awaiting": "Sent for approval in the Inbox"
 }

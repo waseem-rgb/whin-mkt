@@ -173,6 +173,28 @@ describe('WhatsApp broadcasts and SMS campaigns (M07-03, M07-05, M07-06)', () =>
     await viewer.get('/v1/messaging/broadcast-options').expect(403);
   });
 
+  it('QA-14 (WD-227): a broadcast outside a campaign over the sender\u2019s audience limit waits for approval; approved, it goes out', async () => {
+    const [before] = (await asAdmin((client) => client.query<{ max_audience: number | null; max_spend: string | null }>(`SELECT max_audience, max_spend::text FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'marketer'`, [LOTUS_ID]))).rows;
+    await owner.put('/v1/roles/marketer/limits').send({ maxAudience: 1, maxSpend: before ? before.max_spend : '1000000' }).expect(200);
+    try {
+      const list = await listOf(owner, home, 'whatsapp', 2);
+      const draft = await create(marketer, whatsapp(list));
+      const at = localAt('Asia/Kolkata', 1, '11:00');
+      const waiting = (await marketer.post(`/v1/messaging/broadcasts/${draft.id}/schedule`).send({ when: 'later', at, timeZone: 'Asia/Kolkata' }).expect(200)).body;
+      expect(waiting).toMatchObject({ status: 'awaiting_approval', can: { cancel: true } });
+      const dispatcher = app.get(BroadcastDispatcher);
+      const due = new Date(new Date(waiting.scheduledAt).getTime() + 1000);
+      expect(await dispatcher.runCompany(LOTUS_ID, { now: due, sleep: noSleep, only: [draft.id] })).toBe(0);
+      const requestId = (await asAdmin((client) => client.query<{ inbox_request_id: string }>(`SELECT inbox_request_id FROM messaging.broadcasts WHERE id = $1`, [draft.id]))).rows[0]!.inbox_request_id;
+      await owner.post(`/v1/inbox/${requestId}/approve`).send({}).expect(200);
+      expect((await marketer.get(`/v1/messaging/broadcasts/${draft.id}`).expect(200)).body).toMatchObject({ status: 'scheduled', scheduledLocal: at });
+      expect(await dispatcher.runCompany(LOTUS_ID, { now: due, sleep: noSleep, only: [draft.id] })).toBe(2);
+    } finally {
+      if (before) await owner.put('/v1/roles/marketer/limits').send({ maxAudience: before.max_audience, maxSpend: before.max_spend }).expect(200);
+      else await asAdmin((client) => client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'marketer'`, [LOTUS_ID]));
+    }
+  });
+
   it('QA-16: a finished broadcast keeps its final totals on its row; the list shows the same numbers either way', async () => {
     const listed = async () => (await viewer.get('/v1/messaging/broadcasts').expect(200)).body.items.find((item: { id: string }) => item.id === SEED_BROADCASTS.lotusWhatsApp);
     const stored = async () => (await asAdmin((client) => client.query(`SELECT final_sent, final_total FROM messaging.broadcasts WHERE id = $1`, [SEED_BROADCASTS.lotusWhatsApp]))).rows[0];

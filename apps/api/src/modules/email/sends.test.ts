@@ -514,20 +514,45 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     await marketer.post(`/v1/email/sends/${send.id}/cancel`).expect(200);
   });
 
-  it('QA-14: a send outside a campaign goes only within the sender\u2019s audience limit; an Owner may send it', async () => {
+  it('QA-14 (WD-227): a send outside a campaign over the sender\u2019s audience limit waits for approval in the Inbox', async () => {
     const { list } = await audienceOf(2);
     const [before] = (await asAdmin((client) => client.query<{ max_audience: number | null; max_spend: string | null }>(`SELECT max_audience, max_spend::text FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'marketer'`, [LOTUS_ID]))).rows;
     await owner.put('/v1/roles/marketer/limits').send({ maxAudience: 1, maxSpend: before ? before.max_spend : '1000000' }).expect(200);
+    const requestOf = async (sendId: string) =>
+      (await asAdmin((client) => client.query<{ id: string; status: string; audience_size: number }>(`SELECT r.id, r.status, r.audience_size FROM inbox.requests r JOIN email.sends s ON s.inbox_request_id = r.id WHERE s.id = $1`, [sendId]))).rows[0]!;
     try {
-      const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
       const day = localOf(new Date(Date.now() + 86_400_000), 'Asia/Kolkata').slice(0, 10);
-      const refused = (await marketer.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'later', at: `${day}T10:00`, timeZone: 'Asia/Kolkata' }).expect(409)).body;
-      expect(refused.error.code).toBe('send_over_limit');
-      expect(refused.error.details).toMatchObject({ audience: 2, limit: 1 });
-      expect((await marketer.get(`/v1/email/sends/${send.id}`).expect(200)).body.status).toBe('draft');
-      // The Owner has no limit: the same send goes.
-      await owner.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'later', at: `${day}T10:00`, timeZone: 'Asia/Kolkata' }).expect(200);
-      await owner.post(`/v1/email/sends/${send.id}/cancel`).expect(200);
+      const later = { when: 'later', at: `${day}T10:00`, timeZone: 'Asia/Kolkata' };
+      const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
+      const waiting = (await marketer.post(`/v1/email/sends/${send.id}/schedule`).send(later).expect(200)).body;
+      expect(waiting).toMatchObject({ status: 'awaiting_approval', can: { cancel: true, edit: false } });
+      const first = await requestOf(send.id);
+      expect(first).toMatchObject({ status: 'awaiting_approval', audience_size: 2 });
+      // Nothing goes out while it waits.
+      await dispatcher.runEverywhere({ now: new Date(Date.now() + 2 * 86_400_000), sleep: noSleep });
+      expect(await messagesOf(send.id)).toHaveLength(0);
+      // Nobody approves their own request; the Owner's rejection makes it a Draft again.
+      await marketer.post(`/v1/inbox/${first.id}/approve`).send({}).expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
+      await owner.post(`/v1/inbox/${first.id}/reject`).send({ comment: 'Too many people' }).expect(200);
+      expect((await marketer.get(`/v1/email/sends/${send.id}`).expect(200)).body).toMatchObject({ status: 'draft', scheduledAt: null });
+      // Asked again and approved: scheduled as asked, and it goes out.
+      await marketer.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'now' }).expect(200);
+      const second = await requestOf(send.id);
+      expect(second.id).not.toBe(first.id);
+      await owner.post(`/v1/inbox/${second.id}/approve`).send({}).expect(200);
+      expect((await marketer.get(`/v1/email/sends/${send.id}`).expect(200)).body.status).toBe('scheduled');
+      await dispatcher.runEverywhere({ sleep: noSleep });
+      expect((await messagesOf(send.id)).map((item) => item.status)).toEqual(['sent', 'sent']);
+      // Cancel while waiting withdraws the request; an old request can no longer be approved.
+      const other = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
+      await marketer.post(`/v1/email/sends/${other.id}/schedule`).send(later).expect(200);
+      const third = await requestOf(other.id);
+      expect((await marketer.post(`/v1/email/sends/${other.id}/cancel`).expect(200)).body.status).toBe('draft');
+      expect((await requestOf(other.id)).status).toBe('withdrawn');
+      await owner.post(`/v1/inbox/${third.id}/approve`).send({}).expect(409);
+      // The Owner has no limit: the same send is scheduled straight away.
+      expect((await owner.post(`/v1/email/sends/${other.id}/schedule`).send(later).expect(200)).body.status).toBe('scheduled');
+      await owner.post(`/v1/email/sends/${other.id}/cancel`).expect(200);
     } finally {
       // Back as it was: the saved limit, or the role's default (no saved row).
       if (before) await owner.put('/v1/roles/marketer/limits').send({ maxAudience: before.max_audience, maxSpend: before.max_spend }).expect(200);

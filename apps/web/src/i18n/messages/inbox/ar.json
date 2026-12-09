@@ -98,5 +98,7 @@
   "inbox.reason": "السبب",
   "inbox.reasonRequired": "اذكر سبب الرفض.",
   "inbox.weeklyReport": "التقرير الأسبوعي",
-  "inbox.openWeeklyReport": "فتح التقرير الكامل"
+  "inbox.openWeeklyReport": "فتح التقرير الكامل",
+  "inbox.send": "الإرسال",
+  "inbox.openSend": "افتح الإرسال"
 }

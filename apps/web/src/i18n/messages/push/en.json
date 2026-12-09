@@ -169,5 +169,9 @@
   "push.confirm.text": "Press Confirm to turn on notifications on the device where you signed up. Opening this page alone changes nothing.",
   "push.confirm.button": "Confirm",
   "push.confirm.done": "Done. {brand} can now send you notifications on that device. You can turn them off at any time.",
-  "push.confirm.failed": "This confirmation link is not valid any more. Subscribe again on the brand's page."
+  "push.confirm.failed": "This confirmation link is not valid any more. Subscribe again on the brand's page.",
+  "push.status.awaitingApproval": "Awaiting approval",
+  "push.awaiting.title": "Waiting for approval",
+  "push.awaiting.text": "This goes to more people than your limit allows, so it waits in the Inbox for someone whose limit covers it. Once approved it goes out as scheduled, or straight away if that time has passed. Cancel takes it back to a draft.",
+  "push.toast.awaiting": "Sent for approval in the Inbox"
 }

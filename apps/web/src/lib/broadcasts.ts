@@ -4,9 +4,9 @@ import type { MessageKey } from '@/i18n/catalogue';
 import type { Locale } from '@/i18n/locale-basics';
 
 export type BroadcastChannel = 'whatsapp' | 'sms';
-export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
-export const BROADCAST_TONE: Record<BroadcastStatus, Tone> = { draft: 'neutral', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'neutral', failed: 'error' };
-export const broadcastStatusKey = (status: string) => `broadcasts.status.${status}` as MessageKey;
+export type BroadcastStatus = 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
+export const BROADCAST_TONE: Record<BroadcastStatus, Tone> = { draft: 'neutral', awaiting_approval: 'warning', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'neutral', failed: 'error' };
+export const broadcastStatusKey = (status: string) => `broadcasts.status.${status.replace(/_(\w)/g, (_, c: string) => c.toUpperCase())}` as MessageKey;
 export const channelKey = (channel: string) => `broadcasts.channel.${channel}` as MessageKey;
 export const categoryKey = (category: string) => `broadcasts.category.${category}` as MessageKey;
 export const headerTypeKey = (type: string) => `broadcasts.headerType.${type}` as MessageKey;

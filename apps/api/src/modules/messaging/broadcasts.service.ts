@@ -41,8 +41,9 @@ import type { MessagingChannel } from './providers/types.js';
 import { RateCardService } from './rate-card.service.js';
 import { OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
 import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
+import { SendApprovals } from '../inbox/send-approval.js';
 
-export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
+export type BroadcastStatus = 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type BroadcastRow = {
   id: string;
   tenant_id: string;
@@ -60,6 +61,7 @@ export type BroadcastRow = {
   segment_id: string;
   offer_values: Record<string, string>;
   status: BroadcastStatus;
+  inbox_request_id: string | null;
   requested_at: Date | null;
   scheduled_at: Date | null;
   time_zone: string;
@@ -171,6 +173,7 @@ export class BroadcastsService {
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(RateCardService) private readonly rateCard: RateCardService,
     @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
+    @Inject(SendApprovals) private readonly approvals: SendApprovals,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -687,7 +690,7 @@ export class BroadcastsService {
         can: {
           edit: editable && row.status === 'draft',
           schedule: editable && row.status === 'draft',
-          cancel: editable && (row.status === 'scheduled' || row.status === 'sending'),
+          cancel: editable && (row.status === 'awaiting_approval' || row.status === 'scheduled' || row.status === 'sending'),
           seeNumbers: can(company, 'contacts:view'),
           export: can(company, 'campaigns:view'),
         },
@@ -1001,7 +1004,8 @@ export class BroadcastsService {
       if (preview.summary.total > 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: preview.summary, breakdown: preview.breakdown });
       throw new ApiError(409, 'messaging_broadcast_no_recipients', [], {}, { breakdown: preview.breakdown });
     }
-    if (!row.campaign_id) await this.limits.refuseSendOverLimit(company, preview.breakdown.willSend);
+    // QA-14 (WD-227): outside a campaign, over the sender's audience limit it waits for approval.
+    const overLimit = row.campaign_id ? null : await this.limits.sendOverLimit(company, preview.breakdown.willSend);
     // A quick check first (a clear answer before any lock is taken) ...
     const early = await this.budget(company.tenantId, row, preview.estimate);
     if (early.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget: early });
@@ -1016,17 +1020,26 @@ export class BroadcastsService {
       if (locked.status !== 'draft') throw new ApiError(409, 'email_send_not_draft');
       const budget = await this.budgetIn(client, locked, preview.estimate);
       if (budget.status === 'over') throw new ApiError(409, 'messaging_broadcast_over_budget', [], {}, { budget });
+      const requestId =
+        overLimit === null
+          ? null
+          : await this.approvals.raise(client, company, { kind: 'messaging_broadcast', id: row.id, name: row.name, previousRequestId: locked.inbox_request_id }, { size: preview.breakdown.willSend, limit: overLimit }, {
+              channel: row.channel === 'whatsapp' ? 'WhatsApp' : 'SMS',
+              recipients: String(preview.breakdown.willSend),
+              when: input.when === 'now' ? 'As soon as approved' : `${scheduledAt.toISOString()} (${timeZone})`,
+            });
+      const status = requestId ? 'awaiting_approval' : 'scheduled';
       await client.query(
-        `UPDATE messaging.broadcasts SET status = 'scheduled', requested_at = $2, scheduled_at = $3, time_zone = $4, send_now = $5, estimate = $6, compliance_summary = $7, audience = $8,
+        `UPDATE messaging.broadcasts SET status = $10, inbox_request_id = coalesce($11, inbox_request_id), requested_at = $2, scheduled_at = $3, time_zone = $4, send_now = $5, estimate = $6, compliance_summary = $7, audience = $8,
                 cancelled_at = NULL, updated_by = $9, updated_at = now() WHERE id = $1`,
-        [row.id, at, scheduledAt, timeZone, input.when === 'now', JSON.stringify(preview.estimate), JSON.stringify(preview.summary), JSON.stringify(preview.breakdown), company.userId],
+        [row.id, at, scheduledAt, timeZone, input.when === 'now', JSON.stringify(preview.estimate), JSON.stringify(preview.summary), JSON.stringify(preview.breakdown), company.userId, status, requestId],
       );
       await this.audit.record(client, {
-        action: input.when === 'now' ? 'send' : 'schedule',
+        action: requestId ? 'submit' : input.when === 'now' ? 'send' : 'schedule',
         record: { type: 'messaging_broadcast', id: row.id, label: row.name },
         before: { status: 'draft' },
         after: {
-          status: 'scheduled',
+          status,
           when: input.when as string,
           requestedAt: at.toISOString(),
           startsAt: scheduledAt.toISOString(),
@@ -1060,9 +1073,11 @@ export class BroadcastsService {
   async cancel(company: CompanyContext, id: string, language: Language) {
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
-      if (row.status === 'scheduled') {
+      if (row.status === 'scheduled' || row.status === 'awaiting_approval') {
+        // WD-227: waiting for approval, its Inbox request is withdrawn too.
+        if (row.status === 'awaiting_approval') await this.approvals.withdraw(client, company, row.inbox_request_id);
         await client.query(`UPDATE messaging.broadcasts SET status = 'draft', requested_at = NULL, scheduled_at = NULL, send_now = false, cancelled_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`, [row.id, company.userId]);
-        await this.audit.record(client, { action: 'cancel', record: { type: 'messaging_broadcast', id: row.id, label: row.name }, before: { status: 'scheduled', scheduledAt: row.scheduled_at?.toISOString() ?? null }, after: { status: 'draft' } });
+        await this.audit.record(client, { action: 'cancel', record: { type: 'messaging_broadcast', id: row.id, label: row.name }, before: { status: row.status, scheduledAt: row.scheduled_at?.toISOString() ?? null }, after: { status: 'draft' } });
         return;
       }
       if (row.status !== 'sending') throw new ApiError(409, 'email_send_not_cancellable');

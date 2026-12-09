@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { ComplianceModule } from '../compliance/compliance.module.js';
 import { ContactsModule } from '../contacts/contacts.module.js';
+import { InboxModule } from '../inbox/inbox.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { SegmentsModule } from '../segments/segments.module.js';
 import { PushDispatcher } from './push-dispatcher.js';
@@ -21,7 +22,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  * with PUSH_PROVIDER_LIVE=on.
  */
 @Module({
-  imports: [ComplianceModule, ContactsModule, IdentityModule, SegmentsModule],
+  imports: [ComplianceModule, ContactsModule, IdentityModule, InboxModule, SegmentsModule],
   controllers: [PushController, PublicPushController, PublicPushConfirmController],
   providers: [
     PushSettingsService,

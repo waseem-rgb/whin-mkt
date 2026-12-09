@@ -25,6 +25,7 @@ import { recordPushClick } from './push-clicks.js';
 import { pushRate } from './push-rules.js';
 import { mocksAllowed } from '../../mocks.js';
 import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
+import { SendApprovals } from '../inbox/send-approval.js';
 
 export const PUSH_CATEGORIES = ['promotional', 'transactional', 'service'] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
@@ -43,7 +44,8 @@ export type SendRow = {
   icon: string | null;
   language: Language;
   segment_id: string;
-  status: 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
+  status: 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
+  inbox_request_id: string | null;
   requested_at: Date | null;
   scheduled_at: Date | null;
   time_zone: string;
@@ -73,6 +75,7 @@ export class PushSendsService {
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
+    @Inject(SendApprovals) private readonly approvals: SendApprovals,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -182,7 +185,7 @@ export class PushSendsService {
       can: {
         edit: editable,
         schedule: editable,
-        cancel: (row.status === 'scheduled' || row.status === 'sending') && can(company, 'sends:send'),
+        cancel: (row.status === 'awaiting_approval' || row.status === 'scheduled' || row.status === 'sending') && can(company, 'sends:send'),
         export: can(company, 'campaigns:view'),
         simulate: mocksAllowed(this.config) && settings?.mode !== 'live' && can(company, 'sends:send') && row.status !== 'draft',
       },
@@ -352,20 +355,30 @@ export class PushSendsService {
       if (audience.summary.total > 0) throw new ApiError(409, 'compliance_all_blocked', [], {}, { compliance: audience.summary, breakdown: audience.breakdown });
       throw new ApiError(409, 'push_no_subscribers', [], {}, { breakdown: audience.breakdown });
     }
-    await this.limits.refuseSendOverLimit(company, audience.breakdown.willSend);
+    // QA-14 (WD-227): over the sender's audience limit it waits for approval in the Inbox.
+    const overLimit = await this.limits.sendOverLimit(company, audience.breakdown.willSend);
     const scheduledAt = new Date(Math.max(audience.firstAt!.getTime(), at.getTime()));
     await this.database.inTenant(company.tenantId, async (client) => {
       const locked = await this.row(client, company, id, true);
       if (locked.status !== 'draft') throw new ApiError(409, 'email_send_not_draft');
+      const requestId =
+        overLimit === null
+          ? null
+          : await this.approvals.raise(client, company, { kind: 'push_send', id: row.id, name: row.name, previousRequestId: locked.inbox_request_id }, { size: audience.breakdown.willSend, limit: overLimit }, {
+              channel: 'Push',
+              recipients: String(audience.breakdown.willSend),
+              when: input.when === 'now' ? 'As soon as approved' : `${scheduledAt.toISOString()} (${timeZone})`,
+            });
+      const status = requestId ? 'awaiting_approval' : 'scheduled';
       await client.query(
-        `UPDATE push.sends SET status = 'scheduled', requested_at = $2, scheduled_at = $3, time_zone = $4, compliance_summary = $5, audience = $6, cancelled_at = NULL, updated_by = $7, updated_at = now() WHERE id = $1`,
-        [row.id, at, scheduledAt, timeZone, JSON.stringify(audience.summary), JSON.stringify(audience.breakdown), company.userId],
+        `UPDATE push.sends SET status = $8, inbox_request_id = coalesce($9, inbox_request_id), requested_at = $2, scheduled_at = $3, time_zone = $4, compliance_summary = $5, audience = $6, cancelled_at = NULL, updated_by = $7, updated_at = now() WHERE id = $1`,
+        [row.id, at, scheduledAt, timeZone, JSON.stringify(audience.summary), JSON.stringify(audience.breakdown), company.userId, status, requestId],
       );
       await this.audit.record(client, {
-        action: input.when === 'now' ? 'send' : 'schedule',
+        action: requestId ? 'submit' : input.when === 'now' ? 'send' : 'schedule',
         record: { type: 'push_send', id: row.id, label: row.name },
         before: { status: 'draft' },
-        after: { status: 'scheduled', when: input.when as string, at: scheduledAt.toISOString(), timeZone, recipients: audience.breakdown.willSend, moved: audience.breakdown.moved, compliance: `${audience.summary.allow} allowed, ${audience.summary.warn} warned, ${audience.summary.block} blocked` },
+        after: { status, when: input.when as string, at: scheduledAt.toISOString(), timeZone, recipients: audience.breakdown.willSend, moved: audience.breakdown.moved, compliance: `${audience.summary.allow} allowed, ${audience.summary.warn} warned, ${audience.summary.block} blocked` },
       });
     });
     return this.get(company, id, language, now);
@@ -375,6 +388,13 @@ export class PushSendsService {
     if (!can(company, 'sends:send')) throw ApiError.forbidden();
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
+      if (row.status === 'awaiting_approval') {
+        // WD-227: waiting for approval: its Inbox request is withdrawn and the send is a Draft again.
+        await this.approvals.withdraw(client, company, row.inbox_request_id);
+        await client.query(`UPDATE push.sends SET status = 'draft', requested_at = NULL, scheduled_at = NULL, cancelled_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`, [row.id, company.userId]);
+        await this.audit.record(client, { action: 'cancel', record: { type: 'push_send', id: row.id, label: row.name }, before: { status: row.status }, after: { status: 'draft' } });
+        return;
+      }
       if (row.status !== 'scheduled' && row.status !== 'sending') throw new ApiError(409, 'email_send_not_cancellable');
       await client.query(`UPDATE push.sends SET status = 'cancelled', cancelled_at = now(), finished_at = CASE WHEN status = 'sending' THEN now() END, updated_by = $2, updated_at = now() WHERE id = $1`, [row.id, company.userId]);
       const left = await client.query(`UPDATE push.deliveries SET status = 'cancelled', updated_at = now() WHERE send_id = $1 AND status = 'queued'`, [row.id]);

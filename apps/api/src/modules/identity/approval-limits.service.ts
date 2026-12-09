@@ -102,13 +102,13 @@ export class ApprovalLimitsService {
   }
 
   /**
-   * QA-14: a send outside a campaign (a campaign's audience was approved with the campaign) goes only
-   * within the sender's audience limit; over it the send is refused (send_over_limit) and someone
-   * whose limit covers it (or an approved campaign) must send it.
+   * QA-14 (WD-227): a send outside a campaign (a campaign's audience was approved with the campaign)
+   * over the sender's audience limit waits for approval in the Inbox. Returns that limit, or null
+   * when the send is within it (an Owner has none).
    */
-  async refuseSendOverLimit(company: { tenantId: string; role: AnyRoleKey }, audienceSize: number): Promise<void> {
+  async sendOverLimit(company: { tenantId: string; role: AnyRoleKey }, audienceSize: number): Promise<number | null> {
     const answer = await this.needsApproval(company, { audienceSize });
-    if (answer.needed) throw new ApiError(409, 'send_over_limit', [], {}, { audience: audienceSize, limit: answer.limit.maxAudience });
+    return answer.needed ? (answer.limit.maxAudience ?? 0) : null;
   }
 
   /** An Owner sets one role's limits; null = no limit. */

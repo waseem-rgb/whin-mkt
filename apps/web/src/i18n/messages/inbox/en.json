@@ -98,5 +98,7 @@
   "inbox.reason": "Reason",
   "inbox.reasonRequired": "Say why it is rejected.",
   "inbox.weeklyReport": "Weekly report",
-  "inbox.openWeeklyReport": "Open the full report"
+  "inbox.openWeeklyReport": "Open the full report",
+  "inbox.send": "Send",
+  "inbox.openSend": "Open the send"
 }
