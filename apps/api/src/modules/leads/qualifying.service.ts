@@ -36,7 +36,7 @@ const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 
 export type Question = { id: string; kind: 'text' | 'buttons'; text: string; options: string[]; field: QualifyingField };
 type FlowRow = { brand_id: string; enabled: boolean; questions: Question[]; sources: string[]; updated_by_name: string; updated_at: Date };
-type RunRow = { id: string; tenant_id: string; brand_id: string; lead_id: string; contact_id: string; phone: string; questions: Question[]; step: number; state: string; answers: Record<string, string>; retries: number; due_at: Date | null; asked_at: Date | null; reasons: { code: string; message?: string }[]; created_at: Date; updated_at: Date };
+type RunRow = { id: string; tenant_id: string; brand_id: string; lead_id: string; contact_id: string; phone: string | null; questions: Question[]; step: number; state: string; answers: Record<string, string>; retries: number; due_at: Date | null; asked_at: Date | null; reasons: { code: string; message?: string }[]; created_at: Date; updated_at: Date };
 
 /** A question as it goes on WhatsApp: the text, then numbered choices for a button question. */
 export function questionText(question: Question): string {

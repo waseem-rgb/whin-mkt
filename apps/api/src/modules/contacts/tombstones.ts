@@ -6,6 +6,9 @@ import type pg from 'pg';
 
 export type TombstoneKind = 'email' | 'phone';
 
+/** QA-02: what an erased person's address becomes where a row must keep an address (email provider events). */
+export const ERASED_EMAIL = 'erased@erased.invalid';
+
 async function saltOf(client: pg.PoolClient): Promise<string> {
   const found = await client.query<{ salt: string }>('SELECT salt FROM contacts.privacy_salts');
   if (found.rows[0]) return found.rows[0].salt;

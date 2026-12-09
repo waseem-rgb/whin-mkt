@@ -55,3 +55,5 @@ Logs: qa/baseline-build.log, qa/baseline-test.log.
 - Cycle 1, batch 2 running: one combined agent for QA coverage (A3), Frontend (A1, static + optional screenshots) and Performance (A5), to stay within the usage limit. Next: fresh verifier for QA-01 (P1), then full regression.
 - Cycle 1, batch 2 done (combined A1/A3/A5). Fixed QA-12, added QA-13 test. Needs approval: QA-14 (P2 approval limits on standalone sends), QA-15/16/17 (indexes/schema).
 - Next: fresh verifier for QA-01 (only P1 fix), full regression, then (owner request 10 Dec) merge to main, push origin main, deploy to mkt.whinerp.com.
+- 10 Dec: QA-01..06, 12, 13 merged to main, pushed and deployed (release 82c18c7).
+- Follow-up (owner approved 10 Dec): QA-02, 20, 21, 22 on branch qa/erasure-followup (6e2bdb7). Fresh verifier: NOT VERIFIED (held answers missed, QA-23) → fixed, test extended (fails on 6e2bdb7), full suite 2291/2291 + build pass. Then merge, push, deploy with migration 1770700000000.

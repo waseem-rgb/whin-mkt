@@ -21,6 +21,7 @@ import { mockAdapter } from './providers/smtp.js';
 import type { NormalisedEvent, WebhookKeys } from './providers/types.js';
 import { isMachineOpen } from './report-rules.js';
 import { companyActive } from '../platform/site-settings.js';
+import { ERASED_EMAIL, erasedValues } from '../contacts/tombstones.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SOFT_BOUNCE_LIMIT = 3;
@@ -132,11 +133,13 @@ export class EmailEventsService {
         const outcome = reason ? (existing.rowCount ? 'already_suppressed' : 'suppressed') : 'stored';
         // M06-05: a machine open (Apple Mail Privacy Protection…) is flagged; the user agent and IP are not kept.
         const machine = event.type === 'opened' && isMachineOpen({ providerFlag: event.machineOpen, userAgent: event.userAgent, ip: event.ip });
+        // QA-02: an event about an erased person's address (an old email opened later) is kept without it.
+        const erased = (await erasedValues(client, [{ kind: 'email', value: event.email }])).size > 0;
         const inserted = await client.query<{ id: string }>(
           `INSERT INTO email.provider_events (config_id, provider, event_id, type, bounce, email, message_id, url, reason, occurred_at, outcome, machine_open)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, least(coalesce($10::timestamptz, now()), now()), $11, $12)
            ON CONFLICT (tenant_id, provider, event_id) DO NOTHING RETURNING id`,
-          [config.id, provider, event.eventId, event.type, event.bounce, event.email, event.messageId, event.url, event.reason, event.occurredAt, outcome, machine],
+          [config.id, provider, event.eventId, event.type, event.bounce, erased ? ERASED_EMAIL : event.email, event.messageId, event.url, event.reason, event.occurredAt, outcome, machine],
         );
         const eventRow = inserted.rows[0];
         if (!eventRow) {
