@@ -60,8 +60,7 @@ export function checkAiEnv(env: NodeJS.ProcessEnv, problems: string[]): void {
     if (names.includes('cerebras') && !env.CEREBRAS_API_KEY?.trim()) problems.push('CEREBRAS_API_KEY is not set but AI_PROVIDER or AI_FALLBACKS uses cerebras');
     if (names.includes('anthropic') && !env.ANTHROPIC_API_KEY?.trim()) problems.push('ANTHROPIC_API_KEY is not set but AI_PROVIDER or AI_FALLBACKS uses anthropic');
     if (names.includes('fake')) problems.push('AI_PROVIDER=fake is for local development and tests only');
-    // The hosted test site (PILOT_MODE) holds only made-up data, so it may process AI outside a company's region.
-    if (on(env.AI_RESIDENCY_DEV_ALLOW) && !on(env.PILOT_MODE)) problems.push('AI_RESIDENCY_DEV_ALLOW is for local development or the test site (PILOT_MODE) only: leave it off in production');
+    if (on(env.AI_RESIDENCY_DEV_ALLOW)) problems.push('AI_RESIDENCY_DEV_ALLOW is for local development only: leave it off in production');
   }
   const timeout = Number(env.AI_TIMEOUT_MS ?? 30000);
   if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) problems.push('AI_TIMEOUT_MS must be a whole number of milliseconds from 1000 to 300000');
@@ -94,7 +93,7 @@ export function aiConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AiConfig 
     maxRetries: 2,
     retryDelayMs: 500,
     defaultMonthlyBudget: (env.AI_DEFAULT_MONTHLY_BUDGET ?? '25.00').trim() || '25.00',
-    residencyDevAllow: on(env.AI_RESIDENCY_DEV_ALLOW) && (env.NODE_ENV !== 'production' || on(env.PILOT_MODE)),
+    residencyDevAllow: on(env.AI_RESIDENCY_DEV_ALLOW) && env.NODE_ENV !== 'production',
   };
 }
 
