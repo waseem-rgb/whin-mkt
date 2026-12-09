@@ -300,9 +300,10 @@ export class BroadcastsService {
       const channel = query.channel === 'whatsapp' || query.channel === 'sms' ? query.channel : null;
       const { rows } = await client.query<BroadcastRow & { brand_name: string; campaign_name: string | null; sent: number; total: number }>(
         `SELECT b.*, br.name AS brand_name, c.name AS campaign_name,
-                (SELECT count(*)::int FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id AND r.status = 'sent') AS sent,
-                (SELECT count(*)::int FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id) AS total
+                counts.sent, counts.total
            FROM messaging.broadcasts b JOIN tenant.brands br ON br.id = b.brand_id LEFT JOIN campaigns.campaigns c ON c.id = b.campaign_id
+           -- QA-16: the recipients of each broadcast are counted in one pass (sent and total together).
+           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE r.status = 'sent'))::int AS sent, count(*)::int AS total FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id) counts
           WHERE ($1::uuid[] IS NULL OR b.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR b.campaign_id = $2) AND ($3::text IS NULL OR b.channel = $3)
           ORDER BY coalesce(b.scheduled_at, b.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId, channel],

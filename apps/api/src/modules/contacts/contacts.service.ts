@@ -833,8 +833,10 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
         const phone = item.phone ? toE164(item.phone, item.country || country) : null;
         if (!email && !phone) continue;
         const { rows } = await client.query<{ id: string }>(
-          `SELECT id FROM contacts.contacts WHERE status = 'active' AND (id::text = $3 OR email = $1 OR phone = $2) ORDER BY (id::text = $3) DESC, (email = $1) DESC LIMIT 1`,
-          [email, phone, item.marketingContactId || ''],
+          // QA-17: id compared as a uuid (an index can serve each part); unknowns sort last, not first.
+          `SELECT id FROM contacts.contacts WHERE status = 'active' AND (id = $3::uuid OR email = $1 OR phone = $2)
+            ORDER BY coalesce(id = $3::uuid, false) DESC, coalesce(email = $1, false) DESC LIMIT 1`,
+          [email, phone, item.marketingContactId && isUuid(item.marketingContactId) ? item.marketingContactId : null],
         );
         if (rows[0]) {
           await client.query(

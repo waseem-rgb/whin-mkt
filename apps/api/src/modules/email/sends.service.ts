@@ -258,10 +258,11 @@ export class SendsService {
       const campaignId = typeof query.campaignId === 'string' && isUuid(query.campaignId) ? query.campaignId : null;
       const { rows } = await client.query<SendRow & { brand_name: string; campaign_name: string | null; activity_name: string | null; sent: number; total: number }>(
         `SELECT s.*, b.name AS brand_name, c.name AS campaign_name, a.name AS activity_name,
-                (SELECT count(*)::int FROM email.send_messages m WHERE m.send_id = s.id AND m.status = 'sent') AS sent,
-                (SELECT count(*)::int FROM email.send_messages m WHERE m.send_id = s.id) AS total
+                counts.sent, counts.total
            FROM email.sends s JOIN tenant.brands b ON b.id = s.brand_id
            LEFT JOIN campaigns.campaigns c ON c.id = s.campaign_id LEFT JOIN campaigns.activities a ON a.id = s.activity_id
+           -- QA-16: the messages of each send are counted in one pass (sent and total together).
+           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE m.status = 'sent'))::int AS sent, count(*)::int AS total FROM email.send_messages m WHERE m.send_id = s.id) counts
           WHERE ($1::uuid[] IS NULL OR s.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR s.campaign_id = $2)
           ORDER BY coalesce(s.scheduled_at, s.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId],
