@@ -261,8 +261,10 @@ export class SendsService {
                 counts.sent, counts.total
            FROM email.sends s JOIN tenant.brands b ON b.id = s.brand_id
            LEFT JOIN campaigns.campaigns c ON c.id = s.campaign_id LEFT JOIN campaigns.activities a ON a.id = s.activity_id
-           -- QA-16: the messages of each send are counted in one pass (sent and total together).
-           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE m.status = 'sent'))::int AS sent, count(*)::int AS total FROM email.send_messages m WHERE m.send_id = s.id) counts
+           -- QA-16: a finished send keeps its final totals (migration 1770900000000); only sends still
+           -- running are counted live, in one pass.
+           LEFT JOIN LATERAL (SELECT (count(*) FILTER (WHERE m.status = 'sent'))::int AS sent, count(*)::int AS total FROM email.send_messages m WHERE m.send_id = s.id AND s.final_total IS NULL) live ON true
+           CROSS JOIN LATERAL (SELECT coalesce(s.final_sent, live.sent) AS sent, coalesce(s.final_total, live.total) AS total) counts
           WHERE ($1::uuid[] IS NULL OR s.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR s.campaign_id = $2)
           ORDER BY coalesce(s.scheduled_at, s.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId],

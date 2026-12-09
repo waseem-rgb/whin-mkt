@@ -173,6 +173,16 @@ describe('WhatsApp broadcasts and SMS campaigns (M07-03, M07-05, M07-06)', () =>
     await viewer.get('/v1/messaging/broadcast-options').expect(403);
   });
 
+  it('QA-16: a finished broadcast keeps its final totals on its row; the list shows the same numbers either way', async () => {
+    const listed = async () => (await viewer.get('/v1/messaging/broadcasts').expect(200)).body.items.find((item: { id: string }) => item.id === SEED_BROADCASTS.lotusWhatsApp);
+    const stored = async () => (await asAdmin((client) => client.query(`SELECT final_sent, final_total FROM messaging.broadcasts WHERE id = $1`, [SEED_BROADCASTS.lotusWhatsApp]))).rows[0];
+    // Seeded already finished: counted live until the row is next updated.
+    expect(await listed()).toMatchObject({ sent: 5, total: 6 });
+    await asAdmin((client) => client.query(`UPDATE messaging.broadcasts SET updated_at = now() WHERE id = $1`, [SEED_BROADCASTS.lotusWhatsApp]));
+    expect(await stored()).toEqual({ final_sent: 5, final_total: 6 });
+    expect(await listed()).toMatchObject({ sent: 5, total: 6 });
+  });
+
   it('M07-03: the seeded sent broadcast shows delivery, read, clicks, replies, opt-outs and its actual cost charged to the campaign', async () => {
     const report = (await viewer.get(`/v1/messaging/broadcasts/${SEED_BROADCASTS.lotusWhatsApp}/report`).expect(200)).body;
     expect(report).toMatchObject({ channel: 'whatsapp', status: 'sent', campaign: { name: expect.any(String) } });

@@ -535,6 +535,27 @@ describe('email sends and suppression (M06-03, M06-04)', () => {
     }
   });
 
+  it('QA-16: a finished send keeps its final totals; the list uses them, and a reopened send is counted live again', async () => {
+    const { list } = await audienceOf(2);
+    const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;
+    await marketer.post(`/v1/email/sends/${send.id}/schedule`).send({ when: 'now' }).expect(200);
+    await dispatcher.runEverywhere({ sleep: noSleep });
+    const stored = async () => (await asAdmin((client) => client.query<{ status: string; final_sent: number | null; final_total: number | null }>(`SELECT status, final_sent, final_total FROM email.sends WHERE id = $1`, [send.id]))).rows[0]!;
+    const listed = async () => (await marketer.get('/v1/email/sends').expect(200)).body.items.find((item: { id: string }) => item.id === send.id);
+    expect(await stored()).toEqual({ status: 'sent', final_sent: 2, final_total: 2 });
+    expect(await listed()).toMatchObject({ sent: 2, total: 2 });
+    // The list reads the stored totals, not the messages: one message taken away does not change them.
+    const gone = (await messagesOf(send.id))[0]!;
+    await asAdmin((client) => client.query(`DELETE FROM email.send_messages WHERE send_id = $1 AND email = $2`, [send.id, gone.email]));
+    expect(await listed()).toMatchObject({ sent: 2, total: 2 });
+    // Reopened (as a soft-bounce retry does): the totals are cleared and the list counts live.
+    await asAdmin((client) => client.query(`UPDATE email.sends SET status = 'sending', finished_at = NULL WHERE id = $1`, [send.id]));
+    expect(await stored()).toMatchObject({ final_sent: null, final_total: null });
+    expect(await listed()).toMatchObject({ sent: 1, total: 1 });
+    await asAdmin((client) => client.query(`UPDATE email.sends SET status = 'sent', finished_at = now() WHERE id = $1`, [send.id]));
+    expect(await stored()).toMatchObject({ final_sent: 1, final_total: 1 });
+  });
+
   it('bounces: soft bounces are retried, then suppressed (3 in 30 days); a hard bounce suppresses and shows on the timeline', async () => {
     const { list, people } = await audienceOf(2);
     const send = (await marketer.post('/v1/email/sends').send(setup(list)).expect(201)).body;

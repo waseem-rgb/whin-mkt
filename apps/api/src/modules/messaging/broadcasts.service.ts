@@ -302,8 +302,10 @@ export class BroadcastsService {
         `SELECT b.*, br.name AS brand_name, c.name AS campaign_name,
                 counts.sent, counts.total
            FROM messaging.broadcasts b JOIN tenant.brands br ON br.id = b.brand_id LEFT JOIN campaigns.campaigns c ON c.id = b.campaign_id
-           -- QA-16: the recipients of each broadcast are counted in one pass (sent and total together).
-           CROSS JOIN LATERAL (SELECT (count(*) FILTER (WHERE r.status = 'sent'))::int AS sent, count(*)::int AS total FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id) counts
+           -- QA-16: a finished broadcast keeps its final totals (migration 1770900000000); only broadcasts
+           -- still running are counted live, in one pass.
+           LEFT JOIN LATERAL (SELECT (count(*) FILTER (WHERE r.status = 'sent'))::int AS sent, count(*)::int AS total FROM messaging.broadcast_recipients r WHERE r.broadcast_id = b.id AND b.final_total IS NULL) live ON true
+           CROSS JOIN LATERAL (SELECT coalesce(b.final_sent, live.sent) AS sent, coalesce(b.final_total, live.total) AS total) counts
           WHERE ($1::uuid[] IS NULL OR b.brand_id = ANY($1::uuid[])) AND ($2::uuid IS NULL OR b.campaign_id = $2) AND ($3::text IS NULL OR b.channel = $3)
           ORDER BY coalesce(b.scheduled_at, b.created_at) DESC LIMIT 200`,
         [company.brandIds, campaignId, channel],
