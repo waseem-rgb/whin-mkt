@@ -122,4 +122,13 @@ describe('sign-in pages (M00-04)', () => {
     expect(safeNext('/sign-in/code')).toBe('/');
     expect(safeNext(undefined)).toBe('/');
   });
+
+  it('QA-03: a tab, newline or backslash cannot turn the next page into another site', () => {
+    for (const next of ['/\t/evil.example', '/\n/evil.example', '/\r/evil.example/x', '/\\evil.example', '/%09/evil.example', '\t//evil.example', '/ /evil.example']) {
+      const out = safeNext(next);
+      expect(new URL(out, 'https://mkt.example').origin, JSON.stringify(next)).toBe('https://mkt.example');
+    }
+    expect(safeNext('/contacts?q=a b#top')).toBe('/contacts?q=a%20b#top');
+    expect(safeNext('/\t/sign-in')).toBe('/');
+  });
 });

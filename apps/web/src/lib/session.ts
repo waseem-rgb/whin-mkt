@@ -93,6 +93,16 @@ export function isPublicPage(pathname: string): boolean {
  */
 export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/';
-  if (isPublicPage(next.split('?')[0]!)) return '/';
-  return next;
+  // QA-03: browsers drop tabs and newlines and read "\" as "/" ("/\t/evil.example" is "//evil.example"),
+  // so refuse control characters and backslashes, then judge the address as the browser will read it.
+  if (/[\u0000-\u001f\u007f\\]/.test(next)) return '/';
+  const base = 'http://same-site.invalid';
+  let url: URL;
+  try {
+    url = new URL(next, base);
+  } catch {
+    return '/';
+  }
+  if (url.origin !== base || isPublicPage(url.pathname)) return '/';
+  return url.pathname + url.search + url.hash;
 }
