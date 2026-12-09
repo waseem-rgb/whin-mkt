@@ -138,4 +138,27 @@ describe('settings pages (M00-04)', () => {
     expect(screen.getAllByText('Pending').length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Invite' })).toBeInTheDocument());
   });
+
+  it('QA-12: "Resend" while a resend is still on its way sends one email, not one per click', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (finish = resolve)));
+    const invitation = { id: 'i1', email: 'neha@lotusretail.test', role: 'marketer', brandIds: [], expiresAt: '2026-12-08T00:00:00Z', expired: false, invitedBy: 'Priya Sharma', createdAt: '' };
+    renderIn(
+      'en',
+      <UsersSettings timeZone="Asia/Kolkata" currentUserId="u1" access={{ canInvite: true, canManage: true, canInviteOwner: true }} brands={[]} companyName="Lotus Retail" members={[]} invitations={[invitation as never]} />,
+    );
+    const menuFor = () => screen.getAllByRole('button').find((button) => button.getAttribute('aria-haspopup') === 'menu' && /neha/.test(button.getAttribute('aria-label') ?? ''))!;
+    for (let click = 0; click < 3; click += 1) {
+      fireEvent.click(menuFor());
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Resend' }));
+    }
+    const resends = () => fetchMock.mock.calls.filter(([url]) => String(url).includes('/v1/invitations/i1/resend'));
+    expect(resends()).toHaveLength(1);
+    finish(answer(200, invitation));
+    await waitFor(() => expect(screen.getAllByText(/neha@lotusretail.test/).length).toBeGreaterThan(0));
+    // Once it answered, a new resend may go.
+    fireEvent.click(menuFor());
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Resend' }));
+    await waitFor(() => expect(resends()).toHaveLength(2));
+  });
 });

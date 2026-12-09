@@ -16,7 +16,7 @@ import {
   TextField,
   useToast,
 } from '@whinora/whin-ui';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
@@ -131,8 +131,12 @@ export function UsersSettings(props: {
           { id: 'remove', label: t('roles.users.remove'), icon: 'delete', danger: true, onSelect: () => setRemoving(member) },
         ];
 
+  // QA-12: one resend at a time per invitation (each one emails and makes the earlier link stop working).
+  const resending = useRef(new Set<string>());
   async function resend(invitation: Invitation) {
-    const result = await api<Invitation>(`/v1/invitations/${invitation.id}/resend`, { method: 'POST' });
+    if (resending.current.has(invitation.id)) return;
+    resending.current.add(invitation.id);
+    const result = await api<Invitation>(`/v1/invitations/${invitation.id}/resend`, { method: 'POST' }).finally(() => resending.current.delete(invitation.id));
     if (!result.ok) {
       toast.show({ tone: 'error', message: result.problem.message || t('settings.error.saveFailed') });
       return;
