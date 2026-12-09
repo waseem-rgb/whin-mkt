@@ -120,3 +120,15 @@ All need database indexes or schema changes, so they are listed for approval:
 2. Add a small Playwright end-to-end suite for the six critical workflows at 390 and 1440 px. playwright-core and Chromium are already on the machine.
 3. Add the remaining coverage-agent tests: segment preview masking, Agency scheduling on another brand's segment, TOTP lockout, pilot refusing live SMS/WhatsApp, webhooks for a disabled company.
 4. Add a linter (none exists), and a CI job running `pnpm build` and `pnpm test`.
+
+## Round 3: "fix the rest" (10 Dec)
+Branch `qa/rest-2026-12-10`. Build passes; full suite 2,296/2,296 (node 13, whin-ui 219, web 655, api 1,409).
+- **QA-14:** a send outside a campaign that is over the sender's audience limit is now refused (`send_over_limit`) for email, WhatsApp/SMS broadcasts and push. There is no Inbox approval flow yet (WD-226).
+- **QA-15/16/17:** migration 1770800000000 adds pg_trgm search indexes and retention indexes. List counts now take one pass. The audit actor list uses a skip scan. The CRM lookup works by id. Import duplicate updates are batched. Per-send counters are left for later.
+- **QA-07:** unzipper 0.12 and uuid 11 overrides under exceljs. The high advisory is gone. 5 moderate glob/minimatch advisories remain in tooling and need major upgrades.
+- **QA-08:** custom SMTP ports are limited to 25, 465, 587 and 2525.
+- **QA-09:** push claim aligned with the email dispatcher.
+- **QA-18:** the home page shows a notice when figures fail to load.
+- **QA-19:** weak assertions tightened. TOTP lockout test added.
+- **QA-24:** erasure finds held form answers by phone and email too.
+- **QA-11:** could not reproduce in 4 full runs.
