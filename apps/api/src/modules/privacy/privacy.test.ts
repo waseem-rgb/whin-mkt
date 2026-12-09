@@ -403,7 +403,7 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
         )).rows[0]!.id;
         await client.query(`INSERT INTO email.send_messages (tenant_id, send_id, brand_id, contact_id, email, status, due_at, sent_at) VALUES ($1, $2, $3, $4, $5, 'sent', now(), now())`, [LOTUS_ID, send, brand, contact.id, email]);
         // An SMS sent to them, a journey event about them, a form answer's confirmation address and a provider event for their number.
-        await client.query(`INSERT INTO messaging.messages (tenant_id, brand_id, contact_id, channel, category, status, compliance, to_phone) VALUES ($1, $2, $3, 'sms', 'promotional', 'sent', '{}'::jsonb, $4)`, [LOTUS_ID, brand, contact.id, phone]);
+        await client.query(`INSERT INTO messaging.messages (tenant_id, brand_id, contact_id, channel, category, status, compliance, to_phone) VALUES ($1, $2, $3, 'sms', 'promotional', 'sent', '{"decision": "allow", "reasons": []}'::jsonb, $4)`, [LOTUS_ID, brand, contact.id, phone]);
         await client.query(`INSERT INTO journeys.events (tenant_id, source, source_id, type, contact_id, email, data) VALUES ($1, 'qa', $2, 'qa_event', $3, $4, $5::jsonb)`, [LOTUS_ID, `qa-${unique()}`, contact.id, email, JSON.stringify({ email, phone })]);
       });
       const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
