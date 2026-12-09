@@ -51,6 +51,19 @@ export type AppConfig = {
    * app alone (API_HOST on a private network); off by default (client-ip.ts).
    */
   trustProxyClientIp: boolean;
+  /**
+   * INTERNAL_PROXY_SECRET: shared by the web app's /api proxy and the API. The visitor address
+   * header is believed only when the request carries it (and TRUST_PROXY_CLIENT_IP=on). Required
+   * when TRUST_PROXY_CLIENT_IP=on; '' otherwise.
+   */
+  internalProxySecret: string;
+  /**
+   * Identity emails (sign-up and sign-in codes, password reset, invitations, email change and other
+   * account emails): IDENTITY_EMAIL_PROVIDER=smtp (default, through SMTP_URL) or resend (Resend's
+   * HTTP API, so on the hosted test site they reach the person's real inbox). Every other email
+   * stays on SMTP_URL (the shared test mailbox in pilot mode).
+   */
+  identityEmail: { provider: 'smtp' } | { provider: 'resend'; apiKey: string; from: string };
   /** MAILBOX_URL: where testers open the shared test mailbox (Mailpit); null = the local one. */
   mailboxUrl: string | null;
 };
@@ -133,7 +146,35 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE'] as const) {
       if (on(env[name])) problems.push(`${name} must be off in pilot mode (PILOT_MODE=true): nothing may reach real people`);
     }
-    if (nodeEnv === 'production' && !env.SMTP_URL) problems.push('SMTP_URL must be set in pilot mode (the shared test mailbox)');
+    if (nodeEnv === 'production') {
+      if (!env.SMTP_URL) problems.push('SMTP_URL must be set in pilot mode (the shared test mailbox)');
+      // The operator confirms SMTP_URL is the shared test mailbox (Mailpit), never a real relay.
+      if (!on(env.PILOT_SMTP_IS_SINK)) problems.push('PILOT_SMTP_IS_SINK must be on in pilot mode: confirm that SMTP_URL points at the shared test mailbox');
+      if (!on(env.TRUST_PROXY_CLIENT_IP)) problems.push('TRUST_PROXY_CLIENT_IP must be on in pilot mode (sign-up limits per visitor address)');
+    }
+  }
+
+  // The shared web-to-API secret: the visitor address header is believed only with it.
+  const trustProxyClientIp = on(env.TRUST_PROXY_CLIENT_IP);
+  const internalProxySecret = (env.INTERNAL_PROXY_SECRET ?? '').trim();
+  if (trustProxyClientIp) {
+    if (internalProxySecret.length < 32) problems.push('INTERNAL_PROXY_SECRET must be at least 32 characters when TRUST_PROXY_CLIENT_IP=on (the same value for the web app and the API)');
+    else if (nodeEnv === 'production' && /change-me/i.test(internalProxySecret)) problems.push('INTERNAL_PROXY_SECRET is the example value: set a real random secret in production');
+  }
+
+  // Identity emails: SMTP (default) or Resend's HTTP API.
+  const identityProvider = (env.IDENTITY_EMAIL_PROVIDER ?? '').trim().toLowerCase() || 'smtp';
+  let identityEmail: AppConfig['identityEmail'] = { provider: 'smtp' };
+  if (identityProvider === 'resend') {
+    const apiKey = (env.RESEND_API_KEY ?? '').trim();
+    const from = (env.IDENTITY_MAIL_FROM ?? '').trim();
+    if (!apiKey) problems.push('RESEND_API_KEY must be set when IDENTITY_EMAIL_PROVIDER=resend');
+    else if (nodeEnv === 'production' && /change-me/i.test(apiKey)) problems.push('RESEND_API_KEY is the example value: set the real key in production');
+    if (!from) problems.push('IDENTITY_MAIL_FROM must be set when IDENTITY_EMAIL_PROVIDER=resend (e.g. WHIN-MKT <noreply@mkt.whinerp.com>)');
+    else if (!/^([^<>]*<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(from)) problems.push('IDENTITY_MAIL_FROM must be an email address, e.g. WHIN-MKT <noreply@mkt.whinerp.com>');
+    identityEmail = { provider: 'resend', apiKey, from };
+  } else if (identityProvider !== 'smtp') {
+    problems.push('IDENTITY_EMAIL_PROVIDER must be smtp or resend');
   }
 
   const platformAdminEmails = (env.PLATFORM_ADMIN_EMAILS ?? '')
@@ -168,7 +209,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     signUpEnabled: !/^(false|0|no|off)$/i.test((env.SIGNUP_ENABLED ?? 'true').trim()),
     pilotMode,
     platformAdminEmails,
-    trustProxyClientIp: on(env.TRUST_PROXY_CLIENT_IP),
+    trustProxyClientIp,
+    internalProxySecret: trustProxyClientIp ? internalProxySecret : '',
+    identityEmail,
     mailboxUrl,
   };
 }

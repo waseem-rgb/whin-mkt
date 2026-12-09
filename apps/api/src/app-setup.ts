@@ -30,7 +30,7 @@ export function setUpApp(app: INestApplication): INestApplication {
   // M00-04: the visitor's address comes from the connection only, never from a header they sent
   // (hosting: TRUST_PROXY_CLIENT_IP=on believes the web app's own header, client-ip.ts).
   const config = optional<AppConfig>(app, APP_CONFIG);
-  server.use(clientIpMiddlewareFor(config?.trustProxyClientIp ?? false));
+  server.use(clientIpMiddlewareFor(config?.trustProxyClientIp ?? false, config?.internalProxySecret ?? ''));
   // M00-04 security review: changes come only from the web app itself, and /v1 bodies are JSON.
   if (config) server.use(sameOriginGuard(config.webOrigin));
   // The sign-in endpoints (Better Auth) at /auth/... (the browser calls /api/auth/... on the web app).

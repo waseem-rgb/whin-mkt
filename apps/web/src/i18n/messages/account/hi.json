@@ -45,5 +45,8 @@
   "account.signUp.countryChoose": "भारत या यूएई चुनें",
   "account.change.cardTitle": "आपका पासवर्ड",
   "account.signUp.closedTitle": "इस टेस्ट साइट पर साइन-अप बंद हैं",
-  "account.signUp.closedText": "नई कंपनियाँ अभी साइन अप नहीं कर सकतीं। अगर आपका खाता है तो साइन इन करें।"
+  "account.signUp.closedText": "नई कंपनियाँ अभी साइन अप नहीं कर सकतीं। अगर आपका खाता है तो साइन इन करें।",
+  "account.reset.totp": "ऑथेंटिकेटर ऐप कोड",
+  "account.reset.totpHelp": "इस खाते को उसके ऑथेंटिकेटर ऐप का 6 अंकों का कोड भी चाहिए।",
+  "account.problem.adminUseCli": "इस खाते का पासवर्ड सिर्फ़ सर्वर पर (एडमिन कमांड से) रीसेट हो सकता है।"
 }

@@ -18,6 +18,7 @@ import { adapterFor, DEFAULT_LIMITS } from './providers/registry.js';
 import type { DnsRecordSpec, ProviderCredentials, ProviderKind, ProviderMode, ProviderSecrets, ProviderSettings } from './providers/types.js';
 import { effectiveLimits, warmupPlan, type WarmupPlan } from './warmup.js';
 import { mocksAllowed } from '../../mocks.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export type ConfigRow = {
   id: string;
@@ -135,7 +136,7 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
 
   /** Re-checks every domain not checked in the last 6 hours (by the system, audited on change). */
   async recheckEverywhere(now = new Date()): Promise<number> {
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT email.companies_with_domains() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT email.companies_with_domains() AS id'))).rows);
     let checked = 0;
     for (const { id: tenantId } of rows) {
       const due = await this.database.inTenant(tenantId, (client) =>

@@ -45,5 +45,8 @@
   "account.signUp.countryChoose": "Choose India or the UAE",
   "account.change.cardTitle": "Your password",
   "account.signUp.closedTitle": "Sign-ups are closed on this test site",
-  "account.signUp.closedText": "New companies cannot sign up right now. If you already have an account, sign in."
+  "account.signUp.closedText": "New companies cannot sign up right now. If you already have an account, sign in.",
+  "account.reset.totp": "Authenticator app code",
+  "account.reset.totpHelp": "This account also needs the 6-digit code from its authenticator app.",
+  "account.problem.adminUseCli": "This account's password can only be reset on the server (the admin command)."
 }

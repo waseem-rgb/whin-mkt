@@ -7,6 +7,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import { Database } from '../../database/database.js';
 import { FollowUpsService } from './followups.service.js';
 import { PaymentsService } from './payments.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const EVENTS_TICK_SECONDS = 15;
 
@@ -40,7 +41,7 @@ export class EventsWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   async tick(now = new Date()): Promise<void> {
-    const { rows } = await this.database.pool.query<{ id: string }>('SELECT events.companies_with_work($1) AS id', [now]);
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ id: string }>('SELECT events.companies_with_work($1) AS id', [now])).rows);
     for (const { id } of rows) await this.runCompany(id, now);
   }
 

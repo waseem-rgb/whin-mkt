@@ -12,7 +12,7 @@ import { ApprovalLimitsService } from './approval-limits.service.js';
 import { AUTH, createAuth, type SecurityEvent } from './auth.js';
 import { CompanyUsersController } from './company-users.controller.js';
 import { InvitationsService } from './invitations.service.js';
-import { MAILER, type Mailer, SmtpMailer } from './mailer.js';
+import { IDENTITY_MAILER, MAILER, type Mailer, ResendMailer, SmtpMailer } from './mailer.js';
 import { MembershipsService } from './memberships.service.js';
 import { RolesController } from './roles.controller.js';
 import { SessionController } from './session.controller.js';
@@ -52,8 +52,15 @@ const AUTH_POOL = Symbol('AuthPool');
       useFactory: (config: AppConfig): Mailer => new SmtpMailer(config.smtpUrl, config.mailFrom),
     },
     {
+      // Identity emails (codes, reset, invitations, account emails): IDENTITY_EMAIL_PROVIDER.
+      provide: IDENTITY_MAILER,
+      inject: [APP_CONFIG, MAILER],
+      useFactory: (config: AppConfig, mailer: Mailer): Mailer =>
+        config.identityEmail.provider === 'resend' ? new ResendMailer(config.identityEmail.apiKey, config.identityEmail.from) : mailer,
+    },
+    {
       provide: AUTH,
-      inject: [AUTH_POOL, MAILER, APP_CONFIG, AuditService],
+      inject: [AUTH_POOL, IDENTITY_MAILER, APP_CONFIG, AuditService],
       useFactory: (pool: pg.Pool, mailer: Mailer, config: AppConfig, audit: AuditService) =>
         createAuth({
           pool,
@@ -79,7 +86,7 @@ const AUTH_POOL = Symbol('AuthPool');
         }),
     },
   ],
-  exports: [AUTH, MAILER, ApprovalLimitsService],
+  exports: [AUTH, MAILER, IDENTITY_MAILER, ApprovalLimitsService],
 })
 export class IdentityModule implements OnApplicationShutdown {
   constructor(@Inject(AUTH_POOL) private readonly pool: pg.Pool) {}

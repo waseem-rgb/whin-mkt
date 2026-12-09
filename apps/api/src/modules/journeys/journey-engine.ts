@@ -21,6 +21,7 @@ import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { EXTERNAL_TYPES, JourneyActions, type StepContext, type StepResult } from './journey-actions.js';
 import { type Definition, evaluate, isUuid, localDate, nextNode, nodeOf, parseDefinition, SEND_TYPES, triggerMatches, zoneOffsetMinutes } from './journey-definition.js';
 import { loadFacts } from './journey-facts.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const TICK_SECONDS = 5;
 /** Tries of a step that fails on the provider's side: the first and 3 retries (1, 5 and 30 minutes later). */
@@ -81,7 +82,7 @@ export class JourneyEngine implements OnModuleInit, OnModuleDestroy {
 
   /** One run for every company with work (the test hook: tests call it with their clock). */
   async tick(now = new Date()): Promise<TickResult> {
-    const { rows } = await this.database.pool.query<{ id: string }>('SELECT journeys.companies_with_work($1) AS id', [now]);
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ id: string }>('SELECT journeys.companies_with_work($1) AS id', [now])).rows);
     const total: TickResult = { events: 0, enrolled: 0, steps: 0 };
     for (const { id } of rows) {
       const result = await this.runCompany(id, now);

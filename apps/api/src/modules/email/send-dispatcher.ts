@@ -30,6 +30,7 @@ import { type Audience, type SendRow, SendsService } from './sends.service.js';
 import type { StoredGuardResult } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
 import { SendTimesService } from '../autopilot/send-times.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
 export const TICK_SECONDS = 5;
@@ -83,7 +84,7 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
   /** One run for every company with a send due. Returns how many emails went out. */
   async runEverywhere(options: DispatchOptions = {}): Promise<number> {
     const now = options.now ?? new Date();
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT email.companies_with_due_sends($1) AS id', [now]));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT email.companies_with_due_sends($1) AS id', [now]))).rows);
     let sent = 0;
     for (const { id } of rows) sent += await this.runCompany(id, options);
     return sent;

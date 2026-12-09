@@ -10,6 +10,63 @@ export interface Mailer {
 
 export const MAILER = Symbol('Mailer');
 
+/**
+ * Identity emails only: sign-up and sign-in codes, password reset, invitations, password changed
+ * and other account emails. IDENTITY_EMAIL_PROVIDER=smtp sends them like every other email;
+ * resend sends them to the person's real inbox through Resend's HTTP API (hosted test site), while
+ * campaigns, surveys, events, loyalty, reports and notifications stay on MAILER (SMTP_URL).
+ */
+export const IDENTITY_MAILER = Symbol('IdentityMailer');
+
+export const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+const RESEND_TIMEOUT_MS = 10_000;
+
+/** A failed identity email; the message never contains the API key. */
+export class IdentityMailError extends Error {
+  override name = 'IdentityMailError';
+}
+
+/** Sends through Resend's HTTP API (POST /emails, Bearer key, JSON). The key is never logged. */
+export class ResendMailer implements Mailer {
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+    private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+    private readonly log: (line: string) => void = (line) => console.error(line),
+    private readonly timeoutMs = RESEND_TIMEOUT_MS,
+  ) {}
+
+  async send(message: EmailMessage): Promise<void> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(RESEND_ENDPOINT, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ from: this.from, to: [message.to], subject: message.subject, html: message.html, text: message.text }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: 'error',
+      });
+    } catch (error) {
+      const reason = (error as Error).name === 'TimeoutError' ? `timed out after ${this.timeoutMs} ms` : (error as Error).name || 'network error';
+      this.log(`identity email (Resend) to ${maskEmail(message.to)} failed: ${reason}`);
+      throw new IdentityMailError(`identity email could not be sent: ${reason}`);
+    }
+    if (!response.ok) {
+      // Resend answers {"name": "...", "message": "..."}; only those (cut short) are logged.
+      const body = (await response.json().catch(() => null)) as { name?: unknown; message?: unknown } | null;
+      const detail = [body?.name, body?.message].filter((part) => typeof part === 'string').join(': ').slice(0, 200);
+      this.log(`identity email (Resend) to ${maskEmail(message.to)} failed: HTTP ${response.status}${detail ? ` ${detail}` : ''}`);
+      throw new IdentityMailError(`identity email could not be sent: HTTP ${response.status}`);
+    }
+  }
+}
+
+/** a***@example.com: enough to find the case in the log, without the whole address. */
+function maskEmail(email: string): string {
+  const [local = '', domain = ''] = email.split('@');
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
 /** Sends through SMTP (Mailpit on this Mac: SMTP_URL=smtp://127.0.0.1:1026). */
 export class SmtpMailer implements Mailer {
   private readonly transport: Transporter;

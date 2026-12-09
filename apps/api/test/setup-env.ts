@@ -12,3 +12,6 @@ process.env.AI_FALLBACKS = '';
 process.env.AI_RESIDENCY_DEV_ALLOW = 'off';
 delete process.env.CEREBRAS_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
+// Identity emails never leave the test run: always the (recorded) SMTP mailer, never Resend.
+process.env.IDENTITY_EMAIL_PROVIDER = 'smtp';
+delete process.env.RESEND_API_KEY;

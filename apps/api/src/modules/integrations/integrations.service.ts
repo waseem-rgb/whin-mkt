@@ -29,6 +29,7 @@ import { lastFour, SecretBox } from './secret-box.js';
 import { AddressNotAllowed, checkAddress, type UrlPolicyOptions } from './url-policy.js';
 import { countCall, peekCalls, WEBHOOK_LIMITS } from './webhook-limits.js';
 import { signWebhookBody, verifyWebhookSignature } from './webhook-signature.js';
+import { companyActive } from '../platform/site-settings.js';
 
 export type ConnectionStatus = 'not_connected' | 'connected' | 'failed';
 
@@ -178,7 +179,8 @@ export class IntegrationsService {
   async finance(tenantId: string): Promise<FinanceLink> {
     const row = await this.row(tenantId, 'finance');
     const apiKey = row ? this.readKey(row) : null;
-    return row?.mode === 'live'
+    // Pilot mode: a live link saved before pilot mode was switched on is used as the practice one.
+    return row?.mode === 'live' && !this.config.pilotMode
       ? new LiveFinanceLink(this.live(row, apiKey))
       : new MockFinanceLink(this.database, tenantId, apiKey, this.taxLabelOf);
   }
@@ -186,7 +188,7 @@ export class IntegrationsService {
   async crm(tenantId: string): Promise<CrmLink> {
     const row = await this.row(tenantId, 'crm');
     const apiKey = row ? this.readKey(row) : null;
-    return row?.mode === 'live' ? new LiveCrmLink(this.live(row, apiKey)) : new MockCrmLink(this.database, tenantId, apiKey);
+    return row?.mode === 'live' && !this.config.pilotMode ? new LiveCrmLink(this.live(row, apiKey)) : new MockCrmLink(this.database, tenantId, apiKey);
   }
 
   private link(tenantId: string, system: System): Promise<FinanceLink | CrmLink> {
@@ -210,6 +212,8 @@ export class IntegrationsService {
    * address's origin needs the key again (security review), else 422 credential_required.
    */
   async save(tenantId: string, userId: string, system: System, input: ConnectionInput, language: Language): Promise<ConnectionView> {
+    // Pilot (test) site: a link never calls a tenant-supplied address, so live mode is refused.
+    if (this.config.pilotMode && input.mode === 'live') throw new ApiError(409, 'pilot_live_provider_refused');
     // Pilot (test) site: the practice (mock) link never calls the address, so a local one such as
     // http://localhost:4000 is kept as typed; it is checked when the link is switched to live.
     if (input.baseUrl && !(input.mode === 'mock' && this.config.pilotMode)) {
@@ -407,6 +411,7 @@ export class IntegrationsService {
       return rows[0] ?? null;
     });
     if (!found?.webhook_secret_encrypted) throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, found.tenant_id))) throw ApiError.notFound();
     // R1 CW-4: failed signatures are counted per sending address and connection, apart from the
     // connection's own limit, so someone sending bad signatures cannot lock out the real sender.
     const failuresKey = `webhook-failed:${headers.clientIp ?? 'unknown'}:${found.id}`;

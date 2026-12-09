@@ -28,6 +28,7 @@ import { buildStarter, type StarterContext, starterOf, startersFor, starterView 
 import { JourneyEngine, type JourneyRow } from './journey-engine.js';
 import { loadFacts } from './journey-facts.js';
 import { mocksAllowed } from '../../mocks.js';
+import { companyActive } from '../platform/site-settings.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const STEP_STATUSES = ['pending', 'running', 'done', 'blocked', 'skipped', 'failed'] as const;
@@ -817,6 +818,7 @@ export class JourneysService {
       return (await client.query<JourneyRow & { api_secret_sealed: string | null }>('SELECT * FROM journeys.journeys WHERE id = $1', [journeyId])).rows[0] ?? null;
     });
     if (!journey?.api_secret_sealed) throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, journey.tenant_id))) throw ApiError.notFound();
     let secret: string;
     try {
       secret = this.actions.box.open(journey.api_secret_sealed, this.apiContext(journey.tenant_id, journey.id));

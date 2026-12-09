@@ -81,7 +81,7 @@
   "shell.unreachableTitle": "We can't reach WHIN-MKT right now",
   "shell.unreachableText": "Please try again in a moment.",
   "shell.pilot.title": "Test site",
-  "shell.pilot.text": "Nothing is sent to real people. Every email goes to the shared test mailbox.",
+  "shell.pilot.text": "Nothing reaches real contacts: campaigns, surveys and other emails to contacts go to the shared test mailbox. Only your own account emails (codes, invitations, password resets) go to your inbox.",
   "shell.companyDisabledTitle": "Your company is switched off",
   "shell.companyDisabledText": "The team running this site has switched your company off for now. Ask them if you think this is a mistake.",
   "shell.platformAdmin": "Platform admin"

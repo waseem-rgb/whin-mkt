@@ -22,6 +22,7 @@ import {
   type SegmentPurpose,
 } from './segment-rules.js';
 import type { DraftContext } from './segment-rules-guide.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export type SegmentKind = 'list' | 'segment';
 
@@ -623,7 +624,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
       let total = 0;
       do {
         this.again = false;
-        const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_changes() AS id'));
+        const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_changes() AS id'))).rows);
         for (const row of rows) total += await this.processCompany(row.id);
       } while (this.again);
       return total;
@@ -749,7 +750,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
 
   /** The safety recompute (daily): every active segment of every company, in order. */
   async recomputeEverything(): Promise<number> {
-    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_segments() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_segments() AS id'))).rows);
     let count = 0;
     for (const { id: tenantId } of rows) {
       const order = await this.database.inTenant(tenantId, (client) => this.ordered(client));
@@ -763,7 +764,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
 
   /** Builds segments that were never built (seeded or restored from a backup), without events. */
   async buildNew(): Promise<number> {
-    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_segments() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_segments() AS id'))).rows);
     let count = 0;
     for (const { id: tenantId } of rows) {
       const order = await this.database.inTenant(tenantId, (client) => this.ordered(client));

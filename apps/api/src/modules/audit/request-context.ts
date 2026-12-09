@@ -14,6 +14,13 @@ export type RequestContext = {
   clientAddress: string | null;
   /** Used by the sign-in hooks to carry a person from the "before" to the "after" step. */
   signingIn?: RequestPerson | null;
+  /**
+   * Hosted test site: a @Public() endpoint (landing pages, forms, tracking, webhooks, MCP…). Its
+   * company transactions refuse (404) a company the platform team disabled or deleted (database.ts).
+   */
+  publicRoute?: boolean;
+  /** Per request: companies already checked (true = active). */
+  activeCompanies?: Map<string, boolean>;
 };
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -27,6 +34,12 @@ export function currentRequestContext(): RequestContext {
 export function setRequestPerson(person: RequestPerson): void {
   const store = storage.getStore();
   if (store) store.person = person;
+}
+
+/** Called by the session guard for a @Public() endpoint. */
+export function markPublicRoute(): void {
+  const store = storage.getStore();
+  if (store) store.publicRoute = true;
 }
 
 /**

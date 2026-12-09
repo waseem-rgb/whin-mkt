@@ -26,6 +26,8 @@ import { lastFour, SecretBox } from '../integrations/secret-box.js';
 import { AD_LEAD_FIELDS, AD_PLATFORMS, AD_PROVIDERS, AD_SOURCE, type AdLead, type AdLeadField, type AdPlatform, adRefOf, applyMapping, newSecrets, noticesOf, utmOf } from './ad-lead-providers.js';
 import { type IntakeConsent, LeadIntakeService } from './lead-intake.service.js';
 import { mocksAllowed } from '../../mocks.js';
+import { companyActive } from '../platform/site-settings.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const PURPOSES: LedgerPurpose[] = ['email', 'whatsapp', 'sms', 'calls'];
@@ -356,7 +358,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
   /** The job: every active connection not polled for 5 minutes. */
   async pollDue(now = new Date()): Promise<number> {
     const due = new Date(now.getTime() - POLL_EVERY_MS);
-    const { rows } = await this.database.pool.query<{ id: string }>('SELECT leads.companies_with_ad_polling($1) AS id', [due]);
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ id: string }>('SELECT leads.companies_with_ad_polling($1) AS id', [due])).rows);
     let polled = 0;
     for (const { id: tenantId } of rows) {
       const connections = await this.database.inTenant(tenantId, async (client) => (await client.query<ConnectionRow>(`SELECT * FROM leads.ad_connections WHERE status = 'active' AND (last_polled_at IS NULL OR last_polled_at <= $1)`, [due])).rows);
@@ -435,6 +437,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
     await checkLimits(this.database.pool, [{ key: `ad-leads:ip:${clientIp ?? 'unknown'}`, max: 600, seconds: 10 * 60 }]);
     const row = await this.publicRow(id);
     if (!row || row.status === 'archived') throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, row.tenant_id))) throw ApiError.notFound();
     let secret: string;
     try {
       secret = this.box.open(row.secret_sealed, this.context(row.tenant_id, row.id, 'secret'));

@@ -29,6 +29,7 @@ import { signWebhookBody, verifyWebhookSignature } from '../integrations/webhook
 import { type IntakeConsent, LeadIntakeService } from './lead-intake.service.js';
 import { parseSiteEmail, parseSitePayload, parseSiteRow, SITE_CODES, SITE_FIELDS, SITE_METHODS, SITES, type SiteCode, type SiteEmail, type SiteField, type SiteLead, type SiteMethod } from './site-lead-sites.js';
 import { mocksAllowed } from '../../mocks.js';
+import { companyActive } from '../platform/site-settings.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const MAX_CSV_ROWS = 2000;
@@ -392,6 +393,7 @@ export class SiteLeadsService {
       return (await client.query<ConnectionRow>('SELECT * FROM leads.site_connections WHERE id = $1', [id])).rows[0] ?? null;
     });
     if (!row || row.status === 'archived') throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, row.tenant_id))) throw ApiError.notFound();
     let secret: string;
     try {
       secret = this.box.open(row.secret_sealed, this.context(row.tenant_id, row.id));

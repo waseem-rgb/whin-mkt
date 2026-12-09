@@ -22,6 +22,7 @@ import { maskPhone } from '../messaging/messaging-send.service.js';
 import { LeadIntakeService } from './lead-intake.service.js';
 import { MISSED_CALL_PROVIDER, MISSED_CALL_PROVIDERS, type MissedCallProviderKind } from './missed-call-providers.js';
 import { mocksAllowed } from '../../mocks.js';
+import { companyActive } from '../platform/site-settings.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const CALLBACKS = ['off', 'sms', 'whatsapp'] as const;
@@ -217,6 +218,7 @@ export class MissedCallsService {
       return (await client.query<NumberRow>('SELECT * FROM leads.missed_call_numbers WHERE id = $1', [id])).rows[0] ?? null;
     });
     if (!row || row.status === 'archived') throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, row.tenant_id))) throw ApiError.notFound();
     let secret: string;
     try {
       secret = this.box.open(row.secret_sealed, this.context(row.tenant_id, row.id));

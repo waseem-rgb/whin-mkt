@@ -20,6 +20,7 @@ import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
 import type { NormalisedEvent, WebhookKeys } from './providers/types.js';
 import { isMachineOpen } from './report-rules.js';
+import { companyActive } from '../platform/site-settings.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SOFT_BOUNCE_LIMIT = 3;
@@ -70,6 +71,7 @@ export class EmailEventsService {
       return rows[0] ?? null;
     });
     if (!config) throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, config.tenant_id))) throw ApiError.notFound();
     const failuresKey = `email-webhook-failed:${clientIp ?? 'unknown'}:${config.id}`;
     await this.limit(failuresKey, WEBHOOK_LIMITS.failedPerAddress, false);
     // Mock mode: events come in the generic signed format (the simulator), whatever the provider.

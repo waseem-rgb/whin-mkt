@@ -13,7 +13,7 @@ import {
   signedIn,
   startSignIn,
 } from '../../../test/test-app.js';
-import { clientIpMiddleware, CLIENT_IP_HEADER } from './client-ip.js';
+import { clientIpMiddleware, clientIpMiddlewareFor, CLIENT_IP_HEADER, PROXY_SECRET_HEADER, VISITOR_IP_HEADER } from './client-ip.js';
 
 describe('sign-in: email + password + emailed code (M00-04)', () => {
   let app: INestApplication;
@@ -315,5 +315,26 @@ describe('visitor address for attempt limits (M00-04, KNOWN_GAPS)', () => {
     const noSocket: Record<string, string> = { [CLIENT_IP_HEADER]: '7.7.7.7' };
     clientIpMiddleware({ headers: noSocket, socket: {} } as never, {} as never, () => {});
     expect(noSocket[CLIENT_IP_HEADER]).toBeUndefined();
+  });
+
+  it('TRUST_PROXY_CLIENT_IP: the visitor header is believed only with the shared web-to-API secret', () => {
+    const secret = 'shared-proxy-secret-for-tests-0123456789';
+    const middleware = clientIpMiddlewareFor(true, secret);
+    const run = (headers: Record<string, string>, remoteAddress = '203.0.113.50') => {
+      middleware({ headers, socket: { remoteAddress } } as never, {} as never, () => {});
+      return headers;
+    };
+    const trusted = run({ [VISITOR_IP_HEADER]: '198.51.100.7', [PROXY_SECRET_HEADER]: secret });
+    expect(trusted[CLIENT_IP_HEADER]).toBe('198.51.100.7');
+    // Neither header goes further into the app.
+    expect(trusted[VISITOR_IP_HEADER]).toBeUndefined();
+    expect(trusted[PROXY_SECRET_HEADER]).toBeUndefined();
+    // A wrong or missing secret: the connection's address, even from a private network.
+    expect(run({ [VISITOR_IP_HEADER]: '198.51.100.7', [PROXY_SECRET_HEADER]: 'wrong' }, '10.0.0.5')[CLIENT_IP_HEADER]).toBe('10.0.0.5');
+    expect(run({ [VISITOR_IP_HEADER]: '198.51.100.7' }, '127.0.0.1')[CLIENT_IP_HEADER]).toBe('127.0.0.1');
+    // The switch off: never believed, even with the secret.
+    const off: Record<string, string> = { [VISITOR_IP_HEADER]: '198.51.100.7', [PROXY_SECRET_HEADER]: secret };
+    clientIpMiddlewareFor(false, secret)({ headers: off, socket: { remoteAddress: '10.0.0.5' } } as never, {} as never, () => {});
+    expect(off[CLIENT_IP_HEADER]).toBe('10.0.0.5');
   });
 });

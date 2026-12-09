@@ -20,6 +20,7 @@ import { can, type CompanyContext } from '../identity/session-context.js';
 import { LeadIntakeService } from './lead-intake.service.js';
 import { loadActivity, loadFacts } from './scoring-data.js';
 import { changesBetween, computeScore, readRules, ruleLabel, type ScoringRule, starterRules } from './scoring-rules.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 /** The recompute job runs this often (decay); disabled under tests (they call recomputeCompany). */
 export const SCORING_TICK_MINUTES = 60;
@@ -215,7 +216,7 @@ export class ScoringService implements OnModuleInit, OnModuleDestroy {
 
   /** The recompute job: every company with a model (decay lowers scores as time passes). */
   async recomputeEverywhere(now = new Date()): Promise<number> {
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT scoring.companies_with_models() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT scoring.companies_with_models() AS id'))).rows);
     let changed = 0;
     for (const { id } of rows) changed += await this.recomputeCompany(id, now);
     return changed;

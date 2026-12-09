@@ -5,6 +5,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { LoyaltyEngine } from './loyalty-engine.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const LOYALTY_TICK_SECONDS = 60;
 
@@ -37,7 +38,7 @@ export class LoyaltyWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   async tick(now = new Date()): Promise<void> {
-    const { rows } = await this.database.pool.query<{ id: string }>('SELECT loyalty.companies_with_work() AS id');
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ id: string }>('SELECT loyalty.companies_with_work() AS id')).rows);
     for (const { id } of rows) {
       await this.engine.runCompany(id, now).catch((error: Error) => this.logger.warn(`Loyalty run of a company failed: ${error.message.split('\n')[0]}`));
     }

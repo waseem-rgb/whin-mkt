@@ -76,7 +76,7 @@ export function refererOrigin(value: string | null): string | null {
  * came in (protocol and host). Never the browser's own X-Forwarded-For: a visitor could claim any
  * address with it. The API takes the address from its connection instead (KNOWN_GAPS, M00-04).
  */
-export function forwardHeaders(incoming: Headers, cookieLocale: string | undefined, url: URL): Headers {
+export function forwardHeaders(incoming: Headers, cookieLocale: string | undefined, url: URL, proxySecret = process.env.INTERNAL_PROXY_SECRET ?? ''): Headers {
   const headers = new Headers();
   for (const name of REQUEST_HEADERS) {
     const value = incoming.get(name);
@@ -89,10 +89,15 @@ export function forwardHeaders(incoming: Headers, cookieLocale: string | undefin
   // Origin, so the page's address goes on — cut to its origin (no path or query leaves here).
   const referer = refererOrigin(incoming.get('referer'));
   if (referer && url.pathname.startsWith('/api/v1/public/')) headers.set('referer', referer);
-  // Hosted site: the visitor's address from the hosting proxy (Caddy sets X-Forwarded-For); the
-  // API believes it only with TRUST_PROXY_CLIENT_IP=on (apps/api client-ip.ts).
-  const visitor = (incoming.get('x-forwarded-for') ?? '').split(',')[0]!.trim();
-  if (/^[0-9a-f.:]{3,45}$/i.test(visitor)) headers.set('x-whin-visitor-ip', visitor);
+  // Hosted site: the visitor's address from the hosting proxy. Caddy appends the address it saw to
+  // X-Forwarded-For, so only the RIGHTMOST entry is trusted (anything left of it came from the
+  // visitor). The API believes it only with TRUST_PROXY_CLIENT_IP=on and the shared
+  // INTERNAL_PROXY_SECRET sent alongside (apps/api client-ip.ts).
+  if (proxySecret) {
+    const visitor = (incoming.get('x-forwarded-for') ?? '').split(',').at(-1)!.trim();
+    if (/^[0-9a-f.:]{3,45}$/i.test(visitor)) headers.set('x-whin-visitor-ip', visitor);
+    headers.set('x-whin-proxy-secret', proxySecret);
+  }
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
   headers.set('x-forwarded-host', url.host);
   return headers;

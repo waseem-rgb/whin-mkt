@@ -27,6 +27,7 @@ import { SocialListeningService } from './social-listening.service.js';
 import { finalText } from './social-networks.js';
 import type { PublishResult } from './social-providers.js';
 import { POST_SELECT, type PostRow, type TargetRow } from './social-posts.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const SOCIAL_PUBLISH_FAILED = 'social.publish-failed';
 export const SOCIAL_TICK_SECONDS = 15;
@@ -106,7 +107,7 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
 
   async runEverywhere(options: SocialRunOptions = {}): Promise<number> {
     const now = options.now ?? new Date();
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT social.companies_with_work($1) AS id', [now]));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT social.companies_with_work($1) AS id', [now]))).rows);
     let published = 0;
     for (const { id } of rows) {
       const last = this.tokensCheckedAt.get(id) ?? 0;

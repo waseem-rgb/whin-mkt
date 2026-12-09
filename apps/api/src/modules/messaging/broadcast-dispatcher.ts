@@ -22,6 +22,7 @@ import { PER_SECOND, smsParts, TIER_LIMITS } from './broadcast-rules.js';
 import { type BroadcastRow, BroadcastsService, type Context } from './broadcasts.service.js';
 import { MessagingSendService } from './messaging-send.service.js';
 import type { MessagingLimit } from './providers/types.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const BROADCAST_TICK_SECONDS = 5;
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
@@ -67,7 +68,7 @@ export class BroadcastDispatcher implements OnModuleInit, OnModuleDestroy {
   /** One run for every company with a broadcast due. Returns how many messages went out. */
   async runEverywhere(options: BroadcastDispatchOptions = {}): Promise<number> {
     const now = options.now ?? new Date();
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT messaging.companies_with_due_broadcasts($1) AS id', [now]));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT messaging.companies_with_due_broadcasts($1) AS id', [now]))).rows);
     let sent = 0;
     for (const { id } of rows) sent += await this.runCompany(id, options);
     return sent;

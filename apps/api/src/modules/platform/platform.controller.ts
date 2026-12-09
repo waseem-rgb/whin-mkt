@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { Public } from '../identity/session-context.js';
-import { PlatformAdminGuard, type RequestWithPlatformAdmin } from './platform-admin.guard.js';
+import { BeforeAuthenticator, PlatformAdminGuard, type RequestWithPlatformAdmin } from './platform-admin.guard.js';
 import { PlatformService } from './platform.service.js';
 
 function actorOf(request: RequestWithPlatformAdmin) {
@@ -15,6 +15,29 @@ function actorOf(request: RequestWithPlatformAdmin) {
 @UseGuards(PlatformAdminGuard)
 export class PlatformController {
   constructor(@Inject(PlatformService) private readonly platform: PlatformService) {}
+
+  /** Whether an authenticator is set up, and whether this session passed it. */
+  @Get('authenticator')
+  @BeforeAuthenticator()
+  authenticator(@Req() request: RequestWithPlatformAdmin) {
+    return this.platform.authenticatorStatus(request.platformAdmin!, request.platformSessionId!);
+  }
+
+  /** First visit: a new secret, its QR code and the address for authenticator apps. */
+  @Post('authenticator/setup')
+  @HttpCode(200)
+  @BeforeAuthenticator()
+  setUpAuthenticator(@Req() request: RequestWithPlatformAdmin) {
+    return this.platform.setUpAuthenticator(actorOf(request));
+  }
+
+  /** A code from the app: confirms the set-up (first time) and lets this session in. */
+  @Post('authenticator/verify')
+  @HttpCode(200)
+  @BeforeAuthenticator()
+  verifyAuthenticator(@Body() body: unknown, @Req() request: RequestWithPlatformAdmin) {
+    return this.platform.verifyAuthenticator(body, actorOf(request), request.platformSessionId!);
+  }
 
   @Get('overview')
   overview() {

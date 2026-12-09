@@ -13,6 +13,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { BRAND_SCOPED_ROLES, permissionsOf } from '../identity/permissions.js';
 import type { RoleKey } from '../identity/roles.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
+import { companyActive } from '../platform/site-settings.js';
 
 export const TOKEN_SCOPES = ['read', 'write'] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
@@ -156,6 +157,8 @@ export class AssistantTokensService {
     const { rows } = await this.database.pool.query<{ id: string | null }>('SELECT identity.assistant_token_company($1) AS id', [hash]);
     const tenantId = rows[0]?.id;
     if (!tenantId) return null;
+    // A company the platform team disabled or deleted: its tokens stop working at once.
+    if (!(await companyActive(this.database.pool, tenantId))) return null;
     return this.database.inTenant(tenantId, async (client) => {
       const found = (
         await client.query<{ id: string; user_id: string; scope: TokenScope }>(

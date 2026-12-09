@@ -2988,9 +2988,9 @@ const MESSAGES = {
     hi: 'एजेंट को इस हफ़्ते प्रस्ताव के लिए कुछ नहीं मिला।',
   },
   pilot_live_provider_refused: {
-    en: 'This is a test site: real email providers are off. Every email goes to the shared test mailbox.',
-    ar: 'هذا موقع تجريبي: مزودو البريد الحقيقيون متوقفون. تذهب كل رسالة إلى صندوق البريد التجريبي المشترك.',
-    hi: 'यह टेस्ट साइट है: असली ईमेल प्रोवाइडर बंद हैं। हर ईमेल साझा टेस्ट मेलबॉक्स में जाता है।',
+    en: 'This is a test site: real providers and live connections are off. Use the practice (mock) mode; emails go to the shared test mailbox.',
+    ar: 'هذا موقع تجريبي: المزودون الحقيقيون والاتصالات المباشرة متوقفة. استخدم وضع التدريب (المحاكاة)؛ تذهب الرسائل إلى صندوق البريد التجريبي المشترك.',
+    hi: 'यह टेस्ट साइट है: असली प्रोवाइडर और लाइव कनेक्शन बंद हैं। अभ्यास (मॉक) मोड इस्तेमाल करें; ईमेल साझा टेस्ट मेलबॉक्स में जाते हैं।',
   },
   company_disabled: {
     en: 'This company is switched off on this site. Ask the site team if you think this is a mistake.',
@@ -3016,6 +3016,36 @@ const MESSAGES = {
     en: 'The company is hidden and its people are blocked, but its data could not be removed. See the server runbook.',
     ar: 'الشركة مخفية وموظفوها ممنوعون، لكن تعذّر حذف بياناتها. راجع دليل تشغيل الخادم.',
     hi: 'कंपनी छिपा दी गई है और उसके लोग रोके गए हैं, पर उसका डेटा हटाया नहीं जा सका। सर्वर रनबुक देखें।',
+  },
+  platform_totp_required: {
+    en: 'Enter the code from your authenticator app to open the platform admin pages.',
+    ar: 'أدخل الرمز من تطبيق المصادقة لفتح صفحات مدير المنصة.',
+    hi: 'प्लेटफ़ॉर्म एडमिन पेज खोलने के लिए अपने ऑथेंटिकेटर ऐप का कोड डालें।',
+  },
+  platform_totp_enrolled: {
+    en: 'An authenticator app is already set up. To set up a new one, ask the server team to reset it with the admin command.',
+    ar: 'تطبيق المصادقة مُعدّ بالفعل. لإعداد تطبيق جديد، اطلب من فريق الخادم إعادة ضبطه بأمر المدير.',
+    hi: 'ऑथेंटिकेटर ऐप पहले से सेट है। नया सेट करने के लिए सर्वर टीम से एडमिन कमांड से उसे रीसेट करवाएँ।',
+  },
+  platform_totp_not_set_up: {
+    en: 'Set up your authenticator app first.',
+    ar: 'أعدّ تطبيق المصادقة أولًا.',
+    hi: 'पहले अपना ऑथेंटिकेटर ऐप सेट करें।',
+  },
+  platform_totp_wrong: {
+    en: 'That code is not right. Enter the current 6-digit code from your authenticator app.',
+    ar: 'هذا الرمز غير صحيح. أدخل الرمز الحالي المكوّن من 6 أرقام من تطبيق المصادقة.',
+    hi: 'यह कोड सही नहीं है। अपने ऑथेंटिकेटर ऐप का मौजूदा 6 अंकों का कोड डालें।',
+  },
+  reset_totp_required: {
+    en: 'This account also needs the code from its authenticator app to reset the password.',
+    ar: 'يحتاج هذا الحساب أيضًا إلى الرمز من تطبيق المصادقة لإعادة تعيين كلمة المرور.',
+    hi: 'पासवर्ड रीसेट करने के लिए इस खाते को उसके ऑथेंटिकेटर ऐप का कोड भी चाहिए।',
+  },
+  reset_admin_use_cli: {
+    en: "This account's password can only be reset on the server (the admin command).",
+    ar: 'لا يمكن إعادة تعيين كلمة مرور هذا الحساب إلا على الخادم (أمر المدير).',
+    hi: 'इस खाते का पासवर्ड सिर्फ़ सर्वर पर (एडमिन कमांड से) रीसेट हो सकता है।',
   },
 } as const satisfies Record<string, Record<Language, string>>;
 

@@ -3,6 +3,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { SurveySenderService } from './survey-sender.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const SURVEY_TICK_SECONDS = 60;
 
@@ -35,7 +36,7 @@ export class SurveyWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   async tick(now = new Date()): Promise<void> {
-    const { rows } = await this.database.pool.query<{ id: string }>('SELECT surveys.companies_with_work() AS id');
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ id: string }>('SELECT surveys.companies_with_work() AS id')).rows);
     for (const { id } of rows) {
       await this.sender.runCompany(id, now).catch((error: Error) => this.logger.warn(`Survey run of a company failed: ${error.message.split('\n')[0]}`));
     }

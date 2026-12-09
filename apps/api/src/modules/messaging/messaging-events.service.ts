@@ -26,6 +26,7 @@ import { isOptOutText, OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
 import { ConversationsService } from './conversations.service.js';
 import { mocksAllowed } from '../../mocks.js';
+import { companyActive } from '../platform/site-settings.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -80,6 +81,7 @@ export class MessagingEventsService {
     if (clientIp) await this.limit(`messaging-webhook-ip:${clientIp}`, WEBHOOK_LIMITS.perAddress);
     const config = await this.configRow(configId);
     if (!config) throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, config.tenant_id))) throw ApiError.notFound();
     const failuresKey = `messaging-webhook-failed:${clientIp ?? 'unknown'}:${config.id}`;
     await this.limit(failuresKey, WEBHOOK_LIMITS.failedPerAddress, false);
     const adapter = this.channels.adapterOf(config);

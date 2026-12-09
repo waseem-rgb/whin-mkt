@@ -15,6 +15,7 @@ import { AdsAudiencesService } from './ads-audiences.service.js';
 import { AdsConversionsService } from './ads-conversions.service.js';
 import { AdsPacingService } from './ads-pacing.service.js';
 import { AdsSyncService } from './ads-sync.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const ADS_TICK_SECONDS = 60;
 const TOKEN_CHECK_EVERY_MS = 10 * 60_000;
@@ -56,7 +57,7 @@ export class AdsJob implements OnModuleInit, OnModuleDestroy {
   }
 
   async runEverywhere(now = new Date()): Promise<void> {
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT ads.companies_with_work() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT ads.companies_with_work() AS id'))).rows);
     for (const { id } of rows) await this.runCompany(id, now).catch((error: Error) => this.logger.warn(`Ads run failed for a company: ${error.message.split('\n')[0]}`));
   }
 

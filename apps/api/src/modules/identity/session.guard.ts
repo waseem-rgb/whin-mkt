@@ -6,7 +6,7 @@ import { ApiError } from '../../errors/api-error.js';
 import { type Language, LANGUAGES } from '../../errors/messages.js';
 import { Database } from '../../database/database.js';
 import { AUTH, type Auth, SESSION_MAX_DAYS } from './auth.js';
-import { setRequestPerson } from '../audit/request-context.js';
+import { markPublicRoute, setRequestPerson } from '../audit/request-context.js';
 import { MembershipsService } from './memberships.service.js';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -45,6 +45,8 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC_METADATA, [context.getHandler(), context.getClass()])) {
+      // A disabled or deleted company's public pages, forms, tracking and webhooks answer 404.
+      markPublicRoute();
       return true;
     }
     const targets = [context.getHandler(), context.getClass()];

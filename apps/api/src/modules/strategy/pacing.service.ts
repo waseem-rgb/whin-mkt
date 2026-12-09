@@ -21,6 +21,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { PlansService } from '../planning/plans.service.js';
 import { SpendService } from '../spend/spend.service.js';
 import { type BudgetMove, forecastLine, lineDates, type PacedLine, type PacingLevel, suggestMove } from './pacing-rules.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const PACING_ALERT = 'planning.pacing-alert';
 export const BUDGET_MOVE = 'plan_budget_move';
@@ -142,7 +143,7 @@ export class PacingService implements OnModuleInit, OnModuleDestroy {
 
   /** The daily run: each company with an approved plan, once a day. */
   async tick(): Promise<void> {
-    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT planning.companies_to_pace() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT planning.companies_to_pace() AS id'))).rows);
     for (const { id } of rows) {
       const today = await this.database.inTenant(id, async (client) => (await client.query<{ today: string }>(`SELECT (now() AT TIME ZONE time_zone)::date::text AS today FROM tenant.companies`)).rows[0]?.today);
       if (!today || this.checkedOn.get(id) === today) continue;

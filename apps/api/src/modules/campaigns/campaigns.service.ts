@@ -41,6 +41,7 @@ import {
   subtract,
 } from './campaign-rules.js';
 import { CAMPAIGN_CHANNEL, isCost, MESSAGING_TYPES } from './activity-rules.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 type Row = {
   id: string;
@@ -692,7 +693,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
   // ------------------------------------------------------------ scheduler
 
   async scheduleEverywhere(now = new Date()): Promise<number> {
-    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT campaigns.companies_with_dated() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT campaigns.companies_with_dated() AS id'))).rows);
     let moved = 0;
     for (const row of rows) moved += await this.runSchedule(row.id, now);
     return moved;

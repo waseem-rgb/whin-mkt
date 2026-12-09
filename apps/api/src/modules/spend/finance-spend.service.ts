@@ -12,6 +12,7 @@ import { quartersOf } from '../planning/plan-rules.js';
 import { PlansService } from '../planning/plans.service.js';
 import { costCentreCode } from './spend-rules.js';
 import { SpendService } from './spend.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -68,7 +69,7 @@ export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
 
   /** The 15-minute run: every company that uses Finance spend or has budgets waiting. */
   async tick(): Promise<void> {
-    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT spend.companies_to_refresh() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT spend.companies_to_refresh() AS id'))).rows);
     for (const { id } of rows) {
       await this.refresh(id).catch(() => undefined);
       await this.pushBudgets(id).catch(() => undefined);

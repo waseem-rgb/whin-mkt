@@ -19,6 +19,7 @@ import { PUSH_DELIVERY, type PushDelivery, type PushOutcome } from './push-deliv
 import { pushPayload } from './push-rules.js';
 import { type SendRow, PushSendsService } from './push-sends.service.js';
 import { PushSettingsService, type SettingsRow } from './push-settings.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const PUSH_TICK_SECONDS = 5;
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
@@ -63,7 +64,7 @@ export class PushDispatcher implements OnModuleInit, OnModuleDestroy {
 
   async runEverywhere(options: PushDispatchOptions = {}): Promise<number> {
     const now = options.now ?? new Date();
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT push.companies_with_due_sends($1) AS id', [now]));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT push.companies_with_due_sends($1) AS id', [now]))).rows);
     let sent = 0;
     for (const { id } of rows) sent += await this.runCompany(id, options);
     return sent;

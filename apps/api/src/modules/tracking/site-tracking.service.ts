@@ -27,6 +27,7 @@ import { PagesPublicService } from '../pages/pages-public.service.js';
 import { ConsentBannerService } from './consent-banner.service.js';
 import { BROWSER_ID, domainAllowed, EVENT_NAME, EVENT_PROPS, hostOf, isBot, keyedHash, LINK_CODE, readDomain, readHitUtm, readPath, readProps, UUID } from './tracking-rules.js';
 import { allowedHost, brandScope, bumpStats, type HitMeta, limitKeyPart, NO_COMPANY, siteByKey, type SiteRef, type SiteSettings as Settings, upsertVisitor, type VisitorRow } from './tracking-store.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export type { HitMeta } from './tracking-store.js';
 
@@ -447,7 +448,7 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
   }
 
   async purgeEverywhere(now = new Date()): Promise<void> {
-    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT tracking.companies_with_data() AS id'));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT tracking.companies_with_data() AS id'))).rows);
     for (const { id } of rows) await this.purgeCompany(id, now);
     // The per-site / per-visitor / per-link limit counters of finished windows (WD-143).
     await this.database.pool.query(`DELETE FROM identity.rate_limits WHERE (key LIKE 'v1:site-%' OR key LIKE 'v1:link-click:%') AND last_request < $1`, [now.getTime() - 60 * 60_000]);

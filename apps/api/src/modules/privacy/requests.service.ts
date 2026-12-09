@@ -20,6 +20,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { renderExportHtml } from './export-html.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { b64ToUuid, uuidToB64 } from './preferences.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const REQUEST_TYPES = ['access', 'correction', 'erasure', 'objection', 'withdrawal'] as const;
 export type RightsRequestType = (typeof REQUEST_TYPES)[number];
@@ -181,9 +182,10 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async raiseDueEverywhere(): Promise<number> {
-    const { rows } = await this.database.inTenant('00000000-0000-0000-0000-000000000000', (client) =>
+    const { rows: due } = await this.database.inTenant('00000000-0000-0000-0000-000000000000', (client) =>
       client.query<{ id: string }>('SELECT privacy.companies_with_due_requests() AS id'),
     );
+    const rows = await onlyActive(this.database.pool, due);
     let raised = 0;
     for (const row of rows) raised += await this.raiseDue(row.id);
     return raised;

@@ -10,7 +10,7 @@ import { asUser, AuditService } from '../audit/audit.service.js';
 import type { Language } from '../../errors/messages.js';
 import { checkId } from '../tenant/company.service.js';
 import { insertLocalUser } from './local-users.js';
-import { buildEmail, MAILER, type Mailer } from './mailer.js';
+import { buildEmail, IDENTITY_MAILER, type Mailer } from './mailer.js';
 import { passwordFailures } from './password-failures.js';
 import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, verifyPassword } from './password.js';
 import type { RoleKey } from './roles.js';
@@ -96,7 +96,7 @@ const INVITATION_COLUMNS = `i.id, i.tenant_id, i.email, i.role, i.brand_ids, i.e
 export class InvitationsService {
   constructor(
     @Inject(Database) private readonly database: Database,
-    @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(IDENTITY_MAILER) private readonly mailer: Mailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}

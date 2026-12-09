@@ -5,7 +5,9 @@ import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import { mailboxUrl } from '../../mocks.js';
 import type { PlatformAdmin } from './platform-admin.guard.js';
-import { signUpState } from './site-settings.js';
+import { PlatformAuthenticator } from './platform-authenticator.js';
+import { qrSvg } from './qr.js';
+import { SIGN_UP_LOCK, signUpState } from './site-settings.js';
 
 export type CompanyStatus = 'active' | 'disabled' | 'deleted';
 type Actor = PlatformAdmin & { ip: string | null };
@@ -21,18 +23,49 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 @Injectable()
 export class PlatformService {
   private readonly logger = new Logger('Platform');
+  private readonly authenticator: PlatformAuthenticator;
 
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+  ) {
+    this.authenticator = new PlatformAuthenticator(database.pool, config.integrationsKey);
+  }
+
+  // ------------------------------------------------------------ authenticator (TOTP)
+
+  authenticatorStatus(admin: PlatformAdmin, sessionId: string) {
+    return this.authenticator.status(admin.id, sessionId);
+  }
+
+  /** The secret is shown once, as a QR code and as text to type; it is stored sealed. */
+  async setUpAuthenticator(actor: Actor) {
+    const { secret, otpauthUrl } = await this.authenticator.startSetup(actor.id, actor.email);
+    const qr = `data:image/svg+xml;base64,${Buffer.from(qrSvg(otpauthUrl)).toString('base64')}`;
+    return { secret, otpauthUrl, qr };
+  }
+
+  async verifyAuthenticator(body: unknown, actor: Actor, sessionId: string) {
+    const code = (body as { code?: unknown } | null)?.code;
+    const { confirmedNow } = await this.authenticator.check(actor.id, code);
+    await this.authenticator.markSession(actor.id, sessionId);
+    if (confirmedNow) await this.record(actor, 'authenticator.enrolled', { type: 'user', id: actor.id, label: actor.email }, {});
+    return this.authenticator.status(actor.id, sessionId);
+  }
 
   async overview() {
     const since = new Date(Date.now() - RECENT_DAYS * 86_400_000);
     const { rows } = await this.database.pool.query<{ companies: string; disabled: string; users: string; recent_sign_ups: string }>('SELECT * FROM platform.overview($1)', [since]);
     const figures = rows[0]!;
     const signUp = await signUpState(this.database.pool, this.config);
+    const { rows: resetRows } = await this.database.pool.query<{ reset_started_at: Date | null; reset_by: string | null; reset_progress: { total?: number; done?: number } | null }>(
+      'SELECT reset_started_at, reset_by, reset_progress FROM platform.settings LIMIT 1',
+    );
+    const resetRow = resetRows[0];
     return {
+      reset: resetRow?.reset_started_at
+        ? { running: true, startedAt: resetRow.reset_started_at.toISOString(), by: resetRow.reset_by, total: resetRow.reset_progress?.total ?? null, done: resetRow.reset_progress?.done ?? null }
+        : { running: false },
       companies: Number(figures.companies),
       disabledCompanies: Number(figures.disabled),
       users: Number(figures.users),
@@ -108,21 +141,86 @@ export class PlatformService {
     return { deleted: true, purged: true, rows };
   }
 
-  /** POST /v1/platform/reset { confirm: "RESET" }: pilot (test) site only. Every company and person goes; platform admins and settings stay. */
+  /**
+   * POST /v1/platform/reset { confirm: "RESET" }: pilot (test) site only. Every company and person
+   * goes; platform admins and settings stay. Sign-up is closed for the whole reset (and waits for
+   * sign-ups being created, SIGN_UP_LOCK). Each company is purged on its own, and the progress is
+   * kept in platform.settings: if it stops half-way, sign-up stays closed and calling it again
+   * resumes it.
+   */
   async reset(body: unknown, actor: Actor) {
     if (!this.config.pilotMode) throw new ApiError(409, 'platform_reset_pilot_only');
     if ((body as { confirm?: unknown } | null)?.confirm !== 'RESET') {
       throw new ApiError(400, 'platform_confirm_mismatch', [{ field: 'confirm', code: 'platform_confirm_mismatch' }]);
     }
-    const { rows: companies } = await this.database.pool.query<{ id: string; display_name: string }>('SELECT id, display_name FROM platform.companies()');
-    await this.record(actor, 'site.reset', { type: 'site', id: null, label: null }, { companies: companies.length });
+    return this.runReset(actor);
+  }
+
+  /**
+   * The reset itself. `only` limits it to some companies and people (tests use it, so the shared
+   * test database keeps its sample companies); the site reset passes nothing.
+   */
+  async runReset(actor: Actor, only?: { companyIds: string[]; userIds: string[] }) {
+    const pool = this.database.pool;
+    const scope = only ? only.companyIds : null;
+    // 1. Close sign-up and mark every company deleted (hidden, its people blocked), under the
+    //    exclusive lock so no sign-up is half-way through creating a company.
+    const client = await pool.connect();
+    let companies: { id: string; display_name: string }[];
+    let resumed: boolean;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1)', [SIGN_UP_LOCK]);
+      const { rows: settings } = await client.query<{ reset_started_at: Date | null }>('SELECT reset_started_at FROM platform.settings FOR UPDATE');
+      resumed = settings[0]?.reset_started_at != null;
+      ({ rows: companies } = await client.query<{ id: string; display_name: string }>(
+        'SELECT id, display_name FROM platform.companies() WHERE $1::uuid[] IS NULL OR id = ANY ($1::uuid[])',
+        [scope],
+      ));
+      await client.query(
+        `UPDATE platform.settings SET reset_started_at = coalesce(reset_started_at, now()), reset_by = $1,
+           reset_progress = jsonb_build_object('total', $2::int, 'done', 0, 'rows', coalesce((reset_progress ->> 'rows')::int, 0))`,
+        [actor.email, companies.length],
+      );
+      for (const company of companies) {
+        await client.query(
+          `INSERT INTO platform.company_status (company_id, status, changed_by) VALUES ($1, 'deleted', $2)
+           ON CONFLICT (company_id) DO UPDATE SET status = 'deleted', changed_by = $2, changed_at = now()`,
+          [company.id, actor.email],
+        );
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+    await this.record(actor, resumed ? 'site.reset_resumed' : 'site.reset', { type: 'site', id: null, label: null }, { companies: companies.length });
+
+    // 2. Purge them one by one, recording progress (a failure leaves the reset to be resumed).
     let rows = 0;
-    for (const company of companies) rows += await this.purge(company.id, company.display_name, actor);
-    // People with no company left (e.g. a sign-up never finished) go too; platform admins stay.
-    const { rowCount } = await this.database.pool.query('DELETE FROM identity.users WHERE NOT (lower(email) = ANY ($1::text[]))', [this.config.platformAdminEmails]);
-    await this.database.pool.query('DELETE FROM identity.pending_sign_ups');
-    await this.record(actor, 'site.reset_done', { type: 'site', id: null, label: null }, { companies: companies.length, rows, people: rowCount ?? 0 });
-    return { companies: companies.length, rows, people: rowCount ?? 0 };
+    for (const [index, company] of companies.entries()) {
+      const removed = await this.purge(company.id, company.display_name, actor);
+      rows += removed;
+      await pool.query(
+        `UPDATE platform.settings SET reset_progress = jsonb_build_object('total', $1::int, 'done', $2::int, 'rows', coalesce((reset_progress ->> 'rows')::int, 0) + $3::int)`,
+        [companies.length, index + 1, removed],
+      );
+    }
+    // 3. Every other person goes too (no company is left, and sign-up is closed); platform admins stay.
+    const { rowCount } = await pool.query(
+      `DELETE FROM identity.users u WHERE NOT (lower(u.email) = ANY ($1::text[]))
+         AND ($2::uuid[] IS NULL OR u.id = ANY ($2::uuid[]))`,
+      [this.config.platformAdminEmails, only ? only.userIds : null],
+    );
+    if (!only) await pool.query('DELETE FROM identity.pending_sign_ups');
+    // Rows removed by this run and by an earlier run that stopped half-way.
+    const { rows: done } = await pool.query<{ rows: number | null }>("SELECT (reset_progress ->> 'rows')::int AS rows FROM platform.settings");
+    const totalRows = Number(done[0]?.rows ?? rows);
+    await pool.query('UPDATE platform.settings SET reset_started_at = NULL, reset_by = NULL, reset_progress = NULL');
+    await this.record(actor, 'site.reset_done', { type: 'site', id: null, label: null }, { companies: companies.length, rows: totalRows, people: rowCount ?? 0 });
+    return { companies: companies.length, rows: totalRows, people: rowCount ?? 0 };
   }
 
   async auditLog() {

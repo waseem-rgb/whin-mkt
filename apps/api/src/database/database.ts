@@ -2,6 +2,8 @@ import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import pg from 'pg';
 import { APP_CONFIG } from '../config.module.js';
 import type { AppConfig } from '../config.js';
+import { ApiError } from '../errors/api-error.js';
+import { currentRequestContext } from '../modules/audit/request-context.js';
 
 /** A company id that never exists: "no company" for transactions that only read a person's own rows. */
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -54,6 +56,7 @@ export class Database implements OnModuleDestroy {
         context.tenantId,
         context.userId ?? '',
       ]);
+      await this.refuseInactiveCompany(client, context.tenantId);
       const result = await work(client);
       await client.query('COMMIT');
       return result;
@@ -63,6 +66,25 @@ export class Database implements OnModuleDestroy {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Hosted test site: on a @Public() endpoint (landing pages, forms, tracking, webhooks, MCP…), a
+   * company the platform team disabled or deleted is "not found". Signed-in calls are refused by the
+   * session guard (company_disabled); background workers skip such companies themselves.
+   */
+  private async refuseInactiveCompany(client: pg.PoolClient, tenantId: string): Promise<void> {
+    if (tenantId === NO_COMPANY) return;
+    const request = currentRequestContext();
+    if (!request.publicRoute) return;
+    request.activeCompanies ??= new Map();
+    let active = request.activeCompanies.get(tenantId);
+    if (active === undefined) {
+      const { rowCount } = await client.query('SELECT 1 FROM platform.company_status WHERE company_id = $1', [tenantId]);
+      active = (rowCount ?? 0) === 0;
+      request.activeCompanies.set(tenantId, active);
+    }
+    if (!active) throw ApiError.notFound();
   }
 
   async onModuleDestroy(): Promise<void> {

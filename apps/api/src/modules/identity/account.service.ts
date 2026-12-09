@@ -16,7 +16,9 @@ import { ApprovalLimitsService } from './approval-limits.service.js';
 import { CODE_ATTEMPTS, CODE_MINUTES } from './auth.js';
 import { normaliseEmail } from './invitations.service.js';
 import { insertLocalUser } from './local-users.js';
-import { buildEmail, MAILER, type Mailer } from './mailer.js';
+import { PlatformAuthenticator } from '../platform/platform-authenticator.js';
+import { isPlatformAdmin, resetRunning, SIGN_UP_LOCK } from '../platform/site-settings.js';
+import { buildEmail, IDENTITY_MAILER, type Mailer } from './mailer.js';
 import { passwordFailures } from './password-failures.js';
 import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, verifyPassword } from './password.js';
 
@@ -63,7 +65,7 @@ export class AccountService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
     @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
-    @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(IDENTITY_MAILER) private readonly mailer: Mailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -104,6 +106,9 @@ export class AccountService {
       [email],
     );
     const person = existing[0];
+    // A platform admin's email never signs up: the account is made with the admin CLI
+    // (platform:create-admin). Same answer as any sign-up; nothing is created and no email sent.
+    if (!person && isPlatformAdmin(this.config, email)) return { signUpId };
     if (person) {
       const url = `${this.config.webOrigin}/forgot-password`;
       this.audit.later(() => this.mailer.send(buildEmail('signup_exists', email!, person.preferred_language, { name: person.name }, url)));
@@ -143,11 +148,16 @@ export class AccountService {
     if (!timingSafeEqual(expected, given)) {
       throw new ApiError(400, pending.attempts >= CODE_ATTEMPTS ? 'sign_up_code_used_up' : 'sign_up_code_wrong');
     }
+    if (isPlatformAdmin(this.config, pending.email)) throw new ApiError(400, 'sign_up_code_wrong');
 
     const tenantId = randomUUID();
     const defaults = this.packs.companyDefaults(pending.country);
     try {
       return await this.database.inTenant(tenantId, async (client) => {
+        // A site reset (platform admin) waits for sign-ups being created, and none starts while it
+        // runs (it closes sign-up first, under the exclusive form of this lock).
+        await client.query('SELECT pg_advisory_xact_lock_shared($1)', [SIGN_UP_LOCK]);
+        if (await resetRunning(client)) throw new ApiError(404, 'sign_up_closed');
         // Single use: the first confirmation takes the row; a second finds it used.
         const { rowCount } = await client.query(
           'UPDATE identity.pending_sign_ups SET used_at = now() WHERE id = $1 AND used_at IS NULL',
@@ -248,7 +258,11 @@ export class AccountService {
     });
   }
 
-  /** Reset with the emailed link: a new password, every session of the person signed out. */
+  /**
+   * Reset with the emailed link: a new password, every session of the person signed out. A
+   * platform admin must also give a code from their authenticator app (totpCode); without a
+   * set-up authenticator their password is reset with the admin CLI instead.
+   */
   async resetPassword(body: Record<string, unknown>): Promise<void> {
     const token = typeof body.token === 'string' ? body.token : '';
     const password = typeof body.password === 'string' ? body.password : '';
@@ -264,6 +278,7 @@ export class AccountService {
       const reset = rows[0];
       if (!reset || reset.used_at) throw new ApiError(400, 'reset_link_invalid');
       if (reset.expires_at.getTime() <= Date.now()) throw new ApiError(400, 'reset_link_expired');
+      await this.adminSecondFactor(reset.user_id, body.totpCode);
       await client.query('UPDATE identity.password_resets SET used_at = now() WHERE id = $1', [reset.id]);
       return this.setPassword(client, reset.user_id, passwordHash, null);
     });
@@ -296,6 +311,22 @@ export class AccountService {
     const passwordHash = await hashPassword(next);
     const person = await this.withClient((client) => this.setPassword(client, user.id, passwordHash, sessionId));
     this.afterPasswordChange(person, 'password_changed');
+  }
+
+  /** A platform admin's reset also needs their authenticator code (a mailbox alone is not enough). */
+  private async adminSecondFactor(userId: string, totpCode: unknown): Promise<void> {
+    if (this.config.platformAdminEmails.length === 0) return;
+    const { rows } = await this.database.pool.query<{ email: string }>('SELECT email FROM identity.users WHERE id = $1', [userId]);
+    if (!isPlatformAdmin(this.config, rows[0]?.email)) return;
+    const authenticator = new PlatformAuthenticator(this.database.pool, this.config.integrationsKey);
+    if (!(await authenticator.enrolled(userId))) throw new ApiError(400, 'reset_admin_use_cli');
+    if (typeof totpCode !== 'string' || !totpCode.trim()) throw new ApiError(400, 'reset_totp_required', [{ field: 'totpCode', code: 'reset_totp_required' }]);
+    try {
+      await authenticator.check(userId, totpCode);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 400) throw new ApiError(400, 'reset_totp_required', [{ field: 'totpCode', code: 'platform_totp_wrong' }]);
+      throw error;
+    }
   }
 
   /** New password hash; every session but `keepSessionId` ends. */

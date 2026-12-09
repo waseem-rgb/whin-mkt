@@ -35,6 +35,7 @@ import {
 import { ratePercent, verdict, type Verdict } from './ab-stats.js';
 import { CAMPAIGN_CHANNEL, dateOf, shiftLocal } from './activity-rules.js';
 import { type Audience, CampaignsService } from './campaigns.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const AB_DECISION = 'campaign.ab-decision';
 
@@ -359,7 +360,7 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
   // ------------------------------------------------------------ scheduler
 
   async runEverywhere(now = new Date()): Promise<number> {
-    const { rows } = await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT campaigns.companies_with_ab_due($1) AS id', [now.toISOString()]));
+    const rows = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT campaigns.companies_with_ab_due($1) AS id', [now.toISOString()]))).rows);
     let moved = 0;
     for (const row of rows) moved += await this.runDue(row.id, now);
     return moved;

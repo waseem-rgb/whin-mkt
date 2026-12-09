@@ -26,6 +26,7 @@ const PROBLEMS: Record<string, MessageKey> = {
   sign_up_code_used_up: 'account.problem.codeUsedUp',
   reset_link_invalid: 'account.problem.linkInvalid',
   reset_link_expired: 'account.problem.linkExpired',
+  reset_admin_use_cli: 'account.problem.adminUseCli',
   conflict: 'account.problem.emailTaken',
   too_many_requests: 'auth.problem.tooManyAttempts',
   network: 'auth.problem.network',
@@ -293,6 +294,9 @@ export function ResetPasswordForm(props: { token: string }) {
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
+  // A platform admin's reset also needs their authenticator code (the API asks for it).
+  const [needsTotp, setNeedsTotp] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<MessageKey | null>(props.token ? null : 'account.problem.linkInvalid');
   const [busy, setBusy] = useState(false);
@@ -304,8 +308,15 @@ export function ResetPasswordForm(props: { token: string }) {
     setProblem(null);
     if (hasErrors(found)) return;
     setBusy(true);
-    const result = await api('/v1/password/reset', { method: 'POST', body: { token: props.token, password } });
+    const result = await api('/v1/password/reset', { method: 'POST', body: { token: props.token, password, ...(needsTotp ? { totpCode } : {}) } });
     if (!result.ok) {
+      if (result.problem.code === 'reset_totp_required') {
+        setNeedsTotp(true);
+        // The first time the field appears it needs no error, just its help text.
+        setErrors(needsTotp ? fieldErrors(result.problem) : {});
+        setBusy(false);
+        return;
+      }
       setErrors(fieldErrors(result.problem));
       if (!result.problem.fields.length) setProblem(problemKey(result.problem));
       setBusy(false);
@@ -347,6 +358,18 @@ export function ResetPasswordForm(props: { token: string }) {
         error={errors.repeat}
         onChange={(event) => setRepeat(event.target.value)}
       />
+      {needsTotp && (
+        <TextField
+          label={t('account.reset.totp')}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          help={errors.totpCode ? undefined : t('account.reset.totpHelp')}
+          value={totpCode}
+          error={errors.totpCode}
+          onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+        />
+      )}
       <Button type="submit" variant="primary" block loading={busy}>
         {t('account.reset.submit')}
       </Button>

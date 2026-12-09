@@ -35,6 +35,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { moneyText, units } from '../leads/lead-roi.service.js';
 import { changePercent, changePoints, HomeFiguresService } from './home-figures.service.js';
 import { percent } from './analytics.service.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const WEEKLY_REPORT_TYPE = 'analytics.weekly-report';
 export const ACTION_LINKS = ['campaigns', 'analytics', 'funnel', 'attribution', 'leads', 'leadsRoi', 'journeys', 'budget'] as const;
@@ -373,7 +374,7 @@ export class WeeklyReportService implements OnModuleInit, OnModuleDestroy {
 
   /** One round of the scheduler: every company whose report is due now and not written yet. */
   async tick(now = new Date()): Promise<{ written: string[] }> {
-    const { rows } = await this.database.pool.query<{ tenant_id: string; time_zone: string; weekday: number; hour: number }>(`SELECT * FROM analytics.companies_for_weekly_report()`);
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ tenant_id: string; time_zone: string; weekday: number; hour: number }>(`SELECT * FROM analytics.companies_for_weekly_report()`)).rows);
     const written: string[] = [];
     for (const company of rows) {
       const local = localParts(now, company.time_zone);

@@ -32,7 +32,9 @@ export type PlatformOverviewData = {
   users: number;
   recentSignUps: number;
   recentDays: number;
-  signUp: { open: boolean; source: 'site' | 'env'; envDefault: boolean };
+  signUp: { open: boolean; source: 'site' | 'env' | 'reset'; envDefault: boolean };
+  /** A site reset that is running or stopped half-way (sign-up stays closed until it is resumed). */
+  reset?: { running: false } | { running: true; startedAt: string; by: string | null; total: number | null; done: number | null };
   pilotMode: boolean;
   mailboxUrl: string | null;
 };
@@ -79,6 +81,10 @@ const ACTIONS: Record<string, MessageKey> = {
   'company.purge_failed': 'platform.action.companyPurgeFailed',
   'site.reset': 'platform.action.siteReset',
   'site.reset_done': 'platform.action.siteResetDone',
+  'site.reset_resumed': 'platform.action.siteResetResumed',
+  'authenticator.enrolled': 'platform.action.authenticatorEnrolled',
+  'admin.created': 'platform.action.adminCreated',
+  'admin.reset': 'platform.action.adminReset',
 };
 
 function StatusOf(props: { status: CompanyStatus }) {
@@ -156,7 +162,7 @@ export function PlatformOverview(props: { initial: PlatformOverviewData }) {
           <p>
             <StatusChip tone={data.signUp.open ? 'success' : 'warning'}>{t(data.signUp.open ? 'platform.signUp.open' : 'platform.signUp.closed')}</StatusChip>
           </p>
-          <p className="muted">{t(data.signUp.source === 'site' ? 'platform.signUp.sourceSite' : 'platform.signUp.sourceEnv')}</p>
+          <p className="muted">{t(data.signUp.source === 'reset' ? 'platform.signUp.sourceReset' : data.signUp.source === 'site' ? 'platform.signUp.sourceSite' : 'platform.signUp.sourceEnv')}</p>
           <div className="platform-actions">
             {data.signUp.open ? (
               <Button variant="outline" loading={busy} onClick={() => void switchSignUp(false)}>
@@ -186,6 +192,11 @@ export function PlatformOverview(props: { initial: PlatformOverviewData }) {
         {data.pilotMode && (
           <Card title={t('platform.reset.title')} icon="warning">
             <p>{t('platform.reset.text')}</p>
+            {data.reset?.running && (
+              <p className="platform-totp-error" role="status">
+                {t('platform.reset.running', { at: formatDateTime(t, data.reset.startedAt, 'UTC'), by: data.reset.by ?? '-', done: data.reset.done ?? 0, total: data.reset.total ?? 0 })}
+              </p>
+            )}
             <Button variant="danger" disabled={busy} onClick={() => setResetting(true)}>
               {t('platform.reset.action')}
             </Button>

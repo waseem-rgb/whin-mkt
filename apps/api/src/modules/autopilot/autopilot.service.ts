@@ -32,6 +32,7 @@ import type { Decider, LocalText, RequestForType } from '../inbox/inbox-types.js
 import { InboxService } from '../inbox/inbox.service.js';
 import { CATALOGUE_SEGMENT_SQL, catalogue, catalogueSegmentRules, isMode, type Mode, MODES, type PlanFacts, type ProposalKind, readEdit, readPlanAnswer, scoreRules, UNDO_HOURS, weekOfDate } from './autopilot-rules.js';
 import { hasScoreRule, type RuleDocument } from '../segments/segment-rules.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const PROPOSAL_TYPE = 'autopilot.proposal';
 export const OUTCOME_TYPE = 'autopilot.outcome';
@@ -625,7 +626,7 @@ export class AutopilotService implements OnModuleInit {
 
   /** The weekly run: plans for companies where autopilot is in use (their day and hour), outcomes of weeks that ended. */
   async tick(now = new Date()): Promise<{ prepared: string[]; outcomes: string[] }> {
-    const { rows } = await this.database.pool.query<{ tenant_id: string; time_zone: string; weekday: number; hour: number }>(`SELECT * FROM autopilot.companies_in_use()`);
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ tenant_id: string; time_zone: string; weekday: number; hour: number }>(`SELECT * FROM autopilot.companies_in_use()`)).rows);
     const prepared: string[] = [];
     const outcomes: string[] = [];
     for (const company of rows) {

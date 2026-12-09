@@ -104,6 +104,8 @@ describe('roles and permissions (M00-05)', () => {
         // M00-11: sign-up and password reset happen before anyone can sign in.
         'POST /v1/password/forgot',
         'POST /v1/password/reset',
+      'POST /v1/platform/authenticator/setup',
+      'POST /v1/platform/authenticator/verify',
         // M01-04: the public privacy notice.
         'GET /v1/public/notices/:companyId/:language',
         // M01-08: the preference centre and one-click unsubscribe (the signed link is the key).
@@ -122,6 +124,7 @@ describe('roles and permissions (M00-05)', () => {
         'DELETE /v1/platform/companies/:id',
         'POST /v1/platform/reset',
         'GET /v1/platform/audit',
+      'GET /v1/platform/authenticator',
         'POST /v1/public/preferences/:token',
         'POST /v1/public/preferences/:token/requests',
         'POST /v1/public/privacy-confirm/:token',

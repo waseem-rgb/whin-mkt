@@ -26,19 +26,23 @@ describe('settings (M00-02)', () => {
       pilotMode: false,
       platformAdminEmails: [],
       trustProxyClientIp: false,
+      internalProxySecret: '',
+      identityEmail: { provider: 'smtp' },
       mailboxUrl: null,
     });
   });
 
   describe('pilot mode and the platform admin portal (hosted test site)', () => {
     const production = { ...good, NODE_ENV: 'production', WEB_ORIGIN: 'https://mkt.whinerp.example', API_PUBLIC_URL: 'https://mkt.whinerp.example/api', SMTP_URL: 'smtp://mailpit:1025' };
+    const proxySecret = 'a-real-random-proxy-secret-of-32-chars-or-more';
+    const pilot = { ...production, PILOT_MODE: 'true', PILOT_SMTP_IS_SINK: 'on', TRUST_PROXY_CLIENT_IP: 'on', INTERNAL_PROXY_SECRET: proxySecret };
 
     it('PILOT_MODE=true with production keeps every other production safeguard', () => {
-      const config = loadConfig({ ...production, PILOT_MODE: 'true' });
-      expect(config).toMatchObject({ nodeEnv: 'production', pilotMode: true });
-      expect(() => loadConfig({ ...production, PILOT_MODE: 'true', BETTER_AUTH_SECRET: LOCAL_EXAMPLE_SECRET })).toThrow(/BETTER_AUTH_SECRET/);
-      expect(() => loadConfig({ ...production, PILOT_MODE: 'true', WEB_ORIGIN: 'http://mkt.whinerp.example' })).toThrow(/https/);
-      expect(() => loadConfig({ ...production, PILOT_MODE: 'true', INTEGRATIONS_ALLOW_PRIVATE_HOSTS: 'localhost:4000' })).toThrow(/local mode only/);
+      const config = loadConfig(pilot);
+      expect(config).toMatchObject({ nodeEnv: 'production', pilotMode: true, trustProxyClientIp: true, internalProxySecret: proxySecret });
+      expect(() => loadConfig({ ...pilot, BETTER_AUTH_SECRET: LOCAL_EXAMPLE_SECRET })).toThrow(/BETTER_AUTH_SECRET/);
+      expect(() => loadConfig({ ...pilot, WEB_ORIGIN: 'http://mkt.whinerp.example' })).toThrow(/https/);
+      expect(() => loadConfig({ ...pilot, INTEGRATIONS_ALLOW_PRIVATE_HOSTS: 'localhost:4000' })).toThrow(/local mode only/);
     });
 
     it('PILOT_MODE without production is accepted (outside production the practice services are on anyway)', () => {
@@ -50,14 +54,38 @@ describe('settings (M00-02)', () => {
 
     it('pilot mode refuses every real-provider switch and needs the test mailbox in production', () => {
       for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE']) {
-        expect(() => loadConfig({ ...production, PILOT_MODE: 'true', [name]: 'on' })).toThrow(new RegExp(`${name} must be off in pilot mode`));
+        expect(() => loadConfig({ ...pilot, [name]: 'on' })).toThrow(new RegExp(`${name} must be off in pilot mode`));
       }
-      const { SMTP_URL: _smtp, ...noMailbox } = production;
-      expect(() => loadConfig({ ...noMailbox, PILOT_MODE: 'true' })).toThrow(/SMTP_URL must be set/);
+      const { SMTP_URL: _smtp, ...noMailbox } = pilot;
+      expect(() => loadConfig(noMailbox)).toThrow(/SMTP_URL must be set/);
+    });
+
+    it('pilot + production needs the mailbox acknowledgement, the trusted proxy and its shared secret', () => {
+      expect(() => loadConfig({ ...pilot, PILOT_SMTP_IS_SINK: '' })).toThrow(/PILOT_SMTP_IS_SINK must be on/);
+      expect(() => loadConfig({ ...pilot, TRUST_PROXY_CLIENT_IP: 'off' })).toThrow(/TRUST_PROXY_CLIENT_IP must be on in pilot mode/);
+      expect(() => loadConfig({ ...pilot, INTERNAL_PROXY_SECRET: '' })).toThrow(/INTERNAL_PROXY_SECRET must be at least 32/);
+      expect(() => loadConfig({ ...pilot, INTERNAL_PROXY_SECRET: 'local-only-internal-proxy-secret-change-me-0001' })).toThrow(/INTERNAL_PROXY_SECRET is the example value/);
+      // Outside production the example secret is fine; the switch still needs one.
+      expect(loadConfig({ ...good, TRUST_PROXY_CLIENT_IP: 'on', INTERNAL_PROXY_SECRET: 'local-only-internal-proxy-secret-change-me-0001' }).trustProxyClientIp).toBe(true);
+      expect(() => loadConfig({ ...good, TRUST_PROXY_CLIENT_IP: 'on' })).toThrow(/INTERNAL_PROXY_SECRET/);
+      // The secret is ignored (and not kept) when the switch is off.
+      expect(loadConfig({ ...good, INTERNAL_PROXY_SECRET: proxySecret }).internalProxySecret).toBe('');
+    });
+
+    it('identity emails: smtp by default, or resend with a real key and a sender', () => {
+      expect(loadConfig(good).identityEmail).toEqual({ provider: 'smtp' });
+      const resend = { IDENTITY_EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_live_key_for_tests_only', IDENTITY_MAIL_FROM: 'WHIN-MKT <noreply@mkt.whinerp.com>' };
+      expect(loadConfig({ ...pilot, ...resend }).identityEmail).toEqual({ provider: 'resend', apiKey: resend.RESEND_API_KEY, from: resend.IDENTITY_MAIL_FROM });
+      expect(() => loadConfig({ ...pilot, ...resend, RESEND_API_KEY: '' })).toThrow(/RESEND_API_KEY must be set/);
+      expect(() => loadConfig({ ...pilot, ...resend, RESEND_API_KEY: 're_change-me' })).toThrow(/RESEND_API_KEY is the example value/);
+      expect(loadConfig({ ...good, ...resend, RESEND_API_KEY: 're_change-me' }).identityEmail.provider).toBe('resend');
+      expect(() => loadConfig({ ...pilot, ...resend, IDENTITY_MAIL_FROM: '' })).toThrow(/IDENTITY_MAIL_FROM must be set/);
+      expect(() => loadConfig({ ...pilot, ...resend, IDENTITY_MAIL_FROM: 'nobody' })).toThrow(/IDENTITY_MAIL_FROM must be an email/);
+      expect(() => loadConfig({ ...good, IDENTITY_EMAIL_PROVIDER: 'sendgrid' })).toThrow(/IDENTITY_EMAIL_PROVIDER must be smtp or resend/);
     });
 
     it('reads the platform admins, the trusted proxy switch and the mailbox address', () => {
-      const config = loadConfig({ ...good, PLATFORM_ADMIN_EMAILS: ' Admin@Example.com, ops@example.com ', TRUST_PROXY_CLIENT_IP: 'on', MAILBOX_URL: 'https://mailbox.mkt.whinerp.example/' });
+      const config = loadConfig({ ...good, PLATFORM_ADMIN_EMAILS: ' Admin@Example.com, ops@example.com ', TRUST_PROXY_CLIENT_IP: 'on', INTERNAL_PROXY_SECRET: 'a-local-proxy-secret-of-at-least-32-chars', MAILBOX_URL: 'https://mailbox.mkt.whinerp.example/' });
       expect(config.platformAdminEmails).toEqual(['admin@example.com', 'ops@example.com']);
       expect(config.trustProxyClientIp).toBe(true);
       expect(config.mailboxUrl).toBe('https://mailbox.mkt.whinerp.example');

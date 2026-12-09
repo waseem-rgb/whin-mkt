@@ -30,6 +30,7 @@ import { signWebhookBody, verifyWebhookSignature } from '../integrations/webhook
 import { ConversationsService } from '../messaging/conversations.service.js';
 import type { AdReferral } from '../messaging/providers/types.js';
 import { type IntakeConsent, type IntakeInput, type IntakeResult, LeadIntakeService, type LeadDetails } from './lead-intake.service.js';
+import { companyActive } from '../platform/site-settings.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 export const SOURCE_KINDS = ['webhook', 'zapier', 'make'] as const;
@@ -283,6 +284,8 @@ export class LeadSourcesService implements OnModuleInit {
       return (await client.query<SourceRow>('SELECT * FROM leads.sources WHERE id = $1', [sourceId])).rows[0] ?? null;
     });
     if (!source || source.status === 'archived') throw new ApiError(401, 'webhook_signature_invalid');
+    // A company the platform team disabled or deleted takes no leads (as if it were not there).
+    if (!(await companyActive(this.database.pool, source.tenant_id))) throw ApiError.notFound();
     let secret: string;
     try {
       secret = this.box.open(source.secret_sealed, this.context(source.tenant_id, source.id));

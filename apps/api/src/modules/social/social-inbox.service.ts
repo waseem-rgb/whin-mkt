@@ -46,6 +46,7 @@ import { mockKey, mockWebhookSecret } from './social-mock-ids.js';
 import { weightedLength } from './social-networks.js';
 import type { ReplyResult } from './social-providers.js';
 import { mocksAllowed } from '../../mocks.js';
+import { companyActive } from '../platform/site-settings.js';
 
 /** Minutes before the 2nd and 3rd try of an answer the network refused for a while. */
 export const REPLY_RETRY_MINUTES = [1, 5];
@@ -199,6 +200,7 @@ export class SocialInboxService implements OnModuleInit {
     if (clientIp) await this.limit(`social-webhook-ip:${clientIp}`, WEBHOOK_LIMITS.perAddress);
     const account = await this.webhookAccount(accountId);
     if (!account || account.mode !== 'mock') throw new ApiError(401, 'webhook_signature_invalid');
+    if (!(await companyActive(this.database.pool, account.tenant_id))) throw ApiError.notFound();
     // Failed signatures are counted per account; a correctly signed delivery is never held back by
     // them (behind the web proxy every caller shares one address: M12 system test CW12).
     const failures = `social-webhook-failed:${account.id}`;

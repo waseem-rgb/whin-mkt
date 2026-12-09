@@ -48,6 +48,7 @@ import {
   SOURCES,
   type Stage,
 } from './pipeline-rules.js';
+import { onlyActive } from '../platform/site-settings.js';
 
 export const SLA_ALERT = 'lead.sla-breach';
 const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
@@ -196,13 +197,13 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
 
   /** One round of the background jobs for every company with due work (tests call the parts). */
   async tick(now = new Date()): Promise<void> {
-    const { rows } = await this.database.pool.query<{ id: string }>('SELECT pipeline.companies_with_due_work($1) AS id', [now]);
+    const rows = await onlyActive(this.database.pool, (await this.database.pool.query<{ id: string }>('SELECT pipeline.companies_with_due_work($1) AS id', [now])).rows);
     for (const { id } of rows) {
       await this.checkSla(id, now);
       for (const job of this.jobs) await job(id, now);
     }
     const crm = await this.database.pool.query<{ id: string }>('SELECT pipeline.companies_with_crm_work() AS id');
-    for (const { id } of crm.rows) await this.syncCrm(id, now);
+    for (const { id } of await onlyActive(this.database.pool, crm.rows)) await this.syncCrm(id, now);
   }
 
   // ------------------------------------------------------------ settings

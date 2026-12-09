@@ -41,6 +41,35 @@ html[lang='hi'] {
 }
 
 /* Platform admin portal (/platform). */
+.platform-totp-steps {
+  display: grid;
+  gap: var(--sp-4);
+  padding-inline-start: var(--sp-5);
+}
+.platform-totp-qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  background: #fff;
+  padding: var(--sp-2);
+  border-radius: var(--radius-md, 8px);
+}
+.platform-totp-secret {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+}
+.platform-totp-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: flex-end;
+  max-width: 360px;
+}
+.platform-totp-error {
+  color: var(--color-danger, #b42318);
+}
 .platform-nav {
   display: flex;
   flex-wrap: wrap;
