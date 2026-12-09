@@ -67,12 +67,15 @@ export class DefaultEmailDelivery implements EmailDelivery {
     if (this.pilot) return PILOT_REFUSED;
     const { host, port, secure } = credentials.settings;
     if (!host) return { ok: false, status: 0, headers: {}, body: 'no host' };
-    // The SMTP host must be a public address too (no internal hosts).
-    await checkAddress(`https://${host}`, this.policy);
+    // The SMTP host must be a public address too (no internal hosts). QA-05: connect to the address
+    // that was checked (pinned), never to a second lookup of the name (DNS rebinding); the name is
+    // kept for TLS (certificate check and SNI).
+    const target = await checkAddress(`https://${host}`, this.policy);
     const transport = nodemailer.createTransport({
-      host,
+      host: target.address,
       port: port ?? 587,
       secure: secure ?? port === 465,
+      tls: isIP(host) ? undefined : { servername: host },
       auth: credentials.secrets.username || credentials.secrets.password ? { user: credentials.secrets.username ?? '', pass: credentials.secrets.password ?? '' } : undefined,
       connectionTimeout: 10_000,
     });
