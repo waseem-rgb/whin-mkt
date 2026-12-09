@@ -495,7 +495,7 @@ export class PaymentsService {
     } catch {
       throw new ApiError(400, 'webhook_body_invalid');
     }
-    if (typeof event.id !== 'string' || !event.id || event.id.length > 200 || typeof event.type !== 'string' || !isUuid(event.data?.orderId)) throw new ApiError(400, 'webhook_body_invalid');
+    if (!event || typeof event !== 'object' || typeof event.id !== 'string' || !event.id || event.id.length > 200 || typeof event.type !== 'string' || !isUuid(event.data?.orderId)) throw new ApiError(400, 'webhook_body_invalid');
     const orderId = event.data!.orderId as string;
     const result = await this.database.inTenant(tenantId, async (client) => {
       const inserted = await client.query(`INSERT INTO events.payment_webhooks (provider, event_id, type, order_id, outcome) VALUES ('mock_gateway', $1, $2, $3, 'received') ON CONFLICT DO NOTHING`, [event.id, event.type, orderId]);

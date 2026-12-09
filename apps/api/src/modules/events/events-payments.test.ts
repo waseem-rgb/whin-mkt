@@ -256,12 +256,14 @@ describe('Tickets, payments and follow-ups (M14-02, M14-04)', () => {
     const registrationId = registrationOf(answer.token);
     const orderId = await asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM events.orders WHERE registration_id = $1`, [registrationId])).rows[0]!.id);
     const server = request(app.getHttpServer());
-    const send = (body: object, signature?: string) => {
+    const send = (body: object | null, signature?: string) => {
       const raw = JSON.stringify(body);
       return server.post(`/v1/public/payment-webhooks/mock-gateway/${LOTUS_ID}`).set('Content-Type', 'application/json').set('whinora-signature', signature ?? signWebhookBody([mockGatewaySecret(SECRET, LOTUS_ID)], raw)).send(raw);
     };
     const failed = { id: `evt_${randomUUID()}`, type: 'payment.failed', data: { orderId, amount: '200.00', currency: 'INR' } };
     await send(failed, 't=1,v1=00').expect(401);
+    // QA-04: a correctly signed body that is not an object is refused as invalid, not a server error.
+    expect((await send(null).expect(400)).body.error.code).toBe('webhook_body_invalid');
     const old = JSON.stringify(failed);
     await send(failed, signWebhookBody([mockGatewaySecret(SECRET, LOTUS_ID)], old, new Date(Date.now() - 10 * 60_000))).expect(401);
     // Another company's secret does not work.

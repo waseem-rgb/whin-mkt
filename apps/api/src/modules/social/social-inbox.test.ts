@@ -121,6 +121,8 @@ describe('Social inbox and listening (M12-03, M12-04)', () => {
     expect(replay).toMatchObject({ stored: 0, duplicates: 1 });
     // Wrong secret, old signature, another account's id in the body.
     await webhook(SEED_SOCIAL.instagram, { account: external, events: [event] }, 'not-the-secret').expect(401);
+    // QA-04: a correctly signed body that is JSON but not an object is a bad request, not a server error.
+    for (const body of [null, 7, 'text', [1]]) expect((await webhook(SEED_SOCIAL.instagram, body).expect(400)).body.error.code).toBe('bad_request');
     await webhook(SEED_SOCIAL.instagram, { account: external, events: [event] }, undefined, new Date(Date.now() - 10 * 60_000)).expect(401);
     await webhook(SEED_SOCIAL.instagram, { account: 'someone-else', events: [event] }).expect(400);
     await webhook('00000000-0000-4000-8000-000000000000', { account: external, events: [event] }).expect(401);
