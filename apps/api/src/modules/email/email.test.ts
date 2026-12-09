@@ -333,6 +333,11 @@ describe('email providers and sending domains (M06-06, M06-01)', () => {
     expect((await check(owner, home, 'stranger@example.in')).body.recipients[0].reasons).toEqual([{ code: 'email_not_a_contact' }]);
     expect((await check(owner, home, 'nobody@example.in')).body.recipients[0].reasons.map((reason: { code: string }) => reason.code)).toContain('email_suppressed');
     // Desert Bloom: sandbox off while DMARC is missing → the whole send is refused.
+    // QA-08: only mail ports (6379 is Redis, 5432 Postgres).
+    for (const port of [6379, 5432, 80]) {
+      const refused = (await desert.put(`/v1/email/channels/${bloom}`).send({ provider: 'smtp', mode: 'mock', perSecond: 10, perDay: 10000, sandbox: false, settings: { host: 'smtp.desert-bloom.example', port, dkimSelector: 'db1' } }).expect(400)).body;
+      expect(refused.error.fields).toContainEqual(expect.objectContaining({ field: 'settings.port', code: 'field_invalid' }));
+    }
     await desert.put(`/v1/email/channels/${bloom}`).send({ provider: 'smtp', mode: 'mock', perSecond: 10, perDay: 10000, sandbox: false, settings: { host: 'smtp.desert-bloom.example', port: 587, dkimSelector: 'db1' } }).expect(200);
     const refused = (await check(desert, bloom, 'ahmed.farouk@example.ae')).body;
     expect(refused).toMatchObject({ allowed: false, reasons: [{ code: 'email_domain_unverified' }] });

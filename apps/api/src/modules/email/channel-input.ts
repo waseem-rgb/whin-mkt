@@ -4,6 +4,9 @@ import { normaliseDomain } from './dns.js';
 import { adapterFor } from './providers/registry.js';
 import { isProvider, MODES, type ProviderKind, type ProviderMode, type ProviderSecrets, type ProviderSettings } from './providers/types.js';
 
+/** QA-08: the ports a custom SMTP server may use (SMTP, SMTPS, submission, the common alternative). */
+export const SMTP_PORTS: readonly number[] = [25, 465, 587, 2525];
+
 export type ChannelInput = {
   provider: ProviderKind;
   mode: ProviderMode;
@@ -59,7 +62,8 @@ export function parseChannelInput(body: unknown): ChannelInput {
   }
   if (raw.port !== undefined && raw.port !== null && raw.port !== '') {
     const port = int(raw.port, 1, 65535);
-    if (port === null) problems.push({ field: 'settings.port', code: 'field_invalid' });
+    // QA-08: only the mail submission ports (no aiming the SMTP client at other services).
+    if (port === null || !SMTP_PORTS.includes(port)) problems.push({ field: 'settings.port', code: 'field_invalid' });
     else settings.port = port;
   }
   if (raw.secure !== undefined) {
