@@ -46,6 +46,9 @@ go_live() {
     dc_for "$WHIN_ROOT/current" logs --tail 60 api web caddy || true
     die "release $sha did not become healthy (see the logs above). To go back: deploy.sh --rollback"
   fi
+  # Caddy's bind mounts (Caddyfile, guide) resolve the `current` symlink when the
+  # container starts, so restart it on every release to pick up the new files.
+  dc_for "$WHIN_ROOT/current" up -d --force-recreate --no-deps caddy
 }
 
 prune() {
