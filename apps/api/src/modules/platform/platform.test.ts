@@ -239,6 +239,19 @@ describe('platform admin portal (/v1/platform) and pilot mode', () => {
     expect(audit.some((item: { action: string; actor: string }) => item.action === 'authenticator.enrolled' && item.actor === ADMIN)).toBe(true);
   });
 
+  it('QA-19: five wrong authenticator codes in a row lock the step, even for the right code', async () => {
+    const secret = secrets.get(ADMIN)!;
+    expect(secret).toBeTruthy();
+    const session = await signedIn(app, mailer, ADMIN);
+    try {
+      for (let attempt = 0; attempt < 5; attempt += 1) await session.post('/v1/platform/authenticator/verify').send({ code: totpCode(secret, totpStep() + 7 + attempt) }).expect(400);
+      expect((await session.post('/v1/platform/authenticator/verify').send({ code: totpCode(secret, totpStep()) }).expect(429)).body.error.code).toBe('too_many_requests');
+      await session.get('/v1/platform/overview').expect(403);
+    } finally {
+      await asAdmin((db) => db.query('UPDATE platform.admin_totp SET failed = 0, locked_until = NULL WHERE user_id = (SELECT id FROM identity.users WHERE email = $1)', [ADMIN]));
+    }
+  });
+
   it('admin emails match whatever their case and spaces in the setting', () => {
     const parsed = loadConfig({ ...process.env, PLATFORM_ADMIN_EMAILS: '  Ops.Admin@Example.COM ,second@example.com' });
     expect(parsed.platformAdminEmails).toEqual(['ops.admin@example.com', 'second@example.com']);
