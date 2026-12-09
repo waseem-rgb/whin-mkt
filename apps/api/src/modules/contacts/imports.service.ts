@@ -375,13 +375,38 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
         );
       }
       const updates = plan.rows.filter((item) => item.action === 'update');
-      for (const item of updates) {
-        const v = item.values;
+      // QA-17: duplicates are updated in batches, like the creates (was one statement per row).
+      for (let start = 0; start < updates.length; start += BATCH) {
+        const batch = updates.slice(start, start + BATCH);
         await client.query(
-          `UPDATE contacts.contacts SET first_name = $1, last_name = $2, display_name = $3, email = $4, phone = $5, whatsapp = $6,
-             language = $7, city = $8, country = $9, company_name = $10, tags = $11, brand_ids = $12, custom = $13, import_id = $14,
-             updated_by = $15, updated_at = now() WHERE id = $16`,
-          [v.firstName, v.lastName, v.displayName, v.email, v.phone, v.whatsapp, v.language, v.city, v.country, v.companyName, v.tags, v.brandIds, JSON.stringify(v.custom), row.id, company.userId, item.contactId],
+          `UPDATE contacts.contacts c SET first_name = x.first_name, last_name = x.last_name, display_name = x.display_name, email = x.email, phone = x.phone,
+             whatsapp = x.whatsapp, language = x.language, city = x.city, country = x.country, company_name = x.company_name, tags = x.tags,
+             brand_ids = x.brand_ids, custom = x.custom, import_id = $2, updated_by = $3, updated_at = now()
+             FROM jsonb_to_recordset($1::jsonb) AS x(id uuid, first_name text, last_name text, display_name text, email text, phone text,
+                  whatsapp text, language text, city text, country text, company_name text, tags text[], brand_ids uuid[], custom jsonb)
+            WHERE c.id = x.id`,
+          [
+            JSON.stringify(
+              batch.map(({ contactId, values: v }) => ({
+                id: contactId,
+                first_name: v.firstName,
+                last_name: v.lastName,
+                display_name: v.displayName,
+                email: v.email,
+                phone: v.phone,
+                whatsapp: v.whatsapp,
+                language: v.language,
+                city: v.city,
+                country: v.country,
+                company_name: v.companyName,
+                tags: v.tags,
+                brand_ids: v.brandIds,
+                custom: v.custom,
+              })),
+            ),
+            row.id,
+            company.userId,
+          ],
         );
       }
       // The timeline: an "imported" event per contact, and a consent event per consent record.
