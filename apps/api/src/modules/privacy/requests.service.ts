@@ -670,7 +670,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
     await client.query(
       `UPDATE contacts.contacts SET first_name = NULL, last_name = NULL, display_name = 'erased', email = NULL, phone = NULL, whatsapp = NULL,
          city = NULL, company_name = NULL, custom = '{}', tags = '{}', crm_id = NULL, owner_id = NULL, status = 'archived',
-         archived_at = coalesce(archived_at, now()), erased_at = now(), updated_by = $2, updated_at = now() WHERE id = $1`,
+         archived_at = coalesce(archived_at, now()), erased_at = coalesce(erased_at, now()), updated_by = $2, updated_at = now() WHERE id = $1`,
       [person.id, userId],
     );
     const blanked = await client.query(`UPDATE contacts.events SET summary = '{"erased": true}'::jsonb WHERE contact_id = $1 AND summary <> '{}'::jsonb`, [person.id]);
@@ -705,7 +705,6 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       [person.id],
     );
     await client.query('UPDATE sales.orders SET email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)', [person.id, person.email ?? null]);
-    await client.query('UPDATE forms.submissions SET confirm_email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND confirm_email = $2)', [person.id, person.email ?? null]);
     // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
     // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
     // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).
@@ -720,7 +719,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
     // QA-20 (as WD-217 for surveys): their answers keep only number and choice fields (for the form's
     // figures); typed text, email, phone, date and hidden fields go, as do the device details.
     await client.query(
-      `UPDATE forms.submissions s SET page = NULL, referrer = NULL, utm = utm - 'utm_term' - 'utm_content' - 'utm_id', ip = NULL, user_agent = NULL, fingerprint = NULL, held_intake = NULL,
+      `UPDATE forms.submissions s SET page = NULL, referrer = NULL, utm = utm - 'utm_term' - 'utm_content' - 'utm_id', confirm_email = NULL, ip = NULL, user_agent = NULL, fingerprint = NULL, held_intake = NULL,
               answers = coalesce((SELECT jsonb_object_agg(a.key, a.value) FROM jsonb_each(s.answers) a
                                    WHERE a.key IN (SELECT f ->> 'key' FROM forms.versions v, jsonb_array_elements(v.definition -> 'fields') f
                                                     WHERE v.form_id = s.form_id AND v.version = s.version AND f ->> 'type' IN ('number', 'select', 'multi_select', 'checkbox'))), '{}'::jsonb)
