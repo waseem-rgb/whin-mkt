@@ -29,6 +29,7 @@ import type { OutgoingEmail, SmtpMessageSpec } from './providers/types.js';
 import { type RenderKit, renderFor, valuesFor } from './send-render.js';
 import { ComplianceGuardService, type GuardSummary } from '../compliance/compliance-guard.service.js';
 import { SendingGateService } from './sending-gate.service.js';
+import { mailboxUrl } from '../../mocks.js';
 
 export type SendStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type SendRow = {
@@ -701,7 +702,7 @@ export class SendsService {
     );
     return {
       results: results.map((result) => ({ ...result, email: can(company, 'contacts:view') || result.email === team.find((p) => p.id === company.userId)?.email ? result.email : maskEmail(result.email) })),
-      mailpitUrl: config?.mode === 'mock' && this.config.nodeEnv !== 'production' ? `http://localhost:${process.env.MAILPIT_WEB_PORT ?? '8026'}` : null,
+      mailpitUrl: config?.mode === 'mock' ? mailboxUrl(this.config) : null,
     };
   }
 

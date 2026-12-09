@@ -24,6 +24,7 @@ import { SecretBox } from '../integrations/secret-box.js';
 import { type AdAccountChoice, mockAdsProviders, type MockAdsProvider, type TokenSet } from './ads-providers.js';
 import { AD_PLATFORMS, type AdPlatform, EXPIRY_WARNING_DAYS, GRANT_MINUTES, isAdPlatform, PLATFORM_RULES } from './ads-rules.js';
 import { campaignSpendLines, coveringHandEntries, type HandEntry } from './ads-spend-lines.js';
+import { mocksAllowed } from '../../mocks.js';
 
 export const ADS_ACCOUNT_ALERT = 'ads.account';
 const REFRESH_BEFORE_MS = 10 * 60_000;
@@ -141,7 +142,7 @@ export class AdsAccountsService implements OnModuleInit {
 
   private mockOnly(): void {
     // Live connections are not built: no app keys, no platform is called (WD-170).
-    if (this.config.nodeEnv === 'production') throw new ApiError(409, 'ads_live_not_built');
+    if (!mocksAllowed(this.config)) throw new ApiError(409, 'ads_live_not_built');
   }
 
   // ------------------------------------------------------------ reading

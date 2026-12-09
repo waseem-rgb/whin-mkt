@@ -47,6 +47,18 @@ function newPasswordErrors(t: ReturnType<typeof useI18n>['t'], password: string,
 const hasErrors = (errors: Errors) => Object.values(errors).some(Boolean);
 
 /** Step 1: the company and its owner. A code is emailed; nothing is created yet. */
+/** Hosted test site: sign-up switched off by the platform admin. */
+export function SignUpClosed() {
+  const { t } = useI18n();
+  return (
+    <div className="signin-form">
+      <h1>{t('account.signUp.closedTitle')}</h1>
+      <AuthMessage tone="info">{t('account.signUp.closedText')}</AuthMessage>
+      <Link href="/sign-in">{t('account.signUp.signIn')}</Link>
+    </div>
+  );
+}
+
 export function SignUpForm(props: { countries: SignUpCountry[] }) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -54,6 +66,8 @@ export function SignUpForm(props: { countries: SignUpCountry[] }) {
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  // The honeypot (hosted test site): people never see or fill it; a bot that does creates nothing.
+  const [trap, setTrap] = useState('');
   const set = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
 
   async function submit(event: FormEvent) {
@@ -78,6 +92,7 @@ export function SignUpForm(props: { countries: SignUpCountry[] }) {
         ownerName: form.ownerName.trim(),
         email: form.email.trim(),
         password: form.password,
+        ...(trap ? { website: trap } : {}),
       },
     });
     if (!result.ok) {
@@ -94,6 +109,9 @@ export function SignUpForm(props: { countries: SignUpCountry[] }) {
       <h1>{t('account.signUp.title')}</h1>
       <p className="signin-sub">{t('account.signUp.subtitle')}</p>
       {problem && <AuthMessage tone="error">{t(problem)}</AuthMessage>}
+      <div className="signup-trap" aria-hidden="true">
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" value={trap} onChange={(event) => setTrap(event.target.value)} />
+      </div>
       <TextField
         label={t('account.signUp.companyName')}
         help={errors.companyName ? undefined : t('account.signUp.companyNameHelp')}

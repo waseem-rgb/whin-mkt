@@ -61,6 +61,7 @@ const AUTH_POOL = Symbol('AuthPool');
           webOrigin: config.webOrigin,
           secret: config.authSecret,
           cookiePrefix: config.sessionCookiePrefix,
+          platformAdminEmails: config.platformAdminEmails,
           // M00-09: sign-ins, failed sign-ins and sign-outs go to the log of each of the person's
           // companies, after the answer. A failed attempt is made by someone unknown (the system
           // records it); the person whose account was tried is the record, never the actor.

@@ -15,9 +15,30 @@ export function connectionAddress(request: Pick<Request, 'socket'>): string | nu
   return isIP(text) ? text : null;
 }
 
-export function clientIpMiddleware(request: Request, _response: Response, next: NextFunction) {
-  const address = connectionAddress(request);
-  if (address) request.headers[CLIENT_IP_HEADER] = address;
-  else delete request.headers[CLIENT_IP_HEADER];
-  next();
+/**
+ * The header the web app's /api proxy sets from the hosting proxy's X-Forwarded-For. Believed only
+ * with TRUST_PROXY_CLIENT_IP=on (hosting: the API is reachable through the web app alone), and
+ * only from a connection on this machine or a private network (the web app).
+ */
+export const VISITOR_IP_HEADER = 'x-whin-visitor-ip';
+
+function privateConnection(address: string | null): boolean {
+  if (!address) return false;
+  return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address) || address === '::1' || /^f[cd][0-9a-f]{2}:/i.test(address);
 }
+
+/** The visitor's address: the connection's, or (trusted proxy) the one the web app passes on. */
+export function clientIpMiddlewareFor(trustProxy: boolean) {
+  return (request: Request, _response: Response, next: NextFunction) => {
+    const connection = connectionAddress(request);
+    const passed = request.headers[VISITOR_IP_HEADER];
+    const visitor = trustProxy && privateConnection(connection) && typeof passed === 'string' && isIP(passed.trim()) ? passed.trim() : null;
+    delete request.headers[VISITOR_IP_HEADER];
+    const address = visitor ?? connection;
+    if (address) request.headers[CLIENT_IP_HEADER] = address;
+    else delete request.headers[CLIENT_IP_HEADER];
+    next();
+  };
+}
+
+export const clientIpMiddleware = clientIpMiddlewareFor(false);

@@ -105,6 +105,9 @@ import planningHi from './messages/planning/hi.json';
 import preferencesAr from './messages/preferences/ar.json';
 import preferencesEn from './messages/preferences/en.json';
 import preferencesHi from './messages/preferences/hi.json';
+import platformAr from './messages/platform/ar.json';
+import platformEn from './messages/platform/en.json';
+import platformHi from './messages/platform/hi.json';
 import privacyAr from './messages/privacy/ar.json';
 import privacyEn from './messages/privacy/en.json';
 import privacyHi from './messages/privacy/hi.json';
@@ -198,6 +201,7 @@ const NAMESPACES = {
   notices: { en: noticesEn, ar: noticesAr, hi: noticesHi },
   pages: { en: pagesEn, ar: pagesAr, hi: pagesHi },
   planning: { en: planningEn, ar: planningAr, hi: planningHi },
+  platform: { en: platformEn, ar: platformAr, hi: platformHi },
   preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
   privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },
   push: { en: pushEn, ar: pushAr, hi: pushHi },

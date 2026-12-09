@@ -369,6 +369,20 @@ describe('Social inbox and listening (M12-03, M12-04)', () => {
     }
   });
 
+  it('pilot mode (hosted test site): the test listening source stays on in production', async () => {
+    const config = (listening as unknown as { config: { nodeEnv: string; pilotMode: boolean } }).config;
+    const before = { nodeEnv: config.nodeEnv, pilotMode: config.pilotMode };
+    config.nodeEnv = 'production';
+    config.pilotMode = true;
+    try {
+      const overview = (await owner.get('/v1/social/listening').expect(200)).body;
+      expect(overview.canEdit).toBe(true);
+      expect(overview.canSimulate).toBe(true);
+    } finally {
+      Object.assign(config, before);
+    }
+  });
+
   it('the weekly summary: Monday from 09:00 company time, once per brand and week', async () => {
     // Monday 7 Dec 2026, 08:00 and 10:00 in Asia/Kolkata (Lotus Retail's time zone).
     const before = new Date('2026-12-07T02:30:00Z');

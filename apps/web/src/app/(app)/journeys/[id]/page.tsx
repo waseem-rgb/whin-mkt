@@ -5,6 +5,7 @@ import { NoAccess } from '@/components/no-access';
 import type { JourneyDetail as Detail, JourneyOptions } from '@/lib/journeys';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
+import { mocksAllowed } from '@/lib/pilot';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,5 +19,5 @@ export default async function JourneyPage(props: { params: Promise<{ id: string 
   const query = version && /^\d{1,6}$/.test(version) ? `?version=${version}` : '';
   const [detail, options] = await Promise.all([serverGet<Detail>(`/v1/journeys/${encodeURIComponent(id)}${query}`), serverGet<JourneyOptions>('/v1/journeys/options')]);
   if (!detail || !options) notFound();
-  return <JourneyDetail initial={detail} options={options} canViewContacts={can(session, 'contacts:view')} showMocks={process.env.NODE_ENV !== 'production'} timeZone={session.company?.timeZone ?? 'UTC'} />;
+  return <JourneyDetail initial={detail} options={options} canViewContacts={can(session, 'contacts:view')} showMocks={mocksAllowed()} timeZone={session.company?.timeZone ?? 'UTC'} />;
 }

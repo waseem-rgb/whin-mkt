@@ -28,6 +28,7 @@ import { signedGenericEvent } from './providers/generic.js';
 import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
 import { emailOf, type EventType, type OutgoingEmail, type SmtpMessageSpec } from './providers/types.js';
+import { mocksAllowed, mailboxUrl } from '../../mocks.js';
 
 export type GateInput = {
   brandId: string;
@@ -240,8 +241,7 @@ export class SendingGateService {
   }
 
   private mailpitUrl(): string | null {
-    if (this.config.nodeEnv === 'production') return null;
-    return `http://localhost:${process.env.MAILPIT_WEB_PORT ?? '8026'}`;
+    return mailboxUrl(this.config);
   }
 
   /**
@@ -249,7 +249,7 @@ export class SendingGateService {
    * unsubscribe) sent through the same webhook path a real provider uses.
    */
   async simulate(company: CompanyContext, brandId: string, body: unknown) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     const simulation = typeof input.type === 'string' ? SIMULATIONS[input.type] : undefined;
     const email = emailOf(input.email);

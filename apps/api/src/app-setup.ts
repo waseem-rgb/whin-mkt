@@ -6,7 +6,7 @@ import type { AppConfig } from './config.js';
 import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
-import { clientIpMiddleware } from './modules/identity/client-ip.js';
+import { clientIpMiddlewareFor } from './modules/identity/client-ip.js';
 import { AD_LEAD_WEBHOOK_ROUTE, EMAIL_WEBHOOK_ROUTE, JOURNEY_API_ROUTE, LEAD_WEBHOOK_ROUTE, MISSED_CALL_WEBHOOK_ROUTE, MESSAGING_WEBHOOK_ROUTE, PAYMENT_WEBHOOK_ROUTE, SITE_LEAD_WEBHOOK_ROUTE, SOCIAL_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
 import { requestContextMiddleware } from './modules/audit/request-context.js';
 
@@ -27,10 +27,11 @@ export function setUpApp(app: INestApplication): INestApplication {
     if (/^\/v1(\/|$)/i.test(request.path)) response.setHeader('Cache-Control', 'no-store');
     next();
   });
-  // M00-04: the visitor's address comes from the connection only, never from a header they sent.
-  server.use(clientIpMiddleware);
-  // M00-04 security review: changes come only from the web app itself, and /v1 bodies are JSON.
+  // M00-04: the visitor's address comes from the connection only, never from a header they sent
+  // (hosting: TRUST_PROXY_CLIENT_IP=on believes the web app's own header, client-ip.ts).
   const config = optional<AppConfig>(app, APP_CONFIG);
+  server.use(clientIpMiddlewareFor(config?.trustProxyClientIp ?? false));
+  // M00-04 security review: changes come only from the web app itself, and /v1 bodies are JSON.
   if (config) server.use(sameOriginGuard(config.webOrigin));
   // The sign-in endpoints (Better Auth) at /auth/... (the browser calls /api/auth/... on the web app).
   // Before the JSON parser: the library reads the body itself.

@@ -45,5 +45,6 @@
   "auth.invite.goSignIn": "साइन इन पर जाएँ",
   "auth.invite.loading": "आपका निमंत्रण जाँचा जा रहा है…",
   "auth.invite.hasAccount": "आपका WHIN-MKT खाता पहले से है। जुड़ने के लिए अपना पासवर्ड दर्ज करें।",
-  "auth.invite.submit": "जुड़ें"
+  "auth.invite.submit": "जुड़ें",
+  "auth.problem.companyDisabled": "इस साइट पर आपकी कंपनी बंद की गई है। अगर आपको लगता है कि यह ग़लती है तो साइट टीम से पूछें।"
 }

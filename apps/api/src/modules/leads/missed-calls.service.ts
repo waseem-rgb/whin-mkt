@@ -21,6 +21,7 @@ import { lastFour, SecretBox } from '../integrations/secret-box.js';
 import { maskPhone } from '../messaging/messaging-send.service.js';
 import { LeadIntakeService } from './lead-intake.service.js';
 import { MISSED_CALL_PROVIDER, MISSED_CALL_PROVIDERS, type MissedCallProviderKind } from './missed-call-providers.js';
+import { mocksAllowed } from '../../mocks.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const CALLBACKS = ['off', 'sms', 'whatsapp'] as const;
@@ -116,7 +117,7 @@ export class MissedCallsService {
         )
       ).rows;
       const seeNumbers = can(company, 'contacts:view');
-      return { items: numbers.map((row) => this.view(row, calls, seeNumbers)), canEdit: can(company, 'company:edit'), canTest: this.config.nodeEnv !== 'production', providers: MISSED_CALL_PROVIDERS };
+      return { items: numbers.map((row) => this.view(row, calls, seeNumbers)), canEdit: can(company, 'company:edit'), canTest: mocksAllowed(this.config), providers: MISSED_CALL_PROVIDERS };
     });
   }
 
@@ -189,7 +190,7 @@ export class MissedCallsService {
   /** POST /v1/missed-calls/numbers/:id/test { phone? } — on this computer: the mock provider posts a signed missed call. */
   async sendTest(company: CompanyContext, id: string, body: unknown, now = new Date()) {
     if (!can(company, 'company:edit')) throw ApiError.forbidden();
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const input = objectWithOnly(body ?? {}, ['phone']);
     const { row, secret, country } = await this.database.inTenant(company.tenantId, async (client) => {
       const found = await this.row(client, company, id);

@@ -54,6 +54,7 @@ import {
   fromMinor,
 } from './payment-rules.js';
 import { receiptBlock, receiptPage, type ReceiptData } from './receipt.js';
+import { mocksAllowed } from '../../mocks.js';
 
 type Mail = { registrationId: string; kind: EventMailKind; extra?: MailExtra };
 
@@ -142,8 +143,9 @@ export class PaymentsService {
     this.integrations.onInbound('finance', 'payment_link.paid', this.financePaid);
   }
 
+  /** Real production: the practice (mock) payment services are off. A pilot site keeps them (mocks.ts). */
   private get production(): boolean {
-    return this.config.nodeEnv === 'production';
+    return !mocksAllowed(this.config);
   }
 
   /** The company's provider: WHIN-Finance when linked (connected), else the built-in gateway connector. */

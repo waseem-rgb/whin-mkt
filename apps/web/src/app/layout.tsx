@@ -8,6 +8,8 @@ import { Inter, Noto_Sans_Arabic, Noto_Sans_Devanagari } from 'next/font/google'
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { InlineScript } from '@/components/inline-script';
+import { PilotBanner } from '@/components/pilot-banner';
+import { pilotMode } from '@/lib/pilot';
 import { WhinUiProviders } from '@/components/whin-ui-providers';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
@@ -57,7 +59,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body>
         <I18nProvider locale={locale} messages={MESSAGES[locale]}>
-          <WhinUiProviders>{children}</WhinUiProviders>
+          <WhinUiProviders>
+            {/* Hosted test site: a strip on every page (PILOT_MODE, read at run time). */}
+            {pilotMode() && <PilotBanner />}
+            {children}
+          </WhinUiProviders>
         </I18nProvider>
       </body>
     </html>

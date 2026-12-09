@@ -15,6 +15,7 @@ import { type CheckedRecord, checkRecords, DNS_RESOLVER, type DnsResolver, domai
 import type { CompanyContext } from '../identity/session-context.js';
 import { CERT_ISSUER, type CertificateIssuer, cnameTarget, domainRecords, hostOf } from './page-domains.js';
 import { PageRenderService } from './page-render.service.js';
+import { mocksAllowed } from '../../mocks.js';
 
 type DomainRow = {
   id: string;
@@ -82,7 +83,7 @@ export class PageDomainsService {
       lastCheckedAt: row.last_checked_at?.toISOString() ?? null,
       verifiedAt: row.verified_at?.toISOString() ?? null,
       url: `https://${row.domain}/`,
-      mockDns: this.config.nodeEnv !== 'production' && isReservedName(row.domain),
+      mockDns: mocksAllowed(this.config) && isReservedName(row.domain),
     };
   }
 
@@ -184,7 +185,7 @@ export class PageDomainsService {
 
   /** POST /v1/pages-domains/:id/mock-dns: local only — the records go into the mock DNS zone. */
   async publishMockDns(company: CompanyContext, id: string): Promise<DomainView> {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id);
       if (!isReservedName(row.domain)) throw new ApiError(409, 'page_mock_only');

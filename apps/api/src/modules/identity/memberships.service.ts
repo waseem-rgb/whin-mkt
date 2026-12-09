@@ -9,11 +9,14 @@ export type Membership = { tenantId: string; role: RoleKey };
 export class MembershipsService {
   constructor(@Inject(Database) private readonly database: Database) {}
 
-  /** Oldest first: the first is the company a new session opens in. */
+  /** Oldest first: the first is the company a new session opens in. Disabled companies are left out. */
   of(userId: string): Promise<Membership[]> {
     return this.database.asUser(userId, async (client) => {
       const { rows } = await client.query<{ tenant_id: string; role: RoleKey }>(
-        'SELECT tenant_id, role FROM identity.memberships WHERE user_id = $1 ORDER BY created_at, tenant_id',
+        // A company the platform team disabled or deleted is left out (platform.company_status).
+        `SELECT m.tenant_id, m.role FROM identity.memberships m
+          WHERE m.user_id = $1 AND NOT EXISTS (SELECT 1 FROM platform.company_status s WHERE s.company_id = m.tenant_id)
+          ORDER BY m.created_at, m.tenant_id`,
         [userId],
       );
       return rows.map((row) => ({ tenantId: row.tenant_id, role: row.role }));

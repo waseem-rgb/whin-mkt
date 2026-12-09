@@ -45,5 +45,6 @@
   "auth.invite.goSignIn": "Go to sign in",
   "auth.invite.loading": "Checking your invitation…",
   "auth.invite.hasAccount": "You already have a WHIN-MKT account. Enter your password to join.",
-  "auth.invite.submit": "Join"
+  "auth.invite.submit": "Join",
+  "auth.problem.companyDisabled": "Your company is switched off on this site. Ask the site team if you think this is a mistake."
 }

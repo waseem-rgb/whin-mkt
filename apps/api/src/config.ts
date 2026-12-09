@@ -35,6 +35,24 @@ export type AppConfig = {
    * where people come through WHINERP single sign-on: the page and the API answer "not found".
    */
   signUpEnabled: boolean;
+  /**
+   * Pilot mode (PILOT_MODE=true): a hosted TEST site. With NODE_ENV=production the practice
+   * services (mock email DNS, practice Meta sign-up, mock social and ad platforms, the test payment
+   * gateway, practice Finance/CRM links…) stay on (mocksAllowed in mocks.ts); real email, SMS,
+   * WhatsApp and push providers are refused, so nothing reaches real people. Every other production
+   * safeguard stays. Allowed in any NODE_ENV (outside production the practice services are on anyway).
+   */
+  pilotMode: boolean;
+  /** Platform admins (PLATFORM_ADMIN_EMAILS, comma list, lower case): the /v1/platform API. */
+  platformAdminEmails: string[];
+  /**
+   * TRUST_PROXY_CLIENT_IP=on: the visitor's address comes from the header the web app's /api proxy
+   * sets (from the hosting proxy's X-Forwarded-For). Only when the API is reachable through the web
+   * app alone (API_HOST on a private network); off by default (client-ip.ts).
+   */
+  trustProxyClientIp: boolean;
+  /** MAILBOX_URL: where testers open the shared test mailbox (Mailpit); null = the local one. */
+  mailboxUrl: string | null;
 };
 
 /** The secret in .env.example: fine on this Mac, refused in production. */
@@ -105,6 +123,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push('WEB_ORIGIN must start with https:// in production (secure sign-in cookies)');
   }
 
+  // Pilot mode: a hosted test site. Real providers stay off, whatever else is set (nothing reaches
+  // real people); the practice services are on (mocks.ts).
+  const pilotMode = on(env.PILOT_MODE);
+  if (env.PILOT_MODE !== undefined && env.PILOT_MODE.trim() !== '' && !/^(true|false|on|off|1|0|yes|no)$/i.test(env.PILOT_MODE.trim())) {
+    problems.push('PILOT_MODE must be true or false');
+  }
+  if (pilotMode) {
+    for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE'] as const) {
+      if (on(env[name])) problems.push(`${name} must be off in pilot mode (PILOT_MODE=true): nothing may reach real people`);
+    }
+    if (nodeEnv === 'production' && !env.SMTP_URL) problems.push('SMTP_URL must be set in pilot mode (the shared test mailbox)');
+  }
+
+  const platformAdminEmails = (env.PLATFORM_ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (platformAdminEmails.some((entry) => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(entry))) {
+    problems.push('PLATFORM_ADMIN_EMAILS must be a comma list of email addresses');
+  }
+
+  const mailboxUrl = (env.MAILBOX_URL ?? '').trim().replace(/\/+$/, '') || null;
+  if (mailboxUrl && !/^https?:\/\/[^/?#]+$/.test(mailboxUrl)) problems.push('MAILBOX_URL must look like https://mailbox.example.com');
+
   // M02-01: the AI provider, its keys, the residency dev flag, time-out and default budget.
   checkAiEnv(env, problems);
 
@@ -124,5 +166,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     integrationsAllowPrivateHosts,
     apiPublicUrl,
     signUpEnabled: !/^(false|0|no|off)$/i.test((env.SIGNUP_ENABLED ?? 'true').trim()),
+    pilotMode,
+    platformAdminEmails,
+    trustProxyClientIp: on(env.TRUST_PROXY_CLIENT_IP),
+    mailboxUrl,
   };
+}
+
+/** true / on / 1 / yes (any case). */
+function on(value: string | undefined): boolean {
+  return /^(true|on|1|yes)$/i.test((value ?? '').trim());
 }

@@ -27,6 +27,7 @@ import { type Condition, type Definition, emptyDefinition, evaluate, isUuid, nex
 import { buildStarter, type StarterContext, starterOf, startersFor, starterView } from './journey-starters.js';
 import { JourneyEngine, type JourneyRow } from './journey-engine.js';
 import { loadFacts } from './journey-facts.js';
+import { mocksAllowed } from '../../mocks.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const STEP_STATUSES = ['pending', 'running', 'done', 'blocked', 'skipped', 'failed'] as const;
@@ -563,7 +564,7 @@ export class JourneysService {
             message: message ? { channel: message.channel, status: message.status, template: message.template, reasons: message.reasons.map((reason) => reason.code) } : null,
           };
         }),
-        canSkipWait: this.config.nodeEnv !== 'production' && can(company, 'journeys:activate') && found.status === 'active',
+        canSkipWait: mocksAllowed(this.config) && can(company, 'journeys:activate') && found.status === 'active',
       };
     });
   }
@@ -590,7 +591,7 @@ export class JourneysService {
 
   /** POST /v1/journeys/:id/enrolments/:enrolmentId/skip-wait (not in production): the waiting step is due now (hand tests). */
   async skipWait(company: CompanyContext, id: string, enrolmentId: string, now = new Date()) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id);
       if (!isUuid(enrolmentId)) throw ApiError.notFound();
@@ -883,7 +884,7 @@ export class JourneysService {
    * integrations webhook path (mock links only), so those triggers can be tried on this computer.
    */
   async simulate(company: CompanyContext, body: unknown) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     if (!can(company, 'contacts:view')) throw ApiError.forbidden();
     const input = objectWithOnly(body, ['kind', 'contactId', 'amount', 'currency', 'stage']);
     if (input.kind !== 'purchase' && input.kind !== 'crm_stage') throw ApiError.invalidFields([{ field: 'kind', code: 'invalid_choice' }]);

@@ -32,3 +32,30 @@ html[lang='hi'] {
   justify-content: space-between;
   gap: var(--sp-3);
 }
+
+/* Hosted test site (PILOT_MODE): the strip on top of every page. */
+.pilot-banner .support-banner {
+  margin: 0;
+  border-radius: 0;
+  justify-content: center;
+}
+
+/* Platform admin portal (/platform). */
+.platform-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-4);
+}
+.platform-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+  margin-block-start: var(--sp-4);
+}
+.platform-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}

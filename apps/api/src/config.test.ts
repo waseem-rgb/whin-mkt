@@ -23,6 +23,45 @@ describe('settings (M00-02)', () => {
       integrationsAllowPrivateHosts: [],
       apiPublicUrl: 'http://localhost:4200',
       signUpEnabled: true,
+      pilotMode: false,
+      platformAdminEmails: [],
+      trustProxyClientIp: false,
+      mailboxUrl: null,
+    });
+  });
+
+  describe('pilot mode and the platform admin portal (hosted test site)', () => {
+    const production = { ...good, NODE_ENV: 'production', WEB_ORIGIN: 'https://mkt.whinerp.example', API_PUBLIC_URL: 'https://mkt.whinerp.example/api', SMTP_URL: 'smtp://mailpit:1025' };
+
+    it('PILOT_MODE=true with production keeps every other production safeguard', () => {
+      const config = loadConfig({ ...production, PILOT_MODE: 'true' });
+      expect(config).toMatchObject({ nodeEnv: 'production', pilotMode: true });
+      expect(() => loadConfig({ ...production, PILOT_MODE: 'true', BETTER_AUTH_SECRET: LOCAL_EXAMPLE_SECRET })).toThrow(/BETTER_AUTH_SECRET/);
+      expect(() => loadConfig({ ...production, PILOT_MODE: 'true', WEB_ORIGIN: 'http://mkt.whinerp.example' })).toThrow(/https/);
+      expect(() => loadConfig({ ...production, PILOT_MODE: 'true', INTEGRATIONS_ALLOW_PRIVATE_HOSTS: 'localhost:4000' })).toThrow(/local mode only/);
+    });
+
+    it('PILOT_MODE without production is accepted (outside production the practice services are on anyway)', () => {
+      expect(loadConfig({ ...good, PILOT_MODE: 'true' }).pilotMode).toBe(true);
+      expect(loadConfig({ ...good, PILOT_MODE: 'false' }).pilotMode).toBe(false);
+      expect(loadConfig(good).pilotMode).toBe(false);
+      expect(() => loadConfig({ ...good, PILOT_MODE: 'maybe' })).toThrow(/PILOT_MODE must be true or false/);
+    });
+
+    it('pilot mode refuses every real-provider switch and needs the test mailbox in production', () => {
+      for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE']) {
+        expect(() => loadConfig({ ...production, PILOT_MODE: 'true', [name]: 'on' })).toThrow(new RegExp(`${name} must be off in pilot mode`));
+      }
+      const { SMTP_URL: _smtp, ...noMailbox } = production;
+      expect(() => loadConfig({ ...noMailbox, PILOT_MODE: 'true' })).toThrow(/SMTP_URL must be set/);
+    });
+
+    it('reads the platform admins, the trusted proxy switch and the mailbox address', () => {
+      const config = loadConfig({ ...good, PLATFORM_ADMIN_EMAILS: ' Admin@Example.com, ops@example.com ', TRUST_PROXY_CLIENT_IP: 'on', MAILBOX_URL: 'https://mailbox.mkt.whinerp.example/' });
+      expect(config.platformAdminEmails).toEqual(['admin@example.com', 'ops@example.com']);
+      expect(config.trustProxyClientIp).toBe(true);
+      expect(config.mailboxUrl).toBe('https://mailbox.mkt.whinerp.example');
+      expect(() => loadConfig({ ...good, PLATFORM_ADMIN_EMAILS: 'not-an-email' })).toThrow(/PLATFORM_ADMIN_EMAILS/);
     });
   });
 

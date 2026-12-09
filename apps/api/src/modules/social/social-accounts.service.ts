@@ -29,6 +29,7 @@ import { hashOAuthState, newOAuthState, OAUTH_STATE_MINUTES, plausibleOAuthState
 import { SecretBox } from '../integrations/secret-box.js';
 import { EXPIRY_WARNING_DAYS, isNetwork, NETWORK_RULES, NETWORKS, type Network } from './social-networks.js';
 import { mockProviders, type ProviderAccount, type SocialProvider, type TokenSet } from './social-providers.js';
+import { mocksAllowed } from '../../mocks.js';
 
 export const SOCIAL_TOKEN = 'social.token';
 const STATE_MINUTES = OAUTH_STATE_MINUTES;
@@ -132,7 +133,7 @@ export class SocialAccountsService implements OnModuleInit {
 
   private mockOnly(): void {
     // Live connections are not built: no app keys, no network is called (WD-147).
-    if (this.config.nodeEnv === 'production') throw new ApiError(409, 'social_live_not_built');
+    if (!mocksAllowed(this.config)) throw new ApiError(409, 'social_live_not_built');
   }
 
   // ------------------------------------------------------------ people and access

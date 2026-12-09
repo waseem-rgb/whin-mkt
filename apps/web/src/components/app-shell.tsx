@@ -400,6 +400,12 @@ function AvatarMenu(props: { theme: Theme; session?: SessionInfo }) {
           {session && (
             <div className="avatar-section">
               {/* M00-11: the person's own password. */}
+              {session.platformAdmin && (
+                <Link className={buttonClass('outline', 'md', 'btn-block')} href="/platform">
+                  <Icon name="settings" size={18} />
+                  {t('shell.platformAdmin')}
+                </Link>
+              )}
               <Link className={buttonClass('outline', 'md', 'btn-block')} href="/account/password">
                 <Icon name="lock" size={18} />
                 {t('account.menu.changePassword')}

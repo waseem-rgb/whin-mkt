@@ -8,6 +8,9 @@ import { Database } from '../../database/database.js';
 import { AUTH, type Auth, SESSION_MAX_DAYS } from './auth.js';
 import { setRequestPerson } from '../audit/request-context.js';
 import { MembershipsService } from './memberships.service.js';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
+import { isPlatformAdmin, userBlocked } from '../platform/site-settings.js';
 import { BRAND_SCOPED_ROLES, type Permission } from './permissions.js';
 import {
   companyOf,
@@ -37,6 +40,7 @@ export class SessionGuard implements CanActivate {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(MembershipsService) private readonly memberships: MembershipsService,
     @Inject(Database) private readonly database: Database,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -63,6 +67,12 @@ export class SessionGuard implements CanActivate {
     if (refreshed.length > 0) http.getResponse<Response>().append('Set-Cookie', refreshed);
 
     const memberships = await this.memberships.of(found.user.id);
+    // Hosted test site: every company of this person is disabled (or deleted) by the platform team:
+    // nothing works until it is switched on again. A platform admin keeps the platform portal and
+    // their session (with no company).
+    if (memberships.length === 0 && !isPlatformAdmin(this.config, found.user.email) && (await userBlocked(this.database.pool, found.user.id))) {
+      throw new ApiError(403, 'company_disabled');
+    }
     const chosen = (found.session as { activeTenantId?: string | null }).activeTenantId;
     // A company the person has left (or never belonged to) is never used. R1 CW-1: nor is another
     // one taken silently in its place: company work is refused (409 company_left) until the web

@@ -25,6 +25,7 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { lastFour, SecretBox } from '../integrations/secret-box.js';
 import { AD_LEAD_FIELDS, AD_PLATFORMS, AD_PROVIDERS, AD_SOURCE, type AdLead, type AdLeadField, type AdPlatform, adRefOf, applyMapping, newSecrets, noticesOf, utmOf } from './ad-lead-providers.js';
 import { type IntakeConsent, LeadIntakeService } from './lead-intake.service.js';
+import { mocksAllowed } from '../../mocks.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const PURPOSES: LedgerPurpose[] = ['email', 'whatsapp', 'sms', 'calls'];
@@ -195,7 +196,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
         errors24h,
         log: log.rows.map((item) => ({ id: item.id, kind: item.kind, via: item.via, platformLeadId: item.platform_lead_id, leadId: item.lead_id, outcome: item.outcome, ad: item.ad, consents: item.consents, at: item.occurred_at.toISOString() })),
         canEdit: can(company, 'company:edit'),
-        canTest: row.mode === 'mock' && this.config.nodeEnv !== 'production',
+        canTest: row.mode === 'mock' && mocksAllowed(this.config),
         // The mapping read on the platform's sample lead (fake values), for the mapping screen.
         preview: this.previewOf(row.platform, row.mapping, row.consent_map),
       };
@@ -326,7 +327,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
       const found = await this.row(client, company, id);
       return { row: found, secret: this.box.open(found.secret_sealed, this.context(company.tenantId, id, 'secret')) };
     });
-    if (row.mode !== 'mock' || this.config.nodeEnv === 'production') throw new ApiError(409, 'ad_leads_mock_only');
+    if (row.mode !== 'mock' || !mocksAllowed(this.config)) throw new ApiError(409, 'ad_leads_mock_only');
     if (row.status !== 'active') throw new ApiError(409, 'lead_source_paused');
     const provider = AD_PROVIDERS[row.platform];
     const lead = provider.sampleLead(randomBytes(3).toString('hex'), now);

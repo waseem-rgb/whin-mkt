@@ -210,7 +210,9 @@ export class IntegrationsService {
    * address's origin needs the key again (security review), else 422 credential_required.
    */
   async save(tenantId: string, userId: string, system: System, input: ConnectionInput, language: Language): Promise<ConnectionView> {
-    if (input.baseUrl) {
+    // Pilot (test) site: the practice (mock) link never calls the address, so a local one such as
+    // http://localhost:4000 is kept as typed; it is checked when the link is switched to live.
+    if (input.baseUrl && !(input.mode === 'mock' && this.config.pilotMode)) {
       try {
         await checkAddress(input.baseUrl, this.policy);
       } catch (error) {

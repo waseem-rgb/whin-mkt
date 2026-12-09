@@ -43,5 +43,7 @@
   "account.problem.linkExpired": "इस रीसेट लिंक की समय-सीमा ख़त्म हो गई है।",
   "account.problem.emailTaken": "इस ईमेल से अभी-अभी एक खाता बना है। इसके बजाय साइन इन करें।",
   "account.signUp.countryChoose": "भारत या यूएई चुनें",
-  "account.change.cardTitle": "आपका पासवर्ड"
+  "account.change.cardTitle": "आपका पासवर्ड",
+  "account.signUp.closedTitle": "इस टेस्ट साइट पर साइन-अप बंद हैं",
+  "account.signUp.closedText": "नई कंपनियाँ अभी साइन अप नहीं कर सकतीं। अगर आपका खाता है तो साइन इन करें।"
 }

@@ -17,6 +17,7 @@ import { type CheckedRecord, checkRecords, DNS_RESOLVER, type DnsResolver, domai
 import { adapterFor, DEFAULT_LIMITS } from './providers/registry.js';
 import type { DnsRecordSpec, ProviderCredentials, ProviderKind, ProviderMode, ProviderSecrets, ProviderSettings } from './providers/types.js';
 import { effectiveLimits, warmupPlan, type WarmupPlan } from './warmup.js';
+import { mocksAllowed } from '../../mocks.js';
 
 export type ConfigRow = {
   id: string;
@@ -248,7 +249,7 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
       verifiedAt: row.verified_at?.toISOString() ?? null,
       warmup: row.warmup,
       warmupPlan: this.planOf(row, config, now),
-      mockDnsAvailable: this.config.nodeEnv !== 'production' && isReservedName(row.domain) && (config?.mode ?? 'mock') === 'mock',
+      mockDnsAvailable: mocksAllowed(this.config) && isReservedName(row.domain) && (config?.mode ?? 'mock') === 'mock',
     };
   }
 
@@ -277,6 +278,8 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
       if (input.secrets !== undefined) secrets = input.secrets;
       else if (!moves && current.secrets_encrypted) secrets = this.openSecrets(current);
       if (input.mode === 'live') {
+        // Pilot (test) site: every email goes to the shared test mailbox; a real provider is refused.
+        if (this.config.pilotMode) throw new ApiError(409, 'pilot_live_provider_refused');
         const missing = adapter.requiredSecrets.filter((key) => !secrets?.[key]);
         if (missing.length) throw new ApiError(422, 'credential_required', missing.map((key) => ({ field: `secrets.${key}`, code: 'credential_required' as const })));
       }
@@ -470,7 +473,7 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
 
   /** Local mode only: writes the domain's records into the mock DNS zone (reserved names only). */
   async publishMockDns(company: CompanyContext, domainId: string): Promise<ChannelView> {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const brandId = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.domainRow(client, company, domainId);
       const config = await this.configRow(client, row.brand_id);

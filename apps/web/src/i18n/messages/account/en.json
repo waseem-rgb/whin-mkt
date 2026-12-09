@@ -43,5 +43,7 @@
   "account.problem.linkExpired": "This reset link has expired.",
   "account.problem.emailTaken": "An account with this email was just created. Sign in instead.",
   "account.signUp.countryChoose": "Choose India or the UAE",
-  "account.change.cardTitle": "Your password"
+  "account.change.cardTitle": "Your password",
+  "account.signUp.closedTitle": "Sign-ups are closed on this test site",
+  "account.signUp.closedText": "New companies cannot sign up right now. If you already have an account, sign in."
 }

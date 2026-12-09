@@ -30,6 +30,7 @@ import { adapterFor } from './providers/registry.js';
 import { type AccountUpdate, META_TEMPLATE_STATUSES, type MetaTemplateStatus, type ProviderTemplate, type WhatsAppAdapter } from './providers/types.js';
 import { WhatsAppNumbersService } from './whatsapp-numbers.service.js';
 import { buildComponents, hasOptOutButton, META_NAME, metaNameFrom, samplesFor, WHATSAPP_CATEGORIES } from './whatsapp-template-rules.js';
+import { mocksAllowed } from '../../mocks.js';
 
 export type SubmissionRow = {
   id: string;
@@ -141,7 +142,7 @@ export class WhatsAppTemplatesService {
           submit: editable && approved !== null && number !== null && !open && !(category === 'marketing' && !optOut),
           sync: editable && rows.length > 0,
           suggestCategory: editable && !approved,
-          simulate: editable && this.config.nodeEnv !== 'production',
+          simulate: editable && mocksAllowed(this.config),
         },
       };
     });
@@ -349,7 +350,7 @@ export class WhatsAppTemplatesService {
    * through the same webhook path a real one uses.
    */
   async simulate(company: CompanyContext, submissionId: string, body: unknown, receive: (configId: string, raw: Buffer, headers: Record<string, string | undefined>) => Promise<unknown>) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
     const input = objectWithOnly(body, ['decision', 'reason']);
     const decision = input.decision as MetaTemplateStatus;

@@ -43,5 +43,7 @@
   "account.problem.linkExpired": "انتهت صلاحية رابط إعادة التعيين هذا.",
   "account.problem.emailTaken": "أُنشئ للتو حساب بهذا البريد الإلكتروني. سجّل الدخول بدلًا من ذلك.",
   "account.signUp.countryChoose": "اختر الهند أو الإمارات",
-  "account.change.cardTitle": "كلمة المرور الخاصة بك"
+  "account.change.cardTitle": "كلمة المرور الخاصة بك",
+  "account.signUp.closedTitle": "التسجيل مغلق على هذا الموقع التجريبي",
+  "account.signUp.closedText": "لا يمكن للشركات الجديدة التسجيل الآن. إن كان لديك حساب، سجّل الدخول."
 }

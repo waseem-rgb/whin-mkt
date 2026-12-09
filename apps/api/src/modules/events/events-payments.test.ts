@@ -364,6 +364,23 @@ describe('Tickets, payments and follow-ups (M14-02, M14-04)', () => {
     }
   });
 
+  it('pilot mode (hosted test site): the test gateway works in production', async () => {
+    const event = await makeEvent(marketer, { capacity: 5 });
+    const types = (await marketer.post(`/v1/events/${event.id}/ticket-types`).send({ name: { en: 'Seat' }, kind: 'paid', price: '100' }).expect(201)).body.ticketTypes;
+    const config = app.get<AppConfig>(APP_CONFIG) as { nodeEnv: string; pilotMode: boolean };
+    const before = { nodeEnv: config.nodeEnv, pilotMode: config.pilotMode };
+    config.nodeEnv = 'production';
+    config.pilotMode = true;
+    try {
+      const answer = (await register(event.publicKey, { first_name: 'Pilot', email: `pilot.${tag}@example.test` }, { ticketTypeId: types[0].id }).expect(201)).body;
+      expect(answer.status).toBe('pending_payment');
+      expect(answer.checkoutUrl).toEqual(expect.any(String));
+      expect((await marketer.get(`/v1/events/${event.id}/tickets`).expect(200)).body.providerReady).toBe(true);
+    } finally {
+      Object.assign(config, before);
+    }
+  });
+
   it('linked to WHIN-Finance (its mock): a payment link, the invoice when paid, a credit note for a refund', async () => {
     await desert.put('/v1/integrations/finance').send({ mode: 'mock', apiKey: FINANCE_KEY }).expect(200);
     await asAdmin((client) => client.query(`UPDATE integrations.connections SET status = 'connected' WHERE tenant_id = $1 AND system = 'finance'`, [DESERT_BLOOM_ID]));

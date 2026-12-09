@@ -34,6 +34,7 @@ import { LoyaltyModule } from './modules/loyalty/loyalty.module.js';
 import { SurveysModule } from './modules/surveys/surveys.module.js';
 import { AutopilotModule } from './modules/autopilot/autopilot.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
+import { PlatformModule } from './modules/platform/platform.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -100,6 +101,8 @@ import { McpModule } from './modules/mcp/mcp.module.js';
     AutopilotModule,
     // M17-04: the MCP server (assistant tokens, the MCP endpoint).
     McpModule,
+    // Hosted test site: the platform admin portal (/v1/platform, PLATFORM_ADMIN_EMAILS only).
+    PlatformModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })

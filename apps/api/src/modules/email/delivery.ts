@@ -27,6 +27,9 @@ export interface EmailDelivery {
 /** What the in-memory transport kept (tests read it). */
 export type CapturedEmail = SmtpMessageSpec & { messageId: string };
 
+/** A pilot site never calls a real email provider. */
+const PILOT_REFUSED: DeliveryResult = { ok: false, status: 0, headers: {}, body: 'pilot mode: real providers are off' };
+
 export class DefaultEmailDelivery implements EmailDelivery {
   private readonly mockTransport: Transporter;
   readonly captured: CapturedEmail[] = [];
@@ -36,6 +39,8 @@ export class DefaultEmailDelivery implements EmailDelivery {
     smtpUrl: string,
     private readonly policy: UrlPolicyOptions,
     inMemory: boolean,
+    /** Pilot (test) site: real providers are never called; every email goes to SMTP_URL (the test mailbox). */
+    private readonly pilot = false,
   ) {
     this.inMemory = inMemory;
     this.mockTransport = inMemory ? nodemailer.createTransport({ jsonTransport: true }) : nodemailer.createTransport(smtpUrl);
@@ -52,12 +57,14 @@ export class DefaultEmailDelivery implements EmailDelivery {
   }
 
   async http(spec: HttpRequestSpec): Promise<DeliveryResult> {
+    if (this.pilot) return PILOT_REFUSED;
     const target = await checkAddress(spec.url.replace(/\?.*$/, ''), this.policy);
     const url = new URL(spec.url);
     return pinnedRequest(target, spec.method, `${url.pathname}${url.search}`, spec.headers, spec.body, 15_000);
   }
 
   async smtp(spec: SmtpMessageSpec, credentials: ProviderCredentials): Promise<DeliveryResult> {
+    if (this.pilot) return PILOT_REFUSED;
     const { host, port, secure } = credentials.settings;
     if (!host) return { ok: false, status: 0, headers: {}, body: 'no host' };
     // The SMTP host must be a public address too (no internal hosts).

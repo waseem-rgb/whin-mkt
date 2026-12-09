@@ -12,6 +12,7 @@ import { loadSession, serverGet } from '@/lib/request-context';
 import '../channels.css';
 import '../../campaigns/sends/sends.css';
 import '../../campaigns/push/push.css';
+import { mocksAllowed } from '@/lib/pilot';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,7 @@ export default async function ChannelsSettingsPage(props: { searchParams: Promis
   ]);
   if (!answer || !messaging || !push) return <ErrorState title={t('settings.error.loadFailed')} />;
   const tab = (CHANNEL_TABS as readonly string[]).includes(query.tab ?? '') ? (query.tab as ChannelTab) : 'email';
-  const devTools = process.env.NODE_ENV !== 'production';
+  const devTools = mocksAllowed();
   const email = (
     <ChannelsSettings
       channels={answer.items}

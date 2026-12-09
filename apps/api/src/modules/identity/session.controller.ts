@@ -8,6 +8,9 @@ import { MembershipsService } from './memberships.service.js';
 import type { RoleKey } from './roles.js';
 import { type Permission, permissionsOf } from './permissions.js';
 import { CurrentAuth, type RequestAuth, SignedInOnly } from './session-context.js';
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
+import { isPlatformAdmin } from '../platform/site-settings.js';
 
 export const THEMES = ['light', 'dark', 'system'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -25,6 +28,8 @@ export type SessionInfo = {
   brandIds: string[] | null;
   /** Every company the person belongs to (for the company switch). */
   companies: { id: string; displayName: string; role: RoleKey }[];
+  /** Hosted test site: a platform admin (PLATFORM_ADMIN_EMAILS) sees the platform portal link. */
+  platformAdmin: boolean;
 };
 
 const MAX_FAVOURITES = 50;
@@ -40,6 +45,7 @@ export class SessionController {
     @Inject(Database) private readonly database: Database,
     @Inject(MembershipsService) private readonly memberships: MembershipsService,
     @Inject(CompanyService) private readonly companies: CompanyService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Get('session')
@@ -126,6 +132,7 @@ export class SessionController {
       permissions: auth.role ? permissionsOf(auth.role) : [],
       brandIds: auth.role === 'agency' ? (auth.brandIds ?? []) : null,
       companies: companies.map(({ company, role }) => ({ id: company.id, displayName: company.displayName, role })),
+      platformAdmin: isPlatformAdmin(this.config, auth.user.email),
     };
   }
 }

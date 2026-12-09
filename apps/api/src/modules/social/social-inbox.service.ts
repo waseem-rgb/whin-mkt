@@ -45,6 +45,7 @@ import { sampleInbound } from './social-mock-feed.js';
 import { mockKey, mockWebhookSecret } from './social-mock-ids.js';
 import { weightedLength } from './social-networks.js';
 import type { ReplyResult } from './social-providers.js';
+import { mocksAllowed } from '../../mocks.js';
 
 /** Minutes before the 2nd and 3rd try of an answer the network refused for a while. */
 export const REPLY_RETRY_MINUTES = [1, 5];
@@ -254,7 +255,7 @@ export class SocialInboxService implements OnModuleInit {
    * network sends a comment, direct message or mention through the same signed webhook.
    */
   async simulate(company: CompanyContext, accountId: string, body: unknown, now = new Date()) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const input = objectWithOnly(body ?? {}, ['kind', 'text', 'language', 'authorIndex']);
     if (!(ITEM_KINDS as readonly unknown[]).includes(input.kind)) throw ApiError.invalidFields([{ field: 'kind', code: 'invalid_choice' }]);
     const kind = input.kind as ItemKind;
@@ -355,8 +356,8 @@ export class SocialInboxService implements OnModuleInit {
         items: rows.map((row) => this.view(company, row, last.get(`${row.account_id}|${row.author_id}`) ?? null, now)),
         counts,
         tags,
-        canSimulate: this.config.nodeEnv !== 'production' && can(company, 'integrations:manage'),
-        simulateAccounts: this.config.nodeEnv !== 'production' && can(company, 'integrations:manage') ? accounts.map((row) => ({ id: row.id, network: row.network, handle: row.handle, name: row.display_name })) : [],
+        canSimulate: mocksAllowed(this.config) && can(company, 'integrations:manage'),
+        simulateAccounts: mocksAllowed(this.config) && can(company, 'integrations:manage') ? accounts.map((row) => ({ id: row.id, network: row.network, handle: row.handle, name: row.display_name })) : [],
       };
     });
   }

@@ -37,6 +37,7 @@ import {
   rewriteLinks,
   trackableLinks,
 } from './report-rules.js';
+import { mocksAllowed } from '../../mocks.js';
 
 /** At most this many tracked links per send (more are left as they are). */
 export const MAX_LINKS_PER_SEND = 100;
@@ -352,7 +353,7 @@ export class EmailReportsService {
         links,
         timeline,
         revenue: { ...this.revenueOf(revenue.get(send.id), f.counts.delivered), windowDays: ATTRIBUTION_DAYS, source: 'whin_mkt_orders' },
-        can: { exportRecipients: can(company, 'contacts:view'), fullAddresses: can(company, 'contacts:export'), simulate: can(company, 'integrations:manage') && this.config.nodeEnv !== 'production' },
+        can: { exportRecipients: can(company, 'contacts:view'), fullAddresses: can(company, 'contacts:export'), simulate: can(company, 'integrations:manage') && mocksAllowed(this.config) },
       };
     });
   }
@@ -477,7 +478,7 @@ export class EmailReportsService {
    * Running it again adds nothing new (events are stored once per id; clicked people are skipped).
    */
   async simulateEngagement(company: CompanyContext, id: string) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const send = await this.database.inTenant(company.tenantId, (client) => this.sendInfo(client, company, id));
     if (!send.started_at) throw new ApiError(409, 'email_report_not_started');
     const config = await this.database.inTenant(company.tenantId, (client) => this.channels.configRow(client, send.brand_id));

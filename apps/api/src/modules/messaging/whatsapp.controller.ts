@@ -6,6 +6,7 @@ import { type CompanyContext, CurrentCompany, RequirePermission } from '../ident
 import { MessagingEventsService } from './messaging-events.service.js';
 import { WhatsAppNumbersService } from './whatsapp-numbers.service.js';
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
+import { mocksAllowed } from '../../mocks.js';
 
 /**
  * M07-01: WhatsApp numbers (Settings › Channels › WhatsApp). channels:view reads every number of the
@@ -35,7 +36,7 @@ export class WhatsAppController {
   @Post('messaging/whatsapp/signup')
   @RequirePermission('integrations:manage')
   async signup(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
-    return this.numbers.startSignup(company, body, await this.country(company), this.config.nodeEnv !== 'production');
+    return this.numbers.startSignup(company, body, await this.country(company), mocksAllowed(this.config));
   }
 
   @Post('messaging/whatsapp/signup/live')

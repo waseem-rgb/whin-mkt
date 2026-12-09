@@ -28,6 +28,7 @@ import { lastFour, SecretBox } from '../integrations/secret-box.js';
 import { signWebhookBody, verifyWebhookSignature } from '../integrations/webhook-signature.js';
 import { type IntakeConsent, LeadIntakeService } from './lead-intake.service.js';
 import { parseSiteEmail, parseSitePayload, parseSiteRow, SITE_CODES, SITE_FIELDS, SITE_METHODS, SITES, type SiteCode, type SiteEmail, type SiteField, type SiteLead, type SiteMethod } from './site-lead-sites.js';
+import { mocksAllowed } from '../../mocks.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const MAX_CSV_ROWS = 2000;
@@ -176,7 +177,7 @@ export class SiteLeadsService {
         fields: SITE_FIELDS,
         canEdit: can(company, 'company:edit'),
         canImport: can(company, 'contacts:edit') && can(company, 'company:edit'),
-        canTest: this.config.nodeEnv !== 'production',
+        canTest: mocksAllowed(this.config),
       };
     });
   }
@@ -281,7 +282,7 @@ export class SiteLeadsService {
    */
   async sendTest(company: CompanyContext, id: string, now = new Date()) {
     if (!can(company, 'company:edit')) throw ApiError.forbidden();
-    if (this.config.nodeEnv === 'production') throw new ApiError(409, 'ad_leads_mock_only');
+    if (!mocksAllowed(this.config)) throw new ApiError(409, 'ad_leads_mock_only');
     const { row, secret } = await this.database.inTenant(company.tenantId, async (client) => {
       const found = await this.row(client, company, id);
       return { row: found, secret: this.box.open(found.secret_sealed, this.context(company.tenantId, id)) };

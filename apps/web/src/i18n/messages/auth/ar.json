@@ -45,5 +45,6 @@
   "auth.invite.goSignIn": "الانتقال إلى تسجيل الدخول",
   "auth.invite.loading": "جارٍ التحقق من دعوتك…",
   "auth.invite.hasAccount": "لديك حساب WHIN-MKT بالفعل. أدخل كلمة المرور للانضمام.",
-  "auth.invite.submit": "انضمام"
+  "auth.invite.submit": "انضمام",
+  "auth.problem.companyDisabled": "شركتك موقوفة على هذا الموقع. اسأل فريق الموقع إن كنت تظن أن هذا خطأ."
 }

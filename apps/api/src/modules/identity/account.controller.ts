@@ -12,9 +12,13 @@ import { AccountService } from './account.service.js';
 import { AUTH, type Auth, emailOf } from './auth.js';
 import { CLIENT_IP_HEADER } from './client-ip.js';
 import { checkLimits, type Limit } from './request-limits.js';
+import { randomUUID } from 'node:crypto';
+import { signUpState } from '../platform/site-settings.js';
 import { CurrentAuth, Public, type RequestAuth, SignedInOnly } from './session-context.js';
 
 const MINUTE = 60;
+/** Sign-up starts per visitor address per hour (hosted test site: public sign-up). */
+const SIGN_UP_PER_ADDRESS = 10;
 const HOUR = 60 * MINUTE;
 
 /** Per address: behind the web proxy every visitor shares one (client-ip.ts), so a ceiling. */
@@ -38,15 +42,23 @@ export class AccountController {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  private signUpOn(): void {
-    if (!this.config.signUpEnabled) throw ApiError.notFound();
+  /** SIGNUP_ENABLED, or the platform admin's switch when set (hosted test site). Off: 404 sign_up_closed. */
+  private async signUpOn(): Promise<void> {
+    if (!(await signUpState(this.database.pool, this.config)).open) throw new ApiError(404, 'sign_up_closed');
+  }
+
+  /** Whether companies may sign up now (the sign-up page says so when they may not). */
+  @Public()
+  @Get('sign-up/status')
+  async signUpStatus(): Promise<{ open: boolean; pilotMode: boolean }> {
+    return { open: (await signUpState(this.database.pool, this.config)).open, pilotMode: this.config.pilotMode };
   }
 
   /** Whether sign-up is open, and the countries a company can be in. Off: 404. */
   @Public()
   @Get('sign-up')
-  signUpOptions(): { countries: { code: string; name: Record<string, string> }[] } {
-    this.signUpOn();
+  async signUpOptions(): Promise<{ countries: { code: string; name: Record<string, string> }[] }> {
+    await this.signUpOn();
     return { countries: this.packs.list().map(({ code, name }) => ({ code, name })) };
   }
 
@@ -54,13 +66,20 @@ export class AccountController {
   @Post('sign-up')
   @HttpCode(202)
   async startSignUp(@Body() body: unknown, @Req() request: Request): Promise<{ signUpId: string }> {
-    this.signUpOn();
+    await this.signUpOn();
     const email = emailOf(body);
+    // Per visitor address (the real one behind the hosting proxy with TRUST_PROXY_CLIENT_IP=on):
+    // 10 sign-up starts an hour; per email 5 an hour.
     await checkLimits(this.database.pool, [
-      perAddress(request, 'sign-up'),
+      { ...perAddress(request, 'sign-up', SIGN_UP_PER_ADDRESS), seconds: HOUR },
       ...(email ? [{ key: `sign-up:email:${email}`, max: 5, seconds: HOUR }] : []),
     ]);
-    return this.accounts.startSignUp(bodyOf(body), languageFrom(request.headers['accept-language']));
+    const input = bodyOf(body);
+    // The honeypot: a field people never see (the form hides it). A bot that fills it gets the
+    // same answer as a person, but nothing is created and no email is sent.
+    if (typeof input.website === 'string' && input.website.trim() !== '') return { signUpId: randomUUID() };
+    delete input.website;
+    return this.accounts.startSignUp(input, languageFrom(request.headers['accept-language']));
   }
 
   /** The right code creates the company and signs the new owner in (session cookie). */
@@ -68,7 +87,7 @@ export class AccountController {
   @Post('sign-up/confirm')
   @HttpCode(200)
   async confirmSignUp(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response): Promise<{ companyId: string }> {
-    this.signUpOn();
+    await this.signUpOn();
     await checkLimits(this.database.pool, [perAddress(request, 'sign-up-confirm')]);
     const created = await this.accounts.confirmSignUp(bodyOf(body));
     // The endpoint reads its body itself (no schema library here), so its input type is widened.

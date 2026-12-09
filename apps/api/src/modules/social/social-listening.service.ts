@@ -26,6 +26,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { classifySentiment, cleanKeyword, isSpike, languageOf, MAX_KEYWORDS_PER_BRAND, SENTIMENTS, SPIKE, summaryWeek } from './social-inbox-rules.js';
 import { type MockMention, mockMentions, mockSpike } from './social-mock-feed.js';
 import { mockKey } from './social-mock-ids.js';
+import { mocksAllowed } from '../../mocks.js';
 
 export const LISTENING_SPIKE = 'social.listening-spike';
 export const LISTENING_SUMMARY = 'social.listening-summary';
@@ -145,8 +146,8 @@ export class SocialListeningService implements OnModuleInit {
         rule: { minMentions: SPIKE.minMentions, minNegative: SPIKE.minNegative, factor: SPIKE.factor, baselineDays: SPIKE.baselineDays },
         maxKeywords: MAX_KEYWORDS_PER_BRAND,
         // The listening source is a test mock: no keywords in production until a real one exists (MF4).
-        canEdit: can(company, 'campaigns:edit') && this.config.nodeEnv !== 'production',
-        canSimulate: this.config.nodeEnv !== 'production' && can(company, 'integrations:manage'),
+        canEdit: can(company, 'campaigns:edit') && mocksAllowed(this.config),
+        canSimulate: mocksAllowed(this.config) && can(company, 'integrations:manage'),
       };
     });
   }
@@ -187,7 +188,7 @@ export class SocialListeningService implements OnModuleInit {
   async addKeyword(company: CompanyContext, body: unknown, now = new Date()) {
     if (!can(company, 'campaigns:edit')) throw ApiError.forbidden();
     // Only the test listening source exists (made-up .mock.example mentions): never in production (WD-160).
-    if (this.config.nodeEnv === 'production') throw new ApiError(409, 'social_live_not_built');
+    if (!mocksAllowed(this.config)) throw new ApiError(409, 'social_live_not_built');
     const input = objectWithOnly(body, ['brandId', 'keyword']);
     if (!isUuid(input.brandId)) throw ApiError.invalidFields([{ field: 'brandId', code: 'field_required' }]);
     const clean = cleanKeyword(input.keyword);
@@ -240,7 +241,7 @@ export class SocialListeningService implements OnModuleInit {
     const now = options.now ?? new Date();
     // The mock source invents mentions: it is never asked in production, so nothing is stored,
     // no spike is raised and no summary is sent from made-up data (M12 system test MF4).
-    if (this.config.nodeEnv === 'production') return { found: 0, alerts: 0, summaries: 0 };
+    if (!mocksAllowed(this.config)) return { found: 0, alerts: 0, summaries: 0 };
     const found = await this.database.inTenant(tenantId, async (client) => {
       const country = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]?.country ?? 'IN';
       const keywords = (await client.query<KeywordRow>(`${KEYWORD_SELECT} WHERE k.removed_at IS NULL AND k.active AND ($1::uuid[] IS NULL OR k.id = ANY($1)) FOR UPDATE OF k SKIP LOCKED`, [options.only ?? null])).rows;
@@ -260,7 +261,7 @@ export class SocialListeningService implements OnModuleInit {
 
   /** POST /v1/social/listening/keywords/:id/simulate-spike — this computer only: a burst of mostly negative mentions, then the spike check. */
   async simulateSpike(company: CompanyContext, id: string, now = new Date()) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     if (!can(company, 'integrations:manage')) throw ApiError.forbidden();
     const stored = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.keywordRow(client, company, id);

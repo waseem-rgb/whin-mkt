@@ -8,6 +8,7 @@ import { currentRequestContext, type RequestPerson } from '../audit/request-cont
 import { CLIENT_IP_HEADER } from './client-ip.js';
 import { buildEmail, type Mailer } from './mailer.js';
 import { passwordFailures } from './password-failures.js';
+import { userBlocked } from '../platform/site-settings.js';
 import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, verifyPassword } from './password.js';
 
 export type AuthSettings = {
@@ -25,6 +26,8 @@ export type AuthSettings = {
    * between known and unknown emails). `person` finds who it is about (null: nobody known).
    */
   onSecurityEvent?: (event: SecurityEvent, person: () => Promise<RequestPerson | null>) => void;
+  /** Hosted test site: platform admins sign in even when every company of theirs is disabled. */
+  platformAdminEmails?: string[];
 };
 
 /** Which step failed: the password, the emailed code, or the email was locked after too many tries. */
@@ -239,8 +242,14 @@ export function createAuth(settings: AuthSettings) {
           const challenge = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
           const verification = challenge ? await ctx.context.internalAdapter.findVerificationValue(challenge) : null;
           if (verification) {
-            const { rows } = await pool.query<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = $1', [verification.value]);
-            currentRequestContext().signingIn = rows[0] ?? null;
+            const { rows } = await pool.query<{ id: string; name: string; email: string }>('SELECT id, name, email FROM users WHERE id = $1', [verification.value]);
+            currentRequestContext().signingIn = rows[0] ? { id: rows[0].id, name: rows[0].name } : null;
+            // Hosted test site: every company of this person is disabled by the platform team (the
+            // password was right, so saying so reveals nothing to a stranger).
+            const person = rows[0];
+            if (person && !(settings.platformAdminEmails ?? []).includes(person.email.toLowerCase()) && (await userBlocked(pool, person.id))) {
+              throw new APIError('FORBIDDEN', { code: 'COMPANY_DISABLED', message: 'This company is switched off on this site.' });
+            }
           }
           // No "trust this device": every sign-in asks for a code.
           const body = (ctx.body ?? {}) as Record<string, unknown>;

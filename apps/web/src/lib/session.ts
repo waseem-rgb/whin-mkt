@@ -36,11 +36,15 @@ export type SessionInfo = {
   /** M00-05: an Agency member's assigned brands; null = every brand. */
   brandIds: string[] | null;
   companies: { id: string; displayName: string; role: RoleKey }[];
+  /** Hosted test site: a platform admin (the /platform pages). */
+  platformAdmin?: boolean;
 };
 
 export type SessionResult =
   | { status: 'signed-in'; session: SessionInfo }
   | { status: 'signed-out' }
+  /** Hosted test site: every company of this person is switched off by the platform team. */
+  | { status: 'company-disabled' }
   | { status: 'unreachable' };
 
 /** Asks the API who is signed in, forwarding the visitor's cookie. */
@@ -53,6 +57,10 @@ export async function fetchSession(
   try {
     const response = await fetchFn(`${apiUrl}/v1/session`, { headers, cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (response.status === 401) return { status: 'signed-out' };
+    if (response.status === 403) {
+      const body = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
+      if (body?.error?.code === 'company_disabled') return { status: 'company-disabled' };
+    }
     if (!response.ok) return { status: 'unreachable' };
     return { status: 'signed-in', session: (await response.json()) as SessionInfo };
   } catch {

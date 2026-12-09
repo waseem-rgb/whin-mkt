@@ -89,6 +89,10 @@ export function forwardHeaders(incoming: Headers, cookieLocale: string | undefin
   // Origin, so the page's address goes on — cut to its origin (no path or query leaves here).
   const referer = refererOrigin(incoming.get('referer'));
   if (referer && url.pathname.startsWith('/api/v1/public/')) headers.set('referer', referer);
+  // Hosted site: the visitor's address from the hosting proxy (Caddy sets X-Forwarded-For); the
+  // API believes it only with TRUST_PROXY_CLIENT_IP=on (apps/api client-ip.ts).
+  const visitor = (incoming.get('x-forwarded-for') ?? '').split(',')[0]!.trim();
+  if (/^[0-9a-f.:]{3,45}$/i.test(visitor)) headers.set('x-whin-visitor-ip', visitor);
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
   headers.set('x-forwarded-host', url.host);
   return headers;

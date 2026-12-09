@@ -23,6 +23,7 @@ import { windowMove } from '../messaging/broadcast-rules.js';
 import { SegmentsService } from '../segments/segments.service.js';
 import { recordPushClick } from './push-clicks.js';
 import { pushRate } from './push-rules.js';
+import { mocksAllowed } from '../../mocks.js';
 
 export const PUSH_CATEGORIES = ['promotional', 'transactional', 'service'] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
@@ -181,7 +182,7 @@ export class PushSendsService {
         schedule: editable,
         cancel: (row.status === 'scheduled' || row.status === 'sending') && can(company, 'sends:send'),
         export: can(company, 'campaigns:view'),
-        simulate: this.config.nodeEnv !== 'production' && settings?.mode !== 'live' && can(company, 'sends:send') && row.status !== 'draft',
+        simulate: mocksAllowed(this.config) && settings?.mode !== 'live' && can(company, 'sends:send') && row.status !== 'draft',
       },
     };
   }
@@ -417,7 +418,7 @@ export class PushSendsService {
    * the first delivered one not clicked yet (through the same click path as a real click).
    */
   async simulate(company: CompanyContext, id: string, body: unknown, language: Language) {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     if (!can(company, 'sends:send')) throw ApiError.forbidden();
     const input = objectWithOnly(body ?? {}, ['event', 'deliveryId']);
     if (input.event !== 'delivered' && input.event !== 'clicked') throw ApiError.invalidFields([{ field: 'event', code: 'invalid_choice' }]);

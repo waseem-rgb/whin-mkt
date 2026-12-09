@@ -63,6 +63,7 @@ const SIGN_IN_PROBLEMS: Record<string, MessageKey> = {
   OTP_HAS_EXPIRED: 'auth.problem.codeExpired',
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'auth.problem.tooManyCodes',
   INVALID_TWO_FACTOR_COOKIE: 'auth.problem.startAgain',
+  COMPANY_DISABLED: 'auth.problem.companyDisabled',
   network: 'auth.problem.network',
 };
 

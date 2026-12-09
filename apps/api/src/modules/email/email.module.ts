@@ -48,7 +48,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
       provide: EMAIL_DELIVERY,
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) =>
-        new DefaultEmailDelivery(config.smtpUrl, { production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests()),
+        new DefaultEmailDelivery(config.smtpUrl, { production: config.nodeEnv === 'production', allowPrivateHosts: config.integrationsAllowPrivateHosts }, underTests(), config.pilotMode),
     },
   ],
   exports: [SendingGateService, ChannelsService, EmailEventsService, SendsService, SendTimesService],

@@ -20,6 +20,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     const path = await currentPath();
     redirect(path === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(path)}`);
   }
+  if (result.status === 'company-disabled') {
+    const { t } = await getI18n();
+    return (
+      <main className="page" id="main">
+        <ErrorState titleAs="h1" title={t('shell.companyDisabledTitle')} text={t('shell.companyDisabledText')} />
+      </main>
+    );
+  }
   if (result.status === 'unreachable') {
     const { t } = await getI18n();
     return (

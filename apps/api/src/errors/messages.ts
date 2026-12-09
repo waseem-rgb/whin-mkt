@@ -2987,6 +2987,36 @@ const MESSAGES = {
     ar: 'لم يجد الوكيل ما يقترحه هذا الأسبوع.',
     hi: 'एजेंट को इस हफ़्ते प्रस्ताव के लिए कुछ नहीं मिला।',
   },
+  pilot_live_provider_refused: {
+    en: 'This is a test site: real email providers are off. Every email goes to the shared test mailbox.',
+    ar: 'هذا موقع تجريبي: مزودو البريد الحقيقيون متوقفون. تذهب كل رسالة إلى صندوق البريد التجريبي المشترك.',
+    hi: 'यह टेस्ट साइट है: असली ईमेल प्रोवाइडर बंद हैं। हर ईमेल साझा टेस्ट मेलबॉक्स में जाता है।',
+  },
+  company_disabled: {
+    en: 'This company is switched off on this site. Ask the site team if you think this is a mistake.',
+    ar: 'هذه الشركة موقوفة على هذا الموقع. اسأل فريق الموقع إن كنت تظن أن هذا خطأ.',
+    hi: 'इस साइट पर यह कंपनी बंद की गई है। अगर आपको लगता है कि यह ग़लती है तो साइट टीम से पूछें।',
+  },
+  sign_up_closed: {
+    en: 'Sign-ups are closed on this site for now.',
+    ar: 'التسجيل مغلق على هذا الموقع حاليًا.',
+    hi: 'इस साइट पर अभी साइन-अप बंद हैं।',
+  },
+  platform_confirm_mismatch: {
+    en: 'Type the exact text shown to confirm.',
+    ar: 'اكتب النص المعروض تمامًا للتأكيد.',
+    hi: 'पुष्टि के लिए दिखाया गया टेक्स्ट बिल्कुल वैसा ही लिखें।',
+  },
+  platform_reset_pilot_only: {
+    en: 'Resetting the whole site is available only on a test site (pilot mode).',
+    ar: 'إعادة ضبط الموقع بالكامل متاحة فقط على موقع تجريبي (وضع التجربة).',
+    hi: 'पूरी साइट को रीसेट करना सिर्फ़ टेस्ट साइट (पायलट मोड) पर उपलब्ध है।',
+  },
+  platform_purge_failed: {
+    en: 'The company is hidden and its people are blocked, but its data could not be removed. See the server runbook.',
+    ar: 'الشركة مخفية وموظفوها ممنوعون، لكن تعذّر حذف بياناتها. راجع دليل تشغيل الخادم.',
+    hi: 'कंपनी छिपा दी गई है और उसके लोग रोके गए हैं, पर उसका डेटा हटाया नहीं जा सका। सर्वर रनबुक देखें।',
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

@@ -111,6 +111,17 @@ describe('roles and permissions (M00-05)', () => {
         // M07-07: the push subscribe prompt (the public site key names the brand).
         'GET /v1/public/push/:siteKey',
         'GET /v1/sign-up',
+        // Hosted test site: whether sign-up is open (the sign-up page's "closed" message), and the
+        // platform admin portal, whose own guard answers 404 to anyone but a platform admin.
+        'GET /v1/sign-up/status',
+        'GET /v1/platform/overview',
+        'PUT /v1/platform/sign-up',
+        'GET /v1/platform/companies',
+        'GET /v1/platform/companies/:id',
+        'PUT /v1/platform/companies/:id/status',
+        'DELETE /v1/platform/companies/:id',
+        'POST /v1/platform/reset',
+        'GET /v1/platform/audit',
         'POST /v1/public/preferences/:token',
         'POST /v1/public/preferences/:token/requests',
         'POST /v1/public/privacy-confirm/:token',

@@ -25,6 +25,7 @@ import { WhatsAppNumbersService } from './whatsapp-numbers.service.js';
 import { isOptOutText, OPT_OUT_PAYLOAD } from './whatsapp-template-rules.js';
 import { WhatsAppTemplatesService } from './whatsapp-templates.service.js';
 import { ConversationsService } from './conversations.service.js';
+import { mocksAllowed } from '../../mocks.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -245,7 +246,7 @@ export class MessagingEventsService {
    * messaging tier) or the display name review — through the same webhook path a real one uses.
    */
   async simulateNumber(company: CompanyContext, numberId: string, body: unknown): Promise<IngestResult> {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     const { row, config } = await this.database.inTenant(company.tenantId, async (client) => {
       const found = await this.numbers.row(client, company, numberId);
@@ -272,7 +273,7 @@ export class MessagingEventsService {
    * or STOP from a number) sent through the same webhook path a real provider uses.
    */
   async simulate(company: CompanyContext, brandId: string, channel: MessagingChannel, body: unknown): Promise<IngestResult & { eventId: string; type: MessageEventType }> {
-    if (this.config.nodeEnv === 'production') throw ApiError.notFound();
+    if (!mocksAllowed(this.config)) throw ApiError.notFound();
     const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     const type = typeof input.type === 'string' ? SIMULATIONS[input.type] : undefined;
     if (!type) throw ApiError.invalidFields([{ field: 'type', code: 'invalid_choice' }]);
