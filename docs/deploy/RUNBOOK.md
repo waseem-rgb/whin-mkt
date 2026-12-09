@@ -190,7 +190,7 @@ Mailpit keeps at most 5,000 messages, and nothing older than 30 days.
 
 The owner does this once:
 
-1. In Resend, go to **Domains**, choose **Add domain**, and enter `mkt.whinerp.com` (the sender is `noreply@mkt.whinerp.com`).
+1. In Resend, go to **Domains**, choose **Add domain**, and enter `mkt.whinerp.com` (the sender is `noreply@whinerp.com`).
 2. Resend shows DNS records: an MX and a TXT (SPF) record for a `send` subdomain, a TXT (DKIM) record `resend._domainkey`, and an optional DMARC record.
 3. At **Hostinger**, go to Domains → whinerp.com → DNS / Nameservers → DNS records, and add each record **exactly** as Resend shows it:
    - type, name and value;

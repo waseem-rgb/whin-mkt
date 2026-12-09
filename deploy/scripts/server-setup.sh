@@ -4,7 +4,7 @@
 #   ssh ... root@<ip> 'bash /root/server-setup.sh'
 # - apt update/upgrade; Docker Engine + compose plugin from Docker's own apt repository
 # - a 2 GB swapfile; ufw (OpenSSH, 80, 443 only); unattended-upgrades; fail2ban for ssh
-# - /opt/whin-mkt (releases, backups) and the nightly backup cron job
+# - /opt/whin-mkt (releases); no nightly backup (owner's choice for the test site)
 # - SSH: password login off, key login kept. Skipped when root has no authorized key, and the new
 #   setting is checked with `sshd -t` before ssh is reloaded (the current session stays open).
 set -euo pipefail
@@ -86,14 +86,8 @@ step "Folders"
 install -d -m 0755 "$WHIN_ROOT" "$WHIN_ROOT/releases"
 install -d -m 0700 "$WHIN_ROOT/backups"
 
-step "Nightly database backup (02:30 UTC)"
-cat > /etc/cron.d/whin-mkt-backup <<CONF
-# WHIN-MKT: nightly pg_dump into $WHIN_ROOT/backups, 7 days kept (deploy/scripts/backup.sh).
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-30 2 * * * root [ -x $WHIN_ROOT/current/deploy/scripts/backup.sh ] && $WHIN_ROOT/current/deploy/scripts/backup.sh >> /var/log/whin-mkt-backup.log 2>&1
-CONF
-chmod 644 /etc/cron.d/whin-mkt-backup
+# No nightly backup: the owner chose none for the test site (9 Dec 2026). deploy/scripts/backup.sh can be run by hand.
+rm -f /etc/cron.d/whin-mkt-backup
 
 step "SSH: key login only"
 HARDEN=/etc/ssh/sshd_config.d/00-whin-mkt-hardening.conf

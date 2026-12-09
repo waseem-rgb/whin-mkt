@@ -128,5 +128,5 @@ pnpm --filter @whin-mkt/api platform:create-admin owner@example.com --name "Site
 | `PILOT_SMTP_IS_SINK` | `on` (confirms `SMTP_URL` is the shared Mailpit; required in pilot + production) | `off` |
 | `IDENTITY_EMAIL_PROVIDER` | `resend` | `smtp` |
 | `RESEND_API_KEY` | the real key, only in the server's `.env` (production refuses empty or the `re_change-me` placeholder) | `re_change-me` (unused with `smtp`) |
-| `IDENTITY_MAIL_FROM` | `WHIN-MKT <noreply@mkt.whinerp.com>` (a domain verified in Resend) | unused with `smtp` |
+| `IDENTITY_MAIL_FROM` | `WHIN-MKT <noreply@whinerp.com>` (a domain verified in Resend) | unused with `smtp` |
 | `MESSAGING_PROVIDER_LIVE`, `PUSH_PROVIDER_LIVE`, `EMAIL_PROVIDER_LIVE_TESTS`, `JOURNEY_WEBHOOKS_LIVE` | off (pilot mode refuses them) | off |
