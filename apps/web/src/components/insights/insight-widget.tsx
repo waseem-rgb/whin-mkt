@@ -8,6 +8,7 @@ import type { InsightWidget } from '@/lib/analytics';
 import { api } from '@/lib/api-client';
 import type { AnswerBody, Working } from '@/lib/insights';
 import { AnswerView, WorkingView } from './ask';
+import { WhyButton } from './why';
 
 /**
  * M25-04: a question saved to a dashboard. Its plan is answered again each time the dashboard
@@ -37,6 +38,7 @@ export function InsightWidgetView(props: { widget: InsightWidget }) {
         <>
           <AnswerView answer={state.answer} language={locale} />
           <WorkingView working={state.working} />
+          <WhyButton plan={props.widget.plan} />
         </>
       ) : null}
       <p className="insights-widget-link">

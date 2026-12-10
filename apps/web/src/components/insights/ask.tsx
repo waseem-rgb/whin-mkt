@@ -9,6 +9,7 @@ import { api } from '@/lib/api-client';
 import type { DashboardList } from '@/lib/analytics';
 import type { AnswerBody, Conversation, ConversationSummary, Question, QuestionStatus, Working } from '@/lib/insights';
 import { InsightsNav } from './insights-bits';
+import { WhyButton } from './why';
 
 const STATUS: Record<QuestionStatus, { tone: Tone; label: MessageKey }> = {
   answered: { tone: 'success', label: 'insights.ask.status.answered' },
@@ -145,6 +146,7 @@ export function AnswerCard(props: { item: Question; canPin: boolean }) {
       <AnswerView answer={item.answer} language={item.language} />
       {item.status === 'answered' ? <p className="muted insights-ai-note">{t('insights.ask.aiNote')}</p> : null}
       {item.working ? <WorkingView working={item.working} /> : null}
+      {item.status === 'answered' && item.kind === 'plan' && item.plan ? <WhyButton plan={item.plan} /> : null}
       {props.canPin && item.status === 'answered' && item.kind === 'plan' ? <PinToDashboard questionId={item.id} /> : null}
     </Card>
   );

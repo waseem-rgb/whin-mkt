@@ -202,5 +202,17 @@
   "insights.benchmark.fake": "آخر تشغيل {date}، بالقارئ التجريبي المدمج.",
   "insights.benchmark.live": "آخر تشغيل {date}، بنموذج الذكاء الاصطناعي الفعلي.",
   "insights.benchmark.none": "لم يُشغَّل الاختبار بعد.",
-  "insights.benchmark.hint": "الأسئلة نفسها (أكثر من 60) بالإنجليزية والهندية والعربية، وتُقارن الإجابات باستعلامات مكتوبة يدويًا. الهدف: أكثر من 90% صحيحة ورفض كل سؤال غير آمن."
+  "insights.benchmark.hint": "الأسئلة نفسها (أكثر من 60) بالإنجليزية والهندية والعربية، وتُقارن الإجابات باستعلامات مكتوبة يدويًا. الهدف: أكثر من 90% صحيحة ورفض كل سؤال غير آمن.",
+  "insights.why.button": "لماذا؟",
+  "insights.why.working": "نبحث عن الأسباب…",
+  "insights.why.title": "لماذا حدث هذا؟",
+  "insights.why.aiTitle": "شرح المحلل",
+  "insights.why.periods": "من {from} إلى {to}، مقارنة بالفترة من {beforeFrom} إلى {beforeTo}.",
+  "insights.why.none": "لم يتغير شيء بما يكفي لشرحه.",
+  "insights.why.col.by": "التقسيم حسب",
+  "insights.why.col.name": "الاسم",
+  "insights.why.col.before": "قبل",
+  "insights.why.col.now": "الآن",
+  "insights.why.col.contribution": "التغيّر",
+  "insights.why.col.share": "الحصة من التغيّر"
 }
