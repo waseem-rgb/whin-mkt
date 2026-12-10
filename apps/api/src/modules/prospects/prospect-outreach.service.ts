@@ -17,7 +17,7 @@ import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
-import { CONTACT_LANGUAGES, type ContactLanguage, isUuid, normaliseEmail, objectWithOnly, toE164 } from '../contacts/contact-input.js';
+import { type ContactLanguage, isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { NoticesService } from '../contacts/notices.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
