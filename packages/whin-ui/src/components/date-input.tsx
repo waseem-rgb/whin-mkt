@@ -138,8 +138,10 @@ export function DateInput({
         onPick={() => {
           const element = picker.current;
           if (!element) return;
+          // WHIN-MKT: focus first, so the calendar closes when the person clicks elsewhere (Safari kept
+          // a calendar opened on an unfocused input open until the page was left).
+          element.focus({ preventScroll: true });
           if (typeof element.showPicker === 'function') element.showPicker();
-          else element.focus();
         }}
       />
       <input
@@ -155,6 +157,8 @@ export function DateInput({
         onChange={(event) => {
           setTyped(null);
           onChange(event.target.value);
+          // WHIN-MKT: a picked date closes the calendar (Safari left it open).
+          event.currentTarget.blur();
         }}
       />
     </span>

@@ -82,3 +82,6 @@
 .ab-variant-edit { display: grid; gap: var(--sp-3); padding-block: var(--sp-3); border-block-start: 1px dashed var(--line); }
 .ab-variant-edit > .btn { justify-self: start; }
 .ab-problems { margin: 0; }
+.campaign-empty-audience { display: grid; gap: var(--sp-2); }
+.campaign-empty-audience p, .campaign-empty-audience ul { margin: 0; }
+.campaign-empty-audience ul { padding-inline-start: var(--sp-5); display: grid; gap: var(--sp-1); }

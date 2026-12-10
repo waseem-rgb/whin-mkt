@@ -199,6 +199,11 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
         company.brandIds === null ? [] : [company.brandIds],
       );
       const { rows: brands } = await client.query(`SELECT id, name FROM tenant.brands WHERE status = 'active' ORDER BY name`);
+      // Where this company's contacts come from (form, business finder, webhook…), most used first:
+      // the choices for a campaign's lead source (its leads are the contacts with that source).
+      const { rows: sources } = await client.query<{ source: string }>(
+        `SELECT source FROM contacts.contacts WHERE source ~ '^[a-z][a-z0-9_]{0,39}$' AND merged_into IS NULL GROUP BY source ORDER BY count(*) DESC, source LIMIT 40`,
+      );
       return {
         ...info,
         channels: CHANNELS,
@@ -206,6 +211,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
         segments: segments.map((segment) => ({ id: segment.id, kind: segment.kind, name: segment.name, memberCount: segment.member_count })),
         brands: brands.filter((brand) => mayUseBrand(company, brand.id)),
         brandRequired: company.brandIds !== null,
+        leadSources: sources.map((row) => row.source),
       };
     });
   }
