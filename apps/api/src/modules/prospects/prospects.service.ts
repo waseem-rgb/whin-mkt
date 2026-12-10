@@ -245,6 +245,8 @@ export class ProspectsService {
       const row = (await client.query<{ id: string; brand_id: string | null; place_id: string; status: string; search_text: string | null }>('SELECT id, brand_id, place_id, status, search_text FROM prospects.places WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!row || (company.brandIds !== null && (!row.brand_id || !company.brandIds.includes(row.brand_id)))) throw ApiError.notFound();
       if (row.status === 'converted') throw new ApiError(409, 'prospect_converted');
+      // M18 review R2: "Do not contact" is kept: removing would let the business be saved again as New.
+      if (row.status === 'do_not_contact') throw new ApiError(409, 'prospect_do_not_contact');
       await client.query('DELETE FROM prospects.places WHERE id = $1', [id]);
       await this.audit.record(client, { action: 'delete', record: { type: 'prospect', id, label: row.search_text ?? row.place_id }, before: { placeId: row.place_id, status: row.status } });
     });

@@ -83,6 +83,9 @@ describe('Proof needed queue (M18-04)', () => {
     const bad = await marketer.post(`/v1/lead-proofs/${claim.id}/prove`).send({}).expect(400);
     expect(bad.body.error.fields.map((field: { field: string }) => field.field).sort()).toEqual(['channels', 'consentAt', 'consentHow', 'reference', 'wording']);
     await viewer.post(`/v1/lead-proofs/${claim.id}/prove`).send({}).expect(403);
+    // Review R3: only the channels claimed; no dates older than 2 years.
+    expect((await marketer.post(`/v1/lead-proofs/${claim.id}/prove`).send({ channels: ['email', 'sms'], consentHow: 'written', consentAt: new Date().toISOString(), wording: 'Yes', reference: 'r' }).expect(400)).body.error.fields[0]).toMatchObject({ field: 'channels' });
+    expect((await marketer.post(`/v1/lead-proofs/${claim.id}/prove`).send({ channels: ['email'], consentHow: 'written', consentAt: '1990-01-01T00:00:00Z', wording: 'Yes', reference: 'r' }).expect(400)).body.error.fields[0]).toMatchObject({ field: 'consentAt', code: 'consent_date_2_years' });
     const at = new Date(Date.now() - 50 * 86_400_000).toISOString();
     await marketer.post(`/v1/lead-proofs/${claim.id}/prove`).send({ channels: ['email'], consentHow: 'written', consentAt: at, wording: 'Yes, email me offers.', reference: 'Partner form log row 42' }).expect(201);
     const ledger = (await asAdmin((client) => client.query<{ purpose: string; source: string; proof: string; recorded_by_name: string }>('SELECT purpose, source, proof, recorded_by_name FROM contacts.consent_records WHERE contact_id = (SELECT contact_id FROM pipeline.records WHERE id = $1)', [made.leadId]))).rows;
@@ -123,5 +126,15 @@ describe('Proof needed queue (M18-04)', () => {
     const made = (await deliver({ name: 'Full Person', email: address, consent: { basis: 'consent', purposes: ['email'], wording: 'Yes, email me.' } }).expect(200)).body;
     const held = await asAdmin((client) => client.query('SELECT 1 FROM leads.consent_claims WHERE lead_id = $1', [made.leadId]));
     expect(held.rowCount).toBe(0);
+  });
+
+  it('refuses the proof when the person withdrew after the claimed date (review R4)', async () => {
+    const address = email('withdrew');
+    const made = (await deliver({ name: 'Withdrew Person', email: address, consent: { basis: 'consent', purposes: ['email'] } }).expect(200)).body;
+    const claim = (await marketer.get('/v1/lead-proofs').expect(200)).body.items.find((item: { leadId: string }) => item.leadId === made.leadId);
+    await owner.post(`/v1/contacts/${claim.contactId}/consent`).send({ purpose: 'email', status: 'withdrawn', occurredAt: new Date(Date.now() - 3_600_000).toISOString() }).expect(201);
+    const refused = await marketer.post(`/v1/lead-proofs/${claim.id}/prove`).send({ channels: ['email'], consentHow: 'written', consentAt: new Date(Date.now() - 86_400_000).toISOString(), wording: 'Yes', reference: 'Form log' }).expect(409);
+    expect(refused.body.error.code).toBe('consent_withdrawn_later');
+    expect((await asAdmin((client) => client.query('SELECT consent_basis FROM pipeline.records WHERE id = $1', [made.leadId]))).rows[0].consent_basis).not.toBe('consent');
   });
 });

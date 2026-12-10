@@ -1349,6 +1349,21 @@ const MESSAGES = {
     ar: 'لم تستجب خرائط Google. يرجى المحاولة مرة أخرى بعد قليل.',
     hi: 'Google Maps से जवाब नहीं मिला। कृपया थोड़ी देर में फिर कोशिश करें।',
   },
+  consent_withdrawn_later: {
+    en: 'This person withdrew or objected to this consent after that date. Ask them again and record today’s date.',
+    ar: 'سحب هذا الشخص موافقته أو اعترض بعد ذلك التاريخ. اسأله من جديد وسجّل تاريخ اليوم.',
+    hi: 'इस व्यक्ति ने उस तारीख के बाद यह सहमति वापस ली या आपत्ति की। उनसे फिर से पूछें और आज की तारीख दर्ज करें।',
+  },
+  consent_date_30_days: {
+    en: 'Choose a date in the last 30 days.',
+    ar: 'اختر تاريخًا خلال آخر 30 يومًا.',
+    hi: 'पिछले 30 दिनों में से कोई तारीख चुनें।',
+  },
+  consent_date_2_years: {
+    en: 'Choose a date in the last 2 years.',
+    ar: 'اختر تاريخًا خلال آخر سنتين.',
+    hi: 'पिछले 2 साल में से कोई तारीख चुनें।',
+  },
   consent_claim_decided: {
     en: 'This consent claim was already decided.',
     ar: 'تم البت في طلب الموافقة هذا بالفعل.',

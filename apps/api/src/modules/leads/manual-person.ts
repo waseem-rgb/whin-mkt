@@ -2,6 +2,7 @@
 // hand) and the consent they gave: channels, how and when. One reader for both, so the rules stay
 // the same: consent needs how and when (now or the last 30 days); email consent needs an email,
 // the other channels a phone.
+import type pg from 'pg';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { CONTACT_LANGUAGES, type ContactLanguage, normaliseEmail, toE164 } from '../contacts/contact-input.js';
 
@@ -43,7 +44,8 @@ export function readManualPerson(input: Record<string, unknown>, userLanguage: C
     else problems.push({ field: 'consentHow', code: 'field_required' });
     consentAt = typeof input.consentAt === 'string' ? new Date(input.consentAt) : null;
     // When the person agreed: now or in the last 30 days.
-    if (!consentAt || Number.isNaN(consentAt.getTime()) || consentAt.getTime() > now.getTime() + 5 * 60_000 || consentAt.getTime() < now.getTime() - 30 * 86_400_000) problems.push({ field: 'consentAt', code: 'field_invalid' });
+    if (!consentAt || Number.isNaN(consentAt.getTime()) || consentAt.getTime() > now.getTime() + 5 * 60_000) problems.push({ field: 'consentAt', code: 'field_invalid' });
+    else if (consentAt.getTime() < now.getTime() - 30 * 86_400_000) problems.push({ field: 'consentAt', code: 'consent_date_30_days' });
   }
   if (problems.length) throw ApiError.invalidFields(problems);
   return { firstName, lastName, email, rawPhone, language, consents, how, consentAt };
@@ -64,4 +66,17 @@ export function phoneOf(person: ManualPerson, country: string): string | null {
 /** The proof line: who recorded it, how and when the person agreed. */
 export function givenLine(person: ManualPerson): string {
   return person.consentAt && person.how ? ` Consent given by ${person.how.replace('_', ' ')} on ${person.consentAt.toISOString()}.` : '';
+}
+
+/**
+ * M18 review R1/R4: the channels this contact withdrew or objected to AFTER the given time. Consent
+ * recorded by staff for an earlier date must not override what the person said later.
+ */
+export async function withdrawnAfter(client: pg.PoolClient, contactId: string, purposes: readonly string[], at: Date): Promise<string[]> {
+  if (!purposes.length) return [];
+  const rows = await client.query<{ purpose: string }>(
+    `SELECT DISTINCT purpose FROM contacts.consent_records WHERE contact_id = $1 AND purpose = ANY($2::text[]) AND status <> 'given' AND occurred_at > $3`,
+    [contactId, purposes, at],
+  );
+  return rows.rows.map((row) => row.purpose);
 }

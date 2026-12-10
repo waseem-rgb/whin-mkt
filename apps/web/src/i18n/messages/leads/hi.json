@@ -385,7 +385,7 @@
   "passports.fill": "भरें",
   "passports.save": "सहेजें और समीक्षा दर्ज करें",
   "passports.dialogTitle": "पासपोर्ट: {source}",
-  "passports.dialogText": "यह स्रोत किस आधार पर चलता है, लोग किन शब्दों पर हाँ कहते हैं, और सबूत कहाँ रखा है।",
+  "passports.dialogText": "यह स्रोत किस आधार पर चलता है, लोग किन शब्दों पर हाँ कहते हैं, और सबूत कहाँ रखा है। यह इस तरह के सभी लीड स्रोतों पर लागू होता है।",
   "passports.col.source": "स्रोत",
   "passports.col.status": "पासपोर्ट की स्थिति",
   "passports.col.basis": "कानूनी आधार",

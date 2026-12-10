@@ -104,6 +104,8 @@ describe('Prospect outreach and conversion (M18-02)', () => {
     expect((await marketer.patch(`/v1/prospects/${id}`).send({ status: 'new' }).expect(409)).body.error.code).toBe('prospect_do_not_contact');
     await marketer.post(`/v1/prospects/${id}/calls`).send({ outcome: 'busy', registryChecked: true }).expect(409);
     await marketer.post(`/v1/prospects/${id}/convert`).send({ firstName: 'Ravi', email: 'ravi@example.test' }).expect(409);
+    // Review R2: it cannot be removed (it would come back as New when saved again).
+    expect((await marketer.delete(`/v1/prospects/${id}`).expect(409)).body.error.code).toBe('prospect_do_not_contact');
     const audit = await asAdmin((client) => client.query<{ action: string }>(`SELECT action FROM audit.entries WHERE record_type = 'prospect' AND record_id = $1`, [id]));
     expect(audit.rows.length).toBeGreaterThanOrEqual(5);
   });
@@ -119,8 +121,9 @@ describe('Prospect outreach and conversion (M18-02)', () => {
 
     const at = new Date(Date.now() - 3_600_000).toISOString();
     const done = await marketer.post(`/v1/prospects/${id}/convert`).send({ firstName: 'Sunita', lastName: 'Rao', email, phone: '98765 43210', consents: ['email', 'whatsapp'], consentHow: 'phone_call', consentAt: at }).expect(201);
-    const lead = (await asAdmin((client) => client.query<{ source: string; brand_id: string; consent_basis: string }>('SELECT source, brand_id, consent_basis FROM pipeline.records WHERE id = $1', [done.body.leadId]))).rows[0]!;
-    expect(lead).toMatchObject({ source: 'business_finder', brand_id: kids });
+    const lead = (await asAdmin((client) => client.query<{ source: string; brand_id: string; consent_basis: string; auto_reply_due_at: Date | null }>('SELECT source, brand_id, consent_basis, auto_reply_due_at FROM pipeline.records WHERE id = $1', [done.body.leadId]))).rows[0]!;
+    // Review R5: no automatic reply for a conversion staff recorded.
+    expect(lead).toMatchObject({ source: 'business_finder', brand_id: kids, auto_reply_due_at: null });
     const ledger = (await asAdmin((client) => client.query<{ purpose: string; status: string; source: string; proof: string }>(`SELECT purpose, status, source, proof FROM contacts.consent_records WHERE contact_id = $1 ORDER BY purpose`, [done.body.contactId]))).rows;
     expect(ledger.map((row) => [row.purpose, row.status, row.source])).toEqual([
       ['email', 'given', 'manual'],
@@ -162,6 +165,14 @@ describe('Prospect outreach and conversion (M18-02)', () => {
     expect(detail.body.invites[0]).toMatchObject({ form: { id: form.id }, usedAt: expect.any(String), leadId: detail.body.leadId });
     const lead = (await asAdmin((client) => client.query<{ source: string }>('SELECT source FROM pipeline.records WHERE id = $1', [detail.body.leadId]))).rows[0]!;
     expect(lead.source).toBe('business_finder');
+
+    // Review R7: the link converts once; a second answer through it is an ordinary form answer.
+    const second = `second-${unique()}@example.test`;
+    emails.push(second);
+    const page2 = (await publicApi().get(`/v1/public/forms/${form.publicKey}`).expect(200)).body;
+    await publicApi().post(`/v1/public/forms/${form.publicKey}/submit`).set('Origin', ORIGIN).send({ token: page2.token, language: 'en', answers: { name: 'Second', email: second }, tracking: { via } }).expect(201);
+    const reused = (await asAdmin((client) => client.query<{ source: string }>(`SELECT r.source FROM pipeline.records r JOIN contacts.contacts c ON c.id = r.contact_id WHERE c.email = $1`, [second]))).rows[0]!;
+    expect(reused.source).toBe('form');
 
     // A made-up invitation is an ordinary form answer.
     const other = `plain-${unique()}@example.test`;

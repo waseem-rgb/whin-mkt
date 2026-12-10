@@ -385,7 +385,7 @@
   "passports.fill": "تعبئة",
   "passports.save": "حفظ وتسجيل المراجعة",
   "passports.dialogTitle": "جواز المصدر: {source}",
-  "passports.dialogText": "ما يعتمد عليه هذا المصدر، والنص الذي يوافق عليه الناس، وأين يُحفظ الإثبات.",
+  "passports.dialogText": "ما يعتمد عليه هذا المصدر، والنص الذي يوافق عليه الناس، وأين يُحفظ الإثبات. يشمل كل مصادر العملاء من هذا النوع.",
   "passports.col.source": "المصدر",
   "passports.col.status": "الجواز",
   "passports.col.basis": "الأساس القانوني",
