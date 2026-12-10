@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 115 of 130 stories done (88%) · To do: 15 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 115
+**Progress:** 115 of 130 stories done (88%) · To do: 14 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 115
 
 ## Modules
 
@@ -299,7 +299,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | --- | --- | --- | --- | --- | --- | --- |
 | M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | To do |  |  |
 | M25-02 | Semantic layer: trusted metric definitions | Must | M | Done | `story/M25-02-semantic-layer-trusted-metric-definition` | 2026-12-10 |
-| M25-03 | Safe text-to-SQL with show working | Must | L | To do |  |  |
+| M25-03 | Safe text-to-SQL with show working | Must | L | In progress | `story/M25-03-safe-text-to-sql-with-show-working` |  |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | To do |  |  |
 | M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | To do |  |  |
 | M25-06 | Daily AI briefing (text and listen) | Must | M | To do |  |  |
