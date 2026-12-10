@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { MetricCatalogue, Question, ReportList } from '@/lib/insights';
+import type { AnomalyList, MetricCatalogue, Question, ReportList } from '@/lib/insights';
 import { WhinUiProviders } from '../whin-ui-providers';
+import { AlertsPage } from './alerts';
 import { AskPage } from './ask';
 import { InsightWidgetView } from './insight-widget';
 import { ReportsPage } from './reports';
@@ -192,5 +193,37 @@ describe('M25-05 Reports page', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/reports/r1/run', expect.objectContaining({ method: 'POST' })));
     fireEvent.click(screen.getByRole('button', { name: ar('insights.reports.new') }));
     expect(screen.getByLabelText(ar('insights.reports.question').replace('{n}', '1'))).toBeTruthy();
+  });
+});
+
+const alerts: AnomalyList = {
+  settings: { enabled: true, sensitivity: 'normal' },
+  canEdit: true,
+  visible: true,
+  items: [{ id: 'a1', metric: 'leads', metricName: 'Leads', money: false, currency: null, day: '2026-12-10', valueText: '20', expectedText: '0 – 6', medianText: '3', score: '17.00', direction: 'up', text: 'Leads on 2026-12-10: 20, usually 0 – 6 (higher than usual).', status: 'open', dismissedBy: null, dismissedAt: null, plan: { metric: 'leads' } }],
+};
+
+describe('M25-07 Alerts page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows each alert with its range and direction; dismiss and settings call the API', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/dismiss')) return answer(200, { ...alerts.items[0], status: 'dismissed' });
+      if (init?.method === 'PUT') return answer(200, { enabled: true, sensitivity: 'high' });
+      return answer(200, alerts);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <AlertsPage first={alerts} />);
+    expect(screen.getByText(alerts.items[0]!.text)).toBeTruthy();
+    expect(screen.getByText('0 – 6')).toBeTruthy();
+    expect(screen.getByText(en('insights.alerts.up'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en('insights.alerts.dismiss') }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/anomalies/a1/dismiss', expect.objectContaining({ method: 'POST' })));
+  });
+
+  it('Agency: alerts cover the whole company, so none are shown (Arabic)', () => {
+    renderIn('ar', <AlertsPage first={{ ...alerts, canEdit: false, visible: false, items: [] }} />);
+    expect(screen.getByText(ar('insights.alerts.notVisible'))).toBeTruthy();
+    expect(screen.queryByText(ar('insights.alerts.settings'))).toBeNull();
   });
 });

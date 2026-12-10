@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } fro
 import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { AskService } from './ask.service.js';
 import { ReportsService } from './reports.service.js';
+import { AnomaliesService } from './anomalies.service.js';
 import { checkedPlan, InsightsService } from './insights.service.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
 
@@ -15,7 +16,35 @@ export class InsightsController {
     @Inject(InsightsService) private readonly insights: InsightsService,
     @Inject(AskService) private readonly asks: AskService,
     @Inject(ReportsService) private readonly reports: ReportsService,
+    @Inject(AnomaliesService) private readonly anomalies: AnomaliesService,
   ) {}
+
+  /** M25-07: anomaly alerts (company-wide figures; settings need company:edit). */
+  @Get('anomalies')
+  @RequirePermission('analytics:view')
+  listAnomalies(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth) {
+    return this.anomalies.list(company, auth.user.language);
+  }
+
+  @Put('anomalies/settings')
+  @RequirePermission('company:edit')
+  anomalySettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.anomalies.updateSettings(company, body);
+  }
+
+  @Post('anomalies/check')
+  @HttpCode(200)
+  @RequirePermission('company:edit')
+  checkAnomalies(@CurrentCompany() company: CompanyContext) {
+    return this.anomalies.checkNow(company);
+  }
+
+  @Post('anomalies/:id/dismiss')
+  @HttpCode(200)
+  @RequirePermission('analytics:view')
+  dismissAnomaly(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string) {
+    return this.anomalies.dismiss(company, id, auth.user.language);
+  }
 
   /** M25-05: scheduled AI reports (managing needs company:edit; everyone sees their own copies). */
   @Get('reports')
