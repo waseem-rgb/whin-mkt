@@ -2712,6 +2712,50 @@
     "Goes through the lead intake with source Added by hand (duplicates folded, erased people held, Agency own brands); no automatic reply",
     "Permissions: contacts:edit; audit log"
    ]
+  },
+  {
+   "priority": "Must",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner asked for a proper lead quality check (10 Dec 2026).",
+   "id": "M18-06",
+   "module": "M18",
+   "title": "Lead quality check: grade A–D with reasons",
+   "size": "M",
+   "story": "As a salesperson, I want every new lead checked and graded A–D with the reasons, so that I call the real ones first and do not waste time on junk.",
+   "acceptance": [
+    "Every new lead is checked automatically: email (format, throwaway domains, a mail server for the domain), phone (valid, country), name (missing or junk), duplicate history (repeat lead, earlier junk), many leads from one address (public forms), what they need, consent basis",
+    "A grade A–D and a score 0–100 from the checks; each check shown with a plain reason",
+    "Leads inbox: a Quality column and a grade filter; the lead page: a Quality card with every check and Check again (contacts:edit)",
+    "No third-party data sent: the mail-server check is a DNS lookup only; IP addresses are kept only as a hash"
+   ]
+  },
+  {
+   "priority": "Must",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner asked for a proper lead quality check (10 Dec 2026).",
+   "id": "M18-07",
+   "module": "M18",
+   "title": "Quality review queue and quality per source",
+   "size": "M",
+   "story": "As a marketing manager, I want doubtful leads held for a person to check and a view of lead quality per source, so that junk never gets an automatic reply and we stop paying for bad sources.",
+   "acceptance": [
+    "Grade D leads from automatic sources wait in Leads → Lead quality: no automatic reply until a person decides",
+    "Looks fine: the lead goes on (its automatic reply is sent if due); Junk: the lead is closed as lost with reason Junk and gets no reply; both audited",
+    "Quality per source for the last 90 days: leads, A, B, C, D and junk counts, junk share",
+    "Permissions: campaigns:view reads (Viewer masked), contacts:edit decides; Agency own brands"
+   ]
   }
  ]
 }
