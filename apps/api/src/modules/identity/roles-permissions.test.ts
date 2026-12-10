@@ -126,6 +126,10 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/platform/audit',
         // M19-01: the background loops' health (platform admins only, same guard).
         'GET /v1/platform/background',
+        // M19-02: the job queue, with retry and cancel (platform admins only).
+        'GET /v1/platform/jobs',
+        'POST /v1/platform/jobs/:id/retry',
+        'POST /v1/platform/jobs/:id/cancel',
       'GET /v1/platform/authenticator',
         'POST /v1/public/preferences/:token',
         'POST /v1/public/preferences/:token/requests',

@@ -31,3 +31,19 @@ Result: Pending
 | 1.7 | Press Ctrl+C in one worker terminal. | It stops within 30 seconds (it finishes the runs in progress first). The other worker keeps the tasks running. | | |
 | 1.8 | Remove `PROCESS_ROLE` from `.env`, stop the workers and restart the app. | Everything runs in one process again; no task is Overdue after a minute. | | |
 | 1.9 | Sign in as a company owner who is not a platform admin and open http://localhost:3200/platform/background. | "Not found". | | |
+
+---
+
+## M19-02 · Durable job queue
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | As a platform admin open **Platform admin › Jobs**. | Two lists: **By type** and **Waiting, running and failed**. On a fresh site they say no jobs have been added and nothing is waiting. | | |
+| 2.2 | In a terminal run `pnpm --filter @whin-mkt/api jobs:demo`. | It prints "Added 2 demo jobs…". | | |
+| 2.3 | Wait 5 seconds and reload the Jobs page. | **By type** shows `platform.demo` with 1 **Done** and 1 **Waiting** (the failing one waits 30 seconds before its 2nd try). The waiting row shows tries "1 of 2" and the error "Demo job failed on purpose". | | |
+| 2.4 | Wait a minute and reload. | The failing job is now **Failed** (red row), tries "2 of 2", the error kept. | | |
+| 2.5 | On the failed row open **…** › **Try again**. | Toast "The job will run again shortly." It shows **Waiting** with tries "0 of 2", then fails again after its tries. | | |
+| 2.6 | Run `jobs:demo` again, wait until the new failing job is **Failed**, then open **…** › **Cancel job** on it. | Toast "The job is cancelled." It leaves the list; **By type** counts it as **Cancelled**. | | |
+| 2.7 | Open **Platform admin › Audit log**. | "Tried a failed job again" and "Cancelled a job" entries with your email and the job type. | | |
+| 2.8 | Stop the app while a job is waiting for its retry, start it again, reload Jobs after a minute. | The job is still there and runs after the restart (nothing is lost). | | |
+| 2.9 | As a company owner who is not a platform admin open http://localhost:3200/platform/jobs. | "Not found". | | |

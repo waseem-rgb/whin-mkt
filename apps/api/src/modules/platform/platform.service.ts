@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
+import { JobsService } from '../../background/jobs.service.js';
 import { ApiError } from '../../errors/api-error.js';
 import { mailboxUrl } from '../../mocks.js';
 import type { PlatformAdmin } from './platform-admin.guard.js';
@@ -28,6 +29,7 @@ export class PlatformService {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(JobsService) private readonly jobQueue: JobsService,
   ) {
     this.authenticator = new PlatformAuthenticator(database.pool, config.integrationsKey);
   }
@@ -230,6 +232,26 @@ export class PlatformService {
     return {
       items: rows.map((row) => ({ id: String(row.id), at: row.at.toISOString(), actor: row.actor_email, action: row.action, targetType: row.target_type, targetId: row.target_id, targetLabel: row.target_label, details: row.details })),
     };
+  }
+
+  // ------------------------------------------------------------ job queue (M19-02)
+
+  jobs() {
+    return this.jobQueue.overview();
+  }
+
+  /** A failed job runs again from its first try (platform audit log). */
+  async retryJob(id: string, actor: Actor) {
+    const job = await this.jobQueue.retry(id);
+    await this.record(actor, 'job.retry', { type: 'job', id: job.id, label: job.type }, { company: job.companyId });
+    return job;
+  }
+
+  /** A failed or waiting job is cancelled (platform audit log). */
+  async cancelJob(id: string, actor: Actor) {
+    const job = await this.jobQueue.cancel(id);
+    await this.record(actor, 'job.cancel', { type: 'job', id: job.id, label: job.type }, { company: job.companyId });
+    return job;
   }
 
   // ------------------------------------------------------------ helpers

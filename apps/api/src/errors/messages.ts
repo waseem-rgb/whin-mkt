@@ -3097,6 +3097,16 @@ const MESSAGES = {
     ar: 'إعادة ضبط الموقع بالكامل متاحة فقط على موقع تجريبي (وضع التجربة).',
     hi: 'पूरी साइट को रीसेट करना सिर्फ़ टेस्ट साइट (पायलट मोड) पर उपलब्ध है।',
   },
+  job_not_failed: {
+    en: 'Only a failed or cancelled job can be tried again.',
+    ar: 'لا يمكن إعادة محاولة إلا مهمة فاشلة أو ملغاة.',
+    hi: 'केवल विफल या रद्द किया गया काम फिर से आज़माया जा सकता है।',
+  },
+  job_not_cancellable: {
+    en: 'Only a failed or waiting job can be cancelled.',
+    ar: 'لا يمكن إلغاء إلا مهمة فاشلة أو في الانتظار.',
+    hi: 'केवल विफल या प्रतीक्षा में पड़ा काम रद्द किया जा सकता है।',
+  },
   platform_purge_failed: {
     en: 'The company is hidden and its people are blocked, but its data could not be removed. See the server runbook.',
     ar: 'الشركة مخفية وموظفوها ممنوعون، لكن تعذّر حذف بياناتها. راجع دليل تشغيل الخادم.',

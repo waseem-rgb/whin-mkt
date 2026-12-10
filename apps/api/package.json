@@ -14,6 +14,7 @@
     "db:seed": "node scripts/seed.ts",
     "db:reset": "node scripts/db-reset.ts",
     "platform:create-admin": "node scripts/platform-create-admin.ts",
+    "jobs:demo": "node scripts/jobs-demo.ts",
     "perf:segments": "node scripts/perf-segments.ts",
     "eval:live": "node eval/live.mjs"
   },

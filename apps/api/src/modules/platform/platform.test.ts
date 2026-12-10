@@ -17,6 +17,8 @@ import { signWebhookBody } from '../integrations/webhook-signature.js';
 import { LoyaltyEngine } from '../loyalty/loyalty-engine.service.js';
 import { LoyaltyWorker } from '../loyalty/loyalty-worker.js';
 import { PlatformService } from './platform.service.js';
+import { JobsService } from '../../background/jobs.service.js';
+import { registerJobHandler } from '../../background/jobs.js';
 import { isPlatformAdmin } from './site-settings.js';
 import { totpCode, totpStep } from './totp.js';
 
@@ -403,6 +405,32 @@ describe('platform admin portal (/v1/platform) and pilot mode', () => {
     } finally {
       ran.mockRestore();
     }
+  });
+
+  it('M19-02: the job queue for platform admins: failed jobs listed per type, retry and cancel audited; nobody else gets in', async () => {
+    registerJobHandler({ type: 'test.platform-fails', run: async () => { throw new Error('provider said no'); } });
+    await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'test.%'`));
+    const queue = app.get(JobsService);
+    const failing = await queue.enqueue({ type: 'test.platform-fails', tenantId: LOTUS_ID, maxAttempts: 1 });
+    const other = await queue.enqueue({ type: 'test.platform-fails', maxAttempts: 1 });
+    await queue.runDue();
+
+    const owner = await signedIn(app, mailer, LOTUS_OWNER);
+    await owner.get('/v1/platform/jobs').expect(404);
+    await owner.post(`/v1/platform/jobs/${failing.id}/retry`).expect(404);
+
+    const admin = await adminIn();
+    const list = (await admin.get('/v1/platform/jobs').expect(200)).body;
+    expect(list.types.find((row: { type: string }) => row.type === 'test.platform-fails')).toMatchObject({ failed: 2, waiting: 0 });
+    expect(list.items.find((row: { id: string }) => row.id === failing.id)).toMatchObject({ status: 'failed', companyName: 'Lotus Retail', lastError: 'provider said no', attempts: 1 });
+
+    expect((await admin.post(`/v1/platform/jobs/${failing.id}/retry`).expect(200)).body).toMatchObject({ status: 'waiting', attempts: 0 });
+    expect((await admin.post(`/v1/platform/jobs/${failing.id}/retry`).expect(409)).body.error.code).toBe('job_not_failed');
+    expect((await admin.post(`/v1/platform/jobs/${other.id}/cancel`).expect(200)).body).toMatchObject({ status: 'cancelled' });
+    await admin.post('/v1/platform/jobs/not-a-uuid/cancel').expect(404);
+    const audit = (await admin.get('/v1/platform/audit').expect(200)).body.items;
+    expect(audit.filter((row: { targetId: string }) => row.targetId === failing.id || row.targetId === other.id).map((row: { action: string }) => row.action).sort()).toEqual(['job.cancel', 'job.retry']);
+    await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'test.%'`));
   });
 
   it('pilot mode refuses a live WHIN-Finance / WHIN-CRM link', async () => {

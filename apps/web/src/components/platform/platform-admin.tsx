@@ -85,6 +85,8 @@ const ACTIONS: Record<string, MessageKey> = {
   'authenticator.enrolled': 'platform.action.authenticatorEnrolled',
   'admin.created': 'platform.action.adminCreated',
   'admin.reset': 'platform.action.adminReset',
+  'job.retry': 'platform.action.jobRetry',
+  'job.cancel': 'platform.action.jobCancel',
 };
 
 function StatusOf(props: { status: CompanyStatus }) {
@@ -93,13 +95,14 @@ function StatusOf(props: { status: CompanyStatus }) {
   return <StatusChip tone={status.tone}>{t(status.key)}</StatusChip>;
 }
 
-/** Overview, Companies, Background work, Audit log. */
-export function PlatformNav(props: { current: 'overview' | 'companies' | 'background' | 'audit' }) {
+/** Overview, Companies, Background work, Jobs, Audit log. */
+export function PlatformNav(props: { current: 'overview' | 'companies' | 'background' | 'jobs' | 'audit' }) {
   const { t } = useI18n();
   const items = [
     { id: 'overview', href: '/platform', label: t('platform.nav.overview') },
     { id: 'companies', href: '/platform/companies', label: t('platform.nav.companies') },
     { id: 'background', href: '/platform/background', label: t('platform.nav.background') },
+    { id: 'jobs', href: '/platform/jobs', label: t('platform.nav.jobs') },
     { id: 'audit', href: '/platform/audit', label: t('platform.nav.audit') },
   ] as const;
   return (
