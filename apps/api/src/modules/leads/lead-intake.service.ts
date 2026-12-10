@@ -113,7 +113,7 @@ type ActivityHook = (client: pg.PoolClient, tenantId: string, contactId: string,
 
 export type LeadDetails = { need?: string; budget?: string; urgency?: string; message?: string };
 /** M08-05 / M08-09: a lead was made or got new activity (the pipeline assigns, times and answers it). */
-export type LeadEvent = { leadId: string; created: boolean; contactId: string; brandId: string; source: string };
+export type LeadEvent = { leadId: string; created: boolean; contactId: string; brandId: string; source: string; /** M18-06: the address of a public answer (forms, pages), for the quality check. */ ip?: string | null };
 type LeadHook = (client: pg.PoolClient, tenantId: string, lead: LeadEvent, now: Date) => Promise<void>;
 /** M08-05: these leads just became MQL. */
 type MqlHook = (client: pg.PoolClient, tenantId: string, leadIds: string[], now: Date) => Promise<void>;
@@ -193,7 +193,8 @@ export class LeadIntakeService {
     }
     const basis = consents.length ? 'consent' : input.consentPending ? 'consent_pending' : (input.noConsentBasis ?? 'service_reply_only');
     const lead = await this.leadFor(client, contactId, input, campaignId, basis);
-    for (const hook of this.leadHooks) await hook(client, tenantId, { leadId: lead.id, created: lead.created, contactId, brandId: input.brandId, source: input.source }, input.occurredAt);
+    const publicIp = (input.identity ?? 'trusted') === 'trusted' ? null : input.ip;
+    for (const hook of this.leadHooks) await hook(client, tenantId, { leadId: lead.id, created: lead.created, contactId, brandId: input.brandId, source: input.source, ip: publicIp }, input.occurredAt);
     for (const hook of this.hooks) await hook(client, tenantId, contactId, input.occurredAt);
     return { status: lead.created ? 'created' : 'updated', contactId, contactCreated, leadId: lead.id, leadCreated: lead.created, campaignId };
   }

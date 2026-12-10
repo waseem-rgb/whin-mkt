@@ -9,6 +9,7 @@ import { LeadPipelineService } from './lead-pipeline.service.js';
 import { LeadSourcesService } from './lead-sources.service.js';
 import { LeadSummaryService } from './lead-summary.service.js';
 import { ManualLeadService } from './manual-lead.service.js';
+import { LeadQualityService } from './lead-quality.service.js';
 import { SourcePassportsService } from './source-passports.service.js';
 import { ProofQueueService } from './proof-queue.service.js';
 import type { ContactLanguage } from '../contacts/contact-input.js';
@@ -27,7 +28,16 @@ export class LeadInboxController {
     @Inject(LeadSummaryService) private readonly summaries: LeadSummaryService,
     @Inject(LeadSourcesService) private readonly sources: LeadSourcesService,
     @Inject(ManualLeadService) private readonly manual: ManualLeadService,
+    @Inject(LeadQualityService) private readonly quality: LeadQualityService,
   ) {}
+
+  // M18-06: check a lead's quality again.
+  @Post(':id/quality')
+  @RequirePermission('contacts:edit')
+  async recheckQuality(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string) {
+    await this.quality.recheck(company, id);
+    return this.pipeline.get(company, id, auth.user.language);
+  }
 
   // M18-05: a lead added by hand, with the consent the person gave.
   @Get('manual/wording')

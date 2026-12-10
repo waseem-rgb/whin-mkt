@@ -17,6 +17,9 @@ export const COLUMN_TONE: Record<Column, Tone> = { new: 'info', mql: 'info', sql
 export const SLA_TONE: Record<SlaState, Tone> = { running: 'info', due_soon: 'warning', breached: 'error', met: 'success', none: 'neutral' };
 export const REPLY_TONE: Record<string, Tone> = { sent: 'success', queued: 'info', sending: 'info', blocked: 'warning', failed: 'error', skipped: 'neutral' };
 
+/** M18-06: the lead quality check. */
+export type LeadQuality = { grade: 'A' | 'B' | 'C' | 'D'; score: number; checks: { id: string; result: 'pass' | 'warn' | 'fail' | 'info'; reason: string }[]; checkedAt: string | null; review: 'pending' | 'approved' | 'junk' | null; reviewedByName: string | null; reviewedAt: string | null };
+
 export type LeadItem = {
   id: string;
   title: string;
@@ -33,6 +36,7 @@ export type LeadItem = {
   campaign: { id: string; name: string } | null;
   consentBasis: string;
   score: number;
+  quality: LeadQuality | null;
   mql: boolean;
   system: 'built_in' | 'crm';
   crm: { id: string | null; status: string | null; error: string | null; syncedAt: string | null } | null;

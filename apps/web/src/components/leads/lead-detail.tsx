@@ -12,6 +12,7 @@ import { api } from '@/lib/api-client';
 import { type Action, CONTACT_KINDS, type LeadDetail as Lead, ltrText, needsReason, PHONE_LIKE, REPLY_TONE, type TimelineEvent, keyPart } from '@/lib/leads';
 import { AdCard, ColumnChip, SiteCard, SlaTimer, useSourceLabel } from './lead-bits';
 import { QualifyingRunCard } from './qualifying-flow';
+import { QualityPanel } from './quality-bits';
 
 const CRM_STATUSES = ['accepted', 'rejected', 'won', 'lost'] as const;
 const REPLY_REASONS = ['lead_no_contact', 'lead_no_basis', 'lead_no_channel', 'lead_no_template', 'lead_auto_reply_not_allowed', 'email_no_domain'];
@@ -196,6 +197,9 @@ export function LeadDetailView(props: { lead: Lead; members: { id: string; name:
           </Card>
         </div>
         <div className="lead-detail-side">
+          <Card title={t('quality.title')}>
+            <QualityPanel quality={lead.quality} canEdit={lead.canEdit} busy={busy === 'quality'} timeZone={props.timeZone} onCheck={() => void call('quality', `/v1/leads/${lead.id}/quality`, {}, t('quality.checked'))} />
+          </Card>
           <Card title={t('leads.detail.contact')}>
             <FactList
               facts={[

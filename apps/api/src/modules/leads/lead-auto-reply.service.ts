@@ -189,7 +189,7 @@ export class LeadAutoReplyService {
       (
         await client.query<{ id: string }>(
           `UPDATE pipeline.records SET auto_reply = jsonb_build_object('status', 'sending', 'at', $1::text)
-            WHERE id IN (SELECT id FROM pipeline.records WHERE kind = 'lead' AND auto_reply IS NULL AND auto_reply_due_at <= $1 AND ($2::uuid IS NULL OR id = $2)
+            WHERE id IN (SELECT id FROM pipeline.records WHERE kind = 'lead' AND auto_reply IS NULL AND auto_reply_due_at <= $1 AND quality_review IS DISTINCT FROM 'pending' AND ($2::uuid IS NULL OR id = $2)
                           ORDER BY auto_reply_due_at LIMIT 20 FOR UPDATE SKIP LOCKED) RETURNING id`,
           [now.toISOString(), only ?? null],
         )

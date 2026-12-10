@@ -29,6 +29,7 @@ import { QualifyingService } from './qualifying.service.js';
 import { LeadRoiController, PublicSiteLeadsController, QualifyingController, SiteLeadsController } from './site-leads.controller.js';
 import { SiteLeadsService } from './site-leads.service.js';
 import { ManualLeadService } from './manual-lead.service.js';
+import { LeadQualityService } from './lead-quality.service.js';
 
 /**
  * M08: lead generation, capture and scoring. LeadIntakeService is the one way every lead source
@@ -41,7 +42,7 @@ import { ManualLeadService } from './manual-lead.service.js';
 @Module({
   imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule, InboxModule, EmailModule, MessagingModule],
   controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController, /* M08-06, M08-08 */ AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController, /* M08-07, M08-10, M08-08 */ SiteLeadsController, PublicSiteLeadsController, LeadRoiController, QualifyingController, /* M18-03 */ LeadPassportsController, /* M18-04 */ LeadProofsController],
-  providers: [/* M18-05 */ ManualLeadService, /* M18-03 */ SourcePassportsService, /* M18-04 */ ProofQueueService, SiteLeadsService, LeadRoiService, QualifyingService, AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
+  providers: [/* M18-06 */ LeadQualityService, /* M18-05 */ ManualLeadService, /* M18-03 */ SourcePassportsService, /* M18-04 */ ProofQueueService, SiteLeadsService, LeadRoiService, QualifyingService, AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
   exports: [/* M18-04 */ SourcePassportsService, LeadIntakeService, ScoringService, LeadPipelineService, /* M08-02 */ FormsPublicService, /* M10-02/03/04 */ LeadRoiService],
 })
 export class LeadsModule {}
