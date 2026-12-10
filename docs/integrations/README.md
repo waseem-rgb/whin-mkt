@@ -117,3 +117,4 @@ event**. A key containing the word `invalid` is refused by the mock, so the fail
 seen too. Hand-test steps: `docs/testing/M00-foundation-and-app-shell.md`, section M00-10.
 
 - Lists and segments (M01-06): rule format v1, `SegmentsService.members()` / `count()` / `onJoin()` for campaigns, sends, journeys and ads — [segments.md](segments.md).
+- Platform core (M19): background loops and the worker process, the job queue, the event log and the cache — [platform-core.md](platform-core.md).
