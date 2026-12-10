@@ -78,6 +78,9 @@ import formsHi from './messages/forms/hi.json';
 import inboxAr from './messages/inbox/ar.json';
 import inboxEn from './messages/inbox/en.json';
 import inboxHi from './messages/inbox/hi.json';
+import insightsAr from './messages/insights/ar.json';
+import insightsEn from './messages/insights/en.json';
+import insightsHi from './messages/insights/hi.json';
 import journeysAr from './messages/journeys/ar.json';
 import journeysEn from './messages/journeys/en.json';
 import journeysHi from './messages/journeys/hi.json';
@@ -196,6 +199,7 @@ const NAMESPACES = {
   forms: { en: formsEn, ar: formsAr, hi: formsHi },
   loyalty: { en: loyaltyEn, ar: loyaltyAr, hi: loyaltyHi },
   inbox: { en: inboxEn, ar: inboxAr, hi: inboxHi },
+  insights: { en: insightsEn, ar: insightsAr, hi: insightsHi },
   imports: { en: importsEn, ar: importsAr, hi: importsHi },
   integrations: { en: integrationsEn, ar: integrationsAr, hi: integrationsHi },
   journeys: { en: journeysEn, ar: journeysAr, hi: journeysHi },

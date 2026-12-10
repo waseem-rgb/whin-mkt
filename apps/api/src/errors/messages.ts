@@ -2106,6 +2106,62 @@ const MESSAGES = {
     ar: 'هذا التقرير غير محجوز، فلا يوجد ما يُفرج عنه.',
     hi: 'यह रिपोर्ट रोकी नहीं गई है, इसलिए जारी करने को कुछ नहीं है।',
   },
+  // M25-02, M25-03: Ask your data (the semantic layer and safe queries).
+  insights_metric_unknown: {
+    en: 'That is not one of the metrics Ask your data knows.',
+    ar: 'هذا ليس من المقاييس التي يعرفها «اسأل بياناتك».',
+    hi: 'यह उन मेट्रिक्स में से नहीं है जिन्हें "अपने डेटा से पूछें" जानता है।',
+  },
+  insights_period_invalid: {
+    en: 'The period is not valid (at most two years, start before end).',
+    ar: 'الفترة غير صالحة (عامان كحد أقصى، والبداية قبل النهاية).',
+    hi: 'अवधि सही नहीं है (ज़्यादा से ज़्यादा दो साल, शुरुआत अंत से पहले)।',
+  },
+  insights_group_not_allowed: {
+    en: 'This metric cannot be split that way.',
+    ar: 'لا يمكن تقسيم هذا المقياس بهذه الطريقة.',
+    hi: 'इस मेट्रिक को इस तरह बाँटा नहीं जा सकता।',
+  },
+  insights_filter_not_allowed: {
+    en: 'This metric cannot be filtered that way.',
+    ar: 'لا يمكن تصفية هذا المقياس بهذه الطريقة.',
+    hi: 'इस मेट्रिक को इस तरह छाँटा नहीं जा सकता।',
+  },
+  insights_plan_invalid: {
+    en: 'The question could not be turned into a safe query.',
+    ar: 'تعذّر تحويل السؤال إلى استعلام آمن.',
+    hi: 'सवाल को सुरक्षित क्वेरी में बदला नहीं जा सका।',
+  },
+  insights_money_hidden: {
+    en: 'Money figures need the right to see budgets and spend.',
+    ar: 'تحتاج الأرقام المالية إلى صلاحية رؤية الميزانيات والإنفاق.',
+    hi: 'पैसे के आँकड़ों के लिए बजट और खर्च देखने की अनुमति चाहिए।',
+  },
+  insights_word_taken: {
+    en: 'This word is already used for a metric.',
+    ar: 'هذه الكلمة مستخدمة بالفعل لمقياس.',
+    hi: 'यह शब्द पहले से किसी मेट्रिक के लिए इस्तेमाल हो रहा है।',
+  },
+  insights_sql_refused: {
+    en: 'The query was refused: only a single read-only question about your own marketing figures may run.',
+    ar: 'رُفض الاستعلام: لا يُسمح إلا بسؤال واحد للقراءة فقط عن أرقامك التسويقية.',
+    hi: 'क्वेरी अस्वीकार की गई: सिर्फ़ आपके अपने मार्केटिंग आँकड़ों के बारे में एक, केवल पढ़ने वाला सवाल चल सकता है।',
+  },
+  insights_query_too_costly: {
+    en: 'This question would read too much data at once. Ask for a shorter period or fewer groups.',
+    ar: 'هذا السؤال سيقرأ بيانات كثيرة جدًا دفعة واحدة. اطلب فترة أقصر أو مجموعات أقل.',
+    hi: 'यह सवाल एक साथ बहुत ज़्यादा डेटा पढ़ेगा। छोटी अवधि या कम समूह पूछें।',
+  },
+  insights_query_timeout: {
+    en: 'The question took too long to answer. Ask for a shorter period.',
+    ar: 'استغرقت الإجابة وقتًا طويلًا جدًا. اطلب فترة أقصر.',
+    hi: 'जवाब देने में बहुत देर लगी। छोटी अवधि पूछें।',
+  },
+  insights_free_sql_not_allowed: {
+    en: 'Only people who see every brand and money figures get answers written as free SQL. Ask about one of the listed metrics.',
+    ar: 'لا يحصل على إجابات مكتوبة بلغة SQL الحرة إلا من يرى كل العلامات والأرقام المالية. اسأل عن أحد المقاييس المدرجة.',
+    hi: 'मुक्त SQL में लिखे जवाब सिर्फ़ उन्हें मिलते हैं जो हर ब्रांड और पैसे के आँकड़े देखते हैं। सूची के किसी मेट्रिक के बारे में पूछें।',
+  },
   // M11-01, M11-02, M11-03: website tracking, the consent banner, UTM rules and short links.
   tracking_domain_invalid: {
     en: 'Enter a domain such as www.example.com or *.example.com (no http://, no path).',

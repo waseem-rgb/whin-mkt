@@ -34,6 +34,7 @@ import { LoyaltyModule } from './modules/loyalty/loyalty.module.js';
 import { SurveysModule } from './modules/surveys/surveys.module.js';
 import { AutopilotModule } from './modules/autopilot/autopilot.module.js';
 import { ProspectsModule } from './modules/prospects/prospects.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 
@@ -101,6 +102,8 @@ import { PlatformModule } from './modules/platform/platform.module.js';
     // M17-01, M17-02, M17-03: autopilot, send-time optimisation, predictive scores.
     AutopilotModule,
     ProspectsModule,
+    // M25: Ask your data and insights.
+    InsightsModule,
     // M17-04: the MCP server (assistant tokens, the MCP endpoint).
     McpModule,
     // Hosted test site: the platform admin portal (/v1/platform, PLATFORM_ADMIN_EMAILS only).
