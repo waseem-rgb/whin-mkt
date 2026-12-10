@@ -2715,11 +2715,11 @@
   },
   {
    "priority": "Must",
-   "status": "In progress",
+   "status": "Built",
    "owner": "",
    "branch": "story/M18-06-lead-quality-check-grade-a-d-with-reason",
    "startedAt": "2026-12-10",
-   "builtAt": null,
+   "builtAt": "2026-12-10",
    "doneAt": null,
    "commit": null,
    "notes": "Owner asked for a proper lead quality check (10 Dec 2026). | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17 closed (--force).",
