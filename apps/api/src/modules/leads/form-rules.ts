@@ -366,7 +366,7 @@ export function readTracking(raw: unknown): { utm: Record<string, string>; page:
   }
   const url = (value: unknown) => (typeof value === 'string' && /^https?:\/\/[^\s<>"]{1,990}$/.test(value) ? value : null);
   // M08-02 / M08-03: the landing page (lp_<key>) or pop-up variant (pu_<id>_<a|b>) the form was shown on.
-  const via = typeof input.via === 'string' && /^(lp_[A-Za-z0-9_-]{16,40}|pu_[0-9a-f-]{36}_[ab])$/.test(input.via) ? input.via : null;
+  const via = typeof input.via === 'string' && /^(lp_[A-Za-z0-9_-]{16,40}|pu_[0-9a-f-]{36}_[ab]|pr_[A-Za-z0-9_-]{32})$/.test(input.via) ? input.via : null;
   const page = url(input.page);
   // M13-03 (WD-178): ad click ids, passed on by the form page, else read from the page's address.
   let fromPage: URLSearchParams | null = null;

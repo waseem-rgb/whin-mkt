@@ -1351,8 +1351,28 @@ const MESSAGES = {
   },
   prospect_converted: {
     en: 'This prospect is already a lead, so it is kept.',
-    ar: 'هذا العميل المحتمل أصبح عميلًا مهتمًا بالفعل، لذا يُحتفظ به.',
-    hi: 'यह प्रॉस्पेक्ट पहले ही लीड बन चुका है, इसलिए रखा जाता है।',
+    ar: 'هذه الشركة المستهدفة أصبحت عميلًا محتملًا بالفعل، لذا يُحتفظ بها.',
+    hi: 'यह संभावित ग्राहक पहले ही लीड बन चुका है, इसलिए रखा जाता है।',
+  },
+  prospect_do_not_contact: {
+    en: 'This business asked not to be contacted. It is kept that way.',
+    ar: 'طلبت هذه الشركة عدم التواصل معها، وسيبقى الأمر كذلك.',
+    hi: 'इस व्यवसाय ने संपर्क न करने को कहा है। यह ऐसा ही रहेगा।',
+  },
+  prospect_registry_check_required: {
+    en: 'Confirm you checked that this number is not on the do-not-call register.',
+    ar: 'أكّد أنك تحققت من أن هذا الرقم غير مسجّل في سجل عدم الاتصال.',
+    hi: 'पुष्टि करें कि आपने जाँच लिया है कि यह नंबर डू-नॉट-कॉल रजिस्टर में नहीं है।',
+  },
+  prospect_contact_required: {
+    en: 'Enter an email or a phone number for the person.',
+    ar: 'أدخل بريدًا إلكترونيًا أو رقم هاتف للشخص.',
+    hi: 'व्यक्ति का ईमेल या फ़ोन नंबर डालें।',
+  },
+  prospect_person_erased: {
+    en: 'This person asked for their data to be erased, so they cannot be added again.',
+    ar: 'طلب هذا الشخص محو بياناته، لذا لا يمكن إضافته مرة أخرى.',
+    hi: 'इस व्यक्ति ने अपना डेटा मिटाने को कहा था, इसलिए उन्हें फिर से नहीं जोड़ा जा सकता।',
   },
   campaign_outside_plan: {
     en: "The campaign's dates are outside its marketing plan's period. Change the dates or pick the plan for that period.",

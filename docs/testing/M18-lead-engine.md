@@ -39,6 +39,27 @@ Result: Pending
 | 1.15 | Daily limit: set `BUSINESS_FINDER_DAILY_CAP=2` in `.env`, restart the API, run 3 searches. | The 3rd search is refused: "Your company has used all its searches…"; **Search** turns off. Set the value back afterwards. | | |
 | 1.16 | Settings › Audit log. | "prospect" entries show for the save and the remove. | | |
 
+## M18-02 · Prospects: one-to-one outreach and conversion to a lead
+
+Before: have a few prospects saved (M18-01) and one **live** form for Lotus Home (Forms › publish one).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | **Leads › Prospects**, click a business. | Its page opens: Business (status, phone as a call link, website, rating, brand, the search it came from), **Calls**, **Invitation link**, and **Turn into a lead** at the top. | | |
+| 2.2 | Look at **Calls** (Lotus Retail is in India). | A yellow "Check before you call" box names the **National Customer Preference Register (DND)**, and a tick box "I checked that this number is not on…". | | |
+| 2.3 | Choose **Interested**, type a note, click **Log the call** without the tick. | Refused: "Confirm you checked that this number is not on the do-not-call register." Nothing is logged. | | |
+| 2.4 | Tick the box, **Log the call**. | Toast "Call logged."; the call shows under the form with your name and time; the status becomes **Interested**. | | |
+| 2.5 | Change **Owner** and type **Notes**, click **Save**. | "Saved."; the values stay after reloading. | | |
+| 2.6 | **Invitation link**: choose the form, **Make the link**. | A link (…/f/…?via=pr_…) with **Copy**, and "The link is shown only now…". The invite is listed as "Not filled in yet". | | |
+| 2.7 | Open the link in a private window and fill the form in with a new email. | The form thanks you. Back on the prospect (reload): status **Became a lead**, the invite says "Filled in on …", and **Open the lead** opens a lead with source **Business finder**. | | |
+| 2.8 | Open another prospect, **Turn into a lead**. | A form: name, email, phone, language, and the consent words for Email, WhatsApp, SMS and Calls with the brand name in them. | | |
+| 2.9 | Click **Make the lead** with nothing filled in. | First name is required; "Enter an email or a phone number for the person." | | |
+| 2.10 | Fill in a name and email, tick **Email**, leave **How they agreed** empty, submit. | "How they agreed" is required. | | |
+| 2.11 | Choose **On a phone call**, keep today's date, submit. | Toast "The lead was made." and the lead opens (source **Business finder**). The contact's consent history shows Email **given**, with the words and "Consent given by phone call on …". | | |
+| 2.12 | Open a third prospect, log a call **Asked not to be contacted** (no tick needed). | Status **Do not contact**; a box says not to contact it again; the call, link and lead actions are gone. | | |
+| 2.13 | As the Viewer, open a prospect. | Everything shows, but there are no Save, Log the call, Make the link or Turn into a lead actions. | | |
+| 2.14 | Look for any way to message many prospects at once. | There is none (no bulk actions on Prospects). | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -47,3 +68,4 @@ Result: Pending
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Find businesses (with results) | | | | | | | | |
 | Prospects list | | | | | | | | |
+| One prospect (calls, link, Turn into a lead) | | | | | | | | |
