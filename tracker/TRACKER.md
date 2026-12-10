@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 119 of 130 stories done (92%) · To do: 11 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 119
+**Progress:** 119 of 130 stories done (92%) · To do: 10 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 119
 
 ## Modules
 
@@ -303,6 +303,6 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | Done | `story/M25-04-answers-as-text-chart-and-table-dashboar` | 2026-12-10 |
 | M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | Done | `story/M25-05-scheduled-ai-reports-to-inbox-email-slac` | 2026-12-10 |
 | M25-06 | Daily AI briefing (text and listen) | Must | M | To do |  |  |
-| M25-07 | Anomaly alerts | Must | M | To do |  |  |
+| M25-07 | Anomaly alerts | Must | M | In progress | `story/M25-07-anomaly-alerts` |  |
 | M25-08 | Benchmark question set over 90% right | Must | M | To do |  |  |
 | M25-09 | "Why did this happen?" on any chart | Must | M | To do |  |  |
