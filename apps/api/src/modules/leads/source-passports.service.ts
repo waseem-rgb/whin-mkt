@@ -94,7 +94,7 @@ export class SourcePassportsService {
   /** PUT /v1/lead-passports/:source { basis, channels, wording, proof, ownerId } → the passport, marked reviewed. */
   async save(company: CompanyContext, source: string, body: unknown): Promise<Passport> {
     if (!can(company, 'company:edit')) throw ApiError.forbidden();
-    if (!(SOURCES as readonly string[]).includes(source)) throw new ApiError(404, 'not_found');
+    if (!/^[a-z_]{1,40}$/.test(source)) throw new ApiError(404, 'not_found');
     const input = objectWithOnly(body ?? {}, ['basis', 'channels', 'wording', 'proof', 'ownerId']);
     const problems: FieldProblem[] = [];
     const basis = (PASSPORT_BASES as readonly unknown[]).includes(input.basis) ? (input.basis as PassportBasis) : null;
@@ -115,6 +115,8 @@ export class SourcePassportsService {
     if (problems.length) throw ApiError.invalidFields(problems);
 
     return this.database.inTenant(company.tenantId, async (client) => {
+      // A known source code, or one that brought leads (events, surveys).
+      if (!(SOURCES as readonly string[]).includes(source) && !(await client.query(`SELECT 1 FROM pipeline.records WHERE kind = 'lead' AND source = $1 LIMIT 1`, [source])).rowCount) throw new ApiError(404, 'not_found');
       if (ownerId && !(await client.query(`SELECT 1 FROM identity.memberships WHERE tenant_id = current_setting('app.tenant_id')::uuid AND user_id = $1`, [ownerId])).rowCount) {
         throw ApiError.invalidFields([{ field: 'ownerId', code: 'invalid_choice' }]);
       }
