@@ -3063,7 +3063,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M25-05-schedulers-use-registerloop-and-claim-ea",
    "startedAt": "2026-12-10",
