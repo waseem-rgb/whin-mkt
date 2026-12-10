@@ -35,6 +35,19 @@ describe('M25-06 briefing words', () => {
     expect(numbersAreKnown('Spend fell to INR 4,000.00.', facts)).toBe(true);
     expect(numbersAreKnown('Leads rose to 15.', facts)).toBe(false);
   });
+
+  it('fix round 1: numbers in Arabic-Indic, Persian and Devanagari digits are checked too', () => {
+    // Arabic: the known figures in Arabic-Indic digits (with ٫ and ٬) pass; an invented one does not.
+    expect(numbersAreKnown('ارتفع عدد العملاء المحتملين إلى ١٢ بزيادة ٥٠٫٠٪ عن ٨.', facts)).toBe(true);
+    expect(numbersAreKnown('انخفض الإنفاق إلى ٤٬٠٠٠٫٠٠ روبية.', facts)).toBe(true);
+    expect(numbersAreKnown('ارتفع عدد العملاء المحتملين إلى ٩٨٧.', facts)).toBe(false);
+    expect(numbersAreKnown('ارتفع عدد العملاء المحتملين إلى ۹۸۷.', facts)).toBe(false);
+    expect(numbersAreKnown('الإنفاق ٤٬٥٠٠ روبية.', facts)).toBe(false);
+    // Hindi: Devanagari digits.
+    expect(numbersAreKnown('कल लीड १२ रहीं, पहले ८ थीं।', facts)).toBe(true);
+    expect(numbersAreKnown('कल लीड ४२ रहीं।', facts)).toBe(false);
+    expect(numbersAreKnown('खर्च ४,०००.०० रुपये।', facts)).toBe(true);
+  });
 });
 
 describe('M25-06 the daily briefing through the API', () => {

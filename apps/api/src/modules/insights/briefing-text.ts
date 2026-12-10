@@ -61,15 +61,29 @@ export function codeSummary(body: Pick<BriefingBody, 'language' | 'figures' | 'a
 }
 
 /** Every number the summary states must be one the figures hold (or a count of alerts / approvals). */
+/**
+ * Western digits for Arabic-Indic (٠-٩), Persian (۰-۹) and Devanagari (०-९) ones, "." for the
+ * Arabic decimal separator (٫) and "," for the Arabic thousands separator (٬), so a figure the
+ * model writes in AR or HI digits is checked like any other (fix round 1).
+ */
+export function westernDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (char) => String(char.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (char) => String(char.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0966-\u096F]/g, (char) => String(char.charCodeAt(0) - 0x0966))
+    .replace(/\u066B/g, '.')
+    .replace(/\u066C/g, ',');
+}
+
 export function numbersAreKnown(summary: string, body: Pick<BriefingBody, 'figures' | 'anomalies' | 'approvals'>): boolean {
   const known = new Set<string>();
   const add = (text: string | null) => {
-    for (const match of (text ?? '').matchAll(/\d[\d,]*(?:\.\d+)?/g)) known.add(match[0].replace(/,/g, ''));
+    for (const match of westernDigits(text ?? '').matchAll(/\d[\d,]*(?:\.\d+)?/g)) known.add(match[0].replace(/,/g, ''));
   };
   for (const figure of body.figures) [figure.valueText, figure.previousText, figure.change].forEach(add);
   add(String(body.anomalies.length));
   add(String(body.approvals.length));
-  for (const match of summary.matchAll(/\d[\d,]*(?:\.\d+)?/g)) if (!known.has(match[0].replace(/,/g, ''))) return false;
+  for (const match of westernDigits(summary).matchAll(/\d[\d,]*(?:\.\d+)?/g)) if (!known.has(match[0].replace(/,/g, ''))) return false;
   return true;
 }
 
