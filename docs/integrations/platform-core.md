@@ -59,9 +59,10 @@ sequence number. Modules react to events by subscribing instead of polling their
 Redis (tests, `REDIS_URL` empty) or when Redis fails, `load()` answers, so the results are always the
 same. Keys are `mkt:<company id>:<key>`: a key without the company is refused.
 
-- Cached now: a person's profile summary (`ContactProfileService.summary`, `GET /v1/contacts/:id/profile`) and their country and consents for the Compliance guard (`ConsentService.forCompliance`), 60 seconds at most.
-- Clearing: any change to a contact or to its consent records sends `NOTIFY mkt_cache '<company>:<contact>'` from the database when it commits; every API and worker process listens and clears that person's keys. If the listening connection drops, the cache is skipped for a few seconds and the connection is made again; the 60-second limit bounds anything missed.
-- The client (`cache/redis-client.ts`) is a small RESP client (GET, SET PX, DEL, PING) with a 250 ms time-out; a failure turns the cache off for 5 seconds.
+- Cached now: a person's profile summary (`ContactProfileService.summary`, `GET /v1/contacts/:id/profile`), 60 seconds at most. Consent for the Compliance guard (`ConsentService.forCompliance`) is **never** cached (fix round 1): a send decision always reads the database, so a withdrawal counts the moment it commits. Do not cache anything a send decision depends on.
+- A clear that arrives while a value is being read from the database stops that value from being stored (a per-key guard in each process), so an old value never lands after the clear.
+- Clearing: any change to a contact or to its consent records sends `NOTIFY mkt_cache '<company>:<contact>'` from the database when it commits; every API and worker process listens and clears that person's keys. If the listening connection drops, or a clear (DEL) fails, the cache is skipped for the longest time-to-live in use (60 s), so anything that may be stale has run out before it is read again; the connection is made again at once.
+- The client (`cache/redis-client.ts`) is a small RESP client (GET, SET PX, DEL, PING) with a 250 ms time-out; a failed read or write turns the cache off for 5 seconds; a failed clear for the time-to-live.
 
 ## Live site: api and worker services (M19-05)
 

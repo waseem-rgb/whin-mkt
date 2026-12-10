@@ -1,4 +1,4 @@
-// M19-04: the cache in front of profile and consent reads: same answers with or without it,
+// M19-04: the cache in front of profile reads (consent is never cached, fix round 1): same answers with or without it,
 // cleared at once by a change, keys per company, and reads go to the database when it fails.
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -83,17 +83,49 @@ describe('cache for profiles and consent (M19-04)', () => {
     expect((await profiles.summary(LOTUS_ID, contact))?.displayName).toBe('Cache Renamed');
   });
 
-  it('consent reads go through the cache; a new consent record clears them', async () => {
+  it('fix 3: consent for the Compliance guard is never cached; a new consent record is seen at once', async () => {
     const consent = app.get(ConsentService);
     const before = await consent.forCompliance(LOTUS_ID, contact, 'email');
     expect(before.consents.find((item) => item.purpose === 'email')).toBeUndefined();
-    expect(store.entries.has(keyOf(LOTUS_ID, `contact:${contact}:consent`))).toBe(true);
+    expect(store.entries.has(keyOf(LOTUS_ID, `contact:${contact}:consent`))).toBe(false);
     await asAdmin((db) => db.query(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at) VALUES ($1, $2, 'email', 'given', 'form', now())`, [LOTUS_ID, contact]));
-    await eventually(() => !store.entries.has(keyOf(LOTUS_ID, `contact:${contact}:consent`)));
+    // No wait for the clear: the very next read sees it.
     const after = await consent.forCompliance(LOTUS_ID, contact, 'email');
     expect(after.consents).toEqual(expect.arrayContaining([{ purpose: 'email', status: 'given' }, { purpose: 'marketing', status: 'given' }]));
-    // The profile shows the same consent.
-    expect((await profiles.summary(LOTUS_ID, contact))?.consent.email).toBe('given');
+    // The profile shows the same consent (once its cached copy is cleared).
+    await eventually(async () => (await profiles.summary(LOTUS_ID, contact))?.consent.email === 'given');
+  });
+
+  it('fix 3: a clear that arrives while a value is being read stops that value from being stored', async () => {
+    const key = `contact:${contact}:profile`;
+    let finish!: (value: string) => void;
+    const reading = cache.wrap(LOTUS_ID, key, 60_000, () => new Promise<string>((resolve) => (finish = resolve)));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await cache.clearContact(LOTUS_ID, contact);
+    finish('old value');
+    expect(await reading).toBe('old value');
+    expect(store.entries.has(keyOf(LOTUS_ID, key))).toBe(false);
+    // Without a clear in between, the value is stored.
+    expect(await cache.wrap(LOTUS_ID, key, 60_000, async () => 'new value')).toBe('new value');
+    expect(store.entries.has(keyOf(LOTUS_ID, key))).toBe(true);
+  });
+
+  it('fix 3: when a clear fails, the cache is not read again until the old value has run out', async () => {
+    const key = `contact:${contact}:profile`;
+    expect(await cache.wrap(LOTUS_ID, key, 60_000, async () => 'old')).toBe('old');
+    const failingDel = Object.assign(store, { del: async () => { throw new Error('connection reset'); } });
+    await cache.clearContact(LOTUS_ID, contact);
+    // The store still holds "old", but reads go to the database for the whole time-to-live.
+    expect(await cache.wrap(LOTUS_ID, key, 60_000, async () => 'fresh')).toBe('fresh');
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 30_000;
+      expect(await cache.wrap(LOTUS_ID, key, 60_000, async () => 'fresh')).toBe('fresh');
+      Date.now = () => realNow() + 61_000;
+      expect(cache.enabled && (cache as unknown as { available(): unknown }).available()).toBe(failingDel);
+    } finally {
+      Date.now = realNow;
+    }
   });
 
   it('a cached answer is never served to another company', async () => {

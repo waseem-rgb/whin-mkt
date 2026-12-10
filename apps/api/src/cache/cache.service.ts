@@ -1,4 +1,5 @@
-// M19-04: a shared cache in front of the hottest reads (a person's profile summary and consent).
+// M19-04: a shared cache in front of the hottest read (a person's profile summary). Consent for the
+// Compliance guard is never cached (fix round 1): it is always read from the database.
 // Redis when REDIS_URL is set; otherwise (tests, local without Redis, or Redis down) every read goes
 // to the database, so the answers are the same with or without it. Keys always start with the
 // company id. A change to a contact or its consent clears that person's keys at once: the database
@@ -49,7 +50,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOWN_FOR_MS = 5_000;
 export const CACHE_CHANNEL = 'mkt_cache';
 
-/** The keys of one person (cleared together when the person or their consent changes). */
+/**
+ * The keys of one person (cleared together when the person or their consent changes). "consent" is
+ * no longer written (fix round 1) but is still cleared, for keys an older release left behind.
+ */
 export const CONTACT_KEYS = ['profile', 'consent'] as const;
 
 @Injectable()
@@ -58,6 +62,10 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
   private store: CacheStore | null = null;
   private redis: RedisClient | null = null;
   private downUntil = 0;
+  /** The longest time-to-live asked for: after a failed clear the cache stays off this long. */
+  private longestTtlMs = DOWN_FOR_MS;
+  /** Fills in progress per key; a clear marks them stale so they do not store an old value. */
+  private readonly filling = new Map<string, Set<{ stale: boolean }>>();
   private listener: pg.Client | null = null;
   private stopped = false;
   readonly stats = { hits: 0, misses: 0, errors: 0 };
@@ -80,6 +88,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
   /** Puts a store in place (Redis at start; tests give an in-memory one) and listens for changes. */
   async use(store: CacheStore | null): Promise<void> {
     this.store = store;
+    this.downUntil = 0;
     if (store && !this.listener) await this.listen();
   }
 
@@ -103,23 +112,40 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
       return load();
     }
     this.stats.misses += 1;
-    const value = await load();
+    this.longestTtlMs = Math.max(this.longestTtlMs, ttlMs);
+    // M19 fix round 1: a clear that arrives while this value is read from the database means the
+    // value may already be old: it is returned but not stored.
+    const fill = { stale: false };
+    const fills = this.filling.get(full) ?? new Set();
+    fills.add(fill);
+    this.filling.set(full, fills);
     try {
-      await store.set(full, JSON.stringify(value), ttlMs);
-    } catch (error) {
-      this.failed(error);
+      const value = await load();
+      if (!fill.stale && this.available() === store) {
+        try {
+          await store.set(full, JSON.stringify(value), ttlMs);
+        } catch (error) {
+          this.failed(error);
+        }
+      }
+      return value;
+    } finally {
+      fills.delete(fill);
+      if (!fills.size) this.filling.delete(full);
     }
-    return value;
   }
 
   /** Clears a person's cached reads (profile, consent) in that company. */
   async clearContact(tenantId: string, contactId: string): Promise<void> {
+    const keys = CONTACT_KEYS.map((kind) => keyOf(tenantId, `contact:${contactId}:${kind}`));
+    for (const key of keys) for (const fill of this.filling.get(key) ?? []) fill.stale = true;
     const store = this.store;
     if (!store) return;
     try {
-      await store.del(CONTACT_KEYS.map((kind) => keyOf(tenantId, `contact:${contactId}:${kind}`)));
+      await store.del(keys);
     } catch (error) {
-      this.failed(error);
+      // The old value may still be in the store: do not read from it until it has run out.
+      this.failed(error, this.longestTtlMs);
     }
   }
 
@@ -128,10 +154,10 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     return this.store;
   }
 
-  private failed(error: unknown): void {
+  private failed(error: unknown, offForMs = DOWN_FOR_MS): void {
     this.stats.errors += 1;
     if (Date.now() >= this.downUntil) this.logger.warn(`Cache not reachable, reading from the database: ${(error as Error).message}`);
-    this.downUntil = Date.now() + DOWN_FOR_MS;
+    this.downUntil = Math.max(this.downUntil, Date.now() + offForMs);
   }
 
   /** LISTEN for "<company>:<contact>" from the database triggers; reconnects after a drop. */
@@ -145,8 +171,9 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     client.on('end', () => {
       this.listener = null;
       if (this.stopped) return;
-      // Changes may have been missed while not listening: start again from an empty cache view.
-      this.downUntil = Date.now() + DOWN_FOR_MS;
+      // Changes may have been missed while not listening: skip the cache until anything stored
+      // before the drop has run out.
+      this.downUntil = Math.max(this.downUntil, Date.now() + this.longestTtlMs);
       setTimeout(() => void this.listen().catch(() => undefined), 1_000).unref();
     });
     await client.connect();
