@@ -524,9 +524,9 @@ const MESSAGES = {
     hi: 'इस सर्वर पर AI बंद है।',
   },
   ai_region_not_allowed: {
-    en: "The AI provider processes data outside your company's region, and your AI settings allow in-region processing only.",
-    ar: 'مزوّد الذكاء الاصطناعي يعالج البيانات خارج منطقة شركتك، وإعداداتك تسمح بالمعالجة داخل المنطقة فقط.',
-    hi: 'AI प्रदाता आपकी कंपनी के क्षेत्र के बाहर डेटा प्रोसेस करता है, और आपकी AI सेटिंग केवल क्षेत्र के अंदर प्रोसेसिंग की अनुमति देती है।',
+    en: "The AI provider processes data outside your company's region, and your AI settings allow in-region processing only. An Owner can change this in Settings → AI settings: set “Where AI may process your data” to “Also outside our region”.",
+    ar: 'مزوّد الذكاء الاصطناعي يعالج البيانات خارج منطقة شركتك، وإعداداتك تسمح بالمعالجة داخل المنطقة فقط. يمكن للمالك تغيير ذلك من الإعدادات ← إعدادات الذكاء الاصطناعي: اجعل «أين يمكن للذكاء الاصطناعي معالجة بياناتك» على «خارج منطقتنا أيضًا».',
+    hi: 'AI प्रदाता आपकी कंपनी के क्षेत्र के बाहर डेटा प्रोसेस करता है, और आपकी AI सेटिंग केवल क्षेत्र के अंदर प्रोसेसिंग की अनुमति देती है। ओनर इसे सेटिंग्स → AI सेटिंग्स में बदल सकते हैं: “AI आपका डेटा कहाँ प्रोसेस कर सकता है” को “हमारे क्षेत्र के बाहर भी” पर करें।',
   },
   ai_budget_reached: {
     en: "This month's AI budget is used up. An Owner can raise it in Settings → AI & agents.",

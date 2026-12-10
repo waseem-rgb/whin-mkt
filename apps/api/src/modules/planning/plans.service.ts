@@ -13,7 +13,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { GoalProgressService, type ProgressSource } from './goal-progress.js';
 import {
   CHANNELS,
-  defaultPeriod,
+  defaultPeriod, draftPeriod,
   type GoalInput,
   groupAmount,
   isDate,
@@ -103,6 +103,8 @@ export class PlansService {
         periodType: type,
         ...period,
         quarters: quartersOf(period, info.fiscalStart),
+        // M03-05: what "Draft a plan with AI" suggests for this period type (the next quarter, or its year).
+        draft: type === 'custom' ? null : draftPeriod(type, info.today, info.fiscalStart),
         currency: info.currency,
         taxLabel: this.taxLabel(info),
         fiscalYearStartMonth: info.fiscalStart,
