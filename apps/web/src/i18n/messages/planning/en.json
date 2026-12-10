@@ -170,5 +170,7 @@
   "planning.removedSpendWarning": "This change removes {line}, which has {spent} of spend tagged to it. After approval that spend stays in the plan as \"Spend on removed lines\"; tag it to another line under Budget & spend → Untagged.",
   "planning.returned.sentBack": "Sent back by {name} on {when}",
   "planning.returned.rejected": "Rejected by {name} on {when}",
-  "planning.returned.next": "Make the changes and submit it for approval again."
+  "planning.returned.next": "Make the changes (Edit the budget or goals below), then press Submit for approval.",
+  "planning.returned.editBudget": "Edit the budget",
+  "planning.returned.editGoals": "Edit the goals"
 }

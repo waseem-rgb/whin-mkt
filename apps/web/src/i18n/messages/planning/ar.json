@@ -170,5 +170,7 @@
   "planning.removedSpendWarning": "يحذف هذا التعديل {line}، وعليه إنفاق بقيمة {spent}. بعد الاعتماد يبقى هذا الإنفاق في الخطة تحت \"إنفاق على بنود محذوفة\"؛ اربطه ببند آخر من الميزانية والإنفاق ← غير المُصنَّف.",
   "planning.returned.sentBack": "أعاده {name} في {when}",
   "planning.returned.rejected": "رفضه {name} في {when}",
-  "planning.returned.next": "أجرِ التعديلات وأرسله للاعتماد مجددًا."
+  "planning.returned.next": "أجرِ التعديلات (عدّل الميزانية أو الأهداف أدناه)، ثم اضغط «إرسال للاعتماد».",
+  "planning.returned.editBudget": "تعديل الميزانية",
+  "planning.returned.editGoals": "تعديل الأهداف"
 }

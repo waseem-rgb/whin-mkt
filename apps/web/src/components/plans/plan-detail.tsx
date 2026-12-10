@@ -117,6 +117,20 @@ export function PlanDetail(props: { plan: Plan; tab: PlanTab; grouping: Grouping
             <strong>{returned.event === 'sent_back' ? t('planning.returned.sentBack', values) : t('planning.returned.rejected', values)}</strong>
             {returned.comment && <blockquote className="plan-returned-note">{returned.comment}</blockquote>}
             {returned.event === 'sent_back' && <span>{t('planning.returned.next')}</span>}
+            {returned.event === 'sent_back' && (plan.can.editBudget || plan.can.edit) && (
+              <div className="plan-actions-row">
+                {plan.can.editBudget && (
+                  <Button icon="edit" onClick={() => (select('budget'), setEditingBudget(true))}>
+                    {t('planning.returned.editBudget')}
+                  </Button>
+                )}
+                {plan.can.edit && (
+                  <Button icon="edit" onClick={() => (select('goals'), setEditingGoals(true))}>
+                    {t('planning.returned.editGoals')}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         );
       })}
