@@ -124,7 +124,7 @@ td.n{color:var(--mute)}
 </div>
 </div>
 </header>
-<nav class="nav" aria-label="Workflows"><a href="#map">Big picture</a><a href="#inbox">Approvals</a><a href="#plan">Plan</a><a href="#plan-change">Plan changes</a><a href="#campaign">Campaigns</a><a href="#content">Content</a><a href="#sends">Email, WhatsApp, SMS, push</a><a href="#social">Social posts</a><a href="#journeys">Journeys</a><a href="#leads">Leads</a><a href="#contacts">Contacts &amp; privacy</a><a href="#events">Events</a><a href="#surveys">Surveys</a><a href="#loyalty">Loyalty</a><a href="#ai">AI &amp; Autopilot</a><a href="#alerts">Alerts</a><a href="#roles">Who can do what</a></nav>
+<nav class="nav" aria-label="Workflows"><a href="#map">Big picture</a><a href="#inbox">Approvals</a><a href="#plan">Plan</a><a href="#plan-change">Plan changes</a><a href="#campaign">Campaigns</a><a href="#content">Content</a><a href="#sends">Email, WhatsApp, SMS, push</a><a href="#social">Social posts</a><a href="#journeys">Journeys</a><a href="#leads">Leads</a><a href="#prospects">Prospects</a><a href="#quality">Lead quality</a><a href="#contacts">Contacts &amp; privacy</a><a href="#events">Events</a><a href="#surveys">Surveys</a><a href="#loyalty">Loyalty</a><a href="#ai">AI &amp; Autopilot</a><a href="#alerts">Alerts</a><a href="#roles">Who can do what</a></nav>
 <main class="band" id="main">
 <div class="wrap">
 
@@ -330,6 +330,44 @@ td.n{color:var(--mute)}
 <li><b>A lead goes cold.</b> Mark it <b>Lost</b> with a reason. A journey can try to win it back later.</li>
 <li><b>We use WHIN-CRM too.</b> Qualified leads can be handed over. Without CRM, the pipeline here is enough.</li>
 <li><b>The person asked to be erased.</b> Their form entries are held and erased with their contact.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="prospects" aria-labelledby="prospects-h">
+<div class="num">Lead engine</div>
+<h2 id="prospects-h">Prospects: from Google Maps to a campaign</h2>
+<p>Find real businesses on Google Maps, call them one at a time, and only those who agree become leads and reach campaigns. Google gives no email addresses; the business gives its own.</p>
+<div class="dia" id="d-prospects"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>The <b>phone check</b> says Mobile, Landline, Doesn't look right or No phone. Only a call that someone answers makes it <b>Confirmed on a call</b>.</li>
+<li>Before calling a mobile, tick that you checked the do-not-disturb register.</li>
+<li>Each prospect page shows the four steps with Done and Next.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>Someone else answers.</b> Log <b>Wrong number</b>; find the right number on Google Maps or the website.</li>
+<li><b>They say no, or ask not to be called.</b> Log it; they stay out of campaigns.</li>
+<li><b>They want details by email.</b> Send the <b>Invitation link</b>: they type their own email and agree on your form.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="quality" aria-labelledby="quality-h">
+<div class="num">Lead engine</div>
+<h2 id="quality-h">Lead quality: graded, held, decided by a person</h2>
+<p>Every new lead gets a grade from A to D with reasons. Doubtful leads from forms, webhooks and files wait for a person before any automatic reply.</p>
+<div class="dia" id="d-quality"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>The check looks at the email's domain, throwaway emails, made-up names, the phone, earlier junk leads, many leads from one address and consent.</li>
+<li>Leads your team adds are graded but never held.</li>
+<li><b>Quality per source</b> shows which sources bring junk.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>A real customer was graded D.</b> Choose <b>Looks fine</b>: the lead goes on and its automatic reply is sent.</li>
+<li><b>The same junk comes back.</b> A later lead from someone marked junk comes in as D.</li>
+<li><b>A file says people agreed, without proof.</b> Those leads wait in <b>Proof needed</b>; no marketing until proof is added.</li>
 </ul></div>
 </div>
 </section>
@@ -592,6 +630,13 @@ td.n{color:var(--mute)}
       ['in','Checked in\nat the door',4,2,'good'],['fu','Follow-up\nattendees / no-shows',5,2],['rc','Registration\ncancelled',4,1,'stop']],
       edges:[['draft','pub','Publish','m'],['pub','canc','Cancel','m'],['reg','mail','','s'],['mail','ok','Seat free','s'],['mail','wait','Event full','s'],['wait','ok','Seat frees','s'],
       ['ok','in','QR scanned','m'],['in','fu','After the event','s'],['ok','rc','Cancels: seat goes\nto the waitlist','m',{from:'t',to:'l',lx:-10}]]},
+    'd-prospects':{title:'Prospect: found on Google Maps, called, agrees, becomes a lead, joins campaigns',cols:6,rows:2.5,nodes:[
+      ['find','Find businesses\nGoogle Maps',0,0,'start'],['new','Prospect\nNew',1,0],['call','Called\nnumber confirmed',2,0],['int','Interested\nasked consent',3,0],['lead','Lead\nwith consent',4,0,'good'],['camp','Segments and\ncampaigns',5,0,'good'],
+      ['wrong','Wrong number',2,1.5,'stop'],['no','Not interested /\ndo not contact',3,1.5,'stop'],['inv','Invitation link\nthey fill the form',4,1.5,'wait']],
+      edges:[['find','new','Save','m'],['new','call','Log a call','m'],['call','wrong','','m'],['call','int','Interested','m'],['call','no','Says no','m',{from:'b',to:'t'}],['int','lead','Convert to lead','m'],['int','inv','Send link','m'],['inv','lead','Filled in','s'],['lead','camp','Add to a segment','m']]},
+    'd-quality':{title:'Lead quality: checked on arrival, doubtful ones held for a person',cols:5,rows:3,nodes:[
+      ['in','New lead',0,0,'start'],['grade','Quality check\nA · B · C · D',1,0],['ok','A, B, C\ngoes on',3,0,'good'],['hold','D from a form,\nwebhook or file\nwaits',2,1.5,'wait'],['fine','Looks fine\nreply sent',4,1,'good'],['junk','Junk\nclosed as Lost',4,2,'stop']],
+      edges:[['in','grade','','s'],['grade','ok','A to C','s'],['grade','hold','D','s'],['hold','fine','Looks fine','m'],['hold','junk','Junk','m']]},
     'd-surveys':{title:'Survey and invitation flow',cols:6,rows:2,nodes:[
       ['draft','Survey draft',0,0,'start'],['act','Active\ntaking answers',2,0,'good'],['closed','Closed',4,0,'stop'],['arch','Archived',5,0,'stop'],
       ['inv','Invitation',2,1],['sent','Sent',3,1],['ans','Answered\n→ score, journey',4,1,'good'],['thr','Throttled / blocked\n(asked recently,\nno consent)',1,1,'stop']],
