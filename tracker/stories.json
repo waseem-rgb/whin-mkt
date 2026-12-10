@@ -268,7 +268,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "Blueprint Phase 1 foundation: background work outside the API, durable jobs, an event log with subscribers, a cache, worker processes, load tests against the blueprint's numbers, and a data region per company.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M19-review.md",
    "handTest": "docs/testing/M19-platform-core.md",
    "closedAt": null

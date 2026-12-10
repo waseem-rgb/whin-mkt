@@ -27,7 +27,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
-| M19 | Platform core | P5 | Building | 7/7 | ██████████ 100% | — | [guide](../docs/testing/M19-platform-core.md) |
+| M19 | Platform core | P5 | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -276,7 +276,7 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | M18-07 | Quality review queue and quality per source | Must | M | Done | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
 | M18-08 | Prospect phone check, tidy prospect rows and smart Back everywhere | Must | M | Done | `story/M18-08-prospect-phone-check-tidy-prospect-rows-` | 2026-12-10 |
 
-## M19 · Platform core — Building
+## M19 · Platform core — In review
 
 Blueprint Phase 1 foundation: background work outside the API, durable jobs, an event log with subscribers, a cache, worker processes, load tests against the blueprint's numbers, and a data region per company.
 
