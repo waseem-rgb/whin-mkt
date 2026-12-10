@@ -1,0 +1,32 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+import { makeCampaign } from './camp.mjs';
+import fs from 'node:fs';
+const { u1, u2 } = JSON.parse(fs.readFileSync('camps.json'));
+const b = await chromium.launch({ headless: true });
+const { page: a } = await login(b, 'marketer@lotusretail.test');
+const { page: o } = await login(b, 'owner@lotusretail.test');
+const { page: k } = await login(b, 'manager@lotusretail.test');
+await o.goto('http://localhost:3200/settings/roles', { waitUntil: 'networkidle' });
+await shot(o, '60-roles-limits-owner');
+const t = await text(o); console.log('ROLES PAGE (owner):', t.slice(0, 600).replace(/\n/g,' | ')); console.log('...', t.slice(t.indexOf('Approval limits'), t.indexOf('Approval limits') + 900).replace(/\n/g,' | '));
+console.log('campaign rules section:', t.slice(t.indexOf('Campaign approval'), t.indexOf('Campaign approval') + 500).replace(/\n/g,' | '));
+console.log((await controls(o)).split('\n').filter(l => !/^a /.test(l)).join('\n'));
+await k.goto('http://localhost:3200/settings/roles', { waitUntil: 'networkidle' }); await shot(k, '61-roles-limits-manager');
+console.log('Kavya roles page controls:', (await controls(k)).split('\n').filter(l => /input|button|select/.test(l)).join(', ').slice(0, 600));
+// tick always
+const always = o.getByLabel('Every campaign needs approval');
+console.log('always checked?', await always.isChecked());
+await always.check(); await o.getByRole('button', { name: 'Save rules' }).click(); await o.waitForTimeout(1200);
+console.log('save rules toast:', (await o.locator('[role=status],[role=alert]').allInnerTexts()).join(' / '));
+const u3 = await makeCampaign(a, { name: 'WF-A rule always', budget: 1000, line: /Navratri/ });
+console.log('C3 with always rule:', (await text(a)).slice(0, 120).replace(/\n/g,' | '));
+const href = await a.getByRole('link', { name: 'Open in the Inbox' }).getAttribute('href').catch(()=>null);
+await o.goto('http://localhost:3200' + href, { waitUntil: 'networkidle' }); console.log('reason:', (await text(o)).split('Why it needs approval')[1]?.slice(0, 200));
+// withdraw by Arjun
+await a.goto('http://localhost:3200' + href, { waitUntil: 'networkidle' });
+await a.getByRole('button', { name: 'Withdraw' }).click(); await a.waitForTimeout(400); await a.locator('[role=dialog]').getByRole('button', { name: 'Withdraw' }).click(); await a.waitForTimeout(1500);
+await a.goto(u3, { waitUntil: 'networkidle' }); console.log('C3 after withdraw:', (await text(a)).slice(0, 120).replace(/\n/g,' | '));
+await always.uncheck(); await o.getByRole('button', { name: 'Save rules' }).click(); await o.waitForTimeout(1000);
+await o.reload({ waitUntil: 'networkidle' }); console.log('always restored unchecked?', !(await o.getByLabel('Every campaign needs approval').isChecked()));
+fs.writeFileSync('camps.json', JSON.stringify({ u1, u2, u3 }));
+await b.close(); console.log(JSON.stringify(logs));

@@ -1,0 +1,12 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/events', { waitUntil: 'networkidle' });
+await p.getByText('New event').first().click(); await p.waitForTimeout(1500);
+const d = p.locator('dialog[open], [role=dialog]').last(); const hasD = await d.count();
+const scope = hasD ? d : p.locator('main');
+console.log('URL', p.url(), 'dialog?', hasD, (await scope.innerText()).slice(0, 1200).replace(/\n/g, ' | '));
+console.log('inputs', await scope.locator('input, select, textarea').evaluateAll((e) => e.map((x) => `${x.type}:${x.name}:${x.id}:${(x.labels?.[0]?.innerText || '').slice(0, 30)}`)));
+await shot(p, '39-new-event', false);
+await b.close(); console.log(log.join('\n'));

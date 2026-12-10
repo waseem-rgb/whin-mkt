@@ -1,0 +1,21 @@
+import { chromium, login, shot, text, controls, logs } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const o = await login(b, 'owner@lotusretail.test');
+await o.page.goto('http://localhost:3200/inbox/dcaf77c8-7f10-4178-88ae-f7d6de757d45', { waitUntil: 'networkidle' });
+await o.page.getByRole('button', { name: 'Send back' }).click();
+await o.page.waitForTimeout(500);
+await shot(o.page, '12-sendback-dialog', false);
+console.log(await o.page.locator('[role=dialog]').innerText().catch(()=>'(no dialog)'));
+// try empty note
+const dlg = o.page.locator('[role=dialog]');
+const btns = await dlg.locator('button').allInnerTexts(); console.log('dialog buttons', btns);
+await dlg.locator('textarea').fill('keep it within 5,00,000');
+await dlg.getByRole('button', { name: /send back/i }).click();
+await o.page.waitForTimeout(1500);
+await shot(o.page, '13-after-sendback');
+console.log('--- after', (await text(o.page)).slice(0, 600));
+const k = await login(b, 'manager@lotusretail.test');
+await k.page.goto('http://localhost:3200/plan/5168f537-ebe4-450c-91e7-f1c7bf81d4ca', { waitUntil: 'networkidle' });
+await shot(k.page, '14-kavya-plan-sentback');
+console.log('--- KAVYA PLAN'); console.log(await text(k.page)); console.log(await controls(k.page));
+await b.close(); console.log(logs);

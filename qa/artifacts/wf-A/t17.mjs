@@ -1,0 +1,13 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const NID='c45cb6c3-9663-45e9-a8b2-7eb9a2945c92', P='http://localhost:3200/plan/'+NID;
+const k = await login(b, 'manager@lotusretail.test'); const pg = k.page;
+await pg.goto(P, { waitUntil: 'networkidle' });
+await pg.getByRole('button', { name: 'Request change' }).click(); await pg.waitForTimeout(600);
+const d = pg.locator('[role=dialog]'); console.log('dialog:', await d.innerText().catch(()=>'none'));
+await shot(pg, '28-request-change-dialog', false);
+await d.locator('textarea, input[type=text]').first().fill('WF-A: shift money to email');
+await d.getByRole('button').last().click(); await pg.waitForTimeout(1500);
+await shot(pg, '29-change-version');
+console.log('== change draft', (await text(pg)).slice(0, 1500)); console.log(await controls(pg));
+await b.close(); console.log(JSON.stringify(logs));

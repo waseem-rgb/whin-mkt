@@ -1,0 +1,11 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const { page: o } = await login(b, 'owner@lotusretail.test');
+await o.goto('http://localhost:3200/settings/roles', { waitUntil: 'networkidle' });
+await o.getByLabel('Every campaign needs approval').uncheck(); await o.getByRole('button', { name: 'Save rules' }).click(); await o.waitForTimeout(1200);
+await o.reload({ waitUntil: 'networkidle' });
+console.log('always:', await o.getByLabel('Every campaign needs approval').isChecked(), 'aud', await o.getByLabel('Approval when the audience is over').inputValue(), 'bud', await o.getByLabel(/budget is over/).inputValue());
+await o.getByRole('button', { name: 'Actions for Marketer' }).click(); await o.waitForTimeout(400);
+console.log('menu:', await o.locator('[role=menu]').innerText().catch(()=>'none'));
+await shot(o, '62-roles-actions-menu', false);
+await b.close();

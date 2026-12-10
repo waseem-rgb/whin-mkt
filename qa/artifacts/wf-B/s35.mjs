@@ -1,0 +1,15 @@
+import { chromium, login, shot, log, api, sleep } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const L = (await api(ctx, 'GET', '/v1/leads?q=WF-B')).body; const items = L.items || L;
+console.log('leads', items.filter((x) => JSON.stringify(x).includes('WF-B')).map((x) => JSON.stringify(x).slice(0, 300)));
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/leads', { waitUntil: 'networkidle' });
+await p.getByText('WF-B Gita').first().click(); await p.waitForTimeout(2000);
+await shot(p, '35-lead-detail');
+console.log('URL', p.url(), (await p.locator('main, [role=dialog]').last().innerText()).slice(0, 1800));
+console.log('B', (await p.locator('main button, [role=dialog] button').allInnerTexts()).filter(Boolean).join(' | '));
+await p.goto('http://localhost:3200/leads/board', { waitUntil: 'networkidle' }).catch(() => {});
+await shot(p, '35-board', false);
+console.log('BOARD URL', p.url(), (await p.locator('main').innerText()).slice(0, 600));
+await b.close(); console.log(log.join('\n'));

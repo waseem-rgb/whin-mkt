@@ -1,0 +1,12 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/audience/import', { waitUntil: 'networkidle' });
+await shot(p, '05-import-start');
+await p.locator('input[type=file]').first().setInputFiles('wfb-import.csv');
+await p.waitForTimeout(2500);
+await shot(p, '05-import-mapping');
+console.log((await p.locator('main').innerText()).slice(0, 2500));
+console.log('BTNS', (await p.locator('main button').allInnerTexts()).join(' | '));
+await b.close(); console.log(log.join('\n'));

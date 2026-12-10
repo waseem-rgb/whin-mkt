@@ -1,0 +1,30 @@
+import { chromium, login, shot, text, controls, logs } from './lib.mjs';
+import fs from 'node:fs';
+const b = await chromium.launch({ headless: true });
+const { page } = await login(b, 'manager@lotusretail.test');
+await page.goto('http://localhost:3200/plan/new', { waitUntil: 'networkidle' });
+await page.getByLabel('Plan name').fill('WF-A Q4 plan manual');
+await page.getByRole('button', { name: 'Quarter' }).click();
+await page.getByLabel(/Total budget/).fill('600000');
+await page.getByRole('button', { name: 'Next' }).click();
+await page.getByLabel('Target').fill('500');
+await page.getByRole('button', { name: 'Next' }).click();
+for (const [slot, ch, amt] of [['WF-A Email push', 'email', '300000'], ['WF-A WhatsApp', 'whatsapp', '300000']]) {
+  await page.getByRole('button', { name: 'Add line' }).click();
+  await page.getByLabel('Campaign slot').last().fill(slot);
+  await page.getByLabel('Channel').last().selectOption(ch);
+  await page.getByLabel(/Amount/).last().fill(amt);
+}
+await page.getByRole('button', { name: 'Next' }).click();
+await page.getByRole('button', { name: 'Create and submit for approval' }).click();
+await page.waitForTimeout(2500);
+await page.waitForLoadState('networkidle');
+console.log('URL', page.url());
+fs.writeFileSync('plan1.txt', page.url());
+await shot(page, '08-plan-submitted');
+console.log(await text(page)); console.log(await controls(page));
+const o = await login(b, 'owner@lotusretail.test');
+await o.page.goto('http://localhost:3200/inbox', { waitUntil: 'networkidle' });
+await shot(o.page, '09-owner-inbox');
+console.log('--- OWNER INBOX'); console.log((await text(o.page)).slice(0, 2500)); console.log((await controls(o.page)).slice(0, 3000));
+await b.close(); console.log(logs);

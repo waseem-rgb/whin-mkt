@@ -1,0 +1,11 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/journeys', { waitUntil: 'networkidle' });
+await p.getByLabel('Your sentence').fill('When a contact is added to the list Winter sale early access, send a welcome email, wait 2 days, then send a WhatsApp offer; stop if they buy.');
+await p.getByRole('button', { name: 'Make a draft' }).click(); await p.waitForTimeout(9000);
+await shot(p, '24-journey-ai');
+console.log('URL', p.url(), (await p.locator('main').innerText()).slice(0, 2500));
+console.log('B', (await p.locator('main button').allInnerTexts()).filter(Boolean).join(' | '));
+await b.close(); console.log(log.join('\n'));

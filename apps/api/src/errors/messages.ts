@@ -1334,6 +1334,26 @@ const MESSAGES = {
     ar: 'لا يوجد مزوّد لهذه القناة بعد. أعدّه أولًا في الإعدادات › القنوات.',
     hi: 'इस चैनल का अभी कोई प्रदाता नहीं है। पहले सेटिंग्स › चैनल में इसे सेट करें।',
   },
+  business_finder_off: {
+    en: 'The business finder is not set up on this site yet.',
+    ar: 'أداة البحث عن الأنشطة التجارية غير مُعدّة على هذا الموقع بعد.',
+    hi: 'बिज़नेस फ़ाइंडर इस साइट पर अभी सेट नहीं है।',
+  },
+  business_finder_cap_reached: {
+    en: 'Your company has used today’s business searches. Try again tomorrow.',
+    ar: 'استخدمت شركتك عمليات البحث عن الأنشطة التجارية لهذا اليوم. حاول مرة أخرى غدًا.',
+    hi: 'आपकी कंपनी ने आज की बिज़नेस खोजें इस्तेमाल कर ली हैं। कल फिर कोशिश करें।',
+  },
+  business_finder_failed: {
+    en: 'Google Maps did not answer. Please try again in a moment.',
+    ar: 'لم تستجب خرائط Google. يرجى المحاولة مرة أخرى بعد قليل.',
+    hi: 'Google Maps से जवाब नहीं मिला। कृपया थोड़ी देर में फिर कोशिश करें।',
+  },
+  prospect_converted: {
+    en: 'This prospect is already a lead, so it is kept.',
+    ar: 'هذا العميل المحتمل أصبح عميلًا مهتمًا بالفعل، لذا يُحتفظ به.',
+    hi: 'यह प्रॉस्पेक्ट पहले ही लीड बन चुका है, इसलिए रखा जाता है।',
+  },
   campaign_outside_plan: {
     en: "The campaign's dates are outside its marketing plan's period. Change the dates or pick the plan for that period.",
     ar: 'تواريخ الحملة خارج فترة خطة التسويق المرتبطة بها. غيّر التواريخ أو اختر خطة تلك الفترة.',

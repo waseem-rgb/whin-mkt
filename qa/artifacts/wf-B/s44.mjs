@@ -1,0 +1,28 @@
+import { chromium, login, shot, log, api, sleep } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const E = 'e0f55891-1cd3-46d1-b777-ed77a55caf1e';
+const mails = async (e) => (await fetch(`http://localhost:8026/api/v1/search?query=${encodeURIComponent('to:' + e)}`).then((r) => r.json())).messages || [];
+const th = (await mails('wfb-9@example.test')).find((m) => m.Subject.startsWith('Thanks'));
+const thb = await fetch(`http://localhost:8026/api/v1/message/${th.ID}`).then((r) => r.json()); console.log('THANKS MAIL', thb.Text.slice(0, 300).replace(/\n/g, ' '));
+const reg = (await mails('wfb-9@example.test')).find((m) => m.Subject.startsWith('You are registered'));
+const rb = await fetch(`http://localhost:8026/api/v1/message/${reg.ID}`).then((r) => r.json());
+const ticket = rb.Text.match(/https?:\/\/\S+\/e\/ticket\/\S+/)?.[0]; console.log('ticket link', ticket, 'attachments', rb.Attachments?.length);
+const cust = await b.newContext({ viewport: { width: 390, height: 844 } }); const cp = await cust.newPage();
+cp.on('response', async (r) => { if (r.status() >= 400) log.push(`[cust ${r.status()}] ${r.url()}`); });
+await cp.goto(ticket, { waitUntil: 'networkidle' }); await shot(cp, '44-ticket-390');
+await cp.getByRole('button', { name: "I can't come" }).click(); await cp.waitForTimeout(800);
+const d = cp.locator('dialog[open], [role=dialog]').last(); console.log('CANCEL DLG', (await d.innerText().catch(() => '')).slice(0, 300).replace(/\n/g, ' | '));
+await d.getByRole('button').filter({ hasNotText: /keep|close|back|no/i }).last().click().catch((e) => console.log(e.message.slice(0, 80))); await cp.waitForTimeout(2500);
+await shot(cp, '44-ticket-cancelled-390'); console.log('AFTER CANCEL', (await cp.locator('body').innerText()).slice(0, 300).replace(/\n/g, ' | '));
+await sleep(5000);
+console.log('Indu mails', (await mails('wfb-10@example.test')).map((m) => m.Subject));
+const regs = (await api(ctx, 'GET', `/v1/events/${E}/registrations`)).body.items; console.log(regs.map((r) => [r.name, r.status, r.ticket ? 'ticket' : '']));
+// check-in Indu via app Registrations tab
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/events/' + E, { waitUntil: 'networkidle' });
+await p.getByRole('tab', { name: /Registrations/ }).click().catch(() => p.getByRole('button', { name: /^Registrations/ }).click()); await p.waitForTimeout(1500);
+await shot(p, '44-registrations');
+const t = await p.locator('main').innerText(); console.log('REG TAB', t.slice(t.indexOf('Registrations'), t.indexOf('Registrations') + 900).replace(/\n/g, ' | '));
+console.log('B', (await p.locator('main button').allInnerTexts()).filter(Boolean).join(' | ').slice(0, 500));
+await b.close(); console.log(log.join('\n'));

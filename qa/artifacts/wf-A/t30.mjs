@@ -1,0 +1,15 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+import fs from 'node:fs';
+const b = await chromium.launch({ headless: true });
+const { page: a } = await login(b, 'marketer@lotusretail.test');
+await a.goto('http://localhost:3200/campaigns/sends/new', { waitUntil: 'networkidle' });
+await a.getByLabel('Name of the send').fill('WF-A email over limit');
+await a.getByLabel('Approved email').selectOption({ index: 2 });
+await a.getByLabel('Sender name').fill('Lotus Home');
+await a.getByLabel(/Sender address/).fill('offers');
+await a.getByLabel('Audience').selectOption({ label: 'Winter sale early access · list' }).catch(async () => { const o = await a.getByLabel('Audience').locator('option').allInnerTexts(); console.log(o); await a.getByLabel('Audience').selectOption({ index: 4 }); });
+await a.getByRole('button', { name: 'Save as draft' }).click(); await a.waitForTimeout(2500); await a.waitForLoadState('networkidle');
+console.log('URL', a.url()); fs.writeFileSync('send.txt', a.url());
+await shot(a, '65-send-draft');
+console.log((await text(a)).slice(0, 2500)); console.log(await controls(a));
+await b.close(); console.log(JSON.stringify(logs));

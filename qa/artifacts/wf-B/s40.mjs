@@ -1,0 +1,16 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/events', { waitUntil: 'networkidle' });
+await p.getByText('New event').first().click(); await p.waitForTimeout(800);
+const d = p.locator('dialog[open], [role=dialog]').last();
+await d.getByLabel('Event').fill('WF-B Rangoli workshop');
+await d.getByLabel('Starts').fill('2026-12-20T11:00'); await d.getByLabel('Ends').fill('2026-12-20T13:00');
+await d.getByRole('button', { name: 'Create draft' }).click(); await p.waitForTimeout(2500);
+console.log('URL', p.url());
+await shot(p, '40-event-draft');
+const t = await p.locator('main').innerText(); console.log(t.slice(0, 2500).replace(/\n/g, ' | '));
+console.log('B', (await p.locator('main button, main [role=tab]').allInnerTexts()).filter(Boolean).join(' | '));
+console.log('inputs', await p.locator('main input, main select').evaluateAll((e) => e.map((x) => `${x.type}:${(x.labels?.[0]?.innerText || x.getAttribute('aria-label') || '').slice(0, 30).replace(/\n/g,'')}`)));
+await b.close(); console.log(log.join('\n'));

@@ -1,0 +1,12 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+import fs from 'node:fs';
+const b = await chromium.launch({ headless: true });
+const { page: a } = await login(b, 'marketer@lotusretail.test');
+await a.goto(fs.readFileSync('tpl.txt','utf8'), { waitUntil: 'networkidle' });
+await a.locator('main textarea').fill('WF-A Hi {{first_name|there}}, winter offer at Lotus Home: use {{offer_code}}. Reply STOP to opt out');
+await a.waitForTimeout(1200);
+await a.getByRole('button', { name: 'Create template' }).click(); await a.waitForTimeout(2500); await a.waitForLoadState('networkidle');
+console.log('URL', a.url()); fs.writeFileSync('tpl.txt', a.url());
+await shot(a, '73-content-created');
+console.log((await text(a)).slice(0, 1800)); console.log((await controls(a)).split('\n').filter(l=>!/Insert/.test(l)).join('\n'));
+await b.close(); console.log(JSON.stringify(logs));

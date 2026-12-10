@@ -1,0 +1,14 @@
+import { chromium, login, shot, log, api, sleep } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const forms = (await api(ctx, 'GET', '/v1/forms')).body; const f = (forms.items || forms)[0]; console.log(JSON.stringify(f).slice(0, 400));
+const key = f.key || f.publicKey || f.slug;
+const cust = await b.newContext({ viewport: { width: 390, height: 844 } }); const cp = await cust.newPage();
+cp.on('console', (m) => { if (m.type() === 'error') log.push('[cust console] ' + m.text().slice(0, 200)); });
+cp.on('response', (r) => { if (r.status() >= 400) log.push(`[cust ${r.status()}] ${r.request().method()} ${r.url()}`); });
+await cp.goto(`http://localhost:3200/f/${key}`, { waitUntil: 'networkidle' });
+await shot(cp, '31-form-public-390');
+console.log('FORM', (await cp.locator('body').innerText()).slice(0, 1200));
+console.log('LABELS', (await cp.locator('label').allInnerTexts()).join(' | '));
+console.log('INPUTS', await cp.locator('input, select, textarea').evaluateAll((e) => e.map((x) => `${x.tagName}:${x.type}:${x.name}:${x.offsetParent ? 'vis' : 'hidden'}`)));
+await b.close(); console.log(log.join('\n'));

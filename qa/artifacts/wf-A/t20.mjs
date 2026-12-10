@@ -1,0 +1,12 @@
+import { chromium, WEB, shot } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const page = await b.newPage();
+page.on('response', async r => { if (r.url().includes('/v1/')) console.log(r.status(), r.url(), (await r.text().catch(()=>'')).slice(0,300)); });
+await page.goto(WEB + '/sign-in', { waitUntil: 'networkidle' });
+await page.locator('input[type=email], input[name=email]').first().fill('manager@lotusretail.test');
+await page.locator('input[type=password]').first().fill('Whin-Mkt-Local-2026');
+await page.locator('button[type=submit]').first().click();
+await page.waitForTimeout(2500);
+await shot(page, 'zz-signin-fail', false);
+console.log(await page.locator('body').innerText());
+await b.close();

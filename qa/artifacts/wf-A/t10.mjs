@@ -1,0 +1,20 @@
+import { chromium, login, shot, text, controls, logs } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const k = await login(b, 'manager@lotusretail.test');
+const P = 'http://localhost:3200/plan/5168f537-ebe4-450c-91e7-f1c7bf81d4ca';
+await k.page.goto(P, { waitUntil: 'networkidle' });
+await k.page.getByRole('button', { name: 'Edit the budget' }).click();
+await k.page.getByLabel(/Total budget/).fill('500000');
+await k.page.getByRole('button', { name: 'Save' }).click();
+await k.page.waitForTimeout(1500);
+await shot(k.page, '17-save-mismatch');
+const t = await text(k.page); console.log('after save mismatch:', t.slice(0, 900));
+console.log('save still visible?', await k.page.getByRole('button', { name: 'Save' }).isVisible().catch(()=>false));
+// Try submit while lines mismatch
+await k.page.getByRole('button', { name: 'Submit for approval' }).click();
+await k.page.waitForTimeout(1500);
+await shot(k.page, '18-submit-mismatch');
+const dlg = await k.page.locator('[role=dialog], [role=alert], .toast, [role=status]').allInnerTexts();
+console.log('dialog/alerts:', dlg);
+console.log((await text(k.page)).slice(0, 900));
+await b.close(); console.log(logs);

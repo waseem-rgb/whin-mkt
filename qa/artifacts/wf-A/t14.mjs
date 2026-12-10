@@ -1,0 +1,14 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const k = await login(b, 'manager@lotusretail.test');
+const ID='5168f537-ebe4-450c-91e7-f1c7bf81d4ca';
+const pg = k.page;
+await pg.goto('http://localhost:3200/plan/draft?replace='+ID, { waitUntil: 'networkidle' });
+console.log('values', await pg.locator('main input, main textarea').evaluateAll(e => e.map(x => (x.labels?.[0]?.innerText||'').trim().slice(0,20)+'='+x.value)));
+await pg.getByLabel('Target').fill('400');
+if (!(await pg.getByLabel(/Budget/).inputValue())) await pg.getByLabel(/Budget/).fill('500000');
+await pg.getByRole('button', { name: 'Draft the plan' }).click();
+await pg.waitForTimeout(8000); await pg.waitForLoadState('networkidle');
+await shot(pg, '25-ai-draft-result');
+console.log('== ai result', (await text(pg)).slice(0, 2500)); console.log(await controls(pg));
+await b.close(); console.log(JSON.stringify(logs));

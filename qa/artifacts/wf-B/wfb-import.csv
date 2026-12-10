@@ -1,0 +1,6 @@
+first_name,last_name,email,phone,city,email_consent
+WF-B,Chitra,wfb-3@example.test,+919876511003,Mumbai,yes
+WF-B,Dev,wfb-4@example.test,+919876511004,Delhi,yes
+WF-B,Asha Again,wfb-1@example.test,,Pune,yes
+WF-B,Bad Email,not-an-email,,Pune,yes
+WF-B,Esha,wfb-5@example.test,12345,Goa,no

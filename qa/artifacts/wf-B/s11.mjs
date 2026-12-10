@@ -1,0 +1,11 @@
+import { chromium, shot, log, sleep } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const cust = await b.newContext({ viewport: { width: 390, height: 844 } }); const cp = await cust.newPage();
+cp.on('console', (m) => { if (m.type() === 'error') log.push('[console] ' + m.text().slice(0, 200)); });
+cp.on('response', (r) => { if (r.status() >= 400) log.push(`[cust ${r.status()}] ${r.url()}`); });
+await cp.goto('http://localhost:3200/privacy/a1e00000-0000-4000-8000-000000000002', { waitUntil: 'networkidle' });
+await shot(cp, '11-privacy-public-390');
+console.log('PAGE', (await cp.locator('body').innerText()).slice(0, 1500));
+console.log('LABELS', (await cp.locator('label').allInnerTexts()).join(' | '));
+console.log('BTNS', (await cp.locator('button').allInnerTexts()).join(' | '));
+await b.close(); console.log(log.join('\n'));

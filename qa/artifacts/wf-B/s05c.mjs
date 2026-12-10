@@ -1,0 +1,23 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/audience/import', { waitUntil: 'networkidle' });
+await p.locator('input[type=file]').first().setInputFiles('wfb-import2.csv');
+await p.waitForTimeout(2500);
+await p.getByRole('button', { name: 'Next' }).click(); await p.waitForTimeout(1500);
+const checked = await p.locator('main input:checked').evaluateAll((els) => els.map((e) => e.closest('label')?.innerText || e.value));
+console.log('default checked:', checked);
+await p.getByRole('button', { name: 'We collected it ourselves' }).click();
+await p.waitForTimeout(500);
+const cs = p.locator('main select'); console.log('consent selects before:', await cs.evaluateAll(s=>s.map(x=>x.selectedOptions[0]?.text))); await cs.first().selectOption('column'); await p.waitForTimeout(500); console.log('after:', await cs.evaluateAll(s=>s.map(x=>x.selectedOptions[0]?.text)));
+await p.waitForTimeout(500);
+await p.getByLabel('How was consent collected?').fill('WF-B store sign-up sheet'); await p.getByLabel('Date collected').fill('2026-12-01'); await p.getByText('Skip them').click(); await shot(p, '05-import-consent');
+console.log('after picks', (await p.locator('main').innerText()).slice(200, 1500));
+await p.getByRole('button', { name: 'Check every row' }).click(); await p.waitForTimeout(3000);
+await shot(p, '05-import-review2');
+console.log('REVIEW', (await p.locator('main').innerText()).slice(0, 2000));
+console.log('BTNS', (await p.locator('main button').allInnerTexts()).join(' | '));
+const imp = p.getByRole('button', { name: /^Import/ }).first();
+if (await imp.count()) { await imp.click(); await p.waitForTimeout(4000); await shot(p, '05-import-done'); console.log('DONE', (await p.locator('main').innerText()).slice(0, 1500)); }
+await b.close(); console.log(log.join('\n'));
