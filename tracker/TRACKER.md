@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 111 of 111 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 111
+**Progress:** 110 of 111 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 110
 
 ## Modules
 
@@ -26,7 +26,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
-| M18 | Lead engine | P4 | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
+| M18 | Lead engine | P4 | Fixing | 4/5 | ████████░░ 80% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -260,14 +260,14 @@ Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, 
 | M17-03 | Predictive lead and churn scores | Should | L | Done | `story/M17-03-predictive-lead-and-churn-scores` | 2026-12-04 |
 | M17-04 | MCP server | Could | M | Done | `story/M17-04-mcp-server` | 2026-12-04 |
 
-## M18 · Lead engine — In review
+## M18 · Lead engine — Fixing
 
 Built-in lead generation from legal channels, lead quality check and automatic campaigns after plan approval; paid services through a prepaid wallet. First: the Google Maps business finder.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M18-01 | Business finder: Google Maps search | Should | M | Done | `story/M18-01-business-finder-google-maps-search` | 2026-12-10 |
-| M18-02 | Prospects: one-to-one outreach and conversion to a lead | Should | M | Done | `story/M18-02-prospects-one-to-one-outreach-and-conver` | 2026-12-10 |
+| M18-02 | Prospects: one-to-one outreach and conversion to a lead | Should | M | Fixing | `fix/M18-02-review-round-1-consent-date-do-not-conta` | 2026-12-10 |
 | M18-03 | Source passport for every lead source | Should | M | Done | `story/M18-03-source-passport-for-every-lead-source` | 2026-12-10 |
 | M18-04 | Proof queue: no proof means no marketing | Should | M | Done | `story/M18-04-proof-queue-no-proof-means-no-marketing` | 2026-12-10 |
 | M18-05 | Add a lead by hand | Must | S | Done | `story/M18-05-add-a-lead-by-hand` | 2026-12-10 |
