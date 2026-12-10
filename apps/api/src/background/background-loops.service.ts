@@ -1,12 +1,15 @@
 import { hostname } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { Database } from '../database/database.js';
-import { type Loop, registeredLoops, runsBackground } from './loops.js';
+import { type Loop, leaseMsOf, registeredLoops, runsBackground } from './loops.js';
 
-const DEFAULT_LEASE_MS = 10 * 60_000;
 const STOP_WAIT_MS = 30_000;
+/** A loop that runs more often than once a minute is overdue only after a minute (or its lease) without a start. */
+const OVERDUE_FLOOR_MS = 60_000;
+/** A concurrent loop (the job queue) busy with a long run says so this often. */
+const SHARED_MARK_EVERY_MS = 15_000;
 const HEARTBEAT_EVERY_MS = 10_000;
 /** The job queue's loop: it runs every second, so a worker that is alive started it within a minute. */
 const JOBS_LOOP = 'jobs.run';
@@ -25,7 +28,10 @@ export type LoopHealth = {
   runs: number;
   failures: number;
   running: boolean;
-  /** Not started for 3 intervals (or never started). */
+  /**
+   * Not started for 3 intervals (or never started), and not running now. For a loop that runs more
+   * often than once a minute: not started for max(3 intervals, 1 minute, its lease).
+   */
   overdue: boolean;
 };
 
@@ -39,18 +45,21 @@ export type WorkerStatus = {
 
 /** Starts the registered loops in a process that runs background work, and records each run. */
 @Injectable()
-export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class BackgroundLoopsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Background');
   private readonly owner = `${hostname()}:${process.pid}:${randomBytes(3).toString('hex')}`;
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly running = new Map<string, Promise<void>>();
   private stopping = false;
+  private started = false;
+  private leased = false;
   private lastBeat = 0;
 
   constructor(@Inject(Database) private readonly database: Database) {}
 
   async onApplicationBootstrap(): Promise<void> {
     if (!runsBackground()) return;
+    this.started = true;
     const loops = registeredLoops();
     // Every loop gets its row now, so one that never starts is seen as overdue.
     await this.database.pool
@@ -73,13 +82,30 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
     this.logger.log(`${loops.length} background loops started (${this.owner})`);
   }
 
-  /** Stops starting runs and waits (up to 30 s) for the runs in progress. */
-  async onApplicationShutdown(): Promise<void> {
+  /**
+   * SIGTERM / SIGINT (M19 fix round 1). Runs in onModuleDestroy; the database pool closes later, in
+   * onApplicationShutdown, so the runs can still record their results.
+   */
+  async onModuleDestroy(): Promise<void> {
+    await this.stop();
+  }
+
+  /**
+   * Stops starting runs, asks the loops to finish their current item (the job queue puts the jobs
+   * it claimed but did not start back to waiting), waits up to 30 s for the runs in progress, then
+   * gives back every lease this process holds so another worker takes over at once.
+   */
+  async stop(waitMs = STOP_WAIT_MS): Promise<void> {
+    if (this.stopping) return;
     this.stopping = true;
     for (const timer of this.timers) clearTimeout(timer);
+    if (this.started) for (const loop of registeredLoops()) loop.stop?.();
     const pending = [...this.running.values()];
-    if (!pending.length) return;
-    await Promise.race([Promise.allSettled(pending), new Promise((resolve) => setTimeout(resolve, STOP_WAIT_MS).unref())]);
+    if (pending.length) await Promise.race([Promise.allSettled(pending), new Promise((resolve) => setTimeout(resolve, waitMs).unref())]);
+    if (!this.started && !this.leased) return;
+    await this.database.pool
+      .query('UPDATE platform.loops SET lease_owner = NULL, lease_until = NULL, updated_at = now() WHERE lease_owner = $1', [this.owner])
+      .catch((error: Error) => this.logger.warn(`Could not give back the leases: ${error.message.split('\n')[0]}`));
   }
 
   private tick(loop: Loop): void {
@@ -106,19 +132,27 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
     const pool = this.database.pool;
     await pool.query(`INSERT INTO platform.loops (name, every_ms) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET every_ms = EXCLUDED.every_ms`, [loop.name, loop.everyMs]);
     if (loop.concurrent) return this.runShared(loop);
+    const leaseMs = leaseMsOf(loop);
     const leased = await pool.query(
       `UPDATE platform.loops SET lease_owner = $2, lease_until = now() + make_interval(secs => $3::double precision / 1000), last_started_at = now(), last_host = $4, updated_at = now()
         WHERE name = $1 AND (lease_until IS NULL OR lease_until < now() OR lease_owner = $2) RETURNING name`,
-      [loop.name, this.owner, loop.leaseMs ?? DEFAULT_LEASE_MS, hostname()],
+      [loop.name, this.owner, leaseMs, hostname()],
     );
     if (!leased.rowCount) return 'busy';
+    this.leased = true;
     const started = Date.now();
+    // M19 fix round 1: a long run keeps its lease (renewed every third of it), so a second worker
+    // never takes the loop over while this one is still running it.
+    const renew = setInterval(() => void this.renewLease(loop.name, leaseMs), Math.max(1_000, Math.floor(leaseMs / 3)));
+    renew.unref();
     let error: string | null = null;
     try {
       await loop.run();
     } catch (failure) {
       error = ((failure as Error)?.message ?? String(failure)).split('\n')[0]!.slice(0, 500);
       this.logger.warn(`Loop ${loop.name} failed: ${error}`);
+    } finally {
+      clearInterval(renew);
     }
     await pool.query(
       `UPDATE platform.loops SET lease_owner = NULL, lease_until = NULL, last_finished_at = now(), last_ok = $3, last_error = CASE WHEN $3 THEN last_error ELSE $4 END,
@@ -129,21 +163,47 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
     return 'ran';
   }
 
-  /** A concurrent loop: no lease; the run is recorded as the last one. */
+  /** Pushes this process's lease on a loop forward (only while it still holds it). Exported for tests. */
+  async renewLease(name: string, leaseMs: number): Promise<boolean> {
+    const { rowCount } = await this.database.pool
+      .query(`UPDATE platform.loops SET lease_until = now() + make_interval(secs => $3::double precision / 1000) WHERE name = $1 AND lease_owner = $2`, [name, this.owner, leaseMs])
+      .catch((error: Error) => {
+        this.logger.warn(`Could not renew the lease of ${name}: ${error.message.split('\n')[0]}`);
+        return { rowCount: 0 };
+      });
+    return !!rowCount;
+  }
+
+  /**
+   * A concurrent loop: no lease; the run is recorded as the last one. A long run (a slow job) marks
+   * the loop as running (lease_until a minute ahead, renewed every 15 s), so health does not count it
+   * as overdue; it never stops another process from running the loop.
+   */
   private async runShared(loop: Loop): Promise<'ran'> {
     const started = Date.now();
     await this.database.pool.query('UPDATE platform.loops SET last_started_at = now(), last_host = $2, updated_at = now() WHERE name = $1', [loop.name, hostname()]);
+    const mark = setInterval(() => {
+      this.leased = true;
+      void this.database.pool
+        .query(`UPDATE platform.loops SET lease_owner = $2, lease_until = now() + interval '60 seconds' WHERE name = $1`, [loop.name, this.owner])
+        .catch(() => undefined);
+    }, SHARED_MARK_EVERY_MS);
+    mark.unref();
     let error: string | null = null;
     try {
       await loop.run();
     } catch (failure) {
       error = ((failure as Error)?.message ?? String(failure)).split('\n')[0]!.slice(0, 500);
       this.logger.warn(`Loop ${loop.name} failed: ${error}`);
+    } finally {
+      clearInterval(mark);
     }
     await this.database.pool.query(
       `UPDATE platform.loops SET last_finished_at = now(), last_ok = $2, last_error = CASE WHEN $2 THEN last_error ELSE $3 END, last_duration_ms = $4,
-              runs = runs + 1, failures = failures + CASE WHEN $2 THEN 0 ELSE 1 END, updated_at = now() WHERE name = $1`,
-      [loop.name, error === null, error, Date.now() - started],
+              runs = runs + 1, failures = failures + CASE WHEN $2 THEN 0 ELSE 1 END,
+              lease_until = CASE WHEN lease_owner = $5 THEN NULL ELSE lease_until END, lease_owner = CASE WHEN lease_owner = $5 THEN NULL ELSE lease_owner END,
+              updated_at = now() WHERE name = $1`,
+      [loop.name, error === null, error, Date.now() - started, this.owner],
     );
     return 'ran';
   }
@@ -155,26 +215,35 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
       last_error: string | null; last_duration_ms: number | null; last_host: string | null; runs: string; failures: string; updated_at: Date;
     }>('SELECT * FROM platform.loops ORDER BY name');
     const registered = new Map(registeredLoops().map((loop) => [loop.name, loop]));
-    const items: LoopHealth[] = rows.map((row) => ({
-      name: row.name,
-      everyMs: row.every_ms,
-      once: registered.get(row.name)?.once === true,
-      lastStartedAt: row.last_started_at?.toISOString() ?? null,
-      lastFinishedAt: row.last_finished_at?.toISOString() ?? null,
-      lastOk: row.last_ok,
-      lastError: row.last_error,
-      lastDurationMs: row.last_duration_ms,
-      lastHost: row.last_host,
-      runs: Number(row.runs),
-      failures: Number(row.failures),
-      running: !!row.lease_until && row.lease_until > now,
-      // A one-off loop is never overdue once it has run.
-      overdue: !row.last_started_at
-        ? now.getTime() - row.updated_at.getTime() > 3 * row.every_ms
-        : registered.get(row.name)?.once === true
+    const items: LoopHealth[] = rows.map((row) => {
+      const loop = registered.get(row.name);
+      const running = !!row.lease_until && row.lease_until > now;
+      // M19 fix round 1: a loop busy under a lease it still holds is not overdue; a fast loop gets
+      // at least a minute (or its lease) before it counts as overdue.
+      const limit = row.every_ms < OVERDUE_FLOOR_MS ? Math.max(3 * row.every_ms, OVERDUE_FLOOR_MS, leaseMsOf({ everyMs: row.every_ms, leaseMs: loop?.leaseMs })) : 3 * row.every_ms;
+      return {
+        name: row.name,
+        everyMs: row.every_ms,
+        once: registered.get(row.name)?.once === true,
+        lastStartedAt: row.last_started_at?.toISOString() ?? null,
+        lastFinishedAt: row.last_finished_at?.toISOString() ?? null,
+        lastOk: row.last_ok,
+        lastError: row.last_error,
+        lastDurationMs: row.last_duration_ms,
+        lastHost: row.last_host,
+        runs: Number(row.runs),
+        failures: Number(row.failures),
+        running,
+        // A one-off loop is never overdue once it has run.
+        overdue: running
           ? false
-          : now.getTime() - row.last_started_at.getTime() > 3 * row.every_ms,
-    }));
+          : !row.last_started_at
+            ? now.getTime() - row.updated_at.getTime() > limit
+            : loop?.once === true
+              ? false
+              : now.getTime() - row.last_started_at.getTime() > limit,
+      };
+    });
     // Loops this code base has but that never ran anywhere yet (e.g. no worker is running).
     for (const loop of registered.values()) {
       if (rows.some((row) => row.name === loop.name)) continue;
@@ -185,7 +254,7 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
 
   /**
    * M19-05: the workers as a whole: ok when no loop of this code base is overdue and the job loop
-   * started within the last minute. Rows of loops this code no longer has are left out.
+   * started within the last minute (or is busy with a long job). Rows of loops this code no longer has are left out.
    */
   async workerStatus(now = new Date()): Promise<WorkerStatus> {
     const registered = new Set(registeredLoops().map((loop) => loop.name));
@@ -193,6 +262,7 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
     const jobs = items.find((item) => item.name === JOBS_LOOP);
     const ago = jobs?.lastStartedAt ? Math.max(0, Math.round((now.getTime() - Date.parse(jobs.lastStartedAt)) / 1000)) : null;
     const overdue = items.filter((item) => item.overdue).length;
-    return { status: overdue === 0 && ago !== null && ago <= JOBS_FRESH_SECONDS ? 'ok' : 'stale', loops: items.length, overdue, jobsLastRunSecondsAgo: ago };
+    const jobsFresh = (ago !== null && ago <= JOBS_FRESH_SECONDS) || jobs?.running === true;
+    return { status: overdue === 0 && jobsFresh ? 'ok' : 'stale', loops: items.length, overdue, jobsLastRunSecondsAgo: ago };
   }
 }

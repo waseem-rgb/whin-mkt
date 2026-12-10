@@ -25,10 +25,10 @@ Result: Pending
 | 1.1 | As a platform admin open **Platform admin › Background work**. | A list of background tasks (for example `email.dispatch`, `journeys.run`, `segments.queue`, `privacy.due-dates`) with how often each runs, last run, time taken, result, last error, runs / failed and state. | | |
 | 1.2 | Wait one minute and reload. | The fast tasks (`email.dispatch`, `push.dispatch`, `journeys.run`, every 5 s) show a last run a few seconds ago, result **Worked** and a growing run count. | | |
 | 1.3 | Look at `segments.build-new`. | It shows **Once after start** and is not marked Overdue after its single run. | | |
-| 1.4 | Stop the app (`pnpm stop:all`). In `.env` set `PROCESS_ROLE=api`, start again, wait 1 minute, reload the page. | The tasks' last run times no longer move (the API alone does no background work). After 3 rounds (for 5-second tasks about 15 s) they show **Overdue** and the header shows "N overdue". | | |
+| 1.4 | Stop the app (`pnpm stop:all`). In `.env` set `PROCESS_ROLE=api`, start again, wait 1 minute, reload the page. | The tasks' last run times no longer move (the API alone does no background work). After 3 rounds they show **Overdue** (fix round 1: a task that runs more often than once a minute shows Overdue only after 1 minute) and the header shows "N overdue". | | |
 | 1.5 | Keep the app running. In a second terminal run `pnpm --filter @whin-mkt/api worker`. Wait a minute and reload. | The worker prints "WHIN-MKT worker started (role worker)". The tasks run again: last run moves, **Overdue** goes away. | | |
 | 1.6 | Start a second worker in a third terminal (same command). Reload after a minute. | Each task still runs one at a time: the run counts grow at the same pace as before, not twice as fast. The "last host" is one of the workers. | | |
-| 1.7 | Press Ctrl+C in one worker terminal. | It stops within 30 seconds (it finishes the runs in progress first). The other worker keeps the tasks running. | | |
+| 1.7 | Press Ctrl+C in one worker terminal. | It stops within 30 seconds (it finishes the runs in progress first). The other worker keeps the tasks running; on Background work no task stays "running" under the stopped worker (fix round 1: it gives its leases back as it stops). | | |
 | 1.8 | Remove `PROCESS_ROLE` from `.env`, stop the workers and restart the app. | Everything runs in one process again; no task is Overdue after a minute. | | |
 | 1.9 | Sign in as a company owner who is not a platform admin and open http://localhost:3200/platform/background. | "Not found". | | |
 
@@ -128,3 +128,14 @@ on the test server is part of the next deploy.)
 | 7.8 | Sign in as the Lotus Retail marketer and open **Settings › Data region**. | The same page, read only: no Save, the box cannot be changed. | | |
 | 7.9 | Choose another language (AR, HI) and reload the page. | All texts are translated; Arabic reads right to left. | | |
 | 7.10 | As the platform admin open **Platform admin › Companies**. | A **Data region** column shows **India** for every company; it can be sorted, and searching "India" finds them. A company's page shows its data region too. | | |
+
+---
+
+## Fix round 1 (review of 11 Dec 2026)
+
+What changed in the steps above, and extra checks for the fixes.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| F1.1 | (Issue 1) With the app and one worker running (step 1.5), press Ctrl+C in the worker terminal while it is busy, then open **Platform admin › Background work** at once. | The worker stops within 30 seconds with no database errors in its terminal. No task stays "running" under the stopped worker; the API process (or another worker) runs them again within a few seconds, not after 10 minutes. | | |
+| F1.2 | (Issue 2) With the worker running, reload **Background work** a few times over a minute while there is send work (for example a campaign sending). | The 1- and 2-second tasks (`eventlog.deliver`, `segments.queue`, `jobs.run`) never show **Overdue** while they are running; `/health/worker` stays `ok`. A 1-second task shows Overdue only when nothing has started it for a full minute. | | |

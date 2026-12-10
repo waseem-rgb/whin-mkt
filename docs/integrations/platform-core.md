@@ -21,10 +21,10 @@ A module registers its periodic work instead of starting a timer:
 registerLoop({ name: 'email.dispatch', everyMs: 5_000, firstAfterMs: 5_000, run: () => this.runEverywhere() });
 ```
 
-- Each run takes the loop's lease in `platform.loops`, so a loop runs on one process at a time across servers; a crashed process's lease runs out (10 minutes by default, `leaseMs`).
+- Each run takes the loop's lease in `platform.loops`, so a loop runs on one process at a time across servers. The lease is renewed every third of its length while the run goes on, so a long run is never taken over by a second worker; a crashed process's lease runs out (`leaseMs`; by default 30 intervals, at least 1 and at most 10 minutes, so a 1-second loop's lease is 1 minute).
 - `once: true` runs once after start; `concurrent: true` runs on every worker with no lease (the job queue).
-- Each run's start, duration, result and error are kept. Platform admin › Background work shows them; a loop not started for 3× its interval is **Overdue**.
-- On SIGTERM a process stops starting runs and waits up to 30 s for the runs in progress.
+- Each run's start, duration, result and error are kept. Platform admin › Background work shows them; a loop not started for 3× its interval is **Overdue** (for a loop that runs more often than once a minute: not started for the longest of 3 intervals, 1 minute and its lease). A loop that is busy under a lease it still holds is never Overdue; it shows as running.
+- On SIGTERM a process stops starting runs, asks the loops to finish their current item (the job queue puts the jobs it claimed but has not started back to waiting), waits up to 30 s for the runs in progress, then gives back every lease it holds so another worker takes over at once. This happens in `onModuleDestroy`; the database pool closes last (`onApplicationShutdown`), so the runs can still record their results.
 
 ## Job queue (M19-02)
 
@@ -71,7 +71,7 @@ disk). The worker count is `WHIN_WORKERS` at deploy time (default 1) or `docker 
 | Check | Answers |
 | --- | --- |
 | `GET /health` | 200 while the database answers; `checks.worker` says `ok` or `stale` (shown only: the API serves without workers) |
-| `GET /health/worker` | 200 `{status: ok, loops, overdue, jobsLastRunSecondsAgo}` when no loop of this code is overdue (3 intervals) and `jobs.run` started in the last minute; else 503 `stale`. Counts only |
+| `GET /health/worker` | 200 `{status: ok, loops, overdue, jobsLastRunSecondsAgo}` when no loop of this code is overdue (see above: a busy loop with its lease is not overdue) and `jobs.run` started in the last minute or is busy with a long job; else 503 `stale`. Counts only |
 | worker container health | the file `WORKER_HEARTBEAT_FILE` was touched in the last 90 s (each run touches it, at most every 10 s) |
 
 `deploy/scripts/release.sh` builds, starts PostgreSQL, Mailpit and Redis, migrates once, starts api and

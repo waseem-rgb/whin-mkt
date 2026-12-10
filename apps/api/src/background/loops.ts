@@ -13,7 +13,11 @@ export type Loop = {
   firstAfterMs?: number;
   /** Run once only (after firstAfterMs), e.g. building what was never built. */
   once?: boolean;
-  /** How long a run may hold the lease before another process may take over (default 10 minutes). */
+  /**
+   * How long a run may hold the lease before another process may take over. The runner renews it
+   * while the run goes on, so it only matters when a process dies. Default: 30 intervals, at least
+   * a minute and at most 10 minutes (leaseMsOf).
+   */
   leaseMs?: number;
   /**
    * Runs on every background process at once, with no lease (M19-02: the job queue, whose own
@@ -21,7 +25,17 @@ export type Loop = {
    */
   concurrent?: boolean;
   run: () => Promise<unknown>;
+  /** Called when the process stops (SIGTERM): the loop should finish its current item and return soon. */
+  stop?: () => void;
 };
+
+const MIN_LEASE_MS = 60_000;
+const MAX_LEASE_MS = 10 * 60_000;
+
+/** The loop's lease length: its own, or 30 intervals between 1 and 10 minutes. */
+export function leaseMsOf(loop: Pick<Loop, 'everyMs' | 'leaseMs'>): number {
+  return loop.leaseMs ?? Math.min(MAX_LEASE_MS, Math.max(MIN_LEASE_MS, 30 * loop.everyMs));
+}
 
 const registry = new Map<string, Loop>();
 
