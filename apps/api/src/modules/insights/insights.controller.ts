@@ -34,7 +34,7 @@ export class InsightsController {
   /** M25-04: Save to dashboard. */
   @Post('questions/:id/pin')
   @HttpCode(200)
-  @RequirePermission('analytics:view')
+  @RequirePermission('campaigns:edit')
   pin(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
     return this.asks.pin(company, id, body);
   }
