@@ -443,5 +443,6 @@
   "proofs.proveSubmit": "Record the consent",
   "proofs.wordingFromPassport": "Filled in from the source passport. Change it if the person saw other words.",
   "proofs.reference": "Where the proof is",
-  "proofs.referenceHelp": "For example: the partner's form log, row 42; the signed sheet from the fair."
+  "proofs.referenceHelp": "For example: the partner's form log, row 42; the signed sheet from the fair.",
+  "leads.source.survey": "Survey"
 }

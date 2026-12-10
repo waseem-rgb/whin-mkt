@@ -443,5 +443,6 @@
   "proofs.proveSubmit": "تسجيل الموافقة",
   "proofs.wordingFromPassport": "مأخوذ من جواز المصدر. غيّره إن رأى الشخص نصًا آخر.",
   "proofs.reference": "أين الإثبات",
-  "proofs.referenceHelp": "مثلًا: سجل نموذج الشريك، الصف 42؛ الورقة الموقّعة من المعرض."
+  "proofs.referenceHelp": "مثلًا: سجل نموذج الشريك، الصف 42؛ الورقة الموقّعة من المعرض.",
+  "leads.source.survey": "استبيان"
 }
