@@ -1,11 +1,16 @@
 import { hostname } from 'node:os';
 import { randomBytes } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { Database } from '../database/database.js';
 import { type Loop, registeredLoops, runsBackground } from './loops.js';
 
 const DEFAULT_LEASE_MS = 10 * 60_000;
 const STOP_WAIT_MS = 30_000;
+const HEARTBEAT_EVERY_MS = 10_000;
+/** The job queue's loop: it runs every second, so a worker that is alive started it within a minute. */
+const JOBS_LOOP = 'jobs.run';
+const JOBS_FRESH_SECONDS = 60;
 
 export type LoopHealth = {
   name: string;
@@ -24,6 +29,14 @@ export type LoopHealth = {
   overdue: boolean;
 };
 
+/** M19-05: what /health/worker answers (counts only, nothing about companies). */
+export type WorkerStatus = {
+  status: 'ok' | 'stale';
+  loops: number;
+  overdue: number;
+  jobsLastRunSecondsAgo: number | null;
+};
+
 /** Starts the registered loops in a process that runs background work, and records each run. */
 @Injectable()
 export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -32,6 +45,7 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly running = new Map<string, Promise<void>>();
   private stopping = false;
+  private lastBeat = 0;
 
   constructor(@Inject(Database) private readonly database: Database) {}
 
@@ -71,10 +85,20 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
   private tick(loop: Loop): void {
     if (this.stopping || this.running.has(loop.name)) return;
     const run: Promise<void> = this.runOnce(loop)
-      .then(() => undefined)
+      .then(() => this.beat())
       .catch((error: Error) => this.logger.warn(`Loop ${loop.name} could not run: ${error.message.split('\n')[0]}`))
       .finally(() => this.running.delete(loop.name));
     this.running.set(loop.name, run);
+  }
+
+  /**
+   * M19-05: touches WORKER_HEARTBEAT_FILE (at most every 10 s) after a run, busy or not, so the
+   * container's health check sees that this worker's loops keep turning.
+   */
+  async beat(file = process.env.WORKER_HEARTBEAT_FILE, now = Date.now()): Promise<void> {
+    if (!file || now - this.lastBeat < HEARTBEAT_EVERY_MS) return;
+    this.lastBeat = now;
+    await writeFile(file, new Date(now).toISOString()).catch((error: Error) => this.logger.warn(`Could not write the heartbeat: ${error.message}`));
   }
 
   /** Takes the lease, runs the work, records the result. Exported for tests. */
@@ -157,5 +181,18 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
       items.push({ name: loop.name, everyMs: loop.everyMs, once: loop.once === true, lastStartedAt: null, lastFinishedAt: null, lastOk: null, lastError: null, lastDurationMs: null, lastHost: null, runs: 0, failures: 0, running: false, overdue: true });
     }
     return items.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * M19-05: the workers as a whole: ok when no loop of this code base is overdue and the job loop
+   * started within the last minute. Rows of loops this code no longer has are left out.
+   */
+  async workerStatus(now = new Date()): Promise<WorkerStatus> {
+    const registered = new Set(registeredLoops().map((loop) => loop.name));
+    const items = (await this.health(now)).filter((item) => registered.has(item.name));
+    const jobs = items.find((item) => item.name === JOBS_LOOP);
+    const ago = jobs?.lastStartedAt ? Math.max(0, Math.round((now.getTime() - Date.parse(jobs.lastStartedAt)) / 1000)) : null;
+    const overdue = items.filter((item) => item.overdue).length;
+    return { status: overdue === 0 && ago !== null && ago <= JOBS_FRESH_SECONDS ? 'ok' : 'stale', loops: items.length, overdue, jobsLastRunSecondsAgo: ago };
   }
 }

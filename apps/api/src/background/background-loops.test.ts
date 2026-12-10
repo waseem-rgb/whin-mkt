@@ -75,4 +75,20 @@ describe('background loops (M19-01)', () => {
     const later = new Date(now.getTime() + 3 * 60_000 + 5_000);
     expect((await one.health(later)).find((item) => item.name === NAME)).toMatchObject({ overdue: true, runs: 1, lastOk: true });
   });
+
+  it('touches the heartbeat file (M19-05) after a run, at most every 10 s, and only when one is set', async () => {
+    const { mkdtemp, readFile, stat } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const file = join(await mkdtemp(join(tmpdir(), 'mkt-beat-')), 'heartbeat');
+    const service = new BackgroundLoopsService(database);
+    await service.beat(undefined, 1_000_000);
+    await expect(stat(file)).rejects.toThrow();
+    await service.beat(file, 1_000_000);
+    const first = await readFile(file, 'utf8');
+    await service.beat(file, 1_005_000);
+    expect(await readFile(file, 'utf8')).toBe(first);
+    await service.beat(file, 1_011_000);
+    expect(await readFile(file, 'utf8')).not.toBe(first);
+  });
 });

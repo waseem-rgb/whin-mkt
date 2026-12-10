@@ -4,12 +4,16 @@
 #                               make it the live release (current), start, wait for health
 #   release.sh rollback         make the previous release live again (images kept; migrations stay)
 #   release.sh status           containers and health
+# M19-05: the api and worker services run from the same image (whin-mkt-api); the worker count is
+# WHIN_WORKERS (default 1). A release is live only when the worker's loops are running.
 set -euo pipefail
 
 WHIN_ROOT="${WHIN_ROOT:-/opt/whin-mkt}"
 ENV_FILE="${WHIN_ENV_FILE:-$WHIN_ROOT/.env.prod}"
 KEEP="${WHIN_KEEP_RELEASES:-3}"
 WAIT_TIMEOUT="${WHIN_WAIT_TIMEOUT:-300}"
+WORKERS="${WHIN_WORKERS:-1}"
+WORKER_TIMEOUT="${WHIN_WORKER_TIMEOUT:-180}"
 RELEASES="$WHIN_ROOT/releases"
 
 die() { echo "release: $*" >&2; exit 1; }
@@ -31,24 +35,56 @@ status() {
   echo
   echo -n "API health: "
   dc_for "$dir" exec -T api node -e "fetch('http://127.0.0.1:4200/health').then(async r=>{console.log(r.status, await r.text());process.exit(r.ok?0:1)},e=>{console.log(e.message);process.exit(1)})"
+  if has_worker "$dir"; then
+    echo -n "Worker: "
+    worker_health "$dir" || true
+  fi
 }
 
+# The worker's loops, as the API sees them in the database (platform.loops): ok when every loop ran
+# within 3 of its intervals and the job loop ran in the last minute.
+worker_health() {
+  dc_for "$1" exec -T api node -e "fetch('http://127.0.0.1:4200/health/worker').then(async r=>{console.log(r.status, await r.text());process.exit(r.ok?0:1)},e=>{console.log(e.message);process.exit(1)})"
+}
+
+# After a start: wait until the worker's loops have a recent heartbeat (else the release is not live).
+check_worker() {
+  local dir="$1" waited=0
+  step "Waiting for the worker's loops (up to $WORKER_TIMEOUT s)"
+  until worker_health "$dir" >/dev/null 2>&1; do
+    if (( waited >= WORKER_TIMEOUT )); then
+      worker_health "$dir" || true
+      dc_for "$dir" logs --tail 60 worker || true
+      die "the worker's loops did not start (see above). To go back: deploy.sh --rollback"
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  worker_health "$dir"
+}
+
+# A release from before M19-05 has no worker service (its API ran the loops itself); rollback to one
+# starts it the old way.
+has_worker() { grep -qE '^  worker:' "$1/deploy/docker-compose.prod.yml"; }
+
 go_live() {
-  local sha="$1"
+  local sha="$1" scale=()
+  if has_worker "$RELEASES/$sha"; then scale=(--scale "worker=$WORKERS"); fi
   docker tag "whin-mkt-api:$sha" whin-mkt-api:current
   docker tag "whin-mkt-web:$sha" whin-mkt-web:current
   ln -sfn "releases/$sha" "$WHIN_ROOT/current.new"
   mv -T "$WHIN_ROOT/current.new" "$WHIN_ROOT/current"
   touch "$RELEASES/$sha"
   step "Starting release $sha"
-  if ! dc_for "$WHIN_ROOT/current" up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT"; then
+  if ! dc_for "$WHIN_ROOT/current" up -d --remove-orphans "${scale[@]}" --wait --wait-timeout "$WAIT_TIMEOUT"; then
     dc_for "$WHIN_ROOT/current" ps
-    dc_for "$WHIN_ROOT/current" logs --tail 60 api web caddy || true
+    dc_for "$WHIN_ROOT/current" logs --tail 60 api worker web caddy || true
     die "release $sha did not become healthy (see the logs above). To go back: deploy.sh --rollback"
   fi
   # Caddy's bind mounts (Caddyfile, guide) resolve the `current` symlink when the
   # container starts, so restart it on every release to pick up the new files.
   dc_for "$WHIN_ROOT/current" up -d --force-recreate --no-deps caddy
+  if has_worker "$WHIN_ROOT/current"; then check_worker "$WHIN_ROOT/current"; fi
 }
 
 prune() {
@@ -80,9 +116,10 @@ activate() {
   step "Building images for $sha (this takes a few minutes)"
   WHIN_RELEASE="$sha" dc_for "$dir" build --pull api web
 
-  step "Database and mailbox"
-  dc_for "$dir" up -d --wait --wait-timeout "$WAIT_TIMEOUT" postgres mailpit
+  step "Database, mailbox and cache"
+  dc_for "$dir" up -d --wait --wait-timeout "$WAIT_TIMEOUT" postgres mailpit redis
 
+  # Migrations run once, here, before any api or worker of the new release starts.
   step "Migrations"
   WHIN_RELEASE="$sha" dc_for "$dir" run --rm --no-deps -T api node scripts/migrate.ts
 
