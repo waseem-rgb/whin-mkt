@@ -30,8 +30,8 @@ export class StrategistController {
   @Post('drafts/:id/use')
   @HttpCode(200)
   @RequirePermission('plan:edit')
-  use(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
-    return this.strategist.use(company, id);
+  use(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.strategist.use(company, id, body);
   }
 
   @Post('drafts/:id/dismiss')

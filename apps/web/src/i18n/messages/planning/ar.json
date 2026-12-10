@@ -120,7 +120,7 @@
   "planning.budget.remaining": "المتبقي للتوزيع",
   "planning.budget.over": "زيادة في التوزيع بمقدار",
   "planning.budget.reconciled": "يطابق الإجمالي",
-  "planning.budget.notReconciled": "يجب أن يصل إلى 0 قبل الاعتماد",
+  "planning.budget.notReconciled": "يجب أن تساوي البنود الإجمالي",
   "planning.budget.quarter": "الربع",
   "planning.budget.campaign": "خانة الحملة",
   "planning.budget.channel": "القناة",
@@ -172,5 +172,9 @@
   "planning.returned.rejected": "رفضه {name} في {when}",
   "planning.returned.next": "أجرِ التعديلات (عدّل الميزانية أو الأهداف أدناه)، ثم اضغط «إرسال للاعتماد».",
   "planning.returned.editBudget": "تعديل الميزانية",
-  "planning.returned.editGoals": "تعديل الأهداف"
+  "planning.returned.editGoals": "تعديل الأهداف",
+  "planning.budget.overHelp": "مجموع بنود الحملات {lines}، أكثر من الإجمالي {total}. خفّض مبالغ البنود أو اضبطها على الإجمالي.",
+  "planning.budget.underHelp": "مجموع بنود الحملات {lines}، أقل من الإجمالي {total}. أضف بندًا أو ارفع المبالغ أو اضبطها على الإجمالي.",
+  "planning.budget.fit": "ضبط البنود على الإجمالي",
+  "planning.returned.replan": "إعادة التخطيط بالذكاء الاصطناعي"
 }

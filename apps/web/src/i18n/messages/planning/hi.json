@@ -120,7 +120,7 @@
   "planning.budget.remaining": "बाँटना बाक़ी",
   "planning.budget.over": "ज़्यादा बाँटा गया",
   "planning.budget.reconciled": "कुल से मेल खाता है",
-  "planning.budget.notReconciled": "मंज़ूरी से पहले 0 होना चाहिए",
+  "planning.budget.notReconciled": "लाइनों का जोड़ कुल बजट के बराबर होना चाहिए",
   "planning.budget.quarter": "तिमाही",
   "planning.budget.campaign": "कैंपेन स्लॉट",
   "planning.budget.channel": "चैनल",
@@ -172,5 +172,9 @@
   "planning.returned.rejected": "{name} ने {when} को अस्वीकार किया",
   "planning.returned.next": "बदलाव करें (नीचे बजट या लक्ष्य बदलें), फिर \"मंज़ूरी के लिए भेजें\" दबाएँ।",
   "planning.returned.editBudget": "बजट बदलें",
-  "planning.returned.editGoals": "लक्ष्य बदलें"
+  "planning.returned.editGoals": "लक्ष्य बदलें",
+  "planning.budget.overHelp": "कैंपेन लाइनों का जोड़ {lines} है, जो कुल बजट {total} से ज़्यादा है। लाइनों की राशि घटाएँ, या उन्हें कुल बजट के बराबर करें।",
+  "planning.budget.underHelp": "कैंपेन लाइनों का जोड़ {lines} है, जो कुल बजट {total} से कम है। लाइन जोड़ें या राशि बढ़ाएँ, या उन्हें कुल बजट के बराबर करें।",
+  "planning.budget.fit": "लाइनों को कुल बजट के बराबर करें",
+  "planning.returned.replan": "AI से फिर योजना बनाएँ"
 }

@@ -14,6 +14,8 @@ import { channelKey, keyPart, metricKey } from '@/lib/plans';
 import { Money, PeriodText } from './plan-editors';
 
 type Period = { startsOn: string; endsOn: string };
+/** "Replan with AI": the plan sent back that the new draft will replace (archived when it is used). */
+export type Replacing = { id: string; name: string; metric: string; target: string; budget: string; periodType: string; startsOn: string; endsOn: string; brandId: string | null; note: string | null };
 type Season = { id: string; name: string; kind: string; startsOn: string; endsOn: string; approximate: boolean; used: boolean };
 type DraftLine = { period: string; campaignName: string; channel: string; amount: string };
 export type PlanDraftView = {
@@ -45,18 +47,20 @@ const GOAL_METRICS = ['leads', 'mqls', 'sqls', 'won_deals', 'revenue'] as const;
  * and the seasons used (approximate dates labelled). "Use this draft" creates a Draft plan; the
  * person sends it for approval from the plan. Dismiss creates nothing.
  */
-export function PlanDraftAi(props: { currency: string; country: string; brands: { id: string; name: string }[]; brandRequired: boolean; periods?: { quarter: Period | null; year: Period | null }; grouping: Grouping; initial?: PlanDraftView | null }) {
+export function PlanDraftAi(props: { currency: string; country: string; brands: { id: string; name: string }[]; brandRequired: boolean; periods?: { quarter: Period | null; year: Period | null }; replacing?: Replacing | null; grouping: Grouping; initial?: PlanDraftView | null }) {
+  const from = props.replacing ?? null;
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const [metric, setMetric] = useState<string>('leads');
-  const [target, setTarget] = useState('');
-  const [budget, setBudget] = useState('');
-  const [periodType, setPeriodType] = useState('quarter');
-  const [startsOn, setStartsOn] = useState('');
-  const [endsOn, setEndsOn] = useState('');
-  const [brandId, setBrandId] = useState(props.brandRequired ? (props.brands[0]?.id ?? '') : '');
-  const [notes, setNotes] = useState('');
+  const [metric, setMetric] = useState<string>(from && (GOAL_METRICS as readonly string[]).includes(from.metric) ? from.metric : 'leads');
+  const [target, setTarget] = useState(from?.target ?? '');
+  const [budget, setBudget] = useState(from?.budget ?? '');
+  // Replanning keeps the old plan's exact period (as Custom dates).
+  const [periodType, setPeriodType] = useState(from ? 'custom' : 'quarter');
+  const [startsOn, setStartsOn] = useState(from?.startsOn ?? '');
+  const [endsOn, setEndsOn] = useState(from?.endsOn ?? '');
+  const [brandId, setBrandId] = useState(from?.brandId ?? (props.brandRequired ? (props.brands[0]?.id ?? '') : ''));
+  const [notes, setNotes] = useState(from?.note ? t('strategy.replan.notes', { note: from.note }).slice(0, 500) : '');
   // The period the agent will plan for (the next fiscal quarter, or the fiscal year it starts in).
   const suggested = periodType === 'year' ? (props.periods?.year ?? null) : periodType === 'quarter' ? (props.periods?.quarter ?? null) : null;
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -89,14 +93,14 @@ export function PlanDraftAi(props: { currency: string; country: string; brands: 
   async function decide(action: 'use' | 'dismiss') {
     if (!draft) return;
     setBusy(action);
-    const result = await api<{ planId: string } & PlanDraftView>(`/v1/plans/drafts/${draft.id}/${action}`, { method: 'POST', body: {} });
+    const result = await api<{ planId: string } & PlanDraftView>(`/v1/plans/drafts/${draft.id}/${action}`, { method: 'POST', body: action === 'use' && from ? { replacePlanId: from.id } : {} });
     setBusy(null);
     if (!result.ok) {
       toast.show({ tone: 'error', message: result.problem.message });
       return;
     }
     if (action === 'use') {
-      toast.show({ tone: 'success', message: t('strategy.used') });
+      toast.show({ tone: 'success', message: from ? t('strategy.replan.done', { name: from.name }) : t('strategy.used') });
       router.push(`/plan/${result.data.planId}`);
     } else {
       toast.show({ tone: 'info', message: t('strategy.dismissed') });
@@ -120,6 +124,11 @@ export function PlanDraftAi(props: { currency: string; country: string; brands: 
   return (
     <>
       <PageHeader linkAs={Link} title={t('strategy.title')} subtitle={t('strategy.subtitle')} breadcrumbs={[{ label: t('planning.listTitle'), href: '/plan' }, { label: t('strategy.title') }]} />
+      {from && (
+        <p className="plan-banner" role="note">
+          {t('strategy.replan.banner', { name: from.name })}
+        </p>
+      )}
       {!draft && (
         <Card className="plan-draft-form">
           <div className="plan-editor">
