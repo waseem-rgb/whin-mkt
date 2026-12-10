@@ -114,6 +114,9 @@ import privacyHi from './messages/privacy/hi.json';
 import pushAr from './messages/push/ar.json';
 import pushEn from './messages/push/en.json';
 import pushHi from './messages/push/hi.json';
+import prospectsAr from './messages/prospects/ar.json';
+import prospectsEn from './messages/prospects/en.json';
+import prospectsHi from './messages/prospects/hi.json';
 import roiAr from './messages/roi/ar.json';
 import roiEn from './messages/roi/en.json';
 import roiHi from './messages/roi/hi.json';
@@ -205,6 +208,7 @@ const NAMESPACES = {
   preferences: { en: preferencesEn, ar: preferencesAr, hi: preferencesHi },
   privacy: { en: privacyEn, ar: privacyAr, hi: privacyHi },
   push: { en: pushEn, ar: pushAr, hi: pushHi },
+  prospects: { en: prospectsEn, ar: prospectsAr, hi: prospectsHi },
   roi: { en: roiEn, ar: roiAr, hi: roiHi },
   roles: { en: rolesEn, ar: rolesAr, hi: rolesHi },
   scoring: { en: scoringEn, ar: scoringAr, hi: scoringHi },
