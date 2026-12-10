@@ -99,8 +99,11 @@ describe('M25-06 the daily briefing through the API', () => {
     mailer.sent.length = 0;
     const service = app.get(BriefingService);
     const now = new Date('2026-12-11T12:00:00Z');
-    expect((await service.tick(now)).sent).toContain(ownerId);
+    // Fix round 1: two processes ticking at the same moment (here two ticks at once) send it once.
+    const [a, b] = await Promise.all([service.tick(now), service.tick(now)]);
+    expect([...a.sent, ...b.sent].filter((id) => id === ownerId)).toHaveLength(1);
     expect((await service.tick(now)).sent).not.toContain(ownerId);
+    expect(mailer.sent.filter((mail) => mail.to === LOTUS_OWNER)).toHaveLength(1);
     expect(mailer.lastTo(LOTUS_OWNER)?.subject).toContain('Your daily briefing');
     const row = await asAdmin((client) => client.query<{ id: string; deliveries: { channel: string; status: string }[] }>(`SELECT id, deliveries FROM insights.briefings WHERE tenant_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 1`, [LOTUS_ID, ownerId]));
     expect(row.rows[0]!.deliveries).toEqual([{ channel: 'in_app', status: 'sent' }, { channel: 'email', status: 'sent' }, { channel: 'whatsapp', status: 'practice' }]);

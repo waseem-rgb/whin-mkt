@@ -5,8 +5,9 @@
 // for the people who may see it (money only with budget:view). The figures are company-wide, so
 // Agency members (brand-scoped) do not see anomaly alerts (WD-242). Settings (on/off, sensitivity)
 // need company:edit; settings and dismissals are audited.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
+import { registerLoop } from '../../background/loops.js';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import { AGENTS } from '../ai/agents.js';
@@ -22,7 +23,6 @@ import { check, SENSITIVITIES, type Sensitivity } from './anomaly-rules.js';
 import { InsightsService, mayAsk, mayUseMoney } from './insights.service.js';
 import { type Lang, metricOf, type MetricKey, type Plan, shiftDate } from './semantic-layer.js';
 
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const TICK_MS = 30 * 60_000;
 const CHECK_FROM_HOUR = 6;
 export const ANOMALY_TYPE = 'insights.anomaly';
@@ -55,9 +55,8 @@ const fixed = (value: number, decimals = 2) => value.toFixed(decimals);
 const names = (key: MetricKey) => metricOf(key)!.name;
 
 @Injectable()
-export class AnomaliesService implements OnModuleInit, OnModuleDestroy {
+export class AnomaliesService implements OnModuleInit {
   private readonly logger = new Logger('InsightsAnomalies');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -77,13 +76,8 @@ export class AnomaliesService implements OnModuleInit, OnModuleDestroy {
     };
     this.inbox.registerType(ANOMALY_TYPE, { permission: 'analytics:view', notice: true, describe });
     this.inbox.registerType(ANOMALY_MONEY_TYPE, { permission: 'budget:view', notice: true, describe });
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Anomaly check failed: ${error.message.split('\n')[0]}`)), TICK_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    // M19-01: a named loop (worker processes only, one at a time under its lease), not a timer.
+    registerLoop({ name: 'insights.anomalies', everyMs: TICK_MS, firstAfterMs: 60_000, run: () => this.tick() });
   }
 
   private async settings(client: pg.PoolClient): Promise<{ enabled: boolean; sensitivity: Sensitivity; lastCheckedOn: string | null }> {
@@ -292,18 +286,23 @@ export class AnomaliesService implements OnModuleInit, OnModuleDestroy {
     for (const company of companies) {
       const local = localParts(now, company.time_zone);
       if (local.hour < CHECK_FROM_HOUR) continue;
-      const done = await this.database.inTenant(company.tenant_id, async (client) => (await this.settings(client)).lastCheckedOn === local.date);
-      if (done) continue;
+      // Claimed before the check: of two processes (or two ticks) only one checks the day.
+      const claim = await this.database.inTenant(company.tenant_id, async (client) => {
+        const before = (await this.settings(client)).lastCheckedOn;
+        const { rowCount } = await client.query(
+          `INSERT INTO insights.anomaly_settings (tenant_id, last_checked_on) VALUES (app.current_tenant_id(), $1) ON CONFLICT (tenant_id) DO UPDATE SET last_checked_on = $1
+            WHERE insights.anomaly_settings.last_checked_on IS DISTINCT FROM $1::date RETURNING tenant_id`,
+          [local.date],
+        );
+        return { claimed: rowCount === 1, before };
+      });
+      if (!claim.claimed) continue;
       try {
         await this.detect(company.tenant_id, shiftDate(local.date, -1));
-        await this.database.inTenant(company.tenant_id, (client) =>
-          client.query(
-            `INSERT INTO insights.anomaly_settings (tenant_id, last_checked_on) VALUES (app.current_tenant_id(), $1) ON CONFLICT (tenant_id) DO UPDATE SET last_checked_on = $1`,
-            [local.date],
-          ),
-        );
         checked.push(company.tenant_id);
       } catch (error) {
+        // Give the day back so a later tick checks again (each alert is recorded once anyway).
+        await this.database.inTenant(company.tenant_id, (client) => client.query('UPDATE insights.anomaly_settings SET last_checked_on = $2::date WHERE last_checked_on = $1::date', [local.date, claim.before])).catch(() => undefined);
         this.logger.warn(`Anomaly check of a company failed: ${(error as Error).message.split('\n')[0]}`);
       }
     }

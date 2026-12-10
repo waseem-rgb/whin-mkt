@@ -5,8 +5,9 @@
 // those figures only (fake provider: deterministic); a summary that states a number the figures
 // do not hold is replaced by one written by code (WD-243). Listening uses the device's own
 // text-to-speech in the browser (free, nothing leaves the device).
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
+import { registerLoop } from '../../background/loops.js';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
@@ -28,7 +29,6 @@ import { REPORT_CHANNELS, type ReportChannel } from './reports.service.js';
 import { type BriefingBody, type BriefingFigure, codeSummary, numbersAreKnown, BRIEFING_WORDS as WORDS } from './briefing-text.js';
 import { type Lang, metricOf, type MetricKey } from './semantic-layer.js';
 
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const TICK_MS = 5 * 60_000;
 /** Yesterday against the day before; money ones only with budget:view. */
 export { codeSummary, numbersAreKnown };
@@ -37,9 +37,8 @@ export const BRIEFING_METRICS: MetricKey[] = ['leads', 'mqls', 'won', 'spend', '
 type Settings = { enabled: boolean; hour: number; channels: ReportChannel[] };
 
 @Injectable()
-export class BriefingService implements OnModuleInit, OnModuleDestroy {
+export class BriefingService implements OnModuleInit {
   private readonly logger = new Logger('InsightsBriefing');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -54,13 +53,8 @@ export class BriefingService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Briefings failed: ${error.message.split('\n')[0]}`)), TICK_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    // M19-01: a named loop (worker processes only, one at a time under its lease), not a timer.
+    registerLoop({ name: 'insights.briefings', everyMs: TICK_MS, firstAfterMs: 60_000, run: () => this.tick() });
   }
 
   private async settings(client: pg.PoolClient, userId: string): Promise<Settings & { lastSentOn: string | null }> {
@@ -208,10 +202,17 @@ export class BriefingService implements OnModuleInit, OnModuleDestroy {
     for (const person of people) {
       const local = localParts(now, person.time_zone);
       if (local.hour < person.hour || person.last_sent_on === local.date) continue;
+      // Claimed before anything is sent: of two processes (or two ticks) only one gets the day.
+      const claimed = await this.database.inTenant(person.tenant_id, async (client) =>
+        (await client.query('UPDATE insights.briefing_settings SET last_sent_on = $2::date WHERE user_id = $1 AND enabled AND last_sent_on IS DISTINCT FROM $2::date RETURNING user_id', [person.user_id, local.date])).rowCount === 1,
+      );
+      if (!claimed) continue;
       try {
         await this.deliver(person.tenant_id, person.user_id, local.date);
         sent.push(person.user_id);
       } catch (error) {
+        // Nothing was kept: give the day back so a later tick tries again.
+        await this.database.inTenant(person.tenant_id, (client) => client.query('UPDATE insights.briefing_settings SET last_sent_on = $3::date WHERE user_id = $1 AND last_sent_on = $2::date', [person.user_id, local.date, person.last_sent_on])).catch(() => undefined);
         this.logger.warn(`A briefing failed: ${(error as Error).message.split('\n')[0]}`);
       }
     }
