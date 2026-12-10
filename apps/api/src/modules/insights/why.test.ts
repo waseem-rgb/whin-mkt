@@ -8,7 +8,7 @@ import type request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Database } from '../../database/database.js';
 import { createInsightsFixture, type InsightsFixture, MARCH } from '../../../test/insights-fixture.js';
-import { AGENCY, LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
+import { AGENCY, LOTUS_ID, LOTUS_OWNER } from '../../../test/sample-data.js';
 import { createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { AiProviderHolder } from '../ai/ai-provider-holder.js';
 import { resetAiLimits } from '../ai/ai-scope.js';
@@ -38,7 +38,6 @@ describe('M25-09 why did this happen, through the API', () => {
   const mailer = new RecordingMailer();
   let owner: request.Agent;
   let agency: request.Agent;
-  let viewer: request.Agent;
   let fixture: InsightsFixture;
   const plan = (metric: string, extra: Record<string, unknown> = {}) => ({ metric, period: MARCH, groupBy: null, compare: false, filters: { brand: fixture.brandName }, top: null, ...extra });
 
@@ -46,7 +45,6 @@ describe('M25-09 why did this happen, through the API', () => {
     await resetSignInLimits();
     app = await createTestApp(mailer);
     owner = await signedIn(app, mailer, LOTUS_OWNER);
-    viewer = await signedIn(app, mailer, LOTUS_VIEWER);
     agency = await signedIn(app, mailer, AGENCY);
     await agency.put('/v1/session/company').send({ companyId: LOTUS_ID }).expect(200);
     fixture = await createInsightsFixture();
