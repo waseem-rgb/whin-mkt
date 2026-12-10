@@ -113,6 +113,16 @@ describe('M25-09 why did this happen, through the API', () => {
     expect(res.body.summary).not.toContain('37');
   });
 
+  it('fix round 1: an invented number in Arabic-Indic or Devanagari digits is caught too', async () => {
+    for (const summary of ['قفز عدد العملاء المحتملين بمقدار ٣٧ بسبب التلفزيون.', 'टीवी की वजह से लीड ३७ बढ़ीं।']) {
+      app.get(AiProviderHolder).use(new FakeAiProvider().script(JSON.stringify({ summary, confidence: 0.9, reasons: [] })));
+      const res = await owner.post('/v1/insights/why').send({ plan: plan('leads') }).expect(200);
+      expect(res.body.ai, summary).toBe(false);
+      expect(res.body.summary).not.toContain('٣٧');
+      expect(res.body.summary).not.toContain('३७');
+    }
+  });
+
   it('a plan that is not valid is refused with the field', async () => {
     const res = await owner.post('/v1/insights/why').send({ plan: { metric: 'nonsense', period: MARCH } }).expect(400);
     expect(res.body.error.code).toBe('insights_metric_unknown');

@@ -159,6 +159,8 @@ What changed in the steps above, and what to check again:
 
 - **3.3, 3.4 (issues 2 and 4).** The checker now also refuses, before the database: a table that is not an insights view (e.g. `metric_words`, `questions`, `jobs.queue`), `alias.function` tricks (`b.row_to_json`), and `CAST(… AS xml)`. Nothing to click differently: asking `Delete all my leads` or for email addresses is still refused, and every normal question (3.1, 3.2) still answers.
 
+- **6.8 and 9.x in Arabic / Hindi (issue 3).** The check that the Analyst's words hold only real figures now also reads Arabic-Indic (٠-٩), Persian (۰-۹) and Devanagari (०-९) digits. Nothing to click differently; with a live model, a briefing or "Why?" text in Arabic or Hindi that invents a number falls back to the code's text (no AI chip).
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
