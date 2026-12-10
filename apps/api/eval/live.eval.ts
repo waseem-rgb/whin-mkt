@@ -17,6 +17,8 @@ it('live AI evaluation', async () => {
   loadLocalEnv();
   const agents = (process.env.EVAL_AGENTS ?? '').split(',').map((item) => item.trim()).filter(Boolean) as EvalAgent[];
   const chosen = agents.length ? agents.filter((agent) => (EVAL_AGENTS as readonly string[]).includes(agent)) : [...EVAL_AGENTS];
+  // M25-08: --agents insights runs only the Ask your data benchmark (insights-live.eval.ts).
+  if (!chosen.length) return;
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   await app.init();

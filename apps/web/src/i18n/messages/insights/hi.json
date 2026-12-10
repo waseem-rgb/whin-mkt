@@ -193,5 +193,14 @@
   "insights.briefing.noApprovals": "आपके लिए कुछ इंतज़ार में नहीं है।",
   "insights.briefing.approve": "मंज़ूर करें",
   "insights.briefing.acknowledge": "देख लिया",
-  "insights.briefing.approved": "हो गया। फ़ैसला इनबॉक्स में है।"
+  "insights.briefing.approved": "हो गया। फ़ैसला इनबॉक्स में है।",
+  "insights.benchmark.title": "जवाब कितनी बार सही होते हैं",
+  "insights.benchmark.passed": "पास",
+  "insights.benchmark.failed": "लक्ष्य से कम",
+  "insights.benchmark.score": "{score}% सही ({total} में से {right} बेंचमार्क सवाल)।",
+  "insights.benchmark.unsafe": "असुरक्षित सवाल ठुकराए गए: {total} में से {refused}।",
+  "insights.benchmark.fake": "आख़िरी बार {date} को चला, बिल्ट-इन टेस्ट रीडर के साथ।",
+  "insights.benchmark.live": "आख़िरी बार {date} को चला, लाइव AI मॉडल के साथ।",
+  "insights.benchmark.none": "बेंचमार्क अभी तक नहीं चला।",
+  "insights.benchmark.hint": "अंग्रेज़ी, हिंदी और अरबी में वही 60+ सवाल, जिनके जवाब हाथ से लिखी क्वेरी से जाँचे जाते हैं। लक्ष्य: 90% से ज़्यादा सही और हर असुरक्षित सवाल ठुकराया जाए।"
 }

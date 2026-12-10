@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [swc.vite()],
   test: {
-    include: ['eval/live.eval.ts'],
+    include: ['eval/live.eval.ts', 'eval/insights-live.eval.ts'],
     testTimeout: 30 * 60_000,
     hookTimeout: 120_000,
     fileParallelism: false,

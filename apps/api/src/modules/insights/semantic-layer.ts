@@ -139,7 +139,7 @@ export const METRICS = [
     name: { en: 'MQL to SQL rate', ar: 'معدل التحول من مؤهل تسويقيًا إلى جاهز للمبيعات', hi: 'MQL से SQL दर' },
     meaning: { en: 'Share of the period\'s marketing-qualified leads that became sales-ready.', ar: 'نسبة العملاء المؤهلين تسويقيًا في الفترة الذين أصبحوا جاهزين للمبيعات.', hi: 'अवधि की मार्केटिंग-योग्य लीड में से कितनी बिक्री के लिए तैयार हुईं।' },
     formula: { en: 'SQLs ÷ MQLs × 100 (leads created in the period)', ar: 'الجاهزون للمبيعات ÷ المؤهلون تسويقيًا × 100', hi: 'SQL ÷ MQL × 100 (अवधि में बनी लीड)' },
-    words: { en: ['mql to sql', 'mql-to-sql', 'qualification rate'], hi: ['एमक्यूएल से एसक्यूएल', 'mql se sql'], ar: ['معدل التحول إلى جاهز للمبيعات', 'من مؤهل إلى جاهز'] },
+    words: { en: ['mql to sql conversion', 'mql to sql', 'mql-to-sql', 'qualification rate'], hi: ['एमक्यूएल से एसक्यूएल', 'mql se sql'], ar: ['معدل التحول إلى جاهز للمبيعات', 'من مؤهل إلى جاهز'] },
   },
   {
     key: 'win_rate',

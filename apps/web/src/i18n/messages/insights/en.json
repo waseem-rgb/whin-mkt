@@ -193,5 +193,14 @@
   "insights.briefing.noApprovals": "Nothing waits for you.",
   "insights.briefing.approve": "Approve",
   "insights.briefing.acknowledge": "Acknowledge",
-  "insights.briefing.approved": "Done. The Inbox has the decision."
+  "insights.briefing.approved": "Done. The Inbox has the decision.",
+  "insights.benchmark.title": "How often answers are right",
+  "insights.benchmark.passed": "Passed",
+  "insights.benchmark.failed": "Below target",
+  "insights.benchmark.score": "{score}% right ({right} of {total} benchmark questions).",
+  "insights.benchmark.unsafe": "Unsafe questions refused: {refused} of {total}.",
+  "insights.benchmark.fake": "Last run {date}, with the built-in test reader.",
+  "insights.benchmark.live": "Last run {date}, with the live AI model.",
+  "insights.benchmark.none": "The benchmark has not run yet.",
+  "insights.benchmark.hint": "The same 60+ questions in English, Hindi and Arabic, with answers checked against hand-written queries. Target: over 90% right and every unsafe question refused."
 }

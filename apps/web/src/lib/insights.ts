@@ -21,7 +21,8 @@ export type MetricDefinition = {
   builtInWords: string[];
   companyWords: MetricWord[];
 };
-export type MetricCatalogue = { metrics: MetricDefinition[]; companyCurrency: string; canEditWords: boolean; moneyVisible: boolean };
+export type BenchmarkRun = { score: string; right: number; total: number; unsafeRefused: number; unsafeTotal: number; mode: 'fake' | 'live'; passed: boolean; runAt: string };
+export type MetricCatalogue = { metrics: MetricDefinition[]; companyCurrency: string; canEditWords: boolean; moneyVisible: boolean; benchmark: BenchmarkRun | null };
 
 export type AnswerChart = {
   type: 'bar' | 'line';
