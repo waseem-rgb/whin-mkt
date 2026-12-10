@@ -279,7 +279,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "Ask any marketing question in English, Hindi or Arabic and get a trusted answer (text, chart, table) with its working shown: a semantic layer of metric definitions, safe read-only text-to-SQL, follow-ups and dashboards, scheduled AI reports, a daily briefing, anomaly alerts, \"Why did this happen?\" and a benchmark over 90% right.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M25-review.md",
    "handTest": "docs/testing/M25-ask-your-data.md",
    "closedAt": null

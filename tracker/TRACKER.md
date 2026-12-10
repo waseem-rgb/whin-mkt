@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M25 | Ask your data and insights | P5 | Building | 9/9 | ██████████ 100% | — | [guide](../docs/testing/M25-ask-your-data.md) |
+| M25 | Ask your data and insights | P5 | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -291,7 +291,7 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |
 | M19-07 | Data region per company | Must | M | Done | `fix/M19-07-data-region-test-send-ads-push` | 2026-12-10 |
 
-## M25 · Ask your data and insights — Building
+## M25 · Ask your data and insights — In review
 
 Ask any marketing question in English, Hindi or Arabic and get a trusted answer (text, chart, table) with its working shown: a semantic layer of metric definitions, safe read-only text-to-SQL, follow-ups and dashboards, scheduled AI reports, a daily briefing, anomaly alerts, "Why did this happen?" and a benchmark over 90% right.
 
