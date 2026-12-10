@@ -117,6 +117,7 @@
   "ads.error.not-supported": "The platform does not support this",
   "ads.error.account-needs-reconnect": "The ad account needs reconnecting; changes wait until then",
   "ads.error.not-removed-on-platform": "Could not be removed on the platform; remove it there",
+  "ads.error.region-not-allowed": "The platform handles data outside your data region, and Settings › Data region does not allow that; no one new was uploaded",
   "ads.warning.currency-differs": "Other currency",
   "ads.warning.currency-differs.long": "This account is not in {currency}: results sync, but its spend is not added to budgets.",
   "ads.warning.entered-by-hand": "Some months entered by hand",

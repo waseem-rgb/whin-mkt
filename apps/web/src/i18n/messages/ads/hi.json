@@ -117,6 +117,7 @@
   "ads.error.not-supported": "प्लेटफ़ॉर्म इसका समर्थन नहीं करता",
   "ads.error.account-needs-reconnect": "विज्ञापन खाता फिर से जोड़ना होगा; तब तक बदलाव रुके हैं",
   "ads.error.not-removed-on-platform": "प्लेटफ़ॉर्म पर हटाया नहीं जा सका; वहाँ हटाएँ",
+  "ads.error.region-not-allowed": "प्लेटफ़ॉर्म आपके डेटा क्षेत्र के बाहर डेटा संभालता है, और सेटिंग्स › डेटा क्षेत्र इसकी अनुमति नहीं देता; कोई नया व्यक्ति अपलोड नहीं हुआ",
   "ads.warning.currency-differs": "अन्य मुद्रा",
   "ads.warning.currency-differs.long": "यह खाता {currency} में नहीं है: परिणाम सिंक होते हैं, पर इसका खर्च बजट में नहीं जुड़ता।",
   "ads.warning.entered-by-hand": "कुछ महीने हाथ से दर्ज",

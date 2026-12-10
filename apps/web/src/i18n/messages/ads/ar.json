@@ -117,6 +117,7 @@
   "ads.error.not-supported": "المنصة لا تدعم ذلك",
   "ads.error.account-needs-reconnect": "يحتاج حساب الإعلانات إلى إعادة الربط؛ تنتظر التغييرات حتى ذلك",
   "ads.error.not-removed-on-platform": "تعذّر الحذف على المنصة؛ احذفه هناك",
+  "ads.error.region-not-allowed": "المنصة تعالج البيانات خارج منطقة بياناتك، والإعدادات › منطقة البيانات لا تسمح بذلك؛ لم يُرفع أي شخص جديد",
   "ads.warning.currency-differs": "عملة أخرى",
   "ads.warning.currency-differs.long": "هذا الحساب ليس بعملة {currency}: تُزامَن النتائج لكن لا يُضاف إنفاقه إلى الميزانيات.",
   "ads.warning.entered-by-hand": "بعض الأشهر أُدخلت يدويًا",

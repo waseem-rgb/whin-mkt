@@ -158,6 +158,7 @@
   "channels.gate.refused": "لن تُرسَل:",
   "channels.gate.reason.emailProviderNotSet": "لا يوجد مزوّد بريد للعلامة.",
   "channels.gate.reason.emailProviderNotConnected": "لم يجتز المزوّد الفعلي اختباره.",
+  "channels.gate.reason.emailRegionNotAllowed": "خدمة البريد الإلكتروني تعالج البيانات خارج منطقة بياناتك، والإعدادات › منطقة البيانات لا تسمح بذلك.",
   "channels.gate.reason.emailFromDomainUnknown": "لا يوجد لدى العلامة نطاق إرسال لهذا العنوان.",
   "channels.gate.reason.emailDomainUnverified": "نطاق الإرسال لم يتم التحقق منه ووضع الحماية متوقف.",
   "channels.gate.reason.emailSandboxTeamOnly": "وضع الحماية مفعّل: يستلم فريقك فقط.",

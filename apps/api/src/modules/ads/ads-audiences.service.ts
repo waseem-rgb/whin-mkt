@@ -37,6 +37,7 @@ import {
   PLATFORM_RULES,
   STRICT_AUDIENCE_RULE,
 } from './ads-rules.js';
+import { adsPlatformLocation, processingAllowed, REGION_REFUSED, regionSettings } from '../tenant/data-region.js';
 
 const BATCH = 1000;
 
@@ -309,6 +310,11 @@ export class AdsAudiencesService {
       if (removeHashes.length) {
         const answer = provider.removeMembers(token, row.platform_audience_id, removeHashes, now);
         if (!answer.ok) return this.stopWith(client, row, trigger, answer.code);
+      }
+      // M19 fix round 1 (WD-237): new people are uploaded only to a platform the company's data region
+      // allows. Removals always go through (they only take data away). Only mock platforms exist yet.
+      if (addHashes.length && !processingAllowed(adsPlatformLocation(row.platform, 'mock'), await regionSettings(client, tenantId))) {
+        return this.stopWith(client, row, trigger, REGION_REFUSED);
       }
       if (addHashes.length) {
         const answer = provider.addMembers(token, row.platform_audience_id, addHashes, now);

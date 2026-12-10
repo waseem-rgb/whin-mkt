@@ -65,6 +65,7 @@
   "push.reason.platform-not-built": "ऐप्स पर भेजना अभी चालू नहीं है",
   "push.reason.provider-rejected": "पुश सेवा ने मना किया",
   "push.reason.provider-unreachable": "पुश सेवा तक नहीं पहुँच सके",
+  "push.reason.region-not-allowed": "पुश सेवा आपके डेटा क्षेत्र के बाहर डेटा संभालती है (सेटिंग्स › डेटा क्षेत्र)",
   "push.reason.interrupted": "रुक गया; दो बार नहीं भेजा",
   "push.list.title": "पुश सूचनाएँ",
   "push.list.new": "नया पुश",

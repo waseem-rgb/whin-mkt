@@ -65,6 +65,7 @@
   "push.reason.platform-not-built": "الإرسال إلى التطبيقات غير مفعّل بعد",
   "push.reason.provider-rejected": "رفضته خدمة الإشعارات",
   "push.reason.provider-unreachable": "تعذّر الوصول إلى خدمة الإشعارات",
+  "push.reason.region-not-allowed": "خدمة الإشعارات تعالج البيانات خارج منطقة بياناتك (الإعدادات › منطقة البيانات)",
   "push.reason.interrupted": "توقف؛ لم يُرسل مرتين",
   "push.list.title": "الإشعارات",
   "push.list.new": "إشعار جديد",

@@ -13,7 +13,7 @@ export const PUSH_DELIVERY = Symbol('PushDelivery');
 
 export type PushMessage = { title: string; body: string; url: string | null; icon: string | null; tag: string };
 export type PushTarget = { platform: 'web' | 'android' | 'ios'; endpoint: string; p256dh: string | null; auth: string | null };
-export type PushOutcome = { ok: true; id: string } | { ok: false; failure: 'live_calls_off' | 'platform_not_built' | 'subscription_gone' | 'provider_rejected' | 'provider_unreachable' };
+export type PushOutcome = { ok: true; id: string } | { ok: false; failure: 'live_calls_off' | 'platform_not_built' | 'subscription_gone' | 'provider_rejected' | 'provider_unreachable' | 'region_not_allowed' };
 export type LiveRequest = { method: 'POST'; url: string; headers: Record<string, string>; body: Buffer };
 
 export interface PushDelivery {
