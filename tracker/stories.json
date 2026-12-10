@@ -2816,7 +2816,7 @@
   },
   {
    "priority": "Must",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M19-02-job-queue-attempts-locks-idempotency-aud",
    "startedAt": "2026-12-10",
