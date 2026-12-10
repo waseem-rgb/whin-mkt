@@ -250,6 +250,17 @@
    "review": "docs/reviews/M17-review.md",
    "handTest": "docs/testing/M17-autopilot-and-advanced-ai.md",
    "closedAt": null
+  },
+  {
+   "id": "M18",
+   "name": "Lead engine",
+   "subModules": [],
+   "phase": "P4",
+   "summary": "Built-in lead generation from legal channels, lead quality check and automatic campaigns after plan approval; paid services through a prepaid wallet. First: the Google Maps business finder.",
+   "status": "Not started",
+   "review": null,
+   "handTest": "docs/testing/M18-lead-engine.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -2587,6 +2598,53 @@
    "doneAt": "2026-12-04",
    "commit": "dec85ec",
    "notes": "Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16 closed (--force)."
+  },
+  {
+   "priority": "Should",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "",
+   "id": "M18-01",
+   "module": "M18",
+   "title": "Business finder: Google Maps search",
+   "size": "M",
+   "story": "As a marketer at a B2B company, I want to search Google Maps for businesses of a kind in an area and save the ones that fit as prospects, so that sales has a list to call.",
+   "acceptance": [
+    "Leads → Find businesses: search by what and where (company country), results with name, category, rating, website, phone, address and an Open in Google Maps link, with the Powered by Google mark",
+    "Official Google Places API only (GOOGLE_MAPS_API_KEY); a local mock when no key, refused in real production without a key",
+    "Save selected results as prospects (tagged with an optional campaign and owner); only the Google place ID is stored long-term, details are read from Google when shown",
+    "Daily search cap per company and a usage counter per search (for the wallet)",
+    "Prospects are not contacts: they cannot be put in segments, sends or journeys",
+    "Permissions: campaigns:edit to search and save; Viewer reads; Agency own brands; audit log for save and remove"
+   ]
+  },
+  {
+   "priority": "Should",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "",
+   "id": "M18-02",
+   "module": "M18",
+   "title": "Prospects: one-to-one outreach and conversion to a lead",
+   "size": "M",
+   "story": "As a salesperson, I want to work my prospects one at a time and turn the ones who agree into leads with their consent recorded, so that we only market to people who said yes.",
+   "acceptance": [
+    "Prospect statuses: New, Contacted, Interested, Not interested, Do not contact, Converted",
+    "Call task with a DND warning for Indian mobile numbers (country pack); log the outcome",
+    "Convert to lead: name, email/phone and the consent the person gave (how, when, wording); goes through the lead intake with source business_finder",
+    "Copy an invitation link (a chosen form) to share one-to-one; a submission from it converts the prospect",
+    "No bulk messages to prospects anywhere"
+   ]
   }
  ]
 }
