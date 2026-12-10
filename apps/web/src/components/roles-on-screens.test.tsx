@@ -168,10 +168,10 @@ describe('settings pages per role', () => {
   it('the settings tabs: Agency sees Company, Brands and Country packs; a Viewer also Users and Roles & limits; everyone AI & agents (read only); Brand voice and Website tracking with content:view (M02-06, M11-01)', () => {
     const { unmount } = renderIn('en', <SettingsNav permissions={AGENCY} />);
     const nav = () => screen.getByRole('navigation', { name: 'Settings pages' });
-    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Country packs', 'Contact fields', 'Privacy notices', 'AI & agents', 'Brand voice', 'Lead scoring', 'Lead pipeline', 'Ad lead forms', 'Lead sites', 'Website tracking']);
+    expect(within(nav()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Company', 'Brands', 'Data region', 'Country packs', 'Contact fields', 'Privacy notices', 'AI & agents', 'Brand voice', 'Lead scoring', 'Lead pipeline', 'Ad lead forms', 'Lead sites', 'Website tracking']);
     unmount();
     renderIn('hi', <SettingsNav permissions={VIEWER} />);
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ', 'देश पैक', 'AI और एजेंट', 'ब्रांड वॉइस', 'लीड स्कोरिंग', 'लीड पाइपलाइन', 'विज्ञापन लीड फ़ॉर्म', 'लीड साइटें', 'वेबसाइट ट्रैकिंग']);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['कंपनी', 'ब्रांड', 'डेटा क्षेत्र', 'उपयोगकर्ता', 'भूमिकाएँ और सीमाएँ', 'देश पैक', 'AI और एजेंट', 'ब्रांड वॉइस', 'लीड स्कोरिंग', 'लीड पाइपलाइन', 'विज्ञापन लीड फ़ॉर्म', 'लीड साइटें', 'वेबसाइट ट्रैकिंग']);
   });
 
   const members = [
