@@ -39,3 +39,15 @@ await jobs.enqueue({ type: 'email.retry-send', tenantId, payload, runAt, idempot
 - Workers claim due jobs with `FOR UPDATE SKIP LOCKED` (never twice); a job with a company runs inside that company's transaction (row-level security applies).
 - A failure waits 30 s, 1, 2, 4… minutes (at most an hour) and tries again; after the last try the job is **Failed** with its error. Platform admin › Jobs lists them; Try again / Cancel are in the platform audit log.
 - Done and cancelled jobs are deleted after 30 days.
+
+## Event log (M19-03)
+
+Every customer action is written once to `eventlog.events` (per company, row-level security): name,
+person, properties, source, the person's consent per purpose at that moment (`consent`), time and a
+sequence number. Modules react to events by subscribing instead of polling their own tables.
+
+- **Publishing.** Existing actions publish through database triggers, in the transaction that records them: the contact timeline (`contacts.events`: `contact.created`, `consent.changed`, `form.submitted`, `lead.received`, `<channel>.sent/delivered/opened/clicked`, `page.viewed`, `purchase.made`, `event.registered`, `survey.answered`, otherwise `contact.<type>`), contact changes (`contact.changed` with the changed field names only, `contact.erased`), new leads (`lead.created`), email provider events (`email.provider_<type>`) and WhatsApp / SMS provider events (`<channel>.delivered/read/failed`). New code may call `EventLogService.publish(client, tenantId, { name, contactId, properties, source })`.
+- **Subscribing.** `registerSubscriber({ name, handle: async (event, client) => … })`. The `eventlog.deliver` loop (every second) hands each company's events to each subscriber in order (`(tx, seq)`: only finished transactions are read, so a late commit is never skipped), at least once, inside the company's transaction. Each subscriber's place per company is in `eventlog.cursors`. A handler that throws stops only that subscriber for that company; it retries the same event after 30 s, 1, 2, 4… minutes. Handlers must be idempotent.
+- **Subscribers today.** `journeys` (timeline events into the journey outbox; the old trigger stays as the fast path, and `journeys.capture` keeps one copy) and `leads.scoring` (opens, clicks, page views, forms, purchases and attendance re-score the person at once).
+- **Privacy.** Erasure blanks the person's events (`{"erased": true}`); `eventlog.retention` deletes events older than the country pack's `privacy.eventRetentionDays` (WD-236).
+- Platform admin › Background work lists each subscriber's companies, events delivered and companies retrying.
