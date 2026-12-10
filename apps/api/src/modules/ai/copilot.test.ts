@@ -67,7 +67,7 @@ describe('M02-02 copilot', () => {
     const settings = await owner.get('/v1/ai/settings').expect(200);
     expect(settings.body.agents.find((agent: { agent: string }) => agent.agent === 'copilot')).toMatchObject({ autonomy: 'suggest' });
     const request = fake.requests[0]!;
-    expect((request.meta?.tools as string[]).sort()).toEqual(['analytics.weeklyFigures', 'app.navigate', 'contacts.count', 'contacts.search', 'countryPacks.check', 'segments.preview']);
+    expect((request.meta?.tools as string[]).sort()).toEqual(['analytics.weeklyFigures', 'app.navigate', 'contacts.count', 'contacts.search', 'countryPacks.check', 'insights.figures', 'segments.preview']);
 
     // Saved: listed for the person, readable by them only.
     const id = asked.body.conversation.id;

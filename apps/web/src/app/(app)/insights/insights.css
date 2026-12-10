@@ -64,3 +64,113 @@
     grid-template-columns: 1fr;
   }
 }
+.insights-ask {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .insights-ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.insights-history-list {
+  display: grid;
+  gap: var(--sp-1);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.insights-history-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-radius: var(--radius-input);
+}
+.insights-history-list li[aria-current='true'] {
+  background: var(--brand-soft);
+}
+.insights-history-open {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  padding: var(--sp-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.insights-thread {
+  display: grid;
+  gap: var(--sp-4);
+}
+.insights-ask-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.insights-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.insights-question {
+  margin: 0 0 var(--sp-2);
+}
+.insights-answer {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+}
+.insights-answer > * {
+  justify-self: stretch;
+}
+.insights-answer > .status-chip,
+.insights-answer > :first-child {
+  justify-self: start;
+}
+.insights-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin: 0;
+}
+.insights-figures dt {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.insights-figures dd {
+  margin: 0;
+}
+.insights-up {
+  color: var(--success);
+}
+.insights-down {
+  color: var(--error);
+}
+.insights-table-wrap {
+  overflow-x: auto;
+}
+.insights-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+}
+.insights-table th,
+.insights-table td {
+  padding: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+.insights-table .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.insights-ai-note {
+  font-size: var(--fs-small);
+}
