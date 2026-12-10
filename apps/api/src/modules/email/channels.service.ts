@@ -2,7 +2,7 @@
 // credential test and sending limits; the brand's sending domains with their DNS records, the live
 // check ("Check now" and the periodic re-check), dedicated/shared IP and the warm-up plan.
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -19,6 +19,7 @@ import type { DnsRecordSpec, ProviderCredentials, ProviderKind, ProviderMode, Pr
 import { effectiveLimits, warmupPlan, type WarmupPlan } from './warmup.js';
 import { mocksAllowed } from '../../mocks.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export type ConfigRow = {
   id: string;
@@ -103,10 +104,9 @@ export const secretContext = (tenantId: string, configId: string, purpose: 'cred
 export const newWebhookSecret = () => `whsec_${randomBytes(24).toString('base64url')}`;
 
 @Injectable()
-export class ChannelsService implements OnModuleInit, OnModuleDestroy {
+export class ChannelsService implements OnModuleInit {
   readonly box: SecretBox;
   private readonly logger = new Logger('EmailChannels');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -122,16 +122,7 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     // Every 6 hours (and once a minute after start). Not in tests: they call recheckEverywhere.
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => void this.recheckEverywhere().catch((error: Error) => this.logger.warn(`DNS re-check failed: ${error.message.split('\n')[0]}`));
-      setTimeout(run, 60_000).unref();
-      this.timer = setInterval(run, RECHECK_EVERY_MS);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'email.channel-recheck', everyMs: RECHECK_EVERY_MS, firstAfterMs: 60_000, run: () => this.recheckEverywhere() });
   }
 
   /** Re-checks every domain not checked in the last 6 hours (by the system, audited on change). */

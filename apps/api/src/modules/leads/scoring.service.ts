@@ -8,7 +8,7 @@
 // contact. Crossing the threshold marks the contact MQL in that model, marks its open lead MQL (a
 // built-in lead is made when it has none) and writes a timeline event and an audit entry. The
 // MQL → SQL hand-off itself is M08-05.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
@@ -21,6 +21,7 @@ import { LeadIntakeService } from './lead-intake.service.js';
 import { loadActivity, loadFacts } from './scoring-data.js';
 import { changesBetween, computeScore, readRules, ruleLabel, type ScoringRule, starterRules } from './scoring-rules.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 /** The recompute job runs this often (decay); disabled under tests (they call recomputeCompany). */
 export const SCORING_TICK_MINUTES = 60;
@@ -78,10 +79,8 @@ export type ScoreHistoryItem = {
 const MODEL_COLUMNS = `m.id, m.brand_id, b.name AS brand_name, m.name, m.mql_threshold, m.rules, m.version, m.last_run_at, m.updated_by_name, m.updated_at`;
 
 @Injectable()
-export class ScoringService implements OnModuleInit, OnModuleDestroy {
+export class ScoringService implements OnModuleInit {
   private readonly logger = new Logger('Scoring');
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<unknown> | null = null;
   private readonly inFlight = new Set<Promise<unknown>>();
 
   constructor(
@@ -94,22 +93,8 @@ export class ScoringService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     // The in-API scheduler (like the other jobs); never under tests: they call recomputeEverywhere.
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => {
-        if (this.running) return;
-        this.running = this.recomputeEverywhere()
-          .catch((error: Error) => this.logger.warn(`Scoring recompute failed: ${error.message.split('\n')[0]}`))
-          .finally(() => (this.running = null));
-      };
-      setTimeout(run, 20_000).unref();
-      this.timer = setInterval(run, SCORING_TICK_MINUTES * 60_000);
-      this.timer.unref();
-    }
+    registerLoop({ name: 'leads.scoring', everyMs: SCORING_TICK_MINUTES * 60_000, firstAfterMs: 20_000, run: () => this.recomputeEverywhere() });
     this.intake.onActivity((client, tenantId, contactId, now) => this.scoreContact(client, tenantId, contactId, now, 'activity'));
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
   }
 
   // ------------------------------------------------------------------ models (Settings › Lead scoring)

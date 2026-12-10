@@ -36,6 +36,7 @@ import { AutopilotModule } from './modules/autopilot/autopilot.module.js';
 import { ProspectsModule } from './modules/prospects/prospects.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
+import { BackgroundModule } from './background/background.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -43,6 +44,8 @@ import { PlatformModule } from './modules/platform/platform.module.js';
   imports: [
     ConfigModule,
     DatabaseModule,
+    // M19-01: the background-loop runner (runs the registered loops when PROCESS_ROLE is worker or all).
+    BackgroundModule,
     HealthModule,
     // M00-04: sign-in, sessions, companies, brands and people.
     IdentityModule,

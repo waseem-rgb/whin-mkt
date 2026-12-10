@@ -10,7 +10,7 @@
 //     after the pack's retention days, and with the contact on erasure.
 // Settings › Website tracking: the snippet, allowed domains, "Check install" (a mock: no network)
 // and when the script was last seen. content:view reads; content:edit changes. Agency: their brands.
-import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -28,6 +28,7 @@ import { ConsentBannerService } from './consent-banner.service.js';
 import { BROWSER_ID, domainAllowed, EVENT_NAME, EVENT_PROPS, hostOf, isBot, keyedHash, LINK_CODE, readDomain, readHitUtm, readPath, readProps, UUID } from './tracking-rules.js';
 import { allowedHost, brandScope, bumpStats, type HitMeta, limitKeyPart, NO_COMPANY, siteByKey, type SiteRef, type SiteSettings as Settings, upsertVisitor, type VisitorRow } from './tracking-store.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export type { HitMeta } from './tracking-store.js';
 
@@ -44,8 +45,7 @@ const PURGE_MINUTES = 60;
 export const HIT_LIMITS = { sitePerTenMinutes: 6000, visitorPerTenMinutes: 300, siteEventsPerTenMinutes: 3000, visitorEventsPerTenMinutes: 100 };
 
 @Injectable()
-export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
-  private timer: NodeJS.Timeout | null = null;
+export class SiteTrackingService implements OnModuleInit {
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -66,14 +66,7 @@ export class SiteTrackingService implements OnModuleInit, OnModuleDestroy {
         banner: await this.banners.publicBanner(client, site.brandId),
       };
     });
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      this.timer = setInterval(() => void this.purgeEverywhere().catch(() => undefined), PURGE_MINUTES * 60_000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'tracking.purge', everyMs: PURGE_MINUTES * 60_000, firstAfterMs: PURGE_MINUTES * 60_000, run: () => this.purgeEverywhere() });
   }
 
   private get webHost(): string {

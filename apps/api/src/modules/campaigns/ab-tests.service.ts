@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -36,6 +36,7 @@ import { ratePercent, verdict, type Verdict } from './ab-stats.js';
 import { CAMPAIGN_CHANNEL, dateOf, shiftLocal } from './activity-rules.js';
 import { type Audience, CampaignsService } from './campaigns.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const AB_DECISION = 'campaign.ab-decision';
 
@@ -108,9 +109,8 @@ const languageOf = (text: string): Language => (/[؀-ۿ]/.test(text) ? 'ar' : /[
  * (or the fallback) and RECORDS the send to the rest — nothing is sent before M06/M07.
  */
 @Injectable()
-export class AbTestsService implements OnModuleInit, OnModuleDestroy {
+export class AbTestsService implements OnModuleInit {
   private readonly logger = new Logger('AbTests');
-  private timer: NodeJS.Timeout | null = null;
   /** Where results come from until the real channels (M06/M07) replace it. */
   private source: AbResultsSource = new MockResultsSource();
 
@@ -156,16 +156,7 @@ export class AbTestsService implements OnModuleInit, OnModuleDestroy {
     });
     // MF3: a calendar move of the campaign moves its Draft and Scheduled tests too.
     this.campaigns.useAbTestShift((client, company, campaignId, days) => this.shiftWithCampaign(client, company, campaignId, days));
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => void this.runEverywhere().catch((error: Error) => this.logger.warn(`A/B test schedule failed: ${error.message.split('\n')[0]}`));
-      setTimeout(run, 7_000).unref();
-      this.timer = setInterval(run, 60_000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'campaigns.ab-tests', everyMs: 60_000, firstAfterMs: 7_000, run: () => this.runEverywhere() });
   }
 
   /** Tests only: another results source (the real channels replace the mock the same way). */

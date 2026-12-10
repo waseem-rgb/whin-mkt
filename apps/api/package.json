@@ -7,6 +7,8 @@
     "dev": "nest start --watch",
     "build": "tsc -p tsconfig.check.json && nest build",
     "start": "NODE_ENV=production node dist/main.js",
+    "start:worker": "NODE_ENV=production PROCESS_ROLE=worker node dist/worker.js",
+    "worker": "nest start --watch --entryFile worker",
     "test": "vitest run",
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",

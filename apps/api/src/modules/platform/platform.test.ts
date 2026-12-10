@@ -96,11 +96,14 @@ describe('platform admin portal (/v1/platform) and pilot mode', () => {
     await owner.get('/v1/platform/overview').expect(404);
     await owner.get('/v1/platform/companies').expect(404);
     await owner.put('/v1/platform/sign-up').send({ open: false }).expect(404);
+    await owner.get('/v1/platform/background').expect(404);
     expect((await owner.get('/v1/session').expect(200)).body.platformAdmin).toBe(false);
 
     const admin = await adminIn();
     expect((await admin.get('/v1/session').expect(200)).body.platformAdmin).toBe(true);
     const overview = (await admin.get('/v1/platform/overview').expect(200)).body;
+    // M19-01: the background loops' health, for platform admins only.
+    expect(Array.isArray((await admin.get('/v1/platform/background').expect(200)).body.items)).toBe(true);
     expect(overview).toMatchObject({ companies: expect.any(Number), users: expect.any(Number), recentSignUps: expect.any(Number), signUp: { open: true, source: 'env' }, pilotMode: true });
     const companies = (await admin.get('/v1/platform/companies').expect(200)).body.items;
     expect(companies.find((item: { id: string }) => item.id === LOTUS_ID)).toMatchObject({ name: 'Lotus Retail', country: 'IN', ownerEmail: LOTUS_OWNER, status: 'active' });

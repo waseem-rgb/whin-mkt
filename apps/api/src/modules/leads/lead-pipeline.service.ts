@@ -12,7 +12,7 @@
 //    CRM (and updated there on new activity); the CRM's lead.accepted / lead.rejected /
 //    deal.stage_changed webhooks set the sales status back here — the CRM wins (WD-68).
 // Everything is audited and goes on the lead's own timeline (pipeline.lead_events).
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -49,9 +49,9 @@ import {
   type Stage,
 } from './pipeline-rules.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const SLA_ALERT = 'lead.sla-breach';
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const JOB_EVERY_MS = 30_000;
 const OPEN = `('new', 'working', 'qualified')`;
 const CONTACT_KINDS = ['call', 'email', 'whatsapp', 'sms', 'meeting', 'other'] as const;
@@ -146,9 +146,8 @@ const isOpen = (status: string) => ['new', 'working', 'qualified'].includes(stat
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 
 @Injectable()
-export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
+export class LeadPipelineService implements OnModuleInit {
   private readonly logger = new Logger('LeadPipeline');
-  private timer: NodeJS.Timeout | null = null;
   /** Other jobs run on the same timer (the auto-reply queue registers itself). */
   private readonly jobs: ((tenantId: string, now: Date) => Promise<unknown>)[] = [];
 
@@ -189,13 +188,7 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
     for (const type of ['lead.accepted', 'lead.rejected', 'deal.stage_changed']) {
       this.integrations.onInbound('crm', type, (client, tenantId, event, now) => this.fromCrm(client, event, now));
     }
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Lead jobs failed: ${error.message.split('\n')[0]}`)), JOB_EVERY_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'leads.jobs', everyMs: JOB_EVERY_MS, firstAfterMs: JOB_EVERY_MS, run: () => this.tick() });
   }
 
   /** The auto-reply queue (and later jobs) run on the pipeline's timer. */

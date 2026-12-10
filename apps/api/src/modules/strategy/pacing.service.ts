@@ -7,7 +7,7 @@
 // Suggested fix: a deterministic rule (no model call, no AI cost) proposes moving the overshoot from
 // the line with the most room; it is an AI chip (Strategist agent) whose Accept opens a CHANGE
 // REQUEST on the approved plan (never an edit of the locked plan); Dismiss and Undo as M02-03.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
@@ -22,11 +22,11 @@ import { PlansService } from '../planning/plans.service.js';
 import { SpendService } from '../spend/spend.service.js';
 import { type BudgetMove, forecastLine, lineDates, type PacedLine, type PacingLevel, suggestMove } from './pacing-rules.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const PACING_ALERT = 'planning.pacing-alert';
 export const BUDGET_MOVE = 'plan_budget_move';
 const NOBODY = '00000000-0000-0000-0000-000000000000';
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const STRATEGIST = AGENTS.strategist.name;
 
@@ -53,9 +53,8 @@ export type AlertView = {
 type PlanRow = { id: string; name: string; starts_on: string; ends_on: string; owner_id: string; owner_name: string; brand_id: string | null; pending_version_id: string | null };
 
 @Injectable()
-export class PacingService implements OnModuleInit, OnModuleDestroy {
+export class PacingService implements OnModuleInit {
   private readonly logger = new Logger('Pacing');
-  private timer: NodeJS.Timeout | null = null;
   private readonly checkedOn = new Map<string, string>();
   /** Tests only: the company's "today" for forecasts (null: the real date in the company's time zone). */
   testToday: string | null = null;
@@ -131,14 +130,7 @@ export class PacingService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Pacing check failed: ${error.message.split('\n')[0]}`)), CHECK_EVERY_MS);
-    this.timer.unref();
-    setTimeout(() => void this.tick().catch(() => undefined), 10_000).unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'strategy.pacing', everyMs: CHECK_EVERY_MS, firstAfterMs: 10_000, run: () => this.tick() });
   }
 
   /** The daily run: each company with an approved plan, once a day. */

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -42,6 +42,7 @@ import {
 } from './campaign-rules.js';
 import { CAMPAIGN_CHANNEL, isCost, MESSAGING_TYPES } from './activity-rules.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 type Row = {
   id: string;
@@ -133,9 +134,8 @@ const CSV_HEADERS: Record<Language, string[]> = {
  * Running → Completed by the dates in the company's time zone. Every write: activity log + audit.
  */
 @Injectable()
-export class CampaignsService implements OnModuleInit, OnModuleDestroy {
+export class CampaignsService implements OnModuleInit {
   private readonly logger = new Logger('Campaigns');
-  private timer: NodeJS.Timeout | null = null;
   private abTestShift: AbTestShift | null = null;
 
   constructor(
@@ -161,16 +161,7 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
       for (const row of rows) out.set(row.slot_id, [...(out.get(row.slot_id) ?? []), { id: row.id, name: row.name, status: row.status }]);
       return out;
     });
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => void this.scheduleEverywhere().catch((error: Error) => this.logger.warn(`Campaign schedule failed: ${error.message.split('\n')[0]}`));
-      setTimeout(run, 5_000).unref();
-      this.timer = setInterval(run, 60_000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'campaigns.schedule', everyMs: 60_000, firstAfterMs: 5_000, run: () => this.scheduleEverywhere() });
   }
 
   /** AbTestsService moves its tests with a calendar move (it owns the quiet-hours check). */

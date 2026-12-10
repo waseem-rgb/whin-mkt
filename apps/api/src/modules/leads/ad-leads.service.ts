@@ -12,7 +12,7 @@
 // signatures but never call a platform: reading a Meta / LinkedIn lead and polling are not built,
 // and stay off behind MESSAGING_PROVIDER_LIVE (WD-80).
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -28,6 +28,7 @@ import { type IntakeConsent, LeadIntakeService } from './lead-intake.service.js'
 import { mocksAllowed } from '../../mocks.js';
 import { companyActive } from '../platform/site-settings.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const PURPOSES: LedgerPurpose[] = ['email', 'whatsapp', 'sms', 'calls'];
@@ -40,7 +41,6 @@ const DEFAULT_CONSENT_MAP: Record<AdPlatform, Record<string, LedgerPurpose[]>> =
 };
 const POLL_EVERY_MS = 5 * 60_000;
 const JOB_EVERY_MS = 60_000;
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const NAME = /^[A-Za-z0-9_ .:/-]{1,100}$/;
 
 type ConnectionRow = {
@@ -81,10 +81,9 @@ export function healthOf(row: Pick<ConnectionRow, 'status' | 'last_lead_at' | 'l
 }
 
 @Injectable()
-export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
+export class AdLeadsService implements OnModuleInit {
   private readonly logger = new Logger('AdLeads');
   private readonly box: SecretBox;
-  private timer: NodeJS.Timeout | null = null;
   /** The mock platforms' own lead lists (what "Poll now" finds), per connection. On this computer only. */
   private readonly mockPlatform = new Map<string, AdLead[]>();
 
@@ -98,13 +97,7 @@ export class AdLeadsService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit(): void {
-    if (!background) return;
-    this.timer = setInterval(() => void this.pollDue().catch((error: Error) => this.logger.warn(`Ad lead backfill failed: ${error.message.split('\n')[0]}`)), JOB_EVERY_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'leads.ad-backfill', everyMs: JOB_EVERY_MS, firstAfterMs: JOB_EVERY_MS, run: () => this.pollDue() });
   }
 
   private context(tenantId: string, id: string, what: 'secret' | 'verify'): string {
