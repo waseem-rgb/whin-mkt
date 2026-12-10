@@ -65,8 +65,37 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M19-01 | Major | Worker closes the DB pool (Database.onModuleDestroy) before BackgroundLoopsService waits for running loops; leases stay held 10 min after each deploy, loops stall, release.sh worker gate can fail; job 'done' update can fail and the job runs twice | | Open |
+| 2 | M19-05 | Major | /health/worker counts a busy fast loop (eventlog.deliver 1 s, segments.queue 2 s) as overdue after 3 intervals even while its lease is held; health flaps and the deploy gate can fail | | Open |
+| 3 | M19-04 | Major | Cache fill races an invalidation: wrap() can SET an old consent value after clearContact deleted it, serving stale consent up to the 60 s TTL; a failed del only disables the cache for 5 s (latent: no send path uses forCompliance yet) | | Open |
+| 4 | M19-02 | Minor | Jobs reclaimed after an expired lock ignore max_attempts; a job that kills the worker retries forever | | Open |
+| 5 | M19-02 | Minor | 20 jobs claimed with one 10-min lock and run in sequence; with 2+ workers the tail of a long batch can be reclaimed and run twice | | Open |
+| 6 | M19-02 | Minor | Idempotency key unique across all companies (should be per tenant); empty SELECT after cleanup throws | | Open |
+| 7 | M19-01 | Minor | Leases are not renewed during long runs; with 2 workers a run longer than its lease runs twice | | Open |
+| 8 | M19-07 | Minor | Email channel Test send, ads audience uploads and push providers are not checked against the data region | | Open |
+| 9 | M19-07 | Minor | AI region rule now uses data_region (india for all), moving UAE companies' AI processing to India; needs the advisor confirmation WD-237 asks for | | Open |
+| 10 | M19-03 | Minor | Event delivery waits on the oldest open write transaction in the whole database; document it and show it on Background work | | Open |
+| 11 | M19-05 | Minor | After a rollback to a pre-M19 release the event-log triggers keep writing with no retention loop; RUNBOOK note or purge on rollback | | Open |
+| 12 | M19-02 | Minor | Platform retryJob/cancelJob update and audit entry are not in one transaction | | Open |
 
 ## Decision
 
 Change the line at the top to `Result: Passed` only when no Blocker or Major issue is open and the hand test has passed.
+
+## Fresh review, 11 Dec 2026 (reviewer who did not build M19)
+
+Verdict: fix before deploying. Two major worker problems: graceful shutdown does not work, and the worker health gate is fragile. Together they can fail the release.sh gate during a normal deploy and stall loops for up to 10 minutes. Issue 3 is a latent compliance risk. The rest are minor or not yet reachable from a send path.
+
+Method: read-only review of 6e382d6..2ce28d1 (code, migrations, deploy scripts, tracker criteria). Tests were not run, because another builder shared the database.
+
+Checked and fine:
+- RLS on eventlog.events and eventlog.cursors; the whinmkt_app grants and the only_erase trigger; the SECURITY DEFINER helpers return only ids and counts.
+- Every cache key includes the company id; the profile endpoint re-checks brand access after a cache hit; NOTIFY fires on commit.
+- Event-log cursors (xid8 plus snapshot xmin) are correct; subscribers retry per company; journeys capture is de-duplicated.
+- Erasure and retention follow the country pack.
+- Lease UPDATE is conditional; job claims use SKIP LOCKED and the database clock.
+- release.sh migrates once, sets previous before go-live, rolls back to pre-M19 releases, and keeps images for rollback.
+- The worker healthcheck uses the heartbeat file.
+- The load kit refuses production and remote databases.
+- The data region is enforced in the sending gate, SendsService.deliver and messaging, with failover; the PATCH is audited.
+- UI uses whin-ui components and tokens; EN/AR/HI key counts match.
