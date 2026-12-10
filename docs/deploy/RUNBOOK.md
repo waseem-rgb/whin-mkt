@@ -126,6 +126,21 @@ bash /opt/whin-mkt/current/deploy/scripts/release.sh status
 
 After you edit `/opt/whin-mkt/.env.prod` by hand, use `$DC up -d --force-recreate api worker web`. A plain `restart` does not read the new values.
 
+### Events arrive late: a long open transaction (M19-03)
+
+Event delivery (`eventlog.deliver`) hands out only events whose transaction finished before the
+oldest transaction still open in the database began. One write transaction left open anywhere (a
+stuck request, a long import, a `psql` session with `BEGIN` and no `COMMIT`) therefore holds back the
+events of **every** company until it ends; nothing is lost, they arrive late. Platform admin ›
+Background work shows **Oldest open database change**; more than a minute is a warning. To find it:
+
+```
+$DC exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT pid, usename, application_name, state, now() - xact_start AS open_for, left(query, 80) AS query FROM pg_stat_activity WHERE backend_xid IS NOT NULL ORDER BY xact_start"'
+```
+
+If it is a stuck session, end it with `SELECT pg_terminate_backend(<pid>)` (its change is undone);
+event delivery catches up within seconds.
+
 ## 6. Change the test-mailbox password
 
 ```

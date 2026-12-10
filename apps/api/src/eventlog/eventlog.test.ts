@@ -170,4 +170,20 @@ describe('event log and subscribers (M19-03)', () => {
     expect((await asAdmin((db) => db.query('SELECT 1 FROM scoring.scores WHERE contact_id = $1', [contact]))).rowCount).toBeGreaterThan(0);
     await asAdmin((db) => db.query(`DELETE FROM journeys.events WHERE contact_id = $1`, [contact]));
   });
+
+  it('fix 10: platform admins see how long the oldest open write transaction has been running (delivery waits for it)', async () => {
+    const pg = (await import('pg')).default;
+    const holder = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_current_xact_id()');
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      expect(await log.oldestOpenTransactionSeconds()).toBeGreaterThanOrEqual(1);
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+    }
+  });
 });
+
