@@ -37,21 +37,20 @@ export type AgentRow = {
   locked: boolean;
   isDefault: boolean;
 };
-export type UsageRow = { agent: string; calls: number; inputTokens: number; outputTokens: number; cost: string };
+/** WD-228: no provider, model, region, budget, tokens or cost on the client's page. */
 export type AiSettingsAnswer = {
-  provider: { id: string; model: string; region: string; fallbacks: string[] };
+  aiAvailable: boolean;
   companyCountry: string;
   currency: string;
   timeZone: string;
-  settings: { piiRedaction: boolean; aiProcessing: 'in-region-only' | 'allow-outside-region'; monthlyBudget: string; budgetIsDefault: boolean };
+  settings: { piiRedaction: boolean };
   agents: AgentRow[];
-  usage: { month: string; total: UsageRow; byAgent: UsageRow[] };
 };
 export type RunStep = { seq: number; kind: 'model' | 'tool'; tool: string | null; outcome: string; outcomeCode: string | null; inputTokens: number; outputTokens: number; cost: string; output: unknown };
 export type RunAnswer = { id: string; status: string; dryRun: boolean; outcomeCode: string | null; answer: { summary?: string } | null; cost: string; steps: RunStep[] };
 
-const BUDGET = /^\d{1,10}(\.\d{1,2})?$/;
 const WHOLE = /^\d{1,8}$/;
+const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
 
 const AGENT_KEYS: Record<string, MessageKey> = {
   strategist: 'ai.agent.strategist',
@@ -97,24 +96,6 @@ const OUTCOME_TONES: Record<string, Tone> = {
   refused: 'error',
 };
 
-/** Micro-dollars to "0.0123" (4 decimals for small AI costs). */
-function usd(value: string): string {
-  const [whole, fraction = ''] = value.split('.');
-  return `${whole}.${(fraction + '0000').slice(0, 4)}`;
-}
-
-/** "$0.0121" kept left to right inside Arabic text (Unicode isolates). */
-const dollars = (value: string) => `⁦$${value}⁩`;
-
-function budgetShare(used: string, budget: string): number {
-  const units = (value: string) => {
-    const [whole, fraction = ''] = value.split('.');
-    return Number(whole) * 10_000 + Number((fraction + '0000').slice(0, 4));
-  };
-  const total = units(budget);
-  return total === 0 ? 100 : Math.min(100, Math.round((units(used) / total) * 100));
-}
-
 /**
  * Settings → AI & agents (M02-01, M02-04, M02-05): the provider in use, the company's AI settings,
  * this month's usage, each agent's autonomy and daily caps (the Compliance guard always on) and,
@@ -124,7 +105,7 @@ export function AiSettings(props: { initial: AiSettingsAnswer; canEdit: boolean;
   const { t } = useI18n();
   const toast = useToast();
   const [data, setData] = useState(props.initial);
-  const [draft, setDraft] = useState({ ...props.initial.settings, monthlyBudget: props.initial.settings.monthlyBudget });
+  const [draft, setDraft] = useState(props.initial.settings);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<AgentRow | null>(null);
@@ -133,14 +114,10 @@ export function AiSettings(props: { initial: AiSettingsAnswer; canEdit: boolean;
 
   async function save(event?: FormEvent) {
     event?.preventDefault();
-    if (!BUDGET.test(draft.monthlyBudget.trim())) {
-      setErrors({ monthlyBudget: t('ai.settings.budgetInvalid') });
-      return;
-    }
     setBusy(true);
     const result = await api<AiSettingsAnswer>('/v1/ai/settings', {
       method: 'PATCH',
-      body: { piiRedaction: draft.piiRedaction, aiProcessing: draft.aiProcessing, monthlyBudget: draft.monthlyBudget.trim() },
+      body: { piiRedaction: draft.piiRedaction },
     });
     setBusy(false);
     if (!result.ok) {
@@ -154,9 +131,6 @@ export function AiSettings(props: { initial: AiSettingsAnswer; canEdit: boolean;
     toast.show({ tone: 'success', message: t('ai.settings.saved') });
   }
 
-  const providerName = data.provider.id === 'off' ? t('ai.provider.off') : data.provider.id === 'fake' ? t('ai.provider.fake') : data.provider.id;
-  const used = data.usage.total.cost;
-  const share = budgetShare(used, data.settings.monthlyBudget);
 
   const status = (row: AgentRow) =>
     row.locked ? (
@@ -185,50 +159,13 @@ export function AiSettings(props: { initial: AiSettingsAnswer; canEdit: boolean;
     },
   ];
 
-  // Only agents that made calls this month (phones would otherwise show 8 empty cards).
-  const usageRows = data.usage.byAgent;
-  const usageColumns: GridColumn<UsageRow>[] = [
-    { id: 'agent', header: t('ai.agents.agent'), value: (row) => t(agentKey(row.agent)), mobile: 'title' },
-    { id: 'calls', header: t('ai.usage.calls'), value: (row) => row.calls, render: (row) => number(row.calls), align: 'end', mobile: true },
-    { id: 'tokens', header: t('ai.usage.tokens'), value: (row) => row.inputTokens + row.outputTokens, render: (row) => number(row.inputTokens + row.outputTokens), align: 'end', mobile: true },
-    { id: 'cost', header: t('ai.usage.cost'), value: (row) => row.cost, render: (row) => <span className="num ltr">{`$${usd(row.cost)}`}</span>, align: 'end', mobile: 'subtitle' },
-  ];
-
   return (
     <div className="settings-stack">
       <form className="settings-form" noValidate onSubmit={(event) => void save(event)}>
         <Card title={t('ai.settings.title')} icon="settings">
           <p className="muted settings-note">{readOnly ? t('ai.ownerOnly') : t('ai.settings.intro')}</p>
-          <Fieldset legend={t('ai.provider.title')}>
-            <ReadOnlyField label={t('ai.provider.inUse')} value={providerName} help={t('ai.provider.help')} />
-            <ReadOnlyField
-              label={t('ai.provider.region')}
-              value={data.provider.region === 'local' ? t('ai.region.local') : data.provider.region.toUpperCase()}
-              help={t('ai.provider.regionHelp', { country: data.companyCountry })}
-            />
-          </Fieldset>
+          {!data.aiAvailable && <p className="settings-note">{t('ai.unavailable')}</p>}
           <Fieldset legend={t('ai.settings.privacy')}>
-            <SelectField
-              label={t('ai.settings.processing')}
-              value={draft.aiProcessing}
-              readOnly={readOnly}
-              help={t('ai.settings.processingHelp')}
-              options={[
-                { value: 'in-region-only', label: t('ai.processing.inRegion') },
-                { value: 'allow-outside-region', label: t('ai.processing.outside') },
-              ]}
-              onChange={(event) => setDraft({ ...draft, aiProcessing: event.target.value as AiSettingsAnswer['settings']['aiProcessing'] })}
-            />
-            <TextField
-              label={t('ai.settings.budget')}
-              help={t('ai.settings.budgetHelp')}
-              inputMode="decimal"
-              dir="ltr"
-              value={draft.monthlyBudget}
-              readOnly={readOnly}
-              error={errors.monthlyBudget}
-              onChange={(event) => setDraft({ ...draft, monthlyBudget: event.target.value })}
-            />
             <CheckboxField
               label={t('ai.settings.redaction')}
               checked={draft.piiRedaction}
@@ -246,20 +183,6 @@ export function AiSettings(props: { initial: AiSettingsAnswer; canEdit: boolean;
           )}
         </Card>
       </form>
-
-      <Card title={t('ai.usage.title', { month: data.usage.month })} icon="reports">
-        <ProgressMeter
-          label={t('ai.usage.budget')}
-          value={share}
-          valueText={t('ai.usage.ofBudget', { used: dollars(usd(used)), budget: dollars(data.settings.monthlyBudget) })}
-          tone={share >= 100 ? 'error' : share >= 80 ? 'warning' : undefined}
-        />
-        {usageRows.length ? (
-          <DataGrid label={t('ai.usage.title', { month: data.usage.month })} columns={usageColumns} rows={usageRows} rowKey={(row) => row.agent} rowLabel={(row) => t(agentKey(row.agent))} />
-        ) : (
-          <p className="muted settings-note">{t('ai.usage.none')}</p>
-        )}
-      </Card>
 
       <Card title={t('ai.agents.title')} icon="users-roles">
         <p className="muted settings-note">{t('ai.agents.intro')}</p>
@@ -310,7 +233,7 @@ function AgentSheet(props: { row: AgentRow; currency: string; onClose: () => voi
     const problems: Record<string, string> = {};
     if (!WHOLE.test(actions.trim())) problems.dailyActions = t('ai.agents.wholeNumber');
     if (!WHOLE.test(sends.trim())) problems.dailySends = t('ai.agents.wholeNumber');
-    if (!BUDGET.test(spend.trim())) problems.dailySpend = t('ai.agents.amount');
+    if (!AMOUNT.test(spend.trim())) problems.dailySpend = t('ai.agents.amount');
     if (Object.keys(problems).length) {
       setErrors(problems);
       return;
@@ -410,7 +333,6 @@ function TestRun(props: { agents: AgentRow[] }) {
       render: (step) => <StatusChip tone={OUTCOME_TONES[step.outcome] ?? 'neutral'}>{t(outcomeKey(step.outcome))}</StatusChip>,
       mobile: 'subtitle',
     },
-    { id: 'tokens', header: t('ai.usage.tokens'), value: (step) => step.inputTokens + step.outputTokens, align: 'end', mobile: true },
   ];
 
   return (
@@ -434,7 +356,6 @@ function TestRun(props: { agents: AgentRow[] }) {
           </p>
           {run.answer?.summary && <p className="ai-run-summary">{run.answer.summary}</p>}
           <DataGrid label={t('ai.test.steps')} columns={stepColumns} rows={run.steps} rowKey={(step) => String(step.seq)} />
-          <p className="muted settings-note">{t('ai.test.cost', { cost: dollars(usd(run.cost)) })}</p>
         </div>
       )}
     </Card>

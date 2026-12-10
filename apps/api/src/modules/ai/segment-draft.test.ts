@@ -227,6 +227,8 @@ describe('M01-07 POST /v1/segments/draft', () => {
     } finally {
       await asAdmin((client) => client.query(`DELETE FROM ai.calls WHERE purpose = 'x'; DELETE FROM ai.company_settings`));
     }
+    // WD-228: AI works by default; a company the platform keeps in its region is refused with its own code.
+    await asAdmin((client) => client.query(`INSERT INTO ai.company_settings (tenant_id, ai_processing) VALUES ($1, 'in-region-only')`, [LOTUS_ID]));
     holder.use(new FakeAiProvider('us-fake', 'us'));
     const refused = await marketer.post('/v1/segments/draft').send({ prompt: 'Dubai customers' }).expect(403);
     expect(refused.body.error.code).toBe('ai_region_not_allowed');

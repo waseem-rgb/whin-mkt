@@ -72,7 +72,8 @@ export class AiSettingsService {
     const row = rows[0];
     return {
       piiRedaction: row?.pii_redaction ?? true,
-      aiProcessing: row?.ai_processing ?? 'in-region-only',
+      // WD-228: AI is on for every company by default (no region choice for clients).
+      aiProcessing: row?.ai_processing ?? 'allow-outside-region',
       monthlyBudget: twoDecimals(row?.monthly_budget ?? this.config.defaultMonthlyBudget),
       budgetIsDefault: row?.monthly_budget == null,
     };
@@ -137,21 +138,25 @@ export class AiSettingsService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const facts = await this.companyFacts(client, company.tenantId);
       const providers = this.holder.chain();
+      // WD-228: clients see whether AI is available, never the provider, model, region, tokens or cost.
+      const settings = await this.company(client);
       return {
-        provider: { id: this.holder.primary().id, model: this.holder.primary().model, region: this.holder.primary().region, fallbacks: providers.slice(1).map((item) => item.id) },
+        aiAvailable: providers.length > 0 && this.holder.primary().id !== 'off',
         companyCountry: facts.country,
         currency: facts.currency,
         timeZone: facts.timeZone,
-        settings: await this.company(client),
+        settings: { piiRedaction: settings.piiRedaction },
         agents: await this.agents(client),
-        usage: await this.usage(client, facts.timeZone),
       };
     });
   }
 
-  /** { piiRedaction?, aiProcessing?, monthlyBudget? (decimal USD, null = plan default) } */
+  /**
+   * { piiRedaction? } — WD-228: the processing region and the monthly AI budget are the platform's
+   * (server settings), not the client's: a client cannot change them here.
+   */
   async updateCompany(company: CompanyContext, body: unknown) {
-    const input = objectWithOnly(body, ['piiRedaction', 'aiProcessing', 'monthlyBudget']);
+    const input = objectWithOnly(body, ['piiRedaction']);
     const problems: { field: string; code: 'field_invalid' | 'invalid_choice' }[] = [];
     if (input.piiRedaction !== undefined && typeof input.piiRedaction !== 'boolean') problems.push({ field: 'piiRedaction', code: 'field_invalid' });
     if (input.aiProcessing !== undefined && input.aiProcessing !== 'in-region-only' && input.aiProcessing !== 'allow-outside-region') problems.push({ field: 'aiProcessing', code: 'invalid_choice' });

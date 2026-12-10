@@ -6,7 +6,7 @@
   "ai.ownerOnly": "Only an Owner can change these settings. You can see them.",
   "ai.settings.title": "AI settings",
   "ai.settings.intro": "How WHIN-MKT uses AI for your company. Agents act only through checked tools, within these settings.",
-  "ai.settings.privacy": "Privacy and budget",
+  "ai.settings.privacy": "Privacy",
   "ai.settings.processing": "Where AI may process your data",
   "ai.settings.processingHelp": "“Only in our region” refuses AI providers that process data outside your company’s country.",
   "ai.settings.budget": "Monthly AI budget (USD)",
@@ -99,5 +99,6 @@
   "ai.outcome.rejected": "Rejected",
   "ai.outcome.refused": "Refused",
   "ai.agent.copilot": "WHIN AI copilot",
-  "ai.agent.assistant": "Assistant (via MCP)"
+  "ai.agent.assistant": "Assistant (via MCP)",
+  "ai.unavailable": "AI is not available right now. Please contact support."
 }

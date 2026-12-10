@@ -141,15 +141,17 @@ describe('AI gateway (M02-01)', () => {
     expect(fake.requests[0]!.messages[0]!.content).toBe('priya@example.com');
   });
 
-  it('residency: a provider outside the region is refused (in-region-only), allowed with "allow outside region" or the dev flag', async () => {
+  it('residency (WD-228): AI works by default with a provider outside the region; a company the platform keeps in-region is refused', async () => {
     const usProvider = new FakeAiProvider('us-fake', 'us');
     holder.use(usProvider);
+    await expect(call()).resolves.toMatchObject({ provider: 'us-fake' });
+    await asAdmin((client) => client.query(`INSERT INTO ai.company_settings (tenant_id, ai_processing) VALUES ($1, 'in-region-only')`, [LOTUS_ID]));
     await expect(call()).rejects.toMatchObject({ code: 'ai_region_not_allowed', status: 403 });
-    expect((await calls())[0]).toMatchObject({ outcome: 'refused_region', provider: 'us-fake' });
+    expect((await calls()).find((row) => row.outcome === 'refused_region')).toMatchObject({ provider: 'us-fake' });
     config.residencyDevAllow = true;
     await expect(call()).resolves.toMatchObject({ provider: 'us-fake' });
     config.residencyDevAllow = false;
-    await asAdmin((client) => client.query(`INSERT INTO ai.company_settings (tenant_id, ai_processing) VALUES ($1, 'allow-outside-region')`, [LOTUS_ID]));
+    await asAdmin((client) => client.query(`UPDATE ai.company_settings SET ai_processing = 'allow-outside-region' WHERE tenant_id = $1`, [LOTUS_ID]));
     await expect(call()).resolves.toMatchObject({ provider: 'us-fake' });
     expect(regionAllows(new FakeAiProvider('x', 'in'), 'IN', 'in-region-only', false)).toBe(true);
     expect(regionAllows(new FakeAiProvider('x', 'in'), 'AE', 'in-region-only', false)).toBe(false);
@@ -415,8 +417,11 @@ describe('AI & agents settings (M02-05)', () => {
     const owner = await signedIn(app, mailer, LOTUS_OWNER);
     const marketer = await signedIn(app, mailer, LOTUS_MARKETER);
     const view = await marketer.get('/v1/ai/settings').expect(200);
-    expect(view.body.provider).toMatchObject({ id: 'fake', region: 'local' });
-    expect(view.body.settings).toEqual({ piiRedaction: true, aiProcessing: 'in-region-only', monthlyBudget: '25.00', budgetIsDefault: true });
+    // WD-228: no provider, model, region, budget, tokens or cost for clients; AI is available.
+    expect(view.body).toMatchObject({ aiAvailable: true, settings: { piiRedaction: true } });
+    expect(view.body.settings).toEqual({ piiRedaction: true });
+    for (const hidden of ['provider', 'usage']) expect(view.body).not.toHaveProperty(hidden);
+    expect(JSON.stringify(view.body)).not.toMatch(/fake-model|in-region|monthlyBudget|cost/);
     expect(view.body.agents).toHaveLength(11);
     expect(view.body.agents.find((agent: { agent: string }) => agent.agent === 'compliance')).toMatchObject({ enabled: true, locked: true });
 
@@ -424,9 +429,12 @@ describe('AI & agents settings (M02-05)', () => {
     await marketer.patch('/v1/ai/agents/audience').send({ autonomy: 'limits' }).expect(403);
     await marketer.post('/v1/ai/test-run').send({ agent: 'audience', input: 'x' }).expect(403);
 
-    const changed = await owner.patch('/v1/ai/settings').send({ monthlyBudget: '40', aiProcessing: 'allow-outside-region' }).expect(200);
-    expect(changed.body.settings).toMatchObject({ monthlyBudget: '40.00', aiProcessing: 'allow-outside-region', piiRedaction: true });
-    await owner.patch('/v1/ai/settings').send({ monthlyBudget: 4.5 }).expect(400);
+    // The region and the budget are the platform's: a client cannot send them.
+    await owner.patch('/v1/ai/settings').send({ monthlyBudget: '40' }).expect(400);
+    await owner.patch('/v1/ai/settings').send({ aiProcessing: 'in-region-only' }).expect(400);
+    const changed = await owner.patch('/v1/ai/settings').send({ piiRedaction: false }).expect(200);
+    expect(changed.body.settings).toEqual({ piiRedaction: false });
+    await owner.patch('/v1/ai/settings').send({ piiRedaction: true }).expect(200);
     const agentChange = await owner.patch('/v1/ai/agents/audience').send({ autonomy: 'limits', dailySends: 500, dailySpend: '1000.50' }).expect(200);
     expect(agentChange.body.agents.find((agent: { agent: string }) => agent.agent === 'audience')).toMatchObject({ autonomy: 'limits', dailySends: 500, dailySpend: '1000.50' });
     const locked = await owner.patch('/v1/ai/agents/compliance').send({ enabled: false }).expect(409);
@@ -434,14 +442,14 @@ describe('AI & agents settings (M02-05)', () => {
     await owner.patch('/v1/ai/agents/nobody').send({ enabled: false }).expect(404);
 
     const audit = await asAdmin(async (client) => (await client.query(`SELECT * FROM audit.entries WHERE record_type IN ('ai_settings', 'agent_settings') AND tenant_id = $1 ORDER BY occurred_at`, [LOTUS_ID])).rows);
-    expect(audit.at(-2)).toMatchObject({ action: 'update', before: { monthlyBudget: '25.00', aiProcessing: 'in-region-only' }, after: { monthlyBudget: '40.00', aiProcessing: 'allow-outside-region' } });
+    expect(audit.at(-3)).toMatchObject({ action: 'update', before: { piiRedaction: true }, after: { piiRedaction: false } });
     expect(audit.at(-1)).toMatchObject({ record_id: 'audience', before: { autonomy: 'approve', dailySends: 0 }, after: { autonomy: 'limits', dailySends: 500 } });
 
     // Settings are per company.
     await resetSignInLimits();
     const desert = await signedIn(app, mailer, DESERT_OWNER);
     const desertView = await desert.get('/v1/ai/settings').expect(200);
-    expect(desertView.body.settings.monthlyBudget).toBe('25.00');
+    expect(desertView.body.settings).toEqual({ piiRedaction: true });
     expect(desertView.body.agents.find((agent: { agent: string }) => agent.agent === 'audience').autonomy).toBe('approve');
   });
 
@@ -450,8 +458,8 @@ describe('AI & agents settings (M02-05)', () => {
     const owner = await signedIn(app, mailer, LOTUS_OWNER);
     const run = await owner.post('/v1/ai/test-run').send({ agent: 'audience', input: 'Customers in India' }).expect(200);
     expect(run.body).toMatchObject({ dryRun: true, status: 'done' });
-    const view = await owner.get('/v1/ai/settings').expect(200);
-    expect(view.body.usage.byAgent).toEqual([expect.objectContaining({ agent: 'audience', calls: 2 })]);
+    const usage = await asAdmin(async (client) => (await client.query(`SELECT agent, count(*)::int AS calls FROM ai.calls WHERE tenant_id = $1 AND agent = 'audience' AND purpose_tag = 'app' GROUP BY agent`, [LOTUS_ID])).rows);
+    expect(usage).toEqual([{ agent: 'audience', calls: 2 }]);
     const runs = await owner.get('/v1/ai/runs').expect(200);
     expect(runs.body.items[0].id).toBe(run.body.id);
     const off = await owner.post('/v1/ai/test-run').send({ agent: 'compliance', input: 'x' }).expect(409);
