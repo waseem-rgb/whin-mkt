@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 116 of 121 stories done (96%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 116
+**Progress:** 117 of 121 stories done (97%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 117
 
 ## Modules
 
@@ -27,7 +27,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
-| M19 | Platform core | P5 | Building | 2/7 | ███░░░░░░░ 29% | — | [guide](../docs/testing/M19-platform-core.md) |
+| M19 | Platform core | P5 | Building | 3/7 | ████░░░░░░ 43% | — | [guide](../docs/testing/M19-platform-core.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -284,7 +284,7 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | --- | --- | --- | --- | --- | --- | --- |
 | M19-01 | Background work in its own worker process | Must | L | Done | `story/M19-01-background-work-in-its-own-worker-proces` | 2026-12-10 |
 | M19-02 | Durable job queue | Must | M | Done | `story/M19-02-durable-job-queue` | 2026-12-10 |
-| M19-03 | Event log and subscribers | Must | L | Built | `story/M19-03-event-log-and-subscribers` |  |
+| M19-03 | Event log and subscribers | Must | L | Done | `story/M19-03-event-log-and-subscribers` | 2026-12-10 |
 | M19-04 | Fast cache for profiles and decisions | Must | M | Not started |  |  |
 | M19-05 | Worker processes in deployment | Must | M | Not started |  |  |
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Not started |  |  |
