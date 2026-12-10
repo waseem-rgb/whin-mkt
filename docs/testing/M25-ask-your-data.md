@@ -66,6 +66,20 @@ These steps use the **Ask** page (M25-01).
 | 3.5 | Sign in as the agency user (`agency@example.test`, company Lotus Retail) and ask `List all campaigns`. | "Only people who see every brand and money figures get answers written as free SQL…" | | |
 | 3.6 | Sign in to Desert Bloom (`owner@desertbloom.test`) and ask `How many leads did we get this year?`. | Only Desert Bloom's leads are counted (compare with Desert Bloom's **Leads** list); nothing from Lotus Retail. | | |
 
+## M25-04 · Answers as text, chart and table; dashboards; follow-ups
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | On **Ask**, ask `How many leads this year?`, then `Leads by campaign this year`, then `Leads per month this year`. | One number in large type; then a bar chart with a table of every campaign; then a line chart over the months with a table. Each answer has a short sentence above. | | |
+| 4.2 | With a screen reader (VoiceOver: Cmd+F5) move to a chart. | The chart reads as a table (category and value), and the answer's table has column headings. | | |
+| 4.3 | In the same conversation ask `and spend?`, then `what about last month?`, then `and by source?`. | Spend by campaign this year; then the same for last month; then grouped by source (metrics without a source drop it). | | |
+| 4.4 | Start a new conversation and do 4.3 in Hindi (`इस महीने अभियान के हिसाब से लीड्स`, `और खर्च?`, `और पिछले महीने?`) and Arabic (`العملاء المحتملون حسب الحملة هذا الشهر`, `وماذا عن الإنفاق؟`, `والشهر الماضي؟`). | The follow-ups change only what they name; answers in Hindi and Arabic. | | |
+| 4.5 | Make a dashboard in **Analytics → Dashboards** (shared with the company). Back on **Ask**, under an answered metric question click **Save to dashboard**, pick it, **Save**. | "Saved to …"; the dashboard shows a **Saved question** widget with the same answer, a **Show working** and a link to Ask your data. **Settings → Audit log** shows the dashboard update. | | |
+| 4.6 | Sign in as the agency user (company Lotus Retail) and open the shared dashboard. | The saved question is answered with the agency's rights: only its brands; a money question says money figures need the right to see budgets and spend. | | |
+| 4.7 | Switch to Arabic and open the dashboard again. | The saved question's answer is now in Arabic. | | |
+| 4.8 | A question with status **Can't answer yet** or **Refused**. | It has no **Save to dashboard** button. | | |
+| 4.9 | **Your questions**: reopen and delete a conversation. | As in 1.11 and 1.12. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -73,6 +87,7 @@ These steps use the **Ask** page (M25-01).
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Ask page (question, answer, chart, table, working) | | | | | | | | |
+| Dashboard with a saved question | | | | | | | | |
 | Metrics page | | | | | | | | |
 
 ## Sign-off

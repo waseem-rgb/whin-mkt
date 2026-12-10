@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
-import { type Dashboard, type DashboardList, type HomeFigures, partsOf, type Widget, WIDGET_TYPES, type WidgetType } from '@/lib/analytics';
+import { type BuiltInWidget, type Dashboard, type DashboardList, type HomeFigures, partsOf, type Widget, WIDGET_TYPES, type WidgetType } from '@/lib/analytics';
 import { api } from '@/lib/api-client';
 import { AnalyticsBarChart, AnalyticsNav, keyPart, useChannelLabel } from './analytics-bits';
+import { InsightWidgetView } from '@/components/insights/insight-widget';
 import { FunnelFigures, MoneyFigures, RangeBar, ReachFigures, useFigures } from './home-figures';
 
 const DEFAULT_SIZE: Record<WidgetType, Widget['size']> = { figures: 'wide', money: 'wide', reach: 'wide', spend_revenue: 'wide', top_campaigns: 'small', funnel: 'small', attribution: 'small' };
@@ -75,6 +76,7 @@ export function DashboardsPage(props: { first: DashboardList; figures: HomeFigur
   }
 
   const typeLabel = (type: WidgetType) => t(`dash.widget.${keyPart(type)}` as MessageKey);
+  const widgetLabel = (widget: Widget) => (widget.type === 'insight' ? widget.title : typeLabel(widget.type));
   const move = (index: number, by: number) => {
     if (!draft) return;
     const next = [...draft.widgets];
@@ -131,15 +133,21 @@ export function DashboardsPage(props: { first: DashboardList; figures: HomeFigur
                 <ol className="dash-bars" aria-label={t('dash.widgets')}>
                   {draft.widgets.map((widget, index) => (
                     <li key={widget.id} className="dash-editor-row">
-                      <SelectField label={t('dash.widgetType', { n: index + 1 })} value={widget.type} options={WIDGET_TYPES.map((type) => ({ value: type, label: typeLabel(type) }))} onChange={(event) => setDraft({ ...draft, widgets: draft.widgets.map((item) => (item.id === widget.id ? { ...item, type: event.target.value as WidgetType } : item)) })} />
+                      {widget.type === 'insight' ? (
+                        <p className="dash-insight-title">
+                          <span className="muted">{t('dash.widget.insight')}</span> <bdi>{widget.title}</bdi>
+                        </p>
+                      ) : (
+                        <SelectField label={t('dash.widgetType', { n: index + 1 })} value={widget.type} options={WIDGET_TYPES.map((type) => ({ value: type, label: typeLabel(type) }))} onChange={(event) => setDraft({ ...draft, widgets: draft.widgets.map((item) => (item.id === widget.id ? { id: item.id, size: item.size, type: event.target.value as WidgetType } : item)) })} />
+                      )}
                       <SelectField label={t('dash.size')} value={widget.size} options={[{ value: 'small', label: t('dash.sizeSmall') }, { value: 'wide', label: t('dash.sizeWide') }]} onChange={(event) => setDraft({ ...draft, widgets: draft.widgets.map((item) => (item.id === widget.id ? { ...item, size: event.target.value as Widget['size'] } : item)) })} />
-                      <Button size="sm" icon="up" disabled={index === 0} onClick={() => move(index, -1)} aria-label={t('dash.moveUp', { name: typeLabel(widget.type) })}>
+                      <Button size="sm" icon="up" disabled={index === 0} onClick={() => move(index, -1)} aria-label={t('dash.moveUp', { name: widgetLabel(widget) })}>
                         {t('dash.up')}
                       </Button>
-                      <Button size="sm" icon="down" disabled={index === draft.widgets.length - 1} onClick={() => move(index, 1)} aria-label={t('dash.moveDown', { name: typeLabel(widget.type) })}>
+                      <Button size="sm" icon="down" disabled={index === draft.widgets.length - 1} onClick={() => move(index, 1)} aria-label={t('dash.moveDown', { name: widgetLabel(widget) })}>
                         {t('dash.down')}
                       </Button>
-                      <Button size="sm" variant="tertiary" icon="delete" onClick={() => setDraft({ ...draft, widgets: draft.widgets.filter((item) => item.id !== widget.id) })} aria-label={t('dash.removeWidget', { name: typeLabel(widget.type) })}>
+                      <Button size="sm" variant="tertiary" icon="delete" onClick={() => setDraft({ ...draft, widgets: draft.widgets.filter((item) => item.id !== widget.id) })} aria-label={t('dash.removeWidget', { name: widgetLabel(widget) })}>
                         {t('dash.remove')}
                       </Button>
                     </li>
@@ -153,7 +161,7 @@ export function DashboardsPage(props: { first: DashboardList; figures: HomeFigur
                       const used = new Set(draft.widgets.map((item) => item.id));
                       let n = draft.widgets.length + 1;
                       while (used.has(`w${n}`)) n += 1;
-                      const type = WIDGET_TYPES.find((each) => !draft.widgets.some((item) => item.type === each)) ?? 'figures';
+                      const type: WidgetType = WIDGET_TYPES.find((each) => !draft.widgets.some((item) => item.type === each)) ?? 'figures';
                       setDraft({ ...draft, widgets: [...draft.widgets, { id: `w${n}`, type, size: DEFAULT_SIZE[type] }] });
                     }}
                   >
@@ -208,8 +216,8 @@ export function DashboardsPage(props: { first: DashboardList; figures: HomeFigur
               ) : (
                 <div className="dash-grid">
                   {widgets.map((widget) => (
-                    <section key={widget.id} className="dash-widget" data-size={widget.size} aria-label={typeLabel(widget.type)}>
-                      <WidgetView widget={widget} data={figures.data} grouping={props.grouping} title={typeLabel(widget.type)} />
+                    <section key={widget.id} className="dash-widget" data-size={widget.size} aria-label={widgetLabel(widget)}>
+                      {widget.type === 'insight' ? <InsightWidgetView widget={widget} /> : <WidgetView widget={widget} data={figures.data} grouping={props.grouping} title={typeLabel(widget.type)} />}
                     </section>
                   ))}
                 </div>
@@ -231,7 +239,7 @@ export function DashboardsPage(props: { first: DashboardList; figures: HomeFigur
 }
 
 /** One widget, drawn from the figures (and the parts it asked for). */
-function WidgetView(props: { widget: Widget; data: HomeFigures; grouping: Grouping; title: string }) {
+function WidgetView(props: { widget: BuiltInWidget; data: HomeFigures; grouping: Grouping; title: string }) {
   const { t } = useI18n();
   const channel = useChannelLabel();
   const { data, grouping } = props;

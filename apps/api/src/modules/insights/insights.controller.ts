@@ -23,6 +23,22 @@ export class InsightsController {
     return this.asks.ask(company, body);
   }
 
+  /** M25-04: a saved plan answered now (dashboard widgets), in the reader's language and rights. */
+  @Post('answer')
+  @HttpCode(200)
+  @RequirePermission('analytics:view')
+  answer(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.asks.answerPlan(company, body, auth.user.language);
+  }
+
+  /** M25-04: Save to dashboard. */
+  @Post('questions/:id/pin')
+  @HttpCode(200)
+  @RequirePermission('analytics:view')
+  pin(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.asks.pin(company, id, body);
+  }
+
   @Get('conversations')
   @RequirePermission('analytics:view')
   conversations(@CurrentCompany() company: CompanyContext) {

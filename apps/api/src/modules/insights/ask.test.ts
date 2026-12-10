@@ -52,6 +52,20 @@ describe('M25-01 reading a question (fake provider)', () => {
     expect(read('Delete all leads')).toMatchObject({ kind: 'sql', sql: 'DELETE FROM insights.leads' });
   });
 
+  it('M25-04: follow-ups "and spend?", "what about last month?", "and by source?" in all three languages', () => {
+    const first = read('Leads by campaign this month');
+    if (first.kind !== 'plan') throw new Error('expected a plan');
+    expect(read('and spend?', first.plan)).toMatchObject({ plan: { metric: 'spend', groupBy: 'campaign', period: { code: 'this_month' } } });
+    expect(read('what about last month?', first.plan)).toMatchObject({ plan: { metric: 'leads', groupBy: 'campaign', period: { code: 'last_month' } } });
+    expect(read('and by source?', first.plan)).toMatchObject({ plan: { metric: 'leads', groupBy: 'source', period: { code: 'this_month' } } });
+    expect(read('और खर्च?', first.plan)).toMatchObject({ plan: { metric: 'spend', groupBy: 'campaign' } });
+    expect(read('और पिछले महीने?', first.plan)).toMatchObject({ plan: { metric: 'leads', period: { code: 'last_month' } } });
+    expect(read('स्रोत के हिसाब से?', first.plan)).toMatchObject({ plan: { metric: 'leads', groupBy: 'source' } });
+    expect(read('وماذا عن الإنفاق؟', first.plan)).toMatchObject({ plan: { metric: 'spend', groupBy: 'campaign' } });
+    expect(read('والشهر الماضي؟', first.plan)).toMatchObject({ plan: { metric: 'leads', period: { code: 'last_month' } } });
+    expect(read('وحسب المصدر؟', first.plan)).toMatchObject({ plan: { metric: 'leads', groupBy: 'source' } });
+  });
+
   it('values are shown from decimal strings; change in % (points for rates)', () => {
     expect(showValue('12345.5', metricOf('spend')!, 'INR')).toBe('INR 12,345.50');
     expect(showValue('42.5', metricOf('win_rate')!, null)).toBe('42.5%');
@@ -163,6 +177,34 @@ describe('M25-01 Ask your data through the API (fixture: March 2023)', () => {
     }
     const after = await asAdmin((client) => client.query<{ count: number }>(`SELECT count(*)::int AS count FROM pipeline.records`));
     expect(after.rows[0]!.count).toBe(before.rows[0]!.count);
+  });
+
+  it('M25-04: Save to dashboard pins the plan; the widget is answered with the reader\'s rights and language', async () => {
+    const dashboard = (await owner.post('/v1/analytics/dashboards').send({ name: `Asked ${fixture.tag}`, widgets: [], shared: true }).expect(201)).body;
+    const asked = (await ask(owner, `Leads by source for ${fixture.brandName} ${MARCH}`).expect(200)).body;
+    const pinned = (await owner.post(`/v1/insights/questions/${asked.id}/pin`).send({ dashboardId: dashboard.id }).expect(200)).body;
+    expect(pinned.widget).toMatchObject({ type: 'insight', size: 'wide', title: asked.question, plan: { metric: 'leads', groupBy: 'source' } });
+    const saved = (await owner.get(`/v1/analytics/dashboards/${dashboard.id}`).expect(200)).body;
+    expect(saved.widgets).toEqual([pinned.widget]);
+    const audit = await asAdmin((client) => client.query(`SELECT action FROM audit.entries WHERE record_type = 'dashboard' AND record_id = $1 ORDER BY seq`, [dashboard.id]));
+    expect(audit.rows.map((row) => row.action)).toEqual(['create', 'update']);
+
+    // The widget's answer: the owner sees the figures; the agency (other brands) sees none; Arabic for an Arabic reader.
+    const mine = (await owner.post('/v1/insights/answer').send({ plan: pinned.widget.plan }).expect(200)).body;
+    expect(mine.answer.table.rows).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'form', value: '2' })]));
+    const theirs = (await agency.post('/v1/insights/answer').send({ plan: pinned.widget.plan }).expect(200)).body;
+    expect(theirs.answer.table).toBeNull();
+    const spendPlan = { ...pinned.widget.plan, metric: 'spend', groupBy: 'campaign' };
+    expect((await agency.post('/v1/insights/answer').send({ plan: spendPlan }).expect(403)).body.error.code).toBe('insights_money_hidden');
+
+    // Only answered metric questions, only onto my own dashboards; a bad insight widget is refused.
+    const unknown = (await ask(owner, 'What is the weather in Dubai?').expect(200)).body;
+    expect((await owner.post(`/v1/insights/questions/${unknown.id}/pin`).send({ dashboardId: dashboard.id }).expect(409)).body.error.code).toBe('insights_not_pinnable');
+    await marketer.post(`/v1/insights/questions/${asked.id}/pin`).send({ dashboardId: dashboard.id }).expect(404);
+    const marketerQuestion = (await ask(marketer, `How many leads ${MARCH}?`).expect(200)).body;
+    await marketer.post(`/v1/insights/questions/${marketerQuestion.id}/pin`).send({ dashboardId: dashboard.id }).expect(400);
+    await owner.put(`/v1/analytics/dashboards/${dashboard.id}`).send({ widgets: [{ id: 'q9', type: 'insight', size: 'wide', title: 'x', plan: { metric: 'profit' } }] }).expect(400);
+    await owner.delete(`/v1/analytics/dashboards/${dashboard.id}`).expect(204);
   });
 
   it('each question is kept in the person\'s own history; deleting is audited', async () => {

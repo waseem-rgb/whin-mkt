@@ -69,5 +69,14 @@
   "insights.ask.working.time": "Took {ms} ms, {rows} rows",
   "insights.ask.working.note": "AI note",
   "insights.ask.working.reason": "Why it was refused",
-  "insights.ask.aiNote": "The AI only read your question; the numbers and words come from your data."
+  "insights.ask.aiNote": "The AI only read your question; the numbers and words come from your data.",
+  "insights.pin.open": "Save to dashboard",
+  "insights.pin.dashboard": "Dashboard",
+  "insights.pin.save": "Save",
+  "insights.pin.cancel": "Cancel",
+  "insights.pin.saved": "Saved to {name}. It is answered again, with each reader's own rights, every time the dashboard opens.",
+  "insights.pin.none": "You have no dashboard of your own yet.",
+  "insights.pin.make": "Make a dashboard",
+  "insights.widget.loading": "Answering…",
+  "insights.widget.ask": "Ask a follow-up in Ask your data"
 }

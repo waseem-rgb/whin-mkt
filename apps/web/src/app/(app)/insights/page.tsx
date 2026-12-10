@@ -17,5 +17,5 @@ export default async function AskRoute() {
   if (!can(session, 'analytics:view')) return <NoAccess session={session} />;
   const list = await serverGet<{ items: ConversationSummary[] }>('/v1/insights/conversations');
   if (!list) return <ErrorState title={t('insights.failed')} />;
-  return <AskPage conversations={list.items} first={null} />;
+  return <AskPage conversations={list.items} first={null} canPin={can(session, 'campaigns:edit')} />;
 }
