@@ -2,12 +2,13 @@
 
 import { Button, buttonClass, ConfirmDialog, DataGrid, EmptyState, ErrorState, FilterSelect, PageHeader, StatusChip, SupportBanner, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatDate } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { type Prospect, type ProspectList, PROSPECT_STATUSES, STATUS_TONES, statusKey } from '@/lib/prospects';
-import { PlaceName, PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
+import { PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
 
 /**
  * M18-01 (WD-230): Leads › Prospects. The businesses saved from the finder, 25 a page; name,
@@ -17,6 +18,7 @@ import { PlaceName, PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-b
 export function ProspectListPage(props: { initial: ProspectList; canEdit: boolean; timeZone: string }) {
   const { t } = useI18n();
   const toast = useToast();
+  const router = useRouter();
   const [list, setList] = useState(props.initial);
   const [status, setStatus] = useState('');
   const [failed, setFailed] = useState(false);
@@ -88,6 +90,7 @@ export function ProspectListPage(props: { initial: ProspectList; canEdit: boolea
             rows={list.items}
             rowKey={(row) => row.id}
             rowLabel={name}
+            onRowOpen={(row) => router.push('/leads/prospects/' + row.id)}
             loading={busy}
             filters={
               <FilterSelect
@@ -103,7 +106,11 @@ export function ProspectListPage(props: { initial: ProspectList; canEdit: boolea
             }
             rowActions={props.canEdit ? (row) => (row.status === 'converted' ? [] : [{ id: 'remove', label: t('prospects.list.remove'), icon: 'delete', danger: true, onSelect: () => setRemoving(row) }]) : undefined}
             columns={[
-              { id: 'name', header: t('prospects.col.name'), value: name, render: (row) => (row.place ? <PlaceName place={row.place} /> : <span className="muted">{t('prospects.list.gone')}</span>), mobile: 'title' },
+              { id: 'name', header: t('prospects.col.name'), value: name, render: (row) => (
+                  <Link href={'/leads/prospects/' + row.id}>
+                    <bdi>{name(row)}</bdi>
+                  </Link>
+                ), mobile: 'title' },
               { id: 'status', header: t('prospects.col.status'), value: (row) => t(statusKey(row.status)), render: (row) => <StatusChip tone={STATUS_TONES[row.status]}>{t(statusKey(row.status))}</StatusChip>, mobile: 'subtitle' },
               { id: 'phone', header: t('prospects.col.phone'), value: (row) => row.place?.phone ?? '', render: (row) => <span dir="ltr" className="prospect-phone">{row.place?.phone ?? ''}</span>, mobile: true },
               { id: 'address', header: t('prospects.col.address'), value: (row) => row.place?.address ?? '', mobile: true },

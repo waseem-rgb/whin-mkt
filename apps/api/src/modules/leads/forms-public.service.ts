@@ -80,11 +80,20 @@ export type ViaResolver = (client: pg.PoolClient, found: { tenantId: string; bra
 @Injectable()
 export class FormsPublicService {
   private readonly logger = new Logger('FormsPublic');
-  private viaResolver: ViaResolver | null = null;
+  private readonly viaResolvers: ViaResolver[] = [];
 
-  /** M08-02: the pages module tells answers from its pages and pop-ups apart. */
+  /** M08-02: the pages module tells answers from its pages and pop-ups apart; M18-02: prospects from their invitation links. */
   onVia(resolver: ViaResolver): void {
-    this.viaResolver = resolver;
+    this.viaResolvers.push(resolver);
+  }
+
+  /** The first resolver that knows this `via` answers it. */
+  private async resolveVia(client: pg.PoolClient, found: { tenantId: string; brandId: string; formId: string }, via: string, now: Date): Promise<ViaResult | null> {
+    for (const resolver of this.viaResolvers) {
+      const result = await resolver(client, found, via, now);
+      if (result) return result;
+    }
+    return null;
   }
 
   constructor(
@@ -235,7 +244,7 @@ export class FormsPublicService {
         consentStatus: emailConsents.length ? (doubleOptIn ? 'pending' : 'recorded') : 'none',
         fingerprint: print,
       });
-      const via = tracking.via && this.viaResolver ? await this.viaResolver(client, { tenantId: found.tenant_id, brandId: found.brand_id, formId: found.id }, tracking.via, now) : null;
+      const via = tracking.via ? await this.resolveVia(client, { tenantId: found.tenant_id, brandId: found.brand_id, formId: found.id }, tracking.via, now) : null;
       const where = via?.proof ? ` on ${via.proof}` : tracking.page ? ` on ${tracking.page}` : '';
       const intakeInput: IntakeInput = {
         brandId: found.brand_id,

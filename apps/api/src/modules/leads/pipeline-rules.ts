@@ -34,6 +34,8 @@ export const SOURCES = [
   'directory',
   'click_to_whatsapp',
   'missed_call',
+  // M18-02: a prospect from the Google Maps business finder.
+  'business_finder',
   'website_chat',
   // M08-07: one source per lead site ('directory' is "Other directory").
   'site_indiamart',

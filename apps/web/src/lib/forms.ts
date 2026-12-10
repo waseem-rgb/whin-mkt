@@ -174,9 +174,9 @@ export function trackingFrom(search: URLSearchParams, page: string, referrer: st
   tracking.page = (search.get('page') || page).slice(0, 1000);
   const from = search.get('ref') || referrer;
   if (from) tracking.referrer = from.slice(0, 1000);
-  // M08-02 / M08-03: the landing page or pop-up the form is shown on (the API checks it).
+  // M08-02 / M08-03: the landing page or pop-up the form is shown on; M18-02: a prospect's invitation (pr_) (the API checks it).
   const via = search.get('via');
-  if (via && /^(lp_[A-Za-z0-9_-]{16,40}|pu_[0-9a-f-]{36}_[ab])$/.test(via)) tracking.via = via;
+  if (via && /^(lp_[A-Za-z0-9_-]{16,40}|pu_[0-9a-f-]{36}_[ab]|pr_[A-Za-z0-9_-]{32})$/.test(via)) tracking.via = via;
   return tracking;
 }
 

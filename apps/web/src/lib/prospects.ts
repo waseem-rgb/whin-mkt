@@ -53,3 +53,47 @@ export const STATUS_TONES: Record<ProspectStatus, 'success' | 'warning' | 'error
   do_not_contact: 'error',
   converted: 'success',
 };
+
+// M18-02: one prospect, worked one at a time.
+export const CALL_OUTCOMES = ['no_answer', 'busy', 'call_back', 'interested', 'not_interested', 'do_not_contact', 'wrong_number'] as const;
+export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+export const HAND_STATUSES = ['new', 'contacted', 'interested', 'not_interested', 'do_not_contact'] as const;
+export const CONSENT_CHANNELS = ['email', 'whatsapp', 'sms', 'calls'] as const;
+export const CONSENT_HOW = ['phone_call', 'in_person', 'email', 'whatsapp', 'written'] as const;
+
+export type ProspectDetail = Omit<Prospect, 'place'> & {
+  place: Place | null;
+  callCheck: { registries: { id: string; name: string }[]; mobile: boolean } | null;
+  calls: { id: string; outcome: CallOutcome; note: string | null; registryChecked: boolean; by: string; at: string }[];
+  invites: { id: string; form: { id: string; name: string }; by: string; at: string; usedAt: string | null; leadId: string | null }[];
+  consentWording: Record<string, string>;
+  canEdit: boolean;
+};
+
+const OUTCOME_KEYS: Record<CallOutcome, MessageKey> = {
+  no_answer: 'prospects.call.outcome.noAnswer',
+  busy: 'prospects.call.outcome.busy',
+  call_back: 'prospects.call.outcome.callBack',
+  interested: 'prospects.call.outcome.interested',
+  not_interested: 'prospects.call.outcome.notInterested',
+  do_not_contact: 'prospects.call.outcome.doNotContact',
+  wrong_number: 'prospects.call.outcome.wrongNumber',
+};
+export const outcomeKey = (outcome: CallOutcome): MessageKey => OUTCOME_KEYS[outcome];
+
+const CHANNEL_KEYS: Record<(typeof CONSENT_CHANNELS)[number], MessageKey> = {
+  email: 'prospects.convert.channel.email',
+  whatsapp: 'prospects.convert.channel.whatsapp',
+  sms: 'prospects.convert.channel.sms',
+  calls: 'prospects.convert.channel.calls',
+};
+export const channelKey = (channel: (typeof CONSENT_CHANNELS)[number]): MessageKey => CHANNEL_KEYS[channel];
+
+const HOW_KEYS: Record<(typeof CONSENT_HOW)[number], MessageKey> = {
+  phone_call: 'prospects.convert.how.phoneCall',
+  in_person: 'prospects.convert.how.inPerson',
+  email: 'prospects.convert.how.email',
+  whatsapp: 'prospects.convert.how.whatsapp',
+  written: 'prospects.convert.how.written',
+};
+export const howKey = (how: (typeof CONSENT_HOW)[number]): MessageKey => HOW_KEYS[how];
