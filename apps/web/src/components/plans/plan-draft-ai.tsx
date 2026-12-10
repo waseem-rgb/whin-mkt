@@ -13,6 +13,7 @@ import { api, fieldErrors } from '@/lib/api-client';
 import { channelKey, keyPart, metricKey } from '@/lib/plans';
 import { Money, PeriodText } from './plan-editors';
 
+type Period = { startsOn: string; endsOn: string };
 type Season = { id: string; name: string; kind: string; startsOn: string; endsOn: string; approximate: boolean; used: boolean };
 type DraftLine = { period: string; campaignName: string; channel: string; amount: string };
 export type PlanDraftView = {
@@ -44,7 +45,7 @@ const GOAL_METRICS = ['leads', 'mqls', 'sqls', 'won_deals', 'revenue'] as const;
  * and the seasons used (approximate dates labelled). "Use this draft" creates a Draft plan; the
  * person sends it for approval from the plan. Dismiss creates nothing.
  */
-export function PlanDraftAi(props: { currency: string; country: string; brands: { id: string; name: string }[]; brandRequired: boolean; grouping: Grouping; initial?: PlanDraftView | null }) {
+export function PlanDraftAi(props: { currency: string; country: string; brands: { id: string; name: string }[]; brandRequired: boolean; periods?: { quarter: Period | null; year: Period | null }; grouping: Grouping; initial?: PlanDraftView | null }) {
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -56,6 +57,8 @@ export function PlanDraftAi(props: { currency: string; country: string; brands: 
   const [endsOn, setEndsOn] = useState('');
   const [brandId, setBrandId] = useState(props.brandRequired ? (props.brands[0]?.id ?? '') : '');
   const [notes, setNotes] = useState('');
+  // The period the agent will plan for (the next fiscal quarter, or the fiscal year it starts in).
+  const suggested = periodType === 'year' ? (props.periods?.year ?? null) : periodType === 'quarter' ? (props.periods?.quarter ?? null) : null;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'draft' | 'use' | 'dismiss' | null>(null);
   const [draft, setDraft] = useState<PlanDraftView | null>(props.initial ?? null);
@@ -141,7 +144,14 @@ export function PlanDraftAi(props: { currency: string; country: string; brands: 
                 <DateField label={t('planning.field.endsOn')} value={endsOn} min={startsOn} required error={errors.endsOn} onChange={(e) => setEndsOn(e.target.value)} />
               </div>
             ) : (
-              <p className="plan-muted">{t('planning.field.periodFromFiscal')}</p>
+              <p className="plan-muted">
+                {t('planning.field.periodFromFiscal')}{' '}
+                {suggested && (
+                  <strong>
+                    <PeriodText startsOn={suggested.startsOn} endsOn={suggested.endsOn} />
+                  </strong>
+                )}
+              </p>
             )}
             <div className="plan-row plan-row-top">
               <TextField label={t('strategy.field.country')} value={props.country} readOnly dir="ltr" />

@@ -14,8 +14,13 @@ export default async function DraftPlanPage() {
   if (result.status !== 'signed-in') return <ErrorState title={t('planning.loadFailed')} />;
   const session = result.session;
   if (!can(session, 'plan:edit') || !can(session, 'agents:use') || !session.company) return <NoAccess session={session} />;
-  const brands = await serverGet<{ items: { id: string; name: string }[] }>('/v1/brands');
+  type Defaults = { draft: { startsOn: string; endsOn: string } | null };
+  const [brands, quarter, year] = await Promise.all([
+    serverGet<{ items: { id: string; name: string }[] }>('/v1/brands'),
+    serverGet<Defaults>('/v1/plans/defaults?periodType=quarter'),
+    serverGet<Defaults>('/v1/plans/defaults?periodType=year'),
+  ]);
   const scoped = session.brandIds;
   const usable = (brands?.items ?? []).filter((brand) => scoped === null || scoped.includes(brand.id));
-  return <PlanDraftAi currency={session.company.currency} country={session.company.country} brands={usable} brandRequired={scoped !== null} grouping={session.company.numberFormat ?? 'international'} />;
+  return <PlanDraftAi currency={session.company.currency} country={session.company.country} brands={usable} brandRequired={scoped !== null} periods={{ quarter: quarter?.draft ?? null, year: year?.draft ?? null }} grouping={session.company.numberFormat ?? 'international'} />;
 }

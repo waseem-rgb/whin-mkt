@@ -72,6 +72,16 @@ export function defaultPeriod(type: PeriodType, today: string, startMonth: numbe
   return { startsOn, endsOn };
 }
 
+/**
+ * M03-05: the period "Draft a plan with AI" suggests: the next fiscal quarter, or the fiscal year
+ * that quarter starts in. Shown on the page before drafting (same rule as the Strategist).
+ */
+export function draftPeriod(type: 'quarter' | 'year', today: string, startMonth: number): Period {
+  const thisQuarter = quarterOf(today, startMonth);
+  const next = quarterOf(iso(new Date(Date.parse(`${thisQuarter.endsOn}T00:00:00Z`) + 86_400_000)), startMonth);
+  return type === 'year' ? defaultPeriod('year', next.startsOn, startMonth) : { startsOn: next.startsOn, endsOn: next.endsOn };
+}
+
 /** Whether the dates match the period type: a whole fiscal year, a whole fiscal quarter, or any range up to two years. */
 export function periodFits(type: PeriodType, period: Period, startMonth: number): boolean {
   if (period.endsOn < period.startsOn) return false;

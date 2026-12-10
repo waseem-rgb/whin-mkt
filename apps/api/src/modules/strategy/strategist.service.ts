@@ -19,7 +19,7 @@ import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { toUnits } from '../identity/decimal-amount.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
-import { COUNT_METRICS, defaultPeriod, type GoalMetric, isDate, isMoney, METRICS, PERIOD_TYPES, type PeriodType, periodFits, quarterOf, quartersOf, targetOk } from '../planning/plan-rules.js';
+import { COUNT_METRICS, defaultPeriod, draftPeriod, type GoalMetric, isDate, isMoney, METRICS, PERIOD_TYPES, type PeriodType, periodFits, quarterOf, quartersOf, targetOk } from '../planning/plan-rules.js';
 import { PlansService } from '../planning/plans.service.js';
 import { SpendService } from '../spend/spend.service.js';
 import { cleanDraft, type DraftContext, type DraftIssue, type DraftRequest, explainPlanDraft, PLAN_DRAFT_EXAMPLE, EXAMPLE_REQUEST, EXAMPLE_SEASONS, type PlanDraftDoc, type Season, seasonsIn } from './plan-draft-rules.js';
@@ -254,12 +254,10 @@ export class StrategistService implements OnModuleInit {
       if (metric && (!targetOk(metric, target) || toUnits(target as string) === 0n)) problems.push({ field: 'goal.target', code: target === undefined ? 'field_required' : 'field_invalid' });
       if (!isMoney(input.budget) || toUnits(input.budget) === 0n) problems.push({ field: 'budget', code: input.budget === undefined ? 'field_required' : 'field_invalid' });
       const fiscal = info.fiscal_year_start_month as number;
-      // Default: the next quarter of the company's fiscal year.
-      const thisQuarter = quarterOf(info.today, fiscal);
-      const next = quarterOf(iso(new Date(Date.parse(`${thisQuarter.endsOn}T00:00:00Z`) + 86_400_000)), fiscal);
       const periodType = input.periodType === undefined ? 'quarter' : (PERIOD_TYPES as readonly string[]).includes(input.periodType as string) ? (input.periodType as PeriodType) : null;
       if (!periodType) problems.push({ field: 'periodType', code: 'invalid_choice' });
-      const suggested = periodType === 'year' ? defaultPeriod('year', next.startsOn, fiscal) : { startsOn: next.startsOn, endsOn: next.endsOn };
+      // Default: the next quarter of the company's fiscal year (or the fiscal year it starts in).
+      const suggested = draftPeriod(periodType === 'year' ? 'year' : 'quarter', info.today, fiscal);
       const startsOn = (input.startsOn ?? suggested.startsOn) as string;
       const endsOn = (input.endsOn ?? suggested.endsOn) as string;
       if (!isDate(startsOn)) problems.push({ field: 'startsOn', code: 'field_invalid' });
