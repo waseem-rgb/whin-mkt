@@ -16,6 +16,7 @@
     "db:reset": "pnpm --filter @whin-mkt/api db:reset",
     "build": "pnpm -r build",
     "test": "node scripts/run-tests.mjs",
+    "load:test": "node qa/load/run.mjs",
     "tracker": "node scripts/tracker.mjs",
     "story": "node scripts/story.mjs",
     "module": "node scripts/module.mjs",

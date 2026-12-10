@@ -78,3 +78,9 @@ disk). The worker count is `WHIN_WORKERS` at deploy time (default 1) or `docker 
 worker, then waits for `/health/worker`. Rollback restores both; to a release without a worker service
 it skips the worker (`has_worker`).
 
+
+## Load tests (M19-06)
+
+`pnpm load:test` (qa/load/run.mjs) measures the blueprint numbers on a separate `<db>_load` database
+with generated data and writes a report per run. Results on the Mac and the server sizes the targets
+need: [qa/load/README.md](../../qa/load/README.md).

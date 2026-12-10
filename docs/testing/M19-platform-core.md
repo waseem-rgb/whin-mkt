@@ -96,3 +96,18 @@ on the test server is part of the next deploy.)
 | 5.6 | Open `deploy/docker-compose.prod.yml`. | It has the services `redis`, `api` (`PROCESS_ROLE: api`), `worker` (`PROCESS_ROLE: worker`, a health check on the heartbeat file, 40 s to stop) and the rest as before. | | |
 | 5.7 | Open `docs/deploy/RUNBOOK.md` sections 2 and 3. | Deploy: migrate once, start api and worker, wait for the worker's loops, `WHIN_WORKERS=2` for more workers. Roll back: API and worker both go back. | | |
 
+
+---
+
+## M19-06 · Load-test kit for the blueprint numbers
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | With Docker running: `pnpm --filter @whin-mkt/api build`, then `pnpm load:test --people 5000 --messages 5000 --samples 200 --events 50`. | It prints the database `whinmkt_load`, generates 2 companies × 5,000 people, then four lines `Pass … Messages … / Profile lookup p95 / Event-to-action p95 / Decision p95` with the numbers and targets (1,000,000 per hour, 50 ms, 5 s, 100 ms). Takes about a minute. | | |
+| 6.2 | Open the report file named on the `report:` line (in `qa/load/reports/`). | The machine, the data size, a table of the four numbers with target and Pass/Fail, and the raw numbers. | | |
+| 6.3 | Run it again. | A second report file; the people are not generated again ("generated" lines do not appear). | | |
+| 6.4 | Check your normal app: sign in at http://localhost:3200 and open **Contacts**. | No "Load Test Co" data or "Person 1…" people anywhere: the kit only used its own database. | | |
+| 6.5 | Try `NODE_ENV=production pnpm load:test`. | It stops at once: "NODE_ENV is production: the load test never runs there." | | |
+| 6.6 | Try `DATABASE_URL=postgres://u:p@db.example.com/x DATABASE_APP_URL=postgres://u:p@db.example.com/x pnpm load:test`. | It stops at once: the database host is not this machine (use `--allow-test-server` only for a test server with generated data). | | |
+| 6.7 | Open `qa/load/README.md`. | How to run it, the results on this Mac (all four Pass) and the server size the targets need. | | |
+| 6.8 | Clean up: `docker compose exec postgres dropdb -U whinmkt whinmkt_load`. | The load database is gone; the app is unaffected. | | |

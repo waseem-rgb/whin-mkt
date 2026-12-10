@@ -13,3 +13,6 @@ next-env.d.ts
 *.tsbuildinfo
 .whin-ui-mkt-keep/
 /WHIN-MKT_Prototype.html
+
+# M19-06: load-test reports are written per run; the reference result is qa/load/reference-*.md
+qa/load/reports/
