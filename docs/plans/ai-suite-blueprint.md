@@ -432,7 +432,14 @@ The order follows the blueprint's own phases, starting from what WHIN-MKT alread
 | M38 | Pen-test firm, bug bounty, SOC 2 / ISO auditor | When selling to large companies |
 | M39 | Prices for tiers and usage | Before charging |
 
-## 8. Decisions for the owner
+## 8. Owner decisions, 11 Dec 2026 ("go with the recommendation")
+
+1. **Architecture:** keep the current stack and add the parts in §2, each behind an interface.
+2. **Order:** the phases above, starting with M19 Platform core.
+3. **Spend:** paid provider accounts are asked for one by one as each module reaches them; nothing is bought without the owner.
+4. **M18:** stays open for the owner's hand test; M19 starts alongside.
+
+## Decisions as first asked
 
 1. **Architecture.** Keep the current stack and add the parts in §2 (recommended), or rewrite onto the blueprint's full stack (Kafka, Flink, Temporal, ClickHouse, microservices, Kubernetes)?
 2. **Order.** Follow the phases above (recommended: real channels and data first, because agents and AI are only as good as what actually gets sent and measured), or start with a different module?
