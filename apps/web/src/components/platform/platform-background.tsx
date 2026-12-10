@@ -1,7 +1,7 @@
 'use client';
 
 // M19-01: the platform admin's view of the background loops (sending, journeys, checks…).
-import { DataGrid, EmptyState, PageHeader, StatusChip } from '@whinora/whin-ui';
+import { Card, DataGrid, EmptyState, PageHeader, StatusChip } from '@whinora/whin-ui';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { PlatformNav } from './platform-admin';
@@ -22,6 +22,9 @@ export type LoopHealth = {
   overdue: boolean;
 };
 
+/** M19-03: an event-log subscriber's progress over all companies. */
+export type SubscriberHealth = { name: string; companies: number; delivered: number; failing: number; lastError: string | null; lastDeliveryAt: string | null };
+
 type T = ReturnType<typeof useI18n>['t'];
 
 function every(t: T, ms: number): string {
@@ -30,7 +33,7 @@ function every(t: T, ms: number): string {
   return t('platform.background.seconds', { n: Math.round(ms / 1000) });
 }
 
-export function PlatformBackground(props: { items: LoopHealth[] }) {
+export function PlatformBackground(props: { items: LoopHealth[]; subscribers: SubscriberHealth[] }) {
   const { t } = useI18n();
   const overdue = props.items.filter((item) => item.overdue).length;
   return (
@@ -92,6 +95,30 @@ export function PlatformBackground(props: { items: LoopHealth[] }) {
           },
         ]}
       />
+      <Card title={t('platform.background.subscribers')}>
+        <DataGrid
+          label={t('platform.background.subscribers')}
+          rows={props.subscribers}
+          rowKey={(row) => row.name}
+          empty={<EmptyState title={t('platform.background.noSubscribers')} />}
+          rowTone={(row) => (row.failing > 0 ? 'warning' : undefined)}
+          columns={[
+            { id: 'name', header: t('platform.background.col.subscriber'), value: (row) => row.name, render: (row) => <span className="ltr">{row.name}</span>, sortable: true, mobile: 'title' },
+            { id: 'companies', header: t('platform.background.col.companies'), value: (row) => row.companies, align: 'end', sortable: true },
+            { id: 'delivered', header: t('platform.background.col.delivered'), value: (row) => row.delivered, align: 'end', sortable: true, mobile: true },
+            {
+              id: 'failing',
+              header: t('platform.background.col.failing'),
+              value: (row) => row.failing,
+              render: (row) => (row.failing > 0 ? <StatusChip tone="warning">{t('platform.background.failingCount', { count: row.failing })}</StatusChip> : <StatusChip tone="success">{t('platform.background.onTime')}</StatusChip>),
+              sortable: true,
+              mobile: true,
+            },
+            { id: 'lastDelivery', header: t('platform.background.col.lastDelivery'), value: (row) => row.lastDeliveryAt ?? '', render: (row) => (row.lastDeliveryAt ? formatDateTime(t, row.lastDeliveryAt, 'UTC') : '—'), sortable: true, mobile: 'subtitle' },
+            { id: 'error', header: t('platform.background.col.error'), value: (row) => row.lastError ?? '', render: (row) => <span className="ltr">{row.lastError ?? '—'}</span> },
+          ]}
+        />
+      </Card>
     </>
   );
 }

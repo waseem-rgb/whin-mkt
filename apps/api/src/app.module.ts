@@ -37,6 +37,7 @@ import { ProspectsModule } from './modules/prospects/prospects.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { BackgroundModule } from './background/background.module.js';
+import { EventLogModule } from './eventlog/eventlog.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -46,6 +47,8 @@ import { BackgroundModule } from './background/background.module.js';
     DatabaseModule,
     // M19-01: the background-loop runner (runs the registered loops when PROCESS_ROLE is worker or all).
     BackgroundModule,
+    // M19-03: the event log (publish, subscribers and their delivery loop).
+    EventLogModule,
     HealthModule,
     // M00-04: sign-in, sessions, companies, brands and people.
     IdentityModule,

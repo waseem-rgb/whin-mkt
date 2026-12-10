@@ -23,6 +23,7 @@ import { type Definition, evaluate, isUuid, localDate, nextNode, nodeOf, parseDe
 import { loadFacts } from './journey-facts.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
+import { registerSubscriber } from '../../eventlog/eventlog.service.js';
 
 export const TICK_SECONDS = 5;
 /** Tries of a step that fails on the provider's side: the first and 3 retries (1, 5 and 30 minutes later). */
@@ -64,6 +65,16 @@ export class JourneyEngine implements OnModuleInit {
 
   onModuleInit(): void {
     registerLoop({ name: 'journeys.run', everyMs: TICK_SECONDS * 1000, firstAfterMs: 6_000, run: () => this.tick() });
+    // M19-03: journeys read the contact timeline's events through the event log. The database
+    // trigger on the timeline stays as the fast path; the same event captured twice is kept once.
+    registerSubscriber({
+      name: 'journeys',
+      handle: async (event, client) => {
+        const id = event.properties.timelineEvent;
+        if (typeof id !== 'string' || !isUuid(id)) return;
+        await client.query('SELECT journeys.capture_contact_event(e) FROM contacts.events e WHERE e.id = $1', [id]);
+      },
+    });
   }
 
   /** One run for every company with work (the test hook: tests call it with their clock). */

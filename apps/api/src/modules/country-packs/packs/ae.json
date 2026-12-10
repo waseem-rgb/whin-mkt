@@ -412,6 +412,8 @@
   "privacy": {
     "rightsResponseDays": 30,
     "rightsResponseNote": "UAE PDPL (Federal Decree-Law 45/2021): the executive regulations that set response times are not yet issued. 30 calendar days is the working value; change it here when they are (WD-21).",
+    "eventRetentionDays": 730,
+    "eventRetentionNote": "Working decision WD-236 (M19-03): the UAE PDPL asks that personal data is kept no longer than its purpose needs; no fixed period is set. The event log keeps a person's actions for 2 years (730 days), then deletes them. Erased people's events lose their details at once. Confirm with the advisor.",
     "optOutKeywords": {
       "stop": [
         "stop",

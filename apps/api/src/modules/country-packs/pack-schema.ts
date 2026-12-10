@@ -80,6 +80,9 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
   if (privacy) {
     if (privacy.number('rightsResponseDays', { integer: true, min: 1 }) > 90) privacy.problem('rightsResponseDays', 'use 1 to 90');
     privacy.string('rightsResponseNote');
+    // M19-03: the event log's retention.
+    privacy.number('eventRetentionDays', { integer: true, min: 30 });
+    privacy.string('eventRetentionNote');
     const keywords = privacy.object('optOutKeywords');
     keywords?.strings('stop', { min: 1 });
     keywords?.strings('start', { min: 1 });

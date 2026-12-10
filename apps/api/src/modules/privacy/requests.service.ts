@@ -22,6 +22,7 @@ import { PdfRenderer } from './pdf-renderer.js';
 import { b64ToUuid, uuidToB64 } from './preferences.service.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
+import { EventLogService } from '../../eventlog/eventlog.service.js';
 
 export const REQUEST_TYPES = ['access', 'correction', 'erasure', 'objection', 'withdrawal'] as const;
 export type RightsRequestType = (typeof REQUEST_TYPES)[number];
@@ -160,6 +161,7 @@ export class RightsRequestsService implements OnModuleInit {
     @Inject(PdfRenderer) private readonly pdf: PdfRenderer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(EventLogService) private readonly eventLog: EventLogService,
   ) {}
 
   onModuleInit(): void {
@@ -665,6 +667,8 @@ export class RightsRequestsService implements OnModuleInit {
       [person.id, userId],
     );
     const blanked = await client.query(`UPDATE contacts.events SET summary = '{"erased": true}'::jsonb WHERE contact_id = $1 AND summary <> '{}'::jsonb`, [person.id]);
+    // M19-03: their event-log events keep only their name and time.
+    await this.eventLog.erase(client, person.id);
     await client.query('UPDATE contacts.preference_tokens SET revoked_at = now() WHERE contact_id = $1 AND revoked_at IS NULL', [person.id]);
     // Request notes may name the person: cleared on every request about them.
     await client.query('UPDATE privacy.requests SET details = NULL WHERE contact_id = $1', [person.id]);

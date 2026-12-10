@@ -354,6 +354,8 @@
   "privacy": {
     "rightsResponseDays": 30,
     "rightsResponseNote": "DPDP Rules 2025, rule 14(3): grievances answered within at most 90 days. WHIN-MKT uses 30 calendar days for every rights request as the conservative working value (WD-21).",
+    "eventRetentionDays": 730,
+    "eventRetentionNote": "Working decision WD-236 (M19-03): the DPDP Act 2023 asks that personal data is kept only as long as its purpose needs; no fixed period is set. The event log keeps a person's actions for 2 years (730 days) for journeys, scoring and reports, then deletes them. Erased people's events lose their details at once. Confirm with the advisor.",
     "optOutKeywords": {
       "stop": [
         "stop",
