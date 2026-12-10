@@ -365,6 +365,8 @@ describe('Loyalty, rewards and referrals (M15)', () => {
   }
 
   it('referrals: the page, no consent from the link, both rewarded on the first purchase, self-referral refused, the report', async () => {
+    // The database's own clock (the audit time is set there; the test machine's clock may differ).
+    const since = (await asAdmin((client) => client.query<{ now: Date }>('SELECT now()'))).rows[0]!.now;
     const referrer = await newContact(owner);
     await buy(owner, referrer.id, `RF-${tag}-0`, '100.00');
     await run();
@@ -401,7 +403,7 @@ describe('Loyalty, rewards and referrals (M15)', () => {
     expect(seen.items.every((item: { friend: { name: string | null } }) => item.friend.name === null)).toBe(true);
     // Someone who already bought cannot be referred by staff.
     expect((await marketer.post('/v1/loyalty/referrals').send({ code, contactId: referrer.id }).expect(400)).body.error.fields[0].code).toBe('loyalty_referral_not_allowed');
-    const refused = await asAdmin(async (client) => (await client.query<{ after: { reason: string } }>(`SELECT after FROM audit.entries WHERE record_type = 'loyalty_referral' AND action = 'refuse' AND occurred_at >= $1`, [started])).rows.map((r) => r.after.reason));
+    const refused = await asAdmin(async (client) => (await client.query<{ after: { reason: string } }>(`SELECT after FROM audit.entries WHERE record_type = 'loyalty_referral' AND action = 'refuse' AND occurred_at >= $1`, [since])).rows.map((r) => r.after.reason));
     expect(refused).toEqual(expect.arrayContaining(['existing_contact', 'self_referral']));
   });
 
