@@ -2861,7 +2861,7 @@
   },
   {
    "priority": "Must",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M19-04-consent-not-cached-fill-race-guard",
    "startedAt": "2026-12-10",
