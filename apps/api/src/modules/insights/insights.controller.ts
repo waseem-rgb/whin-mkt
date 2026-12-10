@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
+import { AskService } from './ask.service.js';
 import { checkedPlan, InsightsService } from './insights.service.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
 
@@ -9,7 +10,37 @@ import { objectWithOnly } from '../contacts/contact-input.js';
  */
 @Controller('insights')
 export class InsightsController {
-  constructor(@Inject(InsightsService) private readonly insights: InsightsService) {}
+  constructor(
+    @Inject(InsightsService) private readonly insights: InsightsService,
+    @Inject(AskService) private readonly asks: AskService,
+  ) {}
+
+  /** M25-01: a question in plain words; the answer is kept in the person's history. */
+  @Post('ask')
+  @HttpCode(200)
+  @RequirePermission('analytics:view')
+  ask(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.asks.ask(company, body);
+  }
+
+  @Get('conversations')
+  @RequirePermission('analytics:view')
+  conversations(@CurrentCompany() company: CompanyContext) {
+    return this.asks.conversations(company);
+  }
+
+  @Get('conversations/:id')
+  @RequirePermission('analytics:view')
+  conversation(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.asks.conversation(company, id);
+  }
+
+  @Delete('conversations/:id')
+  @HttpCode(204)
+  @RequirePermission('analytics:view')
+  async removeConversation(@CurrentCompany() company: CompanyContext, @Param('id') id: string): Promise<void> {
+    await this.asks.removeConversation(company, id);
+  }
 
   /** M25-02: the trusted metric definitions with their SQL, and the company's words. */
   @Get('metrics')

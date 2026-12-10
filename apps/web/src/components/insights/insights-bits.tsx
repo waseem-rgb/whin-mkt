@@ -6,9 +6,12 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Dimension, MetricUnit } from '@/lib/insights';
 
-export type InsightsPage = 'metrics';
+export type InsightsPage = 'ask' | 'metrics';
 
-const NAV: { id: InsightsPage; href: string; label: MessageKey }[] = [{ id: 'metrics', href: '/insights/metrics', label: 'insights.nav.metrics' }];
+const NAV: { id: InsightsPage; href: string; label: MessageKey }[] = [
+  { id: 'ask', href: '/insights', label: 'insights.nav.ask' },
+  { id: 'metrics', href: '/insights/metrics', label: 'insights.nav.metrics' },
+];
 
 /** Ask your data's pages, as links (each its own address). */
 export function InsightsNav(props: { current: InsightsPage }) {

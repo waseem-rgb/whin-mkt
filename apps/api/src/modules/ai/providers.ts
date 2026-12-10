@@ -14,6 +14,7 @@ import { fakeStrategistStep } from './fake-strategist.js';
 import { fakeLeadLine, fakeLeadSummary } from '../leads/lead-summary-fake.js';
 import { fakeScoringWeights } from '../leads/scoring-weights-fake.js';
 import { fakeSurveyThemes } from '../surveys/survey-themes-fake.js';
+import { fakeInsightsAnswer, type FakeInsightsMeta } from '../insights/fake-insights.js';
 
 export type AiMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -174,6 +175,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     if (request.meta?.agent === 'copilot') return fakeCopilotAnswer(request);
     return { action: 'final', answer: { summary: 'Fake provider: the run finished. No real model was called.' } };
   }
+  // M25-01: Ask your data: the question read into a plan over the semantic layer (deterministic).
+  if (request.purpose === 'insights.ask') return fakeInsightsAnswer(request.meta as FakeInsightsMeta) as unknown as Record<string, unknown>;
   if (request.purpose === 'suggest.contact_tags') return fakeTagSuggestion(request.meta?.signals as Record<string, number> | undefined);
   // M05-02: alt text from the image's facts.
   if (request.purpose === 'suggest.asset_alt_text') return fakeAltText(request.meta?.facts as { name?: string; tags?: string[] } | undefined);

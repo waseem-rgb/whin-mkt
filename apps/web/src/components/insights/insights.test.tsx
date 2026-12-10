@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { MetricCatalogue } from '@/lib/insights';
+import type { MetricCatalogue, Question } from '@/lib/insights';
 import { WhinUiProviders } from '../whin-ui-providers';
+import { AskPage } from './ask';
 import { MetricsPage } from './metrics';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/insights' }));
@@ -65,5 +66,53 @@ describe('M25-02 Metrics page', () => {
     renderIn('ar', <MetricsPage first={{ ...catalogue, canEditWords: false }} />);
     expect(screen.getByRole('heading', { name: ar('insights.title') })).toBeTruthy();
     expect(screen.queryByText(ar('insights.metrics.addTitle'))).toBeNull();
+  });
+});
+
+const asked: Question = {
+  id: 'q1',
+  conversationId: 'c1',
+  question: 'Leads by source last month',
+  language: 'en',
+  status: 'answered',
+  kind: 'plan',
+  plan: { metric: 'leads', groupBy: 'source' },
+  answer: {
+    text: 'Leads last month by source: form is highest with 2, out of 2.',
+    figures: [],
+    chart: { type: 'bar', label: 'Leads · source', categories: [{ id: 'form|', label: 'form' }, { id: 'ads|', label: 'ads' }], series: [{ id: 'now', label: 'last month', tone: 'brand', points: [{ level: '100.00', valueText: '2' }, { level: '50.00', valueText: '1' }] }], highText: '2.00', lowText: '0', tableLabel: 'source' },
+    table: { columns: [{ key: 'key', label: 'source', numeric: false }, { key: 'value', label: 'Leads', numeric: true }], rows: [{ key: 'form', value: '2' }, { key: 'ads', value: '1' }] },
+    truncated: false,
+  },
+  working: { kind: 'plan', sql: 'WITH a AS (SELECT key FROM insights.leads t)', views: ['leads'], role: 'whinmkt_insights', timeoutMs: 5000, rowLimit: 1000, costLimit: 2000000, ms: 3, rows: 2, range: { from: '2026-11-01', to: '2026-11-30' } },
+  errorCode: null,
+  createdAt: '2026-12-11T00:00:00Z',
+};
+
+describe('M25-01 Ask page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks a question and shows the answer, its table and the working; history is listed', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return answer(200, asked);
+      return answer(200, { items: [{ id: 'c1', title: asked.question, updatedAt: asked.createdAt, questions: 1 }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <AskPage conversations={[]} first={null} />);
+    expect(screen.getByText(en('insights.ask.noHistory'))).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(en('insights.ask.question')), { target: { value: asked.question } });
+    fireEvent.click(screen.getByRole('button', { name: en('insights.ask.send') }));
+    await waitFor(() => expect(screen.getByText(asked.answer.text)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/ask', expect.objectContaining({ method: 'POST' }));
+    expect(screen.getByRole('columnheader', { name: 'Leads' })).toBeTruthy();
+    expect(screen.getByText(en('insights.ask.working'))).toBeTruthy();
+    expect(screen.getByText('WITH a AS (SELECT key FROM insights.leads t)')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: en('insights.ask.delete').replace('{title}', asked.question) })).toBeTruthy());
+  });
+
+  it('Arabic: the page and the examples are in Arabic', () => {
+    renderIn('ar', <AskPage conversations={[]} first={null} />);
+    expect(screen.getByText(ar('insights.ask.example1'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: ar('insights.ask.send') })).toBeTruthy();
   });
 });

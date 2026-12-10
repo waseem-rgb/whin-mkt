@@ -247,7 +247,7 @@ export const METRICS = [
     name: { en: 'Active campaigns', ar: 'الحملات النشطة', hi: 'सक्रिय अभियान' },
     meaning: { en: 'Campaigns (not drafts or archived) whose dates overlap the period.', ar: 'الحملات (غير المسودات أو المؤرشفة) التي تتداخل تواريخها مع الفترة.', hi: 'अभियान (ड्राफ़्ट या संग्रहित नहीं) जिनकी तारीखें अवधि से मिलती हैं।' },
     formula: { en: 'Count of campaigns running in the period', ar: 'عدد الحملات الجارية في الفترة', hi: 'अवधि में चल रहे अभियानों की गिनती' },
-    words: { en: ['active campaigns', 'running campaigns', 'live campaigns', 'campaigns running', 'how many campaigns', 'campaigns'], hi: ['सक्रिय अभियान', 'चल रहे अभियान', 'कितने अभियान', 'अभियान'], ar: ['الحملات النشطة', 'الحملات الجارية', 'كم حملة', 'الحملات'] },
+    words: { en: ['active campaigns', 'running campaigns', 'live campaigns', 'campaigns running', 'how many campaigns', 'number of campaigns'], hi: ['सक्रिय अभियान', 'चल रहे अभियान', 'कितने अभियान', 'अभियानों की संख्या'], ar: ['الحملات النشطة', 'الحملات الجارية', 'كم حملة', 'عدد الحملات'] },
   },
   {
     key: 'leads',

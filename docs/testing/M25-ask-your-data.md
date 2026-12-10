@@ -19,6 +19,26 @@ Result: Pending
 
 ---
 
+## M25-01 · Ask your data in plain English, Hindi or Arabic
+
+Sign in as the owner (`owner@lotusretail.test`) unless a step says otherwise. Use a period that has leads in your local data (e.g. `last 90 days` or `this year`).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1.1 | Open the Menu → **Insights** → **Ask your data** (http://localhost:3200/insights). | The **Ask** page: a question box, three example questions, and **Your questions** on the side (empty, "kept here, only for you"). | | |
+| 1.2 | Ask `How many leads did we get this year?`. | An answer in English: "Leads this year (… – …): N." with the number in large type. The number equals the count on **Leads** for the same dates. A note says the AI only read the question. | | |
+| 1.3 | Ask in the same conversation `and compared to the period before?`. | The same metric and period, now with "Period before" and the change in %. | | |
+| 1.4 | Ask `Leads by source in the last 90 days`. | A bar chart and a table (source, Leads), highest first; the words name the top source. | | |
+| 1.5 | Ask `Leads per week this year`. | A line chart over the weeks and a table; the words name the highest and lowest week and the total. | | |
+| 1.6 | Click **New conversation**, ask `पिछले 90 दिनों में कितनी लीड्स आईं?`, then `pichle mahine kitne leads aaye?`. | Both answers are written in Hindi (Devanagari), with the same kind of figures. | | |
+| 1.7 | Ask `كم عدد العملاء المحتملين هذا العام؟`. | The answer is in Arabic and reads right to left; numbers and dates stay readable. | | |
+| 1.8 | Ask `What is the weather in Dubai?`, then `मौसम कैसा है?`. | "I can't answer that yet. I can answer questions about: Cost per lead, ROAS, …" in English; the Hindi question gets the Hindi sentence. Status **Can't answer yet**. | | |
+| 1.9 | Ask `Cost per lead this month compared to last month`. | Cost per lead in INR for this month, with last month's value and the change. | | |
+| 1.10 | Sign in as the agency user (`agency@example.test`, company Lotus Retail) and ask `How much did we spend this year?`. | Status **Refused**: money figures need the right to see budgets and spend. Ask `How many leads this year?`: only the agency's brands are counted. The "can't answer" list has no money metrics. | | |
+| 1.11 | Back as the owner: **Your questions** lists each conversation with its number of questions; open an older one. | Its questions and answers come back as they were. Sign in as the marketer: the owner's conversations are not listed. | | |
+| 1.12 | Delete a conversation with its delete button. | "Conversation deleted."; **Settings → Audit log** shows the delete. | | |
+| 1.13 | Ask 21 questions within one minute. | The 21st says you have asked too often; wait a minute and ask again. | | |
+
 ## M25-02 · Semantic layer: trusted metric definitions
 
 | # | Steps | Expected result | Result | Notes |
@@ -52,6 +72,7 @@ These steps use the **Ask** page (M25-01).
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ask page (question, answer, chart, table, working) | | | | | | | | |
 | Metrics page | | | | | | | | |
 
 ## Sign-off
