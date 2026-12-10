@@ -96,3 +96,25 @@ export type ReportList = {
   items: ScheduledReport[];
   mine: { id: string; reportId: string; name: string; language: 'en' | 'ar' | 'hi'; sections: ReportSection[]; at: string }[];
 };
+
+// M25-07: anomaly alerts.
+export type Sensitivity = 'low' | 'normal' | 'high';
+export type AnomalyAlert = {
+  id: string;
+  metric: string;
+  metricName: string;
+  money: boolean;
+  currency: string | null;
+  day: string;
+  valueText: string;
+  expectedText: string;
+  medianText: string;
+  score: string;
+  direction: 'up' | 'down';
+  text: string;
+  status: 'open' | 'dismissed';
+  dismissedBy: string | null;
+  dismissedAt: string | null;
+  plan: Record<string, unknown>;
+};
+export type AnomalyList = { settings: { enabled: boolean; sensitivity: Sensitivity }; canEdit: boolean; visible: boolean; items: AnomalyAlert[] };

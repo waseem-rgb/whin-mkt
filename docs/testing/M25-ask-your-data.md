@@ -98,6 +98,19 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 | 5.10 | Sign in as the marketer. | **Reports** shows only **Reports for you**: no **New report** button. | | |
 | 5.11 | Leave a daily report active with an hour already past today and wait up to 5 minutes with the API running. | It runs once by itself (a new copy and delivery log rows); it does not run again the same day. | | |
 
+## M25-07 · Anomaly alerts
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | As the owner open **Ask your data → Alerts**. | **Alert settings**: "Check every morning" ticked, Sensitivity **Normal**, a **Check yesterday now** button and how the check works. Below: alerts of the last 30 days (or "Nothing unusual"). | | |
+| 7.2 | Create many leads dated yesterday (e.g. import 20 leads, or add them on **Leads**), then click **Check yesterday now**. | "… checked: 1 unusual figures." A **Leads** alert for yesterday: the number, the usual range, "N times the usual spread", **Higher than usual**. (If your local data has few leads a day, the check needs at least 2 a day usually or 10 yesterday.) | | |
+| 7.3 | Click **Check yesterday now** again. | No second alert for the same figure and day. | | |
+| 7.4 | Open the **Inbox**. | One notice "Unusual leads on …" with the sentence in your language and a pointer to "Why did this happen?". | | |
+| 7.5 | **Dismiss** the alert. | "Alert dismissed."; it shows **Dismissed**; **Settings → Audit log** has the dismissal. | | |
+| 7.6 | Change Sensitivity to **High**, then untick "Check every morning". | "Alert settings saved." each time; the audit log shows both changes. Tick it again afterwards. | | |
+| 7.7 | Sign in as the marketer. | Alerts are listed (money alerts too: the marketer may see budgets); no settings card. | | |
+| 7.8 | Sign in as the agency user (company Lotus Retail). | "Alerts cover the whole company's figures, so they are shown to people who see every brand." No alerts and no Inbox notices. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -107,6 +120,7 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 | Ask page (question, answer, chart, table, working) | | | | | | | | |
 | Dashboard with a saved question | | | | | | | | |
 | Reports page (form, list, copies) | | | | | | | | |
+| Alerts page | | | | | | | | |
 | Metrics page | | | | | | | | |
 
 ## Sign-off
