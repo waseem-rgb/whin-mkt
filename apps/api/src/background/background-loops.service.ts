@@ -81,6 +81,7 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
   async runOnce(loop: Loop): Promise<'ran' | 'busy'> {
     const pool = this.database.pool;
     await pool.query(`INSERT INTO platform.loops (name, every_ms) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET every_ms = EXCLUDED.every_ms`, [loop.name, loop.everyMs]);
+    if (loop.concurrent) return this.runShared(loop);
     const leased = await pool.query(
       `UPDATE platform.loops SET lease_owner = $2, lease_until = now() + make_interval(secs => $3::double precision / 1000), last_started_at = now(), last_host = $4, updated_at = now()
         WHERE name = $1 AND (lease_until IS NULL OR lease_until < now() OR lease_owner = $2) RETURNING name`,
@@ -100,6 +101,25 @@ export class BackgroundLoopsService implements OnApplicationBootstrap, OnApplica
               last_duration_ms = $5, runs = runs + 1, failures = failures + CASE WHEN $3 THEN 0 ELSE 1 END, updated_at = now()
         WHERE name = $1 AND lease_owner = $2`,
       [loop.name, this.owner, error === null, error, Date.now() - started],
+    );
+    return 'ran';
+  }
+
+  /** A concurrent loop: no lease; the run is recorded as the last one. */
+  private async runShared(loop: Loop): Promise<'ran'> {
+    const started = Date.now();
+    await this.database.pool.query('UPDATE platform.loops SET last_started_at = now(), last_host = $2, updated_at = now() WHERE name = $1', [loop.name, hostname()]);
+    let error: string | null = null;
+    try {
+      await loop.run();
+    } catch (failure) {
+      error = ((failure as Error)?.message ?? String(failure)).split('\n')[0]!.slice(0, 500);
+      this.logger.warn(`Loop ${loop.name} failed: ${error}`);
+    }
+    await this.database.pool.query(
+      `UPDATE platform.loops SET last_finished_at = now(), last_ok = $2, last_error = CASE WHEN $2 THEN last_error ELSE $3 END, last_duration_ms = $4,
+              runs = runs + 1, failures = failures + CASE WHEN $2 THEN 0 ELSE 1 END, updated_at = now() WHERE name = $1`,
+      [loop.name, error === null, error, Date.now() - started],
     );
     return 'ran';
   }

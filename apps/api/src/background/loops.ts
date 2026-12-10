@@ -15,6 +15,11 @@ export type Loop = {
   once?: boolean;
   /** How long a run may hold the lease before another process may take over (default 10 minutes). */
   leaseMs?: number;
+  /**
+   * Runs on every background process at once, with no lease (M19-02: the job queue, whose own
+   * claiming keeps the processes apart). Its runs are still recorded.
+   */
+  concurrent?: boolean;
   run: () => Promise<unknown>;
 };
 

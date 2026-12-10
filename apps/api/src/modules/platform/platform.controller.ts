@@ -85,6 +85,24 @@ export class PlatformController {
     return this.platform.auditLog();
   }
 
+  /** M19-02: the job queue: counts per type, and the waiting, running and failed jobs. */
+  @Get('jobs')
+  jobs() {
+    return this.platform.jobs();
+  }
+
+  @Post('jobs/:id/retry')
+  @HttpCode(200)
+  retryJob(@Param('id') id: string, @Req() request: RequestWithPlatformAdmin) {
+    return this.platform.retryJob(id, actorOf(request));
+  }
+
+  @Post('jobs/:id/cancel')
+  @HttpCode(200)
+  cancelJob(@Param('id') id: string, @Req() request: RequestWithPlatformAdmin) {
+    return this.platform.cancelJob(id, actorOf(request));
+  }
+
   /** M19-01: every background loop's last run (and whether it is overdue). */
   @Get('background')
   async backgroundLoops() {
