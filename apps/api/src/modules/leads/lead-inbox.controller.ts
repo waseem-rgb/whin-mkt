@@ -9,6 +9,7 @@ import { LeadPipelineService } from './lead-pipeline.service.js';
 import { LeadSourcesService } from './lead-sources.service.js';
 import { LeadSummaryService } from './lead-summary.service.js';
 import { ManualLeadService } from './manual-lead.service.js';
+import { SourcePassportsService } from './source-passports.service.js';
 import type { ContactLanguage } from '../contacts/contact-input.js';
 
 /**
@@ -226,5 +227,23 @@ export class PublicLeadSourcesController {
     const signature = request.headers[SIGNATURE_HEADER];
     const ip = request.headers[CLIENT_IP_HEADER];
     return this.sources.receive(id, raw, { signature: Array.isArray(signature) ? signature[0] : signature, idempotencyKey, apiKey, clientIp: typeof ip === 'string' ? ip : null });
+  }
+}
+
+/** M18-03 (WD-232): the source passports. campaigns:view reads (Agency: lead counts of their brands); company:edit saves. */
+@Controller('lead-passports')
+export class LeadPassportsController {
+  constructor(@Inject(SourcePassportsService) private readonly passports: SourcePassportsService) {}
+
+  @Get()
+  @RequirePermission('campaigns:view')
+  list(@CurrentCompany() company: CompanyContext) {
+    return this.passports.list(company);
+  }
+
+  @Put(':source')
+  @RequirePermission('company:edit')
+  save(@CurrentCompany() company: CompanyContext, @Param('source') source: string, @Body() body: unknown) {
+    return this.passports.save(company, source, body);
   }
 }

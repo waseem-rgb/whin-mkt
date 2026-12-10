@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 109 of 111 stories done (98%) · To do: 2 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 109
+**Progress:** 109 of 111 stories done (98%) · To do: 1 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 109
 
 ## Modules
 
@@ -268,6 +268,6 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | --- | --- | --- | --- | --- | --- | --- |
 | M18-01 | Business finder: Google Maps search | Should | M | Done | `story/M18-01-business-finder-google-maps-search` | 2026-12-10 |
 | M18-02 | Prospects: one-to-one outreach and conversion to a lead | Should | M | Done | `story/M18-02-prospects-one-to-one-outreach-and-conver` | 2026-12-10 |
-| M18-03 | Source passport for every lead source | Should | M | To do |  |  |
+| M18-03 | Source passport for every lead source | Should | M | Built | `story/M18-03-source-passport-for-every-lead-source` |  |
 | M18-04 | Proof queue: no proof means no marketing | Should | M | To do |  |  |
 | M18-05 | Add a lead by hand | Must | S | Done | `story/M18-05-add-a-lead-by-hand` | 2026-12-10 |
