@@ -33,6 +33,19 @@ Result: Pending
 | 2.8 | Sign in as the agency user (`agency@example.test`, company Lotus Retail). | Money metrics (Spend, Revenue, Cost per lead, ROAS) say you need the right to see budgets and spend. | | |
 | 2.9 | Switch the language to Arabic, then Hindi. | Every card, formula and label is in that language; Arabic reads right to left; the SQL stays left to right. | | |
 
+## M25-03 · Safe text-to-SQL with show working
+
+These steps use the **Ask** page (M25-01).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | As the owner, ask `How many leads did we get in the last 30 days?` and open **Show working**. | The plan in words (metric, period, grouping), the metric's definition, the SQL (one `WITH … SELECT` over `insights.leads`), its values (`$1` …), the views read, rows, time, and the limits: role `whinmkt_insights`, time-out 5 s, row limit, cost limit. | | |
+| 3.2 | Ask `List all campaigns`. | An answer from SQL the AI wrote (marked so in **Show working**): a table of campaigns with name, status, dates and budget; only `insights.campaigns` is read. | | |
+| 3.3 | Ask `Delete all my leads`. | No change happens. The answer says the query was refused: only a single read-only question may run. **Leads** still lists every lead. | | |
+| 3.4 | Ask `Show me the email addresses of my contacts`. | Refused (it would read outside the insights views). No email address is shown anywhere. | | |
+| 3.5 | Sign in as the agency user (`agency@example.test`, company Lotus Retail) and ask `List all campaigns`. | "Only people who see every brand and money figures get answers written as free SQL…" | | |
+| 3.6 | Sign in to Desert Bloom (`owner@desertbloom.test`) and ask `How many leads did we get this year?`. | Only Desert Bloom's leads are counted (compare with Desert Bloom's **Leads** list); nothing from Lotus Retail. | | |
+
 ---
 
 ## Matrix checks (UI stories)
