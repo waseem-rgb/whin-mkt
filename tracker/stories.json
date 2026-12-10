@@ -2883,7 +2883,7 @@
   },
   {
    "priority": "Must",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M19-05-rollback-note-for-event-log",
    "startedAt": "2026-12-10",
