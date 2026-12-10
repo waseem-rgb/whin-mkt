@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 106 of 108 stories done (98%) · To do: 2 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 106
+**Progress:** 106 of 108 stories done (98%) · To do: 1 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 106
 
 ## Modules
 
@@ -26,7 +26,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
-| M18 | Lead engine | P4 | Not started | 0/2 | ░░░░░░░░░░ 0% | — | — |
+| M18 | Lead engine | P4 | Building | 0/2 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -260,11 +260,11 @@ Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, 
 | M17-03 | Predictive lead and churn scores | Should | L | Done | `story/M17-03-predictive-lead-and-churn-scores` | 2026-12-04 |
 | M17-04 | MCP server | Could | M | Done | `story/M17-04-mcp-server` | 2026-12-04 |
 
-## M18 · Lead engine — Not started
+## M18 · Lead engine — Building
 
 Built-in lead generation from legal channels, lead quality check and automatic campaigns after plan approval; paid services through a prepaid wallet. First: the Google Maps business finder.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M18-01 | Business finder: Google Maps search | Should | M | To do |  |  |
+| M18-01 | Business finder: Google Maps search | Should | M | In progress | `story/M18-01-business-finder-google-maps-search` |  |
 | M18-02 | Prospects: one-to-one outreach and conversion to a lead | Should | M | To do |  |  |
