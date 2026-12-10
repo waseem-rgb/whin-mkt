@@ -30,8 +30,11 @@ export interface MailServerLookup {
 export const MAIL_SERVER_LOOKUP = Symbol('MAIL_SERVER_LOOKUP');
 
 /** DNS: an MX record, else an address record (mail falls back to it); 1.5 s at most; cached a day. */
+type DnsAsk = { resolveMx: (domain: string) => Promise<{ exchange: string }[]>; resolve4: (domain: string) => Promise<string[]> };
+
 export class DnsMailServerLookup implements MailServerLookup {
   private readonly cache = new Map<string, { value: boolean | null; at: number }>();
+  constructor(private readonly resolver: DnsAsk = dns) {}
 
   async has(domain: string): Promise<boolean | null> {
     if (KNOWN_MAIL_DOMAINS.has(domain)) return true;
@@ -47,17 +50,19 @@ export class DnsMailServerLookup implements MailServerLookup {
     const timeout = new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500).unref());
     const ask = async (): Promise<boolean | null> => {
       try {
-        const records = await dns.resolveMx(domain);
+        const records = await this.resolver.resolveMx(domain);
         if (records.some((record) => record.exchange && record.exchange !== '.')) return true;
         // A "null MX" (RFC 7505): the domain says it takes no mail.
         if (records.length) return false;
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === 'ENOTFOUND' || code === 'NXDOMAIN') return false;
-        if (code !== 'ENODATA') return null;
+        // Docker's own DNS answers SERVFAIL (not NXDOMAIN) to a mail-server lookup for a domain that does
+        // not exist; the address lookup below still tells "not found" apart from a real failure.
+        if (code !== 'ENODATA' && code !== 'ESERVFAIL') return null;
       }
       try {
-        return (await dns.resolve4(domain)).length > 0;
+        return (await this.resolver.resolve4(domain)).length > 0;
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         return code === 'ENOTFOUND' || code === 'ENODATA' ? false : null;
