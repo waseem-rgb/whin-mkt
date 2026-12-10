@@ -302,3 +302,40 @@
 .prospect-filters {
   max-width: 18rem;
 }
+
+/* M18-06: the lead quality card. */
+.quality-panel {
+  display: grid;
+  gap: var(--sp-2);
+}
+.quality-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+.quality-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.quality-check.pass {
+  color: var(--success);
+}
+.quality-check.warn {
+  color: var(--warning);
+}
+.quality-check.fail {
+  color: var(--error);
+}
+.quality-check.info {
+  color: var(--ink-2);
+}
+.quality-check span:last-child {
+  color: var(--ink);
+}
+.quality-review {
+  color: var(--warning);
+  font-weight: 600;
+}

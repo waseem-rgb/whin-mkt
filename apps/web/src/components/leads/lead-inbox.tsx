@@ -12,9 +12,10 @@ import { COLUMNS, type LeadItem, type LeadList, type PipelineSettings, keyPart }
 import { AddLeadDialog } from './add-lead';
 import { CsvUpload } from './csv-upload';
 import { AiLine, ColumnChip, SlaTimer, useSourceLabel } from './lead-bits';
+import { QualityChip, qualityLabel } from './quality-bits';
 
-export type InboxFilters = { brandId: string; source: string; status: string; ownerId: string; sla: string; minScore: string; campaignId: string; from: string; to: string; q: string };
-const EMPTY: InboxFilters = { brandId: '', source: '', status: '', ownerId: '', sla: '', minScore: '', campaignId: '', from: '', to: '', q: '' };
+export type InboxFilters = { brandId: string; source: string; status: string; ownerId: string; sla: string; grade: string; minScore: string; campaignId: string; from: string; to: string; q: string };
+const EMPTY: InboxFilters = { brandId: '', source: '', status: '', ownerId: '', sla: '', grade: '', minScore: '', campaignId: '', from: '', to: '', q: '' };
 
 function pathOf(filters: InboxFilters) {
   const params = new URLSearchParams();
@@ -204,11 +205,12 @@ export function LeadInbox(props: {
               <FilterSelect label={t('leads.filter.owner')} placeholder={t('leads.filter.anyOwner')} value={filters.ownerId} options={[{ value: 'me', label: t('leads.filter.me') }, { value: 'none', label: t('leads.filter.unassigned') }, ...people]} onChange={(event) => set({ ownerId: event.target.value })} />
             </>
           }
-          moreFiltersActive={[filters.brandId, filters.sla, filters.minScore, filters.campaignId, filters.from, filters.to].filter(Boolean).length}
+          moreFiltersActive={[filters.brandId, filters.sla, filters.grade, filters.minScore, filters.campaignId, filters.from, filters.to].filter(Boolean).length}
           moreFilters={
             <div className="leads-more-filters">
               <SelectField label={t('leads.filter.brand')} value={filters.brandId} options={[{ value: '', label: t('leads.filter.anyBrand') }, ...props.settings.brands.map((brand) => ({ value: brand.id, label: brand.name }))]} onChange={(event) => set({ brandId: event.target.value })} />
               <SelectField label={t('leads.filter.sla')} value={filters.sla} options={[{ value: '', label: t('leads.filter.anySla') }, { value: 'breached', label: t('leads.filter.slaBreached') }, { value: 'running', label: t('leads.filter.slaRunning') }]} onChange={(event) => set({ sla: event.target.value })} />
+              <SelectField label={t('quality.filter')} value={filters.grade} options={[{ value: '', label: t('quality.anyGrade') }, ...(['A', 'B', 'C', 'D'] as const).map((grade) => ({ value: grade, label: t(`quality.grade.${grade.toLowerCase() as 'a' | 'b' | 'c' | 'd'}`) }))]} onChange={(event) => set({ grade: event.target.value })} />
               <TextField label={t('leads.filter.minScore')} inputMode="numeric" value={filters.minScore} onChange={(event) => set({ minScore: event.target.value.replace(/[^0-9]/g, '') })} />
               <SelectField label={t('leads.filter.campaign')} value={filters.campaignId} options={[{ value: '', label: t('leads.filter.anyCampaign') }, ...props.campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} onChange={(event) => set({ campaignId: event.target.value })} />
               <DateField label={t('leads.filter.from')} value={filters.from} onChange={(event) => set({ from: event.target.value })} />
@@ -239,6 +241,7 @@ export function LeadInbox(props: {
             { id: 'status', header: t('leads.col.status'), value: (row) => t(`leads.column.${keyPart(row.column)}` as MessageKey), render: (row) => <ColumnChip column={row.column} />, mobile: 'subtitle' },
             { id: 'sla', header: t('leads.col.sla'), value: (row) => row.sla.dueAt ?? '', render: (row) => <SlaTimer sla={row.sla} />, mobile: true, sortable: true },
             { id: 'owner', header: t('leads.col.owner'), value: (row) => row.owner?.name ?? t('leads.unassigned') },
+            { id: 'quality', header: t('quality.col'), value: (row) => qualityLabel(t, row.quality), render: (row) => <QualityChip quality={row.quality} />, mobile: true },
             { id: 'score', header: t('leads.col.score'), value: (row) => row.score, align: 'end', sortable: true },
             { id: 'source', header: t('leads.col.source'), value: (row) => sourceLabel(row.source), desktopOnly: true },
             { id: 'brand', header: t('leads.col.brand'), value: (row) => row.brand.name, desktopOnly: true },

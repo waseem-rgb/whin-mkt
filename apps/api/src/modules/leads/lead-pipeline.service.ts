@@ -98,6 +98,13 @@ export type LeadRow = {
   sla_request_id: string | null;
   auto_reply: Record<string, unknown> | null;
   auto_reply_due_at: Date | null;
+  quality_grade: string | null;
+  quality_score: number | null;
+  quality_checks: { id: string; result: string; reason: string }[] | null;
+  quality_checked_at: Date | null;
+  quality_review: string | null;
+  quality_reviewed_by_name: string | null;
+  quality_reviewed_at: Date | null;
   ai_line: Record<string, { text: string; need?: string; budget?: string; urgency?: string; at: string }>;
   ai_summary: Record<string, { text: string; at: string }>;
   details: Record<string, string>;
@@ -117,7 +124,8 @@ export type LeadRow = {
 export const LEAD_SELECT = `SELECT r.id, r.brand_id, b.name AS brand_name, r.contact_id, c.display_name, c.email, c.phone, c.whatsapp, c.city, c.country, c.language AS contact_language, c.crm_id AS crm_contact_id,
   r.title, r.status, r.stage, r.sales_status, r.status_reason, r.owner_id, r.owner_name, r.source, r.system, r.crm_id, r.crm_status, r.crm_error, r.crm_synced_at,
   r.utm, r.campaign_id, cm.name AS campaign_name, r.consent_basis, r.score, r.mql_at, r.sql_at, r.accepted_at, r.contacted_at, r.sla_due_at, r.sla_alerted_at, r.sla_request_id,
-  r.auto_reply, r.auto_reply_due_at, r.ai_line, r.ai_summary, r.details, r.channel, r.created_at, r.updated_at, r.closed_at, r.last_activity_at, r.handed_by_name, r.ad, r.won_amount::text AS won_amount, r.won_currency
+  r.auto_reply, r.auto_reply_due_at, r.ai_line, r.ai_summary, r.details, r.channel, r.created_at, r.updated_at, r.closed_at, r.last_activity_at, r.handed_by_name, r.ad, r.won_amount::text AS won_amount, r.won_currency,
+  r.quality_grade, r.quality_score, r.quality_checks, r.quality_checked_at, r.quality_review, r.quality_reviewed_by_name, r.quality_reviewed_at
   FROM pipeline.records r JOIN tenant.brands b ON b.id = r.brand_id LEFT JOIN contacts.contacts c ON c.id = r.contact_id LEFT JOIN campaigns.campaigns cm ON cm.id = r.campaign_id`;
 
 type SettingsRow = { owner_rules: OwnerRule[]; fallback_owner_id: string | null; round_robin: Record<string, number>; sla: SlaSettings; auto_handoff: AutoHandoff; updated_by_name: string; updated_at: Date | null };
@@ -366,6 +374,8 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
     if (owner === 'me') add((n) => `r.owner_id = $${n}`, company.userId);
     else if (owner === 'none') where.push('r.owner_id IS NULL');
     else if (owner && isUuid(owner)) add((n) => `r.owner_id = $${n}`, owner);
+    const grade = text('grade');
+    if (grade && ['A', 'B', 'C', 'D'].includes(grade)) add((n) => `r.quality_grade = $${n}`, grade);
     const minScore = Number(text('minScore'));
     if (text('minScore') && Number.isFinite(minScore)) add((n) => `r.score >= $${n}`, Math.trunc(minScore));
     const maxScore = Number(text('maxScore'));
@@ -461,6 +471,10 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
       campaign: row.campaign_id ? { id: row.campaign_id, name: row.campaign_name ?? '' } : null,
       consentBasis: row.consent_basis,
       score: row.score,
+      // M18-06: the quality check (grade, score, each check with its reason).
+      quality: row.quality_grade
+        ? { grade: row.quality_grade, score: row.quality_score ?? 0, checks: row.quality_checks ?? [], checkedAt: iso(row.quality_checked_at), review: row.quality_review, reviewedByName: row.quality_reviewed_by_name, reviewedAt: iso(row.quality_reviewed_at) }
+        : null,
       mql: row.mql_at !== null,
       system: row.system,
       crm: row.crm_id || row.crm_error ? { id: row.crm_id, status: row.crm_status, error: row.crm_error, syncedAt: iso(row.crm_synced_at) } : null,

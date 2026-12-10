@@ -106,6 +106,18 @@ Setup: a signed webhook lead source (Settings › Lead pipeline › Lead sources
 | 4.8 | Send a webhook lead with `consent: { basis: "consent", purposes: ["email"] }` and no `wording`. | It shows in Proof needed with "The words they agreed to" missing. | | |
 | 4.9 | As the Viewer, open Leads › Proof needed (…/leads/proofs). | No access (it shows people's details). | | |
 
+## M18-06 · Lead quality check: grade A–D with reasons
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | **Leads › Add lead**: a real-looking name, a gmail.com email, a valid mobile, what they need, "Reply to their enquiry only". Open the lead. | A **Lead quality** card: **A · Strong**, "Score 100 of 100" (or close), and a list: email domain can receive mail, phone valid, name looks real, no doubtful history, they said what they need. | | |
+| 6.2 | Add another lead named **test** with an email at a made-up domain (e.g. someone@no-such-domain-xyz123.com) and no phone. | **D · Doubtful**: the email's domain cannot receive mail, no working email or phone, the name looks made up. | | |
+| 6.3 | Add a lead with a throwaway email (e.g. x@mailinator.com) and no phone. | D: "The email is from a throwaway email service." | | |
+| 6.4 | In **Leads**, look at the **Quality** column; open More filters › **Quality** › D. | Every lead shows its grade as a word and colour; the filter shows only D leads. | | |
+| 6.5 | On a lead, click **Check again**. | "Quality checked again."; the time under the checks changes. | | |
+| 6.6 | As the Viewer, open a lead. | The Quality card shows, without **Check again**. | | |
+| 6.7 | Switch to Arabic and Hindi. | The grade words and reasons are translated; Arabic reads right to left. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -118,3 +130,4 @@ Setup: a signed webhook lead source (Settings › Lead pipeline › Lead sources
 | Add lead box | | | | | | | | |
 | Source passports (list and box) | | | | | | | | |
 | Proof needed (list and Add proof box) | | | | | | | | |
+| Lead quality card and Quality column | | | | | | | | |
