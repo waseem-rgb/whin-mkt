@@ -66,3 +66,33 @@ export type Question = {
 };
 export type ConversationSummary = { id: string; title: string; updatedAt: string; questions: number };
 export type Conversation = { id: string; title: string; questions: Question[] };
+
+// M25-05: scheduled AI reports.
+export type ReportChannel = 'in_app' | 'email' | 'slack' | 'whatsapp';
+export type ReportFrequency = 'daily' | 'weekly' | 'monthly';
+export type DeliveryStatus = 'sent' | 'practice' | 'skipped' | 'failed';
+export type ReportSection = { question: string; status: 'answered' | 'hidden' | 'failed'; answer: AnswerBody };
+export type ScheduledReport = {
+  id: string;
+  name: string;
+  questions: { question: string; metric: string }[];
+  frequency: ReportFrequency;
+  weekday: number | null;
+  monthDay: number | null;
+  hour: number;
+  language: 'en' | 'ar' | 'hi';
+  channels: ReportChannel[];
+  recipients: { id: string; name: string | null }[];
+  status: 'active' | 'paused';
+  lastRunAt: string | null;
+  createdBy: string | null;
+  updatedAt: string;
+  deliveries: { id: string; recipient: string; channel: ReportChannel; status: DeliveryStatus; detail: string | null; at: string }[];
+};
+export type ReportList = {
+  canManage: boolean;
+  channels: ReportChannel[];
+  members: { id: string; name: string; role: string }[];
+  items: ScheduledReport[];
+  mine: { id: string; reportId: string; name: string; language: 'en' | 'ar' | 'hi'; sections: ReportSection[]; at: string }[];
+};

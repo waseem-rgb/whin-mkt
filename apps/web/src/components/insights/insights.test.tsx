@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { MetricCatalogue, Question } from '@/lib/insights';
+import type { MetricCatalogue, Question, ReportList } from '@/lib/insights';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { AskPage } from './ask';
 import { InsightWidgetView } from './insight-widget';
+import { ReportsPage } from './reports';
 import { MetricsPage } from './metrics';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/insights' }));
@@ -144,5 +145,52 @@ describe('M25-04 Save to dashboard and the dashboard widget', () => {
     await waitFor(() => expect(screen.getByText(asked.answer.text)).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/answer', expect.objectContaining({ method: 'POST' }));
     expect(screen.getByText(ar('insights.widget.ask'))).toBeTruthy();
+  });
+});
+
+const reportList: ReportList = {
+  canManage: true,
+  channels: ['in_app', 'email', 'slack', 'whatsapp'],
+  members: [{ id: 'u1', name: 'Asha Owner', role: 'owner' }],
+  items: [
+    {
+      id: 'r1',
+      name: 'Monday numbers',
+      questions: [{ question: 'Leads last week', metric: 'leads' }],
+      frequency: 'weekly',
+      weekday: 1,
+      monthDay: null,
+      hour: 8,
+      language: 'en',
+      channels: ['in_app', 'slack'],
+      recipients: [{ id: 'u1', name: 'Asha Owner' }],
+      status: 'active',
+      lastRunAt: null,
+      createdBy: 'Asha Owner',
+      updatedAt: '2026-12-11T00:00:00Z',
+      deliveries: [{ id: 'd1', recipient: 'Asha Owner', channel: 'slack', status: 'practice', detail: null, at: '2026-12-11T08:00:00Z' }],
+    },
+  ],
+  mine: [{ id: 'd2', reportId: 'r1', name: 'Monday numbers', language: 'en', sections: [{ question: 'Leads last week', status: 'answered', answer: asked.answer }], at: '2026-12-11T08:00:00Z' }],
+};
+
+describe('M25-05 Reports page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lists scheduled reports with their schedule and delivery log, and my own copies', () => {
+    renderIn('en', <ReportsPage first={reportList} />);
+    expect(screen.getAllByText('Monday numbers').length).toBe(2);
+    expect(screen.getByText(en('insights.reports.delivery.practice'))).toBeTruthy();
+    expect(screen.getByText(asked.answer.text)).toBeTruthy();
+  });
+
+  it('Run now posts to the report; a new report asks for its questions', async () => {
+    const fetchMock = vi.fn(async (url: string) => (url.endsWith('/run') ? answer(200, { runId: 'x', deliveries: [] }) : answer(200, reportList)));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('ar', <ReportsPage first={reportList} />);
+    fireEvent.click(screen.getByRole('button', { name: ar('insights.reports.runNow') }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/reports/r1/run', expect.objectContaining({ method: 'POST' })));
+    fireEvent.click(screen.getByRole('button', { name: ar('insights.reports.new') }));
+    expect(screen.getByLabelText(ar('insights.reports.question').replace('{n}', '1'))).toBeTruthy();
   });
 });

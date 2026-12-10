@@ -136,41 +136,14 @@ export class AskService implements OnModuleInit {
     const conversationId = input.conversationId ?? null;
     if (conversationId !== null && !isUuid(conversationId)) throw ApiError.notFound();
 
-    const context = await this.database.inTenant(company.tenantId, async (client) => {
-      let previous: Plan | null = null;
-      if (conversationId) {
-        await this.ownConversation(client, company, conversationId as string);
-        const last = await client.query<{ plan: Plan }>(`SELECT plan FROM insights.questions WHERE conversation_id = $1 AND status = 'answered' AND plan IS NOT NULL ORDER BY created_at DESC LIMIT 1`, [conversationId]);
-        previous = last.rows[0]?.plan ?? null;
-      }
-      const scope = await this.insights.scope(client, company);
-      const brands = (await client.query<{ id: string; name: string }>(`SELECT id, name FROM insights.brands WHERE status = 'active' ORDER BY name`)).rows.filter((row) => mayUseBrand(company, row.id));
-      const campaigns = (await client.query<{ name: string; brand_id: string | null }>(`SELECT name, brand_id FROM insights.campaigns WHERE status <> 'archived' ORDER BY name LIMIT 300`)).rows.filter((row) => (row.brand_id ? mayUseBrand(company, row.brand_id) : company.brandIds === null));
-      const words = (await this.insights.words(client)).map((word) => ({ word: word.word, metric: word.metric }));
-      return { previous, today: scope.today, brands: brands.map((row) => row.name), campaigns: campaigns.map((row) => row.name), words };
-    });
-
-    await this.agents.ensureFeature(company, 'analyst', 'insights.ask');
-    const reply = await this.gateway.complete({
-      tenantId: company.tenantId,
-      agent: 'analyst',
-      purpose: 'insights.ask',
-      system: systemPrompt(context.today),
-      messages: [{ role: 'user', content: 'Read this question into one JSON answer.' }],
-      data: [
-        { label: 'question', text: question },
-        { label: 'previous_plan', text: JSON.stringify(context.previous) },
-        { label: 'brand_and_campaign_names', text: JSON.stringify({ brands: context.brands, campaigns: context.campaigns }) },
-        { label: 'company_words', text: JSON.stringify(context.words) },
-      ],
-      json: true,
-      validate: validAnswer,
-      maxTokens: 600,
-      temperature: 0,
-      meta: { question, previous: context.previous, brands: context.brands, campaigns: context.campaigns, companyWords: context.words },
-    });
-    const answer = reply.json as InsightsAnswer;
-    const language: Lang = (LANGUAGES as readonly string[]).includes(answer.language) ? answer.language : languageOfQuestion(question);
+    const previous = conversationId
+      ? await this.database.inTenant(company.tenantId, async (client) => {
+          await this.ownConversation(client, company, conversationId as string);
+          const last = await client.query<{ plan: Plan }>(`SELECT plan FROM insights.questions WHERE conversation_id = $1 AND status = 'answered' AND plan IS NOT NULL ORDER BY created_at DESC LIMIT 1`, [conversationId]);
+          return last.rows[0]?.plan ?? null;
+        })
+      : null;
+    const { answer, language } = await this.read(company, question, previous);
     const outcome = await this.answer(company, answer, language);
 
     return this.database.inTenant(company.tenantId, async (client) => {
@@ -188,6 +161,51 @@ export class AskService implements OnModuleInit {
       );
       return view(rows[0]!);
     });
+  }
+
+  /** The Analyst reads a question (with the plan before it, for a follow-up). One use of the person's AI limit. */
+  async read(company: CompanyContext, question: string, previous: Plan | null): Promise<{ answer: InsightsAnswer; language: Lang }> {
+    const context = await this.database.inTenant(company.tenantId, async (client) => {
+      const scope = await this.insights.scope(client, company);
+      const brands = (await client.query<{ id: string; name: string }>(`SELECT id, name FROM insights.brands WHERE status = 'active' ORDER BY name`)).rows.filter((row) => mayUseBrand(company, row.id));
+      const campaigns = (await client.query<{ name: string; brand_id: string | null }>(`SELECT name, brand_id FROM insights.campaigns WHERE status <> 'archived' ORDER BY name LIMIT 300`)).rows.filter((row) => (row.brand_id ? mayUseBrand(company, row.brand_id) : company.brandIds === null));
+      const words = (await this.insights.words(client)).map((word) => ({ word: word.word, metric: word.metric }));
+      return { today: scope.today, brands: brands.map((row) => row.name), campaigns: campaigns.map((row) => row.name), words };
+    });
+    await this.agents.ensureFeature(company, 'analyst', 'insights.ask');
+    const reply = await this.gateway.complete({
+      tenantId: company.tenantId,
+      agent: 'analyst',
+      purpose: 'insights.ask',
+      system: systemPrompt(context.today),
+      messages: [{ role: 'user', content: 'Read this question into one JSON answer.' }],
+      data: [
+        { label: 'question', text: question },
+        { label: 'previous_plan', text: JSON.stringify(previous) },
+        { label: 'brand_and_campaign_names', text: JSON.stringify({ brands: context.brands, campaigns: context.campaigns }) },
+        { label: 'company_words', text: JSON.stringify(context.words) },
+      ],
+      json: true,
+      validate: validAnswer,
+      maxTokens: 600,
+      temperature: 0,
+      meta: { question, previous, brands: context.brands, campaigns: context.campaigns, companyWords: context.words },
+    });
+    const answer = reply.json as InsightsAnswer;
+    const language: Lang = (LANGUAGES as readonly string[]).includes(answer.language) ? answer.language : languageOfQuestion(question);
+    return { answer, language };
+  }
+
+  /** M25-05: a question read into a checked plan (null when it is not about one metric). */
+  async readPlan(company: CompanyContext, question: string): Promise<Plan | null> {
+    const { answer } = await this.read(company, question, null);
+    if (answer.kind !== 'plan') return null;
+    try {
+      return checkedPlan(answer.plan);
+    } catch (error) {
+      if (error instanceof ApiError) return null;
+      throw error;
+    }
   }
 
   /** The model's reading, answered from the database (or politely not). */
