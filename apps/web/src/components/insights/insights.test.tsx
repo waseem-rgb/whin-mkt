@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { AnomalyList, MetricCatalogue, Question, ReportList } from '@/lib/insights';
+import type { AnomalyList, BriefingState, MetricCatalogue, Question, ReportList } from '@/lib/insights';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { AlertsPage } from './alerts';
 import { AskPage } from './ask';
+import { BriefingPage } from './briefing';
 import { InsightWidgetView } from './insight-widget';
 import { ReportsPage } from './reports';
 import { MetricsPage } from './metrics';
@@ -225,5 +226,47 @@ describe('M25-07 Alerts page', () => {
     renderIn('ar', <AlertsPage first={{ ...alerts, canEdit: false, visible: false, items: [] }} />);
     expect(screen.getByText(ar('insights.alerts.notVisible'))).toBeTruthy();
     expect(screen.queryByText(ar('insights.alerts.settings'))).toBeNull();
+  });
+});
+
+const briefingState: BriefingState = {
+  settings: { enabled: false, hour: 8, channels: ['in_app'] },
+  channels: ['in_app', 'email', 'slack', 'whatsapp'],
+  briefing: {
+    id: 'b1',
+    day: '2026-12-11',
+    language: 'en',
+    summary: 'Yesterday: Leads 12 (+50.0%). Nothing waits for you.',
+    ai: true,
+    confidence: '0.80',
+    reasons: ['Written from yesterday\'s figures against the day before.'],
+    figures: [{ metric: 'leads', label: 'Leads', valueText: '12', previousText: '8', change: '+50.0%', direction: 'up' }],
+    anomalies: [],
+    approvals: [{ id: 'r1', title: 'Send Diwali email', typeName: 'Email send', notice: false, requestedBy: 'Asha' }],
+    at: '2026-12-11T08:00:00Z',
+  },
+};
+
+describe('M25-06 Briefing page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the summary with the AI chip, the figures, and approves through the Inbox', async () => {
+    const fetchMock = vi.fn(async () => answer(200, {}));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <BriefingPage first={briefingState} />);
+    expect(screen.getByText(briefingState.briefing!.summary)).toBeTruthy();
+    expect(screen.getByText(en('insights.briefing.aiTitle'))).toBeTruthy();
+    expect(screen.getByText('12')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en('insights.briefing.approve') }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/inbox/r1/approve', expect.objectContaining({ method: 'POST' })));
+  });
+
+  it('switching the briefing on saves my settings (Arabic)', async () => {
+    const fetchMock = vi.fn(async () => answer(200, { enabled: true, hour: 8, channels: ['in_app'] }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('ar', <BriefingPage first={{ ...briefingState, briefing: null }} />);
+    expect(screen.getByText(ar('insights.briefing.none'))).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(ar('insights.briefing.enabled')));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/briefing/settings', expect.objectContaining({ method: 'PUT' })));
   });
 });

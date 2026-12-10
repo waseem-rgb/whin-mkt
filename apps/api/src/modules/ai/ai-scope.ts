@@ -57,6 +57,8 @@ export const AI_LIMITS = {
   'autopilot.plan': 3,
   // M25-01: Ask your data (one use per question).
   'insights.ask': 20,
+  // M25-06: the Analyst's daily briefing ("Make today's briefing now" and the scheduled one).
+  'insights.briefing': 10,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

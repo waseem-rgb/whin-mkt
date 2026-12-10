@@ -5,6 +5,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
 import { ReportsService } from './reports.service.js';
 import { AnomaliesService } from './anomalies.service.js';
+import { BriefingService } from './briefing.service.js';
 import { InsightsController } from './insights.controller.js';
 import { InsightsQueryRunner } from './insights-query.js';
 import { InsightsService } from './insights.service.js';
@@ -13,7 +14,7 @@ import { InsightsService } from './insights.service.js';
 @Module({
   imports: [AiModule, IdentityModule, InboxModule],
   controllers: [InsightsController],
-  providers: [InsightsService, InsightsQueryRunner, AskService, ReportsService, AnomaliesService],
+  providers: [InsightsService, InsightsQueryRunner, AskService, ReportsService, AnomaliesService, BriefingService],
   exports: [InsightsService, InsightsQueryRunner, AskService],
 })
 export class InsightsModule {}
