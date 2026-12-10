@@ -2645,6 +2645,51 @@
     "Copy an invitation link (a chosen form) to share one-to-one; a submission from it converts the prospect",
     "No bulk messages to prospects anywhere"
    ]
+  },
+  {
+   "priority": "Should",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "",
+   "id": "M18-03",
+   "module": "M18",
+   "title": "Source passport for every lead source",
+   "size": "M",
+   "story": "As the company owner, I want a passport for every lead source that says its legal basis, the channels it asks consent for, the exact words, where the proof is kept and who owns it, so that we can show where every lead came from and why we may contact it.",
+   "acceptance": [
+    "Leads → Source passports: every source with leads in the last 12 months or a passport, with leads and leads with consent (90 days) and a status: Complete, Missing, Review due (older than 12 months)",
+    "Passport fields: basis (consent / service reply only / no marketing), consent channels, consent wording (required for consent), where the proof is kept, owner; saving marks it reviewed (who, when)",
+    "The lead inbox warns when sources that brought leads have no passport",
+    "Permissions: settings:edit to save; campaigns:view reads; audit log for every save"
+   ]
+  },
+  {
+   "priority": "Should",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "",
+   "id": "M18-04",
+   "module": "M18",
+   "title": "Proof queue: no proof means no marketing",
+   "size": "M",
+   "story": "As a compliance-minded marketer, I want leads that claim consent without proof held in a queue, so that nobody is marketed to until we can show they agreed.",
+   "acceptance": [
+    "A webhook / Zapier / Make delivery or a lead CSV row that claims consent but lacks the wording, channels or the uploader confirmation is held in Leads → Proof needed (the lead itself is made with no marketing consent)",
+    "Each held claim shows the lead, source, channels claimed, the reason and when",
+    "Add proof: channels, how and when they agreed, the wording (prefilled from the source passport) and a reference; consent is then recorded in the ledger with that proof",
+    "Dismiss: the lead stays without marketing consent; both actions are audited",
+    "Permissions: campaigns:edit acts; Agency own brands only"
+   ]
   }
  ]
 }

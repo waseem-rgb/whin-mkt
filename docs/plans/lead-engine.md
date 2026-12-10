@@ -6,13 +6,16 @@
 - When a step needs credits, the client goes to a pay page, tops up, and comes back to the same step, which continues on its own.
 - Ad spend is paid by the client straight to the ad platforms from their own ad accounts. WHIN-MKT never holds ad money.
 
+## Owner decision, 10 Dec 2026: free while testing
+The wallet (phase 1) is set aside. Everything in the lead engine is free while we test: no prices, no top-ups, no charges. Google Maps searches keep only the daily cap and the usage counter. The wallet decisions below wait until the owner picks them up again.
+
 ## Phases
 
 | Phase | What | Stories |
 |---|---|---|
 | 0 | **Google Maps business finder** (owner asked to start here): search businesses by kind and area, save prospects, one-to-one outreach, convert to a lead with consent | M18-01, M18-02 |
-| 1 | Wallet: price list, top-up (Razorpay India; UAE gateway to choose), usage ledger, GST/VAT invoices (via WHIN-Finance when linked), caps, low-balance alerts, pay-to-continue page | ~6 |
-| 2 | Source passport (legal basis, consent wording and purposes per source) and import quarantine (no proof means no marketing) | ~3 |
+| 1 | *(set aside: free while testing)* Wallet: price list, top-up (Razorpay India; UAE gateway to choose), usage ledger, GST/VAT invoices (via WHIN-Finance when linked), caps, low-balance alerts, pay-to-continue page | ~6 |
+| 2 | Source passport (legal basis, consent wording and purposes per source) and proof queue (no proof means no marketing) | M18-03, M18-04 |
 | 3 | Quality gate: real-person checks (paid ones via the wallet), fraud and bot signals, duplicate history, consent check, AI fit and intent, grades A–D, review queue, quality per source, negative signals to ad platforms, bad-lead claim pack, quality dashboard | ~7 |
 | 4 | Automatic campaigns once a plan is approved: each budget line becomes a ready campaign that launches within the plan's money, dates and limits; optimising within the line; anything outside the plan goes to the Inbox; stop all; undo; weekly report | ~7 |
 | 5 | More channels: QR codes, gated downloads, Instagram/Facebook comment-to-DM, AI website chat, event badge scans, partner leads with consent proof, YouTube/TikTok/LinkedIn lead forms | ~7 |
