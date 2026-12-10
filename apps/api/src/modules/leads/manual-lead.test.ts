@@ -60,7 +60,7 @@ describe('Add a lead by hand (M18-05)', () => {
     expect(noBrand.body.error.fields[0]).toMatchObject({ field: 'brandId', code: 'field_required' });
     const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
     const tooOld = await marketer.post('/v1/leads/manual').send({ brandId: kids, firstName: 'Asha', email: 'a@example.test', consents: ['email'], consentHow: 'in_person', consentAt: old }).expect(400);
-    expect(tooOld.body.error.fields[0]).toMatchObject({ field: 'consentAt' });
+    expect(tooOld.body.error.fields[0]).toMatchObject({ field: 'consentAt', code: 'consent_date_30_days' });
     await viewer.post('/v1/leads/manual').send({ brandId: kids, firstName: 'Asha', email: 'a@example.test', basis: 'none' }).expect(403);
   });
 
@@ -103,5 +103,23 @@ describe('Add a lead by hand (M18-05)', () => {
     expect(lead.consent_basis).toBe('service_reply_only');
     const ledger = await asAdmin((client) => client.query('SELECT 1 FROM contacts.consent_records WHERE contact_id = $1', [made.body.contactId]));
     expect(ledger.rowCount).toBe(0);
+  });
+
+  it('records the consent at the date they agreed, with who recorded it, and refuses when they withdrew after it (review R1, R13)', async () => {
+    const address = `later-${unique()}@example.test`;
+    emails.push(address);
+    const first = await marketer.post('/v1/leads/manual').send({ brandId: kids, firstName: 'Ira', email: address, basis: 'none' }).expect(201);
+    const day = 86_400_000;
+    await owner.post(`/v1/contacts/${first.body.contactId}/consent`).send({ purpose: 'email', status: 'withdrawn', occurredAt: new Date(Date.now() - 5 * day).toISOString() }).expect(201);
+    // Agreed 10 days ago, withdrew 5 days ago: the withdrawal wins.
+    const refused = await marketer.post('/v1/leads/manual').send({ brandId: kids, firstName: 'Ira', email: address, consents: ['email'], consentHow: 'in_person', consentAt: new Date(Date.now() - 10 * day).toISOString() }).expect(409);
+    expect(refused.body.error.code).toBe('consent_withdrawn_later');
+    // Agreed again 2 days ago: recorded at that date, by the marketer.
+    const at = new Date(Date.now() - 2 * day);
+    await marketer.post('/v1/leads/manual').send({ brandId: kids, firstName: 'Ira', email: address, consents: ['email'], consentHow: 'phone_call', consentAt: at.toISOString() }).expect(201);
+    const given = (await asAdmin((client) => client.query<{ occurred_at: Date; recorded_by_name: string | null }>(`SELECT occurred_at, recorded_by_name FROM contacts.consent_records WHERE contact_id = $1 AND status = 'given'`, [first.body.contactId]))).rows;
+    expect(given).toHaveLength(1);
+    expect(Math.abs(given[0]!.occurred_at.getTime() - at.getTime())).toBeLessThan(1000);
+    expect(given[0]!.recorded_by_name).toBeTruthy();
   });
 });

@@ -90,6 +90,8 @@ export class ManualLeadService {
         userAgent: null,
         event: { type: 'lead_received', channel: null, summary: { via: company.userName.slice(0, 120), source: 'manual' } },
         occurredAt: now,
+        consentAt: person.consentAt,
+        recordedBy: { id: company.userId, name: company.userName.slice(0, 200) },
         details: need ? { need } : undefined,
         channel: person.email ? 'email' : phone ? 'sms' : null,
       });

@@ -128,14 +128,14 @@ export function ProofQueuePage(props: { initial: ClaimList; timeZone: string }) 
             },
             { id: 'contact', header: t('proofs.col.contact'), value: (row) => [row.email, row.phone].filter(Boolean).join(' · '), desktopOnly: true },
             { id: 'source', header: t('passports.col.source'), value: (row) => sourceLabel(row.source), mobile: 'subtitle' },
-            { id: 'channels', header: t('proofs.col.channels'), value: (row) => (row.channels.length ? row.channels.map((channel) => t(channelKey(channel))).join(', ') : t('proofs.noChannels')) },
-            { id: 'reason', header: t('proofs.col.reason'), value: (row) => t(REASON_KEY[row.reason]), desktopOnly: true },
+            { id: 'channels', header: t('proofs.col.channels'), value: (row) => (row.channels.length ? row.channels.map((channel) => t(channelKey(channel))).join(', ') : t('proofs.noChannels')), mobile: true },
+            { id: 'reason', header: t('proofs.col.reason'), value: (row) => t(REASON_KEY[row.reason]), mobile: true },
             { id: 'brand', header: t('proofs.col.brand'), value: (row) => row.brand.name, desktopOnly: true },
             {
               id: 'when',
               header: pending ? t('proofs.col.received') : t('proofs.col.decided'),
               value: (row) => (pending ? formatDateTime(t, row.createdAt, props.timeZone) : `${formatDateTime(t, row.decidedAt ?? row.createdAt, props.timeZone)} · ${row.decidedByName ?? ''}`),
-              desktopOnly: true,
+              mobile: true,
             },
           ]}
         />

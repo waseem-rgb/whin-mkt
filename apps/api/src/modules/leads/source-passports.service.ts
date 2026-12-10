@@ -134,7 +134,8 @@ export class SourcePassportsService {
         action: before ? 'update' : 'create',
         record: { type: 'lead_passport', id: null, label: source },
         before: before ? { basis: before.basis, channels: before.channels.join(', '), proof: before.proof, wording: before.wording } : undefined,
-        after: { basis: basis as string, channels: keptChannels.join(', '), proof, wording: keptWording },
+        // M18 review R10: every save is a review, so who and when are in the entry (an unchanged save is still logged).
+        after: { basis: basis as string, channels: keptChannels.join(', '), proof, wording: keptWording, reviewedBy: company.userName.slice(0, 200), reviewedAt: new Date().toISOString() },
       });
       return SourcePassportsService.view((await this.rows(client, source))[0]!);
     });

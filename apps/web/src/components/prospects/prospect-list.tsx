@@ -104,7 +104,7 @@ export function ProspectListPage(props: { initial: ProspectList; canEdit: boolea
                 }}
               />
             }
-            rowActions={props.canEdit ? (row) => (row.status === 'converted' ? [] : [{ id: 'remove', label: t('prospects.list.remove'), icon: 'delete', danger: true, onSelect: () => setRemoving(row) }]) : undefined}
+            rowActions={props.canEdit ? (row) => (row.status === 'converted' || row.status === 'do_not_contact' ? [] : [{ id: 'remove', label: t('prospects.list.remove'), icon: 'delete', danger: true, onSelect: () => setRemoving(row) }]) : undefined}
             columns={[
               { id: 'name', header: t('prospects.col.name'), value: name, render: (row) => (
                   <Link href={'/leads/prospects/' + row.id}>

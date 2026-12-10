@@ -385,7 +385,7 @@
   "passports.fill": "Fill in",
   "passports.save": "Save and mark reviewed",
   "passports.dialogTitle": "Passport: {source}",
-  "passports.dialogText": "What this source relies on, the words people agree to, and where the proof is kept.",
+  "passports.dialogText": "What this source relies on, the words people agree to, and where the proof is kept. It covers every lead source of this kind.",
   "passports.col.source": "Source",
   "passports.col.status": "Passport",
   "passports.col.basis": "Legal basis",

@@ -134,7 +134,7 @@ export function ProspectDetailPage(props: { initial: ProspectDetail; forms: (Opt
           <FactList
             facts={[
               { id: 'status', label: t('prospects.col.status'), value: <StatusChip tone={STATUS_TONES[detail.status]}>{t(statusKey(detail.status))}</StatusChip> },
-              { id: 'phone', label: t('prospects.col.phone'), value: detail.place?.phone ? <a href={'tel:' + detail.place.phone.replace(/\s+/g, '')} dir="ltr">{detail.place.phone}</a> : null },
+              { id: 'phone', label: t('prospects.col.phone'), value: detail.place?.phone ? detail.status === 'do_not_contact' ? <span dir="ltr">{detail.place.phone}</span> : <a href={'tel:' + detail.place.phone.replace(/\s+/g, '')} dir="ltr">{detail.place.phone}</a> : null },
               { id: 'website', label: t('prospects.col.website'), value: <PlaceWebsite url={detail.place?.website ?? null} /> },
               { id: 'rating', label: t('prospects.col.rating'), value: detail.place ? <PlaceRating place={detail.place} /> : null },
               { id: 'maps', label: t('prospects.detail.maps'), value: detail.place?.mapsUrl ? <a href={detail.place.mapsUrl} target="_blank" rel="noopener noreferrer">{t('prospects.openMaps')}</a> : null },

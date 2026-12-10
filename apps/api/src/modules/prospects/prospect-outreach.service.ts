@@ -24,6 +24,7 @@ import { can, type CompanyContext } from '../identity/session-context.js';
 import { consentWording } from '../leads/form-consent.js';
 import { FormsPublicService, type ViaResult } from '../leads/forms-public.service.js';
 import { type IntakeConsent, LeadIntakeService } from '../leads/lead-intake.service.js';
+import { LeadPipelineService } from '../leads/lead-pipeline.service.js';
 import { CONSENT_CHANNELS, CONSENT_HOW, givenLine, phoneOf, readManualPerson } from '../leads/manual-person.js';
 import { MockPlacesClient, type Place } from './places-provider.js';
 import { PLACES_CLIENT, type ProspectStatus } from './prospects.service.js';
@@ -88,6 +89,7 @@ export class ProspectOutreachService implements OnModuleInit {
     @Inject(LeadIntakeService) private readonly intake: LeadIntakeService,
     @Inject(FormsPublicService) private readonly forms: FormsPublicService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(LeadPipelineService) private readonly pipeline: LeadPipelineService,
   ) {}
 
   onModuleInit(): void {
@@ -129,9 +131,10 @@ export class ProspectOutreachService implements OnModuleInit {
    * DNCR, both covering landlines and mobiles) must be checked by the caller first.
    */
   callCheckFor(country: string, phone: string | null): CallCheck {
-    if (!phone) return null;
     const registries = this.packs.get(country).dndRegistries ?? [];
     if (!registries.length) return null;
+    // M18 review R8: the number could not be read: the check is asked for anyway (fail closed).
+    if (!phone) return { registries: registries.map((item) => ({ id: item.id, name: item.name })), mobile: false };
     const parsed = parsePhoneNumberFromString(phone, country as never);
     // Only numbers of the company's own country (a foreign number is under another register).
     if (!parsed || parsed.countryCallingCode !== this.callingCode(country)) return null;
@@ -279,14 +282,15 @@ export class ProspectOutreachService implements OnModuleInit {
   async resolveInvite(client: pg.PoolClient, found: { tenantId: string; brandId: string; formId: string }, via: string, now: Date): Promise<ViaResult | null> {
     if (!via.startsWith('pr_')) return null;
     const invite = (
-      await client.query<{ id: string; prospect_id: string; status: ProspectStatus; search_text: string | null; place_id: string; by: string | null }>(
-        `SELECT i.id, i.prospect_id, p.status, p.search_text, p.place_id, u.name AS by FROM prospects.invites i
+      await client.query<{ id: string; prospect_id: string; status: ProspectStatus; search_text: string | null; place_id: string; by: string | null; used: boolean }>(
+        `SELECT i.id, i.prospect_id, i.used_at IS NOT NULL AS used, p.status, p.search_text, p.place_id, u.name AS by FROM prospects.invites i
            JOIN prospects.places p ON p.id = i.prospect_id LEFT JOIN identity.users u ON u.id = i.created_by
           WHERE i.token_hash = $1 AND i.form_id = $2 AND i.tenant_id = $3`,
         [tokenHash(via.slice(3)), found.formId, found.tenantId],
       )
     ).rows[0];
-    if (!invite) return null;
+    // M18 review R7: a link converts once; a later answer through it is an ordinary form answer.
+    if (!invite || invite.used) return null;
     return {
       source: 'business_finder',
       title: 'Business finder',
@@ -351,9 +355,21 @@ export class ProspectOutreachService implements OnModuleInit {
         userAgent: null,
         event: { type: 'lead_received', channel: null, summary: { via: 'Business finder', source: 'business_finder' } },
         occurredAt: now,
+        consentAt,
+        recordedBy: { id: company.userId, name: company.userName.slice(0, 200) },
       });
       if (result.status === 'held_erased') throw new ApiError(409, 'prospect_person_erased');
       if (result.status !== 'created' && result.status !== 'updated' && result.status !== 'repeat') throw new ApiError(409, 'contact_not_visible');
+      // M18 review R5: staff just spoke to this person: no automatic reply; the prospect's owner keeps it.
+      if (result.leadCreated) await client.query('UPDATE pipeline.records SET auto_reply_due_at = NULL WHERE id = $1', [result.leadId]);
+      if (row.owner_id) {
+        try {
+          await this.pipeline.assignIn(client, company, result.leadId, row.owner_id, now);
+        } catch (error) {
+          // The owner left the company or became a Viewer: the owner rules' choice stays.
+          if (!(error instanceof ApiError)) throw error;
+        }
+      }
       await client.query(`UPDATE prospects.places SET status = 'converted', lead_id = $2, brand_id = $3, updated_at = now() WHERE id = $1`, [id, result.leadId, brandId]);
       await this.audit.record(client, {
         action: 'update',

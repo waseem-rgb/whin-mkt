@@ -29,6 +29,8 @@ import { ContactEventsService } from '../contacts/contact-events.service.js';
 import type { ContactLanguage, LedgerPurpose } from '../contacts/contact-input.js';
 import { ConsentService } from '../contacts/consent.service.js';
 import { erasedValues } from '../contacts/tombstones.js';
+import { ApiError } from '../../errors/api-error.js';
+import { withdrawnAfter } from './manual-person.js';
 
 export type IntakePerson = {
   email: string | null;
@@ -97,6 +99,10 @@ export type IntakeInput = {
   userAgent: string | null;
   event: Pick<ContactEventInput, 'type' | 'summary' | 'channel'>;
   occurredAt: Date;
+  /** M18 review R1: when the person agreed (staff-recorded consent): the ledger date; refused if they withdrew later. */
+  consentAt?: Date | null;
+  /** M18 review R13: the staff member who recorded the consent. */
+  recordedBy?: { id: string; name: string } | null;
 };
 
 export type IntakeResult =
@@ -162,6 +168,10 @@ export class LeadIntakeService {
     await this.events.record(client, { contactId, ...input.event, occurredAt: input.occurredAt, source: input.source });
     // WD-89: a typed phone proves nothing: WhatsApp / SMS / call consent is not recorded from it.
     const consents = (input.identity ?? 'trusted') === 'trusted' ? input.consents : input.consents.filter((item) => item.purpose === 'email');
+    if (input.consentAt && consents.length) {
+      const later = await withdrawnAfter(client, contactId, consents.map((item) => item.purpose), input.consentAt);
+      if (later.length) throw new ApiError(409, 'consent_withdrawn_later');
+    }
     for (const item of consents) {
       await this.consent.record(
         client,
@@ -170,13 +180,13 @@ export class LeadIntakeService {
           purpose: item.purpose,
           status: 'given',
           source: input.ledgerSource,
-          occurredAt: input.occurredAt,
+          occurredAt: input.consentAt ?? input.occurredAt,
           noticeVersionId: item.noticeVersionId,
           language: person.language,
           ip: input.ip,
           userAgent: input.userAgent?.slice(0, 500) ?? null,
           proof: `${input.proof} — "${item.wording}"`.slice(0, 1000),
-          recordedBy: null,
+          recordedBy: input.recordedBy ?? null,
         },
         input.title,
       );

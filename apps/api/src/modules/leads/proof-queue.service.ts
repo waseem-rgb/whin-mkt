@@ -13,7 +13,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { ConsentService } from '../contacts/consent.service.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
-import { CONSENT_CHANNELS, CONSENT_HOW, type ConsentChannel, type ConsentHow, text } from './manual-person.js';
+import { CONSENT_CHANNELS, CONSENT_HOW, type ConsentChannel, type ConsentHow, text, withdrawnAfter } from './manual-person.js';
 import { SourcePassportsService } from './source-passports.service.js';
 
 export const CLAIM_REASONS = ['no_wording', 'no_channels', 'not_confirmed'] as const;
@@ -140,8 +140,9 @@ export class ProofQueueService {
     const how = (CONSENT_HOW as readonly unknown[]).includes(input.consentHow) ? (input.consentHow as ConsentHow) : null;
     if (!how) problems.push({ field: 'consentHow', code: 'field_required' });
     const at = typeof input.consentAt === 'string' ? new Date(input.consentAt) : null;
-    // When the person agreed: any time up to now (a list can be older than 30 days), not in the future.
+    // When the person agreed: not in the future, and at most 2 years back (a list can be older than 30 days; M18 review R3).
     if (!at || Number.isNaN(at.getTime()) || at.getTime() > now.getTime() + 5 * 60_000) problems.push({ field: 'consentAt', code: 'field_invalid' });
+    else if (at.getTime() < now.getTime() - 730 * 86_400_000) problems.push({ field: 'consentAt', code: 'consent_date_2_years' });
     const wording = text(input.wording, 801);
     if (!wording) problems.push({ field: 'wording', code: 'field_required' });
     else if (wording.length > 800) problems.push({ field: 'wording', code: 'field_too_long' });
@@ -152,6 +153,10 @@ export class ProofQueueService {
 
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.pendingClaim(client, company, id);
+      // M18 review R3: only the channels the source claimed (any, when it named none).
+      if (row.channels.length && channels.some((channel) => !row.channels.includes(channel))) throw ApiError.invalidFields([{ field: 'channels', code: 'invalid_choice' }]);
+      // M18 review R4: a withdrawal or objection after that date wins.
+      if ((await withdrawnAfter(client, row.contact_id, channels, at!)).length) throw new ApiError(409, 'consent_withdrawn_later');
       if (channels.includes('email') && !row.email) throw ApiError.invalidFields([{ field: 'channels', code: 'invalid_choice' }]);
       if (channels.some((channel) => channel !== 'email') && !row.phone) throw ApiError.invalidFields([{ field: 'channels', code: 'form_consent_needs_phone' }]);
       const proof = `Proof added by ${company.userName} for a ${row.source} lead (${row.detail ?? 'no detail'}): consent given by ${how!.replace('_', ' ')} on ${at!.toISOString()}; proof kept at: ${reference}`;
