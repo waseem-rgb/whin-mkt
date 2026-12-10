@@ -20,6 +20,17 @@ registerJobHandler({
   },
 });
 
+let duringRun: (() => Promise<void>) | null = null;
+registerJobHandler({
+  type: 'test.hook',
+  run: async (payload) => {
+    seen.push({ payload, tenant: null, attempt: 0 });
+    const hook = duringRun;
+    duringRun = null;
+    if (hook) await hook();
+  },
+});
+
 describe('job queue (M19-02)', () => {
   const database = new Database(loadConfig());
   const one = new JobsService(database);
@@ -28,6 +39,7 @@ describe('job queue (M19-02)', () => {
   beforeEach(async () => {
     seen.length = 0;
     failUntil = 0;
+    duringRun = null;
     await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'test.%'`));
   });
   afterAll(async () => {
@@ -111,5 +123,94 @@ describe('job queue (M19-02)', () => {
     await one.runDue();
     const byPayload = Object.fromEntries(seen.map((item) => [item.payload.c, item.tenant]));
     expect(byPayload).toEqual({ lotus: LOTUS_ID, desert: DESERT_BLOOM_ID, site: null });
+  });
+
+  // ------------------------------------------------------------ M19 fix round 1
+
+  const statusOf = async (id: string) => (await asAdmin((db) => db.query('SELECT * FROM platform.jobs WHERE id = $1', [id]))).rows[0];
+
+  it('fix 4: a job whose process stopped during its last try is Failed, not run again', async () => {
+    const { id } = await one.enqueue({ type: 'test.echo', maxAttempts: 2 });
+    await asAdmin((db) => db.query(`UPDATE platform.jobs SET status = 'running', attempts = 2, locked_by = 'gone:1', locked_until = now() - interval '1 second' WHERE id = $1`, [id]));
+    expect(await other.runDue()).toBe(0);
+    expect(seen).toHaveLength(0);
+    expect(await statusOf(id)).toMatchObject({ status: 'failed', attempts: 2, last_error: 'The worker stopped during the last try', locked_by: null });
+  });
+
+  it('fix 5: small batches; a job another worker took over while this batch ran is not run a second time', async () => {
+    for (let n = 0; n < 7; n++) await one.enqueue({ type: 'test.echo', payload: { n } });
+    expect(await one.runDue()).toBe(5);
+    expect(await one.runDue()).toBe(2);
+    seen.length = 0;
+
+    const first = await one.enqueue({ type: 'test.hook', payload: { n: 'a' }, runAt: new Date(Date.now() - 2_000) });
+    const second = await one.enqueue({ type: 'test.hook', payload: { n: 'b' }, runAt: new Date(Date.now() - 1_000) });
+    // While "a" runs, "b" (claimed in the same batch) looks abandoned and the other worker takes it.
+    duringRun = async () => {
+      await asAdmin((db) => db.query(`UPDATE platform.jobs SET locked_until = now() - interval '1 second' WHERE id = $1`, [second.id]));
+      expect(await other.runDue()).toBe(1);
+    };
+    expect(await one.runDue()).toBe(1);
+    expect(seen.map((item) => item.payload.n)).toEqual(['a', 'b']);
+    expect(await statusOf(first.id)).toMatchObject({ status: 'done', attempts: 1 });
+    expect(await statusOf(second.id)).toMatchObject({ status: 'done', attempts: 2 });
+  });
+
+  it('fix 5: the locks of a running batch are renewed', async () => {
+    const { id } = await one.enqueue({ type: 'test.echo' });
+    await asAdmin((db) => db.query(`UPDATE platform.jobs SET status = 'running', locked_by = $2, locked_until = now() + interval '5 seconds' WHERE id = $1`, [id, (one as unknown as { owner: string }).owner]));
+    await (one as unknown as { renewLocks(ids: string[], at: Date | null): Promise<void> }).renewLocks([id], null);
+    const row = await statusOf(id);
+    expect(row.locked_until.getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
+  });
+
+  it('fix 1: on stop the job in progress finishes and the claimed jobs not started go back to waiting', async () => {
+    const stopping = new JobsService(database);
+    const ids: string[] = [];
+    for (let n = 0; n < 3; n++) ids.push((await stopping.enqueue({ type: 'test.hook', payload: { n }, runAt: new Date(Date.now() - 3_000 + n) })).id);
+    duringRun = async () => stopping.stop();
+    expect(await stopping.runDue()).toBe(1);
+    expect(await statusOf(ids[0]!)).toMatchObject({ status: 'done' });
+    for (const id of ids.slice(1)) expect(await statusOf(id)).toMatchObject({ status: 'waiting', attempts: 0, locked_by: null, locked_until: null });
+    expect(await stopping.runDue()).toBe(0);
+    // Another worker runs them.
+    expect(await other.runDue()).toBe(2);
+  });
+
+  it('fix 6: an idempotency key is unique per company (site-wide jobs share one key space)', async () => {
+    const lotus = await one.enqueue({ type: 'test.echo', tenantId: LOTUS_ID, idempotencyKey: 'test-shared-key' });
+    const desert = await one.enqueue({ type: 'test.echo', tenantId: DESERT_BLOOM_ID, idempotencyKey: 'test-shared-key' });
+    expect(lotus.created && desert.created).toBe(true);
+    expect(lotus.id).not.toBe(desert.id);
+    expect(await one.enqueue({ type: 'test.echo', tenantId: LOTUS_ID, idempotencyKey: 'test-shared-key' })).toEqual({ id: lotus.id, created: false });
+    const site = await one.enqueue({ type: 'test.echo', idempotencyKey: 'test-shared-key' });
+    expect(site.created).toBe(true);
+    expect(await one.enqueue({ type: 'test.echo', idempotencyKey: 'test-shared-key' })).toEqual({ id: site.id, created: false });
+    // Jobs without a key are never held back.
+    const a = await one.enqueue({ type: 'test.echo', tenantId: LOTUS_ID });
+    const b = await one.enqueue({ type: 'test.echo', tenantId: LOTUS_ID });
+    expect(a.created && b.created && a.id !== b.id).toBe(true);
+  });
+
+  it('fix 6: when the job holding the key is removed between the insert and the read, the job is added again', async () => {
+    const answers = [{ rows: [] }, { rows: [] }, { rows: [{ id: 'new-id' }] }];
+    const calls: string[] = [];
+    const client = { query: async (sql: string) => (calls.push(sql.trim().split(/\s+/)[0]!), answers.shift()) } as never;
+    expect(await one.enqueue({ type: 'test.echo', idempotencyKey: 'k' }, client)).toEqual({ id: 'new-id', created: true });
+    expect(calls).toEqual(['INSERT', 'SELECT', 'INSERT']);
+  });
+
+  it('fix 12: retry and cancel write their audit entry in the same transaction (a failed entry undoes the change)', async () => {
+    const { id } = await one.enqueue({ type: 'test.echo', runAt: new Date(Date.now() + 60_000) });
+    await expect(one.cancel(id, async () => { throw new Error('audit down'); })).rejects.toThrow('audit down');
+    expect((await statusOf(id)).status).toBe('waiting');
+    let audited: string | null = null;
+    const cancelled = await one.cancel(id, async (client, job) => {
+      // Inside the transaction the change is already visible.
+      audited = (await client.query<{ status: string }>('SELECT status FROM platform.jobs WHERE id = $1', [job.id])).rows[0]!.status;
+    });
+    expect(cancelled.status).toBe('cancelled');
+    expect(audited).toBe('cancelled');
+    await expect(one.cancel(id)).rejects.toMatchObject({ code: 'job_not_cancellable' });
   });
 });
