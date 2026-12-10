@@ -272,6 +272,17 @@
       "review": "docs/reviews/M19-review.md",
       "handTest": "docs/testing/M19-platform-core.md",
       "closedAt": null
+    },
+    {
+      "id": "M25",
+      "name": "Ask your data and insights",
+      "subModules": [],
+      "phase": "P5",
+      "summary": "Ask any marketing question in English, Hindi or Arabic and get a trusted answer (text, chart, table) with its working shown: a semantic layer of metric definitions, safe read-only text-to-SQL, follow-ups and dashboards, scheduled AI reports, a daily briefing, anomaly alerts, \"Why did this happen?\" and a benchmark over 90% right.",
+      "status": "Not started",
+      "review": "docs/reviews/M25-review.md",
+      "handTest": "docs/testing/M25-ask-your-data.md",
+      "closedAt": null
     }
   ],
   "stories": [
@@ -2793,7 +2804,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2816,7 +2827,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2838,7 +2849,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2861,7 +2872,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2883,7 +2894,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2904,7 +2915,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2926,7 +2937,7 @@
     },
     {
       "priority": "Must",
-      "status": "Not started",
+      "status": "To do",
       "owner": "",
       "branch": "",
       "startedAt": "",
@@ -2945,6 +2956,209 @@
         "Settings shows the region and every provider's processing location; changes are audited",
         "The platform admin portal lists companies by region"
       ]
+    },
+    {
+      "id": "M25-01",
+      "module": "M25",
+      "title": "Ask your data in plain English, Hindi or Arabic",
+      "story": "As a marketer, I want to ask a question about any of my marketing figures in my own words and language, so that I get the number without building a report.",
+      "acceptance": [
+        "An Ask your data page (Insights) takes a question typed in English, Hindi (Devanagari or Hinglish) or Arabic; the answer is written in the question's language",
+        "The AI only turns the question into a query plan over the semantic layer's metrics (metric, period, grouping, filters, comparison); the numbers come from the database, never from the model",
+        "Periods understood: today, yesterday, last 7/30 days, this/last week, this/last month, this year, and dates; grouping by day, week, month, brand, campaign, source and channel",
+        "A question that matches no metric gets a polite \"I can't answer that yet\" with the metrics it can answer, in the same language",
+        "Needs analytics:view; money metrics need budget:view; Agency sees only its brands; each question is kept in the person's history; per-person rate limit and the AI budget apply",
+        "Works with the fake provider on localhost (deterministic plan in EN/HI/AR)"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-02",
+      "module": "M25",
+      "title": "Semantic layer: trusted metric definitions",
+      "story": "As an owner, I want every metric the AI can use defined once, in plain words and in SQL, so that every answer uses the same trusted numbers as the reports.",
+      "acceptance": [
+        "Metric definitions in code (leads, MQLs, SQLs, won, win rate, spend, revenue, cost per lead, ROAS, email sent/open rate/click rate, WhatsApp sent/read rate, running campaigns), each with EN/AR/HI name and meaning, formula in words, unit, the dimensions it can be split by and whether it is money",
+        "They read only from contact-free insights views (no names, emails or phones) that keep row-level security on",
+        "Money is never added across currencies; money metrics need budget:view",
+        "A Metrics page lists every definition with its SQL; Owners and Marketing managers add company words (synonyms, e.g. \"enquiries\" = leads) used when questions are read; changes are audited",
+        "Tests: each metric equals a hand-written count on sample data, and leads match the Home figures for the same period"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-03",
+      "module": "M25",
+      "title": "Safe text-to-SQL with show working",
+      "story": "As an owner, I want the SQL behind an answer checked, isolated to my company and limited, and shown to me, so that I can trust it and nothing can change or leak data.",
+      "acceptance": [
+        "Every query (composed from the semantic layer, or SQL the AI wrote when no metric fits) passes a checker: one SELECT/WITH statement, no DDL/DML, no comments, no system catalogs, only the insights views, only allowed functions; anything else is refused with a reason",
+        "It runs in a read-only transaction as a restricted database role (whinmkt_insights) that can read only the insights views and their columns, with the company set so row-level security applies",
+        "Limits: statement timeout, a row limit (the answer says when rows were cut), a query cost limit (EXPLAIN) and the per-person and monthly AI limits",
+        "AI-written SQL only for people who see every brand and have budget:view; others get metric answers only",
+        "Show working: the plan in words, the metric definitions used, the SQL and its values, the views read, rows and time",
+        "Tests prove another company's rows are never returned and that write, DDL, multi-statement, catalog and function-escape attempts are refused"
+      ],
+      "priority": "Must",
+      "size": "L",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-04",
+      "module": "M25",
+      "title": "Answers as text, chart and table; dashboards; follow-ups",
+      "story": "As a marketer, I want each answer as a sentence, a chart and a table, to ask follow-ups and to pin an answer to a dashboard, so that I can explore and keep what matters.",
+      "acceptance": [
+        "Each answer shows a short text, a chart (bar for groups, line over time, a figure for one number) and a table with every value; the chart's table is readable by screen readers",
+        "Follow-ups in the same conversation reuse the last question (\"and by source?\", \"what about last month?\", \"and spend?\") in all three languages",
+        "Save to dashboard pins the question to one of my dashboards as a widget; it is re-run with the reader's own rights each time the dashboard opens",
+        "History lists my recent conversations; I can reopen or delete them (audited)"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-05",
+      "module": "M25",
+      "title": "Scheduled AI reports to Inbox, email, Slack and WhatsApp",
+      "story": "As a manager, I want a set of questions answered and sent to my team on a schedule, so that everyone gets the numbers without asking.",
+      "acceptance": [
+        "A scheduled report has a name, up to 5 questions, daily/weekly/monthly at an hour (company time zone), a language and recipients (company members)",
+        "Channels: in-app Inbox notice, email (local test mailbox), Slack and WhatsApp through local practice mocks (nothing real is sent); each delivery is recorded",
+        "Each run answers the questions with the creator's current rights; a recipient who may not see money gets no money figures",
+        "Run now; pause/resume; create, change, delete and every send are audited; only people with company:edit manage schedules"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-06",
+      "module": "M25",
+      "title": "Daily AI briefing (text and listen)",
+      "story": "As an owner, I want a short morning briefing of what changed, what needs attention and what waits for my approval, so that I start the day knowing what to do.",
+      "acceptance": [
+        "Each person can switch on a daily briefing at an hour of their choice and pick channels (in-app, email, Slack/WhatsApp practice mocks)",
+        "The briefing: yesterday against the day before for key figures, open anomaly alerts, and items waiting for my approval with one-tap Approve that uses the Inbox's own rules",
+        "Written by the Analyst agent from the figures only (fake provider deterministic on localhost), in the person's language, with the AI chip (confidence and why)",
+        "Listen: the briefing can be read aloud with the device's own text-to-speech (free and local); a server audio file waits for a voice provider (working decision)"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-07",
+      "module": "M25",
+      "title": "Anomaly alerts",
+      "story": "As a marketer, I want to be told when a figure suddenly moves far from normal, so that I can react the same day.",
+      "acceptance": [
+        "A daily check per company looks at the last 28 days of leads, spend per currency, cost per lead, email open rate and WhatsApp read rate and flags yesterday when it is far from the usual range (robust median and spread; minimum volume)",
+        "Each alert shows the figure, the expected range, how far off it is and its direction; an Inbox notice goes to people who may see it (money alerts only with budget:view)",
+        "Settings: on/off and sensitivity (low/normal/high) by company:edit, audited; alerts can be dismissed (audited) and open \"Why did this happen?\"",
+        "Extends the ads pacing alerts: one alert per metric and day, never repeated"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-08",
+      "module": "M25",
+      "title": "Benchmark question set over 90% right",
+      "story": "As the product team, I want a benchmark of real questions with known right answers, so that we prove Ask your data is over 90% right before trusting it.",
+      "acceptance": [
+        "At least 60 benchmark questions in apps/api/eval (EN, HI and AR; periods, groupings, comparisons, follow-ups, money, out-of-scope and unsafe questions) with the expected plan and the expected number from a hand-written query",
+        "pnpm test runs the benchmark through the real ask flow with the fake provider's deterministic route and fails below 90% right; refusals of unsafe questions must be 100%",
+        "eval:live can run the same set against the real model; a report with the score per language is written",
+        "The score and date are shown on the Metrics page"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+    },
+    {
+      "id": "M25-09",
+      "module": "M25",
+      "title": "\"Why did this happen?\" on any chart",
+      "story": "As a marketer, I want to ask why a figure went up or down on any chart, so that I know which campaign, source or channel caused it.",
+      "acceptance": [
+        "A Why? button on every Ask answer chart, dashboard answer widget and anomaly alert",
+        "It compares the period with the one before and splits the change by brand, campaign, source and channel, ranking the biggest contributors (computed by the database, not the model)",
+        "The Analyst agent explains the top drivers in the person's language with the AI chip (confidence, reasons); the driver table is shown",
+        "Same rights as the chart: money only with budget:view, Agency only its brands"
+      ],
+      "priority": "Must",
+      "size": "M",
+      "status": "To do",
+      "owner": "",
+      "branch": "",
+      "startedAt": "",
+      "builtAt": "",
+      "doneAt": "",
+      "commit": "",
+      "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
     }
   ]
 }
