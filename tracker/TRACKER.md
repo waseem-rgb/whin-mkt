@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 121 of 121 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 121
+**Progress:** 130 of 130 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 130
 
 ## Modules
 
@@ -28,6 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
+| M25 | Ask your data and insights | P5 | Building | 9/9 | ██████████ 100% | — | [guide](../docs/testing/M25-ask-your-data.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -289,3 +290,19 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-05 | Worker processes in deployment | Must | M | Done | `fix/M19-05-rollback-note-for-event-log` | 2026-12-10 |
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |
 | M19-07 | Data region per company | Must | M | Done | `fix/M19-07-data-region-test-send-ads-push` | 2026-12-10 |
+
+## M25 · Ask your data and insights — Building
+
+Ask any marketing question in English, Hindi or Arabic and get a trusted answer (text, chart, table) with its working shown: a semantic layer of metric definitions, safe read-only text-to-SQL, follow-ups and dashboards, scheduled AI reports, a daily briefing, anomaly alerts, "Why did this happen?" and a benchmark over 90% right.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | Done | `story/M25-01-ask-your-data-in-plain-english-hindi-or-` | 2026-12-10 |
+| M25-02 | Semantic layer: trusted metric definitions | Must | M | Done | `story/M25-02-semantic-layer-trusted-metric-definition` | 2026-12-10 |
+| M25-03 | Safe text-to-SQL with show working | Must | L | Done | `story/M25-03-safe-text-to-sql-with-show-working` | 2026-12-10 |
+| M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | Done | `story/M25-04-answers-as-text-chart-and-table-dashboar` | 2026-12-10 |
+| M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | Done | `story/M25-05-scheduled-ai-reports-to-inbox-email-slac` | 2026-12-10 |
+| M25-06 | Daily AI briefing (text and listen) | Must | M | Done | `story/M25-06-daily-ai-briefing-text-and-listen` | 2026-12-10 |
+| M25-07 | Anomaly alerts | Must | M | Done | `story/M25-07-anomaly-alerts` | 2026-12-10 |
+| M25-08 | Benchmark question set over 90% right | Must | M | Done | `story/M25-08-benchmark-question-set-over-90-right` | 2026-12-10 |
+| M25-09 | "Why did this happen?" on any chart | Must | M | Done | `story/M25-09-why-did-this-happen-on-any-chart` | 2026-12-10 |

@@ -85,5 +85,7 @@
   "shell.companyDisabledText": "इस साइट को चलाने वाली टीम ने आपकी कंपनी अभी बंद की है। अगर आपको लगता है कि यह ग़लती है तो उनसे पूछें।",
   "shell.platformAdmin": "प्लेटफ़ॉर्म एडमिन",
   "shell.back": "वापस",
-  "shell.backTo": "{page} पर वापस"
+  "shell.backTo": "{page} पर वापस",
+  "app.insights": "अपने डेटा से पूछें",
+  "appHint.insights": "सीधे शब्दों में सवाल, आपके डेटा से जवाब"
 }

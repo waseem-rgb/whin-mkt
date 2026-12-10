@@ -1,0 +1,93 @@
+// M25-03: the database side of safe queries. A query only ever sees its own company's rows (row-
+// level security), runs as whinmkt_insights (no other table, no personal columns, read-only), and
+// is stopped by the cost limit, the time-out and the row limit.
+import type { INestApplication } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createInsightsFixture, EXPECTED, type InsightsFixture } from '../../../test/insights-fixture.js';
+import { DESERT_BLOOM_ID, LOTUS_ID } from '../../../test/sample-data.js';
+import { asAdmin, createTestApp } from '../../../test/test-app.js';
+import { ApiError } from '../../errors/api-error.js';
+import { InsightsQueryRunner, QUERY_LIMITS, SqlRefused } from './insights-query.js';
+
+const MARCH_LEADS = "SELECT count(*) AS n FROM insights.leads WHERE created_at >= '2023-03-01' AND created_at < '2023-04-01'";
+
+async function refusal(work: Promise<unknown>): Promise<string> {
+  try {
+    await work;
+    return 'ran';
+  } catch (error) {
+    if (error instanceof SqlRefused) return `refused:${error.reason}`;
+    if (error instanceof ApiError) return error.code;
+    throw error;
+  }
+}
+
+describe('M25-03 safe queries in the database', () => {
+  let app: INestApplication;
+  let runner: InsightsQueryRunner;
+  let fixture: InsightsFixture;
+  const saved = { ...QUERY_LIMITS };
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    runner = app.get(InsightsQueryRunner);
+    fixture = await createInsightsFixture();
+  }, 60_000);
+
+  afterAll(async () => {
+    Object.assign(QUERY_LIMITS, saved);
+    await fixture?.remove();
+    await app?.close();
+  });
+
+  it('each company counts only its own rows, even with the same SQL', async () => {
+    const lotus = await runner.runFree(LOTUS_ID, MARCH_LEADS);
+    const desert = await runner.runFree(DESERT_BLOOM_ID, MARCH_LEADS);
+    expect(lotus.rows).toEqual([{ n: EXPECTED.leads }]);
+    expect(desert.rows).toEqual([{ n: EXPECTED.desertLeads }]);
+    // Naming the other company's brand finds nothing.
+    const other = await runner.runFree(DESERT_BLOOM_ID, `SELECT count(*) AS n FROM insights.leads l JOIN insights.brands b ON b.id = l.brand_id WHERE b.name = '${fixture.brandName}'`);
+    expect(other.rows).toEqual([{ n: '0' }]);
+    // A company that does not exist sees nothing at all.
+    expect((await runner.runFree('00000000-0000-4000-8000-0000000000ff', 'SELECT count(*) AS n FROM insights.leads')).rows).toEqual([{ n: '0' }]);
+  });
+
+  it('the checker refuses writes, DDL, more statements and function escapes before the database', async () => {
+    expect(await refusal(runner.runFree(LOTUS_ID, 'DELETE FROM insights.leads'))).toBe('refused:not_select');
+    expect(await refusal(runner.runFree(LOTUS_ID, 'DROP TABLE pipeline.records'))).toBe('refused:not_select');
+    expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT 1; DELETE FROM pipeline.records'))).toBe('refused:multiple_statements');
+    expect(await refusal(runner.runFree(LOTUS_ID, `SELECT set_config('app.tenant_id', '${DESERT_BLOOM_ID}', true) AS x, count(*) FROM insights.leads`))).toBe('refused:forbidden_function');
+    expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT email FROM contacts.contacts'))).toBe('refused:relation_not_allowed');
+    expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT * FROM pg_catalog.pg_roles'))).toBe('refused:system_catalog');
+    // Nothing changed.
+    expect((await runner.runFree(LOTUS_ID, MARCH_LEADS)).rows).toEqual([{ n: EXPECTED.leads }]);
+  });
+
+  it('second wall: even past the checker, the role reads only the insights views, read-only', async () => {
+    expect(await refusal(runner.execute(LOTUS_ID, 'SELECT count(*) FROM pipeline.records', []))).toBe('refused:permission');
+    expect(await refusal(runner.execute(LOTUS_ID, 'SELECT email FROM contacts.contacts', []))).toBe('refused:permission');
+    expect(await refusal(runner.execute(LOTUS_ID, 'SELECT title FROM pipeline.records', []))).toBe('refused:permission');
+    expect(await refusal(runner.execute(LOTUS_ID, 'SELECT word FROM insights.metric_words', []))).toBe('refused:permission');
+    expect(await refusal(runner.execute(LOTUS_ID, 'SELECT * FROM identity.users', []))).toBe('refused:permission');
+    // Unqualified names resolve to the insights views only.
+    expect((await runner.execute(LOTUS_ID, "SELECT count(*) AS n FROM leads WHERE created_at >= '2023-03-01' AND created_at < '2023-04-01'", [])).rows).toEqual([{ n: '4' }]);
+    // A write never runs: the transaction is read-only (and the role has no write right).
+    const role = await asAdmin(async (client) => (await client.query(`SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = 'whinmkt_insights'`)).rows[0]);
+    expect(role).toEqual({ rolsuper: false, rolbypassrls: false, rolcanlogin: false });
+    const writes = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'whinmkt_insights' AND privilege_type <> 'SELECT'`)).rows[0].n);
+    expect(writes).toBe(0);
+  });
+
+  it('limits: cost (EXPLAIN), time-out and rows', async () => {
+    QUERY_LIMITS.costLimit = 1;
+    expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT count(*) FROM insights.leads'))).toBe('insights_query_too_costly');
+    QUERY_LIMITS.costLimit = saved.costLimit * 1000;
+    QUERY_LIMITS.timeoutMs = 1;
+    expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT count(*) FROM insights.leads a, insights.leads b, insights.leads c, insights.spend d'))).toBe('insights_query_timeout');
+    Object.assign(QUERY_LIMITS, saved);
+    const cut = await runner.runFree(LOTUS_ID, 'SELECT id FROM insights.leads', 2);
+    expect(cut.rows).toHaveLength(2);
+    expect(cut.truncated).toBe(true);
+    expect(cut.columns).toEqual(['id']);
+  });
+});

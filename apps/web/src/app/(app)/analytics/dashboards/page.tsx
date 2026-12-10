@@ -1,4 +1,5 @@
 import '../analytics.css';
+import '../../insights/insights.css';
 import { ErrorState } from '@whinora/whin-ui';
 import { DashboardsPage } from '@/components/analytics/dashboards';
 import { NoAccess } from '@/components/no-access';

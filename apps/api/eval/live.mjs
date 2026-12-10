@@ -1,4 +1,4 @@
-// M02-07: `pnpm --filter @whin-mkt/api eval:live [--yes] [--agents audience,content,copilot]`.
+// M02-07: `pnpm --filter @whin-mkt/api eval:live [--yes] [--agents audience,content,copilot,insights]`.
 // Runs the golden sets against the AI provider configured in this copy's .env (real money): the
 // first run without --yes only prints the estimated cost. Never part of pnpm test.
 import { spawnSync } from 'node:child_process';

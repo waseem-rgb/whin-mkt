@@ -44,6 +44,7 @@ export const APPS: readonly MktApp[] = [
   { id: 'loyalty', group: 'automate', icon: 'mkt-loyalty', hue: 'amber', href: '/loyalty', delivered: true, permission: 'loyalty:view' },
   { id: 'surveys', group: 'automate', icon: 'mkt-surveys', hue: 'teal', href: '/surveys', delivered: true, permission: 'surveys:view' },
   { id: 'analytics', group: 'insights', icon: 'reports', hue: 'amber', href: '/analytics', delivered: true, permission: 'analytics:view' },
+  { id: 'insights', group: 'insights', icon: 'ai', hue: 'violet', href: '/insights', delivered: true, permission: 'analytics:view' },
   { id: 'country-packs', group: 'administration', icon: 'users-roles', hue: 'slate', href: '/settings/country-packs', delivered: true, permission: 'country-packs:view' },
   { id: 'settings', group: 'administration', icon: 'settings', hue: 'slate', href: '/settings', delivered: true },
 ];
