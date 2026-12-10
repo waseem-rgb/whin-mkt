@@ -10,6 +10,7 @@ import { createInsightsFixture, type InsightsFixture } from '../../../test/insig
 import { AGENCY, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { resetAiLimits } from '../ai/ai-scope.js';
+import { registeredLoops } from '../../background/loops.js';
 import { isDue, ReportsService } from './reports.service.js';
 
 describe('M25-05 when a report is due', () => {
@@ -133,5 +134,21 @@ describe('M25-05 scheduled reports through the API (fixture: March 2023)', () =>
     await owner.delete(`/v1/insights/reports/${made.id}`).expect(204);
     const audit = await asAdmin((client) => client.query(`SELECT action FROM audit.entries WHERE record_type = 'insights_report' AND record_id = $1 ORDER BY seq`, [made.id]));
     expect(audit.rows.map((row) => row.action)).toEqual(['create', 'send', 'pause', 'resume', 'update', 'delete']);
+  });
+  it('fix round 1: a background loop, not a timer; two processes ticking at once send a report once', async () => {
+    const names = registeredLoops().map((loop) => loop.name);
+    expect(names).toEqual(expect.arrayContaining(['insights.reports', 'insights.briefings', 'insights.anomalies']));
+    const made = (await owner.post('/v1/insights/reports').send({ ...report(), name: `Twice ${fixture.tag}`, channels: ['in_app', 'email'], recipients: [ids[LOTUS_OWNER]] }).expect(201)).body;
+    // Two ticks at the same moment stand for two worker processes on the same database: only the claim decides.
+    const service = app.get(ReportsService);
+    mailer.sent.length = 0;
+    const now = new Date('2026-12-20T12:00:00Z');
+    const [a, b] = await Promise.all([service.tick(now), service.tick(now)]);
+    expect([...a.ran, ...b.ran].filter((id) => id === made.id)).toHaveLength(1);
+    expect((await service.tick(now)).ran).not.toContain(made.id);
+    const deliveries = await asAdmin((client) => client.query(`SELECT channel FROM insights.report_deliveries WHERE report_id = $1 ORDER BY channel`, [made.id]));
+    expect(deliveries.rows).toEqual([{ channel: 'email' }, { channel: 'in_app' }]);
+    expect(mailer.sent.filter((mail) => mail.to === LOTUS_OWNER && mail.subject.includes(`Twice ${fixture.tag}`))).toHaveLength(1);
+    await owner.delete(`/v1/insights/reports/${made.id}`).expect(204);
   });
 });

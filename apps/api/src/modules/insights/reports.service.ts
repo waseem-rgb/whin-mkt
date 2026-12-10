@@ -6,8 +6,9 @@
 // localhost), Slack and WhatsApp through practice mocks that record the message and send nothing
 // (WD-241). Managing needs company:edit; create, change, pause, resume, delete and every run are
 // audited.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
+import { registerLoop } from '../../background/loops.js';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
@@ -27,7 +28,6 @@ import { InsightsService, mayAsk, mayUseMoney } from './insights.service.js';
 import { companyMembers, type Member } from './members.js';
 import { type Lang, metricOf, type Plan } from './semantic-layer.js';
 
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const TICK_MS = 5 * 60_000;
 export const REPORT_NOTICE_TYPE = 'insights.report';
 export const REPORT_CHANNELS = ['in_app', 'email', 'slack', 'whatsapp'] as const;
@@ -100,9 +100,8 @@ export function isDue(report: Pick<ReportRow, 'frequency' | 'weekday' | 'month_d
 }
 
 @Injectable()
-export class ReportsService implements OnModuleInit, OnModuleDestroy {
+export class ReportsService implements OnModuleInit {
   private readonly logger = new Logger('InsightsReports');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -130,13 +129,8 @@ export class ReportsService implements OnModuleInit, OnModuleDestroy {
         },
       },
     });
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Scheduled reports failed: ${error.message.split('\n')[0]}`)), TICK_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    // M19-01: a named loop (worker processes only, one at a time under its lease), not a timer.
+    registerLoop({ name: 'insights.reports', everyMs: TICK_MS, firstAfterMs: 60_000, run: () => this.tick() });
   }
 
   private view(row: ReportRow, members: Map<string, string>) {
@@ -414,10 +408,17 @@ export class ReportsService implements OnModuleInit, OnModuleDestroy {
       const local = localParts(now, company.time_zone);
       const due = await this.database.inTenant(company.tenant_id, async (client) => (await client.query<ReportRow>(`SELECT ${COLUMNS} FROM insights.reports WHERE status = 'active' ORDER BY id`)).rows.filter((row) => isDue(row, local)));
       for (const report of due) {
+        // Claimed before anything is sent: of two processes (or two ticks) only one gets the day.
+        const claimed = await this.database.inTenant(company.tenant_id, async (client) =>
+          (await client.query(`UPDATE insights.reports SET last_run_on = $2::date WHERE id = $1 AND status = 'active' AND last_run_on IS DISTINCT FROM $2::date RETURNING id`, [report.id, local.date])).rowCount === 1,
+        );
+        if (!claimed) continue;
         try {
           await this.deliver(company.tenant_id, report, { id: report.created_by, name: report.created_by_name }, 'schedule', now);
           ran.push(report.id);
         } catch (error) {
+          // Nothing was recorded: give the day back so a later tick tries again.
+          await this.database.inTenant(company.tenant_id, (client) => client.query(`UPDATE insights.reports SET last_run_on = $3::date WHERE id = $1 AND last_run_on = $2::date`, [report.id, local.date, report.last_run_on])).catch(() => undefined);
           this.logger.warn(`A scheduled report failed: ${(error as Error).message.split('\n')[0]}`);
         }
       }

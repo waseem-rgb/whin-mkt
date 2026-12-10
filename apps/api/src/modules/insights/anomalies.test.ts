@@ -108,5 +108,10 @@ describe('M25-07 anomaly alerts through the API (June 2022)', () => {
     // Switched off: the scheduler skips the company.
     expect((await service.tick(new Date('2026-12-11T12:00:00Z'))).checked).not.toContain(LOTUS_ID);
     await owner.put('/v1/insights/anomalies/settings').send({ enabled: true, sensitivity: 'normal' }).expect(200);
+    // Fix round 1: two processes ticking at once check a company's day once.
+    const at = new Date('2026-12-21T12:00:00Z');
+    const [a, b] = await Promise.all([service.tick(at), service.tick(at)]);
+    expect([...a.checked, ...b.checked].filter((tenant) => tenant === LOTUS_ID)).toHaveLength(1);
+    expect((await service.tick(at)).checked).not.toContain(LOTUS_ID);
   });
 });

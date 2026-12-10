@@ -151,6 +151,12 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 5. Sign in as the Agency user (Lotus selected) and ask about leads; click **Why?**.
    - Expected: only the Agency's brands appear in the table. Asking about spend is refused (money needs the right to see budgets).
 
+## Fix round 1 (review of 11 Dec 2026)
+
+What changed in the steps above, and what to check again:
+
+- **5.11, 6.7, alerts every morning (issue 1).** Scheduled reports, briefings and the anomaly check now run as background loops (`insights.reports`, `insights.briefings`, `insights.anomalies`), like every other background job: only in a process that runs background work (`pnpm start:all` does), at most one at a time across processes, and each report, briefing or company day is claimed before anything is sent. The first run is about a minute after the API starts, then every 5 minutes (alerts: every 30 minutes). Check: **Platform admin → Background work** lists the three loops with their last run; a report or briefing still arrives once a day, never twice.
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
