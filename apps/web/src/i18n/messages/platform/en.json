@@ -151,5 +151,10 @@
   "platform.background.col.delivered": "Events delivered",
   "platform.background.col.failing": "Companies failing",
   "platform.background.col.lastDelivery": "Last delivery",
-  "platform.background.failingCount": "{count} retrying"
+  "platform.background.failingCount": "{count} retrying",
+  "platform.col.region": "Data region",
+  "platform.region.india": "India",
+  "platform.region.uae": "UAE",
+  "platform.region.eu": "European Union",
+  "platform.region.us": "United States"
 }

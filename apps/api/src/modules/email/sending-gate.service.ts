@@ -29,6 +29,7 @@ import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
 import { emailOf, type EventType, type OutgoingEmail, type SmtpMessageSpec } from './providers/types.js';
 import { mocksAllowed, mailboxUrl } from '../../mocks.js';
+import { emailProviderLocation, processingAllowed, REGION_REFUSED, regionSettings } from '../tenant/data-region.js';
 
 export type GateInput = {
   brandId: string;
@@ -212,7 +213,10 @@ export class SendingGateService {
       };
       try {
         if (config.mode === 'mock') messageId = (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId;
-        else {
+        else if (!processingAllowed(emailProviderLocation(config.provider, config.mode, config.settings as Record<string, unknown>), await this.database.inTenant(config.tenant_id, (client) => regionSettings(client, config.tenant_id)))) {
+          // M19-07: a provider outside the company's data region is refused unless the company allowed it.
+          failure = REGION_REFUSED;
+        } else {
           const adapter = adapterFor(config.provider);
           const credentials = this.channels.credentialsOf(config);
           const spec = adapter.buildSend(email, credentials, new Date());

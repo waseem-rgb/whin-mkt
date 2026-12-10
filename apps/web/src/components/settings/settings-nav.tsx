@@ -13,6 +13,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
   const pages: { id: string; label: string; href: string; permission?: Permission }[] = [
     { id: 'company', label: t('settings.nav.company'), href: '/settings/company' },
     { id: 'brands', label: t('settings.nav.brands'), href: '/settings/brands' },
+    // M19-07: where the company's data is kept and where each provider handles it.
+    { id: 'data-region', label: t('settings.nav.dataRegion'), href: '/settings/data-region' },
     { id: 'users', label: t('settings.nav.users'), href: '/settings/users', permission: 'users:view' },
     { id: 'roles', label: t('roles.nav.roles'), href: '/settings/roles', permission: 'users:view' },
     { id: 'audit', label: t('audit.nav'), href: '/settings/audit', permission: 'audit:view' },

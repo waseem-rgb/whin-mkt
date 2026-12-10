@@ -147,5 +147,6 @@
   "audit.type.eventPromoCode": "इवेंट प्रोमो कोड",
   "audit.type.eventOrder": "टिकट ऑर्डर",
   "audit.type.eventRefund": "टिकट रिफ़ंड",
-  "audit.type.eventPaymentSettings": "भुगतान और रसीद की सेटिंग"
+  "audit.type.eventPaymentSettings": "भुगतान और रसीद की सेटिंग",
+  "audit.type.dataRegion": "डेटा क्षेत्र"
 }

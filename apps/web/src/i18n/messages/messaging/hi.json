@@ -162,5 +162,6 @@
   "messaging.simulate.optedOut": "STOP प्राप्त: इस चैनल पर व्यक्ति की सहमति वापस ली गई।",
   "messaging.simulate.duplicate": "पहले ही प्राप्त हुआ (केवल एक बार रखा जाता है)।",
   "messaging.simulate.inbound": "उत्तर या STOP सिम्युलेट करें",
-  "messaging.tab.push": "पुश"
+  "messaging.tab.push": "पुश",
+  "messaging.failure.regionNotAllowed": "यह सेवा आपके डेटा क्षेत्र के बाहर डेटा संभालती है (सेटिंग्स › डेटा क्षेत्र)।"
 }

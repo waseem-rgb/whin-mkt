@@ -45,6 +45,8 @@ export type PlatformCompanyRow = {
   id: string;
   name: string;
   country: string;
+  /** M19-07: india (UAE, EU, US coming). */
+  dataRegion: string;
   createdAt: string;
   ownerEmail: string | null;
   users: number;
@@ -223,14 +225,28 @@ export function PlatformOverview(props: { initial: PlatformOverviewData }) {
 
 // ------------------------------------------------------------ companies
 
+const REGION_KEYS: Record<string, MessageKey> = {
+  india: 'platform.region.india',
+  uae: 'platform.region.uae',
+  eu: 'platform.region.eu',
+  us: 'platform.region.us',
+};
+
+/** M19-07: a company's data region, in words. */
+function useRegionLabel() {
+  const { t } = useI18n();
+  return (region: string) => (REGION_KEYS[region] ? t(REGION_KEYS[region]) : region);
+}
+
 export function PlatformCompanies(props: { items: PlatformCompanyRow[] }) {
   const { t } = useI18n();
+  const regionLabel = useRegionLabel();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return needle ? props.items.filter((row) => `${row.name} ${row.ownerEmail ?? ''}`.toLowerCase().includes(needle)) : props.items;
-  }, [props.items, search]);
+    return needle ? props.items.filter((row) => `${row.name} ${row.ownerEmail ?? ''} ${regionLabel(row.dataRegion)}`.toLowerCase().includes(needle)) : props.items;
+  }, [props.items, search, regionLabel]);
   return (
     <>
       <PageHeader title={t('platform.companies.title')} count={props.items.length} subtitle={t('platform.companies.subtitle')} />
@@ -244,6 +260,7 @@ export function PlatformCompanies(props: { items: PlatformCompanyRow[] }) {
         columns={[
           { id: 'name', header: t('platform.col.name'), value: (row) => row.name, sortable: true, mobile: 'title' },
           { id: 'country', header: t('platform.col.country'), value: (row) => row.country, sortable: true },
+          { id: 'region', header: t('platform.col.region'), value: (row) => regionLabel(row.dataRegion), sortable: true, mobile: true },
           { id: 'created', header: t('platform.col.created'), value: (row) => row.createdAt, render: (row) => formatDate(t, row.createdAt, 'UTC'), sortable: true, mobile: true },
           { id: 'owner', header: t('platform.col.owner'), value: (row) => row.ownerEmail ?? '', render: (row) => <span className="ltr">{row.ownerEmail ?? '—'}</span>, mobile: 'subtitle' },
           { id: 'users', header: t('platform.col.users'), value: (row) => row.users, align: 'end', sortable: true },
@@ -256,6 +273,7 @@ export function PlatformCompanies(props: { items: PlatformCompanyRow[] }) {
 
 export function PlatformCompany(props: { initial: PlatformCompanyDetail }) {
   const { t } = useI18n();
+  const regionLabel = useRegionLabel();
   const toast = useToast();
   const router = useRouter();
   const [company, setCompany] = useState(props.initial);
@@ -320,6 +338,7 @@ export function PlatformCompany(props: { initial: PlatformCompanyDetail }) {
           facts={[
             { id: 'legal', label: t('platform.company.legalName'), value: company.legalName },
             { id: 'country', label: t('platform.col.country'), value: company.country },
+            { id: 'region', label: t('platform.col.region'), value: regionLabel(company.dataRegion) },
             { id: 'created', label: t('platform.col.created'), value: formatDateTime(t, company.createdAt, 'UTC') },
             { id: 'owner', label: t('platform.col.owner'), value: company.ownerEmail, ltr: true },
             { id: 'id', label: t('platform.company.id'), value: company.id, ltr: true },

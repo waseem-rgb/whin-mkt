@@ -26,6 +26,7 @@ import { type AiProcessing, AiSettingsService } from './ai-settings.service.js';
 import { DATA_RULE, frame, looksLikeInstructions, withoutOwnFrames } from './injection.js';
 import { type AiMessage, type AiProvider, AiProviderError, type ProviderAnswer, type ProviderRequest, CircuitBreaker, fakeTokens } from './providers.js';
 import { type RedactionCounts, Redactor } from './redaction.js';
+import { type DataRegion, locationOfCode, processingAllowed } from '../tenant/data-region.js';
 
 export type CompleteInput = {
   tenantId: string;
@@ -104,11 +105,12 @@ export function parseJsonObject(text: string): unknown {
   }
 }
 
-/** Whether a provider may process this company's data (WD-27). */
-export function regionAllows(provider: AiProvider, country: string, processing: AiProcessing, devAllow: boolean): boolean {
-  if (provider.region === 'local') return true;
-  if (provider.region === country.toLowerCase()) return true;
-  return processing === 'allow-outside-region' || devAllow;
+/**
+ * Whether a provider may process this company's data (WD-27, WD-228). M19-07: the general rule for
+ * AI, email and messaging providers, against the company's data region (not its country).
+ */
+export function regionAllows(provider: AiProvider, dataRegion: DataRegion, processing: AiProcessing, devAllow: boolean): boolean {
+  return processingAllowed(locationOfCode(provider.region), { dataRegion, outsideRegionAllowed: processing === 'allow-outside-region' || devAllow });
 }
 
 @Injectable()
@@ -167,7 +169,7 @@ export class AiGateway implements OnModuleInit {
       throw new ApiError(409, 'ai_budget_reached');
     }
 
-    const allowed = chain.filter((provider) => regionAllows(provider, gate.facts.country, gate.company.aiProcessing, this.config.residencyDevAllow));
+    const allowed = chain.filter((provider) => regionAllows(provider, gate.facts.dataRegion, gate.company.aiProcessing, this.config.residencyDevAllow));
     if (!allowed.length) {
       await meter('refused_region', { provider: chain[0]!.id, model: chain[0]!.model });
       throw new ApiError(403, 'ai_region_not_allowed');

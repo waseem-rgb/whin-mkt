@@ -153,8 +153,11 @@ describe('AI gateway (M02-01)', () => {
     config.residencyDevAllow = false;
     await asAdmin((client) => client.query(`UPDATE ai.company_settings SET ai_processing = 'allow-outside-region' WHERE tenant_id = $1`, [LOTUS_ID]));
     await expect(call()).resolves.toMatchObject({ provider: 'us-fake' });
-    expect(regionAllows(new FakeAiProvider('x', 'in'), 'IN', 'in-region-only', false)).toBe(true);
-    expect(regionAllows(new FakeAiProvider('x', 'in'), 'AE', 'in-region-only', false)).toBe(false);
+    // M19-07: against the company's data region (India for every company for now), not its country.
+    expect(regionAllows(new FakeAiProvider('x', 'in'), 'india', 'in-region-only', false)).toBe(true);
+    expect(regionAllows(new FakeAiProvider('x', 'ae'), 'india', 'in-region-only', false)).toBe(false);
+    expect(regionAllows(new FakeAiProvider('x', 'local'), 'india', 'in-region-only', false)).toBe(true);
+    expect(regionAllows(new FakeAiProvider('x', 'us'), 'india', 'allow-outside-region', false)).toBe(true);
   });
 
   it('meters every call: tokens, cost from the price table, latency, outcome, per company and agent', async () => {

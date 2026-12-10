@@ -3,6 +3,7 @@ import { ApiError } from '../../errors/api-error.js';
 import { type CompanyContext, CurrentCompany, mayUseBrand, RequirePermission, SignedInOnly } from '../identity/session-context.js';
 import { brandInput, companyChanges } from './company-input.js';
 import { type Brand, type Company, CompanyService } from './company.service.js';
+import { type DataRegionView, DataRegionService } from './data-region.service.js';
 
 /**
  * The open company and its brands (M00-04). Every member may read; company:edit and brands:manage
@@ -10,7 +11,10 @@ import { type Brand, type Company, CompanyService } from './company.service.js';
  */
 @Controller()
 export class CompanyController {
-  constructor(@Inject(CompanyService) private readonly companies: CompanyService) {}
+  constructor(
+    @Inject(CompanyService) private readonly companies: CompanyService,
+    @Inject(DataRegionService) private readonly regions: DataRegionService,
+  ) {}
 
   @Get('company')
   @SignedInOnly()
@@ -30,6 +34,20 @@ export class CompanyController {
   async update(@CurrentCompany() company: CompanyContext, @Body() body: unknown): Promise<Company> {
     const current = await this.companies.get(company.tenantId);
     return this.companies.update(company.tenantId, company.userId, companyChanges(body, current.country));
+  }
+
+  /** M19-07: the data region and where each provider processes data (every member reads). */
+  @Get('company/data-region')
+  @SignedInOnly()
+  dataRegion(@CurrentCompany() company: CompanyContext): Promise<DataRegionView> {
+    return this.regions.view(company);
+  }
+
+  /** M19-07: { dataRegion?, outsideRegionAllowed? }. Audited. */
+  @Patch('company/data-region')
+  @RequirePermission('company:edit')
+  updateDataRegion(@CurrentCompany() company: CompanyContext, @Body() body: unknown): Promise<DataRegionView> {
+    return this.regions.update(company, body);
   }
 
   @Get('brands')

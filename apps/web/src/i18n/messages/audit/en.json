@@ -147,5 +147,6 @@
   "audit.type.eventPromoCode": "Event promo code",
   "audit.type.eventOrder": "Ticket order",
   "audit.type.eventRefund": "Ticket refund",
-  "audit.type.eventPaymentSettings": "Payment and receipt settings"
+  "audit.type.eventPaymentSettings": "Payment and receipt settings",
+  "audit.type.dataRegion": "Data region"
 }

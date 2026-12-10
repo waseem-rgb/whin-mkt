@@ -90,7 +90,7 @@ export class PlatformService {
   }
 
   async companies() {
-    const { rows } = await this.database.pool.query<{ id: string; display_name: string; legal_name: string; country: string; created_at: Date; owner_email: string | null; user_count: string; status: CompanyStatus }>('SELECT * FROM platform.companies()');
+    const { rows } = await this.database.pool.query<{ id: string; display_name: string; legal_name: string; country: string; created_at: Date; owner_email: string | null; user_count: string; status: CompanyStatus; data_region: string }>('SELECT * FROM platform.companies()');
     return { items: rows.map((row) => this.companyView(row)) };
   }
 
@@ -271,7 +271,7 @@ export class PlatformService {
 
   private async companyRow(id: string) {
     if (!UUID.test(id)) throw ApiError.notFound();
-    const { rows } = await this.database.pool.query<{ id: string; display_name: string; legal_name: string; country: string; created_at: Date; owner_email: string | null; user_count: string; status: CompanyStatus }>(
+    const { rows } = await this.database.pool.query<{ id: string; display_name: string; legal_name: string; country: string; created_at: Date; owner_email: string | null; user_count: string; status: CompanyStatus; data_region: string }>(
       'SELECT * FROM platform.companies() WHERE id = $1',
       [id],
     );
@@ -279,8 +279,9 @@ export class PlatformService {
     return rows[0];
   }
 
-  private companyView(row: { id: string; display_name: string; country: string; created_at: Date; owner_email: string | null; user_count: string; status: CompanyStatus }) {
-    return { id: row.id, name: row.display_name, country: row.country, createdAt: row.created_at.toISOString(), ownerEmail: row.owner_email, users: Number(row.user_count), status: row.status };
+  private companyView(row: { id: string; display_name: string; country: string; created_at: Date; owner_email: string | null; user_count: string; status: CompanyStatus; data_region: string }) {
+    // M19-07: the data region (India; UAE, EU, US coming).
+    return { id: row.id, name: row.display_name, country: row.country, dataRegion: row.data_region, createdAt: row.created_at.toISOString(), ownerEmail: row.owner_email, users: Number(row.user_count), status: row.status };
   }
 
   private async record(actor: Actor, action: string, target: { type: string; id: string | null; label: string | null }, details: Record<string, unknown>) {

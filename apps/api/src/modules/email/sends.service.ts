@@ -32,6 +32,7 @@ import { SendingGateService } from './sending-gate.service.js';
 import { mailboxUrl } from '../../mocks.js';
 import { SendApprovals } from '../inbox/send-approval.js';
 import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
+import { emailProviderLocation, processingAllowed, REGION_REFUSED, regionSettings } from '../tenant/data-region.js';
 
 export type SendStatus = 'draft' | 'awaiting_approval' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed';
 export type SendRow = {
@@ -596,6 +597,9 @@ export class SendsService {
   async deliver(config: ConfigRow, email: OutgoingEmail): Promise<{ messageId: string | null; failure: string | null }> {
     try {
       if (config.mode === 'mock') return { messageId: (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId, failure: null };
+      // M19-07: a provider outside the company's data region is refused unless the company allowed it.
+      const region = await this.database.inTenant(config.tenant_id, (client) => regionSettings(client, config.tenant_id));
+      if (!processingAllowed(emailProviderLocation(config.provider, config.mode, config.settings as Record<string, unknown>), region)) return { messageId: null, failure: REGION_REFUSED };
       const adapter = adapterFor(config.provider);
       const credentials = this.channels.credentialsOf(config);
       const spec = adapter.buildSend(email, credentials, new Date());

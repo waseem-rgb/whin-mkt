@@ -84,3 +84,12 @@ it skips the worker (`has_worker`).
 `pnpm load:test` (qa/load/run.mjs) measures the blueprint numbers on a separate `<db>_load` database
 with generated data and writes a report per run. Results on the Mac and the server sizes the targets
 need: [qa/load/README.md](../../qa/load/README.md).
+
+## Data region (M19-07)
+
+`tenant.companies.data_region` (india; uae/eu/us coming) and `providers_outside_region` (default on).
+`modules/tenant/data-region.ts` holds where each provider processes data (`emailProviderLocation`,
+`messagingProviderLocation`, `locationOfCode` for AI) and the one rule `processingAllowed`. Messaging
+sends, email deliveries (`SendsService.deliver`, the sending gate's test email) refuse a provider
+outside the region with `region_not_allowed` unless allowed; AI uses the same rule with the
+platform's `ai_processing` (WD-228). A new provider must declare its location there. WD-237.
