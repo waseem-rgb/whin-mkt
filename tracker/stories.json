@@ -290,7 +290,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One profile per customer from every source: a public Events API with per-company write keys and SDKs (JavaScript, iOS, Android, Flutter, React Native), an explainable identity graph with probabilistic matching, reversible and audited merge and unmerge, B2B accounts with buying committees and an account score, real-time segments, an AI profile summary and speed tests against the blueprint's numbers.",
-   "status": "Not started",
+   "status": "Building",
    "review": "docs/reviews/M21-review.md",
    "handTest": "docs/testing/M21-customer-data-platform.md",
    "closedAt": null
@@ -3186,14 +3186,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M21-01-events-api-with-write-keys",
+   "startedAt": "2026-12-10",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack."
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
   },
   {
    "id": "M21-02",
