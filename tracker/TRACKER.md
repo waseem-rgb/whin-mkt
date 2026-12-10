@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 117 of 121 stories done (97%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 117
+**Progress:** 117 of 121 stories done (97%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 117
 
 ## Modules
 
@@ -285,7 +285,7 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-01 | Background work in its own worker process | Must | L | Done | `story/M19-01-background-work-in-its-own-worker-proces` | 2026-12-10 |
 | M19-02 | Durable job queue | Must | M | Done | `story/M19-02-durable-job-queue` | 2026-12-10 |
 | M19-03 | Event log and subscribers | Must | L | Done | `story/M19-03-event-log-and-subscribers` | 2026-12-10 |
-| M19-04 | Fast cache for profiles and decisions | Must | M | Not started |  |  |
+| M19-04 | Fast cache for profiles and decisions | Must | M | Built | `story/M19-04-fast-cache-for-profiles-and-decisions` |  |
 | M19-05 | Worker processes in deployment | Must | M | Not started |  |  |
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Not started |  |  |
 | M19-07 | Data region per company | Must | M | Not started |  |  |

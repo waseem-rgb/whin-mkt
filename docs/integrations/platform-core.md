@@ -51,3 +51,13 @@ sequence number. Modules react to events by subscribing instead of polling their
 - **Subscribers today.** `journeys` (timeline events into the journey outbox; the old trigger stays as the fast path, and `journeys.capture` keeps one copy) and `leads.scoring` (opens, clicks, page views, forms, purchases and attendance re-score the person at once).
 - **Privacy.** Erasure blanks the person's events (`{"erased": true}`); `eventlog.retention` deletes events older than the country pack's `privacy.eventRetentionDays` (WD-236).
 - Platform admin › Background work lists each subscriber's companies, events delivered and companies retrying.
+
+## Cache (M19-04)
+
+`CacheService.wrap(tenantId, key, ttlMs, load)` puts Redis (`REDIS_URL`) in front of a read; without
+Redis (tests, `REDIS_URL` empty) or when Redis fails, `load()` answers, so the results are always the
+same. Keys are `mkt:<company id>:<key>`: a key without the company is refused.
+
+- Cached now: a person's profile summary (`ContactProfileService.summary`, `GET /v1/contacts/:id/profile`) and their country and consents for the Compliance guard (`ConsentService.forCompliance`), 60 seconds at most.
+- Clearing: any change to a contact or to its consent records sends `NOTIFY mkt_cache '<company>:<contact>'` from the database when it commits; every API and worker process listens and clears that person's keys. If the listening connection drops, the cache is skipped for a few seconds and the connection is made again; the 60-second limit bounds anything missed.
+- The client (`cache/redis-client.ts`) is a small RESP client (GET, SET PX, DEL, PING) with a 250 ms time-out; a failure turns the cache off for 5 seconds.

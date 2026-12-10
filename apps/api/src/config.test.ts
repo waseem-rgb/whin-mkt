@@ -14,6 +14,7 @@ describe('settings (M00-02)', () => {
       apiPort: 4200,
       apiHost: '127.0.0.1',
       databaseAppUrl: good.DATABASE_APP_URL,
+      redisUrl: null,
       webOrigin: 'http://localhost:3200',
       smtpUrl: 'smtp://127.0.0.1:1026',
       mailFrom: 'WHIN-MKT <no-reply@whin-mkt.test>',

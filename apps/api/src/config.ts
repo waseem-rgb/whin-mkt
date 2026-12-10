@@ -11,6 +11,8 @@ export type AppConfig = {
   apiHost: string;
   /** The API's own login (whinmkt_app); migrations use DATABASE_URL instead. */
   databaseAppUrl: string;
+  /** M19-04: Redis for the cache (null: no cache, reads go to the database). */
+  redisUrl: string | null;
   /** Where people open the web app (links in emails, sign-in origin check). */
   webOrigin: string;
   /** Outgoing email (locally the Mailpit test mailbox). */
@@ -193,11 +195,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   if (problems.length) throw new ConfigError(`Settings problem: ${problems.join('; ')}.`);
   const apiHost = env.API_HOST ?? '127.0.0.1';
+  const redisUrl = env.REDIS_URL?.trim() || null;
   return {
     nodeEnv,
     apiPort,
     apiHost,
     databaseAppUrl,
+    redisUrl,
     webOrigin,
     smtpUrl: env.SMTP_URL ?? 'smtp://127.0.0.1:1026',
     mailFrom: env.MAIL_FROM ?? 'WHIN-MKT <no-reply@whin-mkt.test>',

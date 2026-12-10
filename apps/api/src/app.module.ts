@@ -38,6 +38,7 @@ import { McpModule } from './modules/mcp/mcp.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { BackgroundModule } from './background/background.module.js';
 import { EventLogModule } from './eventlog/eventlog.module.js';
+import { CacheModule } from './cache/cache.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -49,6 +50,8 @@ import { EventLogModule } from './eventlog/eventlog.module.js';
     BackgroundModule,
     // M19-03: the event log (publish, subscribers and their delivery loop).
     EventLogModule,
+    // M19-04: the cache in front of profile and consent reads.
+    CacheModule,
     HealthModule,
     // M00-04: sign-in, sessions, companies, brands and people.
     IdentityModule,
