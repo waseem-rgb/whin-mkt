@@ -150,7 +150,10 @@ export type HomeFigures = {
 
 export const WIDGET_TYPES = ['figures', 'money', 'reach', 'spend_revenue', 'top_campaigns', 'funnel', 'attribution'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
-export type Widget = { id: string; type: WidgetType; size: 'small' | 'wide' };
+export type BuiltInWidget = { id: string; type: WidgetType; size: 'small' | 'wide' };
+/** M25-04: a question pinned from Ask your data; its plan is answered again each time, with the reader's rights. */
+export type InsightWidget = { id: string; type: 'insight'; size: 'small' | 'wide'; title: string; plan: Record<string, unknown> };
+export type Widget = BuiltInWidget | InsightWidget;
 export type Dashboard = { id: string; name: string; widgets: Widget[]; shared: boolean; sample: boolean; owner: { id: string; name: string }; mine: boolean; canEdit: boolean; createdAt: string; updatedAt: string; updatedBy: string | null };
 export type DashboardList = { items: Dashboard[]; widgetTypes: WidgetType[]; maxWidgets: number; canCreate: boolean; canShare: boolean };
 

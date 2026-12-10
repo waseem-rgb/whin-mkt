@@ -69,5 +69,14 @@
   "insights.ask.working.time": "استغرق {ms} مللي ثانية، {rows} صفوف",
   "insights.ask.working.note": "ملاحظة الذكاء الاصطناعي",
   "insights.ask.working.reason": "سبب الرفض",
-  "insights.ask.aiNote": "قرأ الذكاء الاصطناعي سؤالك فقط؛ الأرقام والكلمات من بياناتك."
+  "insights.ask.aiNote": "قرأ الذكاء الاصطناعي سؤالك فقط؛ الأرقام والكلمات من بياناتك.",
+  "insights.pin.open": "حفظ في لوحة",
+  "insights.pin.dashboard": "اللوحة",
+  "insights.pin.save": "حفظ",
+  "insights.pin.cancel": "إلغاء",
+  "insights.pin.saved": "حُفظ في {name}. يُجاب عنه من جديد بصلاحيات كل قارئ في كل مرة تُفتح فيها اللوحة.",
+  "insights.pin.none": "ليست لديك لوحة خاصة بك بعد.",
+  "insights.pin.make": "أنشئ لوحة",
+  "insights.widget.loading": "جارٍ الإجابة…",
+  "insights.widget.ask": "اطرح سؤالًا تاليًا في اسأل بياناتك"
 }

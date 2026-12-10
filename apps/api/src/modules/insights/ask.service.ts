@@ -13,6 +13,7 @@ import { type ErrorCode, LANGUAGES, messageIn } from '../../errors/messages.js';
 import { AgentsService } from '../ai/agents.service.js';
 import { AiGateway } from '../ai/ai-gateway.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
+import { INSIGHT_WIDGET, MAX_WIDGETS, mayEditDashboards } from '../analytics/dashboards.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { type CompanyContext, mayUseBrand } from '../identity/session-context.js';
@@ -238,6 +239,39 @@ export class AskService implements OnModuleInit {
       }
       throw error;
     }
+  }
+
+  /** POST /v1/insights/answer { plan }: a saved plan's answer now, with the reader's rights and language (dashboard widgets). */
+  async answerPlan(company: CompanyContext, body: unknown, language: Lang) {
+    if (!mayAsk(company)) throw ApiError.forbidden();
+    const input = objectWithOnly(body ?? {}, ['plan']);
+    const result = await this.insights.runPlan(company, checkedPlan(input.plan));
+    return { plan: result.plan, range: result.range, answer: answerOf(result, language), working: { kind: 'plan', plan: result.plan, range: result.range, previousRange: result.previousRange, ...result.working } };
+  }
+
+  /** POST /v1/insights/questions/:id/pin { dashboardId }: the question's plan as a widget on one of my dashboards (audited). */
+  async pin(company: CompanyContext, questionId: string, body: unknown) {
+    if (!mayAsk(company) || !mayEditDashboards(company)) throw ApiError.forbidden();
+    const input = objectWithOnly(body ?? {}, ['dashboardId']);
+    if (!isUuid(questionId)) throw ApiError.notFound();
+    if (!isUuid(input.dashboardId)) throw ApiError.invalidFields([{ field: 'dashboardId', code: 'field_invalid' }]);
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const question = (await client.query<{ question: string; plan: Plan | null; status: string }>('SELECT question, plan, status FROM insights.questions WHERE id = $1 AND user_id = $2', [questionId, company.userId])).rows[0];
+      if (!question) throw ApiError.notFound();
+      if (question.status !== 'answered' || !question.plan) throw new ApiError(409, 'insights_not_pinnable');
+      const dashboard = (await client.query<{ id: string; name: string; widgets: { id: string; type: string; size: string }[] }>('SELECT id, name, widgets FROM analytics.dashboards WHERE id = $1 AND owner_id = $2 FOR UPDATE', [input.dashboardId, company.userId])).rows[0];
+      if (!dashboard) throw ApiError.invalidFields([{ field: 'dashboardId', code: 'field_invalid' }]);
+      if (dashboard.widgets.length >= MAX_WIDGETS) throw new ApiError(409, 'insights_dashboard_full');
+      const used = new Set(dashboard.widgets.map((widget) => widget.id));
+      let n = 1;
+      while (used.has(`q${n}`)) n += 1;
+      const widget = { id: `q${n}`, type: INSIGHT_WIDGET, size: 'wide', title: question.question.slice(0, 200), plan: question.plan };
+      const widgets = [...dashboard.widgets, widget];
+      await client.query('UPDATE analytics.dashboards SET widgets = $2::jsonb, updated_at = now(), updated_by_name = $3 WHERE id = $1', [dashboard.id, JSON.stringify(widgets), company.userName]);
+      const summary = (list: { type: string; size: string }[]) => list.map((each) => `${each.type}:${each.size}`).join(', ');
+      await this.audit.record(client, { action: 'update', record: { type: 'dashboard', id: dashboard.id, label: dashboard.name }, before: { widgets: summary(dashboard.widgets) }, after: { widgets: summary(widgets), pinned: widget.title } });
+      return { dashboardId: dashboard.id, dashboardName: dashboard.name, widget };
+    });
   }
 
   private async ownConversation(client: pg.PoolClient, company: CompanyContext, id: string): Promise<{ id: string; title: string }> {

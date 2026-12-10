@@ -9,6 +9,7 @@ import type { Locale } from '@/i18n/locale-basics';
 import type { MetricCatalogue, Question } from '@/lib/insights';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { AskPage } from './ask';
+import { InsightWidgetView } from './insight-widget';
 import { MetricsPage } from './metrics';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/insights' }));
@@ -98,7 +99,7 @@ describe('M25-01 Ask page', () => {
       return answer(200, { items: [{ id: 'c1', title: asked.question, updatedAt: asked.createdAt, questions: 1 }] });
     });
     vi.stubGlobal('fetch', fetchMock);
-    renderIn('en', <AskPage conversations={[]} first={null} />);
+    renderIn('en', <AskPage conversations={[]} first={null} canPin />);
     expect(screen.getByText(en('insights.ask.noHistory'))).toBeTruthy();
     fireEvent.change(screen.getByLabelText(en('insights.ask.question')), { target: { value: asked.question } });
     fireEvent.click(screen.getByRole('button', { name: en('insights.ask.send') }));
@@ -111,8 +112,37 @@ describe('M25-01 Ask page', () => {
   });
 
   it('Arabic: the page and the examples are in Arabic', () => {
-    renderIn('ar', <AskPage conversations={[]} first={null} />);
+    renderIn('ar', <AskPage conversations={[]} first={null} canPin />);
     expect(screen.getByText(ar('insights.ask.example1'))).toBeTruthy();
     expect(screen.getByRole('button', { name: ar('insights.ask.send') })).toBeTruthy();
+  });
+});
+
+describe('M25-04 Save to dashboard and the dashboard widget', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('pins an answered question to one of my dashboards', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/pin')) return answer(200, { dashboardId: 'd1', dashboardName: 'My numbers', widget: {} });
+      if (init?.method === 'POST') return answer(200, asked);
+      if (url.includes('/analytics/dashboards')) return answer(200, { items: [{ id: 'd1', name: 'My numbers', canEdit: true }, { id: 'd2', name: 'Shared by someone', canEdit: false }], widgetTypes: [], maxWidgets: 12, canCreate: true, canShare: true });
+      return answer(200, { items: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <AskPage conversations={[]} first={{ id: 'c1', title: asked.question, questions: [asked] }} canPin />);
+    fireEvent.click(screen.getByRole('button', { name: en('insights.pin.open') }));
+    await waitFor(() => expect(screen.getByLabelText(en('insights.pin.dashboard'))).toBeTruthy());
+    expect(screen.queryByRole('option', { name: 'Shared by someone' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en('insights.pin.save') }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/questions/q1/pin', expect.objectContaining({ method: 'POST' })));
+  });
+
+  it('a pinned question is answered again when the dashboard opens, in the reader\'s language', async () => {
+    const fetchMock = vi.fn(async () => answer(200, { answer: asked.answer, working: asked.working }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('ar', <InsightWidgetView widget={{ id: 'q1', type: 'insight', size: 'wide', title: asked.question, plan: { metric: 'leads' } }} />);
+    await waitFor(() => expect(screen.getByText(asked.answer.text)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/answer', expect.objectContaining({ method: 'POST' }));
+    expect(screen.getByText(ar('insights.widget.ask'))).toBeTruthy();
   });
 });

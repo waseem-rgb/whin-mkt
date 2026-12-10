@@ -339,5 +339,6 @@
   "report.heldTitle": "Held for a check",
   "report.heldText": "This report was not sent: a campaign or source name in the figures looks like an instruction to the AI. Read the report; if it is fine, release it to send the Inbox notice and the emails.",
   "report.release": "Release and send",
-  "report.releasedToast": "The report was released and sent."
+  "report.releasedToast": "The report was released and sent.",
+  "dash.widget.insight": "Saved question"
 }

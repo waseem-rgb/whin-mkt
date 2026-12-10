@@ -2157,6 +2157,16 @@ const MESSAGES = {
     ar: 'استغرقت الإجابة وقتًا طويلًا جدًا. اطلب فترة أقصر.',
     hi: 'जवाब देने में बहुत देर लगी। छोटी अवधि पूछें।',
   },
+  insights_not_pinnable: {
+    en: 'Only an answered question about a metric can be saved to a dashboard.',
+    ar: 'لا يمكن حفظ سؤال في لوحة إلا إذا كان عن مقياس وتمت الإجابة عنه.',
+    hi: 'सिर्फ़ किसी मेट्रिक के बारे में जवाब दिया गया सवाल ही डैशबोर्ड में सहेजा जा सकता है।',
+  },
+  insights_dashboard_full: {
+    en: 'This dashboard already has the most widgets it can hold. Remove one first.',
+    ar: 'تحتوي هذه اللوحة على أكبر عدد ممكن من العناصر. احذف واحدًا أولًا.',
+    hi: 'इस डैशबोर्ड में पहले से अधिकतम विजेट हैं। पहले एक हटाएँ।',
+  },
   insights_free_sql_not_allowed: {
     en: 'Only people who see every brand and money figures get answers written as free SQL. Ask about one of the listed metrics.',
     ar: 'لا يحصل على إجابات مكتوبة بلغة SQL الحرة إلا من يرى كل العلامات والأرقام المالية. اسأل عن أحد المقاييس المدرجة.',

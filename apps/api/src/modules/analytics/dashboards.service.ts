@@ -11,13 +11,16 @@ import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
+import { type Plan, PlanError, readPlan } from '../insights/semantic-layer.js';
 
 export const WIDGET_TYPES = ['figures', 'money', 'reach', 'spend_revenue', 'top_campaigns', 'funnel', 'attribution'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 export const MAX_WIDGETS = 12;
 export const MAX_DASHBOARDS = 30;
 
-type Widget = { id: string; type: WidgetType; size: 'small' | 'wide' };
+/** M25-04: a question pinned from Ask your data (its plan, re-run with the reader's rights). */
+export const INSIGHT_WIDGET = 'insight';
+type Widget = { id: string; type: WidgetType; size: 'small' | 'wide' } | { id: string; type: typeof INSIGHT_WIDGET; size: 'small' | 'wide'; title: string; plan: Plan };
 type Row = { id: string; owner_id: string; owner_name: string; name: string; widgets: Widget[]; shared: boolean; sample: boolean; created_at: Date; updated_at: Date; updated_by_name: string };
 
 const COLUMNS = 'id, owner_id, owner_name, name, widgets, shared, sample, created_at, updated_at, updated_by_name';
@@ -37,8 +40,19 @@ function readWidgets(value: unknown, problems: FieldProblem[]): Widget[] {
     const widget = item as Record<string, unknown> | null;
     const id = typeof widget?.id === 'string' && /^[a-z0-9-]{1,20}$/.test(widget.id) && !ids.has(widget.id) ? widget.id : null;
     if (id) ids.add(id);
-    const type = (WIDGET_TYPES as readonly unknown[]).includes(widget?.type) ? (widget!.type as WidgetType) : null;
     const size = widget?.size === 'wide' || widget?.size === 'small' ? widget.size : null;
+    if (widget && typeof widget === 'object' && widget.type === INSIGHT_WIDGET) {
+      const title = typeof widget.title === 'string' ? widget.title.trim() : '';
+      let plan: Plan | null = null;
+      try {
+        plan = readPlan(widget.plan);
+      } catch (error) {
+        if (!(error instanceof PlanError)) throw error;
+      }
+      if (!id || !size || !plan || !title || title.length > 200 || Object.keys(widget).some((key) => !['id', 'type', 'size', 'title', 'plan'].includes(key))) problems.push({ field: `widgets.${index}`, code: 'field_invalid' });
+      return { id: id ?? `w${index}`, type: INSIGHT_WIDGET, size: size ?? 'wide', title: title.slice(0, 200), plan: plan ?? { metric: 'leads', period: { code: 'last_30_days' }, groupBy: null, compare: false, filters: {}, top: null } };
+    }
+    const type = (WIDGET_TYPES as readonly unknown[]).includes(widget?.type) ? (widget!.type as WidgetType) : null;
     if (!widget || typeof widget !== 'object' || !id || !type || !size || Object.keys(widget).some((key) => !['id', 'type', 'size'].includes(key))) problems.push({ field: `widgets.${index}`, code: 'field_invalid' });
     return { id: id ?? `w${index}`, type: type ?? 'figures', size: size ?? 'small' };
   });

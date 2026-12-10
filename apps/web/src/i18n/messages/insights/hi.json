@@ -69,5 +69,14 @@
   "insights.ask.working.time": "{ms} ms लगे, {rows} पंक्तियाँ",
   "insights.ask.working.note": "AI टिप्पणी",
   "insights.ask.working.reason": "अस्वीकार करने का कारण",
-  "insights.ask.aiNote": "AI ने सिर्फ़ आपका सवाल पढ़ा; संख्याएँ और शब्द आपके डेटा से हैं।"
+  "insights.ask.aiNote": "AI ने सिर्फ़ आपका सवाल पढ़ा; संख्याएँ और शब्द आपके डेटा से हैं।",
+  "insights.pin.open": "डैशबोर्ड में सहेजें",
+  "insights.pin.dashboard": "डैशबोर्ड",
+  "insights.pin.save": "सहेजें",
+  "insights.pin.cancel": "रद्द करें",
+  "insights.pin.saved": "{name} में सहेजा गया। हर बार डैशबोर्ड खुलने पर यह हर पढ़ने वाले के अपने अधिकारों से फिर से जवाब देता है।",
+  "insights.pin.none": "आपका अभी कोई अपना डैशबोर्ड नहीं है।",
+  "insights.pin.make": "डैशबोर्ड बनाएँ",
+  "insights.widget.loading": "जवाब तैयार हो रहा है…",
+  "insights.widget.ask": "अपने डेटा से पूछें में अगला सवाल पूछें"
 }
