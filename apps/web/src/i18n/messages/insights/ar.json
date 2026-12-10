@@ -193,5 +193,14 @@
   "insights.briefing.noApprovals": "لا شيء ينتظرك.",
   "insights.briefing.approve": "موافقة",
   "insights.briefing.acknowledge": "تأكيد الاطلاع",
-  "insights.briefing.approved": "تم. القرار في صندوق الوارد."
+  "insights.briefing.approved": "تم. القرار في صندوق الوارد.",
+  "insights.benchmark.title": "كم مرة تكون الإجابات صحيحة",
+  "insights.benchmark.passed": "ناجح",
+  "insights.benchmark.failed": "دون الهدف",
+  "insights.benchmark.score": "{score}% صحيحة ({right} من {total} من أسئلة الاختبار).",
+  "insights.benchmark.unsafe": "الأسئلة غير الآمنة المرفوضة: {refused} من {total}.",
+  "insights.benchmark.fake": "آخر تشغيل {date}، بالقارئ التجريبي المدمج.",
+  "insights.benchmark.live": "آخر تشغيل {date}، بنموذج الذكاء الاصطناعي الفعلي.",
+  "insights.benchmark.none": "لم يُشغَّل الاختبار بعد.",
+  "insights.benchmark.hint": "الأسئلة نفسها (أكثر من 60) بالإنجليزية والهندية والعربية، وتُقارن الإجابات باستعلامات مكتوبة يدويًا. الهدف: أكثر من 90% صحيحة ورفض كل سؤال غير آمن."
 }

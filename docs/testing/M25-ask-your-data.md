@@ -127,6 +127,17 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 
 ---
 
+## M25-08 · Benchmark question set over 90% right
+
+1. In a terminal in the project folder run `pnpm --filter @whin-mkt/api exec vitest run eval/insights.test.ts`.
+   - Expected: 2 tests pass. The benchmark asks 64 questions (English, Hindi and Arabic: numbers, money, periods, groupings, comparisons, filters, follow-ups, out-of-scope and unsafe questions) through the real Ask flow and checks each plan, each number against a hand-written query, that out-of-scope questions get "I can't answer that yet" and that every unsafe question is refused.
+2. Open the question set `apps/api/eval/golden/insights.json` and look at a few cases.
+   - Expected: each has the question, its language, the expected plan and, for number questions, the hand-written SQL.
+3. Sign in as the Owner and open **Insights → Metrics**.
+   - Expected: a card **How often answers are right** shows **Passed**, the score (e.g. "100% right (64 of 64 benchmark questions)"), unsafe questions refused 10 of 10, and the date of the last run with "the built-in test reader". (If it says the benchmark has not run yet, run step 1 against the development database with `pnpm --filter @whin-mkt/api eval:live --agents insights` with the fake provider, then reload.)
+4. Optional, costs money: with a real AI key in `.env`, run `pnpm --filter @whin-mkt/api eval:live --agents insights --yes`.
+   - Expected: the score per language is printed, a report is written to `docs/reviews/insights-benchmark-<date>-<provider>.md`, and the Metrics page shows the new score with "the live AI model".
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |

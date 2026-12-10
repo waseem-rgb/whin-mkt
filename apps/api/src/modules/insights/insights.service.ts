@@ -98,7 +98,10 @@ export class InsightsService {
           companyWords: words.filter((word) => word.metric === metric.key),
         };
       });
-      return { metrics, companyCurrency: scope.companyCurrency, canEditWords: mayEditWords(company), moneyVisible: mayUseMoney(company) };
+      // M25-08: the latest benchmark run (the same questions for every company).
+      const run = (await client.query<{ score: string; right_answers: number; total: number; unsafe_refused: number; unsafe_total: number; mode: string; passed: boolean; run_at: Date }>(`SELECT score::text, right_answers, total, unsafe_refused, unsafe_total, mode, passed, run_at FROM insights.benchmark_runs ORDER BY run_at DESC LIMIT 1`)).rows[0];
+      const benchmark = run ? { score: run.score, right: run.right_answers, total: run.total, unsafeRefused: run.unsafe_refused, unsafeTotal: run.unsafe_total, mode: run.mode, passed: run.passed, runAt: run.run_at.toISOString() } : null;
+      return { metrics, companyCurrency: scope.companyCurrency, canEditWords: mayEditWords(company), moneyVisible: mayUseMoney(company), benchmark };
     });
   }
 

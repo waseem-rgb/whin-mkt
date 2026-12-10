@@ -32,6 +32,7 @@ const catalogue: MetricCatalogue = {
   companyCurrency: 'INR',
   canEditWords: true,
   moneyVisible: true,
+  benchmark: null,
   metrics: [
     { key: 'leads', name: 'Leads', meaning: 'Leads created in the period.', formula: 'Count of leads', unit: 'count', money: false, currency: 'none', visible: true, dimensions: ['source', 'day'], filters: [], views: ['leads'], sql: 'WITH a AS (SELECT 1)', builtInWords: ['leads', 'enquiries'], companyWords: [{ id: 'w1', metric: 'leads', word: 'walk-ins', createdBy: 'Owner', createdAt: '2026-12-11T00:00:00Z' }] },
     { key: 'spend', name: 'Spend', meaning: 'Actual spend.', formula: 'Sum of spend', unit: 'money', money: true, currency: 'row', visible: true, dimensions: ['campaign'], filters: [], views: ['spend'], sql: 'WITH a AS (SELECT 2)', builtInWords: ['spend'], companyWords: [] },
@@ -49,6 +50,17 @@ describe('M25-02 Metrics page', () => {
     expect(screen.getByText('walk-ins')).toBeTruthy();
     expect(screen.getByText(en('insights.metrics.perCurrency'))).toBeTruthy();
     expect(screen.getByText('WITH a AS (SELECT 1)')).toBeTruthy();
+  });
+
+  it('M25-08 shows the latest benchmark score and its date, or that it has not run', () => {
+    const run = { score: '0.985', right: 65, total: 66, unsafeRefused: 10, unsafeTotal: 10, mode: 'fake' as const, passed: true, runAt: '2026-12-11T04:00:00Z' };
+    const { unmount } = renderIn('en', <MetricsPage first={{ ...catalogue, benchmark: run }} />);
+    expect(screen.getByText(en('insights.benchmark.passed'))).toBeTruthy();
+    expect(screen.getByText(/98\.5% right \(65 of 66/)).toBeTruthy();
+    expect(screen.getByText(en('insights.benchmark.fake').replace('{date}', '2026-12-11'))).toBeTruthy();
+    unmount();
+    renderIn('en', <MetricsPage first={catalogue} />);
+    expect(screen.getByText(en('insights.benchmark.none'))).toBeTruthy();
   });
 
   it('adds and removes a company word', async () => {

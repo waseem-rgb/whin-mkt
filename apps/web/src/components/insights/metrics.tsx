@@ -1,9 +1,9 @@
 'use client';
 
-import { Button, Card, Chip, IconButton, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
+import { Button, Card, Chip, IconButton, PageHeader, SelectField, StatusChip, TextField, useToast } from '@whinora/whin-ui';
 import { useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
-import type { MetricCatalogue, MetricDefinition, MetricWord } from '@/lib/insights';
+import type { BenchmarkRun, MetricCatalogue, MetricDefinition, MetricWord } from '@/lib/insights';
 import { api } from '@/lib/api-client';
 import { InsightsNav, useDimensionLabel, useUnitLabel } from './insights-bits';
 
@@ -54,6 +54,7 @@ export function MetricsPage(props: { first: MetricCatalogue }) {
     <div className="insights-page">
       <PageHeader title={t('insights.title')} subtitle={t('insights.metrics.subtitle')} />
       <InsightsNav current="metrics" />
+      <BenchmarkCard run={catalogue.benchmark} />
       {catalogue.canEditWords ? (
         <Card title={t('insights.metrics.addTitle')}>
           <p className="muted">{t('insights.metrics.addHint')}</p>
@@ -133,6 +134,29 @@ function MetricCard(props: { metric: MetricDefinition; companyCurrency: string; 
           <code>{metric.sql}</code>
         </pre>
       </details>
+    </Card>
+  );
+}
+
+/** M25-08: the latest benchmark score and its date (the same questions for every company). */
+function BenchmarkCard(props: { run: BenchmarkRun | null }) {
+  const { t } = useI18n();
+  const { run } = props;
+  return (
+    <Card title={t('insights.benchmark.title')}>
+      {run ? (
+        <>
+          <p>
+            <StatusChip tone={run.passed ? 'success' : 'error'}>{run.passed ? t('insights.benchmark.passed') : t('insights.benchmark.failed')}</StatusChip>{' '}
+            {t('insights.benchmark.score', { score: String(Math.round(Number(run.score) * 1000) / 10), right: String(run.right), total: String(run.total) })}
+          </p>
+          <p className="muted">{t('insights.benchmark.unsafe', { refused: String(run.unsafeRefused), total: String(run.unsafeTotal) })}</p>
+          <p className="muted">{run.mode === 'live' ? t('insights.benchmark.live', { date: run.runAt.slice(0, 10) }) : t('insights.benchmark.fake', { date: run.runAt.slice(0, 10) })}</p>
+        </>
+      ) : (
+        <p className="muted">{t('insights.benchmark.none')}</p>
+      )}
+      <p className="muted">{t('insights.benchmark.hint')}</p>
     </Card>
   );
 }
