@@ -391,3 +391,31 @@ export function readClickIds(get: (key: (typeof CLICK_ID_KEYS)[number]) => strin
   }
   return out;
 }
+
+/** What the lead asked for (need, budget, urgency, message) read from a form answer, so the lead shows it. */
+export function leadDetailsFrom(definition: FormDefinition, answers: Record<string, Answer>, language: ContactLanguage): { need?: string; budget?: string; urgency?: string; message?: string } {
+  const out: { need?: string; budget?: string; urgency?: string; message?: string } = {};
+  const textOf = (field: FormField, value: Answer): string => {
+    const label = (v: string) => {
+      const option = field.options?.find((o) => o.value === v);
+      return option ? (option.label[language] ?? option.label[definition.defaultLanguage] ?? Object.values(option.label)[0] ?? v) : v;
+    };
+    if (typeof value === 'boolean') return '';
+    return (Array.isArray(value) ? value.map(label).join(', ') : label(value)).trim();
+  };
+  for (const field of definition.fields) {
+    if (field.type === 'hidden' || field.maps || field.type === 'email' || field.type === 'phone') continue;
+    const value = answers[field.key];
+    if (value === undefined) continue;
+    const text = textOf(field, value);
+    if (!text) continue;
+    const key = field.key;
+    const slot = /budget|price|amount/.test(key) ? 'budget'
+      : /urgen|timeline|when|date|time/.test(key) ? 'urgency'
+      : /message|comment|question|note|detail/.test(key) || field.type === 'textarea' ? 'message'
+      : /need|interest|product|service|requirement|looking|occasion|category/.test(key) ? 'need'
+      : null;
+    if (slot && !out[slot]) out[slot] = text.slice(0, slot === 'message' ? 1000 : 200);
+  }
+  return out;
+}

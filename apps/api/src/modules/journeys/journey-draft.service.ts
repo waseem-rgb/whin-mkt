@@ -34,6 +34,9 @@ export const JOURNEY_DRAFT_INSTRUCTIONS =
   'Use only the templates, forms, pages, segments, lists and date fields journeys.draft lists for this brand; never invent an id. ' +
   'When the request needs something that is not listed (a template, a segment, a person), leave that value out: the person fills it in. ' +
   'Waits keep "quietHours": true. Never ask the person anything back: propose your best reading of the request. ' +
+  'When the request says to stop once the person does something (buys, books, replies, registers), put that in "goal":{"condition":{...}} (they leave the journey when it happens), not in a branch. ' +
+  'There is no "added to a list" trigger: when the request starts from a list, use segment_joined with a listed segment of the same name if there is one, else manual, and say so in notCovered. ' +
+  'Pick templates whose name or label fits the request\'s topic or season; when none fits, leave the template out so the person picks one. ' +
   'When the definition checks out, finish with {"action":"final","answer":{"name":"<a short journey name in the person\'s language>","definition":<the definition you checked>,' +
   '"steps":[{"id":"<step id>","why":"<one plain sentence in the person\'s language: what this step does and why>"}],' +
   '"explanation":"<one or two plain sentences in the person\'s language>","confidence":<0 to 1: how sure you are this matches the request>,' +
@@ -114,7 +117,7 @@ export class JourneyDraftService implements OnModuleInit {
     const ofBrand = <T extends { brandId: string | null }>(list: T[]) => list.filter((item) => item.brandId === null || item.brandId === brandId);
     const quote = (text: string) => JSON.stringify(text.slice(0, 80));
     const lines = [
-      'Definition format: {"trigger":{"kind":"form_submitted","formId":"<id or leave out for any form>"},"entry":{"reEntry":"never"},"goal":null,"start":"<first step id>",' +
+      'Definition format: {"trigger":{"kind":"form_submitted","formId":"<id or leave out for any form>"},"entry":{"reEntry":"never"},"goal":null or {"condition":<a condition>},"start":"<first step id>",' +
         '"nodes":[{"id":"<a-z, 0-9, - or _>","type":"<step type>","config":{...}}],"edges":[{"from":"<id>","to":"<id>"},{"from":"<branch id>","to":"<id>","branch":"yes"}]}.',
       `Trigger kinds: ${TRIGGER_KINDS.join(', ')}. form_submitted {formId?}, page_visit {pageId?}, segment_joined {segmentId}, purchase {source:"any"|"finance"|"manual"}, date {field, time:"HH:MM"}, score_changed {atLeast}, manual {}.`,
       `Step types: ${NODE_TYPES.join(', ')}.`,

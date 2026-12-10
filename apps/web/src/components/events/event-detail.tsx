@@ -28,7 +28,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
-import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
+import { type ApiProblem, api, fieldErrors, problemSummary } from '@/lib/api-client';
 import {
   type Attendance,
   bodyOf,
@@ -70,7 +70,8 @@ export function EventDetailView(props: { initial: EventDetail; options: EventOpt
     setBusy(false);
     setConfirm(null);
     if (!result.ok) {
-      toast.show({ tone: 'error', message: result.problem.message });
+      toast.show({ tone: 'error', message: problemSummary(result.problem) });
+      if (result.problem.fields.length) setTab('details');
       return;
     }
     setEvent(result.data);

@@ -1055,9 +1055,9 @@ const MESSAGES = {
     hi: 'प्लान भेजने से पहले कम से कम एक लक्ष्य जोड़ें।',
   },
   plan_budget_not_reconciled: {
-    en: 'The budget lines must add up to exactly the plan total. Allocate the remaining amount first.',
-    ar: 'يجب أن يساوي مجموع بنود الميزانية إجمالي الخطة تمامًا. وزّع المبلغ المتبقي أولًا.',
-    hi: 'बजट लाइनों का जोड़ प्लान के कुल के बिल्कुल बराबर होना चाहिए। पहले बची हुई राशि बाँटें।',
+    en: 'The budget lines must add up to exactly the plan total. Open Budget, click Edit, then use “Fit the lines to the total”.',
+    ar: 'يجب أن يساوي مجموع بنود الميزانية إجمالي الخطة تمامًا. افتح الميزانية واضغط تعديل ثم استخدم «ضبط البنود على الإجمالي».',
+    hi: 'बजट लाइनों का जोड़ प्लान के कुल के बिल्कुल बराबर होना चाहिए। बजट खोलें, एडिट दबाएँ, फिर “लाइनों को कुल बजट के बराबर करें” का उपयोग करें।',
   },
   plan_request_outdated: {
     en: 'This request is for an older version of the plan. Withdraw it; a newer request is in the Inbox.',
@@ -1333,6 +1333,16 @@ const MESSAGES = {
     en: 'This channel has no provider yet. Set one up in Settings › Channels first.',
     ar: 'لا يوجد مزوّد لهذه القناة بعد. أعدّه أولًا في الإعدادات › القنوات.',
     hi: 'इस चैनल का अभी कोई प्रदाता नहीं है। पहले सेटिंग्स › चैनल में इसे सेट करें।',
+  },
+  campaign_outside_plan: {
+    en: "The campaign's dates are outside its marketing plan's period. Change the dates or pick the plan for that period.",
+    ar: 'تواريخ الحملة خارج فترة خطة التسويق المرتبطة بها. غيّر التواريخ أو اختر خطة تلك الفترة.',
+    hi: 'कैंपेन की तारीख़ें उसकी मार्केटिंग प्लान की अवधि से बाहर हैं। तारीख़ें बदलें या उस अवधि की प्लान चुनें।',
+  },
+  messaging_offer_missing: {
+    en: 'The message uses offer details that are still empty (offer code, end date or store link). Fill them in on the draft before scheduling.',
+    ar: 'تستخدم الرسالة تفاصيل عرض ما زالت فارغة (رمز العرض أو تاريخ الانتهاء أو رابط المتجر). املأها في المسودة قبل الجدولة.',
+    hi: 'संदेश में ऑफ़र की ऐसी जानकारी है जो अभी खाली है (ऑफ़र कोड, समाप्ति तिथि या स्टोर लिंक)। शेड्यूल करने से पहले ड्राफ़्ट में इन्हें भरें।',
   },
   messaging_failover_needs_primary: {
     en: 'A failover provider needs a primary provider. Set up (or keep) the primary one first.',

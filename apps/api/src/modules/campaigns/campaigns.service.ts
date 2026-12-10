@@ -950,9 +950,13 @@ export class CampaignsService implements OnModuleInit, OnModuleDestroy {
     const goalId = read.goalId !== undefined ? read.goalId : (row?.goal_id ?? null);
     const slotId = read.slotId !== undefined ? read.slotId : (row?.slot_id ?? null);
     if (planId) {
-      const plan = (await client.query(`SELECT id, current_version_id, status, brand_id FROM planning.plans p WHERE id = $1 AND ${this.brandScope(company, 'p')}`, [planId])).rows[0];
+      const plan = (await client.query(`SELECT id, current_version_id, status, brand_id, starts_on::text, ends_on::text FROM planning.plans p WHERE id = $1 AND ${this.brandScope(company, 'p')}`, [planId])).rows[0];
       if (!plan || plan.status === 'archived') problems.push({ field: 'planId', code: 'field_invalid' });
       else {
+        // WF review: a campaign that runs wholly outside its plan's period cannot spend that plan's money.
+        const startsOn = read.startsOn !== undefined ? read.startsOn : (row?.starts_on ?? null);
+        const endsOn = read.endsOn !== undefined ? read.endsOn : (row?.ends_on ?? null);
+        if ((startsOn && startsOn > plan.ends_on) || (endsOn && endsOn < plan.starts_on)) problems.push({ field: 'startsOn', code: 'campaign_outside_plan' });
         if (read.goalId) {
           const goal = await client.query('SELECT 1 FROM planning.goals WHERE id = $1 AND version_id = $2 AND NOT removed', [read.goalId, plan.current_version_id]);
           if (!goal.rowCount) problems.push({ field: 'goalId', code: 'field_invalid' });

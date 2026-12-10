@@ -468,5 +468,6 @@
   "journeys.trigger.eventCancelled": "इवेंट रजिस्ट्रेशन रद्द किया",
   "journeys.trigger.eventAttended": "इवेंट में आए",
   "journeys.trigger.eventNoShow": "रजिस्टर किया पर नहीं आए",
-  "journeys.editor.anyEvent": "ब्रांड का कोई भी इवेंट"
+  "journeys.editor.anyEvent": "ब्रांड का कोई भी इवेंट",
+  "journeys.detail.seeCheck": "{n} चीज़ें ठीक करनी हैं: हर एक नीचे अपने स्टेप पर दिखाई गई है।"
 }

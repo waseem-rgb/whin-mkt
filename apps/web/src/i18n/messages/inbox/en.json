@@ -100,5 +100,12 @@
   "inbox.weeklyReport": "Weekly report",
   "inbox.openWeeklyReport": "Open the full report",
   "inbox.send": "Send",
-  "inbox.openSend": "Open the send"
+  "inbox.openSend": "Open the send",
+  "inbox.openRecord": "Open the record",
+  "inbox.note.sentBack": "Sent back by {name} on {when}",
+  "inbox.note.rejected": "Rejected by {name} on {when}",
+  "inbox.note.noNote": "No note was added.",
+  "inbox.note.nextSentBack": "Make the changes, then submit again.",
+  "inbox.note.nextRejected": "You can rework it and submit again.",
+  "inbox.note.open": "Open the request"
 }

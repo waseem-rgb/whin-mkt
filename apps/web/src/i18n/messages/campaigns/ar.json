@@ -222,7 +222,7 @@
   "campaigns.activity.col.clicks": "النقرات",
   "campaigns.activity.col.leads": "العملاء المحتملون",
   "campaigns.activity.add": "إضافة نشاط",
-  "campaigns.activity.handEntered": "تُدخَل النتائج يدويًا حاليًا. لا يُرسَل أي شيء من WHIN-MKT بعد: يأتي الإرسال مع تطبيقي البريد الإلكتروني والمراسلة.",
+  "campaigns.activity.handEntered": "ترسل أنشطة البريد الإلكتروني وواتساب والرسائل النصية والإشعارات من صفحاتها الخاصة وتملأ نتائجها تلقائيًا. أما الأنشطة الأخرى (المطبوعات والفعاليات والإعلانات المحجوزة في مكان آخر) فتُدخَل نتائجها يدويًا.",
   "campaigns.activity.contentNotApproved": "المحتوى غير معتمد",
   "campaigns.activity.needDates": "حدّد تاريخي بداية الحملة ونهايتها أولًا: يجب أن يقع كل نشاط ضمنهما.",
   "campaigns.activity.totals": "مجاميع الأنشطة",

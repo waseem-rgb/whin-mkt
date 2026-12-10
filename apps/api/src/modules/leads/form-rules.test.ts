@@ -1,7 +1,7 @@
 // M08-01: the form rules (definition checks, publishing checks, answers, tracking) and the spam
 // helpers (start token, proof of work, fingerprint) without a database.
 import { describe, expect, it } from 'vitest';
-import { checkAnswers, isSafeRedirect, publishProblems, readDefinition, readTracking, textIn } from './form-rules.js';
+import { checkAnswers, isSafeRedirect, leadDetailsFrom, publishProblems, readDefinition, readTracking, textIn } from './form-rules.js';
 import { checkProofOfWork, fingerprint, readStartToken, solveProofOfWork, startToken, TOKEN_MAX_AGE_MS } from './form-spam.js';
 import { isSafePattern } from './safe-pattern.js';
 
@@ -138,5 +138,25 @@ describe('Spam protection helpers (M08-01)', () => {
   it('the same answers to the same form give the same fingerprint, in any key order', () => {
     expect(fingerprint(secret, 'f1', { a: '1', b: '2' })).toBe(fingerprint(secret, 'f1', { b: '2', a: '1' }));
     expect(fingerprint(secret, 'f1', { a: '1' })).not.toBe(fingerprint(secret, 'f2', { a: '1' }));
+  });
+});
+
+describe('What the lead asked for, from the form answer (WF review WFB-01)', () => {
+  it('budget (option label), message, need and timing land on the lead; contact fields and hidden values do not', () => {
+    const definition = {
+      languages: ['en'],
+      defaultLanguage: 'en',
+      fields: [
+        { key: 'name', type: 'text', label: { en: 'Name' }, required: true, maps: 'name' },
+        { key: 'email', type: 'email', label: { en: 'Email' }, required: true, maps: 'email' },
+        { key: 'budget', type: 'select', label: { en: 'Budget' }, required: true, options: [{ value: 'b2', label: { en: '₹5,000–₹20,000' } }] },
+        { key: 'occasion', type: 'hidden', label: { en: 'Occasion' }, required: false, value: 'diwali' },
+        { key: 'interest', type: 'text', label: { en: 'Looking for' }, required: false },
+        { key: 'visit_date', type: 'text', label: { en: 'When' }, required: false },
+        { key: 'message', type: 'textarea', label: { en: 'Anything else?' }, required: false },
+      ],
+    } as unknown as Parameters<typeof leadDetailsFrom>[0];
+    const details = leadDetailsFrom(definition, { name: 'Gita', email: 'g@example.test', budget: 'b2', occasion: 'diwali', interest: 'Lamps', visit_date: 'This week', message: 'A gift for my mother' }, 'en');
+    expect(details).toEqual({ budget: '₹5,000–₹20,000', need: 'Lamps', urgency: 'This week', message: 'A gift for my mother' });
   });
 });

@@ -21,7 +21,7 @@
   "auth.field.passwordShort": "कम से कम 10 अक्षर इस्तेमाल करें।",
   "auth.field.passwordMismatch": "दोनों पासवर्ड एक जैसे नहीं हैं।",
   "auth.problem.wrongPassword": "ईमेल या पासवर्ड सही नहीं है।",
-  "auth.problem.tooManyAttempts": "बहुत अधिक प्रयास। कृपया 15 मिनट रुककर फिर कोशिश करें।",
+  "auth.problem.tooManyAttempts": "बहुत अधिक प्रयास। कृपया कुछ मिनट (ज़्यादा से ज़्यादा 15) रुककर फिर कोशिश करें।",
   "auth.problem.wrongCode": "यह कोड सही नहीं है। नवीनतम ईमेल देखें और फिर कोशिश करें।",
   "auth.problem.codeExpired": "यह कोड समाप्त हो गया है। नया कोड भेजें।",
   "auth.problem.tooManyCodes": "बहुत अधिक गलत कोड। नया कोड भेजें।",

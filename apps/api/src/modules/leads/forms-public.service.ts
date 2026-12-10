@@ -20,7 +20,7 @@ import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { buildEmail, type EmailMessage, MAILER, type Mailer } from '../identity/mailer.js';
 import { b64ToUuid, uuidToB64 } from '../privacy/preferences.service.js';
 import { channelName, consentWording, noticeLinkText } from './form-consent.js';
-import { type FormDefinition, checkAnswers, readTracking, textIn } from './form-rules.js';
+import { type FormDefinition, checkAnswers, leadDetailsFrom, readTracking, textIn } from './form-rules.js';
 import { CAPTCHA_VERIFIER, type CaptchaVerifier, checkProofOfWork, DUPLICATE_WINDOW_MS, fingerprint, HONEYPOT, POW_BITS, readStartToken, startToken } from './form-spam.js';
 import { type IntakeConsent, type IntakeInput, LeadIntakeService } from './lead-intake.service.js';
 
@@ -40,6 +40,7 @@ type FoundForm = {
   published_version: number;
   definition: FormDefinition;
   country: string;
+  campaign_id: string | null;
 };
 
 export type PublicForm = {
@@ -107,7 +108,7 @@ export class FormsPublicService {
     if (!form) throw new ApiError(404, 'form_unknown');
     const found = await this.database.inTenant(form.tenant_id, async (client) => {
       const { rows } = await client.query<FoundForm>(
-        `SELECT f.id, f.tenant_id, f.brand_id, b.name AS brand_name, f.name, f.public_key, f.status, f.published_version, v.definition, c.country
+        `SELECT f.id, f.tenant_id, f.brand_id, b.name AS brand_name, f.name, f.public_key, f.status, f.published_version, v.definition, c.country, f.campaign_id
            FROM forms.forms f JOIN tenant.brands b ON b.id = f.brand_id AND b.status = 'active' JOIN tenant.companies c ON c.id = f.tenant_id
            JOIN forms.versions v ON v.form_id = f.id AND v.version = f.published_version
           WHERE f.id = $1`,
@@ -245,6 +246,9 @@ export class FormsPublicService {
         person: { ...checked.person, language },
         utm: tracking.utm,
         clickIds: tracking.clickIds,
+        // The answers the person typed (budget, message…) and the form's own campaign show on the lead.
+        details: leadDetailsFrom(found.definition, checked.answers, language),
+        ...(found.campaign_id ? { campaignId: found.campaign_id } : {}),
         consents: doubleOptIn ? [] : emailConsents,
         consentPending: doubleOptIn,
         proof: `Form "${found.name}" (${found.id}) version ${found.published_version}${where}`.slice(0, 500),

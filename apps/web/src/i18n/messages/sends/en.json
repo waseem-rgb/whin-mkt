@@ -111,7 +111,7 @@
   "sends.cancel.sending": "Stop sending",
   "sends.cancel.scheduleText": "The send goes back to draft. Nothing has been sent.",
   "sends.cancel.sendingText": "Emails already sent stay sent. Everyone still waiting is not sent.",
-  "sends.cancel.confirm": "Yes, cancel",
+  "sends.cancel.confirm": "Yes, cancel the send",
   "sends.cancel.keep": "Cancel",
   "sends.facts.title": "The send",
   "sends.progress.title": "Progress",

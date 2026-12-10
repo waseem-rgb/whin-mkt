@@ -414,5 +414,6 @@
   "events.pay.back": "Back to your registration",
   "events.pay.invoice": "Invoice {number}",
   "events.pay.missingTitle": "This payment page is not available",
-  "events.pay.missingText": "The link may be wrong, or payments are not set up here. Open your registration from the email to try again."
+  "events.pay.missingText": "The link may be wrong, or payments are not set up here. Open your registration from the email to try again.",
+  "events.ticket.cancelConfirm": "Yes, give up my place"
 }

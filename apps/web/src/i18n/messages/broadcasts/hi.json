@@ -166,7 +166,7 @@
   "broadcasts.cancel.sending": "भेजना रोकें",
   "broadcasts.cancel.scheduleText": "यह ड्राफ़्ट में लौट जाएगा। कुछ नहीं भेजा गया है।",
   "broadcasts.cancel.sendingText": "जो संदेश अभी नहीं गए वे रद्द होंगे। भेजे गए संदेश भेजे और गिने हुए रहेंगे।",
-  "broadcasts.cancel.confirm": "हाँ, रद्द करें",
+  "broadcasts.cancel.confirm": "हाँ, भेजना रद्द करें",
   "broadcasts.facts.title": "सेट-अप",
   "broadcasts.progress.title": "प्रगति",
   "broadcasts.progress.recipients": "प्राप्तकर्ता",

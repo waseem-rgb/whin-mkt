@@ -97,7 +97,10 @@ export function JourneyDetail(props: { initial: Detail; options: JourneyOptions;
     setBusy(null);
     setConfirmStop(false);
     if (!result.ok) {
-      setProblems(result.problem.fields.length ? result.problem.fields.map((field) => field.message) : [result.problem.message]);
+      // Field problems are listed on their steps by the check below; the banner just points there.
+      const onSteps = result.problem.fields.filter((field) => /^definition\.(nodes\.\d+|trigger)/.test(field.field));
+      const general = [...new Set(result.problem.fields.filter((field) => !onSteps.includes(field)).map((field) => field.message))];
+      setProblems(result.problem.fields.length ? [...general, ...(onSteps.length ? [t('journeys.detail.seeCheck', { n: onSteps.length })] : [])] : [result.problem.message]);
       if (action === 'activate') void check(working);
       return toast.show({ tone: 'error', message: result.problem.message });
     }

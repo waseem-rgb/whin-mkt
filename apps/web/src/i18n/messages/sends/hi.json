@@ -111,7 +111,7 @@
   "sends.cancel.sending": "भेजना रोकें",
   "sends.cancel.scheduleText": "भेजना ड्राफ़्ट में वापस चला जाएगा। कुछ भी नहीं भेजा गया है।",
   "sends.cancel.sendingText": "जो ईमेल जा चुके हैं वे रहेंगे। जो अभी प्रतीक्षा में हैं, उन्हें नहीं भेजा जाएगा।",
-  "sends.cancel.confirm": "हाँ, रद्द करें",
+  "sends.cancel.confirm": "हाँ, भेजना रद्द करें",
   "sends.cancel.keep": "रद्द करें",
   "sends.facts.title": "भेजना",
   "sends.progress.title": "प्रगति",

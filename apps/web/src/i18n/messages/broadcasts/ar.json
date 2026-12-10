@@ -166,7 +166,7 @@
   "broadcasts.cancel.sending": "إيقاف الإرسال",
   "broadcasts.cancel.scheduleText": "ستعود إلى مسودة. لم يُرسل شيء.",
   "broadcasts.cancel.sendingText": "تُلغى الرسائل التي لم تُرسل بعد. تبقى المرسلة مرسلة ومحتسبة.",
-  "broadcasts.cancel.confirm": "نعم، ألغِ",
+  "broadcasts.cancel.confirm": "نعم، ألغِ الإرسال",
   "broadcasts.facts.title": "الإعداد",
   "broadcasts.progress.title": "التقدم",
   "broadcasts.progress.recipients": "المستلمون",

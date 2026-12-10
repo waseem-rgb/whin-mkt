@@ -166,7 +166,7 @@
   "broadcasts.cancel.sending": "Stop sending",
   "broadcasts.cancel.scheduleText": "It goes back to a draft. Nothing has been sent.",
   "broadcasts.cancel.sendingText": "Messages not sent yet are cancelled. Messages already sent stay sent and charged.",
-  "broadcasts.cancel.confirm": "Yes, cancel",
+  "broadcasts.cancel.confirm": "Yes, cancel the send",
   "broadcasts.facts.title": "Set-up",
   "broadcasts.progress.title": "Progress",
   "broadcasts.progress.recipients": "Recipients",

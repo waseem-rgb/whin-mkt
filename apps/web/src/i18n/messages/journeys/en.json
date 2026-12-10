@@ -468,5 +468,6 @@
   "journeys.trigger.eventCancelled": "Cancelled an event registration",
   "journeys.trigger.eventAttended": "Came to an event",
   "journeys.trigger.eventNoShow": "Registered but did not come",
-  "journeys.editor.anyEvent": "Any event of the brand"
+  "journeys.editor.anyEvent": "Any event of the brand",
+  "journeys.detail.seeCheck": "{n} things to fix: each one is listed below, on its step."
 }
