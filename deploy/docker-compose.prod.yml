@@ -3,7 +3,10 @@
 #   docker compose -f docker-compose.prod.yml --env-file /opt/whin-mkt/.env.prod <command>
 # Settings come from /opt/whin-mkt/.env.prod (made by deploy/scripts/make-env.sh, mode 600).
 # Only Caddy publishes ports (80, 443). PostgreSQL, Mailpit, the API and the web app stay on the
-# private compose network. No Redis: the app does not use it.
+# private compose network.
+# M19-05: the API (web routes, PROCESS_ROLE=api) and the worker (background loops and jobs,
+# PROCESS_ROLE=worker) run as separate services from the same image; Redis is the cache (M19-04).
+# More workers: WHIN_WORKERS=2 deploy/scripts/deploy.sh (or dc.sh up -d --scale worker=2).
 name: whinmkt-prod
 
 x-logging: &logging
@@ -74,6 +77,19 @@ services:
       retries: 10
     logging: *logging
 
+  # M19-04: the cache for profile and consent reads (nothing kept on disk; the database is the record).
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '96mb', '--maxmemory-policy', 'allkeys-lru']
+    mem_limit: 128m
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
   api:
     <<: *app-env
     image: whin-mkt-api:${WHIN_RELEASE:-current}
@@ -85,20 +101,61 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '4200'
       NODE_OPTIONS: --max-old-space-size=640
+      # M19-05: web routes only; the worker service runs the background work.
+      PROCESS_ROLE: api
+      REDIS_URL: redis://redis:6379
     depends_on:
       postgres:
         condition: service_healthy
       mailpit:
         condition: service_started
+      redis:
+        condition: service_healthy
     # Chromium (privacy PDFs) needs a bigger /dev/shm than Docker's 64 MB default.
     shm_size: 256m
-    mem_limit: 1200m
+    # The background work moved to the worker service (M19-05).
+    mem_limit: 900m
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4200/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       start_period: 40s
       retries: 5
+    logging: *logging
+
+  # M19-05: the background loops (sends, journeys, checks) and the job queue. Several may run
+  # (docker compose up -d --scale worker=N): each loop still runs on one worker at a time (lease),
+  # jobs are shared out. Healthy while its loops keep running (a heartbeat file, touched by each run).
+  worker:
+    <<: *app-env
+    image: whin-mkt-api:${WHIN_RELEASE:-current}
+    restart: unless-stopped
+    command: ['node', 'dist/worker.js']
+    environment:
+      PROCESS_ROLE: worker
+      REDIS_URL: redis://redis:6379
+      NODE_OPTIONS: --max-old-space-size=640
+      WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    # Chromium (privacy PDFs made by background work) needs a bigger /dev/shm.
+    shm_size: 256m
+    mem_limit: 900m
+    # Graceful stop: the worker finishes the runs in progress (up to 30 s) before it exits.
+    stop_grace_period: 40s
+    healthcheck:
+      test: ['CMD', 'node', '-e', "const f=require('fs');try{process.exit(Date.now()-f.statSync(process.env.WORKER_HEARTBEAT_FILE).mtimeMs<90000?0:1)}catch{process.exit(1)}"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 4
     logging: *logging
 
   web:

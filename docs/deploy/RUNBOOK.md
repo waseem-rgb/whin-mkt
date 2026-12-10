@@ -77,10 +77,16 @@ deploy/scripts/deploy.sh
 It does these steps:
 
 1. Packages `git archive HEAD` and copies it to `/opt/whin-mkt/releases/<commit>`.
-2. On the server, builds the images (a few minutes) and starts PostgreSQL and Mailpit.
-3. Runs the migrations in a one-off API container.
-4. Switches `current` to the new release, then starts everything and waits until every container is healthy.
-5. Prints the status and removes releases older than the last 3.
+2. On the server, builds the images (a few minutes) and starts PostgreSQL, Mailpit and Redis (the cache).
+3. Runs the migrations once, in a one-off API container, before any API or worker of the new release starts.
+4. Switches `current` to the new release, then starts everything (the `api` service for web requests and
+   the `worker` service for background work) and waits until every container is healthy.
+5. Waits (up to 3 minutes) until the worker's loops have a recent heartbeat (`/health/worker` answers 200).
+   If they do not, the deploy stops with the worker's log and tells you to roll back.
+6. Prints the status (containers, API health, worker health) and removes releases older than the last 3.
+
+More workers (each loop still runs on one worker at a time; queued jobs are shared out):
+`WHIN_WORKERS=2 deploy/scripts/deploy.sh`, or on the server `$DC up -d --scale worker=2`.
 
 If a step fails, the old containers keep running until step 4. After step 4, use `--rollback`.
 
@@ -92,7 +98,9 @@ To check without changing anything: `deploy/scripts/deploy.sh --status`.
 deploy/scripts/deploy.sh --rollback
 ```
 
-This makes the previous release live again, using the images that were kept.
+This makes the previous release live again, using the images that were kept: the API and the
+worker both go back. A release from before M19-05 has no worker service (its API ran the loops
+itself); rolling back to it removes the worker container and skips the worker check.
 
 **Database migrations are not undone.** They only ever add tables and columns, so the older code still runs. Running `--rollback` a second time goes forward again.
 
@@ -100,7 +108,7 @@ This makes the previous release live again, using the images that were kept.
 
 ```
 $SSH
-$DC logs -f --tail 200 api        # or web, caddy, postgres, mailpit
+$DC logs -f --tail 200 api        # or worker, web, caddy, postgres, mailpit, redis
 $DC logs --since 1h web
 ```
 
@@ -110,13 +118,13 @@ Docker keeps 3 × 10 MB of logs per container.
 
 ```
 $DC ps                       # every container with its health
-$DC restart api web          # restart the app (no new settings read)
+$DC restart api worker web   # restart the app (no new settings read)
 $DC up -d                    # re-create containers whose settings changed (after editing .env.prod)
 $DC up -d --force-recreate caddy
 bash /opt/whin-mkt/current/deploy/scripts/release.sh status
 ```
 
-After you edit `/opt/whin-mkt/.env.prod` by hand, use `$DC up -d --force-recreate api web`. A plain `restart` does not read the new values.
+After you edit `/opt/whin-mkt/.env.prod` by hand, use `$DC up -d --force-recreate api worker web`. A plain `restart` does not read the new values.
 
 ## 6. Change the test-mailbox password
 

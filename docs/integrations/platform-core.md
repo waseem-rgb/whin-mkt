@@ -61,3 +61,20 @@ same. Keys are `mkt:<company id>:<key>`: a key without the company is refused.
 - Cached now: a person's profile summary (`ContactProfileService.summary`, `GET /v1/contacts/:id/profile`) and their country and consents for the Compliance guard (`ConsentService.forCompliance`), 60 seconds at most.
 - Clearing: any change to a contact or to its consent records sends `NOTIFY mkt_cache '<company>:<contact>'` from the database when it commits; every API and worker process listens and clears that person's keys. If the listening connection drops, the cache is skipped for a few seconds and the connection is made again; the 60-second limit bounds anything missed.
 - The client (`cache/redis-client.ts`) is a small RESP client (GET, SET PX, DEL, PING) with a 250 ms time-out; a failure turns the cache off for 5 seconds.
+
+## Live site: api and worker services (M19-05)
+
+`deploy/docker-compose.prod.yml` runs the same API image twice: `api` (`PROCESS_ROLE=api`, web routes)
+and `worker` (`PROCESS_ROLE=worker`, `node dist/worker.js`), plus `redis` (the cache, nothing kept on
+disk). The worker count is `WHIN_WORKERS` at deploy time (default 1) or `docker compose up -d --scale worker=N`.
+
+| Check | Answers |
+| --- | --- |
+| `GET /health` | 200 while the database answers; `checks.worker` says `ok` or `stale` (shown only: the API serves without workers) |
+| `GET /health/worker` | 200 `{status: ok, loops, overdue, jobsLastRunSecondsAgo}` when no loop of this code is overdue (3 intervals) and `jobs.run` started in the last minute; else 503 `stale`. Counts only |
+| worker container health | the file `WORKER_HEARTBEAT_FILE` was touched in the last 90 s (each run touches it, at most every 10 s) |
+
+`deploy/scripts/release.sh` builds, starts PostgreSQL, Mailpit and Redis, migrates once, starts api and
+worker, then waits for `/health/worker`. Rollback restores both; to a release without a worker service
+it skips the worker (`has_worker`).
+

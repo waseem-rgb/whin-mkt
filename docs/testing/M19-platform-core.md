@@ -78,3 +78,21 @@ Locally Redis runs in Docker and `.env` has `REDIS_URL=redis://127.0.0.1:6381`.
 | 4.5 | Sign in as the Desert Bloom owner and open the same profile address. | "Not found": one company never sees another company's cached answer. | | |
 | 4.6 | Stop Redis (`docker compose stop redis`), reload the profile address, change the contact again and reload. | Everything still works with the same answers (read from the database); the API log notes once that the cache is not reachable. Start Redis again (`docker compose start redis`). | | |
 | 4.7 | Remove `REDIS_URL` from `.env`, restart the app and repeat 4.1–4.4. | The same answers without any cache. Put the line back afterwards. | | |
+
+---
+
+## M19-05 · Worker processes in deployment
+
+This story changes the live site's set-up files only; the checks below run on this Mac. (Running them
+on the test server is part of the next deploy.)
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | Stop the app if it runs. In one terminal: `cd apps/api && pnpm build && PROCESS_ROLE=api node dist/main.js`. In another open http://localhost:4200/health/worker. | `503` and `"status":"stale"`: no worker runs, so the job loop has not started. http://localhost:4200/health still answers `ok` with `"worker":"stale"`. | | |
+| 5.2 | In a second terminal: `cd apps/api && PROCESS_ROLE=worker WORKER_HEARTBEAT_FILE=/tmp/mkt-heartbeat node dist/worker.js`. Wait 10 seconds and reload /health/worker. | `200` and `"status":"ok"`, `"overdue":0`, `"jobsLastRunSecondsAgo"` 0 or 1. /health shows `"worker":"ok"`. The file `/tmp/mkt-heartbeat` exists and its time keeps moving (`ls -l /tmp/mkt-heartbeat` twice, 15 s apart). | | |
+| 5.3 | Sign in as the platform admin at http://localhost:3200 (with the web app running) and open **Platform admin › Background work**. | Every loop shows a recent run on this Mac's name. | | |
+| 5.4 | Stop the worker (Ctrl+C). Wait about 70 seconds and reload /health/worker. | `503` `"stale"` and `"jobsLastRunSecondsAgo"` above 60. The worker stopped cleanly (its log shows no error). | | |
+| 5.5 | Start two workers (repeat the command of 5.2 in two terminals). Watch **Background work** for a minute. | Each loop keeps running once per interval (never twice at the same time); runs come from both workers. | | |
+| 5.6 | Open `deploy/docker-compose.prod.yml`. | It has the services `redis`, `api` (`PROCESS_ROLE: api`), `worker` (`PROCESS_ROLE: worker`, a health check on the heartbeat file, 40 s to stop) and the rest as before. | | |
+| 5.7 | Open `docs/deploy/RUNBOOK.md` sections 2 and 3. | Deploy: migrate once, start api and worker, wait for the worker's loops, `WHIN_WORKERS=2` for more workers. Roll back: API and worker both go back. | | |
+
