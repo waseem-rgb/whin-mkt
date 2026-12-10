@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { AskService } from './ask.service.js';
+import { ReportsService } from './reports.service.js';
 import { checkedPlan, InsightsService } from './insights.service.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
 
@@ -13,7 +14,47 @@ export class InsightsController {
   constructor(
     @Inject(InsightsService) private readonly insights: InsightsService,
     @Inject(AskService) private readonly asks: AskService,
+    @Inject(ReportsService) private readonly reports: ReportsService,
   ) {}
+
+  /** M25-05: scheduled AI reports (managing needs company:edit; everyone sees their own copies). */
+  @Get('reports')
+  @RequirePermission('analytics:view')
+  listReports(@CurrentCompany() company: CompanyContext) {
+    return this.reports.list(company);
+  }
+
+  @Post('reports')
+  @RequirePermission('company:edit')
+  createReport(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.reports.create(company, body);
+  }
+
+  @Put('reports/:id')
+  @RequirePermission('company:edit')
+  updateReport(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reports.update(company, id, body);
+  }
+
+  @Put('reports/:id/status')
+  @RequirePermission('company:edit')
+  reportStatus(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reports.setStatus(company, id, body);
+  }
+
+  @Post('reports/:id/run')
+  @HttpCode(200)
+  @RequirePermission('company:edit')
+  runReport(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.reports.runNow(company, id);
+  }
+
+  @Delete('reports/:id')
+  @HttpCode(204)
+  @RequirePermission('company:edit')
+  async removeReport(@CurrentCompany() company: CompanyContext, @Param('id') id: string): Promise<void> {
+    await this.reports.remove(company, id);
+  }
 
   /** M25-01: a question in plain words; the answer is kept in the person's history. */
   @Post('ask')

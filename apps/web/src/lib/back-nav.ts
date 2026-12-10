@@ -12,7 +12,7 @@ export const PAGE_ROUTES: readonly string[] = [
   '/campaigns/push', '/campaigns/push/[id]', '/campaigns/push/new', '/campaigns/sends', '/campaigns/sends/[id]', '/campaigns/sends/[id]/report',
   '/campaigns/sends/new', '/campaigns/sends/reports', '/content', '/content/assets/[id]', '/content/brand-kit', '/content/brand-kit/[brandId]',
   '/content/templates', '/content/templates/[id]', '/content/templates/[id]/builder', '/content/templates/builder', '/content/templates/draft',
-  '/content/templates/new', '/events', '/events/[id]', '/forms', '/forms/[id]', '/inbox', '/inbox/[id]', '/insights', '/insights/metrics', '/journeys', '/journeys/[id]',
+  '/content/templates/new', '/events', '/events/[id]', '/forms', '/forms/[id]', '/inbox', '/inbox/[id]', '/insights', '/insights/metrics', '/insights/reports', '/journeys', '/journeys/[id]',
   '/journeys/starters', '/leads', '/leads/[id]', '/leads/board', '/leads/find', '/leads/proofs', '/leads/prospects', '/leads/prospects/[id]',
   '/leads/quality', '/leads/roi', '/leads/sources', '/loyalty', '/messaging', '/messaging/[id]', '/pages', '/pages/[id]', '/pages/popups/[id]',
   '/plan', '/plan/[id]', '/plan/draft', '/plan/new', '/settings', '/settings/ad-leads', '/settings/ad-leads/[id]', '/settings/ai',

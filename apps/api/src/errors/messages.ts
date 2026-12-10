@@ -2157,6 +2157,16 @@ const MESSAGES = {
     ar: 'استغرقت الإجابة وقتًا طويلًا جدًا. اطلب فترة أقصر.',
     hi: 'जवाब देने में बहुत देर लगी। छोटी अवधि पूछें।',
   },
+  insights_report_question: {
+    en: 'This question could not be read as a question about one metric. Try it on the Ask page first.',
+    ar: 'تعذّرت قراءة هذا السؤال كسؤال عن مقياس واحد. جرّبه في صفحة اسأل أولًا.',
+    hi: 'यह सवाल किसी एक मेट्रिक के सवाल के रूप में नहीं पढ़ा जा सका। पहले इसे पूछें पेज पर आज़माएँ।',
+  },
+  insights_reports_full: {
+    en: 'Your company has the most scheduled reports it can have (30). Delete one first.',
+    ar: 'لدى شركتك الحد الأقصى من التقارير المجدولة (30). احذف واحدًا أولًا.',
+    hi: 'आपकी कंपनी के पास अधिकतम तय रिपोर्ट (30) हैं। पहले एक हटाएँ।',
+  },
   insights_not_pinnable: {
     en: 'Only an answered question about a metric can be saved to a dashboard.',
     ar: 'لا يمكن حفظ سؤال في لوحة إلا إذا كان عن مقياس وتمت الإجابة عنه.',

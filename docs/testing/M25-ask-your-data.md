@@ -80,6 +80,24 @@ These steps use the **Ask** page (M25-01).
 | 4.8 | A question with status **Can't answer yet** or **Refused**. | It has no **Save to dashboard** button. | | |
 | 4.9 | **Your questions**: reopen and delete a conversation. | As in 1.11 and 1.12. | | |
 
+## M25-05 · Scheduled AI reports to Inbox, email, Slack and WhatsApp
+
+Emails go to the local test mailbox (http://localhost:3200 shows where in **Before you start**); Slack and WhatsApp are practice mocks: nothing leaves the computer.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | As the owner open **Ask your data → Reports** and click **New report**. | A form: name, up to 5 questions, how often (every day / week / month), day, hour (company time), language, channels (In the app, Email, Slack (practice), WhatsApp (practice)) and recipients (company members). | | |
+| 5.2 | Name `Monday numbers`; questions `How many leads did we get last week?` and `How much did we spend last week?`; every week on Monday at 08:00; English; all four channels; recipients: the owner and the agency user. **Save report**. | "Report "Monday numbers" saved." It is listed as **Active**, "Every Monday at 08:00", 4 channels, 2 recipients, with both questions. | | |
+| 5.3 | Make another report with the question `What is the weather?`. | The question gets an error: it could not be read as a question about one metric. Nothing is saved. | | |
+| 5.4 | Click **Run now** on `Monday numbers`. | "… sent." **Delivery log (8)**: In the app and Email **Sent** for both people, Slack and WhatsApp **Practice: recorded**. | | |
+| 5.5 | Scroll to **Reports for you** and open the new copy. | Both questions answered: the number of leads and the spend in INR, each with its sentence (and table when grouped). | | |
+| 5.6 | Open the test mailbox. | One email to the owner and one to the agency user, with the questions and answers and an **Open Ask your data** button. | | |
+| 5.7 | Open the **Inbox**. | One notice "Scheduled report "Monday numbers" is ready", with no figures in it, saying each copy is in Ask your data → Reports. | | |
+| 5.8 | Sign in as the agency user (company Lotus Retail) → **Ask your data → Reports**. | No list of scheduled reports (no right to manage them). **Reports for you** has the copy: the spend question says money figures need the right to see budgets and spend; leads count only the agency's brands. Its email has no money figure either. | | |
+| 5.9 | As the owner: **Pause**, then **Resume**, then **Change** (make it every day at 07:00, Hindi), then **Delete** the report. | Each step shows a message; **Settings → Audit log** has create, send, pause, resume, update and delete for the report. | | |
+| 5.10 | Sign in as the marketer. | **Reports** shows only **Reports for you**: no **New report** button. | | |
+| 5.11 | Leave a daily report active with an hour already past today and wait up to 5 minutes with the API running. | It runs once by itself (a new copy and delivery log rows); it does not run again the same day. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -88,6 +106,7 @@ These steps use the **Ask** page (M25-01).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Ask page (question, answer, chart, table, working) | | | | | | | | |
 | Dashboard with a saved question | | | | | | | | |
+| Reports page (form, list, copies) | | | | | | | | |
 | Metrics page | | | | | | | | |
 
 ## Sign-off
