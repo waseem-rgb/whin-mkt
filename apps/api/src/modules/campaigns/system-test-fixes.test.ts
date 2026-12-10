@@ -80,6 +80,7 @@ describe('M04 system test fixes over the API', () => {
   let service: AbTestsService;
   /** Campaigns this file puts on the Diwali budget line: archived afterwards (other tests read what is left on it). */
   const onDiwaliLine: string[] = [];
+  let seededRunning: string[] = [];
 
   const rules = (body: Record<string, unknown>) => owner.put('/v1/campaigns/approval-rules').send(body).expect(200);
   async function campaign(agent: request.Agent, extra: Record<string, unknown> = {}) {
@@ -111,8 +112,11 @@ describe('M04 system test fixes over the API', () => {
     manager = await signedIn(app, mailer, LOTUS_MANAGER);
     marketer = await signedIn(app, mailer, LOTUS_MARKETER);
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
+    // runDue decides every due Lotus test; keep the seeded Running ones (their fixed decide date has passed) out of reach so other files still see them as seeded.
+    seededRunning = (await asAdmin((client) => client.query<{ id: string }>(`UPDATE campaigns.ab_tests SET decide_at = decide_at + interval '100 years' WHERE tenant_id = $1 AND status = 'running' RETURNING id`, [LOTUS_ID]))).rows.map((row) => row.id);
   });
   afterAll(async () => {
+    await asAdmin((client) => client.query(`UPDATE campaigns.ab_tests SET decide_at = decide_at - interval '100 years' WHERE id = ANY($1::uuid[])`, [seededRunning]));
     await asAdmin((client) => client.query(`UPDATE campaigns.campaigns SET status = 'archived' WHERE id = ANY($1::uuid[])`, [onDiwaliLine]));
     await owner.put('/v1/campaigns/approval-rules').send({ always: false, maxAudience: 5000, maxBudget: '100000' });
     await app?.close();
