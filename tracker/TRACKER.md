@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 113 of 113 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 113
+**Progress:** 113 of 114 stories done (99%) · To do: 0 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 113
 
 ## Modules
 
@@ -26,7 +26,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
-| M18 | Lead engine | P4 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
+| M18 | Lead engine | P4 | Fixing | 7/8 | █████████░ 88% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -273,3 +273,4 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | M18-05 | Add a lead by hand | Must | S | Done | `story/M18-05-add-a-lead-by-hand` | 2026-12-10 |
 | M18-06 | Lead quality check: grade A–D with reasons | Must | M | Done | `story/M18-06-lead-quality-check-grade-a-d-with-reason` | 2026-12-10 |
 | M18-07 | Quality review queue and quality per source | Must | M | Done | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
+| M18-08 | Prospect phone check, tidy prospect rows and smart Back everywhere | Must | M | In progress | `story/M18-08-prospect-phone-check-tidy-prospect-rows-` |  |
