@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 113 of 114 stories done (99%) · To do: 0 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 113
+**Progress:** 113 of 114 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 113
 
 ## Modules
 
@@ -273,4 +273,4 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | M18-05 | Add a lead by hand | Must | S | Done | `story/M18-05-add-a-lead-by-hand` | 2026-12-10 |
 | M18-06 | Lead quality check: grade A–D with reasons | Must | M | Done | `story/M18-06-lead-quality-check-grade-a-d-with-reason` | 2026-12-10 |
 | M18-07 | Quality review queue and quality per source | Must | M | Done | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
-| M18-08 | Prospect phone check, tidy prospect rows and smart Back everywhere | Must | M | In progress | `story/M18-08-prospect-phone-check-tidy-prospect-rows-` |  |
+| M18-08 | Prospect phone check, tidy prospect rows and smart Back everywhere | Must | M | Built | `story/M18-08-prospect-phone-check-tidy-prospect-rows-` |  |
