@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import pg from 'pg';
 import { APP_CONFIG } from '../config.module.js';
 import type { AppConfig } from '../config.js';
@@ -13,7 +13,7 @@ const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
  * `inTenant`, which sets app.tenant_id for that transaction so row-level security applies.
  */
 @Injectable()
-export class Database implements OnModuleDestroy {
+export class Database implements OnApplicationShutdown {
   readonly pool: pg.Pool;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
@@ -87,7 +87,12 @@ export class Database implements OnModuleDestroy {
     if (!active) throw ApiError.notFound();
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /**
+   * M19 fix round 1: the pool closes in the last shutdown phase (Nest runs every onModuleDestroy,
+   * then beforeApplicationShutdown, then onApplicationShutdown), so the background loops and the
+   * services that drain their work in onModuleDestroy can still write their results.
+   */
+  async onApplicationShutdown(): Promise<void> {
     await this.pool.end();
   }
 }
