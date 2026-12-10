@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 129
+**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 129
 
 ## Modules
 
@@ -299,7 +299,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | --- | --- | --- | --- | --- | --- | --- |
 | M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | Done | `story/M25-01-ask-your-data-in-plain-english-hindi-or-` | 2026-12-10 |
 | M25-02 | Semantic layer: trusted metric definitions | Must | M | Done | `story/M25-02-semantic-layer-trusted-metric-definition` | 2026-12-10 |
-| M25-03 | Safe text-to-SQL with show working | Must | L | Fixing | `fix/M25-03-checker-refuses-unknown-relations-qualif` | 2026-12-10 |
+| M25-03 | Safe text-to-SQL with show working | Must | L | Built | `fix/M25-03-checker-refuses-unknown-relations-qualif` | 2026-12-10 |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | Done | `story/M25-04-answers-as-text-chart-and-table-dashboar` | 2026-12-10 |
 | M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | Done | `fix/M25-05-schedulers-use-registerloop-and-claim-ea` | 2026-12-10 |
 | M25-06 | Daily AI briefing (text and listen) | Must | M | Done | `story/M25-06-daily-ai-briefing-text-and-listen` | 2026-12-10 |

@@ -3019,7 +3019,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M25-03-checker-refuses-unknown-relations-qualif",
    "startedAt": "2026-12-10",
