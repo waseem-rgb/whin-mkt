@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 121 of 121 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 121
+**Progress:** 120 of 121 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 120
 
 ## Modules
 
@@ -27,7 +27,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
-| M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
+| M19 | Platform core | P5 | Fixing | 6/7 | █████████░ 86% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -285,7 +285,7 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-01 | Background work in its own worker process | Must | L | Done | `fix/M19-01-graceful-stop-and-lease-renewal` | 2026-12-10 |
 | M19-02 | Durable job queue | Must | M | Done | `fix/M19-02-job-queue-attempts-locks-idempotency-aud` | 2026-12-10 |
 | M19-03 | Event log and subscribers | Must | L | Done | `story/M19-03-event-log-and-subscribers` | 2026-12-10 |
-| M19-04 | Fast cache for profiles and decisions | Must | M | Done | `story/M19-04-fast-cache-for-profiles-and-decisions` | 2026-12-10 |
+| M19-04 | Fast cache for profiles and decisions | Must | M | Built | `fix/M19-04-consent-not-cached-fill-race-guard` | 2026-12-10 |
 | M19-05 | Worker processes in deployment | Must | M | Done | `story/M19-05-worker-processes-in-deployment` | 2026-12-10 |
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |
 | M19-07 | Data region per company | Must | M | Done | `story/M19-07-data-region-per-company` | 2026-12-10 |

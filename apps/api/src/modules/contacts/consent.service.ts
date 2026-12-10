@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
-import { CacheService } from '../../cache/cache.service.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { Channel, ConsentStatus } from '../country-packs/pack-types.js';
@@ -89,7 +88,6 @@ export class ConsentService {
     @Inject(Database) private readonly database: Database,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ContactEventsService) private readonly events: ContactEventsService,
-    @Inject(CacheService) private readonly cache: CacheService,
   ) {}
 
   /** Adds one record inside the caller's company transaction (with its audit entry and timeline event). */
@@ -174,22 +172,21 @@ export class ConsentService {
     contactId: string,
     channel?: Channel | 'voice',
   ): Promise<{ country: string; consents: { purpose: string; status: ConsentStatus }[] }> {
-    // M19-04: the person's country and current consents through the cache (cleared on any change).
-    const stored = await this.cache.wrap(tenantId, `contact:${contactId}:consent`, 60_000, () =>
-      this.database.inTenant(tenantId, async (client) => {
-        const contact = await client.query<{ country: string | null; company_country: string }>(
-          `SELECT c.country, (SELECT country FROM tenant.companies WHERE id = c.tenant_id) AS company_country
-             FROM contacts.contacts c WHERE c.id = $1`,
-          [contactId],
-        );
-        if (!contact.rows[0]) return null;
-        const { rows } = await client.query<{ purpose: Purpose; status: ConsentState }>(
-          'SELECT purpose, status FROM contacts.consent_current WHERE contact_id = $1 ORDER BY purpose',
-          [contactId],
-        );
-        return { country: contact.rows[0].country ?? contact.rows[0].company_country, rows };
-      }),
-    );
+    // M19 fix round 1: read from the database every time, never from the cache. A send decision
+    // must see a withdrawal the moment it commits.
+    const stored = await this.database.inTenant(tenantId, async (client) => {
+      const contact = await client.query<{ country: string | null; company_country: string }>(
+        `SELECT c.country, (SELECT country FROM tenant.companies WHERE id = c.tenant_id) AS company_country
+           FROM contacts.contacts c WHERE c.id = $1`,
+        [contactId],
+      );
+      if (!contact.rows[0]) return null;
+      const { rows } = await client.query<{ purpose: Purpose; status: ConsentState }>(
+        'SELECT purpose, status FROM contacts.consent_current WHERE contact_id = $1 ORDER BY purpose',
+        [contactId],
+      );
+      return { country: contact.rows[0].country ?? contact.rows[0].company_country, rows };
+    });
     if (!stored) throw ApiError.notFound();
     const consents: { purpose: string; status: ConsentStatus }[] = stored.rows.map((row) => ({ purpose: row.purpose, status: row.status }));
     const needed = channel ? PURPOSE_OF_CHANNEL[channel] : undefined;
