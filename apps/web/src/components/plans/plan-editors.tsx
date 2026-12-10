@@ -6,7 +6,7 @@ import { formatDate } from '@/i18n/dates';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Translate } from '@/i18n/translate';
-import { CHANNELS, type Channel, channelKey, COUNT_METRICS, type Goal, isMoney, isNegative, isZero, type Line, METRICS, type Metric, metricKey, negate, type Progress, type Quarter, remainingOf, sourceKey, sum } from '@/lib/plans';
+import { CHANNELS, type Channel, channelKey, COUNT_METRICS, fitToTotal, type Goal, isMoney, isNegative, isZero, type Line, METRICS, type Metric, metricKey, negate, type Progress, type Quarter, remainingOf, sourceKey, sum } from '@/lib/plans';
 
 // M03-01, M03-02: the goals editor, goal progress, and the budget split editor (quarters ×
 // channels, campaign slot lines, live "remaining to allocate" that must reach 0).
@@ -117,11 +117,13 @@ export function GoalsEditor(props: { goals: Goal[]; onChange: (goals: Goal[]) =>
 }
 
 /** "Remaining to allocate": must reach exactly 0 before the plan can be submitted. */
-export function RemainingToAllocate(props: { total: string; lines: Line[]; currency: string; grouping: Grouping }) {
+export function RemainingToAllocate(props: { total: string; lines: Line[]; currency: string; grouping: Grouping; onFit?: () => void }) {
   const { t } = useI18n();
   const remaining = remainingOf(props.total, props.lines);
   const done = isZero(remaining);
   const over = isNegative(remaining);
+  const allocated = sum(props.lines.map((line) => line.amount));
+  const money = (value: string) => `${props.currency} ${amountDigits(value, props.currency, props.grouping)}`;
   return (
     <div className={`plan-remaining${done ? ' done' : over ? ' over' : ''}`} role="status" aria-live="polite">
       <span>{over ? t('planning.budget.over') : t('planning.budget.remaining')}</span>
@@ -129,6 +131,16 @@ export function RemainingToAllocate(props: { total: string; lines: Line[]; curre
         <Money value={over ? negate(remaining) : remaining} currency={props.currency} grouping={props.grouping} />
       </strong>
       {done ? <StatusChip tone="success">{t('planning.budget.reconciled')}</StatusChip> : <StatusChip tone={over ? 'error' : 'warning'}>{t('planning.budget.notReconciled')}</StatusChip>}
+      {!done && isMoney(props.total) && (
+        <p className="plan-remaining-help">
+          {t(over ? 'planning.budget.overHelp' : 'planning.budget.underHelp', { lines: money(allocated), total: money(props.total) })}
+        </p>
+      )}
+      {!done && props.onFit && isMoney(props.total) && !isZero(allocated) && (
+        <Button size="sm" icon="refresh" onClick={props.onFit}>
+          {t('planning.budget.fit')}
+        </Button>
+      )}
     </div>
   );
 }
@@ -221,7 +233,7 @@ export function BudgetSplitEditor(props: {
         />
         <TextField label={t('planning.field.taxNote')} value={props.taxNote} maxLength={120} placeholder={t('planning.taxDefault', { tax: props.taxLabel })} help={t('planning.field.taxNoteHelp')} onChange={(e) => props.onChange({ taxNote: e.target.value })} />
       </div>
-      <RemainingToAllocate total={props.total} lines={props.lines} currency={props.currency} grouping={props.grouping} />
+      <RemainingToAllocate total={props.total} lines={props.lines} currency={props.currency} grouping={props.grouping} onFit={() => props.onChange({ lines: fitToTotal(props.total, props.lines) })} />
       {props.lines.map((line, index) => (
         <div className="plan-row" key={index} role="group" aria-label={t('planning.budget.line', { n: String(index + 1) })}>
           <SelectField label={t('planning.budget.quarter')} value={line.period} options={props.quarters.map((quarter) => ({ value: quarter.label, label: quarter.label }))} onChange={(e) => set(index, { period: e.target.value })} />

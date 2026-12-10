@@ -120,7 +120,7 @@
   "planning.budget.remaining": "Remaining to allocate",
   "planning.budget.over": "Over-allocated by",
   "planning.budget.reconciled": "Matches the total",
-  "planning.budget.notReconciled": "Must reach 0 before approval",
+  "planning.budget.notReconciled": "Lines must add up to the total",
   "planning.budget.quarter": "Quarter",
   "planning.budget.campaign": "Campaign slot",
   "planning.budget.channel": "Channel",
@@ -172,5 +172,9 @@
   "planning.returned.rejected": "Rejected by {name} on {when}",
   "planning.returned.next": "Make the changes (Edit the budget or goals below), then press Submit for approval.",
   "planning.returned.editBudget": "Edit the budget",
-  "planning.returned.editGoals": "Edit the goals"
+  "planning.returned.editGoals": "Edit the goals",
+  "planning.budget.overHelp": "The campaign lines add up to {lines}, more than the total of {total}. Lower the line amounts, or fit them to the total.",
+  "planning.budget.underHelp": "The campaign lines add up to {lines}, less than the total of {total}. Add a line or raise the amounts, or fit them to the total.",
+  "planning.budget.fit": "Fit the lines to the total",
+  "planning.returned.replan": "Replan with AI"
 }

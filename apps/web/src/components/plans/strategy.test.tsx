@@ -66,6 +66,21 @@ describe('M03-05 the draft review', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/plan/p9'));
   });
 
+  it('Replan with AI: starts from the old plan and its note; Use sends replacePlanId (the old plan is archived)', async () => {
+    const replacing = { id: 'old1', name: 'Q1 2027: 300 leads', metric: 'leads', target: '300', budget: '800000', periodType: 'quarter', startsOn: '2027-01-01', endsOn: '2027-03-31', brandId: null, note: 'reduce budget , keep it within 500000' };
+    const { unmount } = renderIn('en', <PlanDraftAi currency="INR" country="IN" brands={[]} brandRequired={false} grouping="lakh" replacing={replacing} />);
+    expect(screen.getByRole('note').textContent).toContain('Replanning “Q1 2027: 300 leads”');
+    expect((screen.getByLabelText(/Budget/) as HTMLInputElement).value).toBe('800000');
+    expect((screen.getByLabelText(/Notes for the agent/) as HTMLTextAreaElement).value).toContain('reduce budget , keep it within 500000');
+    unmount();
+    const fetchMock = vi.fn(async () => answer(200, { planId: 'p9', replaced: 'old1' }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <PlanDraftAi currency="AED" country="AE" brands={[]} brandRequired={false} grouping="international" initial={draft} replacing={replacing} />);
+    fireEvent.click(screen.getByRole('button', { name: /Use this draft/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body)).toEqual({ replacePlanId: 'old1' });
+  });
+
   it('Dismiss creates nothing and goes back to the form', async () => {
     const fetchMock = vi.fn(async () => answer(200, { ...draft, status: 'dismissed' }));
     vi.stubGlobal('fetch', fetchMock);

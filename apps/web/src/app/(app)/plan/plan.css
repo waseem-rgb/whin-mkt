@@ -21,6 +21,7 @@
 .plan-remaining strong { font-size: var(--fs-20, 20px); }
 .plan-remaining.done { border-inline-start-color: var(--success); }
 .plan-remaining.over { border-inline-start-color: var(--error, var(--danger)); }
+.plan-remaining-help { flex-basis: 100%; margin: 0; color: var(--text-muted, inherit); }
 .plan-grid-wrap { overflow-x: auto; margin-block: var(--sp-3); }
 .plan-grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .plan-grid caption { text-align: start; font-weight: 600; padding-block-end: var(--sp-2); }

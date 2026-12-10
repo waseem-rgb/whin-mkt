@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { Line, Plan } from '@/lib/plans';
+import { fitToTotal, type Line, type Plan } from '@/lib/plans';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { PlanCreate, type PlanDefaults, quartersFor } from './plan-create';
 import { PlanDetail } from './plan-detail';
@@ -27,8 +27,8 @@ const answer = (status: number, body: unknown) => new Response(JSON.stringify(bo
 const remaining = () => document.querySelector('.plan-remaining')?.textContent ?? '';
 const quarters = quartersFor('2026-04-01', '2027-03-31', 4);
 
-function Split(props: { initial: Line[] }) {
-  const [split, setSplit] = useState({ total: '1200000', taxNote: '', lines: props.initial });
+function Split(props: { initial: Line[]; total?: string }) {
+  const [split, setSplit] = useState({ total: props.total ?? '1200000', taxNote: '', lines: props.initial });
   return <BudgetSplitEditor {...split} taxLabel="GST" quarters={quarters} currency="INR" grouping="lakh" onChange={(change) => setSplit((current) => ({ ...current, ...change }))} />;
 }
 
@@ -77,6 +77,32 @@ const plan: Plan = {
 };
 
 describe('Marketing plan screens (M03-01, M03-02)', () => {
+  // The owner's case: total lowered to 4,50,000 while six lines still add up to 8,00,000.
+  const sentBackLines: Line[] = [
+    ['Republic Day Celebration', 'email', '160000'],
+    ['Eid al-Fitr Festive', 'email', '160000'],
+    ['Holi Colors', 'email', '160000'],
+    ['Republic Day Celebration', 'whatsapp', '106667'],
+    ['Eid al-Fitr Festive', 'whatsapp', '106667'],
+    ['Holi Colors', 'whatsapp', '106666'],
+  ].map(([campaignName, channel, amount]) => ({ period: 'Q4', campaignName: campaignName!, channel: channel as Line['channel'], amount: amount! }));
+
+  it('fitToTotal scales the lines in proportion to exactly the total (whole rupees)', () => {
+    const fitted = fitToTotal('450000', sentBackLines);
+    expect(fitted.map((line) => line.amount)).toEqual(['90001', '90000', '90000', '60000', '60000', '59999']);
+    expect(fitToTotal('1000', [{ amount: '1' }, { amount: '1' }, { amount: '1' }]).map((line) => Number(line.amount)).reduce((a, b) => a + b)).toBe(1000);
+    expect(fitToTotal('500', [{ amount: '' }])).toEqual([{ amount: '' }]);
+  });
+
+  it('over-allocated: says the lines add up to more than the total, and "Fit the lines to the total" fixes it', () => {
+    renderIn('en', <Split initial={sentBackLines} total="450000" />);
+    expect(remaining()).toContain('Lines must add up to the total');
+    expect(remaining()).toContain('more than the total of INR 4,50,000');
+    fireEvent.click(screen.getByRole('button', { name: 'Fit the lines to the total' }));
+    expect(remaining()).toContain('Matches the total');
+    expect(screen.queryByRole('button', { name: 'Fit the lines to the total' })).toBeNull();
+  });
+
   let fetchMock: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     fetchMock = vi.fn();
@@ -94,7 +120,7 @@ describe('Marketing plan screens (M03-01, M03-02)', () => {
   it('split editor: remaining to allocate is exact, in lakh grouping, and must reach 0', () => {
     renderIn('en', <Split initial={[{ period: 'Q3', campaignName: 'Diwali', channel: 'email', amount: '400000.50' }]} />);
     expect(remaining()).toContain('7,99,999.50');
-    expect(remaining()).toContain('Must reach 0 before approval');
+    expect(remaining()).toContain('Lines must add up to the total');
     fireEvent.click(screen.getByRole('button', { name: 'Put the remainder on the last line' }));
     expect(remaining()).toContain('Matches the total');
     fireEvent.change(screen.getByLabelText(/Amount \(INR\)/), { target: { value: '1200000.01' } });
@@ -133,7 +159,7 @@ describe('Marketing plan screens (M03-01, M03-02)', () => {
       ...plan,
       status: 'draft',
       locked: false,
-      can: { ...plan.can, edit: true, editBudget: true }, version: { ...plan.version, status: 'draft', returned: { event: 'sent_back', by: 'Waseem', at: '2026-12-10T07:28:00Z', comment: 'reduce budget , keep it within 500000' } },
+      can: { ...plan.can, edit: true, editBudget: true, archive: true }, version: { ...plan.version, status: 'draft', returned: { event: 'sent_back', by: 'Waseem', at: '2026-12-10T07:28:00Z', comment: 'reduce budget , keep it within 500000' } },
     };
     renderIn('en', <PlanDetail plan={sentBack} tab="goals" grouping="lakh" timeZone="Asia/Kolkata" />);
     const banner = screen.getByRole('alert');
@@ -144,6 +170,8 @@ describe('Marketing plan screens (M03-01, M03-02)', () => {
     fireEvent.click(within(banner).getByRole('button', { name: 'Edit the budget' }));
     expect(screen.getByRole('tab', { name: 'Budget' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    // Replan with AI starts a new draft that replaces this plan.
+    expect(within(banner).getByRole('link', { name: /Replan with AI/ }).getAttribute('href')).toBe('/plan/draft?replace=p1');
   });
 
   it.each([

@@ -104,6 +104,25 @@ export function sum(amounts: readonly string[]): string {
 export function remainingOf(total: string, lines: readonly { amount: string }[]): string {
   return fromUnits((isMoney(total) ? units(total) : 0n) - units(sum(lines.map((line) => line.amount))));
 }
+/**
+ * Scales every line in proportion so they add up exactly to the total (whole rupees; what is left
+ * over after rounding goes on the largest line). Unchanged when the total or the lines are empty.
+ */
+export function fitToTotal<T extends { amount: string }>(total: string, lines: readonly T[]): T[] {
+  if (!isMoney(total)) return [...lines];
+  const target = units(total);
+  const amounts = lines.map((line) => (isMoney(line.amount) ? units(line.amount) : 0n));
+  const allocated = amounts.reduce((a, b) => a + b, 0n);
+  if (allocated === 0n) return [...lines];
+  const scaled = amounts.map((amount) => ((amount * target) / allocated / 100n) * 100n);
+  const left = target - scaled.reduce((a, b) => a + b, 0n);
+  let largest = 0;
+  scaled.forEach((amount, index) => {
+    if (amount > scaled[largest]!) largest = index;
+  });
+  scaled[largest] = scaled[largest]! + left;
+  return lines.map((line, index) => ({ ...line, amount: fromUnits(scaled[index]!) }));
+}
 export const isZero = (amount: string) => units(amount) === 0n;
 export const isNegative = (amount: string) => units(amount) < 0n;
 export const negate = (amount: string) => fromUnits(-units(amount));

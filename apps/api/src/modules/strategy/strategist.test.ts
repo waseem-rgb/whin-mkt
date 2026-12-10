@@ -227,6 +227,21 @@ describe('M03-05 POST /v1/plans/draft → review → use or dismiss', () => {
     expect(await plans(DESERT_BLOOM_ID)).toBe(before);
   });
 
+  it('Replan with AI (WD-229): using a draft with replacePlanId creates the new plan and archives the old Draft', async () => {
+    const first = (await desert.post('/v1/plans/draft').send(DESERT).expect(200)).body;
+    const old = (await desert.post(`/v1/plans/drafts/${first.id}/use`).expect(200)).body.planId as string;
+    const second = (await desert.post('/v1/plans/draft').send({ ...DESERT, budget: '40000' }).expect(200)).body;
+    const used = (await desert.post(`/v1/plans/drafts/${second.id}/use`).send({ replacePlanId: old }).expect(200)).body;
+    expect(used).toMatchObject({ planId: expect.any(String), replaced: old });
+    expect((await desert.get(`/v1/plans/${used.planId}`).expect(200)).body).toMatchObject({ status: 'draft', version: { total: '40000' } });
+    expect((await desert.get(`/v1/plans/${old}`).expect(200)).body.status).toBe('archived');
+    // Only a Draft is replaced; a bad id is refused before anything is created.
+    const third = (await desert.post('/v1/plans/draft').send(DESERT).expect(200)).body;
+    expect((await desert.post(`/v1/plans/drafts/${third.id}/use`).send({ replacePlanId: old }).expect(409)).body.error.code).toBe('plan_not_editable');
+    await desert.post(`/v1/plans/drafts/${third.id}/use`).send({ replacePlanId: 'nope' }).expect(400);
+    expect((await desert.get(`/v1/plans/drafts/${third.id}`).expect(200)).body.status).toBe('proposed');
+  });
+
   it('permissions and company isolation: plan:edit + agents:use to draft; a draft is only its asker’s', async () => {
     await viewer.post('/v1/plans/draft').send(LOTUS).expect(403);
     await marketer.post('/v1/plans/draft').send(LOTUS).expect(403);

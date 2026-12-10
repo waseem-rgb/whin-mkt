@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, FactList, HistoryList, PageHeader, Skeleton, StatusChip, Tabs, TextAreaField, useToast, Modal } from '@whinora/whin-ui';
+import { Button, buttonClass, Card, ConfirmDialog, EmptyState, ErrorState, FactList, HistoryList, Icon, PageHeader, Skeleton, StatusChip, Tabs, TextAreaField, useToast, Modal } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -128,6 +128,12 @@ export function PlanDetail(props: { plan: Plan; tab: PlanTab; grouping: Grouping
                   <Button icon="edit" onClick={() => (select('goals'), setEditingGoals(true))}>
                     {t('planning.returned.editGoals')}
                   </Button>
+                )}
+                {/* Replan with AI: a new draft from the same goal, budget and period plus the note; using it archives this plan. */}
+                {version === plan.version && plan.status === 'draft' && plan.can.archive && (
+                  <Link href={`/plan/draft?replace=${plan.id}`} className={buttonClass('outline', 'md')}>
+                    <Icon name="ai" size={16} /> {t('planning.returned.replan')}
+                  </Link>
                 )}
               </div>
             )}

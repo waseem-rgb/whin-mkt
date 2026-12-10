@@ -302,9 +302,20 @@ export class StrategistService implements OnModuleInit {
     return this.database.inTenant(company.tenantId, async (client) => this.viewOf(await this.row(client, company, id)));
   }
 
-  /** "Use this draft": creates a Draft plan from the reviewed draft (plan:edit + budget:edit). */
-  async use(company: CompanyContext, id: string): Promise<{ planId: string }> {
+  /**
+   * "Use this draft": creates a Draft plan from the reviewed draft (plan:edit + budget:edit).
+   * { replacePlanId? } — "Replan with AI" from a plan sent back: that plan (still a Draft) is archived
+   * once the new one exists (WD-229: archived, not deleted, so its history and audit stay).
+   */
+  async use(company: CompanyContext, id: string, body: unknown = {}): Promise<{ planId: string; replaced: string | null }> {
     if (!can(company, 'plan:edit') || !can(company, 'budget:edit')) throw ApiError.forbidden();
+    const input = objectWithOnly(body ?? {}, ['replacePlanId']);
+    const replacePlanId = input.replacePlanId === undefined || input.replacePlanId === null ? null : input.replacePlanId;
+    if (replacePlanId !== null && (typeof replacePlanId !== 'string' || !isUuid(replacePlanId))) throw ApiError.invalidFields([{ field: 'replacePlanId', code: 'field_invalid' }]);
+    if (replacePlanId) {
+      const old = await this.plans.get(company, replacePlanId);
+      if (old.status !== 'draft') throw new ApiError(409, 'plan_not_editable');
+    }
     // Claimed first (a second click finds it used), released again if the plan cannot be created.
     const row = await this.database.inTenant(company.tenantId, async (client) => {
       const found = await this.row(client, company, id, true);
@@ -329,7 +340,13 @@ export class StrategistService implements OnModuleInit {
         await client.query('UPDATE planning.plan_drafts SET plan_id = $2 WHERE id = $1', [id, plan.id]);
         await this.audit.record(client, { action: 'update', record: { type: 'plan', id: plan.id, label: plan.name }, after: { fromAiDraft: id, agent: 'Strategist agent', confidence: draft.confidence } });
       });
-      return { planId: plan.id };
+      if (replacePlanId) {
+        await this.plans.setStatus(company, replacePlanId, { status: 'archived' });
+        await this.database.inTenant(company.tenantId, (client) =>
+          this.audit.record(client, { action: 'update', record: { type: 'plan', id: replacePlanId, label: null }, after: { replacedBy: plan.id, replacedByName: plan.name, fromAiDraft: id } }),
+        );
+      }
+      return { planId: plan.id, replaced: replacePlanId };
     } catch (error) {
       await this.database.inTenant(company.tenantId, (client) => client.query(`UPDATE planning.plan_drafts SET status = 'proposed', decided_at = NULL WHERE id = $1`, [id]));
       throw error;
