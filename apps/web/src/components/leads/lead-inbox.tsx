@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, buttonClass, DataGrid, DateField, EmptyState, ErrorState, FilterSelect, KpiCard, KpiStrip, NoResults, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
+import { Button, buttonClass, DataGrid, DateField, EmptyState, ErrorState, FilterSelect, KpiCard, KpiStrip, NoResults, PageHeader, SelectField, SupportBanner, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,6 +35,8 @@ export function LeadInbox(props: {
   canAi: boolean;
   /** M08-10: analytics:view opens Cost per lead & ROI. */
   canRoi?: boolean;
+  /** M18-03: sources that brought leads in 90 days without a passport. */
+  passportsMissing?: number;
   timeZone: string;
 }) {
   const { t, locale } = useI18n();
@@ -124,6 +126,9 @@ export function LeadInbox(props: {
           <Link className={buttonClass()} href="/leads/prospects">
             {t('prospects.list.open')}
           </Link>
+          <Link className={buttonClass()} href="/leads/sources">
+            {t('passports.open')}
+          </Link>
           {props.canRoi && (
             <Link className={buttonClass()} href="/leads/roi">
               {t('leads.roi.open')}
@@ -151,6 +156,18 @@ export function LeadInbox(props: {
         <KpiCard label={t('leads.kpi.mine')} value={list.counts.mine} />
         <KpiCard label={t('leads.kpi.unassigned')} value={list.counts.unassigned} />
       </KpiStrip>
+      {(props.passportsMissing ?? 0) > 0 && (
+        <SupportBanner
+          tone="warning"
+          title={t('passports.missingTitle')}
+          text={t('passports.missingText', { count: props.passportsMissing ?? 0 })}
+          action={
+            <Link className={buttonClass()} href="/leads/sources">
+              {t('passports.open')}
+            </Link>
+          }
+        />
+      )}
       {list.masked && <p className="muted">{t('leads.masked')}</p>}
       {failed ? (
         <ErrorState title={t('leads.failed')} />

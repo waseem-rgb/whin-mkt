@@ -76,6 +76,20 @@ Where: **Menu › Automate › Leads**, the **Add lead** button at the top right
 | 5.8 | Add a new person with a phone only and **No marketing**. | A lead with no consent; it is not in any send. | | |
 | 5.9 | As the Viewer, open **Leads**. | No **Add lead** button. | | |
 
+## M18-03 · Source passports
+
+Where: **Leads › Source passports** (button at the top of Leads).
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | As the Owner, open **Leads**. | If a source brought leads in the last 90 days without a passport, a yellow box "Some lead sources have no passport" with a **Source passports** button. | | |
+| 3.2 | Open **Source passports**. | A list of sources (e.g. Form, Added by hand, CSV upload) with **Missing** / **Complete** / **Review due**, leads and leads with consent in 90 days. Missing ones are at the top. A note says a passport never gives consent. | | |
+| 3.3 | Click **Fill in** on **Form**, choose **Consent the person gives**, click **Save and mark reviewed** with nothing else. | Channels, the consent words and where the proof is kept are required. | | |
+| 3.4 | Tick Email and WhatsApp, type the words and "Form answers in WHIN-MKT", pick an owner, save. | "Passport saved and marked reviewed."; the row shows **Complete**, the basis, the owner and today with your name. | | |
+| 3.5 | Fill in **Added by hand** with **Reply to their enquiry only** and a proof place. | Saved without channels or words. | | |
+| 3.6 | Once every busy source has a passport, open **Leads**. | The yellow box is gone. | | |
+| 3.7 | As the Marketer or Viewer, open **Source passports**. | The list shows, but there is no **Fill in** / **Review**. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -86,3 +100,4 @@ Where: **Menu › Automate › Leads**, the **Add lead** button at the top right
 | Prospects list | | | | | | | | |
 | One prospect (calls, link, Turn into a lead) | | | | | | | | |
 | Add lead box | | | | | | | | |
+| Source passports (list and box) | | | | | | | | |

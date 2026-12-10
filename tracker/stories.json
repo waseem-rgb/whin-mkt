@@ -2665,7 +2665,7 @@
     "Leads → Source passports: every source with leads in the last 12 months or a passport, with leads and leads with consent (90 days) and a status: Complete, Missing, Review due (older than 12 months)",
     "Passport fields: basis (consent / service reply only / no marketing), consent channels, consent wording (required for consent), where the proof is kept, owner; saving marks it reviewed (who, when)",
     "The lead inbox warns when sources that brought leads have no passport",
-    "Permissions: settings:edit to save; campaigns:view reads; audit log for every save"
+    "Permissions: company:edit to save; campaigns:view reads; audit log for every save"
    ]
   },
   {

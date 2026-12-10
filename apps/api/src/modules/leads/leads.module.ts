@@ -11,7 +11,8 @@ import { AdLeadsController, MissedCallsController, PublicAdLeadsController, Publ
 import { AdLeadsService } from './ad-leads.service.js';
 import { MissedCallsService } from './missed-calls.service.js';
 import { LeadAutoReplyService } from './lead-auto-reply.service.js';
-import { LeadInboxController, LeadSourcesController, PublicLeadSourcesController } from './lead-inbox.controller.js';
+import { LeadInboxController, LeadPassportsController, LeadSourcesController, PublicLeadSourcesController } from './lead-inbox.controller.js';
+import { SourcePassportsService } from './source-passports.service.js';
 import { LeadPipelineService } from './lead-pipeline.service.js';
 import { LeadSourcesService } from './lead-sources.service.js';
 import { LeadSummaryService } from './lead-summary.service.js';
@@ -38,8 +39,8 @@ import { ManualLeadService } from './manual-lead.service.js';
  */
 @Module({
   imports: [ContactsModule, CountryPacksModule, IdentityModule, IntegrationsModule, AiModule, InboxModule, EmailModule, MessagingModule],
-  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController, /* M08-06, M08-08 */ AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController, /* M08-07, M08-10, M08-08 */ SiteLeadsController, PublicSiteLeadsController, LeadRoiController, QualifyingController],
-  providers: [/* M18-05 */ ManualLeadService, SiteLeadsService, LeadRoiService, QualifyingService, AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
-  exports: [LeadIntakeService, ScoringService, LeadPipelineService, /* M08-02 */ FormsPublicService, /* M10-02/03/04 */ LeadRoiService],
+  controllers: [FormsController, PublicFormsController, PublicFormConfirmController, ScoringController, ContactScoreController, ScoringWeightsController, LeadInboxController, LeadSourcesController, PublicLeadSourcesController, /* M08-06, M08-08 */ AdLeadsController, MissedCallsController, PublicAdLeadsController, PublicMissedCallsController, /* M08-07, M08-10, M08-08 */ SiteLeadsController, PublicSiteLeadsController, LeadRoiController, QualifyingController, /* M18-03 */ LeadPassportsController],
+  providers: [/* M18-05 */ ManualLeadService, /* M18-03 */ SourcePassportsService, SiteLeadsService, LeadRoiService, QualifyingService, AdLeadsService, MissedCallsService, LeadIntakeService, LeadPipelineService, LeadAutoReplyService, LeadSourcesService, LeadSummaryService, FormsService, FormsPublicService, ScoringService, ScoringWeightsSuggestions, { provide: CAPTCHA_VERIFIER, useClass: MockCaptchaVerifier }],
+  exports: [/* M18-04 */ SourcePassportsService, LeadIntakeService, ScoringService, LeadPipelineService, /* M08-02 */ FormsPublicService, /* M10-02/03/04 */ LeadRoiService],
 })
 export class LeadsModule {}
