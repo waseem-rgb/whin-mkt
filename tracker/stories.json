@@ -257,8 +257,8 @@
    "subModules": [],
    "phase": "P4",
    "summary": "Built-in lead generation from legal channels, lead quality check and automatic campaigns after plan approval; paid services through a prepaid wallet. First: the Google Maps business finder.",
-   "status": "Building",
-   "review": null,
+   "status": "In review",
+   "review": "docs/reviews/M18-review.md",
    "handTest": "docs/testing/M18-lead-engine.md",
    "closedAt": null
   }

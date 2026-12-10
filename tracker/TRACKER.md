@@ -26,7 +26,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M15 | Loyalty and referrals [14] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M15-review.md) | [guide](../docs/testing/M15-loyalty-and-referrals.md) |
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
-| M18 | Lead engine | P4 | Building | 5/5 | ██████████ 100% | — | [guide](../docs/testing/M18-lead-engine.md) |
+| M18 | Lead engine | P4 | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -260,7 +260,7 @@ Autopilot mode, send-time optimisation, predictive scoring, weekly agent plans, 
 | M17-03 | Predictive lead and churn scores | Should | L | Done | `story/M17-03-predictive-lead-and-churn-scores` | 2026-12-04 |
 | M17-04 | MCP server | Could | M | Done | `story/M17-04-mcp-server` | 2026-12-04 |
 
-## M18 · Lead engine — Building
+## M18 · Lead engine — In review
 
 Built-in lead generation from legal channels, lead quality check and automatic campaigns after plan approval; paid services through a prepaid wallet. First: the Google Maps business finder.
 
