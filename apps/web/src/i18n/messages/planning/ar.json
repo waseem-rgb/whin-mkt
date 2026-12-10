@@ -167,5 +167,8 @@
   "planning.tree.campaign": "الحملة",
   "planning.tree.progress": "حاليًا {value} ({percent}٪)",
   "planning.goal.now": "الآن",
-  "planning.removedSpendWarning": "يحذف هذا التعديل {line}، وعليه إنفاق بقيمة {spent}. بعد الاعتماد يبقى هذا الإنفاق في الخطة تحت \"إنفاق على بنود محذوفة\"؛ اربطه ببند آخر من الميزانية والإنفاق ← غير المُصنَّف."
+  "planning.removedSpendWarning": "يحذف هذا التعديل {line}، وعليه إنفاق بقيمة {spent}. بعد الاعتماد يبقى هذا الإنفاق في الخطة تحت \"إنفاق على بنود محذوفة\"؛ اربطه ببند آخر من الميزانية والإنفاق ← غير المُصنَّف.",
+  "planning.returned.sentBack": "أعاده {name} في {when}",
+  "planning.returned.rejected": "رفضه {name} في {when}",
+  "planning.returned.next": "أجرِ التعديلات وأرسله للاعتماد مجددًا."
 }

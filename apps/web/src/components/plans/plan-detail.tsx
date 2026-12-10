@@ -107,6 +107,19 @@ export function PlanDetail(props: { plan: Plan; tab: PlanTab; grouping: Grouping
           )}
         </p>
       )}
+      {/* The approver's decision and note on a plan (or change) sent back or rejected in the Inbox. */}
+      {[plan.pending, plan.version].map((version) => {
+        const returned = version?.returned;
+        if (!returned) return null;
+        const values = { name: returned.by, when: formatDateTime(t, returned.at, props.timeZone) };
+        return (
+          <div key={version!.id} className="plan-banner plan-banner-returned" role="alert">
+            <strong>{returned.event === 'sent_back' ? t('planning.returned.sentBack', values) : t('planning.returned.rejected', values)}</strong>
+            {returned.comment && <blockquote className="plan-returned-note">{returned.comment}</blockquote>}
+            {returned.event === 'sent_back' && <span>{t('planning.returned.next')}</span>}
+          </div>
+        );
+      })}
       {(plan.removedLinesWithSpend ?? []).map((line) => (
         <p key={line.slotId} className="plan-banner" role="alert">
           {t('planning.removedSpendWarning', { line: line.label, spent: formatMoney(line.spent, plan.currency, props.grouping) })}
@@ -265,7 +278,7 @@ function PlanHistory(props: { planId: string; timeZone: string; currency: string
             who: item.actor?.name ?? t('planning.history.system'),
             what: `${EVENTS.includes(item.event) ? t(`planning.history.event.${keyPart(item.event)}` as 'planning.history.event.created') : item.event}${item.version ? ` · ${t('planning.versionNumber', { n: String(item.version) })}` : ''}`,
             when: formatDateTime(t, item.occurredAt, props.timeZone),
-            comment: describe(item),
+            comment: [describe(item), item.comment].filter(Boolean).join(' — ') || undefined,
           }))}
         />
       )}

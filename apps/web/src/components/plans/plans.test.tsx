@@ -57,6 +57,7 @@ const plan: Plan = {
     taxNote: '',
     reason: null,
     inboxRequestId: null,
+    returned: null,
     goals: [
       { id: 'g1', metric: 'leads', label: null, target: '300', targetDate: '2027-03-31', brandId: null, channel: null },
       { id: 'g2', metric: 'roi', label: null, target: '150', targetDate: '2027-03-31', brandId: null, channel: null },
@@ -125,6 +126,20 @@ describe('Marketing plan screens (M03-01, M03-02)', () => {
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
     expect(body).toMatchObject({ name: 'FY plan', periodType: 'year', total: '100000', goals: [{ metric: 'leads', target: '300' }], lines: [{ period: 'Q1', campaignName: 'Diwali', amount: '100000' }] });
     expect(fetchMock.mock.calls[1]![0]).toBe('/api/v1/plans/new1/submit');
+  });
+
+  it('a plan sent back in the Inbox shows who sent it back, when, and the note', () => {
+    const sentBack: Plan = {
+      ...plan,
+      status: 'draft',
+      locked: false,
+      version: { ...plan.version, status: 'draft', returned: { event: 'sent_back', by: 'Waseem', at: '2026-12-10T07:28:00Z', comment: 'reduce budget , keep it within 500000' } },
+    };
+    renderIn('en', <PlanDetail plan={sentBack} tab="goals" grouping="lakh" timeZone="Asia/Kolkata" />);
+    const banner = screen.getByRole('alert');
+    expect(banner.textContent).toContain('Sent back by Waseem on');
+    expect(banner.textContent).toContain('reduce budget , keep it within 500000');
+    expect(banner.textContent).toContain('Make the changes and submit it for approval again.');
   });
 
   it.each([

@@ -167,5 +167,8 @@
   "planning.tree.campaign": "Campaign",
   "planning.tree.progress": "now {value} ({percent} %)",
   "planning.goal.now": "Now",
-  "planning.removedSpendWarning": "This change removes {line}, which has {spent} of spend tagged to it. After approval that spend stays in the plan as \"Spend on removed lines\"; tag it to another line under Budget & spend → Untagged."
+  "planning.removedSpendWarning": "This change removes {line}, which has {spent} of spend tagged to it. After approval that spend stays in the plan as \"Spend on removed lines\"; tag it to another line under Budget & spend → Untagged.",
+  "planning.returned.sentBack": "Sent back by {name} on {when}",
+  "planning.returned.rejected": "Rejected by {name} on {when}",
+  "planning.returned.next": "Make the changes and submit it for approval again."
 }
