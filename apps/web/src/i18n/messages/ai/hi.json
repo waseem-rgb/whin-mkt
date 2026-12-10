@@ -6,7 +6,7 @@
   "ai.ownerOnly": "इन सेटिंग्स को सिर्फ़ Owner बदल सकता है। आप इन्हें देख सकते हैं।",
   "ai.settings.title": "AI सेटिंग्स",
   "ai.settings.intro": "WHIN-MKT आपकी कंपनी के लिए AI का इस्तेमाल कैसे करता है। एजेंट सिर्फ़ जाँचे गए टूल से और इन्हीं सेटिंग्स के अंदर काम करते हैं।",
-  "ai.settings.privacy": "प्राइवेसी और बजट",
+  "ai.settings.privacy": "गोपनीयता",
   "ai.settings.processing": "AI आपका डेटा कहाँ प्रोसेस कर सकता है",
   "ai.settings.processingHelp": "“सिर्फ़ हमारे क्षेत्र में” चुनने पर वे AI प्रदाता मना हो जाते हैं जो आपकी कंपनी के देश के बाहर डेटा प्रोसेस करते हैं।",
   "ai.settings.budget": "मासिक AI बजट (USD)",
@@ -99,5 +99,6 @@
   "ai.outcome.rejected": "अस्वीकार",
   "ai.outcome.refused": "सिस्टम ने मना किया",
   "ai.agent.copilot": "WHIN AI कोपायलट",
-  "ai.agent.assistant": "असिस्टेंट (MCP से)"
+  "ai.agent.assistant": "असिस्टेंट (MCP से)",
+  "ai.unavailable": "AI अभी उपलब्ध नहीं है। कृपया सपोर्ट से संपर्क करें।"
 }

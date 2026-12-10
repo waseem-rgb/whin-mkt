@@ -249,6 +249,8 @@ describe('M03-05 POST /v1/plans/draft → review → use or dismiss', () => {
     } finally {
       await asAdmin((client) => client.query(`DELETE FROM ai.calls WHERE purpose = 'x'; DELETE FROM ai.company_settings`));
     }
+    // WD-228: AI works by default; a company the platform keeps in its region is refused with its own code.
+    await asAdmin((client) => client.query(`INSERT INTO ai.company_settings (tenant_id, ai_processing) VALUES ($1, 'in-region-only')`, [LOTUS_ID]));
     holder.use(new FakeAiProvider('us-fake', 'us'));
     expect((await manager.post('/v1/plans/draft').send(LOTUS).expect(403)).body.error.code).toBe('ai_region_not_allowed');
   });

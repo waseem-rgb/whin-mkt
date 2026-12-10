@@ -22,13 +22,12 @@ const answer = (status: number, body: unknown) => new Response(JSON.stringify(bo
 const agent = (key: string, extra = {}) => ({ agent: key, name: key, enabled: true, autonomy: 'approve' as const, dailyActions: 20, dailySends: 0, dailySpend: '0.00', locked: false, isDefault: true, ...extra });
 
 const data: AiSettingsAnswer = {
-  provider: { id: 'fake', model: 'fake-model', region: 'local', fallbacks: [] },
+  aiAvailable: true,
   companyCountry: 'IN',
   currency: 'INR',
   timeZone: 'Asia/Kolkata',
-  settings: { piiRedaction: true, aiProcessing: 'in-region-only', monthlyBudget: '25.00', budgetIsDefault: true },
+  settings: { piiRedaction: true },
   agents: ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social'].map((key) => agent(key, key === 'compliance' ? { locked: true } : {})),
-  usage: { month: '2026-12', total: { agent: 'all', calls: 2, inputTokens: 300, outputTokens: 40, cost: '0.000380' }, byAgent: [{ agent: 'audience', calls: 2, inputTokens: 300, outputTokens: 40, cost: '0.000380' }] },
 };
 
 describe('Settings → AI & agents (M02-05)', () => {
@@ -43,12 +42,18 @@ describe('Settings → AI & agents (M02-05)', () => {
     ['en', 'AI settings', 'Compliance guard', 'Always on', 'Run a test agent'],
     ['ar', 'إعدادات الذكاء الاصطناعي', 'حارس الامتثال', 'يعمل دائمًا', 'تشغيل وكيل تجريبي'],
     ['hi', 'AI सेटिंग्स', 'कंप्लायंस गार्ड', 'हमेशा चालू', 'टेस्ट एजेंट चलाएँ'],
-  ] as const)('shows the provider, the 9 agents with the Compliance guard always on, and the test run for Owners (%s)', (locale, title, guard, alwaysOn, testRun) => {
+  ] as const)('shows the 9 agents with the Compliance guard always on, and the test run for Owners (%s)', (locale, title, guard, alwaysOn, testRun) => {
     renderIn(locale, <AiSettings initial={data} canEdit numberFormat="lakh" />);
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getAllByText(guard).length).toBeGreaterThan(0);
     expect(screen.getAllByText(alwaysOn).length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: testRun })).toBeInTheDocument();
+  });
+
+  it('WD-228: no provider, region, budget, tokens or cost on the page', () => {
+    const { container } = renderIn('en', <AiSettings initial={data} canEdit numberFormat="lakh" />);
+    for (const hidden of ['Provider in use', 'Where it processes data', 'Where AI may process your data', 'Monthly AI budget (USD)', 'Tokens', 'Cost (USD)']) expect(screen.queryByText(hidden)).toBeNull();
+    expect(container.textContent).not.toMatch(/fake-model|\$0\.|USD/);
   });
 
   it('others see it read only: no Save, no test run', () => {
@@ -59,20 +64,14 @@ describe('Settings → AI & agents (M02-05)', () => {
     expect(screen.getByLabelText('Hide personal data from the AI (emails, phone numbers, contact names)')).toBeDisabled();
   });
 
-  it('an Owner saves the budget and redaction; a bad amount is refused before sending', async () => {
-    fetchMock.mockResolvedValueOnce(answer(200, { ...data, settings: { ...data.settings, monthlyBudget: '40.00', piiRedaction: false, budgetIsDefault: false } }));
+  it('an Owner saves the redaction switch (the only company AI setting a client has)', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { ...data, settings: { piiRedaction: false } }));
     renderIn('en', <AiSettings initial={data} canEdit numberFormat="lakh" />);
-    const budget = screen.getByLabelText('Monthly AI budget (USD)');
-    fireEvent.change(budget, { target: { value: '4,0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Enter an amount such as 25 or 25.00.')).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.change(budget, { target: { value: '40' } });
     fireEvent.click(screen.getByLabelText('Hide personal data from the AI (emails, phone numbers, contact names)'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/ai/settings');
-    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ piiRedaction: false, aiProcessing: 'in-region-only', monthlyBudget: '40' });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ piiRedaction: false });
   });
 
   it('the test run is a preview by default and shows the steps', async () => {
