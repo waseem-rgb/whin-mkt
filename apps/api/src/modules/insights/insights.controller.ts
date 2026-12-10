@@ -3,6 +3,7 @@ import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, Req
 import { AskService } from './ask.service.js';
 import { ReportsService } from './reports.service.js';
 import { AnomaliesService } from './anomalies.service.js';
+import { BriefingService } from './briefing.service.js';
 import { checkedPlan, InsightsService } from './insights.service.js';
 import { objectWithOnly } from '../contacts/contact-input.js';
 
@@ -17,7 +18,28 @@ export class InsightsController {
     @Inject(AskService) private readonly asks: AskService,
     @Inject(ReportsService) private readonly reports: ReportsService,
     @Inject(AnomaliesService) private readonly anomalies: AnomaliesService,
+    @Inject(BriefingService) private readonly briefing: BriefingService,
   ) {}
+
+  /** M25-06: my daily briefing (each person's own). */
+  @Get('briefing')
+  @RequirePermission('analytics:view')
+  myBriefing(@CurrentCompany() company: CompanyContext) {
+    return this.briefing.mine(company);
+  }
+
+  @Put('briefing/settings')
+  @RequirePermission('analytics:view')
+  briefingSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.briefing.updateSettings(company, body);
+  }
+
+  @Post('briefing/now')
+  @HttpCode(200)
+  @RequirePermission('analytics:view')
+  briefingNow(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth) {
+    return this.briefing.now(company, auth.user.language);
+  }
 
   /** M25-07: anomaly alerts (company-wide figures; settings need company:edit). */
   @Get('anomalies')

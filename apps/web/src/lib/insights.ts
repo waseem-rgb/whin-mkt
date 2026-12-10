@@ -118,3 +118,19 @@ export type AnomalyAlert = {
   plan: Record<string, unknown>;
 };
 export type AnomalyList = { settings: { enabled: boolean; sensitivity: Sensitivity }; canEdit: boolean; visible: boolean; items: AnomalyAlert[] };
+
+// M25-06: the daily briefing.
+export type Briefing = {
+  id: string;
+  day: string;
+  language: 'en' | 'ar' | 'hi';
+  summary: string;
+  ai: boolean;
+  confidence: string | null;
+  reasons: string[];
+  figures: (AnswerFigure & { metric: string })[];
+  anomalies: { id: string; text: string }[];
+  approvals: { id: string; title: string; typeName: string; notice: boolean; requestedBy: string }[];
+  at: string;
+};
+export type BriefingState = { settings: { enabled: boolean; hour: number; channels: ReportChannel[] }; channels: ReportChannel[]; briefing: Briefing | null };

@@ -98,6 +98,20 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 | 5.10 | Sign in as the marketer. | **Reports** shows only **Reports for you**: no **New report** button. | | |
 | 5.11 | Leave a daily report active with an hour already past today and wait up to 5 minutes with the API running. | It runs once by itself (a new copy and delivery log rows); it does not run again the same day. | | |
 
+## M25-06 · Daily AI briefing (text and listen)
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | As the owner open **Ask your data → Briefing**. | **My briefing**: "Send me a briefing every day" (off), the hour, and channels (In the app ticked). "No briefing yet." | | |
+| 6.2 | Click **Make today's briefing now**. | "Briefing for <today>": **The Analyst's summary** with the AI chip (confidence; **Why?** shows the reasons), then yesterday's figures with the day before and the change (Leads, MQLs, Won deals, Spend, Cost per lead, Emails sent, Email open rate, WhatsApp sent), **Unusual figures** and **Waiting for your approval**. | | |
+| 6.3 | Compare a few figures with **Ask** (e.g. `How many leads yesterday compared to the period before?`). | The same numbers. | | |
+| 6.4 | Click **Listen**. | The browser reads the summary aloud in the page's language (your device's own voice; nothing is sent anywhere). **Stop** stops it. | | |
+| 6.5 | Under **Waiting for your approval**, click **Approve** (or **Acknowledge** for a notice) on one item. | "Done. The Inbox has the decision." The item leaves the list; in the **Inbox** it is approved by you, with the Inbox's usual checks (e.g. your own request or over your limit is refused with the Inbox's message). | | |
+| 6.6 | Tick "Send me a briefing every day", choose an hour already past today, tick **Email** and **WhatsApp (practice)**. | "Briefing settings saved." **Settings → Audit log** shows the change. | | |
+| 6.7 | Wait up to 5 minutes with the API running. | The briefing is made once today: an email in the test mailbox ("Your daily briefing — …"), the WhatsApp copy recorded as practice (nothing sent); it does not come again today. | | |
+| 6.8 | Switch your language to Hindi, then Arabic, and make the briefing again. | The summary and figures are in that language; Arabic reads right to left; Listen uses a Hindi / Arabic voice when the device has one. | | |
+| 6.9 | Sign in as the agency user (company Lotus Retail) and make a briefing. | No money figures, no unusual figures (company-wide) and no approvals. | | |
+
 ## M25-07 · Anomaly alerts
 
 | # | Steps | Expected result | Result | Notes |
@@ -120,6 +134,7 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 | Ask page (question, answer, chart, table, working) | | | | | | | | |
 | Dashboard with a saved question | | | | | | | | |
 | Reports page (form, list, copies) | | | | | | | | |
+| Briefing page (summary, listen, approve) | | | | | | | | |
 | Alerts page | | | | | | | | |
 | Metrics page | | | | | | | | |
 
