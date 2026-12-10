@@ -1,0 +1,335 @@
+// M19-06: the load-test kit for the blueprint's numbers. Runs the real API code (the built
+// apps/api/dist) against a separate LOCAL database (<name>_load) filled with generated companies and
+// people, never against real customers, and writes a report with pass/fail per target:
+//   messages queued and handed to the provider per hour   ≥ 1,000,000
+//   profile lookup p95                                    ≤ 50 ms
+//   event-to-action p95                                   ≤ 5 s
+//   decision p95 (the Compliance guard's send check)      ≤ 100 ms
+//
+//   pnpm --filter @whin-mkt/api build      (once, and after code changes)
+//   pnpm load:test [--people 20000] [--companies 2] [--messages 20000] [--workers 4] [--samples 500] [--events 300] [--keep]
+//
+// Safety: refuses NODE_ENV=production, and any database host that is not this machine unless
+// --allow-test-server is given (a test server with generated data only).
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DIST = join(ROOT, 'apps', 'api', 'dist');
+// The API's own packages (pg, Nest), resolved from apps/api so this folder needs no install.
+const fromApi = createRequire(join(ROOT, 'apps', 'api', 'package.json'));
+const pg = fromApi('pg');
+const TARGETS = { messagesPerHour: 1_000_000, profileP95Ms: 50, eventToActionP95Ms: 5_000, decisionP95Ms: 100 };
+
+// ------------------------------------------------------------------ options and safety
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const at = args.indexOf(`--${name}`);
+  return at >= 0 && args[at + 1] && !args[at + 1].startsWith('--') ? Number(args[at + 1]) : fallback;
+};
+const flag = (name) => args.includes(`--${name}`);
+const settings = {
+  companies: option('companies', 2),
+  people: option('people', 20_000),
+  messages: option('messages', 20_000),
+  workers: option('workers', 4),
+  samples: option('samples', 500),
+  events: option('events', 300),
+};
+
+const envFile = join(ROOT, '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+if (process.env.NODE_ENV === 'production') fail('NODE_ENV is production: the load test never runs there.');
+const adminBase = process.env.DATABASE_URL;
+const appBase = process.env.DATABASE_APP_URL;
+if (!adminBase || !appBase) fail('DATABASE_URL and DATABASE_APP_URL are needed (copy .env.example to .env).');
+const host = new URL(adminBase).hostname;
+if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host) && !flag('allow-test-server')) {
+  fail(`The database host ${host} is not this machine. Use a local database, or --allow-test-server for a test server with generated data only.`);
+}
+const withDb = (url, name) => {
+  const next = new URL(url);
+  next.pathname = `/${name}`;
+  return next.toString();
+};
+const loadDb = `${decodeURIComponent(new URL(adminBase).pathname.slice(1))}_load`;
+const adminUrl = withDb(adminBase, loadDb);
+const appUrl = withDb(appBase, loadDb);
+if (!existsSync(join(DIST, 'app.module.js'))) fail('The API is not built: run `pnpm --filter @whin-mkt/api build` first.');
+
+function fail(message) {
+  console.error(`load test: ${message}`);
+  process.exit(1);
+}
+
+const log = (message) => console.log(`[load] ${message}`);
+const percentile = (values, p) => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
+};
+const round = (value) => (value === null ? null : Math.round(value * 10) / 10);
+
+// ------------------------------------------------------------------ database: create, migrate, fill
+const { ensureDatabase, migrate } = await import(pathToFileURL(join(ROOT, 'apps', 'api', 'scripts', 'migrate.ts')).href);
+log(`database ${loadDb} on ${host}`);
+await ensureDatabase(adminUrl);
+await migrate(adminUrl, appUrl, () => undefined);
+
+const admin = new pg.Client({ connectionString: adminUrl });
+await admin.connect();
+const companies = [];
+for (let n = 1; n <= settings.companies; n++) {
+  const name = `Load Test Co ${n}`;
+  let id = (await admin.query('SELECT id FROM tenant.companies WHERE display_name = $1', [name])).rows[0]?.id;
+  if (!id) {
+    id = randomUUID();
+    await admin.query(
+      `INSERT INTO tenant.companies (id, tenant_id, legal_name, display_name, country, currency, time_zone, fiscal_year_start_month, number_format) VALUES ($1, $1, $2, $2, 'IN', 'INR', 'Asia/Kolkata', 4, 'lakh')`,
+      [id, name],
+    );
+    await admin.query(`INSERT INTO tenant.brands (tenant_id, name) VALUES ($1, $2)`, [id, `${name} Brand`]).catch(() => undefined);
+  }
+  const have = Number((await admin.query('SELECT count(*) FROM contacts.contacts WHERE tenant_id = $1', [id])).rows[0].count);
+  if (have < settings.people) {
+    const started = Date.now();
+    // Generated people only (example.invalid addresses, fake +91 99 numbers); half gave email consent.
+    await admin.query(
+      `INSERT INTO contacts.contacts (tenant_id, display_name, email, phone, country, language, brand_ids, source)
+       SELECT $1::uuid, 'Person ' || g, 'person' || g || '-' || left($1::text, 8) || '@example.invalid', '+9199' || lpad(g::text, 8, '0'), 'IN', 'en',
+              (SELECT coalesce(array_agg(b.id), '{}') FROM tenant.brands b WHERE b.tenant_id = $1::uuid), 'import'
+         FROM generate_series($2::int + 1, $3::int) g`,
+      [id, have, settings.people],
+    );
+    await admin.query(
+      `INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at)
+       SELECT tenant_id, id, 'email', 'given', 'import', now() - interval '1 day' FROM contacts.contacts
+        WHERE tenant_id = $1 AND seq % 2 = 0 AND NOT EXISTS (SELECT 1 FROM contacts.consent_records r WHERE r.contact_id = contacts.id)`,
+      [id],
+    );
+    log(`${name}: ${settings.people - have} people generated in ${Date.now() - started} ms`);
+  }
+  companies.push({ id, name });
+}
+const people = new Map();
+for (const company of companies) {
+  people.set(company.id, (await admin.query('SELECT id FROM contacts.contacts WHERE tenant_id = $1 ORDER BY random() LIMIT $2', [company.id, Math.max(settings.samples, 1000)])).rows.map((row) => row.id));
+}
+const pick = (company) => {
+  const list = people.get(company.id);
+  return list[Math.floor(Math.random() * list.length)];
+};
+
+// ------------------------------------------------------------------ the API's code, on the load database
+process.env.DATABASE_URL = adminUrl;
+process.env.DATABASE_APP_URL = appUrl;
+process.env.PROCESS_ROLE = 'api'; // no background loops: the test drives the work itself
+process.env.NODE_ENV = process.env.NODE_ENV === 'test' ? 'development' : (process.env.NODE_ENV ?? 'development');
+fromApi('reflect-metadata');
+const { NestFactory } = fromApi('@nestjs/core');
+const dist = (path) => import(pathToFileURL(join(DIST, path)).href);
+const { AppModule } = await dist('app.module.js');
+const { JobsService } = await dist('background/jobs.service.js');
+const { registerJobHandler } = await dist('background/jobs.js');
+const { EventLogService, registerSubscriber } = await dist('eventlog/eventlog.service.js');
+const { CacheService, RedisStore } = await dist('cache/cache.service.js');
+const { RedisClient } = await dist('cache/redis-client.js');
+const { ContactProfileService } = await dist('modules/contacts/contact-profile.service.js');
+const { ConsentService } = await dist('modules/contacts/consent.service.js');
+const { ComplianceGuardService } = await dist('modules/compliance/compliance-guard.service.js');
+const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
+const jobs = app.get(JobsService);
+const eventLog = app.get(EventLogService);
+const cache = app.get(CacheService);
+const profiles = app.get(ContactProfileService);
+const consent = app.get(ConsentService);
+const guard = app.get(ComplianceGuardService);
+
+let redis = 'not used (REDIS_URL empty)';
+if (process.env.REDIS_URL) {
+  const client = new RedisClient(process.env.REDIS_URL);
+  if ((await client.command('PING').catch(() => null)) === 'PONG') {
+    await cache.use(new RedisStore(client));
+    redis = 'on';
+  } else redis = 'not reachable (reads go to the database)';
+}
+log(`cache: ${redis}`);
+
+const results = {};
+
+// ------------------------------------------------------------------ 1. messages queued and handed to the provider
+{
+  const handed = [];
+  registerJobHandler({
+    type: 'load.message',
+    maxAttempts: 1,
+    run: async (payload, context) => {
+      // What a send does before the provider: the person's consent for the channel (cached), then the hand-off.
+      const answer = await consent.forCompliance(context.tenantId, payload.contactId, 'email');
+      handed.push({ contactId: payload.contactId, consents: answer.consents.length });
+    },
+  });
+  await admin.query(`DELETE FROM platform.jobs WHERE type = 'load.message'`);
+  const perCompany = Math.ceil(settings.messages / companies.length);
+  const queueStarted = performance.now();
+  for (const company of companies) {
+    // A broadcast queues its messages in batches (one statement per 1,000).
+    for (let done = 0; done < perCompany; done += 1000) {
+      const size = Math.min(1000, perCompany - done);
+      const ids = Array.from({ length: size }, () => pick(company));
+      await admin.query(
+        `INSERT INTO platform.jobs (tenant_id, type, payload, idempotency_key, max_attempts)
+         SELECT $1, 'load.message', jsonb_build_object('contactId', c), 'load:' || gen_random_uuid(), 1 FROM unnest($2::uuid[]) c`,
+        [company.id, ids],
+      );
+    }
+  }
+  const queueMs = performance.now() - queueStarted;
+  const total = perCompany * companies.length;
+  const handStarted = performance.now();
+  await Promise.all(
+    Array.from({ length: settings.workers }, async () => {
+      while ((await jobs.runDue(undefined, 100)) > 0);
+    }),
+  );
+  const handMs = performance.now() - handStarted;
+  const failed = Number((await admin.query(`SELECT count(*) FROM platform.jobs WHERE type = 'load.message' AND status <> 'done'`)).rows[0].count);
+  results.messages = {
+    total,
+    queuedPerHour: Math.round((total / queueMs) * 3_600_000),
+    handedPerHour: Math.round((handed.length / handMs) * 3_600_000),
+    endToEndPerHour: Math.round((handed.length / (queueMs + handMs)) * 3_600_000),
+    failed,
+  };
+  log(`messages: ${JSON.stringify(results.messages)}`);
+  await admin.query(`DELETE FROM platform.jobs WHERE type = 'load.message'`);
+}
+
+// ------------------------------------------------------------------ 2. profile lookup
+{
+  const cold = [];
+  const warm = [];
+  const company = companies[0];
+  for (let i = 0; i < settings.samples; i++) {
+    const id = pick(company);
+    await cache.clearContact(company.id, id);
+    let started = performance.now();
+    await profiles.summary(company.id, id);
+    cold.push(performance.now() - started);
+    started = performance.now();
+    await profiles.summary(company.id, id);
+    warm.push(performance.now() - started);
+  }
+  results.profile = { samples: settings.samples, coldP50: round(percentile(cold, 50)), coldP95: round(percentile(cold, 95)), p50: round(percentile(warm, 50)), p95: round(percentile(warm, 95)), cache: redis };
+  log(`profile: ${JSON.stringify(results.profile)}`);
+}
+
+// ------------------------------------------------------------------ 3. event to action
+{
+  const published = new Map();
+  const delays = [];
+  registerSubscriber({
+    name: 'load.action',
+    handle: async (event) => {
+      const at = published.get(event.properties.marker);
+      if (at !== undefined) delays.push(Date.now() - at);
+    },
+  });
+  for (const company of companies) {
+    // Start the subscriber at the end of each company's log.
+    await admin.query(
+      `INSERT INTO eventlog.cursors (tenant_id, subscriber, last_tx, last_seq)
+       SELECT $1, 'load.action', coalesce(max(tx), '0'::xid8), coalesce(max(seq), 0) FROM eventlog.events WHERE tenant_id = $1
+       ON CONFLICT (tenant_id, subscriber) DO UPDATE SET last_tx = EXCLUDED.last_tx, last_seq = EXCLUDED.last_seq, retry_at = NULL, failures = 0`,
+      [company.id],
+    );
+  }
+  // The worker's delivery loop, at its live interval (1 s).
+  let delivering = true;
+  const loop = (async () => {
+    while (delivering) {
+      await eventLog.deliver(['load.action']);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  })();
+  const database = app.get((await dist('database/database.js')).Database);
+  for (let i = 0; i < settings.events; i++) {
+    const company = companies[i % companies.length];
+    const marker = randomUUID();
+    await database.inTenant(company.id, (client) => eventLog.publish(client, company.id, { name: 'load.page_viewed', contactId: pick(company), properties: { marker }, source: 'load' }));
+    published.set(marker, Date.now());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const waitUntil = Date.now() + 30_000;
+  while (delays.length < settings.events && Date.now() < waitUntil) await new Promise((resolve) => setTimeout(resolve, 200));
+  delivering = false;
+  await loop;
+  results.eventToAction = { events: settings.events, delivered: delays.length, p50: round(percentile(delays, 50)), p95: round(percentile(delays, 95)), max: round(Math.max(...delays, 0)) };
+  log(`event to action: ${JSON.stringify(results.eventToAction)}`);
+}
+
+// ------------------------------------------------------------------ 4. decision (the Compliance guard's send check)
+{
+  const times = [];
+  const outcomes = {};
+  const company = companies[0];
+  for (let i = 0; i < settings.samples; i++) {
+    const started = performance.now();
+    const result = await guard.check(company.id, { channel: 'email', category: 'marketing', stage: 'send' }, { contactId: pick(company) });
+    times.push(performance.now() - started);
+    outcomes[result.decision] = (outcomes[result.decision] ?? 0) + 1;
+  }
+  results.decision = { samples: settings.samples, p50: round(percentile(times, 50)), p95: round(percentile(times, 95)), outcomes };
+  log(`decision: ${JSON.stringify(results.decision)}`);
+}
+
+await app.close();
+
+// ------------------------------------------------------------------ report
+const pass = (ok) => (ok ? 'Pass' : 'Fail');
+const rows = [
+  ['Messages queued and handed to the provider per hour', `${results.messages.endToEndPerHour.toLocaleString('en-US')} (queued ${results.messages.queuedPerHour.toLocaleString('en-US')}/h, handed ${results.messages.handedPerHour.toLocaleString('en-US')}/h)`, `≥ ${TARGETS.messagesPerHour.toLocaleString('en-US')}`, pass(results.messages.endToEndPerHour >= TARGETS.messagesPerHour && results.messages.failed === 0)],
+  ['Profile lookup p95', `${results.profile.p95} ms (without cache ${results.profile.coldP95} ms)`, `≤ ${TARGETS.profileP95Ms} ms`, pass(results.profile.p95 !== null && results.profile.p95 <= TARGETS.profileP95Ms)],
+  ['Event-to-action p95', `${results.eventToAction.p95} ms (${results.eventToAction.delivered} of ${results.eventToAction.events} delivered)`, `≤ ${TARGETS.eventToActionP95Ms} ms`, pass(results.eventToAction.delivered === results.eventToAction.events && results.eventToAction.p95 <= TARGETS.eventToActionP95Ms)],
+  ['Decision p95 (Compliance guard send check)', `${results.decision.p95} ms`, `≤ ${TARGETS.decisionP95Ms} ms`, pass(results.decision.p95 !== null && results.decision.p95 <= TARGETS.decisionP95Ms)],
+];
+const now = new Date();
+const stamp = now.toISOString().replace(/[:.]/g, '-');
+const report = `# Load test ${now.toISOString()}
+
+| | |
+| --- | --- |
+| Machine | ${os.hostname()} · ${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()} ${os.release()} |
+| Database | ${loadDb} on ${host} (generated data only) |
+| Data | ${companies.length} companies × ${settings.people.toLocaleString('en-US')} people |
+| Run | ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events |
+| Cache | ${redis} |
+
+| Measure | Result | Target | |
+| --- | --- | --- | --- |
+${rows.map((row) => `| ${row.join(' | ')} |`).join('\n')}
+
+Messages: queued in batches of 1,000 into the job queue, then claimed by ${settings.workers} in-process workers (\`JobsService.runDue\`), each reading the person's consent (cached) and handing the message to a mock provider (in memory). ${results.messages.failed} not handed over.
+Profile: \`ContactProfileService.summary\` (p50 ${results.profile.p50} ms; first read without cache p50 ${results.profile.coldP50} ms).
+Event to action: \`EventLogService.publish\` → the delivery loop at its live 1-second interval → a subscriber (p50 ${results.eventToAction.p50} ms, max ${results.eventToAction.max} ms).
+Decision: \`ComplianceGuardService.check\` for an email marketing send (p50 ${results.decision.p50} ms; outcomes ${JSON.stringify(results.decision.outcomes)}).
+
+\`\`\`json
+${JSON.stringify({ settings, results }, null, 2)}
+\`\`\`
+`;
+const dir = join(ROOT, 'qa', 'load', 'reports');
+mkdirSync(dir, { recursive: true });
+const file = join(dir, `${stamp}.md`);
+writeFileSync(file, report);
+log(`report: ${file}`);
+for (const row of rows) log(`${row[3].padEnd(4)}  ${row[0]}: ${row[1]} (target ${row[2]})`);
+if (!flag('keep')) {
+  await admin.query(`DELETE FROM eventlog.cursors WHERE subscriber = 'load.action'`);
+}
+await admin.end();
+process.exit(0);
