@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 116 of 130 stories done (89%) · To do: 14 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 116
+**Progress:** 116 of 130 stories done (89%) · To do: 13 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 116
 
 ## Modules
 
@@ -297,7 +297,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | To do |  |  |
+| M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | In progress | `story/M25-01-ask-your-data-in-plain-english-hindi-or-` |  |
 | M25-02 | Semantic layer: trusted metric definitions | Must | M | Done | `story/M25-02-semantic-layer-trusted-metric-definition` | 2026-12-10 |
 | M25-03 | Safe text-to-SQL with show working | Must | L | Done | `story/M25-03-safe-text-to-sql-with-show-working` | 2026-12-10 |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | To do |  |  |
