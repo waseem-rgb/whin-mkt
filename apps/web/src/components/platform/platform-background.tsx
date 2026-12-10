@@ -83,7 +83,8 @@ export function PlatformBackground(props: { items: LoopHealth[] }) {
             render: (row) => (
               <span className="platform-chips">
                 {row.running ? <StatusChip tone="info">{t('platform.background.running')}</StatusChip> : null}
-                {row.overdue ? <StatusChip tone="warning">{t('platform.background.overdue')}</StatusChip> : !row.running ? <StatusChip tone="success">{t('platform.background.onTime')}</StatusChip> : null}
+                {row.overdue ? <StatusChip tone="warning">{t('platform.background.overdue')}</StatusChip> : null}
+                {!row.overdue && !row.running ? <StatusChip tone="success">{t('platform.background.onTime')}</StatusChip> : null}
               </span>
             ),
             sortable: true,
