@@ -93,7 +93,7 @@ describe('M25-07 anomaly alerts through the API (June 2022)', () => {
     expect(listed.text).toContain('higher than usual');
     const agencyList = (await agency.get('/v1/insights/anomalies').expect(200)).body;
     expect(agencyList).toMatchObject({ visible: false, items: [] });
-    await agency.post(`/v1/insights/anomalies/${id}/dismiss`).expect(403);
+    await agency.post(`/v1/insights/anomalies/${id}/dismiss`).expect(404);
 
     const dismissed = (await marketer.post(`/v1/insights/anomalies/${id}/dismiss`).expect(200)).body;
     expect(dismissed).toMatchObject({ status: 'dismissed' });

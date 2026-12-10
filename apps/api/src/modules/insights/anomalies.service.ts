@@ -163,8 +163,9 @@ export class AnomaliesService implements OnModuleInit, OnModuleDestroy {
 
   /** POST /v1/insights/anomalies/:id/dismiss (audited). */
   async dismiss(company: CompanyContext, id: string, language: Lang) {
-    if (!mayReadAnomalies(company)) throw ApiError.forbidden();
-    if (!isUuid(id)) throw ApiError.notFound();
+    if (!mayAsk(company)) throw ApiError.forbidden();
+    // People limited to some brands do not see company-wide alerts at all.
+    if (!mayReadAnomalies(company) || !isUuid(id)) throw ApiError.notFound();
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = (await client.query<Row>(`SELECT ${COLUMNS} FROM insights.anomalies WHERE id = $1 FOR UPDATE`, [id])).rows[0];
       if (!row || (metricOf(row.metric)?.money && !mayUseMoney(company))) throw ApiError.notFound();
