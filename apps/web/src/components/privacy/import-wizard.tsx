@@ -249,7 +249,13 @@ export function ImportWizard(props: Props) {
             <SelectField label={t('imports.map.brand')} value={brandId} options={props.brands.map((brand) => ({ value: brand.id, label: brand.name }))} onChange={(event) => setBrandId(event.target.value)} />
             <div className="import-actions">
               <Button onClick={startAgain}>{t('imports.back')}</Button>
-              <Button variant="primary" disabled={!['email', 'phone', 'whatsapp'].some((target) => mapped.has(target))} onClick={() => setStep(2)}>
+              <Button variant="primary" disabled={!['email', 'phone', 'whatsapp'].some((target) => mapped.has(target))}
+                onClick={() => {
+                  // A consent column in the file is the likely basis for its purpose (WF review: it defaulted to "No consent").
+                  setBasis((current) => Object.fromEntries(PURPOSES.map((purpose) => [purpose, current[purpose] === 'none' && mapped.has(`consent.${purpose}`) ? 'column' : current[purpose]])) as Record<Purpose, ImportBasis>);
+                  setStep(2);
+                }}
+              >
                 {t('imports.next')}
               </Button>
             </div>

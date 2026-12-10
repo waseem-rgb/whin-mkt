@@ -1,5 +1,6 @@
 'use client';
 
+import { DecisionNote } from '@/components/inbox/decision-note';
 import { Button, Card, ErrorState, FactList, HistoryList, KpiCard, KpiStrip, PageHeader, Skeleton, StatusChip, Tabs, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -63,13 +64,14 @@ export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab; user
     router.refresh();
   }
 
-  const approval = c.approval
+  // A change waiting for re-approval reads as waiting, not as the earlier approval (WF review).
+  const approval = c.status === 'awaiting_approval'
+    ? t('campaigns.approval.waiting')
+    : c.approval
     ? c.approval.mode === 'inbox'
       ? t('campaigns.approval.inbox', { name: c.approval.by?.name ?? '', at: formatDateTime(t, c.approval.at, c.timeZone) })
       : t('campaigns.approval.withinRules', { at: formatDateTime(t, c.approval.at, c.timeZone) })
-    : c.status === 'awaiting_approval'
-      ? t('campaigns.approval.waiting')
-      : t('campaigns.approval.none');
+    : t('campaigns.approval.none');
 
   return (
     <>
@@ -98,6 +100,7 @@ export function CampaignRecord(props: { campaign: Campaign; tab: RecordTab; user
           </div>
         }
       />
+      {c.status === 'draft' && <DecisionNote recordType="campaign" recordId={c.id} refreshKey={c.updatedAt} />}
       {/* The KPI figures shrink and wrap inside their cards on phones (e.g. INR 1,80,000.00). */}
       <div className="campaign-kpis">
       <KpiStrip label={c.name}>

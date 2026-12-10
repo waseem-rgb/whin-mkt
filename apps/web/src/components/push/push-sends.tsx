@@ -1,5 +1,6 @@
 'use client';
 
+import { DecisionNote } from '@/components/inbox/decision-note';
 import {
   Button,
   Card,
@@ -245,6 +246,7 @@ export function PushPage(props: { push: PushSend; options: PushOptions | null; t
         }
       />
       {p.status === 'awaiting_approval' && <SupportBanner tone="info" icon="clock" title={t('push.awaiting.title')} text={t('push.awaiting.text')} />}
+      {p.status === 'draft' && <DecisionNote recordType="push_send" recordId={p.id} refreshKey={p.status} />}
       <div className="send-layout">
         <div className="send-stack">
           {p.status === 'draft' && p.can.edit && props.options ? <PushForm options={props.options} push={p} /> : <Summary push={p} timeZone={props.timeZone} />}

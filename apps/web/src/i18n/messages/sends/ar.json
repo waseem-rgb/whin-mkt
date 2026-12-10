@@ -111,7 +111,7 @@
   "sends.cancel.sending": "إيقاف الإرسال",
   "sends.cancel.scheduleText": "يعود الإرسال إلى مسودة. لم يُرسل شيء.",
   "sends.cancel.sendingText": "تبقى الرسائل المرسلة كما هي، ولن يُرسل إلى من ينتظر.",
-  "sends.cancel.confirm": "نعم، ألغِ",
+  "sends.cancel.confirm": "نعم، ألغِ الإرسال",
   "sends.cancel.keep": "إلغاء",
   "sends.facts.title": "الإرسال",
   "sends.progress.title": "التقدّم",

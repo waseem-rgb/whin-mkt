@@ -29,6 +29,13 @@ export class InboxController {
     return { count: await this.inbox.count(company) };
   }
 
+  /** GET /v1/inbox/last-decision?recordType=&recordId=: the newest request about a record and its last decision (WF review). */
+  @Get('last-decision')
+  @SignedInOnly()
+  lastDecision(@CurrentCompany() company: CompanyContext, @Query('recordType') recordType: string | undefined, @Query('recordId') recordId: string | undefined) {
+    return this.inbox.lastDecision(company, recordType, recordId);
+  }
+
   /** "Approve selected": { ids: [...] }, low-risk requests only; the others come back refused. */
   @Post('bulk-approve')
   @HttpCode(200)

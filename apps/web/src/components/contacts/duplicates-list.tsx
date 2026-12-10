@@ -50,7 +50,7 @@ export function DuplicatesList(props: { pairs: DuplicatePair[]; canEdit: boolean
       <ConsentChips contact={contact} />
       {props.canEdit && (
         <Button size="sm" onClick={() => setMerging({ survivor: contact, merged: other })}>
-          {t('contacts.duplicates.keep', { name: contact.displayName })}
+          {t('contacts.duplicates.keep', { name: who(contact) })}
         </Button>
       )}
     </div>
@@ -82,7 +82,7 @@ export function DuplicatesList(props: { pairs: DuplicatePair[]; canEdit: boolean
       <ConfirmDialog
         open={merging !== null}
         title={t('contacts.duplicates.mergeTitle', { name: merging?.survivor.displayName ?? '' })}
-        description={t('contacts.duplicates.mergeText', { name: merging?.survivor.displayName ?? '', other: merging?.merged.displayName ?? '' })}
+        description={t('contacts.duplicates.mergeText', { name: merging ? who(merging.survivor) : '', other: merging ? who(merging.merged) : '' })}
         confirmLabel={t('contacts.duplicates.merge')}
         busy={busy}
         onCancel={() => setMerging(null)}
@@ -90,4 +90,10 @@ export function DuplicatesList(props: { pairs: DuplicatePair[]; canEdit: boolean
       />
     </>
   );
+}
+
+/** Name plus email or phone, so two people with the same name can be told apart. */
+function who(contact: { displayName: string; email: string | null; phone: string | null }): string {
+  const reach = contact.email ?? contact.phone;
+  return reach ? `${contact.displayName} (${reach})` : contact.displayName;
 }

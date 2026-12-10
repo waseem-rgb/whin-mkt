@@ -1,5 +1,6 @@
 'use client';
 
+import { DecisionNote } from '@/components/inbox/decision-note';
 import {
   Button,
   Card,
@@ -208,15 +209,18 @@ export function BroadcastSetup(props: { options: BroadcastOptions; channel: Broa
       offer: { offer_code: draft.offerCode, offer_end_date: draft.offerEnd, store_link: draft.storeLink },
     };
     const result = props.broadcast ? await api<Broadcast>(`/v1/messaging/broadcasts/${props.broadcast.id}`, { method: 'PATCH', body }) : await api<Broadcast>('/v1/messaging/broadcasts', { method: 'POST', body });
-    setBusy(false);
     if (!result.ok) {
+      setBusy(false);
       setProblem(result.problem);
       toast.show({ tone: 'error', message: result.problem.message });
       return;
     }
     toast.show({ tone: 'success', message: t('broadcasts.toast.saved') });
-    if (props.broadcast) router.refresh();
-    else router.push(`/campaigns/broadcasts/${result.data.id}`);
+    // A new draft opens on its own page; the button stays busy until it does, so it is not made twice.
+    if (props.broadcast) {
+      setBusy(false);
+      router.refresh();
+    } else router.push(`/campaigns/broadcasts/${result.data.id}`);
   }
 
   const notConfigured = brand && !(channel === 'whatsapp' ? brand.whatsapp.configured : brand.sms.configured);
@@ -714,6 +718,7 @@ export function BroadcastPage(props: { broadcast: Broadcast; options: BroadcastO
       {broadcast.channel === 'whatsapp' && broadcast.template.meta?.status !== 'approved' && <SupportBanner tone="warning" icon="error" title={t('broadcasts.notAtMeta.title')} text={t('broadcasts.notAtMeta.text')} />}
       {broadcast.channel === 'sms' && broadcast.country === 'IN' && !broadcast.template.dlt.templateId && <SupportBanner tone="warning" icon="error" title={t('broadcasts.dlt.missingTitle')} text={t('broadcasts.dlt.missingText')} />}
       {broadcast.status === 'awaiting_approval' && <SupportBanner tone="info" icon="clock" title={t('broadcasts.awaiting.title')} text={t('broadcasts.awaiting.text')} />}
+      {broadcast.status === 'draft' && <DecisionNote recordType="messaging_broadcast" recordId={broadcast.id} refreshKey={broadcast.status} />}
       {broadcast.waitingForCampaign && <SupportBanner tone="warning" icon="clock" title={t('broadcasts.waitingCampaign.title')} text={t('broadcasts.waitingCampaign.text')} />}
       <WindowBanner broadcast={broadcast} />
       <div className={draft ? 'send-layout' : 'send-stack'}>

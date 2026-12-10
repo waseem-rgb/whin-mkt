@@ -21,7 +21,7 @@
   "auth.field.passwordShort": "Use at least 10 characters.",
   "auth.field.passwordMismatch": "The two passwords are not the same.",
   "auth.problem.wrongPassword": "The email or password is not right.",
-  "auth.problem.tooManyAttempts": "Too many attempts. Please wait 15 minutes and try again.",
+  "auth.problem.tooManyAttempts": "Too many attempts. Please wait a few minutes (at most 15) and try again.",
   "auth.problem.wrongCode": "This code is not right. Check the latest email and try again.",
   "auth.problem.codeExpired": "This code has expired. Send a new code.",
   "auth.problem.tooManyCodes": "Too many wrong codes. Send a new code.",

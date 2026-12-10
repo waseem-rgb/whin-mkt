@@ -14,6 +14,14 @@ import { ContentReview } from '@/components/templates/content-review';
 import { type InboxFormat, requesterText, useInboxFormat } from './inbox-format';
 
 const SEND_PAGES: Record<string, string> = { email_send: '/campaigns/sends', messaging_broadcast: '/campaigns/broadcasts', push_send: '/campaigns/push' };
+/** Other records a request or notice is about: the approver opens the whole thing from the Inbox. */
+const RECORD_PAGES: Record<string, { path: string; withId: boolean }> = {
+  plan: { path: '/plan/', withId: true },
+  campaign: { path: '/campaigns/', withId: true },
+  social_post: { path: '/social/posts/', withId: true },
+  pipeline_record: { path: '/leads/', withId: true },
+  privacy_request: { path: '/settings/privacy-requests', withId: false },
+};
 
 type Action = 'approve' | 'send-back' | 'reject' | 'resubmit' | 'withdraw';
 
@@ -210,6 +218,13 @@ export function InboxDetail(props: { request: Detail; format: InboxFormat }) {
                 {t('inbox.openSend')}
               </Link>
             </Card>
+          )}
+          {request.record.id && RECORD_PAGES[request.record.type] && (
+            <p>
+              <Link href={RECORD_PAGES[request.record.type]!.withId ? RECORD_PAGES[request.record.type]!.path + request.record.id : RECORD_PAGES[request.record.type]!.path} className={buttonClass('outline', 'sm')}>
+                {t('inbox.openRecord')}
+              </Link>
+            </p>
           )}
           <Card title={t('inbox.changes')} icon="document">
             {request.fields.length === 0 ? (

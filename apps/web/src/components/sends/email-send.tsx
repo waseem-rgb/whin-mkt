@@ -1,5 +1,6 @@
 'use client';
 
+import { DecisionNote } from '@/components/inbox/decision-note';
 import {
   Button,
   Card,
@@ -519,6 +520,7 @@ export function EmailSendPage(props: { send: Send; options: SendOptions; userId:
       />
       {!send.template.approved && <SupportBanner tone="warning" icon="error" title={t('sends.notApproved.title')} text={t('sends.notApproved.text')} />}
       {send.status === 'awaiting_approval' && <SupportBanner tone="info" icon="clock" title={t('sends.awaiting.title')} text={t('sends.awaiting.text')} />}
+      {send.status === 'draft' && <DecisionNote recordType="email_send" recordId={send.id} refreshKey={send.status} />}
       {send.waitingForCampaign && <SupportBanner tone="warning" icon="clock" title={t('sends.waitingCampaign.title')} text={t('sends.waitingCampaign.text')} />}
       <div className={draft ? 'send-layout' : 'send-stack'}>
         {draft ? (

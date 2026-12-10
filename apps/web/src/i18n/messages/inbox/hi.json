@@ -100,5 +100,12 @@
   "inbox.weeklyReport": "साप्ताहिक रिपोर्ट",
   "inbox.openWeeklyReport": "पूरी रिपोर्ट खोलें",
   "inbox.send": "भेजना",
-  "inbox.openSend": "भेजना खोलें"
+  "inbox.openSend": "भेजना खोलें",
+  "inbox.openRecord": "रिकॉर्ड खोलें",
+  "inbox.note.sentBack": "{name} ने {when} को वापस भेजा",
+  "inbox.note.rejected": "{name} ने {when} को अस्वीकार किया",
+  "inbox.note.noNote": "कोई नोट नहीं जोड़ा गया।",
+  "inbox.note.nextSentBack": "बदलाव करें, फिर दोबारा सबमिट करें।",
+  "inbox.note.nextRejected": "आप इसे सुधारकर दोबारा सबमिट कर सकते हैं।",
+  "inbox.note.open": "अनुरोध खोलें"
 }

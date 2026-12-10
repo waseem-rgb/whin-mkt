@@ -100,5 +100,12 @@
   "inbox.weeklyReport": "التقرير الأسبوعي",
   "inbox.openWeeklyReport": "فتح التقرير الكامل",
   "inbox.send": "الإرسال",
-  "inbox.openSend": "افتح الإرسال"
+  "inbox.openSend": "افتح الإرسال",
+  "inbox.openRecord": "فتح السجل",
+  "inbox.note.sentBack": "أعاده {name} في {when}",
+  "inbox.note.rejected": "رفضه {name} في {when}",
+  "inbox.note.noNote": "لم تُضف أي ملاحظة.",
+  "inbox.note.nextSentBack": "أجرِ التعديلات ثم أرسله مرة أخرى.",
+  "inbox.note.nextRejected": "يمكنك إعادة العمل عليه وإرساله مرة أخرى.",
+  "inbox.note.open": "فتح الطلب"
 }

@@ -21,7 +21,7 @@
   "auth.field.passwordShort": "استخدم 10 أحرف على الأقل.",
   "auth.field.passwordMismatch": "كلمتا المرور غير متطابقتين.",
   "auth.problem.wrongPassword": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-  "auth.problem.tooManyAttempts": "محاولات كثيرة جدًا. يرجى الانتظار 15 دقيقة ثم المحاولة مرة أخرى.",
+  "auth.problem.tooManyAttempts": "محاولات كثيرة جدًا. يرجى الانتظار بضع دقائق (15 دقيقة على الأكثر) ثم المحاولة مرة أخرى.",
   "auth.problem.wrongCode": "هذا الرمز غير صحيح. تحقق من آخر رسالة وحاول مرة أخرى.",
   "auth.problem.codeExpired": "انتهت صلاحية هذا الرمز. أرسل رمزًا جديدًا.",
   "auth.problem.tooManyCodes": "رموز خاطئة كثيرة جدًا. أرسل رمزًا جديدًا.",

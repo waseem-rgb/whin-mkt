@@ -222,7 +222,7 @@
   "campaigns.activity.col.clicks": "क्लिक",
   "campaigns.activity.col.leads": "लीड",
   "campaigns.activity.add": "गतिविधि जोड़ें",
-  "campaigns.activity.handEntered": "अभी नतीजे हाथ से डाले जाते हैं। WHIN-MKT से अभी कुछ भेजा नहीं जाता: भेजना ईमेल और मैसेजिंग ऐप के साथ आएगा।",
+  "campaigns.activity.handEntered": "ईमेल, WhatsApp, SMS और पुश गतिविधियाँ अपने पेज से भेजी जाती हैं और उनके नतीजे अपने-आप भरते हैं। बाकी गतिविधियों (प्रिंट, इवेंट, कहीं और बुक किए गए विज्ञापन) के नतीजे हाथ से डाले जाते हैं।",
   "campaigns.activity.contentNotApproved": "कंटेंट मंज़ूर नहीं",
   "campaigns.activity.needDates": "पहले कैंपेन की शुरू और ख़त्म होने की तारीख़ें डालें: हर गतिविधि उनके अंदर होनी चाहिए।",
   "campaigns.activity.totals": "गतिविधियों का जोड़",

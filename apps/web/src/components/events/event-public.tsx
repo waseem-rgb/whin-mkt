@@ -202,7 +202,7 @@ export function TicketCancelButton(props: { token: string; language: string }) {
         onConfirm={() => void cancel()}
         title={t('events.ticket.cancelTitle')}
         description={t('events.ticket.cancelText')}
-        confirmLabel={t('events.ticket.cancel')}
+        confirmLabel={t('events.ticket.cancelConfirm')}
         busy={state === 'busy'}
       />
     </>

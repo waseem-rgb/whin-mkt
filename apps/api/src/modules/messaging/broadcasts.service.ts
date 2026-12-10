@@ -998,6 +998,11 @@ export class BroadcastsService {
     if (row.channel === 'whatsapp' && ctx.number?.status !== 'connected') throw ApiError.invalidFields([{ field: 'numberId', code: 'invalid_choice' }]);
     if (row.channel === 'sms' && ctx.company.country === 'IN' && (!ctx.dlt.templateId || !ctx.dlt.text)) throw new ApiError(409, 'messaging_dlt_template_missing');
     if (!ctx.primary) throw new ApiError(409, 'messaging_provider_not_set');
+    // WF review: the message must not go out as "Use code  for a little extra joy until ." — every
+    // offer value the template uses is filled in before it can be scheduled.
+    const uses = `${JSON.stringify(ctx.body)} ${ctx.dlt.text ?? ''} ${JSON.stringify(ctx.meta?.mapping ?? {})}`;
+    const empty = OFFER_KEYS.filter((key) => uses.includes(key) && !String(row.offer_values[key] ?? '').trim());
+    if (empty.length) throw new ApiError(400, 'messaging_offer_missing', empty.map((key) => ({ field: `offer.${key}`, code: 'field_required' as const })));
     if (!(await this.campaignReady(company.tenantId, row))) throw new ApiError(409, 'email_send_campaign_not_ready');
     const preview = await this.preview(company.tenantId, ctx, at, language, now);
     if (preview.breakdown.willSend === 0) {

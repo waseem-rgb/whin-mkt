@@ -1,5 +1,6 @@
 'use client';
 
+import { DecisionNote } from '@/components/inbox/decision-note';
 import { Button, buttonClass, Card, Chip, FactList, IconButton, Modal, PageHeader, SelectField, SideSheet, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
@@ -297,6 +298,8 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           {runLog && <AiRunLog runId={latest.aiDraft.runId} onClose={() => setRunLog(false)} />}
         </div>
       )}
+      {/* WF review: a sent-back version is a draft again; the approver's note shows here too. */}
+      {template && latest?.status === 'draft' && <DecisionNote recordType="content_template" recordId={template.id} refreshKey={String(latest.version)} />}
       {latest?.status === 'rejected' && latest.decisionReason && (
         <p className="tpl-rejected" role="status">
           <strong>{t('templates.rejectedReason', { name: latest.decidedBy ?? '' })}</strong> <bdi>{latest.decisionReason}</bdi>

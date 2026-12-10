@@ -468,5 +468,6 @@
   "journeys.trigger.eventCancelled": "ألغى تسجيله في فعالية",
   "journeys.trigger.eventAttended": "حضر فعالية",
   "journeys.trigger.eventNoShow": "سجّل ولم يحضر",
-  "journeys.editor.anyEvent": "أي فعالية للعلامة التجارية"
+  "journeys.editor.anyEvent": "أي فعالية للعلامة التجارية",
+  "journeys.detail.seeCheck": "{n} أمور يجب إصلاحها: كل منها مذكور أدناه في خطوته."
 }

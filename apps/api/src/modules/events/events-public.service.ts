@@ -282,6 +282,8 @@ export class EventsPublicService {
         occurredAt: now,
       };
       const result = await this.intake.intake(client, event.tenant_id, intakeInput);
+      // The ticket email is the reply: no lead "thanks for your enquiry" on top of it.
+      if (result.status === 'created' && result.leadCreated) await client.query('UPDATE pipeline.records SET auto_reply_due_at = NULL WHERE id = $1 AND auto_reply IS NULL', [result.leadId]);
       if (result.status === 'held_erased' || result.status === 'not_visible') {
         await this.audit.record(client, { action: 'refuse', actor: SYSTEM, record: { type: 'event', id: event.id, label: event.name }, after: { reason: result.status } });
         return { status: 'check_email' as const, token: null, mails: [], system: null };
@@ -475,6 +477,7 @@ export class EventsPublicService {
         occurredAt: now,
       });
       if (result.status === 'held_unverified' || result.status === 'not_visible') throw invalid();
+      if (result.status === 'created' && result.leadCreated) await client.query('UPDATE pipeline.records SET auto_reply_due_at = NULL WHERE id = $1 AND auto_reply IS NULL', [result.leadId]);
       if (result.status === 'held_erased' || place === 'full') {
         await client.query(`UPDATE events.registrations SET status = 'cancelled', cancelled_at = $2, cancelled_by = 'event', held_intake = NULL, confirm_hash = NULL, updated_at = $2 WHERE id = $1`, [row.id, now]);
         await this.audit.record(client, { action: 'update', actor: SYSTEM, record: { type: 'event_registration', id: row.id, label: event.name }, after: { status: 'cancelled', reason: result.status === 'held_erased' ? 'held_erased' : 'event_full' } });

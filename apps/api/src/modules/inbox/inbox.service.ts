@@ -329,6 +329,29 @@ export class InboxService {
     });
   }
 
+  /**
+   * The newest request about one record and its last decision (sent back / rejected / withdrawn / approved,
+   * with the decider's note), so the record's own page can show the note. Same visibility as the request.
+   */
+  async lastDecision(company: CompanyContext, recordType: unknown, recordId: unknown): Promise<{ requestId: string; status: string; event: string | null; by: string | null; at: string | null; comment: string | null } | null> {
+    if (typeof recordType !== 'string' || !/^[a-z_]{1,64}$/.test(recordType) || typeof recordId !== 'string' || !UUID.test(recordId)) throw ApiError.notFound();
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const { rows } = await client.query<{ id: string; status: string; requester_id: string }>(
+        'SELECT id, status, requester_id FROM inbox.requests WHERE record_type = $1 AND record_id = $2 ORDER BY requested_at DESC LIMIT 1',
+        [recordType, recordId],
+      );
+      const row = rows[0];
+      if (!row || !(mayDecideAny(company) || row.requester_id === company.userId)) return null;
+      const last = (
+        await client.query<{ event: string; actor_name: string | null; comment: string | null; occurred_at: Date }>(
+          `SELECT event, actor_name, comment, occurred_at FROM inbox.request_history WHERE request_id = $1 AND event IN ('approved', 'sent_back', 'rejected', 'withdrawn') ORDER BY seq DESC LIMIT 1`,
+          [row.id],
+        )
+      ).rows[0];
+      return { requestId: row.id, status: row.status, event: last?.event ?? null, by: last?.actor_name ?? null, at: last?.occurred_at.toISOString() ?? null, comment: last?.comment ?? null };
+    });
+  }
+
   approve(company: CompanyContext, language: Language, id: string, comment: unknown): Promise<InboxDetail> {
     return this.decide(company, language, id, 'approve', commentOf(comment, false));
   }

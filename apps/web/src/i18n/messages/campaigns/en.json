@@ -222,7 +222,7 @@
   "campaigns.activity.col.clicks": "Clicks",
   "campaigns.activity.col.leads": "Leads",
   "campaigns.activity.add": "Add activity",
-  "campaigns.activity.handEntered": "Results are typed in by hand for now. Nothing is sent from WHIN-MKT yet: sending arrives with the Email and Messaging apps.",
+  "campaigns.activity.handEntered": "Email, WhatsApp, SMS and push activities send from their own pages and fill in their results by themselves. Other activities (print, events, ads booked elsewhere) take results typed in by hand.",
   "campaigns.activity.contentNotApproved": "Content not approved",
   "campaigns.activity.needDates": "Give the campaign its start and end dates first: every activity must fit inside them.",
   "campaigns.activity.totals": "Totals of the activities",

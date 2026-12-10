@@ -25,7 +25,7 @@ export default async function PrivacyRequestsPage() {
     <PrivacyRequests
       items={requests.items}
       responseDays={requests.responseDays}
-      contacts={(contacts?.items ?? []).map((contact) => ({ id: contact.id, displayName: contact.displayName }))}
+      contacts={(contacts?.items ?? []).map((contact) => ({ id: contact.id, displayName: [contact.displayName, contact.email ?? contact.phone].filter(Boolean).join(' · ') }))}
       canTestKeywords={can(result.session, 'integrations:manage')}
       timeZone={result.session.company?.timeZone ?? 'UTC'}
     />

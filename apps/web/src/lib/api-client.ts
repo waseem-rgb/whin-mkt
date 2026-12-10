@@ -71,3 +71,9 @@ export type Preferences = { language?: string; theme?: string; favourites?: stri
 export function savePreferences(preferences: Preferences, fetchFn?: typeof fetch) {
   return api<Required<Preferences>>('/v1/me/preferences', { method: 'PUT', body: preferences }, fetchFn);
 }
+
+/** The error message with each field's own message (once each), for a toast that has no form to mark. */
+export function problemSummary(problem: ApiProblem): string {
+  const extra = [...new Set(problem.fields.map((field) => field.message).filter(Boolean))];
+  return [problem.message, ...extra].filter(Boolean).join(' ');
+}

@@ -157,17 +157,17 @@ td.n{color:var(--mute)}
 <li><b>The requester</b> (the person who submitted) can <b>withdraw</b> the request while it waits, or after it was sent back. After a send back they edit and <b>submit again</b>.</li>
 <li><b>The approver</b> (Owner or Marketing manager) can <b>approve</b>, <b>send back with a note</b>, or <b>reject</b>.</li>
 <li>Nobody can approve their own request, even the Owner.</li>
-<li>An approver can approve only up to their own limits (audience size and spend). A bigger request needs someone with higher limits.</li>
+<li>An approver can approve only up to their role's limits (audience size and spend). A bigger request needs someone with higher limits, such as the Owner.</li>
 <li>Every decision, with its note, is kept in the history of the record and in the audit log.</li>
 </ul></div>
 <div><h3>What if…</h3><ul class="sc">
-<li><b>I noticed a mistake after submitting.</b> Withdraw it from the Inbox or from the record. It goes back to draft. Fix it, then submit again.</li>
-<li><b>The approver sent it back.</b> Their note is shown on the record. Edit, then submit again. The same request continues.</li>
+<li><b>I noticed a mistake after submitting.</b> Open the request (the record's <b>Open the request</b> link, or the Inbox) and click <b>Withdraw</b>. It goes back to draft. Fix it, then submit again.</li>
+<li><b>The approver sent it back.</b> Their note is shown on the record (plan, campaign, content or send). Edit, then submit again. A fresh request is raised, and the earlier one stays in the history.</li>
 <li><b>It was rejected.</b> The request is closed. You can rework the record and submit a new request.</li>
 <li><b>The approver is away.</b> Any other person with approval rights and high enough limits can decide.</li>
 </ul></div>
 </div>
-<p class="where">Where: <b>Inbox</b> in the left menu. Each request has <b>Open the record</b> to jump to the plan, campaign, content or send.</p>
+<p class="where">Where: <b>Inbox</b> in the left menu. Each request has <b>Open the record</b> (or <b>Open the send</b>) to jump to the plan, campaign, post or send. Content requests show the content itself.</p>
 </section>
 
 <section class="wf" id="plan" aria-labelledby="plan-h">
@@ -184,7 +184,7 @@ td.n{color:var(--mute)}
 <div><h3>What if…</h3><ul class="sc">
 <li><b>The Owner sends it back: "keep it within 5,00,000".</b> The note shows in a banner on the plan. Click <b>Edit the budget</b>, change the total, click <b>Fit the lines to the total</b>, then <b>Submit</b> again.</li>
 <li><b>I'd rather start again from scratch.</b> On the sent-back plan, click <b>Replan with AI</b>. It opens a new AI draft with the same period and the Owner's note. When you use it, the old draft is archived for you.</li>
-<li><b>I want to change something while it waits.</b> <b>Withdraw</b> it. The plan returns to draft. Edit it, or archive it and create a new one, then submit.</li>
+<li><b>I want to change something while it waits.</b> Click <b>Open the request</b> on the plan, then <b>Withdraw</b>. The plan returns to draft. Edit it, or archive it and create a new one, then submit.</li>
 <li><b>The Owner rejects it.</b> The plan returns to draft. Rework it and submit again, or archive it.</li>
 <li><b>The period is over.</b> <b>Close</b> the approved plan. Closed and archived plans stay readable for reports.</li>
 </ul></div>
@@ -207,7 +207,7 @@ td.n{color:var(--mute)}
 <li><b>The change is rejected, or I withdraw it.</b> The new version is closed. The approved version stays exactly as it was.</li>
 <li><b>The change is sent back.</b> Edit the new version and submit it again.</li>
 <li><b>I changed my mind before submitting.</b> <b>Discard the change</b>. Nothing happens to the approved plan.</li>
-<li><b>The change is approved.</b> It becomes the live version. The old one is kept as "superseded" in History.</li>
+<li><b>The change is approved.</b> It becomes the live version. Earlier versions stay in History. Version numbers count every change asked for, so a plan can go from v1 to v3.</li>
 </ul></div>
 </div>
 </section>
@@ -250,7 +250,7 @@ td.n{color:var(--mute)}
 <li><b>Sent back.</b> It returns to draft. Change it (a new version) and submit again.</li>
 <li><b>Rejected.</b> Start from it: <b>Duplicate</b>, change, submit.</li>
 <li><b>I want to pull it back while it waits.</b> <b>Withdraw</b>. It returns to draft.</li>
-<li><b>It's no longer used.</b> <b>Archive</b> it. You can restore it later.</li>
+<li><b>It's no longer used.</b> Images and files in the <b>Asset library</b> can be archived and restored. A message template stays in the list; older versions stay readable.</li>
 </ul></div>
 </div>
 </section>
@@ -263,12 +263,12 @@ td.n{color:var(--mute)}
 <div class="cols">
 <div><h3>Good to know</h3><ul class="who">
 <li>Contacts without consent, or inside quiet hours, are <b>left out</b> or held. They are never messaged.</li>
-<li>Your <b>send limit</b> (the most people you may send to without approval) is set per person by the Owner.</li>
+<li>Your <b>send limit</b> (the most people you may send to without approval) is set per role by the Owner, in <b>Settings → Roles &amp; limits</b>.</li>
 <li>When a send finishes, its final sent and total counts are stored and don't change.</li>
 </ul></div>
 <div><h3>What if…</h3><ul class="sc">
 <li><b>My audience is over my limit.</b> The send shows <b>Awaiting approval</b>. When it's approved it goes out at the scheduled time, or right away if that time has passed.</li>
-<li><b>The approver sends it back or rejects it.</b> The send returns to draft. Make the audience smaller or ask again.</li>
+<li><b>The approver sends it back or rejects it.</b> The send returns to draft, with the approver's note at the top. Make the audience smaller or ask again.</li>
 <li><b>I need to stop it.</b> <b>Cancel</b> works while it waits for approval or is scheduled. Cancelling also withdraws the approval request.</li>
 <li><b>Some messages failed.</b> The send's page shows who failed and why.</li>
 </ul></div>
@@ -309,7 +309,7 @@ td.n{color:var(--mute)}
 </ul></div>
 <div><h3>What if…</h3><ul class="sc">
 <li><b>The customer already did what we wanted</b> (for example, bought). They meet the <b>goal</b> and leave early. No more messages.</li>
-<li><b>They match an exit rule</b> (for example, they unsubscribed). They leave the journey.</li>
+<li><b>They unsubscribe on the way.</b> No more messages reach them: every send step is blocked for them, and they finish the journey without being messaged.</li>
 <li><b>A step can't send</b> (no consent). That step is skipped or blocked for that person, and the rest continues.</li>
 </ul></div>
 </div>
@@ -317,14 +317,14 @@ td.n{color:var(--mute)}
 
 <section class="wf" id="leads" aria-labelledby="leads-h">
 <div class="num">Lead generation</div>
-<h2 id="leads-h">Leads: captured, scored, worked, won</h2>
-<p>Leads come in from forms, landing pages, ad lead forms and missed calls. Each one is checked, scored and put on the pipeline for the team to work.</p>
+<h2 id="leads-h">Leads: captured, scored, handed to sales, won</h2>
+<p>Leads come in from forms, landing pages, ad lead forms and missed calls. Each one is checked, scored and put on the pipeline. What the person typed (need, budget, message) shows on the lead.</p>
 <div class="dia" id="d-leads"></div>
 <div class="cols">
 <div><h3>Good to know</h3><ul class="who">
 <li>Spam and duplicates are caught when the lead arrives. A duplicate updates the contact that already exists.</li>
 <li>The lead score rises with activity, such as opens, visits and form fills.</li>
-<li>If nobody acts on a new lead in time, an <b>SLA alert</b> goes to the Inbox.</li>
+<li>If nobody acts on a new lead in time, an <b>SLA alert</b> goes to the Inbox. <b>Log contact</b> stops the timer.</li>
 </ul></div>
 <div><h3>What if…</h3><ul class="sc">
 <li><b>A lead goes cold.</b> Mark it <b>Lost</b> with a reason. A journey can try to win it back later.</li>
@@ -349,6 +349,7 @@ td.n{color:var(--mute)}
 <li><b>Someone unsubscribes.</b> Their consent becomes <b>Withdrawn</b> at once. Every send, journey and survey skips them from then on.</li>
 <li><b>We can't tell who is asking.</b> The request waits in <b>Needs identity check</b> until you confirm who they are.</li>
 <li><b>The request is not valid.</b> <b>Reject</b> it with a reason. The reason is kept.</li>
+<li><b>An export is ready.</b> Download the file and send it to the person yourself. WHIN-MKT does not email it, so it never goes to the wrong address.</li>
 </ul></div>
 </div>
 </section>
@@ -359,7 +360,7 @@ td.n{color:var(--mute)}
 <div class="dia" id="d-events"></div>
 <div class="cols">
 <div><h3>Good to know</h3><ul class="who">
-<li>Registrants confirm their email first. Then they get a ticket with a QR code.</li>
+<li>Registrants get their ticket with a QR code straight away. Only when the email belongs to someone already on file do they confirm it by email first.</li>
 <li>When the event is full, new people join the <b>waitlist</b>. They move up automatically when a seat frees.</li>
 <li>Check-in at the door is a scan of the QR code. After the event, follow-ups go to attendees and to no-shows.</li>
 </ul></div>
@@ -446,11 +447,12 @@ td.n{color:var(--mute)}
 <section class="wf" id="roles" aria-labelledby="roles-h">
 <div class="num">Team</div>
 <h2 id="roles-h">Who can do what</h2>
-<p>Each team member has one role. The Owner invites people, sets their role and sets each person's approval and send limits.</p>
+<p>Each team member has one role. The Owner invites people, sets their role and sets the approval and send limits for each role.</p>
 <div class="tbl"><table>
 <thead><tr><th>Task</th><th>Owner</th><th>Marketing manager</th><th>Marketer</th><th>Agency</th><th>Viewer</th></tr></thead>
 <tbody>
-<tr><td>See plans, campaigns, results</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Own brands</td><td class="y">Yes</td></tr>
+<tr><td>See plans and budgets</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="y">Yes</td></tr>
+<tr><td>See campaigns and results</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Own brands</td><td class="y">Yes</td></tr>
 <tr><td>Make and submit plans and budgets</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">View only</td><td class="n">No</td><td class="n">No</td></tr>
 <tr><td>Make campaigns, content, sends, posts</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Own brands</td><td class="n">No</td></tr>
 <tr><td>Approve or send back (not your own)</td><td class="y">Yes</td><td class="y">Yes, within limits</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
@@ -458,7 +460,7 @@ td.n{color:var(--mute)}
 <tr><td>Invite people, set roles and limits</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
 <tr><td>Set up AI assistants and agents</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
 </tbody></table></div>
-<p class="where">Where: <b>Settings → Team</b> for people and roles, <b>Settings → Approval limits</b> for limits.</p>
+<p class="where">Where: <b>Settings → Users</b> for people, <b>Settings → Roles &amp; limits</b> for limits per role.</p>
 </section>
 
 <p><a href="index.html">← Back to the full guide</a></p>
@@ -536,7 +538,7 @@ td.n{color:var(--mute)}
       ['draft','arch','Archive','m',{from:'b',to:'t',off:-40,lx:-8}],['ok','closed','Close','m']]},
     'd-plan-change':{title:'Changing an approved plan with a change request',cols:5,rows:3,nodes:[
       ['live','Approved plan v1\nstays live',0,1,'good'],['cr','Change request\nv2 draft',1,1],['wait','v2 awaiting\napproval',2,1,'wait'],
-      ['ok','v2 live\nv1 superseded',4,1,'good'],['rej','v2 closed\nv1 stays live',4,0,'stop'],['back','v2 sent back',4,2,'back'],['disc','Discarded\nv1 stays live',1,2,'stop']],
+      ['ok','v2 live\nv1 kept in History',4,1,'good'],['rej','v2 closed\nv1 stays live',4,0,'stop'],['back','v2 sent back',4,2,'back'],['disc','Discarded\nv1 stays live',1,2,'stop']],
       edges:[['live','cr','Request a change','m'],['cr','wait','Submit','m'],['wait','ok','Approve','a'],['wait','rej','Reject (approver)\nor Withdraw (you)','a'],
       ['wait','back','Send back','a'],['back','cr','Edit v2','m',{from:'l',to:'b',k:30,lx:30,ly:8}],['cr','disc','Discard','m']]},
     'd-campaign':{title:'Campaign: draft, approval rules, scheduled, running, paused, completed, archived',cols:6,rows:3,nodes:[
@@ -548,9 +550,9 @@ td.n{color:var(--mute)}
       ['done','arch','Archive','m'],['pause','arch','Archive','m']]},
     'd-content':{title:'Content: draft, awaiting approval, approved, sent back or rejected',cols:5,rows:3,nodes:[
       ['draft','Draft\nwrite or Draft with AI',0,1,'start'],['chk','Brand kit\nchecks',1,1,'check'],['wait','Awaiting approval',2,1,'wait'],
-      ['ok','Approved\nready for campaigns',4,0,'good'],['rej','Rejected',4,2,'stop'],['arch','Archived\n(can restore)',4,1,'stop']],
+      ['ok','Approved\nready for campaigns',4,0,'good'],['rej','Rejected',4,2,'stop']],
       edges:[['draft','chk','','m'],['chk','wait','Submit','m'],['wait','ok','Approve','a'],['wait','rej','Reject','a'],
-      ['wait','draft','Send back / Withdraw\n→ edit (new version)','a',{from:'b',to:'b',k:50,ly:-4}],['ok','arch','Archive','m']]},
+      ['wait','draft','Send back / Withdraw\n→ edit (new version)','a',{from:'b',to:'b',k:50,ly:-4}]]},
     'd-sends':{title:'Send: draft, checks, approval when over the limit, scheduled, sending, sent',cols:6,rows:3,nodes:[
       ['draft','Draft send\naudience + message',0,1,'start'],['chk','Checks: consent,\nquiet hours, your limit',1,1,'check'],
       ['wait','Awaiting approval\n(over your limit)',2,0,'wait'],['sched','Scheduled',3,1],['sending','Sending',4,1],['sent','Sent\nfinal counts kept',5,1,'good'],
@@ -568,14 +570,14 @@ td.n{color:var(--mute)}
     'd-journey':{title:'A journey: draft, live, paused, stopped',cols:5,rows:2,nodes:[
       ['draft','Draft\nbuild the steps',0,0,'start'],['live','Live\npeople enter',2,0,'good'],['pause','Paused\neveryone holds',2,1,'wait'],['stop','Stopped\n(final)',4,0,'stop']],
       edges:[['draft','live','Publish','m'],['live','pause','Pause','m',{off:-30,lx:-26}],['pause','live','Resume','m',{off:30,lx:28}],['live','stop','Stop','m'],['pause','stop','Stop','m']]},
-    'd-journey-person':{title:'One person in a journey: enters, goes through the steps, then completes, meets the goal, exits or is stopped',cols:5,rows:3,nodes:[
+    'd-journey-person':{title:'One person in a journey: enters, goes through the steps, then completes, meets the goal, has messages blocked or is stopped',cols:5,rows:3,nodes:[
       ['trig','Trigger\ne.g. signs up, buys',0,1,'start'],['act','In the journey\nwait · check · send',1,1],['chk','Each message:\nconsent + quiet hours',2,0,'check'],
-      ['comp','Completed\nall steps done',4,1,'good'],['goal','Goal met\nleaves early',4,0,'good'],['exit','Exited\nmatched an exit rule',4,2,'stop'],['stop','Stopped\njourney stopped',2,2,'stop']],
-      edges:[['trig','act','Enters','s'],['act','chk','','s',{from:'t',to:'l'}],['act','comp','Last step','s'],['act','goal','Did the goal','s',{from:'r',to:'l',lx:10}],['act','exit','Exit rule','s',{from:'r',to:'l',lx:10}],['act','stop','','m']]},
-    'd-leads':{title:'Lead: captured from a source, checked, then new, working, qualified, won or lost',cols:6,rows:3,nodes:[
+      ['comp','Completed\nall steps done',4,1,'good'],['goal','Goal met\nleaves early',4,0,'good'],['exit','Messages blocked\nconsent withdrawn',4,2,'stop'],['stop','Stopped\njourney stopped',2,2,'stop']],
+      edges:[['trig','act','Enters','s'],['act','chk','','s',{from:'t',to:'l'}],['act','comp','Last step','s'],['act','goal','Did the goal','s',{from:'r',to:'l',lx:10}],['act','exit','Unsubscribed','s',{from:'r',to:'l',lx:10}],['act','stop','','m']]},
+    'd-leads':{title:'Lead: captured from a source, checked, then MQL, SQL, accepted, won or lost',cols:6,rows:3,nodes:[
       ['src','Form · landing page\nad form · missed call',0,1,'start'],['chk','Spam and\nduplicate check',1,1,'check'],['spam','Spam / duplicate\n(merged)',1,2,'stop'],
-      ['new','New\nscored + assigned',2,1],['work','Working',3,1],['qual','Qualified',4,1,'good'],['won','Won',5,1,'good'],['lost','Lost\nwith a reason',3,2,'stop'],['sla','SLA alert\nin the Inbox',2,0,'wait']],
-      edges:[['src','chk','Arrives','s'],['chk','new','OK','s'],['chk','spam','','s'],['new','sla','Not worked in time','s'],['new','work','Pick up','m'],['work','qual','Qualify','m'],['qual','won','Won','m'],
+      ['new','New lead (MQL)\nscored + assigned',2,1],['work','SQL\nwith sales',3,1],['qual','Accepted',4,1,'good'],['won','Won\nwith the amount',5,1,'good'],['lost','Lost\nwith a reason',3,2,'stop'],['sla','SLA alert\nin the Inbox',2,0,'wait']],
+      edges:[['src','chk','Arrives','s'],['chk','new','OK','s'],['chk','spam','','s'],['new','sla','Not worked in time','s'],['new','work','Qualify','m'],['work','qual','Sales accepts','m'],['qual','won','Won','m'],
       ['work','lost','Lost','m'],['qual','lost','','m',{from:'b',to:'r'}]]},
     'd-consent':{title:'Consent record for one contact and one purpose',cols:5,rows:2,nodes:[
       ['in','Import · form · event\n· lead · referral',0,0,'start'],['given','Consent given\ncan be messaged',2,0,'good'],['wd','Withdrawn\nunsubscribed',4,0,'stop'],['obj','Objected\n(no profiling)',4,1,'stop'],['none','No consent\nleft out of sends',2,1,'stop']],
@@ -586,9 +588,9 @@ td.n{color:var(--mute)}
       edges:[['ask','conf','By email link','s'],['ask','id','Other route','s'],['conf','new','Confirms','s'],['id','new','You verify','m'],['new','prog','Start','m'],['prog','done','Complete','m'],['prog','rej','Reject','m']]},
     'd-events':{title:'Event and registration flow',cols:6,rows:3,nodes:[
       ['draft','Event draft',0,0,'start'],['pub','Published\nregistration open',1,0,'good'],['canc','Event cancelled',2,0,'stop'],
-      ['reg','Someone registers',0,2,'start'],['mail','Awaiting email\nconfirmation',1,2,'wait'],['ok','Confirmed\nticket + QR',3,2,'good'],['wait','Waitlisted\n(event full)',2,1,'wait'],
+      ['reg','Someone registers',0,2,'start'],['mail','Place check\n(+ email confirm\nif already on file)',1,2,'check'],['ok','Confirmed\nticket + QR',3,2,'good'],['wait','Waitlisted\n(event full)',2,1,'wait'],
       ['in','Checked in\nat the door',4,2,'good'],['fu','Follow-up\nattendees / no-shows',5,2],['rc','Registration\ncancelled',4,1,'stop']],
-      edges:[['draft','pub','Publish','m'],['pub','canc','Cancel','m'],['reg','mail','','s'],['mail','ok','Confirms, seat free','s'],['mail','wait','Event full','s'],['wait','ok','Seat frees','s'],
+      edges:[['draft','pub','Publish','m'],['pub','canc','Cancel','m'],['reg','mail','','s'],['mail','ok','Seat free','s'],['mail','wait','Event full','s'],['wait','ok','Seat frees','s'],
       ['ok','in','QR scanned','m'],['in','fu','After the event','s'],['ok','rc','Cancels: seat goes\nto the waitlist','m',{from:'t',to:'l',lx:-10}]]},
     'd-surveys':{title:'Survey and invitation flow',cols:6,rows:2,nodes:[
       ['draft','Survey draft',0,0,'start'],['act','Active\ntaking answers',2,0,'good'],['closed','Closed',4,0,'stop'],['arch','Archived',5,0,'stop'],
