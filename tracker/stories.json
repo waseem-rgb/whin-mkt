@@ -2690,6 +2690,28 @@
     "Dismiss: the lead stays without marketing consent; both actions are audited",
     "Permissions: campaigns:edit acts; Agency own brands only"
    ]
+  },
+  {
+   "priority": "Must",
+   "status": "To do",
+   "owner": "",
+   "branch": null,
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner could not find how to create a lead on the live site (10 Dec 2026).",
+   "id": "M18-05",
+   "module": "M18",
+   "title": "Add a lead by hand",
+   "size": "S",
+   "story": "As a salesperson, I want to type in a lead I met or who called us, with the consent they gave, so that every lead is in one place.",
+   "acceptance": [
+    "Leads → Add lead: brand, first and last name, email and/or phone, company, city, what they need, owner",
+    "Consent: channels with the exact wording shown, how and when they agreed (last 30 days); with none ticked, choose reply-to-their-enquiry-only or no marketing",
+    "Goes through the lead intake with source Added by hand (duplicates folded, erased people held, Agency own brands); no automatic reply",
+    "Permissions: contacts:edit; audit log"
+   ]
   }
  ]
 }
