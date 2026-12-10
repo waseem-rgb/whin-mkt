@@ -60,6 +60,22 @@ Before: have a few prospects saved (M18-01) and one **live** form for Lotus Home
 | 2.13 | As the Viewer, open a prospect. | Everything shows, but there are no Save, Log the call, Make the link or Turn into a lead actions. | | |
 | 2.14 | Look for any way to message many prospects at once. | There is none (no bulk actions on Prospects). | | |
 
+## M18-05 · Add a lead by hand
+
+Where: **Menu › Automate › Leads**, the **Add lead** button at the top right.
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | As the Marketer, open **Leads**. | An **Add lead** button is the first action at the top. | | |
+| 5.2 | Click **Add lead**, then **Add lead** in the box with nothing filled in. | Brand and first name are required. | | |
+| 5.3 | Choose **Lotus Kids**. | Under Email, WhatsApp, SMS and Calls the exact consent words show, with "Lotus Kids" in them. | | |
+| 5.4 | Type a name and an email, tick nothing, submit. | "Without consent, what may we do?" is required. | | |
+| 5.5 | Tick **Email**, leave **How they agreed** empty, submit. | "How they agreed" is required. | | |
+| 5.6 | Choose **In person**, keep today, fill in Company, City, What they need, pick an Owner, submit. | Toast "Lead added." and the lead opens: source **Added by hand**, the owner you picked, what they need. The contact's consent history shows Email **given** with the words and "Consent given by in person on …". No automatic reply was sent. | | |
+| 5.7 | Add the same email again with **Reply to their enquiry only**. | The same lead opens (no duplicate). | | |
+| 5.8 | Add a new person with a phone only and **No marketing**. | A lead with no consent; it is not in any send. | | |
+| 5.9 | As the Viewer, open **Leads**. | No **Add lead** button. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -69,3 +85,4 @@ Before: have a few prospects saved (M18-01) and one **live** form for Lotus Home
 | Find businesses (with results) | | | | | | | | |
 | Prospects list | | | | | | | | |
 | One prospect (calls, link, Turn into a lead) | | | | | | | | |
+| Add lead box | | | | | | | | |

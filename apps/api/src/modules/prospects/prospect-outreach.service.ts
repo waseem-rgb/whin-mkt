@@ -17,13 +17,14 @@ import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
-import { CONTACT_LANGUAGES, type ContactLanguage, isUuid, normaliseEmail, objectWithOnly, toE164 } from '../contacts/contact-input.js';
+import { type ContactLanguage, isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { NoticesService } from '../contacts/notices.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { consentWording } from '../leads/form-consent.js';
 import { FormsPublicService, type ViaResult } from '../leads/forms-public.service.js';
 import { type IntakeConsent, LeadIntakeService } from '../leads/lead-intake.service.js';
+import { CONSENT_CHANNELS, CONSENT_HOW, givenLine, phoneOf, readManualPerson } from '../leads/manual-person.js';
 import { MockPlacesClient, type Place } from './places-provider.js';
 import { PLACES_CLIENT, type ProspectStatus } from './prospects.service.js';
 import type { PlacesClient } from './places-provider.js';
@@ -32,8 +33,7 @@ export const CALL_OUTCOMES = ['no_answer', 'busy', 'call_back', 'interested', 'n
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 /** Statuses a person may set by hand (converted only comes from a lead). */
 const HAND_STATUSES = ['new', 'contacted', 'interested', 'not_interested', 'do_not_contact'] as const;
-export const CONSENT_CHANNELS = ['email', 'whatsapp', 'sms', 'calls'] as const;
-export const CONSENT_HOW = ['phone_call', 'in_person', 'email', 'whatsapp', 'written'] as const;
+export { CONSENT_CHANNELS, CONSENT_HOW };
 
 export type CallCheck = { registries: { id: string; name: string }[]; mobile: boolean } | null;
 export type ProspectDetail = {
@@ -309,26 +309,8 @@ export class ProspectOutreachService implements OnModuleInit {
   async convert(company: CompanyContext, id: string, body: unknown, userLanguage: ContactLanguage, now = new Date()): Promise<{ leadId: string; contactId: string }> {
     if (!can(company, 'campaigns:edit')) throw ApiError.forbidden();
     const input = objectWithOnly(body ?? {}, ['firstName', 'lastName', 'email', 'phone', 'language', 'consents', 'consentHow', 'consentAt', 'brandId']);
-    const problems: FieldProblem[] = [];
-    const firstName = text(input.firstName, 100);
-    if (!firstName) problems.push({ field: 'firstName', code: 'field_required' });
-    const lastName = text(input.lastName, 100) || null;
-    const language: ContactLanguage = (CONTACT_LANGUAGES as readonly unknown[]).includes(input.language) ? (input.language as ContactLanguage) : userLanguage;
-    const rawEmail = text(input.email, 254);
-    const email = rawEmail ? normaliseEmail(rawEmail) : null;
-    if (rawEmail && !email) problems.push({ field: 'email', code: 'invalid_email' });
-    const rawPhone = text(input.phone, 40);
-    const consents = Array.isArray(input.consents) ? [...new Set(input.consents)] : [];
-    if (input.consents !== undefined && (!Array.isArray(input.consents) || consents.some((channel) => !(CONSENT_CHANNELS as readonly unknown[]).includes(channel)))) problems.push({ field: 'consents', code: 'invalid_choice' });
-    const how = input.consentHow;
-    let consentAt: Date | null = null;
-    if (consents.length) {
-      if (!(CONSENT_HOW as readonly unknown[]).includes(how)) problems.push({ field: 'consentHow', code: 'field_required' });
-      consentAt = typeof input.consentAt === 'string' ? new Date(input.consentAt) : null;
-      // When the person agreed: now or in the last 30 days.
-      if (!consentAt || Number.isNaN(consentAt.getTime()) || consentAt.getTime() > now.getTime() + 5 * 60_000 || consentAt.getTime() < now.getTime() - 30 * 86_400_000) problems.push({ field: 'consentAt', code: 'field_invalid' });
-    }
-    if (problems.length) throw ApiError.invalidFields(problems);
+    const person = readManualPerson(input, userLanguage, now);
+    const { firstName, lastName, email, language, consents, how, consentAt } = person;
 
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id, true);
@@ -344,17 +326,12 @@ export class ProspectOutreachService implements OnModuleInit {
         brandName = chosen.name;
       }
       const country = await this.country(client);
-      const phone = rawPhone ? toE164(rawPhone, country) : null;
-      if (rawPhone && !phone) problems.push({ field: 'phone', code: 'phone_invalid' });
-      if (!email && !rawPhone) problems.push({ field: 'email', code: 'prospect_contact_required' });
-      if (consents.includes('email') && !email) problems.push({ field: 'consents', code: 'invalid_choice' });
-      if (consents.some((channel) => channel !== 'email') && !phone) problems.push({ field: 'consents', code: 'form_consent_needs_phone' });
-      if (problems.length) throw ApiError.invalidFields(problems);
+      const phone = phoneOf(person, country);
       const pack = this.packs.get(country);
       const notice = await this.notices.currentNotice(company.tenantId, language, client);
       const brand = brandName ?? '';
-      const intakeConsents: IntakeConsent[] = (consents as string[]).map((channel) => ({ purpose: channel as IntakeConsent['purpose'], wording: consentWording(pack, channel, language, brand), noticeVersionId: notice?.id ?? null }));
-      const given = consentAt ? ` Consent given by ${String(how).replace('_', ' ')} on ${consentAt.toISOString()}.` : '';
+      const intakeConsents: IntakeConsent[] = consents.map((channel) => ({ purpose: channel as IntakeConsent['purpose'], wording: consentWording(pack, channel, language, brand), noticeVersionId: notice?.id ?? null }));
+      const given = givenLine(person);
       const result = await this.intake.intake(client, company.tenantId, {
         brandId,
         source: 'business_finder',
@@ -382,7 +359,7 @@ export class ProspectOutreachService implements OnModuleInit {
         action: 'update',
         record: { type: 'prospect', id, label: row.search_text ?? row.place_id },
         before: { status: row.status },
-        after: { status: 'converted', leadId: result.leadId, contactCreated: result.contactCreated, consents: (consents as string[]).join(', '), consentHow: consents.length ? String(how) : null, consentAt: consentAt?.toISOString() ?? null },
+        after: { status: 'converted', leadId: result.leadId, contactCreated: result.contactCreated, consents: consents.join(', '), consentHow: consents.length ? String(how) : null, consentAt: consentAt?.toISOString() ?? null },
       });
       return { leadId: result.leadId, contactId: result.contactId };
     });

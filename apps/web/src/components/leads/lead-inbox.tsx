@@ -9,6 +9,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { COLUMNS, type LeadItem, type LeadList, type PipelineSettings, keyPart } from '@/lib/leads';
+import { AddLeadDialog } from './add-lead';
 import { CsvUpload } from './csv-upload';
 import { AiLine, ColumnChip, SlaTimer, useSourceLabel } from './lead-bits';
 
@@ -48,6 +49,7 @@ export function LeadInbox(props: {
   const [busy, setBusy] = useState(false);
   const [linesLoading, setLinesLoading] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const asked = useRef(new Set<string>());
   const first = useRef(true);
 
@@ -108,6 +110,11 @@ export function LeadInbox(props: {
       count={list.items.length}
       actions={
         <>
+          {list.canEdit && (
+            <Button variant="primary" icon="add" onClick={() => setAddOpen(true)}>
+              {t('leads.add.open')}
+            </Button>
+          )}
           <Link className={buttonClass()} href="/leads/board">
             {t('leads.board.open')}
           </Link>
@@ -217,6 +224,18 @@ export function LeadInbox(props: {
         />
       )}
       {list.more && <p className="muted">{t('leads.more')}</p>}
+      {addOpen && (
+        <AddLeadDialog
+          brands={props.settings.brands}
+          members={props.settings.members}
+          onClose={() => setAddOpen(false)}
+          onDone={(leadId) => {
+            setAddOpen(false);
+            toast.show({ tone: 'success', message: t('leads.add.done') });
+            router.push(`/leads/${leadId}`);
+          }}
+        />
+      )}
       <CsvUpload
         open={csvOpen}
         brands={props.settings.brands}

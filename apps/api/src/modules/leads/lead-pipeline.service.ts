@@ -644,6 +644,12 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
     await this.audit.record(client, { action: 'assign', record: { type: 'pipeline_record', id: row.id, label: 'lead' }, before: { owner: row.owner_name }, after: { owner: member.name } });
   }
 
+  /** M18-05: sets the owner of a lead just made in the caller's transaction (a lead added by hand). */
+  async assignIn(client: pg.PoolClient, company: CompanyContext, id: string, ownerId: unknown, now: Date): Promise<void> {
+    const row = await this.visibleLead(client, company, id, true);
+    await this.setOwner(client, company, row, ownerId, now);
+  }
+
   /** POST /v1/leads/:id/assign { ownerId } */
   async assign(company: CompanyContext, id: string, body: unknown, language: Language, now = new Date()) {
     if (!can(company, 'contacts:edit')) throw ApiError.forbidden();

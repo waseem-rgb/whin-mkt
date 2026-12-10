@@ -357,5 +357,19 @@
   "leads.qualifying.event.failed": "تعذر الإرسال",
   "leads.qualifying.event.expired": "لا إجابة خلال 24 ساعة",
   "leads.source.social": "الوارد الاجتماعي",
-  "leads.source.event": "فعالية"
+  "leads.source.event": "فعالية",
+  "leads.add.open": "إضافة عميل محتمل",
+  "leads.add.title": "إضافة عميل محتمل يدويًا",
+  "leads.add.text": "شخص قابلته أو اتصل بك. اختر فقط القنوات التي وافق عليها الشخص بعد قراءة النص الظاهر له.",
+  "leads.add.submit": "إضافة",
+  "leads.add.failed": "تعذّرت إضافة العميل المحتمل.",
+  "leads.add.done": "تمت إضافة العميل المحتمل.",
+  "leads.add.company": "الشركة",
+  "leads.add.city": "المدينة",
+  "leads.add.need": "ما يحتاجه",
+  "leads.add.owner": "المسؤول",
+  "leads.add.ownerAuto": "حسب قواعد التعيين",
+  "leads.add.basis": "بدون موافقة، ما المسموح لنا؟",
+  "leads.add.basis.reply": "الرد على استفساره فقط",
+  "leads.add.basis.none": "بدون تسويق"
 }

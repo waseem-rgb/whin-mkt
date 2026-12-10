@@ -357,5 +357,19 @@
   "leads.qualifying.event.failed": "नहीं भेजे जा सके",
   "leads.qualifying.event.expired": "24 घंटे में जवाब नहीं",
   "leads.source.social": "सोशल इनबॉक्स",
-  "leads.source.event": "इवेंट"
+  "leads.source.event": "इवेंट",
+  "leads.add.open": "लीड जोड़ें",
+  "leads.add.title": "हाथ से लीड जोड़ें",
+  "leads.add.text": "कोई जिससे आप मिले या जिसने आपको फ़ोन किया। दिखाए गए शब्द पढ़कर सुनाने के बाद केवल वही चैनल चुनें जिनके लिए व्यक्ति ने हाँ कहा।",
+  "leads.add.submit": "जोड़ें",
+  "leads.add.failed": "लीड नहीं जोड़ी जा सकी।",
+  "leads.add.done": "लीड जोड़ दी गई।",
+  "leads.add.company": "कंपनी का नाम",
+  "leads.add.city": "शहर का नाम",
+  "leads.add.need": "उन्हें क्या चाहिए",
+  "leads.add.owner": "ज़िम्मेदार व्यक्ति",
+  "leads.add.ownerAuto": "असाइनमेंट नियमों के अनुसार",
+  "leads.add.basis": "सहमति के बिना हम क्या कर सकते हैं?",
+  "leads.add.basis.reply": "केवल उनकी पूछताछ का जवाब",
+  "leads.add.basis.none": "कोई मार्केटिंग नहीं"
 }
