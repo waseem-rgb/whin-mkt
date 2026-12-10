@@ -1364,6 +1364,11 @@ const MESSAGES = {
     ar: 'اختر تاريخًا خلال آخر سنتين.',
     hi: 'पिछले 2 साल में से कोई तारीख चुनें।',
   },
+  lead_quality_decided: {
+    en: 'Someone already decided about this lead.',
+    ar: 'اتخذ شخص آخر قرارًا بشأن هذا العميل المحتمل بالفعل.',
+    hi: 'इस लीड पर किसी ने पहले ही फ़ैसला कर दिया है।',
+  },
   consent_claim_decided: {
     en: 'This consent claim was already decided.',
     ar: 'تم البت في طلب الموافقة هذا بالفعل.',

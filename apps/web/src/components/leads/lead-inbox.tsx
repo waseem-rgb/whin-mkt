@@ -40,6 +40,8 @@ export function LeadInbox(props: {
   passportsMissing?: number;
   /** M18-04: leads waiting for consent proof. */
   proofsPending?: number;
+  /** M18-07: doubtful leads waiting for a person. */
+  qualityPending?: number;
   timeZone: string;
 }) {
   const { t, locale } = useI18n();
@@ -128,6 +130,9 @@ export function LeadInbox(props: {
           </Link>
           <Link className={buttonClass()} href="/leads/prospects">
             {t('prospects.list.open')}
+          </Link>
+          <Link className={buttonClass()} href="/leads/quality">
+            {(props.qualityPending ?? 0) > 0 ? t('qualityReview.openCount', { count: props.qualityPending ?? 0 }) : t('qualityReview.open')}
           </Link>
           <Link className={buttonClass()} href="/leads/sources">
             {t('passports.open')}

@@ -11,9 +11,13 @@ import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common'
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
-import { isUuid } from '../contacts/contact-input.js';
+import { maskEmail } from '../audit/audit-values.js';
+import { AuditService } from '../audit/audit.service.js';
+import { maskName } from '../ai/redaction.js';
+import { isUuid, maskPhone, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { LeadIntakeService } from './lead-intake.service.js';
+import { LeadPipelineService } from './lead-pipeline.service.js';
 import { checkQuality, emailDomain, KNOWN_MAIL_DOMAINS, type QualityOutcome } from './quality-rules.js';
 
 /** Sources a person typed in themselves: never held for review. */
@@ -80,6 +84,8 @@ export class LeadQualityService implements OnModuleInit {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(LeadIntakeService) private readonly intake: LeadIntakeService,
+    @Inject(LeadPipelineService) private readonly pipeline: LeadPipelineService,
+    @Inject(AuditService) private readonly audit: AuditService,
     @Optional() @Inject(MAIL_SERVER_LOOKUP) lookup?: MailServerLookup,
   ) {
     this.lookup = lookup ?? (process.env.VITEST ? new FakeMailServerLookup() : new DnsMailServerLookup());
@@ -149,6 +155,92 @@ export class LeadQualityService implements OnModuleInit {
       const lead = found.rows[0];
       if (!lead || (company.brandIds !== null && !company.brandIds.includes(lead.brand_id))) throw ApiError.notFound();
       await this.check(client, company.tenantId, id, now, null, false);
+    });
+  }
+
+  /**
+   * GET /v1/lead-quality: the leads waiting for a person (newest first, at most 100; names, emails
+   * and numbers masked without contacts:view) and quality per source for the last 90 days.
+   */
+  async overview(company: CompanyContext, now = new Date()) {
+    const masked = !can(company, 'contacts:view');
+    return this.database.inTenant(company.tenantId, async (client) => {
+      // Leads from before the check existed: graded a few at a time when this page opens (never held).
+      const unchecked = await client.query<{ id: string }>(
+        `SELECT id FROM pipeline.records WHERE kind = 'lead' AND sample = false AND quality_checked_at IS NULL AND created_at > $1::timestamptz - interval '90 days'
+           AND ($2::uuid[] IS NULL OR brand_id = ANY($2::uuid[])) ORDER BY created_at DESC LIMIT 25`,
+        [now, company.brandIds],
+      );
+      for (const { id } of unchecked.rows) await this.check(client, company.tenantId, id, now, null, false);
+      const queue = (
+        await client.query<{ id: string; title: string; source: string; brand_id: string; brand_name: string; quality_grade: string; quality_score: number; quality_checks: { id: string; result: string; reason: string }[]; created_at: Date; display_name: string | null; email: string | null; phone: string | null }>(
+          `SELECT r.id, r.title, r.source, r.brand_id, b.name AS brand_name, r.quality_grade, r.quality_score, r.quality_checks, r.created_at, c.display_name, c.email, coalesce(c.phone, c.whatsapp) AS phone
+             FROM pipeline.records r JOIN tenant.brands b ON b.id = r.brand_id LEFT JOIN contacts.contacts c ON c.id = r.contact_id
+            WHERE r.kind = 'lead' AND r.quality_review = 'pending' AND ($1::uuid[] IS NULL OR r.brand_id = ANY($1::uuid[]))
+            ORDER BY r.created_at DESC LIMIT 100`,
+          [company.brandIds],
+        )
+      ).rows;
+      const sources = (
+        await client.query<{ source: string; leads: number; a: number; b: number; c: number; d: number; junk: number; pending: number }>(
+          `SELECT source, count(*)::int AS leads,
+                  count(*) FILTER (WHERE quality_grade = 'A')::int AS a, count(*) FILTER (WHERE quality_grade = 'B')::int AS b,
+                  count(*) FILTER (WHERE quality_grade = 'C')::int AS c, count(*) FILTER (WHERE quality_grade = 'D')::int AS d,
+                  count(*) FILTER (WHERE quality_review = 'junk')::int AS junk, count(*) FILTER (WHERE quality_review = 'pending')::int AS pending
+             FROM pipeline.records
+            WHERE kind = 'lead' AND sample = false AND created_at > $1::timestamptz - interval '90 days' AND ($2::uuid[] IS NULL OR brand_id = ANY($2::uuid[]))
+            GROUP BY source ORDER BY count(*) DESC`,
+          [now, company.brandIds],
+        )
+      ).rows;
+      return {
+        queue: queue.map((row) => ({
+          id: row.id,
+          title: row.title,
+          source: row.source,
+          brand: { id: row.brand_id, name: row.brand_name },
+          name: row.display_name ? (masked ? maskName(row.display_name) : row.display_name) : null,
+          email: row.email ? (masked ? maskEmail(row.email) : row.email) : null,
+          phone: row.phone ? (masked ? maskPhone(row.phone) : row.phone) : null,
+          grade: row.quality_grade,
+          score: row.quality_score,
+          problems: (row.quality_checks ?? []).filter((check) => check.result === 'fail' || check.result === 'warn'),
+          createdAt: row.created_at.toISOString(),
+        })),
+        sources: sources.map((row) => ({ source: row.source, leads: row.leads, grades: { A: row.a, B: row.b, C: row.c, D: row.d }, junk: row.junk, pending: row.pending })),
+        masked,
+        canEdit: can(company, 'contacts:edit'),
+      };
+    });
+  }
+
+  /**
+   * POST /v1/lead-quality/:id/review { decision: fine | junk }. Fine: the lead goes on (its
+   * automatic reply is sent if due). Junk: closed as lost with reason Junk, no automatic reply.
+   */
+  async review(company: CompanyContext, id: string, body: unknown, now = new Date()): Promise<{ review: 'approved' | 'junk' }> {
+    if (!can(company, 'contacts:edit')) throw ApiError.forbidden();
+    const input = objectWithOnly(body ?? {}, ['decision']);
+    if (input.decision !== 'fine' && input.decision !== 'junk') throw ApiError.invalidFields([{ field: 'decision', code: 'invalid_choice' }]);
+    if (!isUuid(id)) throw ApiError.notFound();
+    const review = input.decision === 'fine' ? ('approved' as const) : ('junk' as const);
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const row = (await client.query<{ brand_id: string; quality_review: string | null; quality_grade: string | null }>(`SELECT brand_id, quality_review, quality_grade FROM pipeline.records WHERE id = $1 AND kind = 'lead' FOR UPDATE`, [id])).rows[0];
+      if (!row || (company.brandIds !== null && !company.brandIds.includes(row.brand_id))) throw ApiError.notFound();
+      if (row.quality_review !== 'pending') throw new ApiError(409, 'lead_quality_decided');
+      await client.query(
+        `UPDATE pipeline.records SET quality_review = $2, quality_reviewed_by_name = $3, quality_reviewed_at = $4,
+           auto_reply_due_at = CASE WHEN $2 = 'junk' THEN NULL ELSE auto_reply_due_at END, updated_at = $4 WHERE id = $1`,
+        [id, review, company.userName.slice(0, 200), now],
+      );
+      if (review === 'junk') await this.pipeline.closeAsJunk(client, company, id, now);
+      await this.audit.record(client, {
+        action: review === 'approved' ? 'approve' : 'reject',
+        record: { type: 'pipeline_record', id, label: 'lead' },
+        before: { qualityReview: 'pending', grade: row.quality_grade },
+        after: { qualityReview: review },
+      });
+      return { review };
     });
   }
 }
