@@ -79,7 +79,8 @@ disk). The worker count is `WHIN_WORKERS` at deploy time (default 1) or `docker 
 
 `deploy/scripts/release.sh` builds, starts PostgreSQL, Mailpit and Redis, migrates once, starts api and
 worker, then waits for `/health/worker`. Rollback restores both; to a release without a worker service
-it skips the worker (`has_worker`).
+it skips the worker (`has_worker`). A rollback to before M19 leaves the event-log triggers writing with
+no retention loop and no event-log erasure: RUNBOOK §3 gives the daily purge and erasure commands.
 
 
 ## Load tests (M19-06)
