@@ -161,3 +161,11 @@ These steps check the refusals added after the M04 system test. Do steps 6–8 *
 14. Switch to **العربية** and open Diwali offer. Expected: Objective is labelled "الغاية" and the plan goal "هدف الخطة" (two different words).
 
 _Sections for later M04 stories are added as those stories are built._
+
+## M04-01 fix (11 Dec 2026) · owner feedback on the campaign wizard
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| F1 | In Safari, Schedule & budget: click the calendar button of **Starts on**, pick a date. | The date is filled in and the calendar closes. Open it again and click elsewhere on the page: it closes. | | |
+| F2 | In a company with no lists or segments, New campaign → Audience. | A note "You have no lists or segments yet." with what to do, and buttons **Import contacts** and **Make a segment**. | | |
+| F3 | Schedule & budget: open **Where its leads come from**. | A list of your contact sources by name (Form, Business finder (Google Maps), Webhook…) and "Not counted". Choose one, save: the campaign's leads and cost per lead count new contacts from that source while it runs. | | |

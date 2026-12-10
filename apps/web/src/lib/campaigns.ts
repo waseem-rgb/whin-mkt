@@ -91,6 +91,30 @@ export type CampaignOptions = {
   segments: { id: string; kind: 'list' | 'segment'; name: string; memberCount: number }[];
   brands: { id: string; name: string }[];
   brandRequired: boolean;
+  /** Where the company's contacts come from (form, business_finder, webhook…), most used first. */
+  leadSources: string[];
+};
+
+/** Names for the usual contact sources; any other source shows as its code. */
+export const LEAD_SOURCE_LABELS: Record<string, MessageKey> = {
+  form: 'campaigns.leadSource.form',
+  website: 'campaigns.leadSource.website',
+  webhook: 'campaigns.leadSource.webhook',
+  csv: 'campaigns.leadSource.csv',
+  import: 'campaigns.leadSource.import',
+  manual: 'campaigns.leadSource.manual',
+  business_finder: 'campaigns.leadSource.businessFinder',
+  event: 'campaigns.leadSource.event',
+  referral: 'campaigns.leadSource.referral',
+  store: 'campaigns.leadSource.store',
+  ad_meta: 'campaigns.leadSource.adMeta',
+  ad_google: 'campaigns.leadSource.adGoogle',
+  site_indiamart: 'campaigns.leadSource.indiamart',
+  click_to_whatsapp: 'campaigns.leadSource.clickToWhatsapp',
+  social: 'campaigns.leadSource.social',
+  conversation: 'campaigns.leadSource.conversation',
+  missed_call: 'campaigns.leadSource.missedCall',
+  survey: 'campaigns.leadSource.survey',
 };
 
 export type Audience = { total: number; reachable: number; leftOut: number; segments: { id: string; name: string; kind: string; total: number; reachable: number }[] };

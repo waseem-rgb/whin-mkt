@@ -77,7 +77,7 @@
    ],
    "phase": "MVP",
    "summary": "Campaign records, activities, calendar, approvals, A/B tests.",
-   "status": "In review",
+   "status": "Fixing",
    "review": "docs/reviews/M04-review.md",
    "handTest": "docs/testing/M04-campaigns-and-calendar.md",
    "closedAt": null
@@ -981,14 +981,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Done",
+   "status": "Built",
    "owner": "",
-   "branch": "story/M04-01-campaign-record",
+   "branch": "fix/M04-01-owner-feedback-calendar-stays-open-in-sa",
    "startedAt": "2026-12-02",
-   "builtAt": "2026-12-02",
+   "builtAt": "2026-12-10",
    "doneAt": "2026-12-02",
    "commit": "cbb57e8",
-   "notes": "Started before M00, M01, M02, M03 closed (--force)."
+   "notes": "Started before M00, M01, M02, M03 closed (--force). | Fix 2026-12-10: Owner feedback: calendar stays open in Safari; Audience step empty with no way forward; Lead source code unexplained"
   },
   {
    "id": "M04-02",

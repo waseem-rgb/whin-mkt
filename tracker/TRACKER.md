@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 114 of 114 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 114
+**Progress:** 113 of 114 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 113
 
 ## Modules
 
@@ -12,7 +12,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M01 | Contacts, segments and consent [2] | MVP | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M01-review.md) | [guide](../docs/testing/M01-contacts-segments-and-consent.md) |
 | M02 | AI core [16] | MVP | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M02-review.md) | [guide](../docs/testing/M02-ai-core.md) |
 | M03 | Marketing plan, goals and budget [12] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M03-review.md) | [guide](../docs/testing/M03-marketing-plan-goals-and-budget.md) |
-| M04 | Campaigns and calendar [1] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
+| M04 | Campaigns and calendar [1] | MVP | Fixing | 5/6 | ████████░░ 83% | [review](../docs/reviews/M04-review.md) | [guide](../docs/testing/M04-campaigns-and-calendar.md) |
 | M05 | Content and asset library [9] | MVP | In review | 5/5 | ██████████ 100% | [review](../docs/reviews/M05-review.md) | [guide](../docs/testing/M05-content-and-asset-library.md) |
 | M06 | Email marketing [3] | MVP | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M06-review.md) | [guide](../docs/testing/M06-email-marketing.md) |
 | M07 | WhatsApp, SMS and push [7] | MVP | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M07-review.md) | [guide](../docs/testing/M07-whatsapp-sms-and-push.md) |
@@ -88,13 +88,13 @@ Plan, goals, budget split, Finance cost centres, actuals, pacing.
 | M03-05 | Strategist agent plan draft | Should | M | Done | `story/M03-05-strategist-agent-plan-draft` | 2026-12-01 |
 | M03-06 | Pacing alerts | Should | S | Done | `story/M03-06-pacing-alerts` | 2026-12-01 |
 
-## M04 · Campaigns and calendar — In review
+## M04 · Campaigns and calendar — Fixing
 
 Campaign records, activities, calendar, approvals, A/B tests.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M04-01 | Campaign record | Must | L | Done | `story/M04-01-campaign-record` | 2026-12-02 |
+| M04-01 | Campaign record | Must | L | Built | `fix/M04-01-owner-feedback-calendar-stays-open-in-sa` | 2026-12-02 |
 | M04-02 | Campaign activities | Must | M | Done | `story/M04-02-campaign-activities` | 2026-12-02 |
 | M04-03 | Marketing calendar | Must | M | Done | `story/M04-03-marketing-calendar` | 2026-12-02 |
 | M04-04 | Campaign approval | Must | S | Done | `story/M04-04-campaign-approval` | 2026-12-02 |

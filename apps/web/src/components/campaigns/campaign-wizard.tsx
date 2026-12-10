@@ -1,13 +1,13 @@
 'use client';
 
-import { Button, Card, CheckboxField, DateField, Fieldset, PageHeader, SelectField, Stepper, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
+import { Button, buttonClass, Card, CheckboxField, DateField, Fieldset, PageHeader, SelectField, Stepper, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
-import { type Audience, type Campaign, type CampaignOptions, objectiveKey, OBJECTIVES } from '@/lib/campaigns';
+import { type Audience, type Campaign, type CampaignOptions, LEAD_SOURCE_LABELS, objectiveKey, OBJECTIVES } from '@/lib/campaigns';
 import { channelKey, isMoney, metricKey } from '@/lib/plans';
 import { Money } from '../plans/plan-editors';
 
@@ -225,6 +225,27 @@ export function CampaignWizard(props: { options: CampaignOptions; campaign?: Cam
           <div className="campaign-form">
             <Fieldset legend={t('campaigns.field.segments')}>
               <p className="campaign-muted">{t('campaigns.field.segmentsHelp')}</p>
+              {options.segments.length === 0 && (
+                <div className="campaign-banner campaign-banner-info campaign-empty-audience" role="note">
+                  <p>
+                    <b>{t('campaigns.audience.noneTitle')}</b> {t('campaigns.audience.noneText')}
+                  </p>
+                  <ul>
+                    <li>{t('campaigns.audience.noneImport')}</li>
+                    <li>{t('campaigns.audience.noneLeads')}</li>
+                    <li>{t('campaigns.audience.noneSegment')}</li>
+                  </ul>
+                  <div className="campaign-actions">
+                    <Link className={buttonClass()} href="/audience/import">
+                      {t('campaigns.audience.importLink')}
+                    </Link>
+                    <Link className={buttonClass()} href="/audience/segments/new">
+                      {t('campaigns.audience.segmentLink')}
+                    </Link>
+                  </div>
+                  <p className="campaign-muted">{t('campaigns.audience.noneDraft')}</p>
+                </div>
+              )}
               <div className="campaign-checks">
                 {options.segments.map((segment) => (
                   <CheckboxField
@@ -304,7 +325,20 @@ export function CampaignWizard(props: { options: CampaignOptions; campaign?: Cam
                 {t('campaigns.slot.over')}
               </p>
             )}
-            <TextField label={t('campaigns.field.leadSource')} value={form.leadSource} dir="ltr" maxLength={40} help={t('campaigns.field.leadSourceHelp')} error={errors.leadSource} onChange={(e) => set({ leadSource: e.target.value })} />
+            <SelectField
+              label={t('campaigns.field.leadSource')}
+              value={form.leadSource}
+              help={t('campaigns.field.leadSourceHelp')}
+              error={errors.leadSource}
+              options={[
+                { value: '', label: t('campaigns.leadSource.none') },
+                ...[...options.leadSources, ...(form.leadSource && !options.leadSources.includes(form.leadSource) ? [form.leadSource] : [])].map((code) => ({
+                  value: code,
+                  label: LEAD_SOURCE_LABELS[code] ? t(LEAD_SOURCE_LABELS[code]) : code,
+                })),
+              ]}
+              onChange={(e) => set({ leadSource: e.target.value })}
+            />
           </div>
         )}
         <div className="campaign-actions campaign-save-row">

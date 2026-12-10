@@ -48,6 +48,7 @@ const options: CampaignOptions = {
   segments: [{ id: 'seg1', kind: 'list', name: 'Showroom VIP guests', memberCount: 6 }],
   brands: [{ id: 'b1', name: 'Lotus Home' }],
   brandRequired: false,
+  leadSources: ['form', 'business_finder'],
 };
 
 const summary: CampaignSummary = {
@@ -118,6 +119,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Campaign wizard (M04-01)', () => {
+  it('without lists or segments, the Audience step says how to get people, with links', () => {
+    renderIn('en', <CampaignWizard options={{ ...options, segments: [] }} />);
+    fireEvent.change(screen.getByLabelText(en['campaigns.field.name'], { exact: false }), { target: { value: 'Republic Day' } });
+    fireEvent.click(screen.getByRole('button', { name: en['campaigns.next'] }));
+    expect(screen.getByText(en['campaigns.audience.noneTitle'])).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: en['campaigns.audience.importLink'] })).toHaveAttribute('href', '/audience/import');
+    expect(screen.getByRole('link', { name: en['campaigns.audience.segmentLink'] })).toHaveAttribute('href', '/audience/segments/new');
+  });
+
   it('walks Goal → Audience → Message → Schedule & budget with live counts and the slot remaining, then submits', async () => {
     renderIn('en', <CampaignWizard options={options} />);
     expect(screen.getAllByText(en['campaigns.step.goal']).length).toBeGreaterThan(0);
@@ -136,10 +146,14 @@ describe('Campaign wizard (M04-01)', () => {
     expect(document.body.textContent).toContain('1,00,000');
     fireEvent.change(screen.getByLabelText(en['campaigns.field.budget'].replace('{currency}', 'INR')), { target: { value: '150000' } });
     expect(screen.getByText(en['campaigns.slot.over'])).toBeInTheDocument();
+    // Lead source: chosen from where the company's contacts come from, by name.
+    const source = screen.getByLabelText(en['campaigns.field.leadSource']) as HTMLSelectElement;
+    expect([...source.options].map((option) => option.textContent)).toEqual([en['campaigns.leadSource.none'], en['campaigns.leadSource.form'], en['campaigns.leadSource.businessFinder']]);
+    fireEvent.change(source, { target: { value: 'business_finder' } });
     fireEvent.click(screen.getByRole('button', { name: en['campaigns.submit'] }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/campaigns/new1'));
     const created = fetchMock.mock.calls.find(([url, init]) => url === '/api/v1/campaigns' && init?.method === 'POST')!;
-    expect(JSON.parse(created[1].body)).toMatchObject({ name: 'Republic Day', planId: 'p1', slotId: 's1', segmentIds: ['seg1'], channels: ['email'], budget: '150000' });
+    expect(JSON.parse(created[1].body)).toMatchObject({ name: 'Republic Day', planId: 'p1', slotId: 's1', segmentIds: ['seg1'], channels: ['email'], budget: '150000', leadSource: 'business_finder' });
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/new1/submit'))).toBe(true);
   });
 
