@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WHIN-MKT workflows at a glance</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2316213a%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2214%22 font-family=%22Arial%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22%23f6f1e7%22%3EM%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('whin-mkt-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* Companion page to the guide: every workflow of WHIN-MKT as a picture, with the "what if" scenarios.
+   Same paper, ink and type as index.html. Diagrams are drawn by the small script at the bottom from plain data. */
+:root{color-scheme:light;--bg:#f6f1e7;--card:#fffdf8;--ink:#16213a;--mute:#555e70;--acc:#2a48a8;--amber:#9a4a07;--amberbg:#fff6e6;--brick:#a1281f;--rule:#e3d8c4;--bar:#16213a;--barink:#f6f1e7;--focus:#2a48a8;--good:#22704a;--goodbg:#e8f4ed;--ai:#4b3aa8;--aibg:#efebfd;--chk:#eaf0ff}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f141d;--card:#171e2b;--ink:#eef1f6;--mute:#a7b0c0;--acc:#93b0ff;--amber:#f2b057;--amberbg:#221c12;--brick:#ff8e84;--rule:#2b3445;--bar:#05080d;--barink:#eef1f6;--focus:#93b0ff;--good:#6fd19c;--goodbg:#12261c;--ai:#b9adff;--aibg:#1f1a3a;--chk:#18233c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f141d;--card:#171e2b;--ink:#eef1f6;--mute:#a7b0c0;--acc:#93b0ff;--amber:#f2b057;--amberbg:#221c12;--brick:#ff8e84;--rule:#2b3445;--bar:#05080d;--barink:#eef1f6;--focus:#93b0ff;--good:#6fd19c;--goodbg:#12261c;--ai:#b9adff;--aibg:#1f1a3a;--chk:#18233c}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Libre Franklin",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--card);color:var(--ink);padding:10px 14px;border-radius:8px;z-index:20}
+.skip:focus{left:12px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(25px,3.4vw,34px);line-height:1.1;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 10px}
+.lead{font-size:19px;max-width:70ch}
+a{color:var(--acc);text-underline-offset:2px}
+ul{margin:4px 0 10px;padding-left:22px}
+li{margin:6px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;font-size:14.5px}
+.top a{display:inline-flex;align-items:center;min-height:44px}
+.top button{font:inherit;font-size:14.5px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+.top button:hover{background:var(--ink);color:var(--bg)}
+.nav{position:sticky;top:0;z-index:5;background:var(--bar);display:flex;gap:2px;overflow-x:auto;padding:6px max(5vw,16px);scrollbar-width:thin}
+.nav a{flex:none;display:inline-flex;align-items:center;min-height:44px;color:var(--barink);text-decoration:none;font-size:14px;padding:0 10px;border-radius:6px;white-space:nowrap}
+.nav a:hover,.nav a:focus-visible{background:var(--acc);color:#fff;outline:none}
+.wf{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:22px 24px;margin:0 0 26px}
+.wf .num{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.wf .where{font-size:14.5px;color:var(--mute)}
+.wf .where b{color:var(--ink)}
+.dia{overflow-x:auto;margin:14px -6px 16px;padding:4px 6px 8px}
+.dia svg{display:block;width:100%;height:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.sc{list-style:none;padding:0}
+.sc li{border-left:4px solid var(--amber);background:var(--amberbg);padding:8px 12px;border-radius:0 8px 8px 0;margin:8px 0}
+.sc li>b:first-child{display:block}
+.swipe{display:none;font-size:13px;color:var(--mute);margin:-8px 0 12px}
+@media (max-width:760px){.swipe{display:block}}
+.who li::marker{color:var(--acc)}
+.key{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px;color:var(--mute);margin-top:16px;align-items:center}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key svg{flex:none}
+.sw{display:inline-block;width:26px;height:16px;border-radius:5px;border:1.6px solid}
+/* the big picture */
+.map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:16px;position:relative}
+@media (max-width:900px){.map{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:520px){.map{grid-template-columns:1fr 1fr}}
+.stage{background:var(--bg);border:1.5px solid var(--rule);border-radius:12px;padding:12px;position:relative}
+.stage .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;font-size:15px;margin-bottom:6px}
+.stage b{display:block;font-size:16px;line-height:1.2;margin-bottom:6px}
+.stage a{display:block;font-size:14px;line-height:1.35;padding:3px 0}
+.stage:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:14px;font-weight:800;color:var(--acc);font-size:18px}
+@media (max-width:900px){.stage::after{display:none}}
+.under{display:grid;gap:8px;margin-top:10px}
+.bar{border-radius:10px;padding:10px 14px;font-size:15px;border:1.5px solid}
+.bar.inbox{background:var(--amberbg);border-color:var(--amber)}
+.bar.ai{background:var(--aibg);border-color:var(--ai)}
+.bar.aud{background:var(--goodbg);border-color:var(--good)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border-bottom:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+td.y{color:var(--good);font-weight:700}
+td.n{color:var(--mute)}
+.tbl{overflow-x:auto}
+/* diagram parts */
+.n rect{fill:var(--card);stroke:var(--ink);stroke-width:1.6}
+.n text{fill:var(--ink);font:600 13px "Libre Franklin",system-ui,sans-serif}
+.n-start rect{fill:var(--ink);stroke:var(--ink)}
+.n-start text{fill:var(--bg)}
+.n-wait rect{fill:var(--amberbg);stroke:var(--amber);stroke-width:2}
+.n-back rect{fill:var(--amberbg);stroke:var(--brick);stroke-width:2}
+.n-good rect{fill:var(--goodbg);stroke:var(--good);stroke-width:2}
+.n-stop rect{fill:var(--bg);stroke:var(--mute);stroke-dasharray:5 4}
+.n-stop text{fill:var(--mute)}
+.n-ai rect{fill:var(--aibg);stroke:var(--ai);stroke-width:2}
+.n-check rect{fill:var(--chk);stroke:var(--acc);stroke-width:2}
+.e{fill:none;stroke-width:2}
+.e-m{stroke:var(--acc)}
+.e-a{stroke:var(--amber);stroke-width:2.6}
+.e-s{stroke:var(--mute);stroke-dasharray:6 5}
+.e-ai{stroke:var(--ai);stroke-dasharray:2 4;stroke-linecap:round;stroke-width:2.6}
+.mk-m{fill:var(--acc)}.mk-a{fill:var(--amber)}.mk-s{fill:var(--mute)}.mk-ai{fill:var(--ai)}
+.lb rect{fill:var(--card)}
+.lb text{font:500 12px "Libre Franklin",system-ui,sans-serif}
+.lb-m text{fill:var(--acc)}.lb-a text{fill:var(--amber)}.lb-s text{fill:var(--mute)}.lb-ai text{fill:var(--ai)}
+@media print{.nav,.top button{display:none}.wf{break-inside:avoid}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the workflows</a>
+<header class="band">
+<div class="wrap">
+<div class="top"><span><a href="index.html">← Back to the full guide</a> · <a href="https://mkt.whinerp.com">mkt.whinerp.com</a></span><button id="theme" type="button" aria-pressed="false">Dark mode</button></div>
+<h1>Workflows at a glance</h1>
+<p class="lead">Every task WHIN-MKT helps you and your team with, drawn as a picture: where each piece of work starts, who moves it on, what needs approval, and every way it can turn out. Read the arrows to see what you can do at each step. Read the yellow boxes for the "what if" situations.</p>
+<div class="key" aria-label="How to read the diagrams">
+<span><svg width="44" height="12" aria-hidden="true"><line x1="2" y1="6" x2="42" y2="6" class="e e-m"/></svg> You, or the person who made the request</span>
+<span><svg width="44" height="12" aria-hidden="true"><line x1="2" y1="6" x2="42" y2="6" class="e e-a"/></svg> The approver (Owner or Marketing manager)</span>
+<span><svg width="44" height="12" aria-hidden="true"><line x1="2" y1="6" x2="42" y2="6" class="e e-s"/></svg> The system, on its own</span>
+<span><svg width="44" height="12" aria-hidden="true"><line x1="2" y1="6" x2="42" y2="6" class="e e-ai"/></svg> AI suggests</span>
+</div>
+<div class="key">
+<span><i class="sw" style="background:var(--card);border-color:var(--ink)"></i> A step you work on</span>
+<span><i class="sw" style="background:var(--amberbg);border-color:var(--amber)"></i> Waiting for someone</span>
+<span><i class="sw" style="background:var(--amberbg);border-color:var(--brick)"></i> Sent back to you</span>
+<span><i class="sw" style="background:var(--chk);border-color:var(--acc)"></i> Automatic check</span>
+<span><i class="sw" style="background:var(--goodbg);border-color:var(--good)"></i> Done, or live</span>
+<span><i class="sw" style="background:var(--bg);border-color:var(--mute);border-style:dashed"></i> Closed or stopped</span>
+<span><i class="sw" style="background:var(--aibg);border-color:var(--ai)"></i> AI step</span>
+</div>
+</div>
+</header>
+<nav class="nav" aria-label="Workflows"><a href="#map">Big picture</a><a href="#inbox">Approvals</a><a href="#plan">Plan</a><a href="#plan-change">Plan changes</a><a href="#campaign">Campaigns</a><a href="#content">Content</a><a href="#sends">Email, WhatsApp, SMS, push</a><a href="#social">Social posts</a><a href="#journeys">Journeys</a><a href="#leads">Leads</a><a href="#contacts">Contacts &amp; privacy</a><a href="#events">Events</a><a href="#surveys">Surveys</a><a href="#loyalty">Loyalty</a><a href="#ai">AI &amp; Autopilot</a><a href="#alerts">Alerts</a><a href="#roles">Who can do what</a></nav>
+<main class="band" id="main">
+<div class="wrap">
+
+<section class="wf" id="map" aria-labelledby="map-h">
+<div class="num">Overview</div>
+<h2 id="map-h">The big picture: one marketing cycle</h2>
+<p>Work moves from left to right. You plan the money, run campaigns, make the content, reach people on every channel, automate the follow-ups and capture the leads, then measure what paid off. Three things support every step: the Inbox, AI, and your contacts with their consent.</p>
+<div class="map">
+<div class="stage"><span class="n">1</span><b>Plan</b><a href="#plan">Plan, goals and budget</a><a href="#plan-change">Changing an approved plan</a></div>
+<div class="stage"><span class="n">2</span><b>Campaign</b><a href="#campaign">Campaigns and calendar</a></div>
+<div class="stage"><span class="n">3</span><b>Create</b><a href="#content">Content and brand kit</a><a href="#ai">Draft with AI</a></div>
+<div class="stage"><span class="n">4</span><b>Reach</b><a href="#sends">Email, WhatsApp, SMS, push</a><a href="#social">Social posts</a><a href="#ai">Ads suggestions</a></div>
+<div class="stage"><span class="n">5</span><b>Engage and capture</b><a href="#journeys">Journeys</a><a href="#leads">Leads</a><a href="#events">Events</a><a href="#surveys">Surveys</a><a href="#loyalty">Loyalty and referrals</a></div>
+<div class="stage"><span class="n">6</span><b>Measure</b><a href="#alerts">Weekly report and pacing</a><a href="#ai">Autopilot next steps</a></div>
+</div>
+<div class="under">
+<div class="bar inbox"><b>Inbox:</b> every approval (plans, campaigns, content, social posts, big sends, AI proposals) and every alert comes here. <a href="#inbox">See how approvals work</a>.</div>
+<div class="bar ai"><b>AI:</b> drafts plans, segments, content and next steps. A person always reviews and decides. <a href="#ai">See the AI workflows</a>.</div>
+<div class="bar aud"><b>Contacts and consent:</b> the audience under everything. Every send checks consent and quiet hours first. <a href="#contacts">See contacts and privacy</a>.</div>
+</div>
+</section>
+
+<section class="wf" id="inbox" aria-labelledby="inbox-h">
+<div class="num">Used by every approval</div>
+<h2 id="inbox-h">How approvals work (the Inbox)</h2>
+<p>Plans, campaigns, content, social posts and big sends all follow this same pattern. Learn it once and you know them all.</p>
+<div class="dia" id="d-inbox"></div>
+<div class="cols">
+<div><h3>Who does what</h3><ul class="who">
+<li><b>The requester</b> (the person who submitted) can <b>withdraw</b> the request while it waits, or after it was sent back. After a send back they edit and <b>submit again</b>.</li>
+<li><b>The approver</b> (Owner or Marketing manager) can <b>approve</b>, <b>send back with a note</b>, or <b>reject</b>.</li>
+<li>Nobody can approve their own request, even the Owner.</li>
+<li>An approver can approve only up to their own limits (audience size and spend). A bigger request needs someone with higher limits.</li>
+<li>Every decision, with its note, is kept in the history of the record and in the audit log.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>I noticed a mistake after submitting.</b> Withdraw it from the Inbox or from the record. It goes back to draft. Fix it, then submit again.</li>
+<li><b>The approver sent it back.</b> Their note is shown on the record. Edit, then submit again. The same request continues.</li>
+<li><b>It was rejected.</b> The request is closed. You can rework the record and submit a new request.</li>
+<li><b>The approver is away.</b> Any other person with approval rights and high enough limits can decide.</li>
+</ul></div>
+</div>
+<p class="where">Where: <b>Inbox</b> in the left menu. Each request has <b>Open the record</b> to jump to the plan, campaign, content or send.</p>
+</section>
+
+<section class="wf" id="plan" aria-labelledby="plan-h">
+<div class="num">Plan · first approval</div>
+<h2 id="plan-h">Marketing plan: from draft to approved</h2>
+<p>A plan holds the period, the goals and the budget lines. A Marketing manager makes it, by hand or with <b>Draft with AI</b>, and the Owner approves it. An approved plan is locked. Campaigns then spend from its budget lines.</p>
+<div class="dia" id="d-plan"></div>
+<div class="cols">
+<div><h3>Who does what</h3><ul class="who">
+<li><b>Marketing manager:</b> creates the plan, sets goals and budget lines, submits, withdraws, edits after a send back, uses Replan with AI.</li>
+<li><b>Owner</b> (or another manager, never the one who submitted): approves, sends back with a note, or rejects.</li>
+<li><b>Before submitting:</b> the budget lines must add up exactly to the total. If they don't, <b>Fit the lines to the total</b> scales them for you.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>The Owner sends it back: "keep it within 5,00,000".</b> The note shows in a banner on the plan. Click <b>Edit the budget</b>, change the total, click <b>Fit the lines to the total</b>, then <b>Submit</b> again.</li>
+<li><b>I'd rather start again from scratch.</b> On the sent-back plan, click <b>Replan with AI</b>. It opens a new AI draft with the same period and the Owner's note. When you use it, the old draft is archived for you.</li>
+<li><b>I want to change something while it waits.</b> <b>Withdraw</b> it. The plan returns to draft. Edit it, or archive it and create a new one, then submit.</li>
+<li><b>The Owner rejects it.</b> The plan returns to draft. Rework it and submit again, or archive it.</li>
+<li><b>The period is over.</b> <b>Close</b> the approved plan. Closed and archived plans stay readable for reports.</li>
+</ul></div>
+</div>
+<p class="where">Where: <b>Plan</b> in the left menu → the plan → tabs <b>Goals</b>, <b>Budget</b>, <b>History</b>. New plans: <b>New plan</b> or <b>Draft with AI</b>.</p>
+</section>
+
+<section class="wf" id="plan-change" aria-labelledby="plan-change-h">
+<div class="num">Plan · after approval</div>
+<h2 id="plan-change-h">Changing an approved plan (change request)</h2>
+<p>An approved plan can't be edited directly. You ask for a change. That makes a new version, and the approved version stays live until the new one is approved.</p>
+<div class="dia" id="d-plan-change"></div>
+<div class="cols">
+<div><h3>Who does what</h3><ul class="who">
+<li><b>Marketing manager:</b> clicks <b>Request a change</b> and gives a reason. Edits the new version, then submits it or discards it.</li>
+<li><b>Owner:</b> decides on the new version just like the first approval.</li>
+<li>Campaigns keep spending against the live version the whole time.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>The change is rejected, or I withdraw it.</b> The new version is closed. The approved version stays exactly as it was.</li>
+<li><b>The change is sent back.</b> Edit the new version and submit it again.</li>
+<li><b>I changed my mind before submitting.</b> <b>Discard the change</b>. Nothing happens to the approved plan.</li>
+<li><b>The change is approved.</b> It becomes the live version. The old one is kept as "superseded" in History.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="campaign" aria-labelledby="campaign-h">
+<div class="num">Campaigns</div>
+<h2 id="campaign-h">Campaign: from idea to completed</h2>
+<p>A campaign groups the audience, budget, dates, channels and message. When you submit it, it is checked against your company's approval rules. Only campaigns that hit a rule go to the Inbox. The rest go ahead straight away.</p>
+<div class="dia" id="d-campaign"></div>
+<div class="cols">
+<div><h3>Approval is needed when</h3><ul class="who">
+<li>the company rule says <b>every campaign needs approval</b>, or</li>
+<li>the audience is <b>bigger</b> than the company's limit, or</li>
+<li>the budget is <b>more</b> than the company's limit, or</li>
+<li>the budget is more than what's <b>left on its plan budget line</b>, or</li>
+<li>you <b>change</b> an approved campaign's audience, budget, budget line, dates, channels, message or A/B tests (re-approval).</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>It was sent back or rejected.</b> It returns to draft with the note. Edit it and submit again.</li>
+<li><b>Results look bad mid-way.</b> <b>Pause</b> it, fix the activities, then <b>Resume</b>. You can also end it early with <b>Complete</b>.</li>
+<li><b>An A/B test needs a decision.</b> You pick the winner, or the system picks it when the test ends.</li>
+<li><b>It's finished.</b> <b>Archive</b> it to tidy the list. Its numbers stay in Analytics.</li>
+</ul></div>
+</div>
+<p class="where">Where: <b>Campaigns</b> → list or <b>Calendar</b>. Approval rules: <b>Settings → Approval rules</b> (Owner).</p>
+</section>
+
+<section class="wf" id="content" aria-labelledby="content-h">
+<div class="num">Content and asset library</div>
+<h2 id="content-h">Content: write, review, approve, reuse</h2>
+<p>Emails, messages, posts and landing copy are written here, by hand or with AI, and checked against the brand kit. Approved content is what campaigns and sends use.</p>
+<div class="dia" id="d-content"></div>
+<div class="cols">
+<div><h3>Who does what</h3><ul class="who">
+<li><b>Marketer:</b> writes or uses <b>Draft with AI</b>, checks the brand warnings, adds comments, submits.</li>
+<li><b>Approver:</b> approves, sends back with comments, or rejects.</li>
+<li>Each edit makes a new version, so the last approved version stays usable while a new one is reviewed.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>Sent back.</b> It returns to draft. Change it (a new version) and submit again.</li>
+<li><b>Rejected.</b> Start from it: <b>Duplicate</b>, change, submit.</li>
+<li><b>I want to pull it back while it waits.</b> <b>Withdraw</b>. It returns to draft.</li>
+<li><b>It's no longer used.</b> <b>Archive</b> it. You can restore it later.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="sends" aria-labelledby="sends-h">
+<div class="num">Email · WhatsApp · SMS · push</div>
+<h2 id="sends-h">Sending a message to many people</h2>
+<p>Every channel follows the same path. When you schedule, the system checks consent, quiet hours and sender rules for every contact. It also checks your send limit. Within your limit, the send goes straight to the queue. Over it, the send waits for approval in the Inbox.</p>
+<div class="dia" id="d-sends"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Contacts without consent, or inside quiet hours, are <b>left out</b> or held. They are never messaged.</li>
+<li>Your <b>send limit</b> (the most people you may send to without approval) is set per person by the Owner.</li>
+<li>When a send finishes, its final sent and total counts are stored and don't change.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>My audience is over my limit.</b> The send shows <b>Awaiting approval</b>. When it's approved it goes out at the scheduled time, or right away if that time has passed.</li>
+<li><b>The approver sends it back or rejects it.</b> The send returns to draft. Make the audience smaller or ask again.</li>
+<li><b>I need to stop it.</b> <b>Cancel</b> works while it waits for approval or is scheduled. Cancelling also withdraws the approval request.</li>
+<li><b>Some messages failed.</b> The send's page shows who failed and why.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="social" aria-labelledby="social-h">
+<div class="num">Social media</div>
+<h2 id="social-h">Social post: from draft to published</h2>
+<p>Every social post is approved before it goes out, because it is public. After approval the system publishes it to each connected account at the chosen time.</p>
+<div class="dia" id="d-social"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Brand and text checks run when you submit. A blocking problem must be fixed first.</li>
+<li>You can choose <b>Publish as soon as approved</b> or a time.</li>
+<li>Replies and mentions arrive in the social inbox. Spikes in mentions raise an alert.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>Sent back or withdrawn.</b> Back to draft. Edit and submit again.</li>
+<li><b>Rejected.</b> You can still edit it and submit it again.</li>
+<li><b>Publishing failed</b> (for example, the account token expired). You get an alert in the Inbox. Reconnect the account and try again.</li>
+<li><b>Plans changed.</b> <b>Cancel</b> it while it waits for approval or is scheduled.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="journeys" aria-labelledby="journeys-h">
+<div class="num">Journeys and automation</div>
+<h2 id="journeys-h">Journeys: automatic follow-ups</h2>
+<p>A journey is a set of steps (wait, check, send, branch) that runs by itself for each person who enters it. The first picture shows the journey. The second shows one person going through it.</p>
+<div class="dia" id="d-journey"></div>
+<div class="dia" id="d-journey-person"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Every message in a journey passes the same consent and quiet-hour checks as a normal send.</li>
+<li><b>Pause</b> holds everyone where they are. <b>Resume</b> carries on.</li>
+<li><b>Stop</b> is final: everyone inside leaves the journey.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>The customer already did what we wanted</b> (for example, bought). They meet the <b>goal</b> and leave early. No more messages.</li>
+<li><b>They match an exit rule</b> (for example, they unsubscribed). They leave the journey.</li>
+<li><b>A step can't send</b> (no consent). That step is skipped or blocked for that person, and the rest continues.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="leads" aria-labelledby="leads-h">
+<div class="num">Lead generation</div>
+<h2 id="leads-h">Leads: captured, scored, worked, won</h2>
+<p>Leads come in from forms, landing pages, ad lead forms and missed calls. Each one is checked, scored and put on the pipeline for the team to work.</p>
+<div class="dia" id="d-leads"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Spam and duplicates are caught when the lead arrives. A duplicate updates the contact that already exists.</li>
+<li>The lead score rises with activity, such as opens, visits and form fills.</li>
+<li>If nobody acts on a new lead in time, an <b>SLA alert</b> goes to the Inbox.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>A lead goes cold.</b> Mark it <b>Lost</b> with a reason. A journey can try to win it back later.</li>
+<li><b>We use WHIN-CRM too.</b> Qualified leads can be handed over. Without CRM, the pipeline here is enough.</li>
+<li><b>The person asked to be erased.</b> Their form entries are held and erased with their contact.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="contacts" aria-labelledby="contacts-h">
+<div class="num">Contacts, segments, consent</div>
+<h2 id="contacts-h">Contacts, consent and privacy requests</h2>
+<p>Contacts come in by import, by form, at events and from leads. Each one has a consent record per purpose and channel. That record decides who may be messaged. People can also ask to see or erase their data.</p>
+<div class="dia" id="d-consent"></div>
+<div class="dia" id="d-privacy"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li><b>Segments</b> are saved filters. They always include only contacts who may be reached. Including people without consent is an Owner-only right.</li>
+<li>Privacy requests have a legal due date. If one is close to its due date, an alert goes to the Inbox.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>Someone unsubscribes.</b> Their consent becomes <b>Withdrawn</b> at once. Every send, journey and survey skips them from then on.</li>
+<li><b>We can't tell who is asking.</b> The request waits in <b>Needs identity check</b> until you confirm who they are.</li>
+<li><b>The request is not valid.</b> <b>Reject</b> it with a reason. The reason is kept.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="events" aria-labelledby="events-h">
+<div class="num">Events and webinars</div>
+<h2 id="events-h">Events: publish, register, check in, follow up</h2>
+<div class="dia" id="d-events"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Registrants confirm their email first. Then they get a ticket with a QR code.</li>
+<li>When the event is full, new people join the <b>waitlist</b>. They move up automatically when a seat frees.</li>
+<li>Check-in at the door is a scan of the QR code. After the event, follow-ups go to attendees and to no-shows.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>A registrant cancels.</b> Their seat goes to the first person on the waitlist.</li>
+<li><b>We cancel the event.</b> All registrants are told.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="surveys" aria-labelledby="surveys-h">
+<div class="num">Surveys and feedback</div>
+<h2 id="surveys-h">Surveys: ask, collect, act</h2>
+<div class="dia" id="d-surveys"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Invitations respect consent and frequency limits. People asked too recently are <b>throttled</b>, not asked again.</li>
+<li>Answers feed scores (NPS, CSAT), and they can start a journey, for example a follow-up for low scores.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>We have enough answers.</b> <b>Close</b> the survey. The link stops taking answers. Results stay.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="loyalty" aria-labelledby="loyalty-h">
+<div class="num">Loyalty and referrals</div>
+<h2 id="loyalty-h">Loyalty points and referrals</h2>
+<div class="dia" id="d-loyalty"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li>Points are earned on purchases and actions, and spent on rewards.</li>
+<li>A referral rewards the person who referred once their friend signs up or buys.</li>
+<li>Suspicious referrals, such as the same device or address, are <b>flagged</b> for a person to review.</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>The purchase is refunded.</b> The points are taken back. If it was a referral purchase within the time limit, the reward is <b>reversed</b>.</li>
+<li><b>A reward is not used in time.</b> It <b>expires</b>.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="ai" aria-labelledby="ai-h">
+<div class="num">AI and Autopilot</div>
+<h2 id="ai-h">AI drafts, Autopilot and ads suggestions</h2>
+<p>AI is on for everything. It never acts on its own: it drafts or proposes, and a person decides. There are three patterns.</p>
+<div class="dia" id="d-ai-draft"></div>
+<div class="dia" id="d-autopilot"></div>
+<div class="dia" id="d-ads"></div>
+<div class="cols">
+<div><h3>Good to know</h3><ul class="who">
+<li><b>Draft with AI</b> is on plans, segments, content and alt text. You always see the draft before anything is saved.</li>
+<li><b>Autopilot</b> looks at results and proposes next steps in the Inbox. An approver decides.</li>
+<li>Personal details are hidden from AI when PII redaction is on (<b>Settings → AI</b>).</li>
+</ul></div>
+<div><h3>What if…</h3><ul class="sc">
+<li><b>An approved Autopilot step turned out wrong.</b> <b>Undo</b> it.</li>
+<li><b>A newer proposal arrives.</b> Older ones that nobody decided on are <b>withdrawn</b> automatically.</li>
+<li><b>An ads suggestion is out of date</b> (the campaign changed). It is marked outdated and can't be applied.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="wf" id="alerts" aria-labelledby="alerts-h">
+<div class="num">Inbox notices</div>
+<h2 id="alerts-h">Alerts that come to you</h2>
+<p>Some Inbox items are notices, not approvals. You read them and act if needed. You can't approve or reject a notice.</p>
+<div class="dia" id="d-alerts"></div>
+<div class="tbl"><table>
+<thead><tr><th>Alert</th><th>Why it comes</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Weekly report</td><td>Every week: results against the plan's goals</td><td>Read it, then share it or act on it</td></tr>
+<tr><td>Budget pacing</td><td>Spend is running ahead of or behind the plan</td><td>Move budget or adjust campaigns</td></tr>
+<tr><td>Ads pacing / conversions</td><td>An ad account is over- or under-spending, or conversions stopped arriving</td><td>Check the ad account</td></tr>
+<tr><td>Account needs reconnecting</td><td>A social or ads account's access expired</td><td><b>Settings → Integrations</b> → Reconnect</td></tr>
+<tr><td>Publishing / reply failed</td><td>A social post or reply could not go out</td><td>Open it and try again</td></tr>
+<tr><td>Mention spike</td><td>Social listening saw an unusual jump</td><td>Look at the mentions</td></tr>
+<tr><td>Lead SLA</td><td>A new lead was not worked in time</td><td>Assign it or work it</td></tr>
+<tr><td>Privacy request due</td><td>A request's legal due date is near</td><td>Complete or reject it</td></tr>
+<tr><td>AI budget / score drift</td><td>AI use is near its limit, or lead scores changed a lot</td><td>Review the settings</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="wf" id="roles" aria-labelledby="roles-h">
+<div class="num">Team</div>
+<h2 id="roles-h">Who can do what</h2>
+<p>Each team member has one role. The Owner invites people, sets their role and sets each person's approval and send limits.</p>
+<div class="tbl"><table>
+<thead><tr><th>Task</th><th>Owner</th><th>Marketing manager</th><th>Marketer</th><th>Agency</th><th>Viewer</th></tr></thead>
+<tbody>
+<tr><td>See plans, campaigns, results</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Own brands</td><td class="y">Yes</td></tr>
+<tr><td>Make and submit plans and budgets</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">View only</td><td class="n">No</td><td class="n">No</td></tr>
+<tr><td>Make campaigns, content, sends, posts</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Own brands</td><td class="n">No</td></tr>
+<tr><td>Approve or send back (not your own)</td><td class="y">Yes</td><td class="y">Yes, within limits</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+<tr><td>Decide Autopilot proposals</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+<tr><td>Invite people, set roles and limits</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+<tr><td>Set up AI assistants and agents</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+</tbody></table></div>
+<p class="where">Where: <b>Settings → Team</b> for people and roles, <b>Settings → Approval limits</b> for limits.</p>
+</section>
+
+<p><a href="index.html">← Back to the full guide</a></p>
+</div>
+</main>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', W=204, H=100, BW=148, BH=54;
+  function el(name, attrs, parent){var n=document.createElementNS(NS,name);for(var k in attrs)n.setAttribute(k,attrs[k]);if(parent)parent.appendChild(n);return n;}
+  function lines(g, text, cx, cy, lh){var parts=text.split('\n');var t=el('text',{'text-anchor':'middle'},g);parts.forEach(function(p,i){var s=el('tspan',{x:cx,y:cy+(i-(parts.length-1)/2)*lh+4.5},t);s.textContent=p;});return t;}
+  var DIR={l:[-1,0],r:[1,0],t:[0,-1],b:[0,1]};
+  function draw(id, spec){
+    var host=document.getElementById(id); if(!host)return;
+    var w=spec.cols*W, h=spec.rows*H;
+    var svg=el('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-labelledby':id+'-t'});
+    svg.style.minWidth=Math.round(w*0.72)+'px';
+    el('title',{id:id+'-t'},svg).textContent=spec.title;
+    var defs=el('defs',{},svg);
+    ['m','a','s','ai'].forEach(function(k){var m=el('marker',{id:id+'-mk-'+k,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse',markerUnits:'userSpaceOnUse'},defs);m.setAttribute('markerWidth',11);m.setAttribute('markerHeight',11);el('path',{d:'M0,0 L10,5 L0,10 z','class':'mk-'+k},m);});
+    host.appendChild(svg);
+    if(svg.style.minWidth&&!host.nextElementSibling?.classList.contains('swipe')){var sw=document.createElement('p');sw.className='swipe';sw.textContent='Swipe sideways to see the whole picture.';host.after(sw);}
+    var edges=el('g',{},svg), labels=el('g',{},svg), nodes=el('g',{},svg);
+    var pos={};
+    spec.nodes.forEach(function(n){
+      var cx=n[2]*W+W/2, cy=n[3]*H+H/2, kind=n[4]||'state';
+      pos[n[0]]={c:n[2],r:n[3],cx:cx,cy:cy};
+      var g=el('g',{'class':'n n-'+kind},nodes);
+      el('rect',{x:cx-BW/2,y:cy-BH/2,width:BW,height:BH,rx:kind==='start'?BH/2:9},g);
+      lines(g,n[1],cx,cy,15);
+    });
+    function port(p,side,off){var x=p.cx,y=p.cy;if(side==='l')x-=BW/2;if(side==='r')x+=BW/2;if(side==='t')y-=BH/2;if(side==='b')y+=BH/2;if(side==='l'||side==='r')y+=off;else x+=off;return [x,y];}
+    spec.edges.forEach(function(e){
+      var a=pos[e[0]], b=pos[e[1]], o=e[4]||{}, kind=e[3]||'m', off=o.off||0;
+      var dc=b.c-a.c, dr=b.r-a.r, s1=o.from, s2=o.to;
+      if(!s1||!s2){
+        var hz = dr===0 || (dc!==0 && Math.abs(dc)>=Math.abs(dr));
+        if(hz){s1=s1||(dc>0?'r':'l');s2=s2||(dc>0?'l':'r');}
+        else{s1=s1||(dr>0?'b':'t');s2=s2||(dr>0?'t':'b');}
+      }
+      var p0=port(a,s1,off), p3=port(b,s2,off);
+      var dist=Math.hypot(p3[0]-p0[0],p3[1]-p0[1]), k=o.k||Math.max(24,dist*0.42);
+      var straight=(s1==='r'&&s2==='l'||s1==='l'&&s2==='r')&&Math.abs(p0[1]-p3[1])<1 || (s1==='b'&&s2==='t'||s1==='t'&&s2==='b')&&Math.abs(p0[0]-p3[0])<1;
+      var d1=DIR[s1], d2=DIR[s2];
+      var c1=[p0[0]+d1[0]*k,p0[1]+d1[1]*k], c2=[p3[0]+d2[0]*k,p3[1]+d2[1]*k];
+      var d=straight?('M'+p0+' L'+p3):('M'+p0+' C'+c1+' '+c2+' '+p3);
+      el('path',{d:d,'class':'e e-'+kind,'marker-end':'url(#'+id+'-mk-'+kind+')'},edges);
+      if(!e[2])return;
+      var mx=(p0[0]+3*c1[0]+3*c2[0]+p3[0])/8+(o.lx||0), my=(p0[1]+3*c1[1]+3*c2[1]+p3[1])/8+(o.ly||0);
+      if(straight){mx=(p0[0]+p3[0])/2+(o.lx||0);my=(p0[1]+p3[1])/2+(o.ly||0);}
+      var g=el('g',{'class':'lb lb-'+kind},labels);
+      var r=el('rect',{rx:4},g);
+      var t=lines(g,e[2],mx,my,14);
+      var bb=t.getBBox();
+      // A label wider than a short horizontal arrow sits just above it (or below, for the lower of a pair).
+      if(straight&&p0[1]===p3[1]&&!o.ly&&bb.width>Math.abs(p3[0]-p0[0])-16){var shift=(off>0?1:-1)*(BH/2+bb.height/2+4)-off;t.setAttribute('transform','translate(0,'+shift+')');r.setAttribute('transform','translate(0,'+shift+')');}
+      r.setAttribute('x',bb.x-4);r.setAttribute('y',bb.y-2);r.setAttribute('width',bb.width+8);r.setAttribute('height',bb.height+4);
+    });
+  }
+  var D={
+    'd-inbox':{title:'Approval pattern: draft, awaiting approval, then approved, sent back, rejected or withdrawn',cols:5,rows:3,nodes:[
+      ['draft','Draft\n(you prepare it)',0,1,'start'],['wait','Awaiting approval\nin the Inbox',1,1,'wait'],
+      ['ok','Approved\n→ it goes ahead',4,0,'good'],['back','Sent back\nwith a note',4,1,'back'],['rej','Rejected\n(request closed)',4,2,'stop'],
+      ['wd','Withdrawn\n→ back to draft',1,2,'stop']],
+      edges:[['draft','wait','Submit','m'],['wait','ok','Approve','a'],['wait','back','Send back + note','a',{off:-10}],['back','wait','Edit, submit again','m',{off:10}],
+      ['wait','rej','Reject','a'],['wait','wd','Withdraw','m'],['wd','draft','Edit','s',{from:'l',to:'b'}]]},
+    'd-plan':{title:'Marketing plan from draft to approved, with send back, withdraw, reject, Replan with AI, close and archive',cols:5,rows:4,nodes:[
+      ['new','New plan\nor Draft with AI',0,1,'start'],['draft','Draft\ngoals + budget lines',1,1],
+      ['wait','Awaiting approval\n(Owner)',3,1,'wait'],['ok','Approved\nlocked and live',4,1,'good'],
+      ['rej','Rejected',3,0,'stop'],['back','Sent back\nnote on the plan',3,2,'back'],
+      ['replan','Replan with AI\nnew draft',2,3,'ai'],['arch','Archived',0,3,'stop'],['closed','Closed\n(period over)',4,2,'stop']],
+      edges:[['new','draft','','m'],['draft','wait','Submit (lines must\nadd up to the total)','m',{off:-12,ly:-24}],['wait','draft','Withdraw','m',{off:12,ly:12}],
+      ['wait','ok','Approve','a'],['wait','rej','Reject','a'],['wait','back','Send back','a'],
+      ['rej','draft','back to draft','s',{from:'l',to:'t'}],
+      ['back','draft','Edit budget / goals,\nFit the lines, submit','m',{from:'l',to:'b',lx:16,ly:18}],['back','replan','Replan with AI','ai',{from:'b',to:'r',lx:8}],['replan','arch','old draft archived','s'],
+      ['draft','arch','Archive','m',{from:'b',to:'t',off:-40,lx:-8}],['ok','closed','Close','m']]},
+    'd-plan-change':{title:'Changing an approved plan with a change request',cols:5,rows:3,nodes:[
+      ['live','Approved plan v1\nstays live',0,1,'good'],['cr','Change request\nv2 draft',1,1],['wait','v2 awaiting\napproval',2,1,'wait'],
+      ['ok','v2 live\nv1 superseded',4,1,'good'],['rej','v2 closed\nv1 stays live',4,0,'stop'],['back','v2 sent back',4,2,'back'],['disc','Discarded\nv1 stays live',1,2,'stop']],
+      edges:[['live','cr','Request a change','m'],['cr','wait','Submit','m'],['wait','ok','Approve','a'],['wait','rej','Reject (approver)\nor Withdraw (you)','a'],
+      ['wait','back','Send back','a'],['back','cr','Edit v2','m',{from:'l',to:'b',k:30,lx:30,ly:8}],['cr','disc','Discard','m']]},
+    'd-campaign':{title:'Campaign: draft, approval rules, scheduled, running, paused, completed, archived',cols:6,rows:3,nodes:[
+      ['draft','Draft\naudience · budget',0,1,'start'],['chk','Approval rules\nchecked',1,1,'check'],['wait','Awaiting approval',2,0,'wait'],
+      ['sched','Scheduled',3,1],['run','Running',4,1,'good'],['pause','Paused',4,2,'wait'],['done','Completed',5,1,'good'],['arch','Archived',5,2,'stop']],
+      edges:[['draft','chk','Submit','m'],['chk','wait','A rule is hit','s'],['chk','sched','No rule hit','s'],['wait','sched','Approve','a'],
+      ['wait','draft','Send back / reject /\nwithdraw','a',{from:'l',to:'t',lx:-18,ly:-6}],['sched','run','Start date','s'],
+      ['run','pause','Pause','m',{off:-30,lx:-26}],['pause','run','Resume','m',{off:30,lx:28}],['run','done','Complete','m'],
+      ['done','arch','Archive','m'],['pause','arch','Archive','m']]},
+    'd-content':{title:'Content: draft, awaiting approval, approved, sent back or rejected',cols:5,rows:3,nodes:[
+      ['draft','Draft\nwrite or Draft with AI',0,1,'start'],['chk','Brand kit\nchecks',1,1,'check'],['wait','Awaiting approval',2,1,'wait'],
+      ['ok','Approved\nready for campaigns',4,0,'good'],['rej','Rejected',4,2,'stop'],['arch','Archived\n(can restore)',4,1,'stop']],
+      edges:[['draft','chk','','m'],['chk','wait','Submit','m'],['wait','ok','Approve','a'],['wait','rej','Reject','a'],
+      ['wait','draft','Send back / Withdraw\n→ edit (new version)','a',{from:'b',to:'b',k:50,ly:-4}],['ok','arch','Archive','m']]},
+    'd-sends':{title:'Send: draft, checks, approval when over the limit, scheduled, sending, sent',cols:6,rows:3,nodes:[
+      ['draft','Draft send\naudience + message',0,1,'start'],['chk','Checks: consent,\nquiet hours, your limit',1,1,'check'],
+      ['wait','Awaiting approval\n(over your limit)',2,0,'wait'],['sched','Scheduled',3,1],['sending','Sending',4,1],['sent','Sent\nfinal counts kept',5,1,'good'],
+      ['failed','Failed',5,2,'stop'],['canc','Cancelled',3,2,'stop']],
+      edges:[['draft','chk','Schedule','m'],['chk','sched','Within your limit','s'],['chk','wait','Over your limit','s'],['wait','sched','Approve','a'],
+      ['wait','draft','Send back / reject','a',{from:'l',to:'t',lx:-18,ly:-6}],['sched','sending','Send time','s'],['sending','sent','','s'],['sending','failed','','s',{from:'b',to:'l'}],
+      ['sched','canc','Cancel','m']]},
+    'd-social':{title:'Social post: draft, approval, scheduled, publishing, published or failed',cols:6,rows:3,nodes:[
+      ['draft','Draft\ntext per network',0,1,'start'],['chk','Brand + text\nchecks',1,1,'check'],['wait','Awaiting approval',2,1,'wait'],
+      ['rej','Rejected\n(can edit again)',2,2,'stop'],['sched','Scheduled',3,1],['pub','Publishing',4,1],['done','Published',5,1,'good'],
+      ['fail','Failed\n→ alert in Inbox',5,2,'back'],['canc','Cancelled',3,0,'stop']],
+      edges:[['draft','chk','Submit','m'],['chk','wait','','s'],['wait','sched','Approve','a'],['wait','rej','Reject','a'],
+      ['wait','draft','Send back / Withdraw','a',{from:'t',to:'t',k:30,ly:-4}],['rej','draft','Edit, submit again','m',{from:'l',to:'b'}],
+      ['sched','pub','Publish time','s'],['pub','done','','s'],['pub','fail','','s',{from:'b',to:'l'}],['sched','canc','Cancel','m'],['fail','sched','Reconnect + retry','m',{from:'l',to:'b',lx:-6}]]},
+    'd-journey':{title:'A journey: draft, live, paused, stopped',cols:5,rows:2,nodes:[
+      ['draft','Draft\nbuild the steps',0,0,'start'],['live','Live\npeople enter',2,0,'good'],['pause','Paused\neveryone holds',2,1,'wait'],['stop','Stopped\n(final)',4,0,'stop']],
+      edges:[['draft','live','Publish','m'],['live','pause','Pause','m',{off:-30,lx:-26}],['pause','live','Resume','m',{off:30,lx:28}],['live','stop','Stop','m'],['pause','stop','Stop','m']]},
+    'd-journey-person':{title:'One person in a journey: enters, goes through the steps, then completes, meets the goal, exits or is stopped',cols:5,rows:3,nodes:[
+      ['trig','Trigger\ne.g. signs up, buys',0,1,'start'],['act','In the journey\nwait · check · send',1,1],['chk','Each message:\nconsent + quiet hours',2,0,'check'],
+      ['comp','Completed\nall steps done',4,1,'good'],['goal','Goal met\nleaves early',4,0,'good'],['exit','Exited\nmatched an exit rule',4,2,'stop'],['stop','Stopped\njourney stopped',2,2,'stop']],
+      edges:[['trig','act','Enters','s'],['act','chk','','s',{from:'t',to:'l'}],['act','comp','Last step','s'],['act','goal','Did the goal','s',{from:'r',to:'l',lx:10}],['act','exit','Exit rule','s',{from:'r',to:'l',lx:10}],['act','stop','','m']]},
+    'd-leads':{title:'Lead: captured from a source, checked, then new, working, qualified, won or lost',cols:6,rows:3,nodes:[
+      ['src','Form · landing page\nad form · missed call',0,1,'start'],['chk','Spam and\nduplicate check',1,1,'check'],['spam','Spam / duplicate\n(merged)',1,2,'stop'],
+      ['new','New\nscored + assigned',2,1],['work','Working',3,1],['qual','Qualified',4,1,'good'],['won','Won',5,1,'good'],['lost','Lost\nwith a reason',3,2,'stop'],['sla','SLA alert\nin the Inbox',2,0,'wait']],
+      edges:[['src','chk','Arrives','s'],['chk','new','OK','s'],['chk','spam','','s'],['new','sla','Not worked in time','s'],['new','work','Pick up','m'],['work','qual','Qualify','m'],['qual','won','Won','m'],
+      ['work','lost','Lost','m'],['qual','lost','','m',{from:'b',to:'r'}]]},
+    'd-consent':{title:'Consent record for one contact and one purpose',cols:5,rows:2,nodes:[
+      ['in','Import · form · event\n· lead · referral',0,0,'start'],['given','Consent given\ncan be messaged',2,0,'good'],['wd','Withdrawn\nunsubscribed',4,0,'stop'],['obj','Objected\n(no profiling)',4,1,'stop'],['none','No consent\nleft out of sends',2,1,'stop']],
+      edges:[['in','given','Opt-in recorded','s'],['in','none','No opt-in','s'],['given','wd','Unsubscribe','m'],['given','obj','Objects','m'],['none','given','Opts in later','m',{off:0,lx:-34}]]},
+    'd-privacy':{title:'Privacy request: confirmation, identity check, in progress, completed or rejected',cols:5,rows:3,nodes:[
+      ['ask','Person asks\nsee or erase my data',0,1,'start'],['conf','Awaiting\nconfirmation',1,0,'wait'],['id','Needs identity\ncheck',1,2,'wait'],
+      ['new','New',2,1],['prog','In progress',3,1],['done','Completed\nexport sent / erased',4,0,'good'],['rej','Rejected\nwith a reason',4,2,'stop']],
+      edges:[['ask','conf','By email link','s'],['ask','id','Other route','s'],['conf','new','Confirms','s'],['id','new','You verify','m'],['new','prog','Start','m'],['prog','done','Complete','m'],['prog','rej','Reject','m']]},
+    'd-events':{title:'Event and registration flow',cols:6,rows:3,nodes:[
+      ['draft','Event draft',0,0,'start'],['pub','Published\nregistration open',1,0,'good'],['canc','Event cancelled',2,0,'stop'],
+      ['reg','Someone registers',0,2,'start'],['mail','Awaiting email\nconfirmation',1,2,'wait'],['ok','Confirmed\nticket + QR',3,2,'good'],['wait','Waitlisted\n(event full)',2,1,'wait'],
+      ['in','Checked in\nat the door',4,2,'good'],['fu','Follow-up\nattendees / no-shows',5,2],['rc','Registration\ncancelled',4,1,'stop']],
+      edges:[['draft','pub','Publish','m'],['pub','canc','Cancel','m'],['reg','mail','','s'],['mail','ok','Confirms, seat free','s'],['mail','wait','Event full','s'],['wait','ok','Seat frees','s'],
+      ['ok','in','QR scanned','m'],['in','fu','After the event','s'],['ok','rc','Cancels: seat goes\nto the waitlist','m',{from:'t',to:'l',lx:-10}]]},
+    'd-surveys':{title:'Survey and invitation flow',cols:6,rows:2,nodes:[
+      ['draft','Survey draft',0,0,'start'],['act','Active\ntaking answers',2,0,'good'],['closed','Closed',4,0,'stop'],['arch','Archived',5,0,'stop'],
+      ['inv','Invitation',2,1],['sent','Sent',3,1],['ans','Answered\n→ score, journey',4,1,'good'],['thr','Throttled / blocked\n(asked recently,\nno consent)',1,1,'stop']],
+      edges:[['draft','act','Activate','m'],['act','closed','Close','m'],['closed','arch','Archive','m'],['act','inv','Invite','s'],['inv','sent','Checks OK','s'],['inv','thr','','s'],['sent','ans','Replies','s']]},
+    'd-loyalty':{title:'Loyalty points, rewards and referrals',cols:6,rows:4,nodes:[
+      ['buy','Purchase\nor action',0,0,'start'],['pts','Points earned',1,0,'good'],['rw','Reward issued',2,0],['used','Used',3,0,'good'],['exp','Expired /\ncancelled',3,1,'stop'],
+      ['ref','Friend signs up\nwith a referral link',0,3,'start'],['su','Signed up',1,3],['flag','Flagged\nfor review',2,2,'wait'],['rwd','Rewarded',3,3,'good'],['revd','Reversed\n(refund in time)',5,3,'stop'],['rjd','Rejected',3,2,'stop']],
+      edges:[['buy','pts','','s'],['pts','rw','Redeem','m'],['rw','used','','m'],['rw','exp','Not used in time','s',{from:'b',to:'l'}],
+      ['ref','su','','s'],['su','rwd','Qualifies','s'],['su','flag','Looks suspicious','s'],['flag','rwd','Approve','a'],['flag','rjd','Reject','a'],['rwd','revd','Refund','s']]},
+    'd-ai-draft':{title:'Draft with AI: you ask, AI drafts, you review',cols:5,rows:1.5,nodes:[
+      ['ask','You ask\nDraft with AI',0,0,'start'],['ai','AI drafts\nplan · segment · content',1,0,'ai'],['rev','You review\nand edit',2,0],['use','Use it\nsaved as a draft',4,0,'good']],
+      edges:[['ask','ai','','m'],['ai','rev','Suggests','ai'],['rev','use','Use','m'],['rev','ai','Try again','m',{from:'b',to:'b',k:36}]]},
+    'd-autopilot':{title:'Autopilot proposal: proposed, approved, undone, skipped or withdrawn',cols:5,rows:3,nodes:[
+      ['res','Results\nand goals',0,1,'start'],['prop','Proposal\nin the Inbox',1,1,'ai'],['ok','Approved\nAutopilot acts',3,0,'good'],['undo','Undone',4,0,'stop'],
+      ['skip','Skipped',3,1,'stop'],['wd','Withdrawn\nnewer proposal',3,2,'stop']],
+      edges:[['res','prop','Proposes','ai'],['prop','ok','Approve','a'],['ok','undo','Undo','m'],['prop','skip','Skip','a'],['prop','wd','','s']]},
+    'd-ads':{title:'Ads suggestion: suggested, applied, dismissed, undone or outdated',cols:5,rows:2,nodes:[
+      ['sug','Ads suggestion\ne.g. move budget',0,0,'ai'],['app','Applied',2,0,'good'],['undo','Undone',4,0,'stop'],['dis','Dismissed',2,1,'stop'],['out','Outdated /\nrefused',0,1,'stop']],
+      edges:[['sug','app','Apply','m'],['app','undo','Undo','m'],['sug','dis','Dismiss','m'],['sug','out','Campaign changed','s']]},
+    'd-alerts':{title:'An alert is a notice: it arrives, you read it and act',cols:5,rows:1,nodes:[
+      ['ev','Something happens\n(pacing, failure, due date)',0,0,'start'],['in','Notice in\nyour Inbox',2,0,'wait'],['act','You open the record\nand act',4,0,'good']],
+      edges:[['ev','in','System raises it','s'],['in','act','Open','m']]}
+  };
+  function drawAll(){for(var id in D){var h=document.getElementById(id);if(h)h.textContent='';draw(id,D[id]);}}
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawAll);else drawAll();
+  var b=document.getElementById('theme');
+  function sync(){var d=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);b.textContent=d?'Light mode':'Dark mode';b.setAttribute('aria-pressed',String(d));}
+  b.addEventListener('click',function(){var d=b.getAttribute('aria-pressed')!=='true';document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('whin-mkt-theme',d?'dark':'light')}catch(e){}sync();});
+  sync();
+})();
+</script>
+</body>
+</html>
