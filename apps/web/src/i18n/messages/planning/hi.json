@@ -167,5 +167,8 @@
   "planning.tree.campaign": "कैंपेन",
   "planning.tree.progress": "अभी {value} ({percent} %)",
   "planning.goal.now": "अभी",
-  "planning.removedSpendWarning": "यह बदलाव {line} को हटाता है, जिस पर {spent} का ख़र्च टैग है। मंज़ूरी के बाद यह ख़र्च प्लान में \"हटाई गई लाइनों पर ख़र्च\" के रूप में रहेगा; इसे बजट और ख़र्च → बिना टैग में किसी दूसरी लाइन पर टैग करें।"
+  "planning.removedSpendWarning": "यह बदलाव {line} को हटाता है, जिस पर {spent} का ख़र्च टैग है। मंज़ूरी के बाद यह ख़र्च प्लान में \"हटाई गई लाइनों पर ख़र्च\" के रूप में रहेगा; इसे बजट और ख़र्च → बिना टैग में किसी दूसरी लाइन पर टैग करें।",
+  "planning.returned.sentBack": "{name} ने {when} को वापस भेजा",
+  "planning.returned.rejected": "{name} ने {when} को अस्वीकार किया",
+  "planning.returned.next": "बदलाव करें और इसे फिर से मंज़ूरी के लिए भेजें।"
 }

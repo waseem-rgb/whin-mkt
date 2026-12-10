@@ -6,6 +6,8 @@
 .plan-strong { font-weight: 600; }
 .plan-source { color: var(--text-2); font-size: var(--fs-12, 12px); margin: 0; }
 .plan-banner { background: var(--surface-2); border-inline-start: 4px solid var(--brand); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md, 8px); margin-block: 0 var(--sp-4); }
+.plan-banner-returned { display: grid; gap: var(--sp-2); border-inline-start-color: var(--warning); }
+.plan-returned-note { margin: 0; padding-inline-start: var(--sp-3); border-inline-start: 2px solid var(--border); white-space: pre-wrap; }
 .plan-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--sp-4); }
 .plan-goal { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--surface); }
 .plan-goal-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2); align-items: baseline; }

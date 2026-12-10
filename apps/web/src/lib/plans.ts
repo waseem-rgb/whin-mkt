@@ -21,6 +21,8 @@ export type Version = {
   taxNote: string;
   reason: string | null;
   inboxRequestId: string | null;
+  /** Sent back or rejected in the Inbox: who, when and their note. */
+  returned: { event: 'sent_back' | 'rejected'; by: string; at: string; comment: string | null } | null;
   goals: Goal[];
   lines: Line[];
   allocated: string;
@@ -57,7 +59,7 @@ export type Plan = Omit<PlanSummary, 'total' | 'allocated'> & {
   removedLinesWithSpend?: { slotId: string; label: string; committed: string; actual: string; spent: string }[];
   can: { edit: boolean; editBudget: boolean; submit: boolean; requestChange: boolean; discardChange: boolean; close: boolean; archive: boolean };
 };
-export type HistoryItem = { id: string; version: number | null; event: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; actor: { id: string; name: string } | null; occurredAt: string };
+export type HistoryItem = { id: string; version: number | null; event: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; actor: { id: string; name: string } | null; comment?: string | null; occurredAt: string };
 export type Hierarchy = {
   company: { name: string; currency: string };
   brand: { id: string; name: string } | null;

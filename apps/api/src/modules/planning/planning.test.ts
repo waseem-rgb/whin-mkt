@@ -176,7 +176,10 @@ describe('Marketing plans over the API (M03-01, M03-02)', () => {
     await owner.post(`/v1/inbox/${second.pending.inboxRequestId}/send-back`).send({ comment: 'Name the spring campaign' }).expect(200);
     now = (await manager.get(`/v1/plans/${plan.id}`).expect(200)).body;
     expect(now).toMatchObject({ editing: 'pending', version: { number: 1 } });
+    // The person who asked sees who sent it back, when, and the note, on the plan itself.
+    expect(now.pending.returned).toEqual({ event: 'sent_back', by: expect.any(String), at: expect.any(String), comment: 'Name the spring campaign' });
     const third = (await manager.post(`/v1/plans/${plan.id}/submit`).send({}).expect(200)).body;
+    expect(third.pending.returned).toBeNull();
     // The sent-back request is outdated: submitted again in the Inbox, approving it is refused.
     await manager.post(`/v1/inbox/${second.pending.inboxRequestId}/resubmit`).send({}).expect(200);
     expect((await owner.post(`/v1/inbox/${second.pending.inboxRequestId}/approve`).send({}).expect(409)).body.error.code).toBe('plan_request_outdated');
@@ -188,6 +191,7 @@ describe('Marketing plans over the API (M03-01, M03-02)', () => {
     const history = (await viewer.get(`/v1/plans/${plan.id}/history`).expect(200)).body.items;
     const events = history.map((h: { event: string }) => h.event);
     expect(events).toEqual(expect.arrayContaining(['created', 'submitted', 'approved', 'change_requested', 'updated', 'rejected', 'sent_back']));
+    expect(history.find((h: { event: string }) => h.event === 'sent_back')).toMatchObject({ comment: 'Name the spring campaign' });
     const replaced = history.find((h: { event: string; version: number }) => h.event === 'approved' && h.version === 3);
     expect(replaced.before.lines).toHaveLength(2);
     expect(replaced.before.lines[0].channel).toBe('email');

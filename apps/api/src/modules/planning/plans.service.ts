@@ -67,6 +67,7 @@ export type Version = {
   taxNote: string;
   reason: string | null;
   inboxRequestId: string | null;
+  returned: { event: 'sent_back' | 'rejected'; by: string; at: string; comment: string | null } | null;
   goals: Goal[];
   lines: Line[];
   allocated: string;
@@ -455,7 +456,8 @@ export class PlansService {
       if (!isChange) await client.query(`UPDATE planning.plans SET status = 'draft', updated_at = now() WHERE id = $1`, [plan.id]);
     }
     const actor = decider ? { userId: decider.userId, userName: decider.name } : null;
-    await this.history(client, plan.id, version.number, event, null, null, actor);
+    // The decider's note (e.g. "reduce the budget") is kept with the plan's history.
+    await this.history(client, plan.id, version.number, event, null, null, actor, decider?.comment ?? null);
   }
 
   private async forRequest(client: pg.PoolClient, request: RequestForType, strict = true): Promise<{ plan: PlanRow; version: VersionRow } | null> {
@@ -577,6 +579,17 @@ export class PlansService {
     );
     const lineList: Line[] = lines.rows.map((row) => ({ id: row.id, slotId: row.slot_id, period: row.period, campaignName: row.campaign_name, campaignId: row.campaign_id, channel: row.channel, amount: normaliseAmount(row.amount) }));
     const total = normaliseAmount(version.total_amount);
+    // A version sent back or rejected in the Inbox shows who decided, when, and their note on the plan.
+    const returned = version.inbox_request_id
+      ? (
+          await client.query<{ event: 'sent_back' | 'rejected'; actor_name: string; comment: string | null; occurred_at: Date }>(
+            `SELECT h.event, h.actor_name, h.comment, h.occurred_at FROM inbox.requests r
+               JOIN LATERAL (SELECT event, actor_name, comment, occurred_at FROM inbox.request_history WHERE request_id = r.id AND event IN ('sent_back', 'rejected') ORDER BY seq DESC LIMIT 1) h ON true
+              WHERE r.id = $1 AND r.status IN ('sent_back', 'rejected')`,
+            [version.inbox_request_id],
+          )
+        ).rows[0]
+      : undefined;
     return {
       id: version.id,
       number: version.number,
@@ -585,6 +598,7 @@ export class PlansService {
       taxNote: version.tax_note,
       reason: version.reason,
       inboxRequestId: version.inbox_request_id,
+      returned: returned ? { event: returned.event, by: returned.actor_name, at: returned.occurred_at.toISOString(), comment: returned.comment } : null,
       goals: goals.rows.map((row) => ({ id: row.id, metric: row.metric, label: row.label, target: normaliseAmount(row.target), targetDate: row.target_date, brandId: row.brand_id, channel: row.channel })),
       lines: lineList,
       ...reconcile(total, lineList),
