@@ -15,7 +15,7 @@ export type { AdAccountChoice, PlatformCampaign };
 export type TokenSet = { accessToken: string; refreshToken: string | null; expiresAt: Date; scopes: string[] };
 export type SyncFailure = 'token_expired' | 'access_revoked' | 'billing_issue' | 'rate_limited' | 'temporary';
 export type CampaignsAnswer = { ok: true; campaigns: PlatformCampaign[] } | { ok: false; code: SyncFailure };
-export type AudienceFailure = 'token_expired' | 'access_revoked' | 'terms_not_accepted' | 'source_too_small' | 'not_supported' | 'temporary';
+export type AudienceFailure = 'token_expired' | 'access_revoked' | 'terms_not_accepted' | 'source_too_small' | 'not_supported' | 'temporary' | 'region_not_allowed';
 export type AudienceAnswer = { ok: true; audienceId: string; size: number } | { ok: false; code: AudienceFailure };
 export type MembersAnswer = { ok: true; size: number } | { ok: false; code: AudienceFailure };
 /** What the mock platform was asked (counts and hashes only), so tests and the hand test can see removals. */

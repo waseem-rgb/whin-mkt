@@ -158,6 +158,7 @@
   "channels.gate.refused": "Would not be sent:",
   "channels.gate.reason.emailProviderNotSet": "The brand has no email provider.",
   "channels.gate.reason.emailProviderNotConnected": "The live provider has not passed its test.",
+  "channels.gate.reason.emailRegionNotAllowed": "The email service handles data outside your data region, and Settings › Data region does not allow that.",
   "channels.gate.reason.emailFromDomainUnknown": "The brand has no sending domain for this address.",
   "channels.gate.reason.emailDomainUnverified": "The sending domain is not verified and the sandbox is off.",
   "channels.gate.reason.emailSandboxTeamOnly": "Sandbox is on: only your team can receive.",

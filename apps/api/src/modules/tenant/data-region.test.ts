@@ -8,7 +8,9 @@ import { DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER } 
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import type { ConfigRow } from '../email/channels.service.js';
 import { SendsService } from '../email/sends.service.js';
-import { emailProviderLocation, locationOfCode, messagingProviderLocation, processingAllowed } from './data-region.js';
+import { SendingGateService } from '../email/sending-gate.service.js';
+import { permissionsOf } from '../identity/permissions.js';
+import { adsPlatformLocation, emailProviderLocation, locationOfCode, messagingProviderLocation, processingAllowed, pushProviderLocation } from './data-region.js';
 
 describe('data region per company (M19-07)', () => {
   let app: INestApplication;
@@ -121,6 +123,41 @@ describe('data region per company (M19-07)', () => {
     // SES in Mumbai is in the region even when outside services are off.
     await asAdmin((client) => client.query('UPDATE tenant.companies SET providers_outside_region = false WHERE id = $1', [ownCompany]));
     expect((await sends.deliver({ ...config, provider: 'ses', settings: { region: 'ap-south-1' } } as ConfigRow, email)).failure).not.toBe('region_not_allowed');
+  });
+
+  it('fix 8: ad platforms and push services declare where they process data', () => {
+    expect(adsPlatformLocation('meta', 'mock')).toBe('this_server');
+    expect(adsPlatformLocation('google', 'live')).toBe('us');
+    expect(adsPlatformLocation('linkedin', 'live')).toBe('us');
+    expect(pushProviderLocation('web', 'mock')).toBe('this_server');
+    expect(pushProviderLocation('web', 'live')).toBe('unknown');
+    expect(pushProviderLocation('android', 'live')).toBe('us');
+    expect(processingAllowed(pushProviderLocation('web', 'live'), { dataRegion: 'india', outsideRegionAllowed: false })).toBe(false);
+  });
+
+  it('fix 8: the email channel test send is refused, with its reason, when the provider is outside the region and that is not allowed', async () => {
+    const gate = app.get(SendingGateService);
+    const brandId = randomUUID();
+    await asAdmin(async (client) => {
+      await client.query(`INSERT INTO tenant.brands (id, tenant_id, name) VALUES ($1, $2, 'Region Brand')`, [brandId, DESERT_BLOOM_ID]);
+      await client.query(`INSERT INTO email.sending_domains (tenant_id, brand_id, domain, status) VALUES ($1, $2, $3, 'verified')`, [DESERT_BLOOM_ID, brandId, `region-${brandId.slice(0, 8)}.example`]);
+      await client.query(`INSERT INTO email.provider_configs (tenant_id, brand_id, provider, mode, status, sandbox) VALUES ($1, $2, 'sendgrid', 'live', 'connected', false)`, [DESERT_BLOOM_ID, brandId]);
+      await client.query('UPDATE tenant.companies SET providers_outside_region = false WHERE id = $1', [DESERT_BLOOM_ID]);
+    });
+    const company = { tenantId: DESERT_BLOOM_ID, role: 'owner' as const, userId: randomUUID(), userName: 'Region Owner', permissions: permissionsOf('owner'), brandIds: null };
+    try {
+      const answer = await gate.testSend(company, brandId, {}, { email: 'owner@region.example', name: 'Region Owner' }, 'en');
+      expect(answer.sent).toBe(false);
+      expect(answer.messageId).toBeNull();
+      expect(answer.decision.reasons.map((reason) => reason.code)).toContain('email_region_not_allowed');
+    } finally {
+      await asAdmin(async (client) => {
+        await client.query('DELETE FROM email.provider_configs WHERE brand_id = $1', [brandId]);
+        await client.query('DELETE FROM email.sending_domains WHERE brand_id = $1', [brandId]);
+        await client.query('DELETE FROM tenant.brands WHERE id = $1', [brandId]);
+        await client.query('UPDATE tenant.companies SET providers_outside_region = true WHERE id = $1', [DESERT_BLOOM_ID]);
+      });
+    }
   });
 
   it('the platform admin portal lists every company with its region', async () => {

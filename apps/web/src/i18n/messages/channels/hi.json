@@ -158,6 +158,7 @@
   "channels.gate.refused": "यह नहीं भेजी जाएगी:",
   "channels.gate.reason.emailProviderNotSet": "ब्रांड का कोई ईमेल प्रोवाइडर नहीं है।",
   "channels.gate.reason.emailProviderNotConnected": "लाइव प्रोवाइडर अपना टेस्ट पास नहीं कर पाया।",
+  "channels.gate.reason.emailRegionNotAllowed": "ईमेल सेवा आपके डेटा क्षेत्र के बाहर डेटा संभालती है, और सेटिंग्स › डेटा क्षेत्र इसकी अनुमति नहीं देता।",
   "channels.gate.reason.emailFromDomainUnknown": "इस पते के लिए ब्रांड के पास कोई भेजने वाला डोमेन नहीं है।",
   "channels.gate.reason.emailDomainUnverified": "भेजने वाला डोमेन वेरिफ़ाई नहीं है और सैंडबॉक्स बंद है।",
   "channels.gate.reason.emailSandboxTeamOnly": "सैंडबॉक्स चालू है: सिर्फ़ आपकी टीम को मिलता है।",

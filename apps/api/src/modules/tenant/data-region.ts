@@ -76,7 +76,28 @@ export function messagingProviderLocation(provider: string, mode: string): Proce
   return 'unknown';
 }
 
-/** The one rule for AI, email and messaging providers: in the region, on our server, or allowed. */
+/**
+ * Where an ad platform receives the hashed customer lists of an audience (WD-237, fix round 1).
+ * The mock: this server. Google Ads, Meta and LinkedIn promise no Indian or UAE processing: US.
+ */
+export function adsPlatformLocation(platform: string, mode: 'mock' | 'live'): ProcessingLocation {
+  if (mode === 'mock') return 'this_server';
+  if (platform === 'google' || platform === 'meta' || platform === 'linkedin') return 'us';
+  return 'unknown';
+}
+
+/**
+ * Where a push message is handled (WD-237, fix round 1). Mock: this server. Web push goes through the
+ * browser maker's push service (Google, Mozilla, Apple, Microsoft), wherever the browser points:
+ * unknown. Firebase (Android) and Apple's APNs: US.
+ */
+export function pushProviderLocation(platform: string, mode: string): ProcessingLocation {
+  if (mode !== 'live') return 'this_server';
+  if (platform === 'android' || platform === 'ios') return 'us';
+  return 'unknown';
+}
+
+/** The one rule for AI, email, messaging, ads and push providers: in the region, on our server, or allowed. */
 export function processingAllowed(location: ProcessingLocation, settings: RegionSettings): boolean {
   if (location === 'this_server' || location === settings.dataRegion) return true;
   return settings.outsideRegionAllowed;

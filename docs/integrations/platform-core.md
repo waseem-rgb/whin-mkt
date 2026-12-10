@@ -91,7 +91,9 @@ need: [qa/load/README.md](../../qa/load/README.md).
 
 `tenant.companies.data_region` (india; uae/eu/us coming) and `providers_outside_region` (default on).
 `modules/tenant/data-region.ts` holds where each provider processes data (`emailProviderLocation`,
-`messagingProviderLocation`, `locationOfCode` for AI) and the one rule `processingAllowed`. Messaging
-sends, email deliveries (`SendsService.deliver`, the sending gate's test email) refuse a provider
-outside the region with `region_not_allowed` unless allowed; AI uses the same rule with the
+`messagingProviderLocation`, `adsPlatformLocation`, `pushProviderLocation`, `locationOfCode` for AI)
+and the one rule `processingAllowed`. Messaging sends, email deliveries (`SendsService.deliver`),
+the email channel test send (refused with the gate reason `email_region_not_allowed`), ad audience
+uploads (new people only; removals always go through) and live pushes refuse a provider outside the
+region with `region_not_allowed` unless allowed; AI uses the same rule with the
 platform's `ai_processing` (WD-228). A new provider must declare its location there. WD-237.

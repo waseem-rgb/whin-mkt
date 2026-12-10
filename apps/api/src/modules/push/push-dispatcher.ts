@@ -21,6 +21,7 @@ import { type SendRow, PushSendsService } from './push-sends.service.js';
 import { PushSettingsService, type SettingsRow } from './push-settings.service.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
+import { processingAllowed, pushProviderLocation, REGION_REFUSED, regionSettings } from '../tenant/data-region.js';
 
 export const PUSH_TICK_SECONDS = 5;
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
@@ -151,6 +152,9 @@ export class PushDispatcher implements OnModuleInit {
     const message = { title: row.title, body: row.body, url, icon: row.icon, tag: row.id };
     const target = { platform: item.platform, endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth };
     if (!settings || settings.mode !== 'live') return this.delivery.mock(target, message);
+    // M19 fix round 1: the push service must be allowed by the company's data region (WD-237).
+    const region = await this.database.inTenant(tenantId, (client) => regionSettings(client, tenantId));
+    if (!processingAllowed(pushProviderLocation(item.platform, settings.mode), region)) return { ok: false, failure: REGION_REFUSED };
     if (item.platform !== 'web') return { ok: false, failure: 'platform_not_built' };
     if (!this.delivery.liveAllowed()) return { ok: false, failure: 'live_calls_off' };
     const vapid = this.settings.vapidOf(settings);

@@ -65,6 +65,7 @@
   "push.reason.platform-not-built": "Sending to apps is not switched on yet",
   "push.reason.provider-rejected": "The push service refused it",
   "push.reason.provider-unreachable": "The push service could not be reached",
+  "push.reason.region-not-allowed": "The push service handles data outside your data region (Settings › Data region)",
   "push.reason.interrupted": "Interrupted; not sent twice",
   "push.list.title": "Push notifications",
   "push.list.new": "New push",
