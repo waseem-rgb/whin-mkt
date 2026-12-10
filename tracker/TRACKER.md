@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 114 of 130 stories done (88%) · To do: 15 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 114
+**Progress:** 114 of 130 stories done (88%) · To do: 15 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 114
 
 ## Modules
 
@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
-| M25 | Ask your data and insights | P5 | Building | 0/9 | ░░░░░░░░░░ 0% | — | — |
+| M25 | Ask your data and insights | P5 | Building | 0/9 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M25-ask-your-data.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -298,7 +298,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | To do |  |  |
-| M25-02 | Semantic layer: trusted metric definitions | Must | M | In progress | `story/M25-02-semantic-layer-trusted-metric-definition` |  |
+| M25-02 | Semantic layer: trusted metric definitions | Must | M | Built | `story/M25-02-semantic-layer-trusted-metric-definition` |  |
 | M25-03 | Safe text-to-SQL with show working | Must | L | To do |  |  |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | To do |  |  |
 | M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | To do |  |  |
