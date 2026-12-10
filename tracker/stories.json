@@ -2793,7 +2793,7 @@
   },
   {
    "priority": "Must",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M19-01-graceful-stop-and-lease-renewal",
    "startedAt": "2026-12-10",
