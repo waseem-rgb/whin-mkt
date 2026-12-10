@@ -195,6 +195,16 @@ export class EventLogService implements OnModuleInit {
     return items.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /**
+   * M19 fix round 1: how long (seconds) the oldest open write transaction in this database has been
+   * running (null: none). Delivery waits for it: events written after it started are delivered only
+   * once it ends.
+   */
+  async oldestOpenTransactionSeconds(): Promise<number | null> {
+    const { rows } = await this.database.pool.query<{ seconds: number | null }>('SELECT eventlog.oldest_open_transaction_seconds() AS seconds');
+    return rows[0]?.seconds ?? null;
+  }
+
   /** Erasure: the person's events keep their name and time only. */
   async erase(client: pg.PoolClient, contactId: string): Promise<number> {
     const { rowCount } = await client.query(

@@ -109,7 +109,12 @@ export class PlatformController {
   @Get('background')
   async backgroundLoops() {
     // M19-03: and each event-log subscriber's progress.
-    const [items, subscribers] = await Promise.all([this.background.health(), this.eventLog.subscriberHealth()]);
-    return { items, subscribers };
+    // M19 fix round 1: and the age of the oldest open write transaction (event delivery waits for it).
+    const [items, subscribers, oldestOpenTransactionSeconds] = await Promise.all([
+      this.background.health(),
+      this.eventLog.subscriberHealth(),
+      this.eventLog.oldestOpenTransactionSeconds(),
+    ]);
+    return { items, subscribers, oldestOpenTransactionSeconds };
   }
 }

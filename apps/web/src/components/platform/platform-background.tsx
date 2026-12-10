@@ -33,7 +33,10 @@ function every(t: T, ms: number): string {
   return t('platform.background.seconds', { n: Math.round(ms / 1000) });
 }
 
-export function PlatformBackground(props: { items: LoopHealth[]; subscribers: SubscriberHealth[] }) {
+/** Above this, the oldest open write transaction is shown as a warning (event delivery waits for it). */
+const OLDEST_TRANSACTION_WARN_SECONDS = 60;
+
+export function PlatformBackground(props: { items: LoopHealth[]; subscribers: SubscriberHealth[]; oldestOpenTransactionSeconds?: number | null }) {
   const { t } = useI18n();
   const overdue = props.items.filter((item) => item.overdue).length;
   return (
@@ -96,6 +99,18 @@ export function PlatformBackground(props: { items: LoopHealth[]; subscribers: Su
         ]}
       />
       <Card title={t('platform.background.subscribers')}>
+        {/* M19 fix round 1: event delivery waits for the oldest open write transaction in the database. */}
+        <p className="platform-chips">
+          <span>{t('platform.background.oldestTransaction')}</span>
+          {props.oldestOpenTransactionSeconds == null ? (
+            <StatusChip tone="success">{t('platform.background.oldestTransactionNone')}</StatusChip>
+          ) : (
+            <StatusChip tone={props.oldestOpenTransactionSeconds > OLDEST_TRANSACTION_WARN_SECONDS ? 'warning' : 'neutral'}>
+              {t('platform.background.seconds', { n: props.oldestOpenTransactionSeconds })}
+            </StatusChip>
+          )}
+        </p>
+        <p>{t('platform.background.oldestTransactionHelp')}</p>
         <DataGrid
           label={t('platform.background.subscribers')}
           rows={props.subscribers}

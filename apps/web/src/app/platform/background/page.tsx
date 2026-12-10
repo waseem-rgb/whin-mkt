@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 /** Platform admin (M19-01): every background loop's last run and whether it is overdue. */
 export default async function PlatformBackgroundPage() {
   if (!(await platformUnlocked())) return null;
-  const answer = await serverGet<{ items: LoopHealth[]; subscribers: SubscriberHealth[] }>('/v1/platform/background');
+  const answer = await serverGet<{ items: LoopHealth[]; subscribers: SubscriberHealth[]; oldestOpenTransactionSeconds?: number | null }>('/v1/platform/background');
   if (!answer) notFound();
-  return <PlatformBackground items={answer.items} subscribers={answer.subscribers} />;
+  return <PlatformBackground items={answer.items} subscribers={answer.subscribers} oldestOpenTransactionSeconds={answer.oldestOpenTransactionSeconds ?? null} />;
 }
