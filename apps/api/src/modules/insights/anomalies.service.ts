@@ -3,7 +3,7 @@
 // WhatsApp read rate, with the robust rule in anomaly-rules.ts and minimum volumes. Each metric,
 // currency and day is flagged at most once (like the ads pacing alerts) and raises an Inbox notice
 // for the people who may see it (money only with budget:view). The figures are company-wide, so
-// Agency members (brand-scoped) do not see anomaly alerts (WD-240). Settings (on/off, sensitivity)
+// Agency members (brand-scoped) do not see anomaly alerts (WD-242). Settings (on/off, sensitivity)
 // need company:edit; settings and dismissals are audited.
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';

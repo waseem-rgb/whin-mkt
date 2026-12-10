@@ -4,7 +4,7 @@
 // brands) and written by code in the report's language. Channels: the in-app copy (kept for the
 // recipient only, with one Inbox notice that holds no figures), email (the local test mailbox on
 // localhost), Slack and WhatsApp through practice mocks that record the message and send nothing
-// (WD-239). Managing needs company:edit; create, change, pause, resume, delete and every run are
+// (WD-241). Managing needs company:edit; create, change, pause, resume, delete and every run are
 // audited.
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';

@@ -1,6 +1,6 @@
 // M25-01, M25-04: an answer from the database's rows, in the question's language: a short text,
 // a chart (bar for groups, line over time, a single figure) and a table with every value. Written
-// by code from the numbers, never by the model (WD-238), so the words always match the figures.
+// by code from the numbers, never by the model (WD-240), so the words always match the figures.
 import type { Row } from './insights-query.js';
 import type { PlanResult } from './insights.service.js';
 import { DIMENSION_WORDS, type Lang, type MetricDef, type Period, TIME_DIMENSIONS } from './semantic-layer.js';

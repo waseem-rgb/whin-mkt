@@ -3,7 +3,7 @@
 // the person's own rights), their open anomaly alerts, and the Inbox items waiting for their
 // decision (Approve goes through the Inbox's own rules). The Analyst writes a short summary from
 // those figures only (fake provider: deterministic); a summary that states a number the figures
-// do not hold is replaced by one written by code (WD-241). Listening uses the device's own
+// do not hold is replaced by one written by code (WD-243). Listening uses the device's own
 // text-to-speech in the browser (free, nothing leaves the device).
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';

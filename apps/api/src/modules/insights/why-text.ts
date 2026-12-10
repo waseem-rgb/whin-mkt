@@ -1,5 +1,5 @@
 // M25-09: the "why" words written by code: the fallback when the Analyst's text states a number
-// the drivers do not hold, and the fake provider's answer (WD-242).
+// the drivers do not hold, and the fake provider's answer (WD-244).
 import type { Lang } from './semantic-layer.js';
 
 export type WhyFacts = {

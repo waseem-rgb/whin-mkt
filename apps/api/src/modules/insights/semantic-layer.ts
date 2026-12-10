@@ -1,14 +1,14 @@
 // M25-02: the semantic layer of Ask your data. Every metric the AI may use is defined once here:
 // its name and meaning in EN / AR / HI, the formula in words, its unit, the dimensions it can be
 // split by, and the SQL that computes it from the contact-free insights views (migration
-// 1771800000100). The AI never writes these numbers: it only picks a plan (metric, period,
+// 1772400000100). The AI never writes these numbers: it only picks a plan (metric, period,
 // grouping, filters, comparison); `composeQuery` turns the plan into one parameterised SELECT.
 //  - Money is never added across currencies: money metrics are split by currency, or (cost per
 //    lead, ROAS) use the company's own currency only (WD-87).
 //  - Money metrics need budget:view; Agency members only see their own brands (the brand filter
 //    is always part of the SQL, never left to the model).
 //  - Revenue is the amount typed on "Won" (WHIN-MKT), counted on the lead's creation date like the
-//    lead ROI report's cohort. WHIN-Finance invoices are not read here (WD-236).
+//    lead ROI report's cohort. WHIN-Finance invoices are not read here (WD-238).
 import type { Language } from '../../errors/messages.js';
 
 export type Lang = Language;

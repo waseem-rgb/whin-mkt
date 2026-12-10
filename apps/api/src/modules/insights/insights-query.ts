@@ -1,4 +1,4 @@
-// M25-02, M25-03 (WD-237): runs a query for one company. Every query (composed by the semantic
+// M25-02, M25-03 (WD-239): runs a query for one company. Every query (composed by the semantic
 // layer, or written by the AI) first passes the checker (sql-guard.ts); then, in its own
 // transaction with the company set (row-level security), it switches to the whinmkt_insights role
 // (only the insights views and their columns), makes the transaction read-only, sets the search

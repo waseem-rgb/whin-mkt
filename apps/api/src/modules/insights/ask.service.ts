@@ -1,7 +1,7 @@
 // M25-01: Ask your data. The model (the Analyst agent, through the AI gateway) only reads the
 // question into a plan over the semantic layer: metric, period, grouping, filters, comparison.
 // The numbers come from the database through the safe runner, and the words of the answer are
-// written by code from those numbers (WD-238). For a list question the model may write one
+// written by code from those numbers (WD-240). For a list question the model may write one
 // SELECT over the insights views; that runs only for people who see every brand and money, and
 // only after the checker and the read-only role (M25-03). Each question is kept in the person's
 // own history.
@@ -237,7 +237,7 @@ export class AskService implements OnModuleInit {
       };
     }
 
-    // AI-written SQL: only for people who see every brand and money figures (WD-238).
+    // AI-written SQL: only for people who see every brand and money figures (WD-240).
     const base = { kind: 'sql', sql: answer.sql, explanation: String(answer.explanation ?? '').slice(0, 300), confidence: answer.confidence, role: INSIGHTS_ROLE, ...QUERY_LIMITS };
     if (company.brandIds !== null || !mayUseMoney(company)) return refused('insights_free_sql_not_allowed', 'sql', null, base);
     const started = performance.now();

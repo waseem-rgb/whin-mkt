@@ -4,7 +4,7 @@
 // contributors ranked. For a count or an amount a group's contribution is its own change; for a
 // rate it is the change of the rate in that group. The Analyst only explains the ranked drivers
 // in the person's language (with the AI chip); a sentence with a number the drivers do not hold
-// is replaced by one written by code (WD-242).
+// is replaced by one written by code (WD-244).
 import { Inject, Injectable } from '@nestjs/common';
 import { ApiError } from '../../errors/api-error.js';
 import { AgentsService } from '../ai/agents.service.js';

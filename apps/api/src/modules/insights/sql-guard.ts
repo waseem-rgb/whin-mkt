@@ -1,4 +1,4 @@
-// M25-03 (WD-237): the checker every Ask your data query passes before it may run, whether the
+// M25-03 (WD-239): the checker every Ask your data query passes before it may run, whether the
 // semantic layer composed it or the AI wrote it. It allows exactly one read-only question about
 // the insights views:
 //  - one statement, starting with SELECT or WITH (a trailing ";" is dropped; any other is refused);
