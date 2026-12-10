@@ -291,7 +291,7 @@
 .prospect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-4); align-items: start; }
 .prospect-form { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
 .prospect-history { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
-.prospect-history li { display: grid; gap: var(--sp-1); padding-block: var(--sp-2); border-top: 1px solid var(--border); }
+.prospect-history li { display: grid; gap: var(--sp-1); padding-block: var(--sp-2); border-top: 1px solid var(--line); }
 .prospect-notes { white-space: pre-wrap; }
 .prospect-consents { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
 .prospect-consents legend { font-weight: 600; margin-bottom: var(--sp-1); }
@@ -339,3 +339,18 @@
   color: var(--warning);
   font-weight: 600;
 }
+/* M18-08: tidy prospect rows (name with type and area; phone with its check) and the path to a campaign. */
+.prospect-cell { display: grid; gap: var(--sp-1); min-width: 12rem; }
+.place-area { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; font-size: var(--fs-sm, 0.8125rem); }
+.place-phone { display: grid; gap: var(--sp-1); justify-items: start; }
+.place-rating, .place-website { white-space: nowrap; }
+.prospect-phone-check { display: grid; gap: var(--sp-1); }
+.prospect-path-note { margin: 0 0 var(--sp-3); }
+.prospect-path-stop { margin: 0; }
+.prospect-path { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.prospect-path li { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-3); align-items: start; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-input); }
+.prospect-path li.is-next { background: var(--brand-soft); outline: 1px solid var(--brand); }
+.prospect-path li.is-done .prospect-path-body strong { color: var(--ink-2); }
+.prospect-path-number { inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: 1px solid var(--line); }
+.prospect-path li.is-next .prospect-path-number { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.prospect-path-body { display: grid; gap: var(--sp-1); }

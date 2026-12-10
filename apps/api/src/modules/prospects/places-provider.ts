@@ -3,6 +3,7 @@
 // businesses (fake numbers, .example websites) so the screens can be tested; real production
 // without a key has the finder off. Nothing here touches the database.
 import { createHash } from 'node:crypto';
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
 export type PlaceProvider = 'google' | 'mock';
 
@@ -12,7 +13,13 @@ export type Place = {
   name: string;
   category: string | null;
   address: string | null;
+  /** A short address (street and area, no country) for lists; the full one is on the prospect's page. */
+  area: string | null;
+  /** Google's business status: closed for good or for now (null: open or not said). */
+  closed: 'temporarily' | 'permanently' | null;
   phone: string | null;
+  /** What the number looks like (libphonenumber): only a mobile can get WhatsApp or SMS. */
+  phoneType: PhoneType;
   website: string | null;
   rating: number | null;
   ratings: number | null;
@@ -28,17 +35,42 @@ export interface PlacesClient {
   details(placeIds: string[], language: string): Promise<Map<string, Place>>;
 }
 
+export type PhoneType = 'mobile' | 'landline' | 'other' | 'invalid' | 'none';
+
+/** Checks the number's shape for its country: a real Indian or UAE mobile, a landline, or wrong. */
+export function phoneTypeOf(phone: string | null | undefined): PhoneType {
+  if (!phone) return 'none';
+  const parsed = parsePhoneNumberFromString(phone);
+  if (!parsed || !parsed.isValid()) return 'invalid';
+  const type = parsed.getType();
+  if (type === 'MOBILE') return 'mobile';
+  if (type === 'FIXED_LINE') return 'landline';
+  // India: every 10-digit number starting 6–9 is a mobile (some ranges are listed as "either").
+  if (type === 'FIXED_LINE_OR_MOBILE' && parsed.country === 'IN' && /^[6-9]\d{9}$/.test(parsed.nationalNumber)) return 'mobile';
+  return 'other';
+}
+
+/** "Rachana Tulips, Ferguson College Rd, Shivajinagar, Pune, Maharashtra 411004, India" → "Shivajinagar, Pune". */
+export function areaOf(address: string | null): string | null {
+  if (!address) return null;
+  const parts = address.split(/\s*,\s*|\s+-\s+/).map((part) => part.trim()).filter(Boolean);
+  while (parts.length > 1 && /^(india|united arab emirates|uae)$/i.test(parts[parts.length - 1]!)) parts.pop();
+  while (parts.length > 1 && /\d{5,6}$/.test(parts[parts.length - 1]!)) parts.pop();
+  return parts.slice(-2).join(', ').slice(0, 120) || null;
+}
+
 export class PlacesError extends Error {
   constructor(readonly reason: 'not_found' | 'failed') {
     super(`places_${reason}`);
   }
 }
 
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'internationalPhoneNumber', 'websiteUri', 'rating', 'userRatingCount', 'primaryTypeDisplayName', 'googleMapsUri'];
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'businessStatus', 'internationalPhoneNumber', 'websiteUri', 'rating', 'userRatingCount', 'primaryTypeDisplayName', 'googleMapsUri'];
 type GooglePlace = {
   id?: string;
   displayName?: { text?: string };
   formattedAddress?: string;
+  businessStatus?: string;
   internationalPhoneNumber?: string;
   websiteUri?: string;
   rating?: number;
@@ -51,12 +83,17 @@ function fromGoogle(place: GooglePlace): Place | null {
   if (!place.id || !/^[A-Za-z0-9_-]{1,300}$/.test(place.id)) return null;
   const text = (value: string | undefined, max: number) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
   const url = (value: string | undefined) => (typeof value === 'string' && /^https?:\/\//i.test(value) ? value.slice(0, 500) : null);
+  const address = text(place.formattedAddress, 300);
+  const phone = text(place.internationalPhoneNumber, 40);
   return {
     placeId: place.id,
     name: text(place.displayName?.text, 200) ?? place.id,
     category: text(place.primaryTypeDisplayName?.text, 100),
-    address: text(place.formattedAddress, 300),
-    phone: text(place.internationalPhoneNumber, 40),
+    address,
+    area: areaOf(address),
+    closed: place.businessStatus === 'CLOSED_PERMANENTLY' ? 'permanently' : place.businessStatus === 'CLOSED_TEMPORARILY' ? 'temporarily' : null,
+    phone,
+    phoneType: phoneTypeOf(phone),
     website: url(place.websiteUri),
     rating: typeof place.rating === 'number' ? Math.round(place.rating * 10) / 10 : null,
     ratings: typeof place.userRatingCount === 'number' ? place.userRatingCount : null,
@@ -152,7 +189,10 @@ export class MockPlacesClient implements PlacesClient {
       name,
       category: kind,
       address: `${(index % 40) + 1} Example Road, ${where}`,
+      area: where,
+      closed: index % 17 === 16 ? 'permanently' : null,
       phone,
+      phoneType: phoneTypeOf(phone),
       website: noWebsite ? null : `https://${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.example`,
       rating: Math.round((3.2 + ((seed + index * 13) % 18) / 10) * 10) / 10,
       ratings: 5 + ((seed + index * 31) % 400),
@@ -180,11 +220,13 @@ export class MockPlacesClient implements PlacesClient {
   }
 }
 
-export type FinderConfig = { mode: 'google' | 'mock' | 'off'; key: string | null; dailyCap: number };
+/** dailyCap null: no daily limit (BUSINESS_FINDER_DAILY_CAP=0; Google's own budget alert is the guard). */
+export type FinderConfig = { mode: 'google' | 'mock' | 'off'; key: string | null; dailyCap: number | null };
 
 /** GOOGLE_MAPS_API_KEY → Google; else the practice finder where mocks are allowed; else off. */
 export function finderConfigFromEnv(env: NodeJS.ProcessEnv, mocksAllowed: boolean): FinderConfig {
   const key = env.GOOGLE_MAPS_API_KEY?.trim() || null;
   const cap = Number(env.BUSINESS_FINDER_DAILY_CAP ?? 100);
-  return { mode: key ? 'google' : mocksAllowed ? 'mock' : 'off', key, dailyCap: Number.isInteger(cap) && cap >= 1 && cap <= 10_000 ? cap : 100 };
+  const dailyCap = cap === 0 ? null : Number.isInteger(cap) && cap >= 1 && cap <= 100_000 ? cap : 100;
+  return { mode: key ? 'google' : mocksAllowed ? 'mock' : 'off', key, dailyCap };
 }

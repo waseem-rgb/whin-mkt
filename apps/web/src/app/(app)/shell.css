@@ -178,3 +178,12 @@
 .bell-open a { border-inline-start: 3px solid var(--warning); }
 .bell-head { display: inline-flex; align-items: center; gap: var(--sp-1); font-weight: 600; }
 .bell-list a > span { min-inline-size: 0; overflow-wrap: anywhere; }
+
+/* The smart Back button above every page but Home: close to the title under it. */
+.app-frame > .page > .smart-back {
+  margin-block-end: calc(var(--sp-4) - var(--section-gap));
+  justify-self: start;
+}
+.smart-back .btn {
+  padding-inline-start: 0;
+}

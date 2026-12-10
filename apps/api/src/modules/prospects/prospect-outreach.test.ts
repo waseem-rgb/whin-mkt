@@ -77,6 +77,7 @@ describe('Prospect outreach and conversion (M18-02)', () => {
     const detail = await viewer.get(`/v1/prospects/${id}`).expect(200);
     expect(detail.body).toMatchObject({ id, status: 'new', brand: { name: 'Lotus Kids' }, canEdit: false, calls: [], invites: [] });
     expect(detail.body.place.phone).toBe(phone);
+    expect(detail.body.phoneCheck).toBe('mobile');
     expect(detail.body.callCheck).toEqual({ registries: [{ id: expect.any(String), name: 'National Customer Preference Register (DND)' }], mobile: expect.any(Boolean) });
     expect(detail.body.consentWording.email).toContain('Lotus Kids');
     await viewer.post(`/v1/prospects/${id}/calls`).send({ outcome: 'busy', registryChecked: true }).expect(403);
@@ -94,6 +95,7 @@ describe('Prospect outreach and conversion (M18-02)', () => {
     expect((await marketer.post(`/v1/prospects/${id}/calls`).send({ outcome: 'interested', note: 'Call back Monday about the party menu', registryChecked: true }).expect(201)).body.status).toBe('interested');
     const detail = await marketer.get(`/v1/prospects/${id}`).expect(200);
     expect(detail.body.calls.map((call: { outcome: string }) => call.outcome)).toEqual(['interested', 'no_answer']);
+    expect(detail.body.phoneCheck).toBe('confirmed');
     expect(detail.body.calls[0]).toMatchObject({ note: 'Call back Monday about the party menu', registryChecked: true });
 
     // Notes and status by hand; converted cannot be set by hand.

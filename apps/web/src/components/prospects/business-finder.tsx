@@ -6,7 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
 import type { FinderStatus, SearchAnswer, SearchResult } from '@/lib/prospects';
-import { PlaceName, PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
+import { PlaceArea, PlaceName, PlacePhone, PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
 
 type Option = { id: string; name: string };
 
@@ -39,7 +39,7 @@ export function BusinessFinder(props: {
   const [ownerId, setOwnerId] = useState(props.userId);
   const [saving, setSaving] = useState(false);
 
-  const capReached = used >= props.status.dailyCap;
+  const capReached = props.status.dailyCap !== null && used >= props.status.dailyCap;
 
   async function run(pageToken: string | null) {
     setBusy(true);
@@ -99,9 +99,6 @@ export function BusinessFinder(props: {
           <Link className={buttonClass()} href="/leads/prospects">
             {t('prospects.list.open')}
           </Link>
-          <Link className={buttonClass()} href="/leads">
-            {t('prospects.list.back')}
-          </Link>
         </>
       }
     />
@@ -128,7 +125,7 @@ export function BusinessFinder(props: {
           {t('prospects.finder.search')}
         </Button>
       </form>
-      <p className="muted">{t('prospects.finder.used', { used, cap: props.status.dailyCap })}</p>
+      <p className="muted">{props.status.dailyCap === null ? t('prospects.finder.usedNoCap', { used }) : t('prospects.finder.used', { used, cap: props.status.dailyCap })}</p>
       {capReached && <SupportBanner tone="warning" title={t('prospects.finder.capReached')} text="" />}
       {failed && <SupportBanner tone="warning" title={t('prospects.finder.failed')} text={failed} />}
       {!answer ? (
@@ -157,10 +154,13 @@ export function BusinessFinder(props: {
               </span>
             }
             columns={[
-              { id: 'name', header: t('prospects.col.name'), value: (row) => row.name, render: (row) => <PlaceName place={row} />, mobile: 'title' },
-              { id: 'category', header: t('prospects.col.category'), value: (row) => row.category ?? '', mobile: 'subtitle' },
-              { id: 'address', header: t('prospects.col.address'), value: (row) => row.address ?? '', mobile: true },
-              { id: 'phone', header: t('prospects.col.phone'), value: (row) => row.phone ?? '', render: (row) => <span dir="ltr" className="prospect-phone">{row.phone ?? ''}</span>, mobile: true },
+              { id: 'name', header: t('prospects.col.name'), value: (row) => row.name, render: (row) => (
+                  <span className="prospect-cell">
+                    <PlaceName place={row} />
+                    <PlaceArea place={row} />
+                  </span>
+                ), mobile: 'title' },
+              { id: 'phone', header: t('prospects.col.phone'), value: (row) => row.phone ?? '', render: (row) => <PlacePhone phone={row.phone} check={row.phoneType} />, mobile: true },
               { id: 'website', header: t('prospects.col.website'), value: (row) => row.website ?? '', render: (row) => <PlaceWebsite url={row.website} />, desktopOnly: true },
               { id: 'rating', header: t('prospects.col.rating'), value: (row) => row.rating ?? 0, render: (row) => <PlaceRating place={row} />, align: 'end', desktopOnly: true },
               { id: 'saved', header: t('prospects.col.status'), value: (row) => (row.savedId ? t('prospects.finder.saved') : ''), render: (row) => (row.savedId ? <StatusChip tone="success">{t('prospects.finder.saved')}</StatusChip> : null), mobile: true },

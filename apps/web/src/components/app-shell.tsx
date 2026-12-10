@@ -24,6 +24,7 @@ import { CopilotProvider, useCopilot } from '@/components/copilot/copilot';
 import { LanguageSwitch } from '@/components/language-switch';
 import { NoAccess } from '@/components/no-access';
 import { NoticesBell } from '@/components/notices-bell';
+import { SmartBack } from '@/components/smart-back';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, savePreferences } from '@/lib/api-client';
 import { forgetCheckInData } from '@/lib/events';
@@ -195,6 +196,7 @@ export function AppShell(props: { children: ReactNode; theme: Theme; inboxCount?
         />
         <main className="page" id="main">
           {/* M00-05: an app the role may not open (e.g. a shared link) shows the no-permission state. */}
+          {session && <SmartBack />}
           {session && !can(session, pageApp?.permission) ? <NoAccess session={session} /> : props.children}
         </main>
         <BottomTabBar linkAs={Link} label={t('shell.tabBar')} items={tabs} />

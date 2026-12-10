@@ -92,7 +92,8 @@ describe('Business finder and prospects (M18-01)', () => {
     const list = await viewer.get('/v1/prospects').expect(200);
     expect(list.body.total).toBe(3);
     expect(list.body.items[0]).toMatchObject({ status: 'new', provider: 'mock', owner: { name: expect.any(String) }, searchText: 'caterers in Mumbai' });
-    expect(list.body.items[0].place).toMatchObject({ name: expect.stringContaining('Caterer'), address: expect.stringContaining('Mumbai') });
+    expect(list.body.items[0].place).toMatchObject({ name: expect.stringContaining('Caterer'), address: expect.stringContaining('Mumbai'), area: 'Mumbai', phoneType: 'mobile' });
+    expect(list.body.items[0].phoneCheck).toBe('mobile');
     await viewer.post('/v1/prospects/search').send({ what: 'caterers', where: 'Mumbai' }).expect(403);
     await viewer.post('/v1/prospects').send({ placeIds: ids }).expect(403);
 

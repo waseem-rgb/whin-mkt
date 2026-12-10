@@ -14,7 +14,7 @@ import { mocksAllowed } from '../../mocks.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
-import { finderConfigFromEnv, type FinderConfig, GooglePlacesClient, MockPlacesClient, type Place, type PlacesClient } from './places-provider.js';
+import { finderConfigFromEnv, type FinderConfig, GooglePlacesClient, MockPlacesClient, type PhoneType, type Place, type PlacesClient } from './places-provider.js';
 
 export const PLACES_CLIENT = Symbol('PLACES_CLIENT');
 export const FINDER_CONFIG = Symbol('FINDER_CONFIG');
@@ -46,9 +46,23 @@ type Row = {
   notes: string | null;
   search_text: string | null;
   created_at: Date;
+  last_call?: string | null;
+  reached?: boolean;
 };
 
-export type FinderStatus = { mode: 'google' | 'mock' | 'off'; dailyCap: number; usedToday: number; canSearch: boolean };
+/** Call outcomes that mean someone answered on this number. */
+const REACHED = ['call_back', 'interested', 'not_interested', 'do_not_contact'];
+/** Is the number right? A call says for sure; until then, what the number looks like. */
+export type PhoneCheck = 'confirmed' | 'wrong_number' | PhoneType | 'unknown';
+export function phoneCheckOf(place: Place | null, outcomes: readonly string[]): PhoneCheck {
+  // Newest first: the latest wrong-number call wins over an older answered one.
+  const latest = outcomes[0];
+  if (latest === 'wrong_number') return 'wrong_number';
+  if (outcomes.some((outcome) => REACHED.includes(outcome))) return 'confirmed';
+  return place ? place.phoneType : 'unknown';
+}
+
+export type FinderStatus = { mode: 'google' | 'mock' | 'off'; dailyCap: number | null; usedToday: number; canSearch: boolean };
 export type SearchResult = Place & { savedId: string | null };
 export type Prospect = {
   id: string;
@@ -64,6 +78,7 @@ export type Prospect = {
   createdAt: string;
   /** Read from Google now; null when Google no longer has it (or the read failed). */
   place: Place | null;
+  phoneCheck: PhoneCheck;
 };
 
 const SEARCH_MAX = 200;
@@ -85,11 +100,11 @@ export class ProspectsService {
   /** GET /v1/prospects/finder: whether the finder is on, and today's searches against the cap. */
   async status(company: CompanyContext): Promise<FinderStatus> {
     const usedToday = await this.database.inTenant(company.tenantId, (client) => this.usedToday(client));
-    return { mode: this.places ? this.config.mode : 'off', dailyCap: this.config.dailyCap, usedToday, canSearch: !!this.places && can(company, 'campaigns:edit') && usedToday < this.config.dailyCap };
+    return { mode: this.places ? this.config.mode : 'off', dailyCap: this.config.dailyCap, usedToday, canSearch: !!this.places && can(company, 'campaigns:edit') && (this.config.dailyCap === null || usedToday < this.config.dailyCap) };
   }
 
   /** POST /v1/prospects/search { what, where, pageToken? } → businesses from Google Maps. */
-  async search(company: CompanyContext, language: string, body: unknown): Promise<{ provider: 'google' | 'mock'; results: SearchResult[]; nextPageToken: string | null; usedToday: number; dailyCap: number }> {
+  async search(company: CompanyContext, language: string, body: unknown): Promise<{ provider: 'google' | 'mock'; results: SearchResult[]; nextPageToken: string | null; usedToday: number; dailyCap: number | null }> {
     if (!can(company, 'campaigns:edit')) throw ApiError.forbidden();
     if (!this.places) throw new ApiError(409, 'business_finder_off');
     const input = objectWithOnly(body ?? {}, ['what', 'where', 'pageToken']);
@@ -108,7 +123,7 @@ export class ProspectsService {
       // One search at a time per company, so the cap cannot be passed by searching in parallel.
       await client.query(`SELECT pg_advisory_xact_lock(hashtext('prospects.search:' || $1))`, [company.tenantId]);
       const used = await this.usedToday(client);
-      if (used >= this.config.dailyCap) throw new ApiError(429, 'business_finder_cap_reached', [], {}, { dailyCap: this.config.dailyCap });
+      if (this.config.dailyCap !== null && used >= this.config.dailyCap) throw new ApiError(429, 'business_finder_cap_reached', [], {}, { dailyCap: this.config.dailyCap });
       const searchId = (await client.query<{ id: string }>('INSERT INTO prospects.searches (user_id, search_text, provider, results) VALUES ($1, $2, $3, 0) RETURNING id', [company.userId, text, this.places!.provider])).rows[0]!.id;
       const country = (await client.query<{ country: string }>('SELECT country FROM tenant.companies')).rows[0]?.country ?? 'IN';
       return { country, used: used + 1, searchId };
@@ -196,13 +211,15 @@ export class ProspectsService {
       const rows = (
         await client.query<Row>(
           `SELECT p.id, p.brand_id, b.name AS brand_name, p.place_id, p.provider, p.campaign_id, c.name AS campaign_name, p.owner_id, u.name AS owner_name,
-                  p.status, p.lead_id, p.notes, p.search_text, p.created_at
+                  p.status, p.lead_id, p.notes, p.search_text, p.created_at,
+                  (SELECT k.outcome FROM prospects.calls k WHERE k.prospect_id = p.id ORDER BY k.created_at DESC LIMIT 1) AS last_call,
+                  EXISTS (SELECT 1 FROM prospects.calls k WHERE k.prospect_id = p.id AND k.outcome = ANY($${params.length + 1}::text[])) AS reached
              FROM prospects.places p
              LEFT JOIN tenant.brands b ON b.id = p.brand_id
              LEFT JOIN campaigns.campaigns c ON c.id = p.campaign_id
              LEFT JOIN identity.users u ON u.id = p.owner_id
              ${sql} ORDER BY p.created_at DESC, p.id LIMIT ${PAGE} OFFSET ${(page - 1) * PAGE}`,
-          params,
+          [...params, REACHED],
         )
       ).rows;
       return { rows, total };
@@ -229,6 +246,7 @@ export class ProspectsService {
         searchText: row.search_text,
         createdAt: row.created_at.toISOString(),
         place: details.get(row.place_id) ?? null,
+        phoneCheck: phoneCheckOf(details.get(row.place_id) ?? null, [...(row.last_call ? [row.last_call] : []), ...(row.reached ? ['interested'] : [])]),
       })),
       total,
       page,

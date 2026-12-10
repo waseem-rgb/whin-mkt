@@ -83,9 +83,6 @@ export function SuppressionList(props: { first: SuppressionPage; brands: { id: s
   const n = (value: number | undefined) => formatNumber(value ?? 0, props.grouping);
   return (
     <div className="settings-stack">
-      <p className="muted settings-note">
-        <Link href="/settings/channels">{t('sends.suppression.back')}</Link>
-      </p>
       <Card
         title={t('sends.suppression.title')}
         titleAs="h2"

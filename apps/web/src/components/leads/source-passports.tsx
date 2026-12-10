@@ -1,7 +1,6 @@
 'use client';
 
-import { Button, buttonClass, CheckboxField, DataGrid, EmptyState, Modal, PageHeader, SelectField, StatusChip, SupportBanner, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
-import Link from 'next/link';
+import { Button, CheckboxField, DataGrid, EmptyState, Modal, PageHeader, SelectField, StatusChip, SupportBanner, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import { useState } from 'react';
 import { formatDate } from '@/i18n/dates';
 import type { MessageKey } from '@/i18n/catalogue';
@@ -47,11 +46,6 @@ export function SourcePassportsPage(props: { initial: PassportList; members: { i
         subtitle={t('passports.subtitle')}
         count={list.items.length}
         breadcrumbs={[{ label: t('leads.title'), href: '/leads' }, { label: t('passports.title') }]}
-        actions={
-          <Link className={buttonClass()} href="/leads">
-            {t('prospects.list.back')}
-          </Link>
-        }
       />
       <SupportBanner title={t('passports.noteTitle')} text={t('passports.noteText')} icon="info" />
       {!list.items.length ? (

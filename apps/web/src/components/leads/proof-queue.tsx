@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, buttonClass, CheckboxField, ConfirmDialog, DataGrid, DateField, EmptyState, ErrorState, Modal, PageHeader, SelectField, SupportBanner, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
+import { Button, CheckboxField, ConfirmDialog, DataGrid, DateField, EmptyState, ErrorState, Modal, PageHeader, SelectField, SupportBanner, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDateTime } from '@/i18n/dates';
@@ -83,11 +83,6 @@ export function ProofQueuePage(props: { initial: ClaimList; timeZone: string }) 
         subtitle={t('proofs.subtitle')}
         count={list.items.length}
         breadcrumbs={[{ label: t('leads.title'), href: '/leads' }, { label: t('proofs.title') }]}
-        actions={
-          <Link className={buttonClass()} href="/leads">
-            {t('prospects.list.back')}
-          </Link>
-        }
       />
       <SupportBanner title={t('proofs.noteTitle')} text={t('proofs.noteText')} icon="info" />
       <div className="prospect-filters">

@@ -197,9 +197,6 @@ export function WeeklyReportPage(props: { report: WeeklyReport; canRelease?: boo
         subtitle={t('report.byAgent', { name: report.onBehalfOf ?? '—' })}
         actions={
           <>
-            <Link href="/analytics/reports" className={buttonClass('outline')}>
-              {t('report.back')}
-            </Link>
             {copilot.enabled && (
               <Button variant="primary" icon="ai" onClick={() => copilot.open(t('report.askQuestion', { from: report.from, to: report.to }))}>
                 {t('report.ask')}

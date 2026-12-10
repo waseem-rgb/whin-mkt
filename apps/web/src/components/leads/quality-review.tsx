@@ -1,6 +1,6 @@
 'use client';
 
-import { buttonClass, Card, ConfirmDialog, DataGrid, EmptyState, PageHeader, SupportBanner, useToast } from '@whinora/whin-ui';
+import { Card, ConfirmDialog, DataGrid, EmptyState, PageHeader, SupportBanner, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDateTime } from '@/i18n/dates';
@@ -69,11 +69,6 @@ export function QualityReviewPage(props: { initial: QualityOverview; timeZone: s
         subtitle={t('qualityReview.subtitle')}
         count={data.queue.length}
         breadcrumbs={[{ label: t('leads.title'), href: '/leads' }, { label: t('qualityReview.title') }]}
-        actions={
-          <Link className={buttonClass()} href="/leads">
-            {t('prospects.list.back')}
-          </Link>
-        }
       />
       <SupportBanner title={t('qualityReview.noteTitle')} text={t('qualityReview.noteText')} icon="info" />
       {data.masked && <p className="muted">{t('leads.masked')}</p>}

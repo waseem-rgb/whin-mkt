@@ -1,7 +1,7 @@
 'use client';
 
 import { AnalyticsBarChart } from '@/components/analytics/analytics-bits';
-import { Amount, Button, buttonClass, Card, DateField, Modal, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
+import { Amount, Button, Card, DateField, Modal, PageHeader, SelectField, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate } from '@/i18n/dates';
@@ -75,9 +75,6 @@ export function LeadRoiPage(props: { first: RoiReport; costs: SourceCost[]; grou
         subtitle={t('roi.subtitle')}
         actions={
           <>
-            <Link className={buttonClass()} href="/leads">
-              {t('roi.backToLeads')}
-            </Link>
             <Button icon="export" onClick={() => void exportCsv()}>
               {t('roi.export')}
             </Button>
