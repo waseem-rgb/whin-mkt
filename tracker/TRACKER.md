@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 112 of 113 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 112
+**Progress:** 112 of 113 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 112
 
 ## Modules
 
@@ -272,4 +272,4 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | M18-04 | Proof queue: no proof means no marketing | Should | M | Done | `story/M18-04-proof-queue-no-proof-means-no-marketing` | 2026-12-10 |
 | M18-05 | Add a lead by hand | Must | S | Done | `story/M18-05-add-a-lead-by-hand` | 2026-12-10 |
 | M18-06 | Lead quality check: grade A–D with reasons | Must | M | Done | `story/M18-06-lead-quality-check-grade-a-d-with-reason` | 2026-12-10 |
-| M18-07 | Quality review queue and quality per source | Must | M | Fixing | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
+| M18-07 | Quality review queue and quality per source | Must | M | Built | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
