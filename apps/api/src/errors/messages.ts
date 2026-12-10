@@ -1349,6 +1349,11 @@ const MESSAGES = {
     ar: 'لم تستجب خرائط Google. يرجى المحاولة مرة أخرى بعد قليل.',
     hi: 'Google Maps से जवाब नहीं मिला। कृपया थोड़ी देर में फिर कोशिश करें।',
   },
+  consent_claim_decided: {
+    en: 'This consent claim was already decided.',
+    ar: 'تم البت في طلب الموافقة هذا بالفعل.',
+    hi: 'सहमति के इस दावे पर पहले ही फ़ैसला हो चुका है।',
+  },
   prospect_converted: {
     en: 'This prospect is already a lead, so it is kept.',
     ar: 'هذه الشركة المستهدفة أصبحت عميلًا محتملًا بالفعل، لذا يُحتفظ بها.',

@@ -297,3 +297,8 @@
 .prospect-consents legend { font-weight: 600; margin-bottom: var(--sp-1); }
 .prospect-consent p { margin: 0 0 0 var(--sp-6); font-size: var(--fs-sm, 0.8125rem); }
 .prospect-when { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+
+/* M18-04: the status filter above the proof queue. */
+.prospect-filters {
+  max-width: 18rem;
+}

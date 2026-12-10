@@ -10,6 +10,7 @@ import { LeadSourcesService } from './lead-sources.service.js';
 import { LeadSummaryService } from './lead-summary.service.js';
 import { ManualLeadService } from './manual-lead.service.js';
 import { SourcePassportsService } from './source-passports.service.js';
+import { ProofQueueService } from './proof-queue.service.js';
 import type { ContactLanguage } from '../contacts/contact-input.js';
 
 /**
@@ -245,5 +246,29 @@ export class LeadPassportsController {
   @RequirePermission('company:edit')
   save(@CurrentCompany() company: CompanyContext, @Param('source') source: string, @Body() body: unknown) {
     return this.passports.save(company, source, body);
+  }
+}
+
+/** M18-04 (WD-233): leads whose consent claim came without proof. contacts:view reads (Agency: their brands); contacts:edit adds proof or dismisses. */
+@Controller('lead-proofs')
+export class LeadProofsController {
+  constructor(@Inject(ProofQueueService) private readonly proofs: ProofQueueService) {}
+
+  @Get()
+  @RequirePermission('contacts:view')
+  list(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.proofs.list(company, query);
+  }
+
+  @Post(':id/prove')
+  @RequirePermission('contacts:edit')
+  prove(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.proofs.prove(company, id, body);
+  }
+
+  @Post(':id/dismiss')
+  @RequirePermission('contacts:edit')
+  dismiss(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.proofs.dismiss(company, id);
   }
 }

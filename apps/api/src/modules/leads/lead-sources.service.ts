@@ -31,6 +31,8 @@ import { ConversationsService } from '../messaging/conversations.service.js';
 import type { AdReferral } from '../messaging/providers/types.js';
 import { type IntakeConsent, type IntakeInput, type IntakeResult, LeadIntakeService, type LeadDetails } from './lead-intake.service.js';
 import { companyActive } from '../platform/site-settings.js';
+import type { ConsentChannel } from './manual-person.js';
+import { ProofQueueService } from './proof-queue.service.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 export const SOURCE_KINDS = ['webhook', 'zapier', 'make'] as const;
@@ -115,6 +117,7 @@ export class LeadSourcesService implements OnModuleInit {
     @Inject(LeadIntakeService) private readonly intake: LeadIntakeService,
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(ProofQueueService) private readonly proofs: ProofQueueService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
   }
@@ -349,6 +352,10 @@ export class LeadSourcesService implements OnModuleInit {
         channel: input.person.email ? 'email' : input.person.whatsapp ? 'whatsapp' : 'sms',
         campaignId: source.campaign_id,
       });
+      // M18-04 (WD-233): consent claimed without the words or channels is held for proof.
+      if (basis === 'consent' && !consents.length && result.leadId && result.contactId) {
+        await this.proofs.hold(client, { leadId: result.leadId, contactId: result.contactId, brandId: source.brand_id, source: source.kind, channels: purposes as ConsentChannel[], reason: wording ? 'no_channels' : 'no_wording', detail: `${source.name} delivery ${key}` });
+      }
       await client.query('INSERT INTO leads.source_deliveries (source_id, idempotency_key, lead_id, outcome) VALUES ($1, $2, $3, $4)', [source.id, key, result.leadId, result.status]);
       await client.query('UPDATE leads.sources SET received = received + 1, last_received_at = $2 WHERE id = $1', [source.id, now]);
       await this.audit.record(client, { action: 'receive', actor: SYSTEM, record: { type: 'lead_source', id: source.id, label: source.name }, after: { outcome: result.status, leadId: result.leadId, consentBasis: consents.length ? 'consent' : basis } });
@@ -536,6 +543,10 @@ export class LeadSourcesService implements OnModuleInit {
             continue;
           }
           if (basis === 'consent') counts[consents.length ? 'consentRecorded' : 'consentNotRecorded'] += 1;
+          // M18-04 (WD-233): consent claimed without the uploader's confirmation is held for proof.
+          if (basis === 'consent' && !consents.length && result.leadId && result.contactId) {
+            await this.proofs.hold(client, { leadId: result.leadId, contactId: result.contactId, brandId: input.brandId as string, source: 'csv', channels: purposes as ConsentChannel[], reason: 'not_confirmed', detail: `${fileName} row ${row.row}` });
+          }
           if (result.status === 'held_erased' || result.status === 'held_unverified') counts.held += 1;
           else counts[result.status] += 1;
           // An uploaded list is not answered automatically unless asked (WD-69).

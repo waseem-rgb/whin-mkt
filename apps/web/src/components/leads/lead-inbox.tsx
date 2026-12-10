@@ -37,6 +37,8 @@ export function LeadInbox(props: {
   canRoi?: boolean;
   /** M18-03: sources that brought leads in 90 days without a passport. */
   passportsMissing?: number;
+  /** M18-04: leads waiting for consent proof. */
+  proofsPending?: number;
   timeZone: string;
 }) {
   const { t, locale } = useI18n();
@@ -129,6 +131,11 @@ export function LeadInbox(props: {
           <Link className={buttonClass()} href="/leads/sources">
             {t('passports.open')}
           </Link>
+          {(props.proofsPending ?? 0) > 0 && (
+            <Link className={buttonClass()} href="/leads/proofs">
+              {t('proofs.openCount', { count: props.proofsPending ?? 0 })}
+            </Link>
+          )}
           {props.canRoi && (
             <Link className={buttonClass()} href="/leads/roi">
               {t('leads.roi.open')}

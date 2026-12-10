@@ -2688,7 +2688,7 @@
     "Each held claim shows the lead, source, channels claimed, the reason and when",
     "Add proof: channels, how and when they agreed, the wording (prefilled from the source passport) and a reference; consent is then recorded in the ledger with that proof",
     "Dismiss: the lead stays without marketing consent; both actions are audited",
-    "Permissions: campaigns:edit acts; Agency own brands only"
+    "Permissions: contacts:view reads, contacts:edit acts; Agency own brands only"
    ]
   },
   {
