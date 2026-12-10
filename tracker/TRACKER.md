@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 130 of 130 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 130
+**Progress:** 130 of 138 stories done (94%) · To do: 8 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 130
 
 ## Modules
 
@@ -29,6 +29,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | In review | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
+| M21 | Customer data platform | P5 | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -306,3 +307,18 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | M25-07 | Anomaly alerts | Must | M | Done | `story/M25-07-anomaly-alerts` | 2026-12-10 |
 | M25-08 | Benchmark question set over 90% right | Must | M | Done | `story/M25-08-benchmark-question-set-over-90-right` | 2026-12-10 |
 | M25-09 | "Why did this happen?" on any chart | Must | M | Done | `story/M25-09-why-did-this-happen-on-any-chart` | 2026-12-10 |
+
+## M21 · Customer data platform — Not started
+
+One profile per customer from every source: a public Events API with per-company write keys and SDKs (JavaScript, iOS, Android, Flutter, React Native), an explainable identity graph with probabilistic matching, reversible and audited merge and unmerge, B2B accounts with buying committees and an account score, real-time segments, an AI profile summary and speed tests against the blueprint's numbers.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M21-01 | Events API with write keys | Must | L | To do |  |  |
+| M21-02 | SDKs: JavaScript, iOS, Android, Flutter, React Native | Must | L | To do |  |  |
+| M21-03 | Identity graph with explainable probabilistic matching | Must | L | To do |  |  |
+| M21-04 | Merge and unmerge, reversible and audited | Must | M | To do |  |  |
+| M21-05 | B2B accounts: companies, buying committee, account score | Must | M | To do |  |  |
+| M21-06 | Real-time segments | Must | M | To do |  |  |
+| M21-07 | AI profile summary | Must | M | To do |  |  |
+| M21-08 | Speed tests: lookup, real-time refresh, batch | Must | M | To do |  |  |
