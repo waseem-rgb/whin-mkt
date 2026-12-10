@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { AnomalyList, BriefingState, MetricCatalogue, Question, ReportList } from '@/lib/insights';
+import type { AnomalyList, BriefingState, MetricCatalogue, Question, ReportList, WhyResult } from '@/lib/insights';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { AlertsPage } from './alerts';
 import { AskPage } from './ask';
@@ -14,6 +14,7 @@ import { BriefingPage } from './briefing';
 import { InsightWidgetView } from './insight-widget';
 import { ReportsPage } from './reports';
 import { MetricsPage } from './metrics';
+import { WhyButton } from './why';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/insights' }));
 
@@ -280,5 +281,43 @@ describe('M25-06 Briefing page', () => {
     expect(screen.getByText(ar('insights.briefing.none'))).toBeTruthy();
     fireEvent.click(screen.getByLabelText(ar('insights.briefing.enabled')));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/briefing/settings', expect.objectContaining({ method: 'PUT' })));
+  });
+});
+
+describe('M25-09 Why did this happen?', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const drivers = [{ dimension: 'campaign', dimensionName: 'Campaign', key: 'c1', label: 'Spring sale', nowText: '3', beforeText: '0', contributionText: '+3', direction: 'up' as const, share: '150.0%' }];
+  const why: WhyResult = {
+    metric: 'leads',
+    metricName: 'Leads',
+    range: { from: '2023-03-01', to: '2023-03-31' },
+    previousRange: { from: '2023-01-29', to: '2023-02-28' },
+    total: { nowText: '4', beforeText: '2', change: '+100.0%', direction: 'up', currency: null },
+    drivers,
+    byDimension: [{ dimension: 'campaign', dimensionName: 'Campaign', rows: drivers }],
+    summary: 'Leads went from 2 to 4 (+100.0%). The biggest contributors: Spring sale (campaign) +3.',
+    ai: true,
+    confidence: '0.80',
+    reasons: ['Compared with the period just before, of the same length.'],
+  };
+
+  it('asks for the drivers of the plan and shows the explanation with the driver table', async () => {
+    const fetchMock = vi.fn(async () => answer(200, why));
+    vi.stubGlobal('fetch', fetchMock);
+    const plan = { metric: 'leads', period: { code: 'this_month' }, groupBy: null, compare: false, filters: {}, top: null };
+    renderIn('en', <WhyButton plan={plan} />);
+    fireEvent.click(screen.getByRole('button', { name: en('insights.why.button') }));
+    await waitFor(() => expect(screen.getByText(why.summary)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/insights/why', expect.objectContaining({ method: 'POST', body: JSON.stringify({ plan }) }));
+    expect(screen.getByText('Spring sale')).toBeTruthy();
+    expect(screen.getByText('150.0%')).toBeTruthy();
+    expect(screen.getByText(en('insights.why.col.contribution'))).toBeTruthy();
+  });
+
+  it('shows the problem when the reader may not see the figure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(403, { error: { code: 'insights_money_hidden', message: 'Money figures need the right to see budgets.' } })));
+    renderIn('ar', <WhyButton plan={{ metric: 'spend' }} />);
+    fireEvent.click(screen.getByRole('button', { name: ar('insights.why.button') }));
+    await waitFor(() => expect(screen.getByText('Money figures need the right to see budgets.')).toBeTruthy());
   });
 });

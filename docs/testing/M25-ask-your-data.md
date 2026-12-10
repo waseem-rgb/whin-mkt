@@ -138,6 +138,19 @@ Emails go to the local test mailbox (http://localhost:3200 shows where in **Befo
 4. Optional, costs money: with a real AI key in `.env`, run `pnpm --filter @whin-mkt/api eval:live --agents insights --yes`.
    - Expected: the score per language is printed, a report is written to `docs/reviews/insights-benchmark-<date>-<provider>.md`, and the Metrics page shows the new score with "the live AI model".
 
+## M25-09 · "Why did this happen?" on any chart
+
+1. Sign in as the Owner, open **Insights → Ask** and ask "How many leads did we get this month compared to last month?".
+   - Expected: under the answer there is a **Why?** button.
+2. Click **Why?**.
+   - Expected: a "Why did this happen?" part opens with a short explanation marked as the Analyst's (AI chip: confidence and reasons), the two periods compared, and a table of the biggest contributors: the brand, campaign, source or channel, its figure before and now, its change, and its share of the change (shares only for counts and amounts, not for rates). Groups that did not change are not listed.
+3. Switch the language to Hindi, then Arabic, and click **Why?** again on an answer.
+   - Expected: the explanation is in that language (Arabic right to left); the figures are the same.
+4. Open a dashboard that has a saved question (M25-04) and click **Why?** on that widget; then open **Insights → Alerts** and click **Why?** on an alert.
+   - Expected: the same explanation and table, for the widget's question or the alert's day compared with the day before.
+5. Sign in as the Agency user (Lotus selected) and ask about leads; click **Why?**.
+   - Expected: only the Agency's brands appear in the table. Asking about spend is refused (money needs the right to see budgets).
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |

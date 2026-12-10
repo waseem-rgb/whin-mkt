@@ -135,3 +135,19 @@ export type Briefing = {
   at: string;
 };
 export type BriefingState = { settings: { enabled: boolean; hour: number; channels: ReportChannel[] }; channels: ReportChannel[]; briefing: Briefing | null };
+
+/** M25-09: why a figure changed. */
+export type WhyDriver = { dimension: string; dimensionName: string; key: string; label: string; nowText: string; beforeText: string; contributionText: string; direction: 'up' | 'down' | 'flat'; share: string | null };
+export type WhyResult = {
+  metric: string;
+  metricName: string;
+  range: { from: string; to: string };
+  previousRange: { from: string; to: string };
+  total: { nowText: string; beforeText: string; change: string | null; direction: 'up' | 'down' | 'flat' | null; currency: string | null };
+  drivers: WhyDriver[];
+  byDimension: { dimension: string; dimensionName: string; rows: WhyDriver[] }[];
+  summary: string;
+  ai: boolean;
+  confidence: string | null;
+  reasons: string[];
+};

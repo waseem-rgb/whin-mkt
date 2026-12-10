@@ -202,5 +202,17 @@
   "insights.benchmark.fake": "Last run {date}, with the built-in test reader.",
   "insights.benchmark.live": "Last run {date}, with the live AI model.",
   "insights.benchmark.none": "The benchmark has not run yet.",
-  "insights.benchmark.hint": "The same 60+ questions in English, Hindi and Arabic, with answers checked against hand-written queries. Target: over 90% right and every unsafe question refused."
+  "insights.benchmark.hint": "The same 60+ questions in English, Hindi and Arabic, with answers checked against hand-written queries. Target: over 90% right and every unsafe question refused.",
+  "insights.why.button": "Why?",
+  "insights.why.working": "Looking for the reasons…",
+  "insights.why.title": "Why did this happen?",
+  "insights.why.aiTitle": "Analyst explanation",
+  "insights.why.periods": "{from} to {to}, compared with {beforeFrom} to {beforeTo}.",
+  "insights.why.none": "Nothing changed enough to explain.",
+  "insights.why.col.by": "Split by",
+  "insights.why.col.name": "Name",
+  "insights.why.col.before": "Before",
+  "insights.why.col.now": "Now",
+  "insights.why.col.contribution": "Change",
+  "insights.why.col.share": "Share of the change"
 }

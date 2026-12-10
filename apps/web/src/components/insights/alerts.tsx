@@ -6,6 +6,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { AnomalyAlert, AnomalyList, Sensitivity } from '@/lib/insights';
+import { WhyButton } from './why';
 import { InsightsNav } from './insights-bits';
 
 const SENSITIVITY_LABELS: Record<Sensitivity, MessageKey> = { low: 'insights.alerts.sensitivity.low', normal: 'insights.alerts.sensitivity.normal', high: 'insights.alerts.sensitivity.high' };
@@ -84,7 +85,7 @@ export function AlertsPage(props: { first: AnomalyList }) {
         ) : (
           <ul className="insights-report-list">
             {list.items.map((alert) => (
-              <AlertRow key={alert.id} alert={alert} onDismiss={() => void dismiss(alert)} />
+              <AlertRow key={alert.id} alert={alert} onDismiss={() => void dismiss(alert)} extra={<WhyButton plan={alert.plan} />} />
             ))}
           </ul>
         )}

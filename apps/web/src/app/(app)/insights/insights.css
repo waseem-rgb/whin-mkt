@@ -237,3 +237,12 @@
   margin: var(--sp-3) 0 var(--sp-1);
   font-size: var(--fs-body);
 }
+
+/* M25-09: Why did this happen? */
+.insights-why {
+  margin-top: var(--sp-3);
+}
+.insights-why h4 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-body);
+}

@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 122 of 130 stories done (94%) · To do: 8 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 122
+**Progress:** 122 of 130 stories done (94%) · To do: 7 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 122
 
 ## Modules
 
@@ -305,4 +305,4 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | M25-06 | Daily AI briefing (text and listen) | Must | M | Done | `story/M25-06-daily-ai-briefing-text-and-listen` | 2026-12-10 |
 | M25-07 | Anomaly alerts | Must | M | Done | `story/M25-07-anomaly-alerts` | 2026-12-10 |
 | M25-08 | Benchmark question set over 90% right | Must | M | Done | `story/M25-08-benchmark-question-set-over-90-right` | 2026-12-10 |
-| M25-09 | "Why did this happen?" on any chart | Must | M | To do |  |  |
+| M25-09 | "Why did this happen?" on any chart | Must | M | Built | `story/M25-09-why-did-this-happen-on-any-chart` |  |

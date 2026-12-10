@@ -59,6 +59,7 @@ export const AI_LIMITS = {
   'insights.ask': 20,
   // M25-06: the Analyst's daily briefing ("Make today's briefing now" and the scheduled one).
   'insights.briefing': 10,
+  'insights.why': 20,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 
