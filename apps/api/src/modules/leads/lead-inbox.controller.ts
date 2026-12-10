@@ -8,6 +8,8 @@ import { LeadAutoReplyService } from './lead-auto-reply.service.js';
 import { LeadPipelineService } from './lead-pipeline.service.js';
 import { LeadSourcesService } from './lead-sources.service.js';
 import { LeadSummaryService } from './lead-summary.service.js';
+import { ManualLeadService } from './manual-lead.service.js';
+import type { ContactLanguage } from '../contacts/contact-input.js';
 
 /**
  * M08-05 / M08-09: the lead inbox, the pipeline board and a lead's page. campaigns:view reads
@@ -22,7 +24,21 @@ export class LeadInboxController {
     @Inject(LeadAutoReplyService) private readonly autoReplies: LeadAutoReplyService,
     @Inject(LeadSummaryService) private readonly summaries: LeadSummaryService,
     @Inject(LeadSourcesService) private readonly sources: LeadSourcesService,
+    @Inject(ManualLeadService) private readonly manual: ManualLeadService,
   ) {}
+
+  // M18-05: a lead added by hand, with the consent the person gave.
+  @Get('manual/wording')
+  @RequirePermission('contacts:edit')
+  manualWording(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Query() query: Record<string, unknown>) {
+    return this.manual.wording(company, query, auth.user.language as ContactLanguage);
+  }
+
+  @Post('manual')
+  @RequirePermission('contacts:edit')
+  addManual(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.manual.create(company, body, auth.user.language as ContactLanguage);
+  }
 
   @Get()
   @RequirePermission('campaigns:view')

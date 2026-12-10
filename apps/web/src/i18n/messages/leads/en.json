@@ -357,5 +357,19 @@
   "leads.qualifying.event.failed": "could not be sent",
   "leads.qualifying.event.expired": "no answer in 24 hours",
   "leads.source.social": "Social inbox",
-  "leads.source.event": "Event"
+  "leads.source.event": "Event",
+  "leads.add.open": "Add lead",
+  "leads.add.title": "Add a lead",
+  "leads.add.text": "Someone you met or who called you. Tick only the channels the person agreed to, after reading them the words shown.",
+  "leads.add.submit": "Add lead",
+  "leads.add.failed": "The lead could not be added.",
+  "leads.add.done": "Lead added.",
+  "leads.add.company": "Company",
+  "leads.add.city": "City",
+  "leads.add.need": "What they need",
+  "leads.add.owner": "Owner",
+  "leads.add.ownerAuto": "By the owner rules",
+  "leads.add.basis": "Without consent, what may we do?",
+  "leads.add.basis.reply": "Reply to their enquiry only",
+  "leads.add.basis.none": "No marketing"
 }
