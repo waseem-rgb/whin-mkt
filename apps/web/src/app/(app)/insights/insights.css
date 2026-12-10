@@ -1,0 +1,66 @@
+/* M25: Ask your data and insights. Tokens and logical properties only (Arabic mirrors by itself). */
+.insights-page {
+  display: grid;
+  gap: var(--sp-4);
+}
+.insights-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.insights-form-row {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  align-items: end;
+}
+.insights-metrics {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+.insights-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: var(--sp-3) 0;
+  font-size: var(--fs-small);
+}
+.insights-facts dt {
+  color: var(--ink-2);
+}
+.insights-facts dd {
+  margin: 0;
+}
+.insights-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.insights-words li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-inline-start: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+}
+.insights-sql pre {
+  overflow-x: auto;
+  padding: var(--sp-3);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: start;
+}
+@media (max-width: 600px) {
+  .insights-facts {
+    grid-template-columns: 1fr;
+  }
+}

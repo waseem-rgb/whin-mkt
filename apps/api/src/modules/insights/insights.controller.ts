@@ -1,0 +1,43 @@
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
+import { checkedPlan, InsightsService } from './insights.service.js';
+import { objectWithOnly } from '../contacts/contact-input.js';
+
+/**
+ * M25: Ask your data. Everything needs analytics:view; the services check the rest (money needs
+ * budget:view, company words company:edit, Agency only its brands).
+ */
+@Controller('insights')
+export class InsightsController {
+  constructor(@Inject(InsightsService) private readonly insights: InsightsService) {}
+
+  /** M25-02: the trusted metric definitions with their SQL, and the company's words. */
+  @Get('metrics')
+  @RequirePermission('analytics:view')
+  metrics(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth) {
+    return this.insights.catalogue(company, auth.user.language);
+  }
+
+  @Post('metrics/words')
+  @RequirePermission('company:edit')
+  addWord(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.insights.addWord(company, body);
+  }
+
+  @Delete('metrics/words/:id')
+  @HttpCode(204)
+  @RequirePermission('company:edit')
+  async removeWord(@CurrentCompany() company: CompanyContext, @Param('id') id: string): Promise<void> {
+    await this.insights.removeWord(company, id);
+  }
+
+  /** Runs a plan (a metric, period, grouping, filters) with the reader's own rights. */
+  @Post('run')
+  @HttpCode(200)
+  @RequirePermission('analytics:view')
+  async run(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    const input = objectWithOnly(body, ['plan']);
+    const result = await this.insights.runPlan(company, checkedPlan(input.plan));
+    return { plan: result.plan, metric: result.metric.key, range: result.range, previousRange: result.previousRange, rows: result.rows, previous: result.previous, truncated: result.truncated, companyCurrency: result.companyCurrency, working: result.working };
+  }
+}
