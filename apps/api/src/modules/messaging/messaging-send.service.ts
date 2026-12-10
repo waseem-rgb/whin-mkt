@@ -30,6 +30,7 @@ import { RateCardService } from './rate-card.service.js';
 import { smsParts, windowMove } from './broadcast-rules.js';
 import { serviceWindow } from './conversation-rules.js';
 import { guardTexts } from '../compliance/guard-messages.js';
+import { messagingProviderLocation, processingAllowed, REGION_REFUSED, regionSettings } from '../tenant/data-region.js';
 
 export type SendRequest = {
   brandId: string;
@@ -56,7 +57,7 @@ export type SendRequest = {
   smsSender?: { senderId: string; dltHeaderId?: string };
 };
 
-export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' };
+export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' };
 export type SendResult = {
   messageId: string;
   status: 'blocked' | 'sent' | 'failed' | 'deferred';
@@ -198,6 +199,8 @@ export class MessagingSendService {
         failure = 'provider_not_set';
       }
       const reference = randomUUID();
+      // M19-07: a provider outside the company's data region is refused unless the company allowed it.
+      const region = order.length ? await this.database.inTenant(tenantId, (client) => regionSettings(client, tenantId)) : null;
       for (const config of order) {
         const outgoing: OutgoingMessage = {
           channel: request.channel,
@@ -207,7 +210,10 @@ export class MessagingSendService {
           ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters } } : { text: request.text ?? '' }),
           ...(request.channel === 'sms' ? { sender: { ...(sender.senderId ? { senderId: sender.senderId } : {}), ...(sender.dltEntityId ? { dltEntityId: sender.dltEntityId } : {}), ...(sender.dltHeaderId ? { dltHeaderId: sender.dltHeaderId } : {}), ...(request.dltTemplateId ? { dltTemplateId: request.dltTemplateId } : {}) } } : {}),
         };
-        const result = await this.attempt(config, outgoing, request.fromPhoneNumberId ?? null);
+        const result =
+          region && !processingAllowed(messagingProviderLocation(config.provider, config.mode), region)
+            ? { id: null, failure: REGION_REFUSED }
+            : await this.attempt(config, outgoing, request.fromPhoneNumberId ?? null);
         attempts.push({ provider: config.provider, role: config.role, mode: config.mode, result: result.id ? 'sent' : result.failure! });
         if (result.id) {
           status = 'sent';
@@ -219,7 +225,7 @@ export class MessagingSendService {
         status = 'failed';
         failure = result.failure!;
         used = config;
-        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE) break;
+        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE && result.failure !== REGION_REFUSED) break;
       }
     }
 

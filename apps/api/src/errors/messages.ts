@@ -523,6 +523,12 @@ const MESSAGES = {
     ar: 'الذكاء الاصطناعي متوقف على هذا الخادم.',
     hi: 'इस सर्वर पर AI बंद है।',
   },
+  // M19-07: only India can be chosen for now.
+  data_region_not_available: {
+    en: 'That data region is not available yet. India is the only region for now.',
+    ar: 'منطقة البيانات هذه غير متاحة بعد. الهند هي المنطقة الوحيدة حاليًا.',
+    hi: 'यह डेटा क्षेत्र अभी उपलब्ध नहीं है। फ़िलहाल केवल भारत उपलब्ध है।',
+  },
   ai_region_not_allowed: {
     en: 'AI is not available for your company right now. Please contact support.',
     ar: 'الذكاء الاصطناعي غير متاح لشركتك حاليًا. يُرجى التواصل مع الدعم.',

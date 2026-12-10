@@ -111,3 +111,20 @@ on the test server is part of the next deploy.)
 | 6.6 | Try `DATABASE_URL=postgres://u:p@db.example.com/x DATABASE_APP_URL=postgres://u:p@db.example.com/x pnpm load:test`. | It stops at once: the database host is not this machine (use `--allow-test-server` only for a test server with generated data). | | |
 | 6.7 | Open `qa/load/README.md`. | How to run it, the results on this Mac (all four Pass) and the server size the targets need. | | |
 | 6.8 | Clean up: `docker compose exec postgres dropdb -U whinmkt whinmkt_load`. | The load database is gone; the app is unaffected. | | |
+
+---
+
+## M19-07 · Data region per company
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | Sign in as the Lotus Retail owner, open **Settings › Data region**. | **Data region: India**. The list also shows UAE, European Union and United States marked "(coming soon)" and they cannot be picked. **Allow services outside our data region** is ticked. | | |
+| 7.2 | Look at **Where each service handles your data**. | One row per email, WhatsApp and SMS service set up for each brand (as in Settings › Channels), with the brand, channel, service, where it handles data and **Allowed**. Test services say "Stays on our servers". A note says AI is run by WHINERP. | | |
+| 7.3 | In **Settings › Channels**, set one brand's WhatsApp to **Meta WhatsApp Cloud** in live mode (any test keys), then come back to **Data region**. | That row says **United States** and **Allowed**. | | |
+| 7.4 | Untick **Allow services outside our data region** and **Save**. | "Data region saved". The Meta row now shows **Refused**; test services stay **Allowed**. | | |
+| 7.5 | Send a test WhatsApp from that brand (**Settings › Channels › WhatsApp › Send a test**). | It is not sent; the reason says the service handles data outside your data region. (With a backup provider set up that is allowed, the backup sends it.) | | |
+| 7.6 | Open **Settings › Audit log** and filter on type **Data region**. | One entry: who changed it, when, "Allow services outside…" from on to off. | | |
+| 7.7 | Tick it again and Save; remove the Meta test set-up from Channels. | Back to Allowed; a second audit entry. | | |
+| 7.8 | Sign in as the Lotus Retail marketer and open **Settings › Data region**. | The same page, read only: no Save, the box cannot be changed. | | |
+| 7.9 | Choose another language (AR, HI) and reload the page. | All texts are translated; Arabic reads right to left. | | |
+| 7.10 | As the platform admin open **Platform admin › Companies**. | A **Data region** column shows **India** for every company; it can be sorted, and searching "India" finds them. A company's page shows its data region too. | | |

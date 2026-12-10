@@ -162,5 +162,6 @@
   "messaging.simulate.optedOut": "STOP received: the person's consent for this channel is withdrawn.",
   "messaging.simulate.duplicate": "Already received (stored once).",
   "messaging.simulate.inbound": "Simulate a reply or STOP",
-  "messaging.tab.push": "Push"
+  "messaging.tab.push": "Push",
+  "messaging.failure.regionNotAllowed": "the service handles data outside your data region (Settings › Data region)."
 }

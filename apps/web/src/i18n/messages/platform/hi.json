@@ -151,5 +151,10 @@
   "platform.background.col.delivered": "पहुँचाए गए इवेंट",
   "platform.background.col.failing": "अटकी कंपनियाँ",
   "platform.background.col.lastDelivery": "पिछली डिलीवरी",
-  "platform.background.failingCount": "{count} फिर से कोशिश में"
+  "platform.background.failingCount": "{count} फिर से कोशिश में",
+  "platform.col.region": "डेटा क्षेत्र",
+  "platform.region.india": "भारत",
+  "platform.region.uae": "संयुक्त अरब अमीरात",
+  "platform.region.eu": "यूरोपीय संघ",
+  "platform.region.us": "संयुक्त राज्य अमेरिका"
 }

@@ -162,5 +162,6 @@
   "messaging.simulate.optedOut": "تم استلام STOP: سُحبت موافقة الشخص على هذه القناة.",
   "messaging.simulate.duplicate": "تم استلامه من قبل (يُحفظ مرة واحدة).",
   "messaging.simulate.inbound": "محاكاة رد أو STOP",
-  "messaging.tab.push": "الإشعارات"
+  "messaging.tab.push": "الإشعارات",
+  "messaging.failure.regionNotAllowed": "الخدمة تعالج البيانات خارج منطقة بياناتك (الإعدادات › منطقة البيانات)."
 }

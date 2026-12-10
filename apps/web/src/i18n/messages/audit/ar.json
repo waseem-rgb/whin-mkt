@@ -147,5 +147,6 @@
   "audit.type.eventPromoCode": "رمز خصم الفعالية",
   "audit.type.eventOrder": "طلب تذكرة",
   "audit.type.eventRefund": "استرداد تذكرة",
-  "audit.type.eventPaymentSettings": "إعدادات الدفع والإيصالات"
+  "audit.type.eventPaymentSettings": "إعدادات الدفع والإيصالات",
+  "audit.type.dataRegion": "منطقة البيانات"
 }

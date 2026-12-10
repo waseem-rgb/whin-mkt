@@ -11,6 +11,7 @@ import type { CompanyContext } from '../identity/session-context.js';
 import { AI_CONFIG, type AiConfig } from './ai-config.js';
 import { AiProviderHolder } from './ai-provider-holder.js';
 import { AGENT_KEYS, defaultsOf, AGENTS, type AgentKey, AUTONOMY, type Autonomy, COMPLIANCE_GUARD, isAgentKey } from './agents.js';
+import type { DataRegion } from '../tenant/data-region.js';
 
 export type AiProcessing = 'in-region-only' | 'allow-outside-region';
 
@@ -36,7 +37,8 @@ export type AgentSettings = {
   isDefault: boolean;
 };
 
-export type CompanyFacts = { country: string; timeZone: string; currency: string };
+/** M19-07: dataRegion is where the company's data is kept (india default). */
+export type CompanyFacts = { country: string; timeZone: string; currency: string; dataRegion: DataRegion };
 
 export type UsageRow = { agent: string; calls: number; inputTokens: number; outputTokens: number; cost: string };
 export type Usage = { month: string; total: UsageRow; byAgent: UsageRow[] };
@@ -60,9 +62,12 @@ export class AiSettingsService {
   ) {}
 
   async companyFacts(client: pg.PoolClient, tenantId: string): Promise<CompanyFacts> {
-    const { rows } = await client.query<{ country: string; time_zone: string; currency: string }>('SELECT country, time_zone, currency FROM tenant.companies WHERE id = $1', [tenantId]);
+    const { rows } = await client.query<{ country: string; time_zone: string; currency: string; data_region: DataRegion }>(
+      'SELECT country, time_zone, currency, data_region FROM tenant.companies WHERE id = $1',
+      [tenantId],
+    );
     if (!rows[0]) throw ApiError.notFound();
-    return { country: rows[0].country, timeZone: rows[0].time_zone, currency: rows[0].currency };
+    return { country: rows[0].country, timeZone: rows[0].time_zone, currency: rows[0].currency, dataRegion: rows[0].data_region };
   }
 
   async company(client: pg.PoolClient): Promise<CompanyAiSettings> {

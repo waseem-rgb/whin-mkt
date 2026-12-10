@@ -108,7 +108,7 @@ describe('platform admin portal (/v1/platform) and pilot mode', () => {
     expect(Array.isArray((await admin.get('/v1/platform/background').expect(200)).body.items)).toBe(true);
     expect(overview).toMatchObject({ companies: expect.any(Number), users: expect.any(Number), recentSignUps: expect.any(Number), signUp: { open: true, source: 'env' }, pilotMode: true });
     const companies = (await admin.get('/v1/platform/companies').expect(200)).body.items;
-    expect(companies.find((item: { id: string }) => item.id === LOTUS_ID)).toMatchObject({ name: 'Lotus Retail', country: 'IN', ownerEmail: LOTUS_OWNER, status: 'active' });
+    expect(companies.find((item: { id: string }) => item.id === LOTUS_ID)).toMatchObject({ name: 'Lotus Retail', country: 'IN', dataRegion: 'india', ownerEmail: LOTUS_OWNER, status: 'active' });
     const lotus = (await admin.get(`/v1/platform/companies/${LOTUS_ID}`).expect(200)).body;
     expect(lotus.members).toEqual(expect.arrayContaining([expect.objectContaining({ email: LOTUS_OWNER, role: 'owner' })]));
     await admin.get('/v1/platform/companies/not-a-uuid').expect(404);

@@ -151,5 +151,10 @@
   "platform.background.col.delivered": "الأحداث المُسلَّمة",
   "platform.background.col.failing": "الشركات المتعثرة",
   "platform.background.col.lastDelivery": "آخر تسليم",
-  "platform.background.failingCount": "{count} قيد إعادة المحاولة"
+  "platform.background.failingCount": "{count} قيد إعادة المحاولة",
+  "platform.col.region": "منطقة البيانات",
+  "platform.region.india": "الهند",
+  "platform.region.uae": "الإمارات",
+  "platform.region.eu": "الاتحاد الأوروبي",
+  "platform.region.us": "الولايات المتحدة"
 }
