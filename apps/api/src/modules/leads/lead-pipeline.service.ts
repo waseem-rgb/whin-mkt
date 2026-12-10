@@ -658,6 +658,13 @@ export class LeadPipelineService implements OnModuleInit, OnModuleDestroy {
     await this.audit.record(client, { action: 'assign', record: { type: 'pipeline_record', id: row.id, label: 'lead' }, before: { owner: row.owner_name }, after: { owner: member.name } });
   }
 
+  /** M18-07: a lead marked junk in the quality review is closed as lost (when still open). */
+  async closeAsJunk(client: pg.PoolClient, company: CompanyContext, id: string, now: Date): Promise<void> {
+    const row = await this.visibleLead(client, company, id, true);
+    if (!isOpen(row.status)) return;
+    await this.applyMove(client, row, 'lost', 'Junk lead (quality check)', { name: company.userName, system: false }, now);
+  }
+
   /** M18-05: sets the owner of a lead just made in the caller's transaction (a lead added by hand). */
   async assignIn(client: pg.PoolClient, company: CompanyContext, id: string, ownerId: unknown, now: Date): Promise<void> {
     const row = await this.visibleLead(client, company, id, true);

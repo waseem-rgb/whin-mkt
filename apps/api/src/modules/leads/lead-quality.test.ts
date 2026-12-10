@@ -100,4 +100,43 @@ describe('Lead quality check (M18-06)', () => {
     expect(again.body.quality.grade).not.toBe('C');
     expect(again.body.quality.review).toBeNull();
   });
+
+  it('the review queue: D leads wait; Looks fine lets the reply go; Junk closes the lead (M18-07)', async () => {
+    const fine = (await deliver({ name: 'asdf', email: email('fine', 'nomail-a.test') }).expect(200)).body;
+    const junk = (await deliver({ name: 'qwerty', email: email('junk2', 'nomail-b.test') }).expect(200)).body;
+    const overview = (await viewer.get('/v1/lead-quality').expect(200)).body;
+    expect(overview).toMatchObject({ masked: true, canEdit: false });
+    const queued = overview.queue.find((item: { id: string }) => item.id === fine.leadId);
+    expect(queued).toMatchObject({ grade: 'D', source: 'webhook' });
+    expect(queued.email).not.toContain('fine-');
+    expect(queued.problems.map((problem: { reason: string }) => problem.reason)).toContain('name_junk');
+    expect(overview.sources.find((row: { source: string }) => row.source === 'webhook').grades.D).toBeGreaterThan(0);
+
+    await viewer.post(`/v1/lead-quality/${fine.leadId}/review`).send({ decision: 'fine' }).expect(403);
+    await desert.post(`/v1/lead-quality/${fine.leadId}/review`).send({ decision: 'fine' }).expect(404);
+    await marketer.post(`/v1/lead-quality/${fine.leadId}/review`).send({ decision: 'maybe' }).expect(400);
+    expect((await marketer.post(`/v1/lead-quality/${fine.leadId}/review`).send({ decision: 'fine' }).expect(201)).body).toEqual({ review: 'approved' });
+    expect((await marketer.post(`/v1/lead-quality/${fine.leadId}/review`).send({ decision: 'junk' }).expect(409)).body.error.code).toBe('lead_quality_decided');
+    // Marked fine: the held reply is no longer held.
+    await asAdmin((client) => client.query(`UPDATE pipeline.records SET auto_reply_due_at = now() - interval '1 minute' WHERE id = $1`, [fine.leadId]));
+    await app.get(LeadAutoReplyService).runDue(LOTUS_ID, new Date(), fine.leadId);
+    expect((await asAdmin((client) => client.query('SELECT auto_reply FROM pipeline.records WHERE id = $1', [fine.leadId]))).rows[0].auto_reply).not.toBeNull();
+
+    await marketer.post(`/v1/lead-quality/${junk.leadId}/review`).send({ decision: 'junk' }).expect(201);
+    const closed = (await marketer.get(`/v1/leads/${junk.leadId}`).expect(200)).body;
+    expect(closed).toMatchObject({ status: 'lost', reason: 'Junk lead (quality check)', autoReply: null });
+    expect(closed.quality).toMatchObject({ review: 'junk', reviewedByName: expect.any(String) });
+    const after = (await marketer.get('/v1/lead-quality').expect(200)).body;
+    expect(after.queue.find((item: { id: string }) => item.id === junk.leadId)).toBeUndefined();
+    expect(after.sources.find((row: { source: string }) => row.source === 'webhook').junk).toBeGreaterThan(0);
+    const audit = (await asAdmin((client) => client.query(`SELECT action FROM audit.entries WHERE record_type = 'pipeline_record' AND record_id = $1`, [junk.leadId]))).rows.map((row) => row.action);
+    expect(audit).toContain('reject');
+  });
+
+  it('a hand-added D lead is graded but never held', async () => {
+    const made = await marketer.post('/v1/leads/manual').send({ brandId: kids, firstName: 'test', email: email('hand', 'nomail-c.test'), basis: 'none' }).expect(201);
+    const lead = (await marketer.get(`/v1/leads/${made.body.leadId}`).expect(200)).body;
+    expect(lead.quality).toMatchObject({ grade: 'D', review: null });
+  });
 });
+

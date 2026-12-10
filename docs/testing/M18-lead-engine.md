@@ -118,6 +118,21 @@ Setup: a signed webhook lead source (Settings › Lead pipeline › Lead sources
 | 6.6 | As the Viewer, open a lead. | The Quality card shows, without **Check again**. | | |
 | 6.7 | Switch to Arabic and Hindi. | The grade words and reasons are translated; Arabic reads right to left. | | |
 
+## M18-07 · Quality review queue and quality per source
+
+Setup: a signed webhook lead source (or a lead CSV), so leads come in from an automatic source.
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | Send a webhook lead named **test** with an email at a made-up domain and no phone. | Its lead page shows **D · Doubtful** and "Waiting for a person to check it. No automatic reply is sent until then." **Leads** shows **Lead quality (1 to check)**. | | |
+| 7.2 | Open **Lead quality**. | "Waiting for a check" lists it: the person, D, why it is doubtful (each reason), source, when. Below, **Quality per source (last 90 days)**: leads, A, B, C, D, junk and junk share per source. | | |
+| 7.3 | On the row, choose **Looks fine**. | "Marked fine…"; it leaves the list; on its page "Marked fine by …". If an automatic reply was due, it goes out within a minute. | | |
+| 7.4 | Send another doubtful webhook lead; on its row choose **Junk** and confirm. | "Marked junk and closed."; the lead is **Lost** with the reason "Junk lead (quality check)" and gets no automatic reply; the source's Junk count goes up. | | |
+| 7.5 | Send a webhook lead from the same email again. | It is graded D: "An earlier lead from this person was marked junk." | | |
+| 7.6 | Add a doubtful lead by hand (Leads › Add lead, name "test"). | Graded D but not held (people typed it in). | | |
+| 7.7 | As the Viewer, open Lead quality. | The lists show with names, emails and numbers masked; no Looks fine / Junk. | | |
+| 7.8 | At 390 px wide. | Each card shows the person, grade, why, source and when. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -131,3 +146,4 @@ Setup: a signed webhook lead source (Settings › Lead pipeline › Lead sources
 | Source passports (list and box) | | | | | | | | |
 | Proof needed (list and Add proof box) | | | | | | | | |
 | Lead quality card and Quality column | | | | | | | | |
+| Lead quality page (queue and per source) | | | | | | | | |

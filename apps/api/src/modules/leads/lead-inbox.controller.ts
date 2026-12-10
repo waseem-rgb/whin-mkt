@@ -241,6 +241,24 @@ export class PublicLeadSourcesController {
   }
 }
 
+/** M18-07 (WD-234): the quality review queue and quality per source. campaigns:view reads (masked without contacts:view); contacts:edit decides. */
+@Controller('lead-quality')
+export class LeadQualityController {
+  constructor(@Inject(LeadQualityService) private readonly quality: LeadQualityService) {}
+
+  @Get()
+  @RequirePermission('campaigns:view')
+  overview(@CurrentCompany() company: CompanyContext) {
+    return this.quality.overview(company);
+  }
+
+  @Post(':id/review')
+  @RequirePermission('contacts:edit')
+  review(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.quality.review(company, id, body);
+  }
+}
+
 /** M18-03 (WD-232): the source passports. campaigns:view reads (Agency: lead counts of their brands); company:edit saves. */
 @Controller('lead-passports')
 export class LeadPassportsController {
