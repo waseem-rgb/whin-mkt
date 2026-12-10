@@ -90,6 +90,22 @@ Where: **Leads › Source passports** (button at the top of Leads).
 | 3.6 | Once every busy source has a passport, open **Leads**. | The yellow box is gone. | | |
 | 3.7 | As the Marketer or Viewer, open **Source passports**. | The list shows, but there is no **Fill in** / **Review**. | | |
 
+## M18-04 · Proof needed: no proof means no marketing
+
+Setup: a signed webhook lead source (Settings › Lead pipeline › Lead sources) and its practice sender, or a CSV file with a "Consent basis" column set to `consent`.
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | Upload a lead CSV (Leads › Upload CSV) whose rows say `consent`, **without** ticking "I hold the proof", channels Email and SMS. | The leads are made. **Leads** shows a **Proof needed (n)** button. | | |
+| 4.2 | Open **Proof needed**. | One row per lead: the person, source **CSV upload**, channels claimed Email, SMS, what was missing "The uploader's confirmation", when it came. A note says no proof means no marketing. | | |
+| 4.3 | Open one of those leads. | It has no marketing consent (basis is not "Consent"). | | |
+| 4.4 | Back in Proof needed, on one row choose **Add proof**, then **Record the consent** with nothing filled in. | How they agreed, the words and where the proof is are required. | | |
+| 4.5 | If the CSV source has a passport with words, check the words box. | It is filled in from the passport. | | |
+| 4.6 | Fill in How (In writing), a date, the words, "Signed sheet from the fair", tick Email only, submit. | "Proof added and consent recorded."; the row leaves the list. The contact's consent history shows Email **given** with your name, the reference and the words; the lead's basis is "Consent". | | |
+| 4.7 | On another row choose **Dismiss** and confirm. | "Claim dismissed."; the lead stays with no marketing consent. Show › **Dismissed** lists it with your name and time. | | |
+| 4.8 | Send a webhook lead with `consent: { basis: "consent", purposes: ["email"] }` and no `wording`. | It shows in Proof needed with "The words they agreed to" missing. | | |
+| 4.9 | As the Viewer, open Leads › Proof needed (…/leads/proofs). | No access (it shows people's details). | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -101,3 +117,4 @@ Where: **Leads › Source passports** (button at the top of Leads).
 | One prospect (calls, link, Turn into a lead) | | | | | | | | |
 | Add lead box | | | | | | | | |
 | Source passports (list and box) | | | | | | | | |
+| Proof needed (list and Add proof box) | | | | | | | | |

@@ -59,6 +59,7 @@ describe('Source passports (M18-03)', () => {
     const bad = await owner.put('/v1/lead-passports/form').send({ basis: 'consent' }).expect(400);
     expect(bad.body.error.fields.map((field: { field: string }) => field.field).sort()).toEqual(['channels', 'proof', 'wording']);
     await owner.put('/v1/lead-passports/not_a_source').send({ basis: 'none', proof: 'x' }).expect(404);
+    await owner.put('/v1/lead-passports/Bad-Code').send({ basis: 'none', proof: 'x' }).expect(404);
     await owner.put('/v1/lead-passports/form').send({ basis: 'consent', channels: ['email', 'fax'], wording: 'Yes', proof: 'x' }).expect(400);
     await marketer.put('/v1/lead-passports/form').send({ basis: 'none', proof: 'x' }).expect(403);
 
