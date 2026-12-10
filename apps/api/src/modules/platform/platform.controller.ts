@@ -4,6 +4,7 @@ import { Public } from '../identity/session-context.js';
 import { BeforeAuthenticator, PlatformAdminGuard, type RequestWithPlatformAdmin } from './platform-admin.guard.js';
 import { PlatformService } from './platform.service.js';
 import { BackgroundLoopsService } from '../../background/background-loops.service.js';
+import { EventLogService } from '../../eventlog/eventlog.service.js';
 
 function actorOf(request: RequestWithPlatformAdmin) {
   const ip = request.headers[CLIENT_IP_HEADER];
@@ -18,6 +19,7 @@ export class PlatformController {
   constructor(
     @Inject(PlatformService) private readonly platform: PlatformService,
     @Inject(BackgroundLoopsService) private readonly background: BackgroundLoopsService,
+    @Inject(EventLogService) private readonly eventLog: EventLogService,
   ) {}
 
   /** Whether an authenticator is set up, and whether this session passed it. */
@@ -106,6 +108,8 @@ export class PlatformController {
   /** M19-01: every background loop's last run (and whether it is overdue). */
   @Get('background')
   async backgroundLoops() {
-    return { items: await this.background.health() };
+    // M19-03: and each event-log subscriber's progress.
+    const [items, subscribers] = await Promise.all([this.background.health(), this.eventLog.subscriberHealth()]);
+    return { items, subscribers };
   }
 }

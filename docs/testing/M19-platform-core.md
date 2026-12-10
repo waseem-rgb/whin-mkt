@@ -47,3 +47,18 @@ Result: Pending
 | 2.7 | Open **Platform admin › Audit log**. | "Tried a failed job again" and "Cancelled a job" entries with your email and the job type. | | |
 | 2.8 | Stop the app while a job is waiting for its retry, start it again, reload Jobs after a minute. | The job is still there and runs after the restart (nothing is lost). | | |
 | 2.9 | As a company owner who is not a platform admin open http://localhost:3200/platform/jobs. | "Not found". | | |
+
+---
+
+## M19-03 · Event log and subscribers
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | As a platform admin open **Platform admin › Background work** and scroll to **Event subscribers**. | `journeys` and `leads.scoring` are listed with the companies they follow, events delivered, "On time" and the last delivery. | | |
+| 3.2 | In another window sign in as the Lotus Retail marketer, open **Contacts**, open any contact and change its city. Save. | Saved as usual. | | |
+| 3.3 | Reload **Background work** after a few seconds. | **Events delivered** of both subscribers has gone up (the change was written to the event log and handed to each subscriber). | | |
+| 3.4 | As the marketer open a published form's hosted page (Leads › Forms › a form › **Open hosted page**), fill it in with a new email and send it. Then open **Contacts**, find the new person. | The person's timeline shows the form. Within a few seconds their **lead score** is filled in (scoring reads the event log as well as the form). | | |
+| 3.5 | Open **Journeys**, open a live journey that starts on "Form filled" for that form (or create one), fill the form again with another new email, wait 10 seconds and open the journey's report. | The new person has entered the journey. | | |
+| 3.6 | (Erasure) As the owner open **Privacy › Requests**, make an erasure request for the test person from 3.4 and complete it. | The person shows as erased. Their events stay in the log by name and time only (a developer can check: `SELECT name, properties FROM eventlog.events WHERE contact_id = '<id>'` shows `{"erased": true}`). | | |
+| 3.7 | (Retention) Open the country pack for India in **Settings › Country rules** (or `apps/api/src/modules/country-packs/packs/in.json`). | The privacy section shows the event log keeps actions for 730 days (working decision WD-236). | | |
+| 3.8 | Sign in as the Desert Bloom owner and look at the same subscribers page (as a platform admin only). | Each company's events go only to that company's journeys and scoring: Desert Bloom's contacts never show Lotus Retail's events. | | |

@@ -166,6 +166,9 @@ export type CountryPack = {
   privacy?: {
     rightsResponseDays: number;
     rightsResponseNote: string;
+    /** M19-03: how long the event log keeps a person's actions (days), and why. */
+    eventRetentionDays: number;
+    eventRetentionNote: string;
     optOutKeywords: { stop: string[]; start: string[] };
     reOptInByKeyword: boolean;
     keywordReplies: { optOut: LocalText; optIn: LocalText };
@@ -231,6 +234,8 @@ export function privacyOf(pack: Pick<CountryPack, 'privacy'>): NonNullable<Count
   return {
     rightsResponseDays: 30,
     rightsResponseNote: 'Default: the pack has no privacy section yet.',
+    eventRetentionDays: 730,
+    eventRetentionNote: 'Default: the pack has no privacy section yet.',
     optOutKeywords: { stop: ['stop', 'unsubscribe'], start: ['start'] },
     reOptInByKeyword: false,
     keywordReplies: { optOut: { en: optOut, ar: optOut, hi: optOut }, optIn: { en: optIn, ar: optIn, hi: optIn } },

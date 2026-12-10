@@ -143,5 +143,13 @@
   "platform.jobs.retry": "إعادة المحاولة",
   "platform.jobs.cancel": "إلغاء المهمة",
   "platform.jobs.retried": "ستعمل المهمة مجددًا بعد قليل.",
-  "platform.jobs.cancelled": "أُلغيت المهمة."
+  "platform.jobs.cancelled": "أُلغيت المهمة.",
+  "platform.background.subscribers": "مشتركو الأحداث",
+  "platform.background.noSubscribers": "لا توجد وحدة تقرأ سجل الأحداث بعد.",
+  "platform.background.col.subscriber": "المشترك",
+  "platform.background.col.companies": "الشركات",
+  "platform.background.col.delivered": "الأحداث المُسلَّمة",
+  "platform.background.col.failing": "الشركات المتعثرة",
+  "platform.background.col.lastDelivery": "آخر تسليم",
+  "platform.background.failingCount": "{count} قيد إعادة المحاولة"
 }

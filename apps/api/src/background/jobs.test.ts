@@ -54,7 +54,7 @@ describe('job queue (M19-02)', () => {
 
   it('two workers claiming at once never run the same job', async () => {
     for (let n = 0; n < 30; n++) await one.enqueue({ type: 'test.echo', payload: { n } });
-    const [a, b] = await Promise.all([one.runDue(new Date(), 20), other.runDue(new Date(), 20)]);
+    const [a, b] = await Promise.all([one.runDue(undefined, 20), other.runDue(undefined, 20)]);
     expect(a + b).toBe(30);
     expect(new Set(seen.map((item) => item.payload.n)).size).toBe(30);
     expect(seen).toHaveLength(30);
@@ -63,8 +63,8 @@ describe('job queue (M19-02)', () => {
   it('retries with back-off, then Failed after the last try with the error kept', async () => {
     expect([backoffMs(1), backoffMs(2), backoffMs(3), backoffMs(20)]).toEqual([30_000, 60_000, 120_000, 3_600_000]);
     failUntil = 99;
-    const { id } = await one.enqueue({ type: 'test.echo', maxAttempts: 3 });
     let now = new Date();
+    const { id } = await one.enqueue({ type: 'test.echo', maxAttempts: 3, runAt: new Date(now.getTime() - 60_000) });
     await one.runDue(now);
     let [row] = (await asAdmin((db) => db.query('SELECT * FROM platform.jobs WHERE id = $1', [id]))).rows;
     expect(row).toMatchObject({ status: 'waiting', attempts: 1, last_error: 'try 1 failed' });

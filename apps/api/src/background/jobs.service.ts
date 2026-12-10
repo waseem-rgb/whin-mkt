@@ -67,21 +67,22 @@ export class JobsService implements OnModuleInit {
   }
 
   /** Claims due jobs (and running ones whose process stopped) and runs them. Returns how many ran. */
-  async runDue(now = new Date(), limit = CLAIM): Promise<number> {
+  async runDue(at?: Date, limit = CLAIM): Promise<number> {
+    // Without a clock from the caller (tests give one), the database's clock decides what is due.
     const { rows } = await this.database.pool.query<JobRow>(
-      `UPDATE platform.jobs SET status = 'running', attempts = attempts + 1, locked_by = $1, locked_until = $2::timestamptz + make_interval(secs => $3::double precision / 1000),
-              started_at = $2, updated_at = now()
+      `UPDATE platform.jobs SET status = 'running', attempts = attempts + 1, locked_by = $1, locked_until = coalesce($2::timestamptz, now()) + make_interval(secs => $3::double precision / 1000),
+              started_at = coalesce($2::timestamptz, now()), updated_at = now()
         WHERE id IN (SELECT id FROM platform.jobs
-                      WHERE (status = 'waiting' AND run_at <= $2) OR (status = 'running' AND locked_until < $2)
+                      WHERE (status = 'waiting' AND run_at <= coalesce($2::timestamptz, now())) OR (status = 'running' AND locked_until < coalesce($2::timestamptz, now()))
                       ORDER BY run_at LIMIT $4 FOR UPDATE SKIP LOCKED)
         RETURNING *`,
-      [this.owner, now, LOCK_MS, limit],
+      [this.owner, at ?? null, LOCK_MS, limit],
     );
-    for (const job of rows) await this.runOne(job, now);
+    for (const job of rows) await this.runOne(job, at ?? null);
     return rows.length;
   }
 
-  private async runOne(job: JobRow, now: Date): Promise<void> {
+  private async runOne(job: JobRow, at: Date | null): Promise<void> {
     const handler = jobHandler(job.type);
     let error: string | null = null;
     try {
@@ -102,10 +103,10 @@ export class JobsService implements OnModuleInit {
     const last = !handler || job.attempts >= job.max_attempts;
     if (last) this.logger.warn(`Job ${job.type} ${job.id} failed after ${job.attempts} tries: ${error}`);
     await this.database.pool.query(
-      `UPDATE platform.jobs SET status = $3, last_error = $4, run_at = CASE WHEN $3 = 'waiting' THEN $5 ELSE run_at END,
+      `UPDATE platform.jobs SET status = $3, last_error = $4, run_at = CASE WHEN $3 = 'waiting' THEN coalesce($5::timestamptz, now()) + make_interval(secs => $6::double precision / 1000) ELSE run_at END,
               locked_by = NULL, locked_until = NULL, finished_at = CASE WHEN $3 = 'failed' THEN now() ELSE NULL END, updated_at = now()
         WHERE id = $1 AND locked_by = $2`,
-      [job.id, this.owner, last ? 'failed' : 'waiting', error, new Date(now.getTime() + backoffMs(job.attempts))],
+      [job.id, this.owner, last ? 'failed' : 'waiting', error, at, backoffMs(job.attempts)],
     );
   }
 

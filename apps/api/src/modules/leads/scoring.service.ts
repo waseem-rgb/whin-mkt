@@ -22,11 +22,17 @@ import { loadActivity, loadFacts } from './scoring-data.js';
 import { changesBetween, computeScore, readRules, ruleLabel, type ScoringRule, starterRules } from './scoring-rules.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
+import { registerSubscriber } from '../../eventlog/eventlog.service.js';
 
 /** The recompute job runs this often (decay); disabled under tests (they call recomputeCompany). */
 export const SCORING_TICK_MINUTES = 60;
 const BATCH = 500;
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
+
+/** M19-03: the event-log events that can change a lead score (see loadActivity). */
+export function scoredEvent(name: string): boolean {
+  return ['form.submitted', 'page.viewed', 'purchase.made', 'contact.event_attended', 'contact.event_no_show', 'email.provider_opened', 'email.provider_clicked'].includes(name) || name.endsWith('.opened') || name.endsWith('.clicked');
+}
 
 export type ScoringTrigger = 'activity' | 'recompute' | 'rules_changed' | 'decay';
 
@@ -94,6 +100,15 @@ export class ScoringService implements OnModuleInit {
   onModuleInit(): void {
     // The in-API scheduler (like the other jobs); never under tests: they call recomputeEverywhere.
     registerLoop({ name: 'leads.scoring', everyMs: SCORING_TICK_MINUTES * 60_000, firstAfterMs: 20_000, run: () => this.recomputeEverywhere() });
+    // M19-03: a person's scored actions (opens, clicks, page views, forms, purchases, attendance) from
+    // the event log re-score them at once, not only on the hourly recompute.
+    registerSubscriber({
+      name: 'leads.scoring',
+      handle: async (event, client) => {
+        if (!event.contactId || !scoredEvent(event.name)) return;
+        await this.scoreContact(client, event.tenantId, event.contactId, new Date(), 'activity');
+      },
+    });
     this.intake.onActivity((client, tenantId, contactId, now) => this.scoreContact(client, tenantId, contactId, now, 'activity'));
   }
 

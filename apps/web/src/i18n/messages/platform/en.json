@@ -143,5 +143,13 @@
   "platform.jobs.retry": "Try again",
   "platform.jobs.cancel": "Cancel job",
   "platform.jobs.retried": "The job will run again shortly.",
-  "platform.jobs.cancelled": "The job is cancelled."
+  "platform.jobs.cancelled": "The job is cancelled.",
+  "platform.background.subscribers": "Event subscribers",
+  "platform.background.noSubscribers": "No module reads the event log yet.",
+  "platform.background.col.subscriber": "Subscriber",
+  "platform.background.col.companies": "Companies",
+  "platform.background.col.delivered": "Events delivered",
+  "platform.background.col.failing": "Companies failing",
+  "platform.background.col.lastDelivery": "Last delivery",
+  "platform.background.failingCount": "{count} retrying"
 }

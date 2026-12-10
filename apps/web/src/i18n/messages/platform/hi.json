@@ -143,5 +143,13 @@
   "platform.jobs.retry": "फिर से आज़माएँ",
   "platform.jobs.cancel": "काम रद्द करें",
   "platform.jobs.retried": "यह काम जल्द ही फिर से चलेगा।",
-  "platform.jobs.cancelled": "काम रद्द कर दिया गया है।"
+  "platform.jobs.cancelled": "काम रद्द कर दिया गया है।",
+  "platform.background.subscribers": "इवेंट सब्सक्राइबर",
+  "platform.background.noSubscribers": "अभी कोई मॉड्यूल इवेंट लॉग नहीं पढ़ता।",
+  "platform.background.col.subscriber": "सब्सक्राइबर",
+  "platform.background.col.companies": "कंपनियाँ",
+  "platform.background.col.delivered": "पहुँचाए गए इवेंट",
+  "platform.background.col.failing": "अटकी कंपनियाँ",
+  "platform.background.col.lastDelivery": "पिछली डिलीवरी",
+  "platform.background.failingCount": "{count} फिर से कोशिश में"
 }
