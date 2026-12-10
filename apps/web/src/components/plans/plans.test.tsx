@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // M03-01, M03-02: the guided create (Period → Goals → Budget → Review), the split editor's live
 // "remaining to allocate" (exact, lakh grouping), and the plan page in EN / AR / HI.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
@@ -133,13 +133,17 @@ describe('Marketing plan screens (M03-01, M03-02)', () => {
       ...plan,
       status: 'draft',
       locked: false,
-      version: { ...plan.version, status: 'draft', returned: { event: 'sent_back', by: 'Waseem', at: '2026-12-10T07:28:00Z', comment: 'reduce budget , keep it within 500000' } },
+      can: { ...plan.can, edit: true, editBudget: true }, version: { ...plan.version, status: 'draft', returned: { event: 'sent_back', by: 'Waseem', at: '2026-12-10T07:28:00Z', comment: 'reduce budget , keep it within 500000' } },
     };
     renderIn('en', <PlanDetail plan={sentBack} tab="goals" grouping="lakh" timeZone="Asia/Kolkata" />);
     const banner = screen.getByRole('alert');
     expect(banner.textContent).toContain('Sent back by Waseem on');
     expect(banner.textContent).toContain('reduce budget , keep it within 500000');
-    expect(banner.textContent).toContain('Make the changes and submit it for approval again.');
+    expect(banner.textContent).toContain('then press Submit for approval');
+    // "Edit the budget" opens the Budget tab in edit mode.
+    fireEvent.click(within(banner).getByRole('button', { name: 'Edit the budget' }));
+    expect(screen.getByRole('tab', { name: 'Budget' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
   it.each([
