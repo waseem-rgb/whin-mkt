@@ -3058,7 +3058,7 @@
       "acceptance": [
         "A scheduled report has a name, up to 5 questions, daily/weekly/monthly at an hour (company time zone), a language and recipients (company members)",
         "Channels: in-app Inbox notice, email (local test mailbox), Slack and WhatsApp through local practice mocks (nothing real is sent); each delivery is recorded",
-        "Each run answers the questions with the creator's current rights; a recipient who may not see money gets no money figures",
+        "Each run answers the questions with each recipient's own rights: a recipient who may not see money gets no money figures, an Agency member only its brands",
         "Run now; pause/resume; create, change, delete and every send are audited; only people with company:edit manage schedules"
       ],
       "priority": "Must",
