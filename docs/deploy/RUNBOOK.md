@@ -104,6 +104,26 @@ itself); rolling back to it removes the worker container and skips the worker ch
 
 **Database migrations are not undone.** They only ever add tables and columns, so the older code still runs. Running `--rollback` a second time goes forward again.
 
+**Rolling back to a release from before M19 (event log).** The M19 database triggers keep copying
+contact timeline, contact, pipeline and provider events into `eventlog.events`, but the older code
+has no `eventlog.retention` loop (no purge after 730 days) and its erasure does not blank a person's
+events there. Keep such a rollback short. While it lasts, purge once a day:
+
+```
+$DC exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT eventlog.purge_old(jsonb_build_object('"'"'IN'"'"', 730, '"'"'AE'"'"', 730))"'
+```
+
+and, before going forward again (or at the end of each day), blank the events of people erased in
+the meantime:
+
+```
+$DC exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE eventlog.events e SET properties = '"'"'{\"erased\": true}'"'"'::jsonb, consent = '"'"'{}'"'"'::jsonb FROM contacts.contacts c WHERE c.id = e.contact_id AND c.erased_at IS NOT NULL AND e.properties <> '"'"'{\"erased\": true}'"'"'::jsonb"'
+```
+
+(730 days is the `eventRetentionDays` of the India and UAE country packs; check them if they changed.)
+Going forward again (`--rollback` a second time) restarts the retention loop and erasure; nothing else
+is needed.
+
 ## 4. Logs
 
 ```
