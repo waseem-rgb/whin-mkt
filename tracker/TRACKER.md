@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 114 of 114 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 114
+**Progress:** 114 of 130 stories done (88%) · To do: 15 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 114
 
 ## Modules
 
@@ -27,6 +27,8 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
+| M19 | Platform core | P5 | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
+| M25 | Ask your data and insights | P5 | Building | 0/9 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -274,3 +276,33 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | M18-06 | Lead quality check: grade A–D with reasons | Must | M | Done | `story/M18-06-lead-quality-check-grade-a-d-with-reason` | 2026-12-10 |
 | M18-07 | Quality review queue and quality per source | Must | M | Done | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
 | M18-08 | Prospect phone check, tidy prospect rows and smart Back everywhere | Must | M | Done | `story/M18-08-prospect-phone-check-tidy-prospect-rows-` | 2026-12-10 |
+
+## M19 · Platform core — Not started
+
+Blueprint Phase 1 foundation: background work outside the API, durable jobs, an event log with subscribers, a cache, worker processes, load tests against the blueprint's numbers, and a data region per company.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M19-01 | Background work in its own worker process | Must | L | To do |  |  |
+| M19-02 | Durable job queue | Must | M | To do |  |  |
+| M19-03 | Event log and subscribers | Must | L | To do |  |  |
+| M19-04 | Fast cache for profiles and decisions | Must | M | To do |  |  |
+| M19-05 | Worker processes in deployment | Must | M | To do |  |  |
+| M19-06 | Load-test kit for the blueprint numbers | Must | M | To do |  |  |
+| M19-07 | Data region per company | Must | M | To do |  |  |
+
+## M25 · Ask your data and insights — Building
+
+Ask any marketing question in English, Hindi or Arabic and get a trusted answer (text, chart, table) with its working shown: a semantic layer of metric definitions, safe read-only text-to-SQL, follow-ups and dashboards, scheduled AI reports, a daily briefing, anomaly alerts, "Why did this happen?" and a benchmark over 90% right.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | To do |  |  |
+| M25-02 | Semantic layer: trusted metric definitions | Must | M | In progress | `story/M25-02-semantic-layer-trusted-metric-definition` |  |
+| M25-03 | Safe text-to-SQL with show working | Must | L | To do |  |  |
+| M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | To do |  |  |
+| M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | To do |  |  |
+| M25-06 | Daily AI briefing (text and listen) | Must | M | To do |  |  |
+| M25-07 | Anomaly alerts | Must | M | To do |  |  |
+| M25-08 | Benchmark question set over 90% right | Must | M | To do |  |  |
+| M25-09 | "Why did this happen?" on any chart | Must | M | To do |  |  |
