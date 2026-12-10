@@ -981,13 +981,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "fix/M04-01-owner-feedback-calendar-stays-open-in-sa",
    "startedAt": "2026-12-02",
    "builtAt": "2026-12-10",
-   "doneAt": "2026-12-02",
-   "commit": "cbb57e8",
+   "doneAt": "2026-12-10",
+   "commit": "1518f3b",
    "notes": "Started before M00, M01, M02, M03 closed (--force). | Fix 2026-12-10: Owner feedback: calendar stays open in Safari; Audience step empty with no way forward; Lead source code unexplained"
   },
   {
