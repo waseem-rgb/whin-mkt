@@ -1,0 +1,14 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const { page: pg } = await login(b, 'marketer@lotusretail.test');
+await pg.goto('http://localhost:3200/campaigns/new', { waitUntil: 'networkidle' });
+await shot(pg, '50-campaign-new');
+console.log(await controls(pg));
+await pg.getByLabel(/Name/).first().fill('WF-A small campaign');
+const plan = pg.getByLabel(/Marketing plan/); 
+const opts = await plan.locator('option').allInnerTexts(); console.log('plans offered:', opts);
+const idx = opts.findIndex(o => o.includes('Q3 2026: 400'));
+if (idx >= 0) await plan.selectOption({ index: idx });
+await pg.waitForTimeout(800);
+console.log(await controls(pg));
+await b.close(); console.log(JSON.stringify(logs));

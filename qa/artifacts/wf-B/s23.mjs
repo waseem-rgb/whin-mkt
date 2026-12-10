@@ -1,0 +1,11 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/journeys', { waitUntil: 'networkidle' });
+await p.getByText('New journey').first().click(); await p.waitForTimeout(2500);
+await shot(p, '23-new-journey');
+console.log('URL', p.url(), (await p.locator('main').innerText()).slice(0, 2500));
+console.log('B', (await p.locator('main button').allInnerTexts()).filter(Boolean).join(' | '));
+const js = await api(ctx, 'GET', '/v1/journeys'); console.log(JSON.stringify(js.body).slice(0, 600));
+await b.close(); console.log(log.join('\n'));

@@ -1,0 +1,14 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+const J = '18d0f540-b3aa-4de9-9e8e-c889d2f6c671';
+await p.goto('http://localhost:3200/journeys/' + J, { waitUntil: 'networkidle' });
+await p.getByRole('button', { name: 'Check before going live' }).click(); await p.waitForTimeout(2500);
+await shot(p, '25-journey-check');
+const t = await p.locator('main').innerText(); const i = t.indexOf('Check before going live'); console.log('CHECK', t.slice(i, i + 1200));
+await p.getByRole('button', { name: 'Make live' }).click(); await p.waitForTimeout(1500);
+const d = p.locator('dialog[open], [role=dialog]').last(); console.log('MAKE LIVE DLG', (await d.innerText().catch(() => '')).slice(0, 800));
+await shot(p, '25-make-live', false);
+const j = await api(ctx, 'GET', '/v1/journeys/' + J); console.log(JSON.stringify(j.body.draft?.steps || j.body.steps || j.body).slice(0, 2500));
+await b.close(); console.log(log.join('\n'));

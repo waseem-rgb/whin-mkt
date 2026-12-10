@@ -1,0 +1,11 @@
+import { chromium, login, shot, text, api, logs } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const { page } = await login(b, 'manager@lotusretail.test');
+console.log(page.url());
+await page.goto('http://localhost:3200/plan', { waitUntil: 'networkidle' });
+await shot(page, '00-plan-list');
+console.log(await text(page));
+const r = await api(page, 'GET', '/planning/plans');
+console.log(r.status, JSON.stringify(r.body).slice(0, 500));
+console.log(logs);
+await b.close();

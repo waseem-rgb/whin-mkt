@@ -1,0 +1,14 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+import fs from 'node:fs';
+const b = await chromium.launch({ headless: true });
+const { page: a } = await login(b, 'marketer@lotusretail.test');
+await a.goto('http://localhost:3200/content/templates', { waitUntil: 'networkidle' });
+await a.getByRole('button', { name: 'New template' }).click(); await a.waitForTimeout(500);
+const d = a.locator('[role=dialog]');
+await d.getByLabel('Name').fill('WF-A SMS offer');
+await d.getByLabel('Channel').selectOption('sms');
+await d.getByRole('button', { name: 'Continue' }).click(); await a.waitForTimeout(2500); await a.waitForLoadState('networkidle');
+console.log('URL', a.url()); fs.writeFileSync('tpl.txt', a.url());
+console.log((await text(a)).slice(0, 1500)); console.log(await controls(a));
+await shot(a, '72-content-editor');
+await b.close(); console.log(JSON.stringify(logs));

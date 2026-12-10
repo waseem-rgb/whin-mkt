@@ -111,6 +111,12 @@ export function LeadInbox(props: {
           <Link className={buttonClass()} href="/leads/board">
             {t('leads.board.open')}
           </Link>
+          <Link className={buttonClass()} href="/leads/find">
+            {t('prospects.finder.open')}
+          </Link>
+          <Link className={buttonClass()} href="/leads/prospects">
+            {t('prospects.list.open')}
+          </Link>
           {props.canRoi && (
             <Link className={buttonClass()} href="/leads/roi">
               {t('leads.roi.open')}

@@ -1,0 +1,22 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const E = 'e0f55891-1cd3-46d1-b777-ed77a55caf1e';
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/events/' + E, { waitUntil: 'networkidle' });
+await p.getByRole('tab', { name: 'Details' }).click().catch(() => p.getByRole('button', { name: 'Details' }).click()); await p.waitForTimeout(1200);
+const fields = await p.locator('main input, main select, main textarea').evaluateAll((e) => e.map((x) => `${x.type}:${(x.labels?.[0]?.innerText || x.getAttribute('aria-label') || x.name || '').slice(0, 40).replace(/\n/g, '')}`));
+console.log('fields', fields);
+const cap = p.getByLabel(/capacity|seats|places/i).first();
+if (await cap.count()) await cap.fill('1'); else console.log('NO CAPACITY FIELD');
+const venue = p.getByLabel(/venue/i).first(); if (await venue.count()) await venue.fill('Lotus Home showroom, Pune');
+const wl = p.getByLabel(/waitlist/i).first(); if (await wl.count()) { const tp = await wl.getAttribute('type'); if (tp === 'checkbox') await wl.check(); }
+await p.getByRole('button', { name: /^Save/ }).first().click().catch((e) => console.log('save', e.message.slice(0, 80))); await p.waitForTimeout(2000);
+console.log('msg', (await p.locator('[role=status],[role=alert]').allInnerTexts()).join('/').slice(0, 300));
+await p.getByRole('button', { name: 'Publish' }).click(); await p.waitForTimeout(1000);
+const d = p.locator('dialog[open], [role=dialog]').last(); const dt = await d.innerText().catch(() => ''); console.log('PUB DLG', dt.slice(0, 400));
+if (dt) await d.getByRole('button').filter({ hasNotText: /cancel/i }).last().click(); await p.waitForTimeout(2000);
+console.log('msg2', (await p.locator('[role=status],[role=alert]').allInnerTexts()).join('/').slice(0, 300));
+await shot(p, '41-event-published');
+const ev = (await api(ctx, 'GET', '/v1/events/' + E)).body; console.log(JSON.stringify(ev).match(/"(status|capacity|waitlist[A-Za-z]*|publicKey|key|pageUrl|url)":[^,]*/g));
+await b.close(); console.log(log.join('\n'));

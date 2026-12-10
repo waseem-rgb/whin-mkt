@@ -274,3 +274,16 @@
   font-weight: 600;
   border-block-start: 2px solid var(--line);
 }
+
+/* M18-01: Find businesses and Prospects. */
+.prospects-page { display: grid; gap: var(--sp-4); }
+.prospects-search { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--sp-3); align-items: start; }
+.prospects-search > button { margin-top: var(--sp-6); }
+.prospects-more { display: flex; justify-content: center; }
+.prospects-rules { margin: 0; }
+.prospects-bulk { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: end; }
+.prospect-phone { white-space: nowrap; }
+.prospect-name { display: grid; gap: var(--sp-1); }
+.prospects-attribution { margin: 0; font-size: var(--fs-sm, 0.8125rem); }
+.prospects-pager { display: flex; gap: var(--sp-3); align-items: center; justify-content: center; }
+@media (max-width: 600px) { .prospects-search { grid-template-columns: 1fr; } .prospects-search > button { margin-top: 0; } }

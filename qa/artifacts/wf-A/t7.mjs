@@ -1,0 +1,11 @@
+import { chromium, login, shot, text, controls, logs } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const o = await login(b, 'owner@lotusretail.test');
+await o.page.goto('http://localhost:3200/inbox/dcaf77c8-7f10-4178-88ae-f7d6de757d45', { waitUntil: 'networkidle' });
+await shot(o.page, '10-owner-inbox-plan');
+console.log(await text(o.page)); console.log(await controls(o.page));
+const k = await login(b, 'manager@lotusretail.test');
+await k.page.goto('http://localhost:3200/inbox/dcaf77c8-7f10-4178-88ae-f7d6de757d45', { waitUntil: 'networkidle' });
+await shot(k.page, '11-kavya-own-request');
+console.log('--- KAVYA'); console.log(await text(k.page)); console.log(await controls(k.page));
+await b.close(); console.log(logs);

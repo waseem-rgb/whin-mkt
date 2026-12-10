@@ -1,0 +1,15 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const k = await login(b, 'manager@lotusretail.test');
+const ID='5168f537-ebe4-450c-91e7-f1c7bf81d4ca', P = 'http://localhost:3200/plan/'+ID;
+const pg = k.page;
+await pg.goto(P, { waitUntil: 'networkidle' });
+await pg.getByRole('button', { name: 'Edit the budget' }).click();
+await pg.getByRole('button', { name: 'Fit the lines to the total' }).click();
+console.log('fitted amounts', await pg.getByLabel(/Amount/).evaluateAll(e => e.map(x => x.value)));
+await pg.getByRole('button', { name: 'Save' }).click(); await pg.waitForTimeout(1200);
+await pg.getByRole('button', { name: 'Submit for approval' }).click(); await pg.waitForTimeout(1500);
+await shot(pg, '19-resubmitted');
+console.log('== after resubmit:', (await text(pg)).slice(0, 400)); console.log(await controls(pg));
+const pl = await api(pg, 'GET', '/plans/'+ID); console.log('plan status', pl.body.status, pl.body.approvalRequestId || '');
+await b.close(); console.log(JSON.stringify(logs));

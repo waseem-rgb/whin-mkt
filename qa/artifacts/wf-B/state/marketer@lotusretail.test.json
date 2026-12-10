@@ -1,0 +1,35 @@
+{
+  "cookies": [
+    {
+      "name": "whinmkt.session_token",
+      "value": "Ayk138IW9EG6ZqNjGs1XH3CpoTh6kHiK.uuk2Of52JQzRpOoeRDLW%2BwHyU0I5fPBUbv2VoF3C9TA%3D",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1797500220.743022,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "whinmkt-locale",
+      "value": "en",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1828431420.755014,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "whinmkt-theme",
+      "value": "system",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1828431420.755044,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}

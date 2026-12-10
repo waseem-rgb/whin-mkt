@@ -1,0 +1,21 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+// near-duplicate: same phone as Asha, different email
+const brands = await api(ctx, 'GET', '/v1/contacts?q=wfb-1');
+const asha = (brands.body.items || brands.body.contacts || brands.body).find?.((c) => c.email === 'wfb-1@example.test');
+console.log('asha', asha?.id, JSON.stringify(asha).slice(0, 300));
+const r = await api(ctx, 'POST', '/v1/contacts', { firstName: 'WF-B', lastName: 'Asha K', email: 'wfb-1b@example.test', phone: '+919876511001', brandIds: asha?.brandIds });
+console.log('near dup create', r.status, JSON.stringify(r.body).slice(0, 200));
+const p = await ctx.newPage();
+await p.goto(`http://localhost:3200/audience/${asha.id}`, { waitUntil: 'networkidle' });
+await shot(p, '06-contact-asha');
+console.log('DETAIL', (await p.locator('main').innerText()).slice(0, 1500));
+console.log('BTNS', (await p.locator('main button').allInnerTexts()).join(' | '));
+await p.goto('http://localhost:3200/audience', { waitUntil: 'networkidle' });
+await p.getByRole('button', { name: 'Possible duplicates' }).click().catch(() => p.getByRole('link', { name: 'Possible duplicates' }).click());
+await p.waitForTimeout(2000);
+await shot(p, '06-duplicates');
+const dt = await p.locator('[role=dialog], main').last().innerText();
+console.log('DUPS', dt.slice(0, 1500));
+await b.close(); console.log(log.join('\n'));

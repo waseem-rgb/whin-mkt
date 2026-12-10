@@ -1,0 +1,11 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/audience/segments', { waitUntil: 'networkidle' });
+await p.getByText('New segment').first().click(); await p.waitForTimeout(2000);
+await shot(p, '20-new-segment');
+console.log('URL', p.url(), (await p.locator('main').innerText()).slice(0, 2000));
+console.log('B', (await p.locator('main button').allInnerTexts()).join(' | '));
+console.log('L', (await p.locator('main label').allInnerTexts()).join(' | '));
+await b.close(); console.log(log.join('\n'));

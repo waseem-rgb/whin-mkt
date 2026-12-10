@@ -1,0 +1,15 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const { page: o } = await login(b, 'owner@lotusretail.test');
+await o.goto('http://localhost:3200/settings/roles', { waitUntil: 'networkidle' });
+await o.getByRole('button', { name: 'Actions for Marketer' }).click(); await o.getByText('Edit limits').click(); await o.waitForTimeout(400);
+const d = o.locator('[role=dialog]'); console.log('edit limits dialog:', await d.innerText()); console.log(await d.locator('input').evaluateAll(e=>e.map(x=>(x.labels?.[0]?.innerText||x.type)+'='+x.value+(x.type==='checkbox'?':'+x.checked:''))));
+await shot(o, '63-edit-limits-dialog', false);
+await d.locator('input[type=text]').first().fill('1');
+await d.getByRole('button', { name: /Save/ }).click(); await o.waitForTimeout(1200);
+console.log('toast', (await o.locator('[role=status]').allInnerTexts()).join('/'));
+const { page: a } = await login(b, 'marketer@lotusretail.test');
+await a.goto('http://localhost:3200/campaigns/sends/new', { waitUntil: 'networkidle' });
+await shot(a, '64-email-send-new');
+console.log(await controls(a));
+await b.close(); console.log(JSON.stringify(logs));

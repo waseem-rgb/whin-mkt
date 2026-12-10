@@ -1,0 +1,10 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+const btns = async () => (await p.locator('main button').allInnerTexts()).filter(Boolean).join(' | ');
+await p.goto('http://localhost:3200/settings/privacy-requests', { waitUntil: 'networkidle' });
+await p.getByRole('link', { name: '#7' }).click().catch(() => p.getByText('WF-B Chitra').click()); await p.waitForLoadState('networkidle');
+await shot(p, '14-req7-new');
+console.log('R7', p.url(), (await p.locator('main').innerText()).slice(380, 1800)); console.log('B', await btns());
+await b.close(); console.log(log.join('\n'));

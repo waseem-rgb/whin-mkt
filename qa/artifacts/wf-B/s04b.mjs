@@ -1,0 +1,15 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/audience', { waitUntil: 'networkidle' });
+await p.getByRole('button', { name: 'Add contact' }).first().click();
+await p.getByLabel('First name').fill('WF-B'); await p.getByLabel('Last name').fill('Asha Dup');
+await p.getByLabel('Email', { exact: true }).fill('WFB-1@Example.test');
+await p.getByLabel('City').click();
+await p.waitForTimeout(2500);
+const dlg = p.locator('dialog[open], [role=dialog]').first();
+console.log('DIALOG TEXT:', (await dlg.innerText()).slice(0, 1500));
+await dlg.screenshot({ path: 'dup-dialog.png' }).catch(e=>console.log(e.message));
+const bs = await dlg.locator('button, a').allInnerTexts(); console.log('BTNS', bs.join(' | '));
+await b.close(); console.log(log.join('\n'));

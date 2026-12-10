@@ -1,0 +1,13 @@
+import { chromium, login, shot, text, controls, logs, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const k = await login(b, 'manager@lotusretail.test');
+const ID='5168f537-ebe4-450c-91e7-f1c7bf81d4ca', P = 'http://localhost:3200/plan/'+ID;
+const pg = k.page;
+await pg.goto(P, { waitUntil: 'networkidle' });
+await pg.locator('main button', { hasText: /^History$/ }).first().click(); await pg.waitForTimeout(700);
+await shot(pg, '23-plan-history');
+console.log('== history', (await text(pg)).split('Hierarchy').slice(-1)[0].slice(0, 1200));
+await pg.goto('http://localhost:3200/plan/draft?replace='+ID, { waitUntil: 'networkidle' });
+await shot(pg, '24-replan-ai');
+console.log('== replan', await text(pg)); console.log(await controls(pg));
+await b.close(); console.log(JSON.stringify(logs));

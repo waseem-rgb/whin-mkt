@@ -1,0 +1,16 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/audience/segments/new', { waitUntil: 'networkidle' });
+await p.getByLabel('Who should be in this segment?').fill('People whose name starts with WF-B who live in Pune or Mumbai and agreed to email');
+await p.getByRole('button', { name: 'Draft with AI' }).click(); await p.getByRole('button', { name: 'Accept' }).click({ timeout: 20000 }); await p.waitForTimeout(2500);
+await p.locator('main input[type=text]').first().fill('WF-B email-ok Pune Mumbai');
+await p.waitForTimeout(1500);
+await shot(p, '22-seg-accepted');
+const t2 = await p.locator('main').innerText(); console.log('COUNT', t2.slice(t2.indexOf('Contacts in this segment'), t2.indexOf('Contacts in this segment') + 500));
+await p.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(2500);
+console.log('after save', p.url(), (await p.locator('[role=status],[role=alert]').allInnerTexts()).join('/'));
+await shot(p, '22-seg-saved');
+console.log((await p.locator('main').innerText()).slice(0, 1200));
+await b.close(); console.log(log.join('\n'));

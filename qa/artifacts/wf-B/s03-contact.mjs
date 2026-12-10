@@ -1,0 +1,13 @@
+import { chromium, login, shot, log, api } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const ctx = await login(b, 'manager@lotusretail.test');
+const p = await ctx.newPage();
+await p.goto('http://localhost:3200/audience', { waitUntil: 'networkidle' });
+await p.getByRole('button', { name: 'Add contact' }).first().click().catch(async () => p.getByRole('link', { name: 'Add contact' }).click());
+await p.waitForTimeout(1200);
+await shot(p, '03-add-contact-form', false);
+const labels = await p.locator('label').allInnerTexts();
+console.log('URL', p.url(), 'LABELS', labels.join(' | '));
+const btns = await p.locator('dialog button, [role=dialog] button, form button').allInnerTexts();
+console.log('BTNS', btns.join(' | '));
+await b.close(); console.log(log.join('\n'));

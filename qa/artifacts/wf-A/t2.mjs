@@ -1,0 +1,15 @@
+import { chromium, login, shot, text, controls, logs } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const { page } = await login(b, 'manager@lotusretail.test');
+await page.goto('http://localhost:3200/plan/new', { waitUntil: 'networkidle' });
+await page.getByLabel('Plan name').fill('WF-A Q1 2027 plan');
+await page.getByRole('button', { name: 'Quarter' }).click();
+await page.waitForTimeout(300);
+console.log(await controls(page));
+await page.getByLabel(/Total budget/).fill('600000');
+await page.getByRole('button', { name: 'Next' }).click();
+await page.waitForTimeout(500);
+await shot(page, '02-plan-goals');
+console.log('--- GOALS'); console.log(await text(page)); console.log(await controls(page));
+await b.close();
+console.log(logs);
