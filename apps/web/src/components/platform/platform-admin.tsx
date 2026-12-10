@@ -93,12 +93,13 @@ function StatusOf(props: { status: CompanyStatus }) {
   return <StatusChip tone={status.tone}>{t(status.key)}</StatusChip>;
 }
 
-/** Overview, Companies, Audit log. */
-function PlatformNav(props: { current: 'overview' | 'companies' | 'audit' }) {
+/** Overview, Companies, Background work, Audit log. */
+export function PlatformNav(props: { current: 'overview' | 'companies' | 'background' | 'audit' }) {
   const { t } = useI18n();
   const items = [
     { id: 'overview', href: '/platform', label: t('platform.nav.overview') },
     { id: 'companies', href: '/platform/companies', label: t('platform.nav.companies') },
+    { id: 'background', href: '/platform/background', label: t('platform.nav.background') },
     { id: 'audit', href: '/platform/audit', label: t('platform.nav.audit') },
   ] as const;
   return (

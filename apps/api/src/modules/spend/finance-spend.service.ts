@@ -13,6 +13,7 @@ import { PlansService } from '../planning/plans.service.js';
 import { costCentreCode } from './spend-rules.js';
 import { SpendService } from './spend.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -45,7 +46,6 @@ function reasonOf(error: unknown): string {
 export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Spend');
   private readonly running = new Map<string, Promise<unknown>>();
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -57,13 +57,10 @@ export class FinanceSpendService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     this.plans.onPlanApproved(async (client, planId) => void (await this.queueBudgets(client, planId, true)));
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Spend refresh failed: ${error.message.split('\n')[0]}`)), REFRESH_EVERY_MS);
-    this.timer.unref();
+    registerLoop({ name: 'spend.finance-refresh', everyMs: REFRESH_EVERY_MS, firstAfterMs: REFRESH_EVERY_MS, run: () => this.tick() });
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
     await Promise.allSettled([...this.running.values()]);
   }
 

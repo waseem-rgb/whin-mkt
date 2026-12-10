@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 114 of 114 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 114
+**Progress:** 114 of 121 stories done (94%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 114
 
 ## Modules
 
@@ -27,6 +27,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M16 | Surveys and feedback [15] | P3 | In review | 3/3 | ██████████ 100% | [review](../docs/reviews/M16-review.md) | [guide](../docs/testing/M16-surveys-and-feedback.md) |
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
+| M19 | Platform core | P5 | Building | 0/7 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M19-platform-core.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -274,3 +275,17 @@ Built-in lead generation from legal channels, lead quality check and automatic c
 | M18-06 | Lead quality check: grade A–D with reasons | Must | M | Done | `story/M18-06-lead-quality-check-grade-a-d-with-reason` | 2026-12-10 |
 | M18-07 | Quality review queue and quality per source | Must | M | Done | `fix/M18-07-live-dns-answers-servfail-for-mail-serve` | 2026-12-10 |
 | M18-08 | Prospect phone check, tidy prospect rows and smart Back everywhere | Must | M | Done | `story/M18-08-prospect-phone-check-tidy-prospect-rows-` | 2026-12-10 |
+
+## M19 · Platform core — Building
+
+Blueprint Phase 1 foundation: background work outside the API, durable jobs, an event log with subscribers, a cache, worker processes, load tests against the blueprint's numbers, and a data region per company.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M19-01 | Background work in its own worker process | Must | L | Built | `story/M19-01-background-work-in-its-own-worker-proces` |  |
+| M19-02 | Durable job queue | Must | M | Not started |  |  |
+| M19-03 | Event log and subscribers | Must | L | Not started |  |  |
+| M19-04 | Fast cache for profiles and decisions | Must | M | Not started |  |  |
+| M19-05 | Worker processes in deployment | Must | M | Not started |  |  |
+| M19-06 | Load-test kit for the blueprint numbers | Must | M | Not started |  |  |
+| M19-07 | Data region per company | Must | M | Not started |  |  |

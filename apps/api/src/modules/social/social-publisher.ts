@@ -15,7 +15,7 @@
 // weekly summary).
 // Public posts are not messages to a person: the promotional window does not apply (WD-150, the
 // country pack says so); their text passed the brand checks and an approval before.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { AGENTS } from '../ai/agents.js';
@@ -28,6 +28,7 @@ import { finalText } from './social-networks.js';
 import type { PublishResult } from './social-providers.js';
 import { POST_SELECT, type PostRow, type TargetRow } from './social-posts.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const SOCIAL_PUBLISH_FAILED = 'social.publish-failed';
 export const SOCIAL_TICK_SECONDS = 15;
@@ -42,10 +43,8 @@ const NOBODY = '00000000-0000-0000-0000-000000000000';
 export type SocialRunOptions = { now?: Date; only?: string[] };
 
 @Injectable()
-export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
+export class SocialPublisher implements OnModuleInit {
   private readonly logger = new Logger('SocialPublisher');
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<unknown> | null = null;
   private readonly tokensCheckedAt = new Map<string, number>();
   private readonly listenedAt = new Map<string, number>();
 
@@ -89,20 +88,7 @@ export class SocialPublisher implements OnModuleInit, OnModuleDestroy {
         },
       },
     });
-    if (process.env.NODE_ENV === 'test' || process.env.VITEST) return;
-    const run = () => {
-      if (this.running) return;
-      this.running = this.runEverywhere()
-        .catch((error: Error) => this.logger.warn(`Social run failed: ${error.message.split('\n')[0]}`))
-        .finally(() => (this.running = null));
-    };
-    setTimeout(run, 8_000).unref();
-    this.timer = setInterval(run, SOCIAL_TICK_SECONDS * 1000);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'social.publish', everyMs: SOCIAL_TICK_SECONDS * 1000, firstAfterMs: 8_000, run: () => this.runEverywhere() });
   }
 
   async runEverywhere(options: SocialRunOptions = {}): Promise<number> {

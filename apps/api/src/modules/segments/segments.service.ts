@@ -23,6 +23,7 @@ import {
 } from './segment-rules.js';
 import type { DraftContext } from './segment-rules-guide.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop, runsBackground } from '../../background/loops.js';
 
 export type SegmentKind = 'list' | 'segment';
 
@@ -103,7 +104,6 @@ const view = (row: SegmentRow, listCount?: number): Segment => ({
 
 const BATCH = 500;
 const NOBODY = '00000000-0000-0000-0000-000000000000';
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 
 /** "Asha Rao" → "A••• R•••" (sample rows for roles without contacts:view). */
 const maskName = (name: string) =>
@@ -127,7 +127,6 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
   private readonly joinHandlers: ((event: JoinEvent) => void | Promise<void>)[] = [];
   private running: Promise<number> | null = null;
   private again = false;
-  private timers: NodeJS.Timeout[] = [];
   private kickTimer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -136,18 +135,15 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    // Not in tests: they call processQueue() / recomputeEverything() themselves.
-    if (!background) return;
-    const queue = setInterval(() => this.kick(), 2_000);
-    const safety = setInterval(() => void this.recomputeEverything().catch((error: Error) => this.logger.warn(`Safety recompute failed: ${error.message.split('\n')[0]}`)), 24 * 60 * 60_000);
-    // Segments never built (e.g. seeded) are built soon after start, without "joined" events.
-    const first = setTimeout(() => void this.buildNew().catch((error: Error) => this.logger.warn(`Segment build failed: ${error.message.split('\n')[0]}`)), 3_000);
-    this.timers = [queue, safety, first];
-    for (const timer of this.timers) timer.unref();
+    // M19-01: run by the background runner (worker process; never in tests: they call processQueue() /
+    // recomputeEverything() themselves). Segments never built (e.g. seeded) are built soon after start,
+    // without "joined" events.
+    registerLoop({ name: 'segments.queue', everyMs: 2_000, firstAfterMs: 2_000, run: () => this.processQueue() });
+    registerLoop({ name: 'segments.safety-recompute', everyMs: 24 * 60 * 60_000, firstAfterMs: 24 * 60 * 60_000, leaseMs: 60 * 60_000, run: () => this.recomputeEverything() });
+    registerLoop({ name: 'segments.build-new', everyMs: 60 * 60_000, firstAfterMs: 3_000, once: true, run: () => this.buildNew() });
   }
 
   async onModuleDestroy(): Promise<void> {
-    for (const timer of this.timers) clearInterval(timer);
     if (this.kickTimer) clearTimeout(this.kickTimer);
     await this.running?.catch(() => 0);
   }
@@ -606,7 +602,8 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
 
   /** Processes queued changes soon (debounced). */
   kick(): void {
-    if (!background || this.kickTimer) return;
+    // Only where background work runs; elsewhere the worker's segments.queue loop picks the change up.
+    if (!runsBackground() || this.kickTimer) return;
     this.kickTimer = setTimeout(() => {
       this.kickTimer = null;
       void this.processQueue().catch((error: Error) => this.logger.warn(`Segment refresh failed: ${error.message.split('\n')[0]}`));

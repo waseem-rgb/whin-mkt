@@ -1,0 +1,14 @@
+import { notFound } from 'next/navigation';
+import { type LoopHealth, PlatformBackground } from '@/components/platform/platform-background';
+import { platformUnlocked } from '@/lib/platform-server';
+import { serverGet } from '@/lib/request-context';
+
+export const dynamic = 'force-dynamic';
+
+/** Platform admin (M19-01): every background loop's last run and whether it is overdue. */
+export default async function PlatformBackgroundPage() {
+  if (!(await platformUnlocked())) return null;
+  const answer = await serverGet<{ items: LoopHealth[] }>('/v1/platform/background');
+  if (!answer) notFound();
+  return <PlatformBackground items={answer.items} />;
+}

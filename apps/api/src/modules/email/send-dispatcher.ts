@@ -15,7 +15,7 @@
 //    the campaign runs again. A provider answer of 429 (throttled) puts the message back with a
 //    back-off (not counted as an attempt) and stops the brand's sending for this run;
 // 4. a send with nothing left to do is Sent (audited by the system).
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
@@ -31,6 +31,7 @@ import type { StoredGuardResult } from '../compliance/compliance-guard.service.j
 import { SendingGateService } from './sending-gate.service.js';
 import { SendTimesService } from '../autopilot/send-times.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
 export const TICK_SECONDS = 5;
@@ -45,10 +46,8 @@ export type DispatchOptions = { now?: Date; sleep?: (ms: number) => Promise<void
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 @Injectable()
-export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
+export class SendDispatcher implements OnModuleInit {
   private readonly logger = new Logger('EmailSends');
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<unknown> | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -64,21 +63,7 @@ export class SendDispatcher implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => {
-        if (this.running) return;
-        this.running = this.runEverywhere()
-          .catch((error: Error) => this.logger.warn(`Email dispatch failed: ${error.message.split('\n')[0]}`))
-          .finally(() => (this.running = null));
-      };
-      setTimeout(run, 5_000).unref();
-      this.timer = setInterval(run, TICK_SECONDS * 1000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'email.dispatch', everyMs: TICK_SECONDS * 1000, firstAfterMs: 5_000, run: () => this.runEverywhere() });
   }
 
   /** One run for every company with a send due. Returns how many emails went out. */

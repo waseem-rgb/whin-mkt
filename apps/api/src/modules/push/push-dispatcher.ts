@@ -8,7 +8,7 @@
 //    service (the mock here; web push live only with PUSH_PROVIDER_LIVE=on). A subscription the
 //    push service says is gone (404 / 410) is marked expired;
 // 4. a push with nothing left to do is Sent.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { ComplianceGuardService, storedResult } from '../compliance/compliance-guard.service.js';
@@ -20,6 +20,7 @@ import { pushPayload } from './push-rules.js';
 import { type SendRow, PushSendsService } from './push-sends.service.js';
 import { PushSettingsService, type SettingsRow } from './push-settings.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const PUSH_TICK_SECONDS = 5;
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
@@ -30,10 +31,8 @@ export type PushDispatchOptions = { now?: Date; only?: string[] };
 type DeliveryRow = { id: string; send_id: string; subscription_id: string; contact_id: string; platform: 'web' | 'android' | 'ios'; endpoint: string; p256dh: string | null; auth: string | null };
 
 @Injectable()
-export class PushDispatcher implements OnModuleInit, OnModuleDestroy {
+export class PushDispatcher implements OnModuleInit {
   private readonly logger = new Logger('Push');
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<unknown> | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -45,21 +44,7 @@ export class PushDispatcher implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => {
-        if (this.running) return;
-        this.running = this.runEverywhere()
-          .catch((error: Error) => this.logger.warn(`Push dispatch failed: ${error.message.split('\n')[0]}`))
-          .finally(() => (this.running = null));
-      };
-      setTimeout(run, 7_000).unref();
-      this.timer = setInterval(run, PUSH_TICK_SECONDS * 1000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'push.dispatch', everyMs: PUSH_TICK_SECONDS * 1000, firstAfterMs: 7_000, run: () => this.runEverywhere() });
   }
 
   async runEverywhere(options: PushDispatchOptions = {}): Promise<number> {

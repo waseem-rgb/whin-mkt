@@ -12,7 +12,7 @@
 //  - "Run now" (Owner, Marketing manager) is limited per person (AI_LIMITS) and one at a time.
 // The scheduler runs in the API process (off under tests; tests call tick()).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -36,10 +36,10 @@ import { moneyText, units } from '../leads/lead-roi.service.js';
 import { changePercent, changePoints, HomeFiguresService } from './home-figures.service.js';
 import { percent } from './analytics.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const WEEKLY_REPORT_TYPE = 'analytics.weekly-report';
 export const ACTION_LINKS = ['campaigns', 'analytics', 'funnel', 'attribution', 'leads', 'leadsRoi', 'journeys', 'budget'] as const;
-const background = process.env.NODE_ENV !== 'test' && !process.env.VITEST;
 const TICK_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
 
@@ -155,9 +155,8 @@ export function weekOf(today: string) {
 }
 
 @Injectable()
-export class WeeklyReportService implements OnModuleInit, OnModuleDestroy {
+export class WeeklyReportService implements OnModuleInit {
   private readonly logger = new Logger('WeeklyReport');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -212,13 +211,7 @@ export class WeeklyReportService implements OnModuleInit, OnModuleDestroy {
         });
       },
     });
-    if (!background) return;
-    this.timer = setInterval(() => void this.tick().catch((error: Error) => this.logger.warn(`Weekly reports failed: ${error.message.split('\n')[0]}`)), TICK_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'analytics.weekly-reports', everyMs: TICK_MS, firstAfterMs: TICK_MS, run: () => this.tick() });
   }
 
   // ------------------------------------------------------------ settings and subscriptions

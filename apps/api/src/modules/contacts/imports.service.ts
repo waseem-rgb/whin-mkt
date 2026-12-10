@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -18,6 +18,7 @@ import {
 } from './contact-input.js';
 import { formatOf, MAX_FILE_MB, readSheet } from './spreadsheet.js';
 import { erasedValues } from './tombstones.js';
+import { registerLoop } from '../../background/loops.js';
 
 /** What a column can be mapped to. */
 export const IMPORT_TARGETS = [
@@ -185,9 +186,8 @@ const BATCH = 500;
  * scraped list can never carry marketing consent (CHANGE-001, WD-22).
  */
 @Injectable()
-export class ImportsService implements OnModuleInit, OnModuleDestroy {
+export class ImportsService implements OnModuleInit {
   private readonly logger = new Logger('Imports');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -197,16 +197,7 @@ export class ImportsService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     // Hourly (and once shortly after start): drafts older than 7 days are discarded and their rows
     // (personal data) cleared (M01 system test CAN-WAIT 5). Not in tests: they call purgeOldDrafts.
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => void this.purgeOldDrafts().catch((error: Error) => this.logger.warn(`Draft clean-up failed: ${error.message.split('\n')[0]}`));
-      setTimeout(run, 15_000).unref();
-      this.timer = setInterval(run, 60 * 60_000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'contacts.import-drafts-cleanup', everyMs: 60 * 60_000, firstAfterMs: 15_000, run: () => this.purgeOldDrafts() });
   }
 
   /** Discards every company's drafts older than 7 days (only a count comes back). */

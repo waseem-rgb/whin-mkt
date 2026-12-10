@@ -81,3 +81,8 @@ html[lang='hi'] {
   gap: var(--sp-2);
   align-items: center;
 }
+.platform-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}

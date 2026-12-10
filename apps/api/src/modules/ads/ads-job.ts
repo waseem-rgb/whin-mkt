@@ -8,7 +8,7 @@
 // 4. the daily refresh of audiences that refresh by themselves, from 05:00 company time (WD-174);
 // 5. M13-03 offline conversions: new events collected every 5 minutes, due uploads sent and retried;
 // 6. M13-04 the Ads agent's daily pacing check, from 07:00 company time (for the first Owner).
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { AdsAccountsService } from './ads-accounts.service.js';
 import { AdsAudiencesService } from './ads-audiences.service.js';
@@ -16,6 +16,7 @@ import { AdsConversionsService } from './ads-conversions.service.js';
 import { AdsPacingService } from './ads-pacing.service.js';
 import { AdsSyncService } from './ads-sync.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const ADS_TICK_SECONDS = 60;
 const TOKEN_CHECK_EVERY_MS = 10 * 60_000;
@@ -24,10 +25,8 @@ const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 export type AdsRunResult = { removed: number; synced: number; refreshed: number; uploads: number; paced: boolean };
 
 @Injectable()
-export class AdsJob implements OnModuleInit, OnModuleDestroy {
+export class AdsJob implements OnModuleInit {
   private readonly logger = new Logger('AdsJob');
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<unknown> | null = null;
   private readonly tokensCheckedAt = new Map<string, number>();
 
   constructor(
@@ -40,20 +39,7 @@ export class AdsJob implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (process.env.NODE_ENV === 'test' || process.env.VITEST) return;
-    const run = () => {
-      if (this.running) return;
-      this.running = this.runEverywhere()
-        .catch((error: Error) => this.logger.warn(`Ads run failed: ${error.message.split('\n')[0]}`))
-        .finally(() => (this.running = null));
-    };
-    setTimeout(run, 9_000).unref();
-    this.timer = setInterval(run, ADS_TICK_SECONDS * 1000);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'ads.run', everyMs: ADS_TICK_SECONDS * 1000, firstAfterMs: 9_000, run: () => this.runEverywhere() });
   }
 
   async runEverywhere(now = new Date()): Promise<void> {

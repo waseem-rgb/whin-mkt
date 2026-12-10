@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -21,6 +21,7 @@ import { renderExportHtml } from './export-html.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { b64ToUuid, uuidToB64 } from './preferences.service.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const REQUEST_TYPES = ['access', 'correction', 'erasure', 'objection', 'withdrawal'] as const;
 export type RightsRequestType = (typeof REQUEST_TYPES)[number];
@@ -146,9 +147,8 @@ const PRIVACY_DUE_DEFINITION = (onApproved: RequestTypeDefinition['onApproved'])
 type ErasedPerson = { id: string; email: string | null; phone: string | null; whatsapp: string | null };
 
 @Injectable()
-export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
+export class RightsRequestsService implements OnModuleInit {
   private readonly logger = new Logger('RightsRequests');
-  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -172,16 +172,7 @@ export class RightsRequestsService implements OnModuleInit, OnModuleDestroy {
       }),
     );
     // The due-date check: hourly (and once shortly after start). Not in tests: they call raiseDue.
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => void this.raiseDueEverywhere().catch((error: Error) => this.logger.warn(`Due-date check failed: ${error.message.split('\n')[0]}`));
-      setTimeout(run, 10_000).unref();
-      this.timer = setInterval(run, 60 * 60_000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'privacy.due-dates', everyMs: 60 * 60_000, firstAfterMs: 10_000, run: () => this.raiseDueEverywhere() });
   }
 
   async raiseDueEverywhere(): Promise<number> {

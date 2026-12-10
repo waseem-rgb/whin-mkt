@@ -14,7 +14,7 @@
 //    provider asking us to slow down (429) puts the message back with a back-off;
 // 4. the actual cost is posted as the campaign's spend (one entry per broadcast, kept in step);
 //    a broadcast with nothing left to do is Sent.
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { NO_COMPANY } from '../email/channels.service.js';
@@ -23,6 +23,7 @@ import { type BroadcastRow, BroadcastsService, type Context } from './broadcasts
 import { MessagingSendService } from './messaging-send.service.js';
 import type { MessagingLimit } from './providers/types.js';
 import { onlyActive } from '../platform/site-settings.js';
+import { registerLoop } from '../../background/loops.js';
 
 export const BROADCAST_TICK_SECONDS = 5;
 const INTERRUPTED_AFTER_MS = 10 * 60_000;
@@ -35,10 +36,8 @@ export type BroadcastDispatchOptions = { now?: Date; sleep?: (ms: number) => Pro
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 @Injectable()
-export class BroadcastDispatcher implements OnModuleInit, OnModuleDestroy {
+export class BroadcastDispatcher implements OnModuleInit {
   private readonly logger = new Logger('Broadcasts');
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<unknown> | null = null;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -48,21 +47,7 @@ export class BroadcastDispatcher implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-      const run = () => {
-        if (this.running) return;
-        this.running = this.runEverywhere()
-          .catch((error: Error) => this.logger.warn(`Broadcast dispatch failed: ${error.message.split('\n')[0]}`))
-          .finally(() => (this.running = null));
-      };
-      setTimeout(run, 6_000).unref();
-      this.timer = setInterval(run, BROADCAST_TICK_SECONDS * 1000);
-      this.timer.unref();
-    }
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    registerLoop({ name: 'messaging.broadcasts', everyMs: BROADCAST_TICK_SECONDS * 1000, firstAfterMs: 6_000, run: () => this.runEverywhere() });
   }
 
   /** One run for every company with a broadcast due. Returns how many messages went out. */
