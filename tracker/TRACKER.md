@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 120 of 121 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 120
+**Progress:** 120 of 121 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 120
 
 ## Modules
 
@@ -284,7 +284,7 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | --- | --- | --- | --- | --- | --- | --- |
 | M19-01 | Background work in its own worker process | Must | L | Done | `fix/M19-01-graceful-stop-and-lease-renewal` | 2026-12-10 |
 | M19-02 | Durable job queue | Must | M | Done | `fix/M19-02-job-queue-attempts-locks-idempotency-aud` | 2026-12-10 |
-| M19-03 | Event log and subscribers | Must | L | Fixing | `fix/M19-03-oldest-open-transaction-shown` | 2026-12-10 |
+| M19-03 | Event log and subscribers | Must | L | Built | `fix/M19-03-oldest-open-transaction-shown` | 2026-12-10 |
 | M19-04 | Fast cache for profiles and decisions | Must | M | Done | `fix/M19-04-consent-not-cached-fill-race-guard` | 2026-12-10 |
 | M19-05 | Worker processes in deployment | Must | M | Done | `story/M19-05-worker-processes-in-deployment` | 2026-12-10 |
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |

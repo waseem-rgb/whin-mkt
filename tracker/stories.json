@@ -2838,7 +2838,7 @@
   },
   {
    "priority": "Must",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M19-03-oldest-open-transaction-shown",
    "startedAt": "2026-12-10",
