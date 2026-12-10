@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
 import { Database } from '../../database/database.js';
@@ -242,16 +243,13 @@ export class PlatformService {
 
   /** A failed job runs again from its first try (platform audit log). */
   async retryJob(id: string, actor: Actor) {
-    const job = await this.jobQueue.retry(id);
-    await this.record(actor, 'job.retry', { type: 'job', id: job.id, label: job.type }, { company: job.companyId });
-    return job;
+    // M19 fix round 1: the change and its audit entry in one transaction.
+    return this.jobQueue.retry(id, (client, job) => this.record(actor, 'job.retry', { type: 'job', id: job.id, label: job.type }, { company: job.companyId }, client));
   }
 
   /** A failed or waiting job is cancelled (platform audit log). */
   async cancelJob(id: string, actor: Actor) {
-    const job = await this.jobQueue.cancel(id);
-    await this.record(actor, 'job.cancel', { type: 'job', id: job.id, label: job.type }, { company: job.companyId });
-    return job;
+    return this.jobQueue.cancel(id, (client, job) => this.record(actor, 'job.cancel', { type: 'job', id: job.id, label: job.type }, { company: job.companyId }, client));
   }
 
   // ------------------------------------------------------------ helpers
@@ -284,8 +282,14 @@ export class PlatformService {
     return { id: row.id, name: row.display_name, country: row.country, dataRegion: row.data_region, createdAt: row.created_at.toISOString(), ownerEmail: row.owner_email, users: Number(row.user_count), status: row.status };
   }
 
-  private async record(actor: Actor, action: string, target: { type: string; id: string | null; label: string | null }, details: Record<string, unknown>) {
-    await this.database.pool.query(
+  private async record(
+    actor: Actor,
+    action: string,
+    target: { type: string; id: string | null; label: string | null },
+    details: Record<string, unknown>,
+    client: pg.Pool | pg.PoolClient = this.database.pool,
+  ) {
+    await client.query(
       'INSERT INTO platform.audit_log (actor_id, actor_email, action, target_type, target_id, target_label, details, client_ip) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
       [actor.id, actor.email, action, target.type, target.id, target.label, JSON.stringify(details), actor.ip],
     );

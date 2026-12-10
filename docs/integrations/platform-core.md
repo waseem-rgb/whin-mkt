@@ -35,9 +35,10 @@ registerJobHandler({ type: 'email.retry-send', maxAttempts: 5, run: async (paylo
 await jobs.enqueue({ type: 'email.retry-send', tenantId, payload, runAt, idempotencyKey: `retry:${messageId}` });
 ```
 
-- An idempotency key is accepted once (a second enqueue returns the first job).
-- Workers claim due jobs with `FOR UPDATE SKIP LOCKED` (never twice); a job with a company runs inside that company's transaction (row-level security applies).
-- A failure waits 30 s, 1, 2, 4… minutes (at most an hour) and tries again; after the last try the job is **Failed** with its error. Platform admin › Jobs lists them; Try again / Cancel are in the platform audit log.
+- An idempotency key is accepted once per company (a second enqueue by the same company returns the first job; two companies may use the same key; site-wide jobs share one key space).
+- Workers claim due jobs with `FOR UPDATE SKIP LOCKED` (never twice), 5 at a time; each job's lock is set again just before it runs and the batch's locks are renewed while it runs, so a long batch is never taken over by another worker. A job with a company runs inside that company's transaction (row-level security applies).
+- A running job whose worker died is picked up again once its lock runs out, unless that was its last try: then it is **Failed** ("The worker stopped during the last try"). On SIGTERM a worker finishes the job in progress and puts the jobs it claimed but did not start back to waiting.
+- A failure waits 30 s, 1, 2, 4… minutes (at most an hour) and tries again; after the last try the job is **Failed** with its error. Platform admin › Jobs lists them; Try again / Cancel are in the platform audit log (the change and its audit entry are one transaction).
 - Done and cancelled jobs are deleted after 30 days.
 
 ## Event log (M19-03)
