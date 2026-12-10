@@ -4,6 +4,7 @@ import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '
 import { CONTACT_LANGUAGES, type ContactLanguage, isUuid, PURPOSES, type Purpose } from './contact-input.js';
 import { CONSENT_FILTER_VALUES, type ContactQuery, ContactsService } from './contacts.service.js';
 import { NoticesService } from './notices.service.js';
+import { ContactProfileService } from './contact-profile.service.js';
 
 /**
  * M01-01 / M01-03: contacts, their custom fields, duplicates and merge, consent and timeline.
@@ -12,7 +13,10 @@ import { NoticesService } from './notices.service.js';
  */
 @Controller('contacts')
 export class ContactsController {
-  constructor(@Inject(ContactsService) private readonly contacts: ContactsService) {}
+  constructor(
+    @Inject(ContactsService) private readonly contacts: ContactsService,
+    @Inject(ContactProfileService) private readonly profiles: ContactProfileService,
+  ) {}
 
   /** GET /v1/contacts?q=&tag=&brand=&segment=&owner=&source=&country=&status=&consent.email=given&sort=&direction=&cursor=&limit= */
   @Get()
@@ -65,6 +69,13 @@ export class ContactsController {
   @RequirePermission('contacts:edit')
   merge(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.contacts.merge(company, body);
+  }
+
+  /** M19-04: the profile summary (cached): who, where, brands, consent, lead score, last activity. */
+  @Get(':id/profile')
+  @RequirePermission('contacts:view')
+  profile(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.profiles.forCompany(company, id);
   }
 
   @Get(':id')

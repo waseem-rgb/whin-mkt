@@ -7,6 +7,7 @@ import { ContactsController, NoticesController, PublicNoticesController } from '
 import { ContactsService } from './contacts.service.js';
 import { ImportsController } from './imports.controller.js';
 import { ImportsService } from './imports.service.js';
+import { ContactProfileService } from './contact-profile.service.js';
 import { NoticesService } from './notices.service.js';
 
 /**
@@ -17,7 +18,7 @@ import { NoticesService } from './notices.service.js';
 @Module({
   imports: [IntegrationsModule, CountryPacksModule],
   controllers: [ImportsController, ContactsController, NoticesController, PublicNoticesController],
-  providers: [ImportsService, ContactsService, ContactEventsService, ConsentService, NoticesService],
-  exports: [ContactsService, ContactEventsService, ConsentService, NoticesService],
+  providers: [ImportsService, ContactsService, ContactEventsService, ConsentService, NoticesService, ContactProfileService],
+  exports: [ContactsService, ContactEventsService, ConsentService, NoticesService, ContactProfileService],
 })
 export class ContactsModule {}

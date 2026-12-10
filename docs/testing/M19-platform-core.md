@@ -62,3 +62,19 @@ Result: Pending
 | 3.6 | (Erasure) As the owner open **Privacy › Requests**, make an erasure request for the test person from 3.4 and complete it. | The person shows as erased. Their events stay in the log by name and time only (a developer can check: `SELECT name, properties FROM eventlog.events WHERE contact_id = '<id>'` shows `{"erased": true}`). | | |
 | 3.7 | (Retention) Open the country pack for India in **Settings › Country rules** (or `apps/api/src/modules/country-packs/packs/in.json`). | The privacy section shows the event log keeps actions for 730 days (working decision WD-236). | | |
 | 3.8 | Sign in as the Desert Bloom owner and look at the same subscribers page (as a platform admin only). | Each company's events go only to that company's journeys and scoring: Desert Bloom's contacts never show Lotus Retail's events. | | |
+
+---
+
+## M19-04 · Fast cache for profiles and decisions
+
+Locally Redis runs in Docker and `.env` has `REDIS_URL=redis://127.0.0.1:6381`.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | Sign in as the Lotus Retail marketer, open **Contacts**, open a contact. Copy its id from the address bar. Open http://localhost:3200/api/v1/contacts/&lt;id&gt;/profile in the same browser. | A short summary: name, country, language, brands, tags, consent per purpose, lead score and last activity. | | |
+| 4.2 | Reload the address several times. | The same answer each time (now read from the cache). | | |
+| 4.3 | In the contact, change the name and save; reload the profile address at once. | The new name shows straight away (the change cleared the cached copy). | | |
+| 4.4 | In the contact's **Consent** tab record "Email: given"; reload the profile address at once. | `consent.email` shows `given` straight away. | | |
+| 4.5 | Sign in as the Desert Bloom owner and open the same profile address. | "Not found": one company never sees another company's cached answer. | | |
+| 4.6 | Stop Redis (`docker compose stop redis`), reload the profile address, change the contact again and reload. | Everything still works with the same answers (read from the database); the API log notes once that the cache is not reachable. Start Redis again (`docker compose start redis`). | | |
+| 4.7 | Remove `REDIS_URL` from `.env`, restart the app and repeat 4.1–4.4. | The same answers without any cache. Put the line back afterwards. | | |
