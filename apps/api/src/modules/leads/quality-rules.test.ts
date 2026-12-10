@@ -1,6 +1,7 @@
 // M18-06: the lead quality rules on their own (no database).
 import { describe, expect, it } from 'vitest';
 import { checkQuality, gradeOf, isJunkName, type QualityFacts } from './quality-rules.js';
+import { DnsMailServerLookup } from './lead-quality.service.js';
 
 const good: QualityFacts = { email: 'meera@iyerstores.in', phone: '+919876512345', name: 'Meera Iyer', country: 'IN', mailServer: true, repeatLead: false, earlierJunk: false, sameAddressLastHour: 1, needGiven: true, consentBasis: 'consent' };
 const reasons = (facts: QualityFacts) => checkQuality(facts).checks.map((check) => `${check.id}:${check.result}:${check.reason}`);
@@ -48,5 +49,25 @@ describe('lead quality rules (M18-06)', () => {
   it('no need given and no consent lower it only a little', () => {
     const outcome = checkQuality({ ...good, needGiven: false, consentBasis: 'service_reply_only' });
     expect(outcome).toMatchObject({ grade: 'A', score: 95 });
+  });
+});
+
+describe('DnsMailServerLookup', () => {
+  const fail = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  it('treats a SERVFAIL mail-server answer as "try the address" (Docker DNS on a made-up domain)', async () => {
+    const lookup = new DnsMailServerLookup({ resolveMx: () => fail('ESERVFAIL'), resolve4: () => fail('ENOTFOUND') });
+    expect(await lookup.has('nosuch-made-up-domain.com')).toBe(false);
+  });
+  it('a SERVFAIL domain that has an address is not called mail-less', async () => {
+    const lookup = new DnsMailServerLookup({ resolveMx: () => fail('ESERVFAIL'), resolve4: () => Promise.resolve(['192.0.2.1']) });
+    expect(await lookup.has('flaky-dns.example')).toBe(true);
+  });
+  it('a lookup that cannot answer at all stays unknown (no penalty)', async () => {
+    const lookup = new DnsMailServerLookup({ resolveMx: () => fail('ESERVFAIL'), resolve4: () => fail('ESERVFAIL') });
+    expect(await lookup.has('broken-dns.example')).toBe(null);
+  });
+  it('a domain with mail servers is fine', async () => {
+    const lookup = new DnsMailServerLookup({ resolveMx: () => Promise.resolve([{ exchange: 'mx.real.example' }]), resolve4: () => fail('ENOTFOUND') });
+    expect(await lookup.has('real.example')).toBe(true);
   });
 });
