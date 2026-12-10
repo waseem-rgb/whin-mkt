@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 129
+**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 129
 
 ## Modules
 
@@ -302,7 +302,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | M25-03 | Safe text-to-SQL with show working | Must | L | Done | `fix/M25-03-checker-refuses-unknown-relations-qualif` | 2026-12-10 |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | Done | `story/M25-04-answers-as-text-chart-and-table-dashboar` | 2026-12-10 |
 | M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | Done | `fix/M25-05-schedulers-use-registerloop-and-claim-ea` | 2026-12-10 |
-| M25-06 | Daily AI briefing (text and listen) | Must | M | Fixing | `fix/M25-06-number-check-reads-arabic-indic-persian-` | 2026-12-10 |
+| M25-06 | Daily AI briefing (text and listen) | Must | M | Built | `fix/M25-06-number-check-reads-arabic-indic-persian-` | 2026-12-10 |
 | M25-07 | Anomaly alerts | Must | M | Done | `story/M25-07-anomaly-alerts` | 2026-12-10 |
 | M25-08 | Benchmark question set over 90% right | Must | M | Done | `story/M25-08-benchmark-question-set-over-90-right` | 2026-12-10 |
 | M25-09 | "Why did this happen?" on any chart | Must | M | Done | `story/M25-09-why-did-this-happen-on-any-chart` | 2026-12-10 |

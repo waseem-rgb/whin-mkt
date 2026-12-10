@@ -3085,7 +3085,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M25-06-number-check-reads-arabic-indic-persian-",
    "startedAt": "2026-12-10",
