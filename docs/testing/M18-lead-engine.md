@@ -133,6 +133,19 @@ Setup: a signed webhook lead source (or a lead CSV), so leads come in from an au
 | 7.7 | As the Viewer, open Lead quality. | The lists show with names, emails and numbers masked; no Looks fine / Junk. | | |
 | 7.8 | At 390 px wide. | Each card shows the person, grade, why, source and when. | | |
 
+## M18-08 · Prospect phone check, tidy rows and smart Back
+
+| # | Do this | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | Open Leads › Prospects. | Each row: the business name with its type and short area under it (for example "Cafe · Shivajinagar, Pune"); hover shows the full address. Phone is a call link with a check: Mobile, Landline, Mobile or landline, Doesn't look right or No phone. Website shows only the domain. Rating reads "★ 4.7 · 931 reviews". | | |
+| 8.2 | Open a prospect, log a call "Interested". | Phone shows **Confirmed on a call**, with a line saying what it means. On the list, the row says Confirmed on a call. | | |
+| 8.3 | On another prospect, log a call "Wrong number". | Phone shows **Wrong number**; the "From prospect to campaign" box says the number is wrong. | | |
+| 8.4 | Read "From prospect to campaign" on a new prospect. | Four steps (call, ask, email and consent, campaigns); step 1 is marked Next. After conversion all four are Done. | | |
+| 8.5 | Find businesses: search, look at the results. | Same tidy rows with phone checks. A business Google says is closed shows "Closed for good (Google)". | | |
+| 8.6 | Search more than 100 times in a day on the test site. | No limit message; the counter reads "(no daily limit)". | | |
+| 8.7 | Go Leads › Prospects › a prospect, then press **Back** at the top. | Back to the Prospects list (with the same filter). Press Back again: Leads. | | |
+| 8.8 | Paste a deep link (for example /campaigns/sends/<id>/report) into a new tab, press Back. | Goes up to the page above (the send). On Home there is no Back. In Arabic the arrow points right. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -147,3 +160,4 @@ Setup: a signed webhook lead source (or a lead CSV), so leads come in from an au
 | Proof needed (list and Add proof box) | | | | | | | | |
 | Lead quality card and Quality column | | | | | | | | |
 | Lead quality page (queue and per source) | | | | | | | | |
+| Prospect rows, phone check, campaign path, smart Back | | | | | | | | |

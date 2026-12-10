@@ -83,5 +83,7 @@
   "shell.unreachableText": "Please try again in a moment.",
   "shell.companyDisabledTitle": "Your company is switched off",
   "shell.companyDisabledText": "The team running this site has switched your company off for now. Ask them if you think this is a mistake.",
-  "shell.platformAdmin": "Platform admin"
+  "shell.platformAdmin": "Platform admin",
+  "shell.back": "Back",
+  "shell.backTo": "Back to {page}"
 }

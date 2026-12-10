@@ -62,7 +62,6 @@ export function AdConnectionView(props: { connection: AdConnectionDetail; previe
   return (
     <div className="leads-settings">
       <header className="leads-settings-head">
-        <Link href="/settings/ad-leads">{t('adleads.back')}</Link>
         <h1>{item.name}</h1>
         <div className="lead-head-chips">
           <StatusChip tone={HEALTH_TONE[item.health]}>{t(`adleads.health.${item.health}` as MessageKey)}</StatusChip>

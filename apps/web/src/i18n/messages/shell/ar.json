@@ -83,5 +83,7 @@
   "shell.unreachableText": "يرجى المحاولة مرة أخرى بعد قليل.",
   "shell.companyDisabledTitle": "شركتك موقوفة",
   "shell.companyDisabledText": "أوقف الفريق المسؤول عن هذا الموقع شركتك مؤقتًا. اسألهم إن كنت تظن أن هذا خطأ.",
-  "shell.platformAdmin": "إدارة المنصة"
+  "shell.platformAdmin": "إدارة المنصة",
+  "shell.back": "رجوع",
+  "shell.backTo": "العودة إلى {page}"
 }

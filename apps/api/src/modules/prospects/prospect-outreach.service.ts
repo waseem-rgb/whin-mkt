@@ -27,7 +27,7 @@ import { type IntakeConsent, LeadIntakeService } from '../leads/lead-intake.serv
 import { LeadPipelineService } from '../leads/lead-pipeline.service.js';
 import { CONSENT_CHANNELS, CONSENT_HOW, givenLine, phoneOf, readManualPerson } from '../leads/manual-person.js';
 import { MockPlacesClient, type Place } from './places-provider.js';
-import { PLACES_CLIENT, type ProspectStatus } from './prospects.service.js';
+import { PLACES_CLIENT, type PhoneCheck, phoneCheckOf, type ProspectStatus } from './prospects.service.js';
 import type { PlacesClient } from './places-provider.js';
 
 export const CALL_OUTCOMES = ['no_answer', 'busy', 'call_back', 'interested', 'not_interested', 'do_not_contact', 'wrong_number'] as const;
@@ -50,6 +50,7 @@ export type ProspectDetail = {
   searchText: string | null;
   createdAt: string;
   place: Place | null;
+  phoneCheck: PhoneCheck;
   callCheck: CallCheck;
   calls: { id: string; outcome: CallOutcome; note: string | null; registryChecked: boolean; by: string; at: string }[];
   invites: { id: string; form: { id: string; name: string }; by: string; at: string; usedAt: string | null; leadId: string | null }[];
@@ -183,6 +184,7 @@ export class ProspectOutreachService implements OnModuleInit {
       searchText: row.search_text,
       createdAt: row.created_at.toISOString(),
       place,
+      phoneCheck: phoneCheckOf(place, calls.map((call) => call.outcome)),
       callCheck: this.callCheckFor(country, place?.phone ?? null),
       calls: calls.map((call) => ({ id: call.id, outcome: call.outcome, note: call.note, registryChecked: call.registry_checked, by: call.by ?? '', at: call.created_at.toISOString() })),
       invites: invites.map((invite) => ({ id: invite.id, form: { id: invite.form_id, name: invite.form_name }, by: invite.by ?? '', at: invite.created_at.toISOString(), usedAt: invite.used_at?.toISOString() ?? null, leadId: invite.lead_id })),

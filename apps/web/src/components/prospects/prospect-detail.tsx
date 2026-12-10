@@ -8,8 +8,9 @@ import { useState } from 'react';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
-import { CALL_OUTCOMES, CONSENT_CHANNELS, CONSENT_HOW, type CallOutcome, channelKey, HAND_STATUSES, howKey, outcomeKey, type ProspectDetail, STATUS_TONES, statusKey } from '@/lib/prospects';
-import { PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
+import { CALL_OUTCOMES, CONSENT_CHANNELS, CONSENT_HOW, type CallOutcome, channelKey, HAND_STATUSES, howKey, outcomeKey, PHONE_CHECK_HELP, type ProspectDetail, STATUS_TONES, statusKey } from '@/lib/prospects';
+import { CampaignPath } from './campaign-path';
+import { PlacePhone, PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
 
 type Option = { id: string; name: string };
 type Channel = (typeof CONSENT_CHANNELS)[number];
@@ -106,7 +107,7 @@ export function ProspectDetailPage(props: { initial: ProspectDetail; forms: (Opt
     <div className="prospects-page">
       <PageHeader
         title={name}
-        subtitle={[detail.place?.category, detail.place?.address].filter(Boolean).join(' · ')}
+        subtitle={[detail.place?.category, detail.place?.area].filter(Boolean).join(' · ')}
         actions={
           <>
             {editable && (
@@ -119,9 +120,6 @@ export function ProspectDetailPage(props: { initial: ProspectDetail; forms: (Opt
                 {t('prospects.detail.openLead')}
               </Link>
             )}
-            <Link className={buttonClass()} href="/leads/prospects">
-              {t('prospects.detail.back')}
-            </Link>
           </>
         }
       />
@@ -129,12 +127,21 @@ export function ProspectDetailPage(props: { initial: ProspectDetail; forms: (Opt
       {detail.status === 'do_not_contact' && <SupportBanner tone="warning" title={t('prospects.detail.dncTitle')} text={t('prospects.detail.dncText')} />}
       {detail.status === 'converted' && <SupportBanner title={t('prospects.detail.convertedTitle')} text={t('prospects.detail.convertedText')} icon="check" />}
 
+      <CampaignPath detail={detail} />
+
       <div className="prospect-grid">
         <Card title={t('prospects.detail.business')}>
           <FactList
             facts={[
               { id: 'status', label: t('prospects.col.status'), value: <StatusChip tone={STATUS_TONES[detail.status]}>{t(statusKey(detail.status))}</StatusChip> },
-              { id: 'phone', label: t('prospects.col.phone'), value: detail.place?.phone ? detail.status === 'do_not_contact' ? <span dir="ltr">{detail.place.phone}</span> : <a href={'tel:' + detail.place.phone.replace(/\s+/g, '')} dir="ltr">{detail.place.phone}</a> : null },
+              { id: 'phone', label: t('prospects.col.phone'), value: (
+                  <span className="prospect-phone-check">
+                    <PlacePhone phone={detail.place?.phone ?? null} check={detail.phoneCheck} callable={detail.status !== 'do_not_contact'} />
+                    <span className="muted">{t(PHONE_CHECK_HELP[detail.phoneCheck])}</span>
+                  </span>
+                ) },
+              { id: 'address', label: t('prospects.col.address'), value: detail.place?.address },
+              ...(detail.place?.closed ? [{ id: 'closed', label: t('prospects.detail.open'), value: <StatusChip tone="error">{t(detail.place.closed === 'permanently' ? 'prospects.closed.permanently' : 'prospects.closed.temporarily')}</StatusChip> }] : []),
               { id: 'website', label: t('prospects.col.website'), value: <PlaceWebsite url={detail.place?.website ?? null} /> },
               { id: 'rating', label: t('prospects.col.rating'), value: detail.place ? <PlaceRating place={detail.place} /> : null },
               { id: 'maps', label: t('prospects.detail.maps'), value: detail.place?.mapsUrl ? <a href={detail.place.mapsUrl} target="_blank" rel="noopener noreferrer">{t('prospects.openMaps')}</a> : null },

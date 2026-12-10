@@ -8,7 +8,7 @@ import { formatDate } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import { type Prospect, type ProspectList, PROSPECT_STATUSES, STATUS_TONES, statusKey } from '@/lib/prospects';
-import { PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
+import { PlaceArea, PlacePhone, PlaceRating, PlaceWebsite, PoweredByGoogle } from './place-bits';
 
 /**
  * M18-01 (WD-230): Leads › Prospects. The businesses saved from the finder, 25 a page; name,
@@ -64,9 +64,6 @@ export function ProspectListPage(props: { initial: ProspectList; canEdit: boolea
             <Link className={buttonClass('primary')} href="/leads/find">
               {t('prospects.finder.open')}
             </Link>
-            <Link className={buttonClass()} href="/leads">
-              {t('prospects.list.back')}
-            </Link>
           </>
         }
       />
@@ -107,13 +104,15 @@ export function ProspectListPage(props: { initial: ProspectList; canEdit: boolea
             rowActions={props.canEdit ? (row) => (row.status === 'converted' || row.status === 'do_not_contact' ? [] : [{ id: 'remove', label: t('prospects.list.remove'), icon: 'delete', danger: true, onSelect: () => setRemoving(row) }]) : undefined}
             columns={[
               { id: 'name', header: t('prospects.col.name'), value: name, render: (row) => (
-                  <Link href={'/leads/prospects/' + row.id}>
-                    <bdi>{name(row)}</bdi>
-                  </Link>
+                  <span className="prospect-cell">
+                    <Link href={'/leads/prospects/' + row.id}>
+                      <bdi>{name(row)}</bdi>
+                    </Link>
+                    {row.place && <PlaceArea place={row.place} />}
+                  </span>
                 ), mobile: 'title' },
               { id: 'status', header: t('prospects.col.status'), value: (row) => t(statusKey(row.status)), render: (row) => <StatusChip tone={STATUS_TONES[row.status]}>{t(statusKey(row.status))}</StatusChip>, mobile: 'subtitle' },
-              { id: 'phone', header: t('prospects.col.phone'), value: (row) => row.place?.phone ?? '', render: (row) => <span dir="ltr" className="prospect-phone">{row.place?.phone ?? ''}</span>, mobile: true },
-              { id: 'address', header: t('prospects.col.address'), value: (row) => row.place?.address ?? '', mobile: true },
+              { id: 'phone', header: t('prospects.col.phone'), value: (row) => row.place?.phone ?? '', render: (row) => <PlacePhone phone={row.place?.phone ?? null} check={row.phoneCheck} callable={row.status !== 'do_not_contact'} />, mobile: true },
               { id: 'website', header: t('prospects.col.website'), value: (row) => row.place?.website ?? '', render: (row) => <PlaceWebsite url={row.place?.website ?? null} />, desktopOnly: true },
               { id: 'rating', header: t('prospects.col.rating'), value: (row) => row.place?.rating ?? 0, render: (row) => (row.place ? <PlaceRating place={row.place} /> : null), align: 'end', desktopOnly: true },
               { id: 'owner', header: t('prospects.col.owner'), value: (row) => row.owner?.name ?? '' },
