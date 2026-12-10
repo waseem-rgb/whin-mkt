@@ -8,6 +8,7 @@ import { DESERT_BLOOM_ID, LOTUS_ID } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp } from '../../../test/test-app.js';
 import { ApiError } from '../../errors/api-error.js';
 import { InsightsQueryRunner, QUERY_LIMITS, SqlRefused } from './insights-query.js';
+import { INSIGHTS_VIEW_COLUMNS, INSIGHTS_VIEWS } from './sql-guard.js';
 
 const MARCH_LEADS = "SELECT count(*) AS n FROM insights.leads WHERE created_at >= '2023-03-01' AND created_at < '2023-04-01'";
 
@@ -76,6 +77,20 @@ describe('M25-03 safe queries in the database', () => {
     expect(role).toEqual({ rolsuper: false, rolbypassrls: false, rolcanlogin: false });
     const writes = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'whinmkt_insights' AND privilege_type <> 'SELECT'`)).rows[0].n);
     expect(writes).toBe(0);
+  });
+
+  it('fix round 1: the checker\'s column allow-list is exactly the insights views\' columns', async () => {
+    const { rows } = await asAdmin((client) =>
+      client.query<{ view: string; columns: string[] }>(
+        `SELECT c.table_name AS view, array_agg(c.column_name::text ORDER BY c.ordinal_position) AS columns
+           FROM information_schema.columns c JOIN information_schema.views v ON v.table_schema = c.table_schema AND v.table_name = c.table_name
+          WHERE c.table_schema = 'insights' GROUP BY c.table_name ORDER BY c.table_name`,
+      ),
+    );
+    expect(rows.map((row) => row.view)).toEqual([...INSIGHTS_VIEWS].sort());
+    for (const row of rows) expect([...row.columns].sort(), row.view).toEqual([...INSIGHTS_VIEW_COLUMNS[row.view as keyof typeof INSIGHTS_VIEW_COLUMNS]].sort());
+    // A field-style call the checker now refuses would have run (the database wall alone held it to the views).
+    expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT b.row_to_json FROM insights.brands b'))).toBe('refused:column_not_allowed');
   });
 
   it('limits: cost (EXPLAIN), time-out and rows', async () => {

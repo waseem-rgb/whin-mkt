@@ -2,7 +2,7 @@
 // multi-statement, comment, catalog, other-schema, function escape and hidden-text trick is refused.
 import { describe, expect, it } from 'vitest';
 import { composeQuery, METRICS, type MetricDef, type Plan, readPlan, resolvePeriod } from './semantic-layer.js';
-import { checkSql } from './sql-guard.js';
+import { checkSql, INSIGHTS_VIEW_COLUMNS, INSIGHTS_VIEWS } from './sql-guard.js';
 
 const refused = (sql: string) => {
   const result = checkSql(sql);
@@ -87,6 +87,50 @@ describe('M25-03 the SQL checker', () => {
     expect(refused('SELECT x::xml')).toBe('forbidden_type');
     expect(refused('')).toBe('empty');
     expect(refused('x'.repeat(5000))).toBe('too_long');
+  });
+
+  it('fix round 1: alias.function calls, unknown relations and qualifiers, and CAST types are refused', () => {
+    // A name before "." must be insights, a view, a CTE or an alias; after it only a real column.
+    expect(refused('select b.row_to_json from brands b')).toBe('column_not_allowed');
+    expect(refused('SELECT b.row_to_json FROM insights.brands b')).toBe('column_not_allowed');
+    expect(refused('SELECT l.row_to_json FROM insights.leads AS l')).toBe('column_not_allowed');
+    expect(refused('SELECT leads.to_jsonb FROM insights.leads')).toBe('column_not_allowed');
+    expect(refused('WITH x AS (SELECT 1 AS n FROM insights.leads) SELECT x.row_to_json FROM x')).toBe('column_not_allowed');
+    expect(refused('SELECT q.row_to_json FROM (SELECT id FROM insights.leads) q')).toBe('column_not_allowed');
+    expect(refused('SELECT (b).row_to_json FROM insights.brands b')).toBe('column_not_allowed');
+    expect(refused('SELECT (b.*).name FROM insights.brands b')).toBe('column_not_allowed');
+    expect(refused('SELECT z.name FROM insights.brands b')).toBe('relation_not_allowed');
+    expect(refused('SELECT jobs.queue.id FROM insights.leads')).toBe('relation_not_allowed');
+    // After FROM / JOIN / a FROM-list comma: only insights views, the query's CTEs and sub-queries.
+    expect(refused('SELECT * FROM metric_words')).toBe('relation_not_allowed');
+    expect(refused('SELECT word FROM metric_words')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM questions')).toBe('relation_not_allowed');
+    expect(refused('SELECT count(*) FROM benchmark_runs')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM jobs.queue')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM insights.leads l JOIN metric_words w ON true')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM insights.leads l, metric_words')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM insights.leads l JOIN insights.brands b ON b.id = l.brand_id, metric_words')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM insights.leads l, LATERAL (SELECT * FROM questions) q')).toBe('relation_not_allowed');
+    expect(refused('SELECT (SELECT count(*) FROM metric_words) FROM insights.leads')).toBe('relation_not_allowed');
+    expect(refused('SELECT * FROM ONLY insights.leads')).toBe('relation_not_allowed');
+    // CAST(… AS type) follows the same type rule as "::".
+    expect(refused('select cast(name as xml) from insights.campaigns')).toBe('forbidden_type');
+    expect(refused('SELECT CAST(id AS regclass) FROM insights.leads')).toBe('forbidden_type');
+    expect(refused('SELECT cast(budget AS numeric) FROM insights.campaigns')).toBe(null);
+  });
+
+  it('fix round 1: aliases, CTE and sub-query columns, extract and IS DISTINCT FROM still pass', () => {
+    for (const sql of [
+      'SELECT l.source, l.* FROM insights.leads AS l',
+      'SELECT leads.source FROM insights.leads',
+      'SELECT x.s, x.campaign_id FROM (SELECT campaign_id, sum(amount) AS s FROM insights.spend GROUP BY campaign_id) AS x',
+      'WITH m AS MATERIALIZED (SELECT brand_id, count(*) n FROM insights.leads GROUP BY brand_id) SELECT b.name, m.n FROM m JOIN insights.brands b ON b.id = m.brand_id',
+      "SELECT c.name FROM insights.campaigns c WHERE c.status IS DISTINCT FROM 'archived' AND extract(year FROM c.starts_on) = 2026",
+      'SELECT l.id FROM insights.leads l LEFT JOIN insights.campaigns c ON c.id = l.campaign_id, insights.brands b WHERE b.id = l.brand_id',
+      'SELECT round(l.won_amount * .5, 2) FROM insights.leads l',
+    ]) expect(checkSql(sql), sql).toMatchObject({ ok: true });
+    // Every column of the allow-list is reachable through an alias.
+    for (const view of INSIGHTS_VIEWS) expect(checkSql(`SELECT ${INSIGHTS_VIEW_COLUMNS[view].map((column) => `v.${column}`).join(', ')} FROM insights.${view} v`).ok, view).toBe(true);
   });
 
   it('every query the semantic layer composes passes (with its own parameters)', () => {
