@@ -136,6 +136,7 @@ export type MediaSetup = {
   video?: ProviderState;
   voice?: ProviderState & { languages?: string[]; voices?: { id: string; gender: string }[] };
   formats: { key: string; width: number; height: number }[];
+  videoFormats?: { key: string; width: number; height: number; maxSeconds: number }[];
   aspects: { key: string; width: number; height: number }[];
   styles: string[];
   positions: string[];
@@ -151,3 +152,9 @@ export const formatKey = (key: string) => `studio.format.${camel(key)}` as Messa
 export const rotateKey = (key: string) => `studio.media.rotate.${key}` as MessageKey;
 export const mediaCheckKey = (key: string) => `studio.media.check.${camel(key)}` as MessageKey;
 export const mediaReasonKey = (key: string) => `studio.media.reason.${camel(key)}` as MessageKey;
+
+// ------------------------------------------------------------ M23-04 video
+
+export const MEDIA_STATUS_TONE: Record<Media['status'], Tone> = { queued: 'neutral', rendering: 'info', ready: 'success', failed: 'error', archived: 'neutral' };
+export const mediaStatusKey = (key: string) => `studio.mediaStatus.${camel(key)}` as MessageKey;
+export const videoFormatKey = (key: string) => `studio.videoFormat.${camel(key)}` as MessageKey;

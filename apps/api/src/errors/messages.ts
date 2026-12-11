@@ -3466,6 +3466,32 @@ const MESSAGES = {
     ar: 'ما زالت هذه الوسائط قيد الإنشاء. انتظر حتى تجهز أو تفشل.',
     hi: 'यह मीडिया अभी बन रहा है। तैयार या विफल होने तक रुकें।',
   },
+  // M23-04 studio video, M23-05 voice-overs
+  studio_video_needs_script: {
+    en: 'Choose a video script piece.',
+    ar: 'اختر قطعة من نوع نص فيديو.',
+    hi: 'वीडियो स्क्रिप्ट वाला पीस चुनें।',
+  },
+  studio_video_too_long: {
+    en: 'The video is longer than this format allows (reels up to 90 seconds, banners up to 15).',
+    ar: 'الفيديو أطول مما تسمح به هذه الصيغة (الريلز حتى 90 ثانية واللافتات حتى 15).',
+    hi: 'वीडियो इस फ़ॉर्मेट की सीमा से लंबा है (रील 90 सेकंड तक, बैनर 15 तक)।',
+  },
+  studio_voice_language: {
+    en: 'The voice provider does not speak this language. Nothing was charged.',
+    ar: 'مزوّد الصوت لا يدعم هذه اللغة. لم يُحتسب أي مبلغ.',
+    hi: 'वॉइस प्रोवाइडर यह भाषा नहीं बोलता। कोई शुल्क नहीं लगा।',
+  },
+  studio_voice_script: {
+    en: 'The text is not written in the chosen language’s script.',
+    ar: 'النص غير مكتوب بخط اللغة المختارة.',
+    hi: 'टेक्स्ट चुनी गई भाषा की लिपि में नहीं लिखा है।',
+  },
+  studio_voice_blocked: {
+    en: 'The text breaks the brand rules (banned words or unproven claims). Fix it first.',
+    ar: 'النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات غير مثبتة). أصلحه أولًا.',
+    hi: 'टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या बिना सबूत के दावे)। पहले ठीक करें।',
+  },
   // M23-01 the Content Studio's pieces
   studio_piece_archived: {
     en: "This piece is archived. Restore it before changing it.",

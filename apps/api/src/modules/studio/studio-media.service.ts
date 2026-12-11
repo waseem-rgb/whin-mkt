@@ -18,8 +18,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { detectType } from '../content/asset-rules.js';
 import { AssetsService } from '../content/assets.service.js';
-import { BrandKitsService } from '../content/brand-kits.service.js';
-import { normaliseHex } from '../content/brand-kit-rules.js';
+import { DEFAULT_KIT, normaliseHex } from '../content/brand-kit-rules.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { processingAllowed, regionSettings } from '../tenant/data-region.js';
 import {
@@ -100,7 +99,6 @@ export class StudioMediaService {
     @Inject(AgentsService) private readonly agents: AgentsService,
     @Inject(AiGateway) private readonly gateway: AiGateway,
     @Inject(AuditService) private readonly audit: AuditService,
-    @Inject(BrandKitsService) private readonly kits: BrandKitsService,
     @Inject(AssetsService) private readonly assets: AssetsService,
     @Inject(StudioPiecesService) private readonly pieces: StudioPiecesService,
   ) {
@@ -137,7 +135,7 @@ export class StudioMediaService {
 
   // ------------------------------------------------------------------ reading
 
-  private async find(client: pg.PoolClient, company: CompanyContext, id: string, lock = false): Promise<MediaRow> {
+  async findRow(client: pg.PoolClient, company: CompanyContext, id: string, lock = false): Promise<MediaRow> {
     if (!isUuid(id)) throw ApiError.notFound();
     const { rows } = await client.query<MediaRow>(`${SELECT} WHERE m.id = $1${lock ? ' FOR UPDATE OF m' : ''}`, [id]);
     const row = rows[0];
@@ -206,7 +204,7 @@ export class StudioMediaService {
   /** GET /v1/studio/media/:id */
   async get(company: CompanyContext, id: string) {
     return this.database.inTenant(company.tenantId, async (client) => {
-      const row = await this.find(client, company, id);
+      const row = await this.findRow(client, company, id);
       return { ...this.out(row, company), files: await this.files(client, row.id) };
     });
   }
@@ -216,7 +214,7 @@ export class StudioMediaService {
     const variant = typeof variantIn === 'string' && variantIn ? variantIn : 'original';
     if (variant === 'base' || !/^[a-z0-9_]{1,40}$/.test(variant)) throw ApiError.notFound();
     return this.database.inTenant(company.tenantId, async (client) => {
-      const row = await this.find(client, company, id);
+      const row = await this.findRow(client, company, id);
       const { rows } = await client.query<{ content_type: string; data: Buffer }>('SELECT content_type, data FROM studio.media_files WHERE media_id = $1 AND variant = $2', [row.id, variant]);
       if (!rows[0]) throw ApiError.notFound();
       const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[rows[0].content_type] ?? 'bin';
@@ -231,7 +229,7 @@ export class StudioMediaService {
    * Before a provider call: images on and ready, the region allows the provider, the Content
    * agent on, the per-person limit, then the cost reserved from the monthly AI budget.
    */
-  async gate(company: CompanyContext, provider: ImageProvider | { id: string; model: string; location: string; price: string; ready(): boolean } | null, feature: 'studio.image' | 'studio.video' | 'studio.voice', purpose: string, cost: string) {
+  async gate(company: CompanyContext, provider: { id: string; model: string; location: string; ready(): boolean } | null, feature: 'studio.image' | 'studio.video' | 'studio.voice', purpose: string, cost: string) {
     if (!provider) throw new ApiError(503, 'studio_media_off');
     if (!provider.ready()) throw new ApiError(503, 'studio_media_not_ready');
     const settings = await this.database.inTenant(company.tenantId, (client) => regionSettings(client, company.tenantId));
@@ -242,17 +240,33 @@ export class StudioMediaService {
 
   // ------------------------------------------------------------------ images
 
-  private async kit(company: CompanyContext, brandId: string) {
-    const kit = await this.kits.forRendering(company, brandId, 'en');
-    const logo = kit.logos.light ?? kit.logos.dark ?? kit.logos.icon;
-    const colours = [kit.colours.primary, kit.colours.secondary, kit.colours.accent].filter(Boolean);
-    return { colours, logoAssetId: logo?.assetId ?? null };
+  /** The brand kit's colours and logo (straight from the kit, so render jobs can read it too). */
+  async kitFor(tenantId: string, brandId: string): Promise<{ colours: string[]; logoAssetId: string | null }> {
+    return this.database.inTenant(tenantId, async (client) => {
+      const row = (await client.query<{ kit: { colours?: Record<string, string>; logos?: Record<string, string | null> } }>('SELECT kit FROM content.brand_kit_versions WHERE brand_id = $1 ORDER BY version DESC LIMIT 1', [brandId])).rows[0];
+      const colours = row?.kit.colours ?? DEFAULT_KIT.colours;
+      const logos = row?.kit.logos ?? {};
+      const ids = [logos.light, logos.dark, logos.icon].filter((id): id is string => typeof id === 'string' && isUuid(id));
+      const active = ids.length ? (await client.query<{ id: string }>(`SELECT id FROM content.assets WHERE id = ANY($1::uuid[]) AND status = 'active'`, [ids])).rows.map((item) => item.id) : [];
+      return { colours: [colours.primary, colours.secondary, colours.accent].filter((hex): hex is string => typeof hex === 'string'), logoAssetId: ids.find((id) => active.includes(id)) ?? null };
+    });
   }
 
-  private async logoData(client: pg.PoolClient, assetId: string | null): Promise<Buffer | null> {
+  async logoBytes(client: pg.PoolClient, assetId: string | null): Promise<Buffer | null> {
     if (!assetId) return null;
     const { rows } = await client.query<{ data: Buffer }>(`SELECT data FROM content.asset_files WHERE asset_id = $1 AND variant = 'original'`, [assetId]);
     return rows[0]?.data ?? null;
+  }
+
+  /** The brand's text checks for a language (the same rules as studio pieces). */
+  checkOptionsFor(company: CompanyContext, brandId: string, language: ContentLanguage) {
+    return this.pieces.checkOptions(company, brandId, language);
+  }
+
+  /** The brand text checks (banned words, claims, prices) as media reasons. */
+  textChecks(value: string, options: Awaited<ReturnType<StudioMediaService['checkOptionsFor']>>): MediaReason[] {
+    if (!value.trim()) return [];
+    return runContentChecks(value, options).map((item) => ({ code: item.code, severity: item.severity, term: item.term }));
   }
 
   private readOverlay(value: unknown, problems: FieldProblem[]): Overlay | null {
@@ -271,8 +285,7 @@ export class StudioMediaService {
   /** The brand checks on the overlay text (banned words, claims, prices) as image reasons. */
   private async textReasons(company: CompanyContext, brandId: string, overlay: Overlay | null, language: ContentLanguage): Promise<MediaReason[]> {
     if (!overlay?.text) return [];
-    const options = await this.pieces.checkOptions(company, brandId, language);
-    return runContentChecks(overlay.text, options).map((item) => ({ code: item.code, severity: item.severity, term: item.term }));
+    return this.textChecks(overlay.text, await this.checkOptionsFor(company, brandId, language));
   }
 
   /** Overlay, logo and mark on the base; the brand checker; the stored files. Returns the row id. */
@@ -280,10 +293,10 @@ export class StudioMediaService {
     company: CompanyContext,
     input: { brandId: string; name: string; base: Buffer; ai: boolean; spec: ImageSpec; provider: string; model: string; cost: string; parentId: string | null; sourceSmall: boolean },
   ): Promise<string> {
-    const kit = await this.kit(company, input.brandId);
+    const kit = await this.kitFor(company.tenantId, input.brandId);
     const textReasons = await this.textReasons(company, input.brandId, input.spec.overlay, input.spec.language);
     return this.database.inTenant(company.tenantId, async (client) => {
-      const logo = input.spec.logo !== 'none' ? await this.logoData(client, kit.logoAssetId) : null;
+      const logo = input.spec.logo !== 'none' ? await this.logoBytes(client, kit.logoAssetId) : null;
       const made = await compose(input.base, { overlay: input.spec.overlay, logo: logo ? { data: logo, position: input.spec.logo } : null, aiMark: input.ai, direction: directionOf(input.spec.language) });
       if (made.data.length > MAX_MEDIA_BYTES || input.base.length > MAX_MEDIA_BYTES) throw new ApiError(400, 'studio_media_too_large');
       const share = await brandColourShare(made.data, kit.colours);
@@ -320,7 +333,7 @@ export class StudioMediaService {
   }
 
   /** The brand, checked: the person may use it and it is active. */
-  private async brandFor(company: CompanyContext, value: unknown): Promise<{ id: string; name: string; language: ContentLanguage }> {
+  async brandFor(company: CompanyContext, value: unknown): Promise<{ id: string; name: string; language: ContentLanguage }> {
     if (typeof value !== 'string' || !isUuid(value) || !mayUseBrand(company, value)) throw ApiError.invalidFields([{ field: 'brandId', code: value === undefined ? 'field_required' : 'field_invalid' }]);
     const brand = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ id: string; name: string; status: string; default_language: string }>('SELECT id, name, status, default_language FROM tenant.brands WHERE id = $1', [value])).rows[0]);
     if (!brand) throw ApiError.invalidFields([{ field: 'brandId', code: 'field_invalid' }]);
@@ -358,7 +371,7 @@ export class StudioMediaService {
     const provider = this.image;
     const reservation = await this.gate(company, provider, 'studio.image', 'media.image.generate', provider?.price ?? '0');
     const [width, height] = ASPECTS[aspect as Aspect];
-    const kit = await this.kit(company, brand.id);
+    const kit = await this.kitFor(company.tenantId, brand.id);
     const started = performance.now();
     let base: Buffer;
     try {
@@ -410,7 +423,7 @@ export class StudioMediaService {
   async edit(company: CompanyContext, id: string, bodyIn: unknown) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
     const input = objectWithOnly(bodyIn, ['aspect', 'rotate', 'brightness', 'contrast', 'background', 'overlay', 'logo', 'instruction', 'language', 'name']);
-    const parent = await this.database.inTenant(company.tenantId, (client) => this.find(client, company, id));
+    const parent = await this.database.inTenant(company.tenantId, (client) => this.findRow(client, company, id));
     if (parent.kind !== 'image') throw new ApiError(409, 'studio_media_not_image');
     if (parent.status === 'archived') throw new ApiError(409, 'studio_media_archived');
     const parentSpec = parent.spec as ImageSpec;
@@ -475,15 +488,15 @@ export class StudioMediaService {
   /** POST /v1/studio/media/:id/formats: every ad format, exact in pixels, each with the AI mark when AI made it. */
   async formats(company: CompanyContext, id: string) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
-    const row = await this.database.inTenant(company.tenantId, (client) => this.find(client, company, id));
+    const row = await this.database.inTenant(company.tenantId, (client) => this.findRow(client, company, id));
     if (row.kind !== 'image') throw new ApiError(409, 'studio_media_not_image');
     if (row.status === 'archived') throw new ApiError(409, 'studio_media_archived');
     const spec = row.spec as ImageSpec;
-    const kit = await this.kit(company, row.brand_id);
+    const kit = await this.kitFor(company.tenantId, row.brand_id);
     return this.database.inTenant(company.tenantId, async (client) => {
       const base = (await client.query<{ data: Buffer }>(`SELECT data FROM studio.media_files WHERE media_id = $1 AND variant = 'base'`, [row.id])).rows[0];
       if (!base) throw ApiError.notFound();
-      const logo = spec.logo !== 'none' ? await this.logoData(client, kit.logoAssetId) : null;
+      const logo = spec.logo !== 'none' ? await this.logoBytes(client, kit.logoAssetId) : null;
       const baseMeta = await sharp(base.data).metadata();
       const small: AdFormat[] = [];
       for (const format of AD_FORMAT_KEYS) {
@@ -502,7 +515,7 @@ export class StudioMediaService {
   /** POST /v1/studio/media/:id/library: into the asset library, tagged ai-generated (never when blocked). */
   async toLibrary(company: CompanyContext, id: string) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
-    const row = await this.database.inTenant(company.tenantId, (client) => this.find(client, company, id));
+    const row = await this.database.inTenant(company.tenantId, (client) => this.findRow(client, company, id));
     if (row.status !== 'ready') throw new ApiError(409, 'studio_media_archived');
     if ((row.checks as MediaChecks).status === 'block') throw new ApiError(409, 'studio_media_blocked');
     if (row.asset_id) throw new ApiError(409, 'studio_media_in_library');
@@ -517,7 +530,7 @@ export class StudioMediaService {
     return this.database.inTenant(company.tenantId, async (client) => {
       await client.query(`UPDATE studio.media SET asset_id = $2, updated_by = $3, updated_by_name = $4, updated_at = now() WHERE id = $1`, [row.id, asset.id, company.userId, company.userName]);
       await this.audit.record(client, { action: 'update', record: { type: 'studio_media', id: row.id, label: row.name }, after: { savedToLibrary: asset.id } });
-      return { ...this.out(await this.find(client, company, row.id), company), files: await this.files(client, row.id) };
+      return { ...this.out(await this.findRow(client, company, row.id), company), files: await this.files(client, row.id) };
     });
   }
 
@@ -525,12 +538,12 @@ export class StudioMediaService {
   async archive(company: CompanyContext, id: string) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
     return this.database.inTenant(company.tenantId, async (client) => {
-      const row = await this.find(client, company, id, true);
+      const row = await this.findRow(client, company, id, true);
       if (row.status === 'archived') throw new ApiError(409, 'studio_media_archived');
       if (row.status === 'queued' || row.status === 'rendering') throw new ApiError(409, 'studio_media_busy');
       await client.query(`UPDATE studio.media SET status = 'archived', updated_by = $2, updated_by_name = $3, updated_at = now() WHERE id = $1`, [row.id, company.userId, company.userName]);
       await this.audit.record(client, { action: 'archive', record: { type: 'studio_media', id: row.id, label: row.name }, before: { status: row.status }, after: { status: 'archived' } });
-      return this.out(await this.find(client, company, row.id), company);
+      return this.out(await this.findRow(client, company, row.id), company);
     });
   }
 }
