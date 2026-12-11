@@ -146,6 +146,20 @@ You need a terminal with `curl` for 9.4 to 9.9 (or any HTTP tool). `API` below i
 | 9.9 | On **API keys** revoke "Reporting" and call 9.4 with it. | 401. The list shows it Revoked; the audit log has the revoke. | | |
 | 9.10 | Open **API reference**. | The eight addresses with their scopes and the rules (401/403/429, the maker's role, GraphQL limits). | | |
 
+## M22-10 · App marketplace and partner connector SDK
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 10.1 | As the Lotus owner open **Settings → Marketplace**. | Cards grouped by category (CRM, Online store, Payments, Customer support, Analytics, Data warehouse, Team chat, Productivity). Each card shows the publisher, where it handles data, what it reads and writes, and a status: **Installed** for connectors you connected, **Available** otherwise; **Sheet Bridge** shows **Coming soon**. | | |
+| 10.2 | Type `shop` in **Search**, then choose the category **Analytics** with the search cleared. | Only Shopify; then GA4, Segment and Loyalty Lens. Search for `zzz`: "Nothing matches this search". | | |
+| 10.3 | On an **Available** connector (for example Magento) press **Connect**. | Its connector page opens with the connect form. | | |
+| 10.4 | On **Loyalty Lens** press **Install**. | A window lists "Read contacts" and "Read segments and lists" with a box each; **Install** stays disabled until both are ticked. | | |
+| 10.5 | Tick both and **Install**. | A window shows the app's key once (`whapi_…`) with **Copy key**. The card now says **Installed**. **Settings → API keys** lists "Loyalty Lens (app)" with those two scopes. | | |
+| 10.6 | (Optional, with curl) call `API/v1/open/segments` and `API/v1/open/campaigns` with that key. | Segments: 200. Campaigns: 403 (not a scope the app asked for). | | |
+| 10.7 | On Loyalty Lens press **Uninstall** and confirm. | The card is **Available** again; on **API keys** its key is **Revoked**; **Settings → Audit log** shows the install, the key made, the key revoked and the uninstall. | | |
+| 10.8 | Sign in as the **marketer** and open **Settings → Marketplace**. | The marketer can browse but sees no Install or Uninstall buttons. | | |
+| 10.9 | (Developer) Read `docs/integrations/connector-sdk.md` and run `pnpm --filter @whin-mkt/connector-sdk test`. | The guide walks through defineConnector, pull, webhooks and the harness; the tests pass, including the example "Formbird" connector. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -160,4 +174,5 @@ You need a terminal with `curl` for 9.4 to 9.9 (or any HTTP tool). `API` below i
 | Warehouse page (tables, models, audiences, add form) | | | | | | | | |
 | Slack / Teams panels (alerts, link code, linked people, practice workspace) | | | | | | | | |
 | Settings → API keys (list, make sheet, shown-once window, revoke) and API reference | | | | | | | | |
+| Settings → Marketplace (filters, cards, install consent window, key window, uninstall) | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

@@ -17,7 +17,7 @@ export const PAGE_ROUTES: readonly string[] = [
   '/leads/quality', '/leads/roi', '/leads/sources', '/loyalty', '/messaging', '/messaging/[id]', '/pages', '/pages/[id]', '/pages/popups/[id]',
   '/plan', '/plan/[id]', '/plan/draft', '/plan/new', '/settings', '/settings/ad-leads', '/settings/ad-leads/[id]', '/settings/ai',
   '/settings/api-keys', '/settings/api-keys/reference', '/settings/assistants', '/settings/audit', '/settings/brand-voice', '/settings/brands', '/settings/channels', '/settings/channels/suppressions',
-  '/settings/company', '/settings/connectors', '/settings/connectors/[provider]', '/settings/connectors/callback', '/settings/connectors/mock/[provider]/authorize', '/settings/contact-fields', '/settings/data-region', '/settings/data-sources', '/settings/country-packs', '/settings/integrations', '/settings/lead-pipeline',
+  '/settings/company', '/settings/connectors', '/settings/connectors/[provider]', '/settings/connectors/callback', '/settings/connectors/mock/[provider]/authorize', '/settings/contact-fields', '/settings/data-region', '/settings/data-sources', '/settings/country-packs', '/settings/integrations', '/settings/lead-pipeline', '/settings/marketplace',
   '/settings/lead-scoring', '/settings/lead-sites', '/settings/lead-sites/[id]', '/settings/privacy-notices', '/settings/privacy-requests',
   '/settings/privacy-requests/[id]', '/settings/roles', '/settings/users', '/settings/website-tracking', '/social', '/social-mock/[network]/authorize',
   '/social/connect/callback', '/social/inbox/[id]', '/social/posts/[id]', '/social/posts/new', '/surveys', '/surveys/[id]', '/website',
