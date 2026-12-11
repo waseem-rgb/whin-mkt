@@ -210,6 +210,8 @@ describe('roles and permissions (M00-05)', () => {
         'OPTIONS /v1/public/cdp/batch',
         'POST /v1/public/cdp/events',
         'POST /v1/public/cdp/batch',
+        // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
+        'POST /v1/public/connector-webhooks/:connectionId',
       ].sort());
     });
 
