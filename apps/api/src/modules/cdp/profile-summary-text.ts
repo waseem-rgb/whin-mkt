@@ -1,6 +1,8 @@
 // M21-07: the AI profile summary's facts, the code's own summary (EN / AR / HI), the check every
 // model sentence must pass, and the fake provider's answer. No imports from the AI module, so the
-// fake provider can use it without an import cycle (WD-256).
+// fake provider can use it without an import cycle (WD-256). The digit reading is the daily
+// briefing's (its module imports types only).
+import { westernDigits } from '../insights/briefing-text.js';
 
 export type SummaryLanguage = 'en' | 'ar' | 'hi';
 export const SUMMARY_PURPOSES = ['email', 'whatsapp', 'sms', 'calls', 'profiling'] as const;
@@ -164,9 +166,9 @@ export function codeSummary(facts: ProfileFacts, language: SummaryLanguage): Sum
   return out;
 }
 
-const DIGITS: Record<string, string> = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
-const asciiDigits = (text: string) => text.replace(/[٠-٩०-९]/g, (digit) => DIGITS[digit] ?? digit);
-const numbersOf = (text: string) => [...asciiDigits(text).replace(/(\d),(?=\d{2,3}\b)/g, '$1').matchAll(/\d+(?:\.\d+)?/g)].map((match) => String(Number(match[0])));
+// Fix round 1: the same digit reading as the daily briefing's check — Arabic-Indic, Persian (۰-۹)
+// and Devanagari digits, and the Arabic decimal (٫) and thousands (٬) separators.
+const numbersOf = (text: string) => [...westernDigits(text).replace(/(\d),(?=\d{2,3}\b)/g, '$1').matchAll(/\d+(?:\.\d+)?/g)].map((match) => String(Number(match[0])));
 
 /**
  * Whether the model's answer may be shown: 3–5 sentences, each with known sources that the facts
@@ -183,7 +185,7 @@ export function checkSentences(value: unknown, facts: ProfileFacts): SummarySent
     const sources = (sentence as { sources?: unknown })?.sources;
     if (!text || text.length > 400 || !Array.isArray(sources) || !sources.length) return null;
     if (!sources.every((source): source is SummarySource => typeof source === 'string' && present.has(source as SummarySource))) return null;
-    if (/@|\+?\d[\d\s-]{7,}\d/.test(asciiDigits(text))) return null;
+    if (/@|\+?\d[\d\s-]{7,}\d/.test(westernDigits(text))) return null;
     if (!numbersOf(text).every((number) => known.has(number))) return null;
     out.push({ text, sources: [...new Set(sources as SummarySource[])] });
   }

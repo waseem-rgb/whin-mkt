@@ -155,6 +155,8 @@ Uses the fake AI provider on localhost (Settings → AI & agents: the Audience a
 | 7.9 | Sign in as the viewer and open a contact. | No access (no contacts:view). | | |
 | 7.10 | Turn the Audience agent off and summarise. | Refused: "This agent is switched off…". | | |
 
+**Fix round 1** (review issues 4 and 8): nothing new to click. The number check now also reads Persian digits (۰–۹) and the Arabic decimal (٫) and thousands (٬) separators, and a summary is shown from the cache only when the person's facts are still the ones it was made from (automated tests cover both).
+
 ## M21-08 · Speed tests: lookup, real-time refresh, batch
 
 | # | Steps | Expected result | Result | Notes |

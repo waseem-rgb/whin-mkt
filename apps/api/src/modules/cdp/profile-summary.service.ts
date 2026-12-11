@@ -3,6 +3,7 @@
 // without profiling consent only service facts are used. Every model sentence is checked against
 // the facts; otherwise the code's own summary is shown. Cached per company, person and language
 // until the profile changes (database triggers clear the cache). WD-256.
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
@@ -35,6 +36,9 @@ export type ProfileSummary = {
   cached: boolean;
 };
 
+/** Fix round 1: the fingerprint of the facts a summary was made from (stored with it). */
+export const factsHash = (facts: ProfileFacts): string => createHash('sha256').update(JSON.stringify(facts)).digest('hex');
+
 type Row = { id: string; display_name: string; first_name: string | null; last_name: string | null; company_name: string | null; city: string | null; country: string | null; language: string; created_at: Date; brand_ids: string[] };
 
 @Injectable()
@@ -54,7 +58,7 @@ export class ProfileSummaryService {
     if (!can(company, 'contacts:view') || !can(company, 'agents:use')) throw ApiError.forbidden();
   }
 
-  private async contact(client: pg.PoolClient, company: CompanyContext, id: string): Promise<Row> {
+  private async contact(client: pg.PoolClient, company: CompanyContext, id: string, lock = false): Promise<Row> {
     if (!isUuid(id)) throw ApiError.notFound();
     const params: unknown[] = [id];
     let scope = 'TRUE';
@@ -64,7 +68,7 @@ export class ProfileSummaryService {
     }
     const { rows } = await client.query<Row>(
       `SELECT c.id, c.display_name, c.first_name, c.last_name, c.company_name, c.city, c.country, c.language, c.created_at, c.brand_ids
-         FROM contacts.contacts c WHERE c.id = $1 AND c.status = 'active' AND c.erased_at IS NULL AND ${scope}`,
+         FROM contacts.contacts c WHERE c.id = $1 AND c.status = 'active' AND c.erased_at IS NULL AND ${scope}${lock ? ' FOR SHARE' : ''}`,
       params,
     );
     if (!rows[0]) throw ApiError.notFound();
@@ -148,14 +152,23 @@ export class ProfileSummaryService {
     return { sentences: row.sentences, madeBy: row.made_by, serviceOnly: row.service_only, language: row.language, at: row.created_at.toISOString(), cached };
   }
 
+  /**
+   * The stored summary, only when it was made from the person's facts as they are now (fix round 1:
+   * a change the cache-clearing triggers raced with never leaves an old summary in view).
+   */
+  private async stored(client: pg.PoolClient, row: Row, language: SummaryLanguage, hash: string): Promise<ProfileSummary | null> {
+    const { rows } = await client.query(`SELECT sentences, made_by, service_only, language, created_at, facts_hash FROM cdp.profile_summaries WHERE contact_id = $1 AND language = $2`, [row.id, language]);
+    return rows[0] && rows[0].facts_hash === hash ? this.view(rows[0], true) : null;
+  }
+
   /** GET /v1/contacts/{id}/ai-summary?language=: the cached summary, or null (no model call). */
-  async cached(company: CompanyContext, id: string, languageParam: unknown, userLanguage: string): Promise<{ summary: ProfileSummary | null }> {
+  async cached(company: CompanyContext, id: string, languageParam: unknown, userLanguage: string, now = new Date()): Promise<{ summary: ProfileSummary | null }> {
     this.allowed(company);
     const language = this.languageOf(languageParam, userLanguage);
     return this.database.inTenant(company.tenantId, async (client) => {
-      await this.contact(client, company, id);
-      const { rows } = await client.query(`SELECT sentences, made_by, service_only, language, created_at FROM cdp.profile_summaries WHERE contact_id = $1 AND language = $2`, [id, language]);
-      return { summary: rows[0] ? this.view(rows[0], true) : null };
+      const row = await this.contact(client, company, id);
+      const { facts } = await this.facts(client, row, now);
+      return { summary: await this.stored(client, row, language, factsHash(facts)) };
     });
   }
 
@@ -167,14 +180,16 @@ export class ProfileSummaryService {
     const language = this.languageOf(input.language, userLanguage);
     const prepared = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.contact(client, company, id);
+      const made = await this.facts(client, row, now);
+      const hash = factsHash(made.facts);
       if (input.refresh !== true) {
-        const { rows } = await client.query(`SELECT sentences, made_by, service_only, language, created_at FROM cdp.profile_summaries WHERE contact_id = $1 AND language = $2`, [id, language]);
-        if (rows[0]) return { cached: this.view(rows[0], true) };
+        const cached = await this.stored(client, row, language, hash);
+        if (cached) return { cached, ...made, hash };
       }
-      return { cached: null, ...(await this.facts(client, row, now)) };
+      return { cached: null, ...made, hash };
     });
     if (prepared.cached) return prepared.cached;
-    const { facts, names } = prepared as { facts: ProfileFacts; names: string[] };
+    const { facts, names, hash } = prepared;
     // Rate limit (per person using it), agent on / off: refused before any model call.
     await this.agents.ensureFeature(company, 'audience', 'contacts.summary');
     let sentences = codeSummary(facts, language);
@@ -203,11 +218,20 @@ export class ProfileSummaryService {
       if (!(error instanceof ApiError) || !FALL_BACK.has(error.code)) throw error;
     }
     return this.database.inTenant(company.tenantId, async (client) => {
+      // Fix round 1: the facts are read again (locking the person); when they changed while the model
+      // was answering, the old answer is neither stored nor shown: the code's summary of the facts
+      // as they are now is shown instead (not stored, so the next request asks the model again).
+      const row = await this.contact(client, company, id, true);
+      const current = (await this.facts(client, row, now)).facts;
+      if (factsHash(current) !== hash) {
+        const fresh: ProfileSummary = { sentences: codeSummary(current, language), madeBy: 'code', serviceOnly: !current.profiling, language, at: new Date().toISOString(), cached: false };
+        return fresh;
+      }
       const { rows } = await client.query(
-        `INSERT INTO cdp.profile_summaries (contact_id, language, sentences, made_by, service_only) VALUES ($1, $2, $3::jsonb, $4, $5)
-         ON CONFLICT (tenant_id, contact_id, language) DO UPDATE SET sentences = $3::jsonb, made_by = $4, service_only = $5, created_at = now()
+        `INSERT INTO cdp.profile_summaries (contact_id, language, sentences, made_by, service_only, facts_hash) VALUES ($1, $2, $3::jsonb, $4, $5, $6)
+         ON CONFLICT (tenant_id, contact_id, language) DO UPDATE SET sentences = $3::jsonb, made_by = $4, service_only = $5, facts_hash = $6, created_at = now()
          RETURNING sentences, made_by, service_only, language, created_at`,
-        [id, language, JSON.stringify(sentences), madeBy, !facts.profiling],
+        [id, language, JSON.stringify(sentences), madeBy, !facts.profiling, hash],
       );
       return this.view(rows[0], false);
     });
