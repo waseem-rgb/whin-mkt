@@ -12,7 +12,7 @@ export type PieceBody = Record<string, unknown>;
 export type Violation = { code: string; severity: 'block' | 'warn'; term: string };
 export type BodyProblem = { path: string; code: string; expected: string };
 export type PieceChecks = { problems: BodyProblem[]; violations: Violation[]; languageOk: boolean; blocking: number; warnings: number };
-export type InspiredBy = { id: string; name: string; channel: string; recipients: number; clickRate: string };
+export type InspiredBy = { id: string; name: string; channel: string; language: string; recipients: number; clickRate: number | null };
 export type AiMarker = { agent: string; runId: string | null; confidence: string; reasons: string[]; review: 'proposed' | 'accepted' | 'dismissed'; inspiredBy?: InspiredBy[] };
 
 export type Piece = {
@@ -183,3 +183,10 @@ export function adaptedOf(piece: { source: Record<string, unknown> | null }): { 
   const notes = Array.isArray(piece.source?.notes) ? (piece.source!.notes as unknown[]).filter((note): note is string => typeof note === 'string') : [];
   return { id: from.id, name: from.name, language: from.language, notes };
 }
+
+// ------------------------------------------------------------ M23-08 content memory
+
+export type MemoryItem = { id: string; brandId: string; brandName: string; source: 'email' | 'broadcast' | 'piece'; sourceId: string; channel: string; language: string; name: string; recipients: number; clicks: number; clickRate: number | null; sentAt: string | null; small: boolean; best: boolean; excluded: boolean; excludedBy: string | null; excludedAt: string | null };
+export type MemoryView = { refreshedAt: string | null; refreshedBy: 'job' | 'person' | null; sends: number; minRecipients: number; best: MemoryItem[]; items: MemoryItem[]; can: { edit: boolean } };
+/** Email, WhatsApp, SMS (templates' channel words) or a piece's kind. */
+export const memoryChannelKey = (channel: string) => (['email', 'whatsapp', 'sms'].includes(channel) ? (`templates.channel.${channel}` as MessageKey) : kindKey(channel));

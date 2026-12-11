@@ -10,7 +10,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
-import { adaptedOf, kindKey, LANGUAGE_NATIVE, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview, type WriteResult } from '@/lib/studio';
+import { adaptedOf, kindKey, LANGUAGE_NATIVE, memoryChannelKey, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview, type WriteResult } from '@/lib/studio';
 import { PieceChecksList } from './piece-checks';
 import { PieceFields } from './piece-fields';
 
@@ -146,6 +146,17 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
               ]}
             />
           </Card>
+          {ai?.inspiredBy && ai.inspiredBy.length > 0 && (
+            <Card title={t('studio.memory.inspiredBy')} titleAs="h2" icon="ai">
+              <ul className="studio-list">
+                {ai.inspiredBy.map((item) => (
+                  <li key={item.id}>
+                    {t('studio.memory.inspiredLine', { name: item.name, channel: t(memoryChannelKey(item.channel)), recipients: item.recipients, rate: item.clickRate === null ? '' : `${(item.clickRate * 100).toFixed(1)}%` })}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {adapted && adapted.notes.length > 0 && (
             <Card title={t('studio.adapt.notes')} titleAs="h2">
               <ul className="studio-list">

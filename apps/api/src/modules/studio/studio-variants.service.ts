@@ -17,13 +17,14 @@ import { ContentDraftService } from '../content/content-draft.service.js';
 import { TEMPLATE_CHANNELS, type TemplateChannel } from '../content/template-rules.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { numbersIn } from './product-facts.js';
+import { type Example, StudioMemoryService } from './studio-memory.service.js';
 import { type PieceBody, type PieceKind, textsOf } from './studio-kinds.js';
 
 export const MAX_MASTER = 600;
 export const VARIANT_CHANNELS = TEMPLATE_CHANNELS;
 
 export type VariantItem =
-  | { channel: TemplateChannel; status: 'created'; templateId: string; runId: string; warnings: FactWarning[]; fixes: string[] }
+  | { channel: TemplateChannel; status: 'created'; templateId: string; runId: string; warnings: FactWarning[]; fixes: string[]; inspiredBy?: Example[] }
   | { channel: TemplateChannel; status: 'failed'; runId: string | null; reasons: { code: string; message?: string }[] };
 export type FactWarning = { code: 'fact_dropped'; fact: string };
 
@@ -68,6 +69,7 @@ export class StudioVariantsService {
     @Inject(AgentsService) private readonly agents: AgentsService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ContentDraftService) private readonly drafts: ContentDraftService,
+    @Inject(StudioMemoryService) private readonly memory: StudioMemoryService,
   ) {}
 
   /** POST /v1/studio/variants { brandId?, pieceId? | master, language, channels[], name? } */
@@ -118,11 +120,12 @@ export class StudioVariantsService {
     const items: VariantItem[] = [];
     for (const channel of channels as TemplateChannel[]) {
       try {
-        const { results } = await this.drafts.draft(company, uiLanguage, { brandId, channel, languages: [language], brief, ...(name && { name: `${name} · ${channel}`.slice(0, 120) }) });
+        const examples = await this.memory.examples(company, master, language as string, channel);
+        const { results } = await this.drafts.draft(company, uiLanguage, { brandId, channel, languages: [language], brief, ...(name && { name: `${name} · ${channel}`.slice(0, 120) }) }, { context: examples.context });
         const result = results[0]!;
         if (result.status === 'created') {
           const body = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ body: unknown }>('SELECT body FROM content.item_versions WHERE item_id = $1 ORDER BY version DESC LIMIT 1', [result.templateId])).rows[0]?.body);
-          items.push({ channel, status: 'created', templateId: result.templateId, runId: result.runId, warnings: factWarnings(facts, wordsOf(body)), fixes: result.fixes });
+          items.push({ channel, status: 'created', templateId: result.templateId, runId: result.runId, warnings: factWarnings(facts, wordsOf(body)), fixes: result.fixes, ...(examples.inspiredBy.length ? { inspiredBy: examples.inspiredBy } : {}) });
         } else {
           items.push({ channel, status: 'failed', runId: result.runId, reasons: result.reasons.map((reason) => ({ code: reason.code, ...(reason.message && { message: reason.message }) })) });
         }
