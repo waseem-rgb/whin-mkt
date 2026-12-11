@@ -43,6 +43,8 @@ export async function lockAddress(client: pg.PoolClient, tenantId: string, email
 }
 
 export type IngestResult = { received: number; stored: number; duplicates: number; suppressed: number };
+/** M20-14: told after events are stored (the set-up and the count per event type). */
+export type IngestedHook = (config: { id: string; tenant_id: string }, counts: Record<string, number>) => void;
 
 /** "a***@example.com": what the audit log and readers without contacts:view see of an address. */
 export function maskEmail(email: string): string {
@@ -53,6 +55,12 @@ export function maskEmail(email: string): string {
 @Injectable()
 export class EmailEventsService {
   private readonly logger = new Logger('EmailEvents');
+  private readonly ingestedHooks: IngestedHook[] = [];
+
+  /** M20-14: deliverability checks the set-up after bounces and complaints arrive. */
+  onIngested(hook: IngestedHook): void {
+    this.ingestedHooks.push(hook);
+  }
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -123,8 +131,8 @@ export class EmailEventsService {
     const provider = config.mode === 'mock' ? 'mock' : config.provider;
     const result: IngestResult = { received: events.length, stored: 0, duplicates: 0, suppressed: 0 };
     if (!events.length) return result;
+    const counts: Record<string, number> = {};
     await this.database.inTenant(config.tenant_id, async (client) => {
-      const counts: Record<string, number> = {};
       for (const event of events) {
         // Serialise events about the same address (soft-bounce counting, one suppression).
         await lockAddress(client, config.tenant_id, event.email);
@@ -172,6 +180,7 @@ export class EmailEventsService {
         });
       }
     });
+    if (result.stored) for (const hook of this.ingestedHooks) hook(config, counts);
     return result;
   }
 

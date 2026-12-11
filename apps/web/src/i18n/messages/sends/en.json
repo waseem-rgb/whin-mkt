@@ -210,5 +210,6 @@
   "sends.status.awaitingApproval": "Awaiting approval",
   "sends.awaiting.title": "Waiting for approval",
   "sends.awaiting.text": "This goes to more people than your limit allows, so it waits in the Inbox for someone whose limit covers it. Once approved it goes out as scheduled, or straight away if that time has passed. Cancel takes it back to a draft.",
-  "sends.toast.awaiting": "Sent for approval in the Inbox"
+  "sends.toast.awaiting": "Sent for approval in the Inbox",
+  "sends.reason.email-promotional-paused": "Promotional email for this brand is paused for its complaint or bounce rate (Settings › Sending › Deliverability)."
 }

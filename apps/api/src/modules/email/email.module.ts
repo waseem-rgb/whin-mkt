@@ -21,6 +21,8 @@ import { SuppressionsService } from './suppressions.service.js';
 import { SendTimesService } from '../autopilot/send-times.service.js';
 import { InboxModule } from '../inbox/inbox.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { DeliverabilityController } from './deliverability.controller.js';
+import { DeliverabilityService } from './deliverability.service.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -31,11 +33,13 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  */
 @Module({
   imports: [IdentityModule, InboxModule, ComplianceModule, ContactsModule, CountryPacksModule, ContentModule, PrivacyModule, SegmentsModule],
-  controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController, EmailReportsController, PublicClickController],
+  controllers: [EmailController, SendsController, SuppressionsController, PublicUnsubscribeController, EmailReportsController, PublicClickController, /* M20-14 */ DeliverabilityController],
   providers: [
     ChannelsService,
     EmailEventsService,
     SendingGateService,
+    // M20-14: rates, warm-up, reputation and the promotional pause.
+    DeliverabilityService,
     // M06-03, M06-04: sends, the dispatcher, the suppression list.
     SendsService,
     SendDispatcher,

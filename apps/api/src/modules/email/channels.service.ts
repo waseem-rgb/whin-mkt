@@ -40,6 +40,13 @@ export type ConfigRow = {
   ip_mode: 'shared' | 'dedicated';
   sandbox: boolean;
   updated_at: Date;
+  /** M20-14: the dedicated IP or pool name, and the promotional pause. */
+  ip_pool: string | null;
+  promo_paused_at: Date | null;
+  promo_paused_reason: 'complaints' | 'hard_bounces' | null;
+  promo_pause_request_id: string | null;
+  promo_resumed_at: Date | null;
+  created_by: string | null;
 };
 
 export type DomainRow = {
