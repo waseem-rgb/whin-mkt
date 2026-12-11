@@ -4,20 +4,21 @@
 import type pg from 'pg';
 import { ApiError } from '../../errors/api-error.js';
 
-export type Limit = { key: string; max: number; seconds: number };
+/** cost: how much this request uses (default 1), e.g. the number of events in a batch. */
+export type Limit = { key: string; max: number; seconds: number; cost?: number };
 
-/** Counts one request against each limit; over any of them: 429 too_many_requests. */
+/** Counts one request (or its cost) against each limit; over any of them: 429 too_many_requests. */
 export async function checkLimits(pool: Pick<pg.Pool, 'query'>, limits: Limit[]): Promise<void> {
   const now = Date.now();
   let over = false;
   for (const limit of limits) {
     const { rows } = await pool.query<{ count: number }>(
-      `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, 1, $2)
+      `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, $4, $2)
        ON CONFLICT (key) DO UPDATE SET
-         count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN 1 ELSE rate_limits.count + 1 END,
+         count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $4 ELSE rate_limits.count + $4 END,
          last_request = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $2 ELSE rate_limits.last_request END
        RETURNING count`,
-      [`v1:${limit.key}`, now, limit.seconds * 1000],
+      [`v1:${limit.key}`, now, limit.seconds * 1000, Math.max(1, Math.round(limit.cost ?? 1))],
     );
     if (rows[0]!.count > limit.max) over = true;
   }

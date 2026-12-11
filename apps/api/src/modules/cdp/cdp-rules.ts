@@ -21,10 +21,54 @@ export const CDP_LIMITS = {
   depth: 3,
   stringChars: 500,
   arrayItems: 50,
-  /** Requests per write key, and per company, per minute. */
+  /** Requests per write key per minute. */
   keyPerMinute: 1200,
-  companyPerMinute: 6000,
+  /**
+   * Fix round 1: events (not requests) per company per minute, with a budget of their own for
+   * server keys so website / app traffic can never use up the backend's quota.
+   */
+  companyPublicEventsPerMinute: 30_000,
+  companyServerEventsPerMinute: 120_000,
+  /** Events per visitor address per minute, for public (website / app) keys. */
+  publicIpEventsPerMinute: 3_000,
+  /** Requests per address per minute before the key is even looked up (in memory, no database). */
+  ipRequestsPerMinute: 3_000,
 } as const;
+
+/**
+ * Fix round 1: a cheap fixed-window counter per address, kept in this process's memory, checked
+ * before the key lookup so made-up keys cannot hammer the database. Bounded in size.
+ */
+export class MemoryWindow {
+  private readonly windows = new Map<string, { count: number; start: number }>();
+  constructor(
+    private readonly max: number,
+    private readonly ms: number,
+    private readonly maxKeys = 50_000,
+  ) {}
+
+  /** Counts one request; false when the key is over its limit in the current window. */
+  hit(key: string, now = Date.now()): boolean {
+    let entry = this.windows.get(key);
+    if (!entry || entry.start <= now - this.ms) {
+      if (!entry && this.windows.size >= this.maxKeys) this.prune(now);
+      entry = { count: 0, start: now };
+      this.windows.set(key, entry);
+    }
+    entry.count += 1;
+    return entry.count <= this.max;
+  }
+
+  private prune(now: number): void {
+    for (const [key, entry] of this.windows) if (entry.start <= now - this.ms) this.windows.delete(key);
+    // Still full (a flood of addresses): start over rather than grow without bound.
+    if (this.windows.size >= this.maxKeys) this.windows.clear();
+  }
+
+  clear(): void {
+    this.windows.clear();
+  }
+}
 export const CDP_BODY_LIMIT = '500kb';
 
 /** "whcdp_" and 43 base64url characters (32 random bytes). */

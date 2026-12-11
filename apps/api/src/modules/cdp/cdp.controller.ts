@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Options, Param, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { CdpIngestService } from './ingest.service.js';
 import { CdpSourcesService } from './sources.service.js';
@@ -78,6 +79,8 @@ export class PublicCdpController {
       authorization: header(request, 'authorization'),
       origin: header(request, 'origin'),
       privacySignal: header(request, 'sec-gpc') === '1' || header(request, 'dnt') === '1',
+      // Set by the client-IP middleware from the connection (or the trusted web proxy), never the caller.
+      clientIp: header(request, CLIENT_IP_HEADER) ?? '',
     });
   }
 }

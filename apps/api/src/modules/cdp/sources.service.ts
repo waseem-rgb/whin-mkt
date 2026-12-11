@@ -9,7 +9,7 @@ import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid } from '../contacts/contact-input.js';
-import { can, type CompanyContext } from '../identity/session-context.js';
+import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { CDP_LIMITS, CDP_PLATFORMS, type CdpPlatform, hashWriteKey, isPublicPlatform, makeWriteKey, readOrigin } from './cdp-rules.js';
 
 export type SourceView = {
@@ -82,7 +82,9 @@ export class CdpSourcesService {
   /** GET /v1/cdp/sources */
   async list(company: CompanyContext) {
     return this.database.inTenant(company.tenantId, async (client) => {
-      const { rows } = await client.query<Row>(`${SELECT} ORDER BY (s.revoked_at IS NULL) DESC, s.created_at DESC LIMIT 200`);
+      // Fix round 1: a brand-limited person (Agency) sees only their brands' sources.
+      const scoped = company.brandIds !== null;
+      const { rows } = await client.query<Row>(`${SELECT}${scoped ? ' WHERE s.brand_id = ANY($1::uuid[])' : ''} ORDER BY (s.revoked_at IS NULL) DESC, s.created_at DESC LIMIT 200`, scoped ? [company.brandIds] : []);
       return { items: rows.map(view), can: { manage: can(company, 'integrations:manage') }, limits: CDP_LIMITS };
     });
   }
@@ -114,6 +116,9 @@ export class CdpSourcesService {
     if (!(CDP_PLATFORMS as readonly unknown[]).includes(platform)) problems.push({ field: 'platform', code: 'invalid_choice' });
     const brandId = input.brandId === undefined || input.brandId === null || input.brandId === '' ? null : input.brandId;
     if (brandId !== null && !isUuid(brandId)) problems.push({ field: 'brandId', code: 'invalid_choice' });
+    // Fix round 1: a brand-limited person makes sources only for one of their brands (a source
+    // without a brand reaches people of every brand).
+    else if (company.brandIds !== null && (brandId === null || !mayUseBrand(company, brandId as string))) problems.push({ field: 'brandId', code: brandId === null ? 'field_required' : 'invalid_choice' });
     const origins = this.checkOrigins(input.allowedOrigins, problems);
     if (origins.length && platform === 'server') problems.push({ field: 'allowedOrigins', code: 'field_invalid' });
     if (problems.length) throw ApiError.invalidFields(problems);
@@ -137,10 +142,12 @@ export class CdpSourcesService {
     });
   }
 
-  private async one(client: pg.PoolClient, id: string, lock = false): Promise<SourceView> {
+  private async one(client: pg.PoolClient, id: string, lock = false, company?: CompanyContext): Promise<SourceView> {
     if (!isUuid(id)) throw ApiError.notFound();
     const { rows } = await client.query<Row>(`${SELECT} WHERE s.id = $1${lock ? ' FOR UPDATE OF s' : ''}`, [id]);
     if (!rows[0]) throw ApiError.notFound();
+    // Another brand's source (or one without a brand) is "not found" for a brand-limited person.
+    if (company && company.brandIds !== null && (!rows[0].brand_id || !mayUseBrand(company, rows[0].brand_id))) throw ApiError.notFound();
     return view(rows[0]);
   }
 
@@ -154,7 +161,7 @@ export class CdpSourcesService {
     const origins = input.allowedOrigins === undefined ? undefined : this.checkOrigins(input.allowedOrigins, problems);
     if (problems.length) throw ApiError.invalidFields(problems);
     return this.database.inTenant(company.tenantId, async (client) => {
-      const before = await this.one(client, id, true);
+      const before = await this.one(client, id, true, company);
       if (before.status === 'revoked') throw new ApiError(409, 'cdp_source_revoked');
       if (origins?.length && before.platform === 'server') throw ApiError.invalidFields([{ field: 'allowedOrigins', code: 'field_invalid' }]);
       await client.query('UPDATE cdp.sources SET name = coalesce($2, name), allowed_origins = coalesce($3, allowed_origins) WHERE id = $1', [id, name ?? null, origins ?? null]);
@@ -172,7 +179,7 @@ export class CdpSourcesService {
   /** DELETE /v1/cdp/sources/:id: the key stops working at once (the source and its events stay). */
   async revoke(company: CompanyContext, id: string, now = new Date()): Promise<SourceView> {
     return this.database.inTenant(company.tenantId, async (client) => {
-      const before = await this.one(client, id, true);
+      const before = await this.one(client, id, true, company);
       if (before.status === 'revoked') throw new ApiError(409, 'cdp_source_revoked');
       await client.query('UPDATE cdp.sources SET revoked_at = $2, revoked_by_name = $3 WHERE id = $1', [id, now, company.userName]);
       await this.audit.record(client, { action: 'revoke', record: { type: 'cdp_source', id, label: before.name }, before: { status: 'active' }, after: { status: 'revoked' } });
@@ -183,7 +190,7 @@ export class CdpSourcesService {
   /** GET /v1/cdp/sources/:id/events: the last 50 events (no personal values: no ids, no traits). */
   async recent(company: CompanyContext, id: string) {
     return this.database.inTenant(company.tenantId, async (client) => {
-      const source = await this.one(client, id);
+      const source = await this.one(client, id, false, company);
       const { rows } = await client.query<{ id: string; type: string; name: string | null; context: Record<string, unknown>; properties: Record<string, unknown>; known: boolean; anonymous: boolean; occurred_at: Date; received_at: Date }>(
         `SELECT id, type, name, context, properties, contact_id IS NOT NULL AS known, anonymous_id IS NOT NULL AS anonymous, occurred_at, received_at
            FROM cdp.events WHERE source_id = $1 ORDER BY received_at DESC LIMIT 50`,

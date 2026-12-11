@@ -37,6 +37,14 @@ Result: Pending
 | 1.13 | Row menu → **Revoke** on `Shop backend`, confirm; send 1.4 again. | The source shows **Revoked**; the API answers 401 "This write key is not valid…". **Settings → Audit log** lists the source's create and revoke. | | |
 | 1.14 | Sign in as the viewer (`viewer@lotusretail.test`) and open **Settings → Data sources**. | The list is visible, with no **Add a source** and no **Revoke**. | | |
 
+**Fix round 1** (review issues 1, 3, 9, 10, 11). Do these after 1.8 (Meera is joined to `u-100` by the server key) and before 1.13:
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1.15 | With `JSKEY` and a **new** browser id, send Meera's user id: `-H "Origin: https://shop.lotus.example" -H "Content-Type: text/plain" -d '{"writeKey":"JSKEY","type":"track","event":"Hijack","userId":"u-100","anonymousId":"anon-stranger1","context":{"consent":{"analytics":true,"marketing":true}}}'` | `"kept":1`, but Meera's timeline, segments and Identity card do **not** change: a website key cannot reach a person by a user id from a browser the server never joined to them. The live list shows the event as **Anonymous** (not known). | | |
+| 1.16 | Send 50 batches of 100 events in a minute with `JSKEY` (a small loop), then one event with a server key. | After about 30,000 website / app events in a minute the website key gets 429; the **server** key still answers 200 (each kind of key has its own company budget, counted in events). | | |
+| 1.17 | Open the privacy request for Meera, erase her (as in M01-05), then look in the database (`SELECT count(*) FROM cdp.events WHERE user_id = 'u-100'`). | 0: the waiting event from 1.15 went with her. | | |
+
 ---
 
 ## M21-02 · SDKs: JavaScript, iOS, Android, Flutter, React Native
