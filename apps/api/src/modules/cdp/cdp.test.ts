@@ -7,8 +7,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
+import type { CompanyContext } from '../identity/session-context.js';
 import { CdpIngestService } from './ingest.service.js';
-import { hashWriteKey } from './cdp-rules.js';
+import { CdpSourcesService } from './sources.service.js';
+import { CDP_LIMITS, hashWriteKey } from './cdp-rules.js';
 
 const consentAll = { consent: { analytics: true, marketing: true } };
 
@@ -142,6 +144,81 @@ describe('M21-01 Events API', () => {
     expect((await asAdmin((db) => db.query(`SELECT contact_id FROM cdp.identifiers WHERE tenant_id = $1 AND kind = 'anonymous_id' AND contact_id IS NULL`, [LOTUS_ID]))).rowCount).toBeGreaterThan(0);
   });
 
+  it('fix round 1: a public key sending a known user id from a new browser never reaches the person', async () => {
+    const contact = (await asAdmin((db) => db.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE tenant_id = $1 AND email = 'ravi.cdp@example.test'`, [LOTUS_ID]))).rows[0]!;
+    const snapshot = async () => ({
+      timeline: (await asAdmin((db) => db.query(`SELECT id FROM contacts.events WHERE contact_id = $1 ORDER BY id`, [contact.id]))).rows,
+      segments: (await asAdmin((db) => db.query(`SELECT segment_id FROM segments.memberships WHERE contact_id = $1 ORDER BY segment_id`, [contact.id]))).rows,
+      identifiers: (await asAdmin((db) => db.query(`SELECT kind, value, linked_via, user_hint FROM cdp.identifiers WHERE contact_id = $1 ORDER BY kind, value`, [contact.id]))).rows,
+    });
+    const before = await snapshot();
+    const app2 = (await owner.post('/v1/cdp/sources').send({ name: 'Mobile app', platform: 'react_native' }).expect(201)).body;
+    // Someone reads the app's key and sends Ravi's server-linked user id u-77 with full consent.
+    const answer = (await post('batch', { writeKey: app2.key, batch: [
+      { type: 'track', event: 'Hijack', userId: 'u-77', anonymousId: 'anon-attacker1', context: consentAll },
+      { type: 'screen', name: 'Checkout', userId: 'u-77', anonymousId: 'anon-attacker1', context: consentAll },
+    ] }).expect(200)).body;
+    expect(answer).toMatchObject({ kept: 2, refused: [] });
+    expect(await snapshot()).toEqual(before);
+    const ingest = app.get(CdpIngestService);
+    const waiting = (await asAdmin((db) => db.query(`SELECT contact_id, user_id, on_timeline FROM cdp.events WHERE source_id = $1`, [app2.item.id]))).rows;
+    expect(waiting).toEqual([
+      { contact_id: null, user_id: 'u-77', on_timeline: false },
+      { contact_id: null, user_id: 'u-77', on_timeline: false },
+    ]);
+    const attacker = (await asAdmin((db) => db.query(`SELECT contact_id, user_hint FROM cdp.identifiers WHERE tenant_id = $1 AND kind = 'anonymous_id' AND value = $2`, [LOTUS_ID, ingest.hashAnonymous(LOTUS_ID, 'anon-attacker1')]))).rows[0];
+    expect(attacker).toEqual({ contact_id: null, user_hint: 'u-77' });
+    // Ravi's own (server-joined) browser sending another user id stays Ravi's and keeps its hint.
+    await post('events', { writeKey: app2.key, type: 'track', event: 'Browse', userId: 'u-other', anonymousId: 'anon-cccccccc', context: consentAll }).expect(200);
+    const own = (await asAdmin((db) => db.query(`SELECT contact_id, user_hint FROM cdp.identifiers WHERE tenant_id = $1 AND kind = 'anonymous_id' AND value = $2`, [LOTUS_ID, ingest.hashAnonymous(LOTUS_ID, 'anon-cccccccc')]))).rows[0];
+    expect(own).toEqual({ contact_id: contact.id, user_hint: 'u-77' });
+  });
+
+  it('fix round 1: limits count events, public and server keys have their own company budgets, and addresses are limited', async () => {
+    const ingest = app.get(CdpIngestService);
+    await asAdmin((db) => db.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:cdp:%'`));
+    const app3 = (await owner.post('/v1/cdp/sources').send({ name: 'Quota app', platform: 'ios' }).expect(201)).body;
+    const server = (await owner.post('/v1/cdp/sources').send({ name: 'Quota server', platform: 'server' }).expect(201)).body;
+    const five = Array.from({ length: 5 }, () => ({ type: 'track', event: 'Tapped', anonymousId: 'anon-quota01' }));
+    await ingest.ingest({ writeKey: app3.key, batch: five }, { privacySignal: false, clientIp: '198.51.100.20' });
+    const count = async (key: string) => Number((await asAdmin((db) => db.query('SELECT count FROM identity.rate_limits WHERE key = $1', [`v1:${key}`]))).rows[0]?.count ?? 0);
+    expect(await count(`cdp:company:${LOTUS_ID}:public`)).toBe(5);
+    expect(await count(`cdp:ip:${LOTUS_ID}:198.51.100.20`)).toBe(5);
+    // The public budget is used up: public keys get 429, the server key still works.
+    await asAdmin((db) => db.query(`UPDATE identity.rate_limits SET count = $2 WHERE key = $1`, [`v1:cdp:company:${LOTUS_ID}:public`, CDP_LIMITS.companyPublicEventsPerMinute]));
+    await expect(ingest.ingest({ writeKey: app3.key, batch: five }, { privacySignal: false, clientIp: '198.51.100.21' })).rejects.toMatchObject({ status: 429 });
+    expect((await ingest.ingest({ batch: five }, { authorization: `Bearer ${server.key}`, privacySignal: false, clientIp: '198.51.100.21' })).received).toBe(5);
+    expect(await count(`cdp:company:${LOTUS_ID}:server`)).toBe(5);
+    // One address over its events: 429 for public keys from it.
+    await asAdmin((db) => db.query(`DELETE FROM identity.rate_limits WHERE key = $1`, [`v1:cdp:company:${LOTUS_ID}:public`]));
+    await asAdmin((db) => db.query(`UPDATE identity.rate_limits SET count = $2 WHERE key = $1`, [`v1:cdp:ip:${LOTUS_ID}:198.51.100.20`, CDP_LIMITS.publicIpEventsPerMinute]));
+    await expect(ingest.ingest({ writeKey: app3.key, batch: five }, { privacySignal: false, clientIp: '198.51.100.20' })).rejects.toMatchObject({ status: 429 });
+    expect((await ingest.ingest({ writeKey: app3.key, batch: five }, { privacySignal: false, clientIp: '198.51.100.22' })).received).toBe(5);
+    // Before the key lookup: an address over its requests gets 429 even with a made-up key (no database read).
+    for (let i = 0; i < CDP_LIMITS.ipRequestsPerMinute; i += 1) ingest.addressWindow.hit('198.51.100.23');
+    await expect(ingest.ingest({ type: 'track', event: 'x', anonymousId: 'anon-quota01' }, { authorization: 'Bearer whcdp_' + 'y'.repeat(43), privacySignal: false, clientIp: '198.51.100.23' })).rejects.toMatchObject({ status: 429 });
+    await expect(ingest.ingest({ type: 'track', event: 'x', anonymousId: 'anon-quota01' }, { authorization: 'Bearer whcdp_' + 'y'.repeat(43), privacySignal: false, clientIp: '198.51.100.24' })).rejects.toMatchObject({ status: 401 });
+    ingest.addressWindow.clear();
+    await asAdmin((db) => db.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'v1:cdp:%'`));
+  });
+
+  it('fix round 1: a brand-limited person sees and makes data sources of their own brands only', async () => {
+    const sources = app.get(CdpSourcesService);
+    const owners = (await asAdmin((db) => db.query<{ id: string }>(`SELECT id FROM identity.users WHERE email = $1`, [LOTUS_OWNER]))).rows[0]!;
+    const agency = (brandIds: string[]): CompanyContext => ({ tenantId: LOTUS_ID, role: 'agency', userId: owners.id, userName: 'Agency person', permissions: ['integrations:view', 'integrations:manage'], brandIds });
+    const otherBrand = '00000000-0000-4000-8000-0000000000aa';
+    const elsewhere = agency([otherBrand]);
+    expect((await sources.list(elsewhere)).items.map((item) => item.id)).not.toContain(serverSourceId);
+    await expect(sources.create(elsewhere, { name: 'Theirs', platform: 'server', brandId })).rejects.toMatchObject({ status: 400 });
+    await expect(sources.create(elsewhere, { name: 'No brand', platform: 'server' })).rejects.toMatchObject({ status: 400 });
+    await expect(sources.recent(elsewhere, serverSourceId)).rejects.toMatchObject({ status: 404 });
+    await expect(sources.update(elsewhere, jsSourceId, { name: 'Renamed' })).rejects.toMatchObject({ status: 404 });
+    const mine = agency([brandId]);
+    const items = (await sources.list(mine)).items;
+    expect(items.map((item) => item.id)).toContain(serverSourceId);
+    expect(items.every((item) => item.brand?.id === brandId)).toBe(true);
+  });
+
   it('the person\'s ledger wins: a withdrawn site_marketing keeps events anonymous', async () => {
     const contact = (await asAdmin((db) => db.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE tenant_id = $1 AND email = 'ravi.cdp@example.test'`, [LOTUS_ID]))).rows[0]!;
     await asAdmin((db) => db.query(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at) VALUES ($1, $2, 'site_marketing', 'withdrawn', 'manual', now())`, [LOTUS_ID, contact.id]));
@@ -185,5 +262,8 @@ describe('M21-01 Events API', () => {
       await db.query('COMMIT');
     });
     expect((await asAdmin((db) => db.query('SELECT 1 FROM cdp.identifiers WHERE contact_id = $1 UNION ALL SELECT 1 FROM cdp.events WHERE contact_id = $1', [contact.id]))).rowCount).toBe(0);
+    // Fix round 1: events still waiting under the person's user id (a public key's) and browsers
+    // with that user id hint go too.
+    expect((await asAdmin((db) => db.query(`SELECT 1 FROM cdp.events WHERE tenant_id = $1 AND user_id = 'u-77' UNION ALL SELECT 1 FROM cdp.identifiers WHERE tenant_id = $1 AND user_hint = 'u-77'`, [LOTUS_ID]))).rowCount).toBe(0);
   });
 });

@@ -48,8 +48,10 @@ Only a **server** key names a person (WD-247): `identify` with `userId` and `tra
 finds the contact (or, when the source has a brand, makes one). From then on every browser and
 device seen with that user id belongs to the person, and their waiting events move to the timeline.
 
-Other modules can hook into each kept event with `CdpIngestService.onKept(hook)` (inside the
-event's transaction).
+A **public** key (website or app) can send a `userId`, but that user id reaches a person only when
+the same browser or device was already joined to that same person by a server (fix round 1,
+WD-247); otherwise the event waits with no person. Other modules see kept events through the event
+log (`cdp.*`) or the timeline, not a hook.
 
 ## SDKs (M21-02)
 

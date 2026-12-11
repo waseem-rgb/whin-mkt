@@ -17,25 +17,23 @@ import { normaliseEmail, toE164 } from '../contacts/contact-input.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { checkLimits } from '../identity/request-limits.js';
 import { companyActive, onlyActive } from '../platform/site-settings.js';
-import { anonymousHash, CDP_LIMITS, type CdpPlatform, type CleanEvent, consentDecision, hashWriteKey, isPublicPlatform, keyFrom, type LedgerStatus, readBody, readEvent, WRITE_KEY_FORMAT } from './cdp-rules.js';
+import { anonymousHash, CDP_LIMITS, type CdpPlatform, type CleanEvent, consentDecision, hashWriteKey, isPublicPlatform, keyFrom, type LedgerStatus, MemoryWindow, readBody, readEvent, WRITE_KEY_FORMAT } from './cdp-rules.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const DAY = 86_400_000;
 
-export type IngestMeta = { authorization?: string; origin?: string; privacySignal: boolean };
+/** clientIp: the visitor's address (the client-IP middleware's); left out by in-process callers (load test). */
+export type IngestMeta = { authorization?: string; origin?: string; privacySignal: boolean; clientIp?: string };
 export type RefusalReason = 'invalid' | 'privacy_signal' | 'too_old';
 export type IngestResult = { received: number; kept: number; counted: number; duplicates: number; refused: { index: number; reason: RefusalReason }[] };
 
 type Source = { id: string; tenant_id: string; name: string; platform: CdpPlatform; brand_id: string | null; allowed_origins: string[] };
 
-/** What other CDP parts hear about a kept event (the identity graph, M21-03). */
-export type KeptEvent = { tenantId: string; sourceId: string; platform: CdpPlatform; event: CleanEvent; contactId: string | null; anonymousHash: string | null };
-type KeptHook = (client: pg.PoolClient, kept: KeptEvent) => Promise<void>;
-
 @Injectable()
 export class CdpIngestService implements OnModuleInit {
   private readonly logger = new Logger('CdpIngest');
-  private readonly hooks: KeptHook[] = [];
+  /** Requests per address before the key lookup (fix round 1). */
+  readonly addressWindow = new MemoryWindow(CDP_LIMITS.ipRequestsPerMinute, 60_000);
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -47,11 +45,6 @@ export class CdpIngestService implements OnModuleInit {
 
   onModuleInit(): void {
     registerLoop({ name: 'cdp.retention', everyMs: 60 * 60_000, firstAfterMs: 10 * 60_000, run: () => this.purgeEverywhere() });
-  }
-
-  /** Called inside the event's transaction for each kept event (identity graph). */
-  onKept(hook: KeptHook): void {
-    this.hooks.push(hook);
   }
 
   hashAnonymous(tenantId: string, raw: string): string {
@@ -74,14 +67,24 @@ export class CdpIngestService implements OnModuleInit {
     if (!read.ok) throw new ApiError(read.code === 'cdp_batch_too_large' ? 413 : 400, read.code);
     const key = keyFrom(meta.authorization, read.writeKey);
     if (!key || !WRITE_KEY_FORMAT.test(key)) throw new ApiError(401, 'cdp_key_invalid');
+    // Fix round 1: a cheap per-address limit (memory only) before the key is looked up.
+    const address = meta.clientIp !== undefined ? meta.clientIp || 'unknown' : null;
+    if (address !== null && !this.addressWindow.hit(address)) throw new ApiError(429, 'too_many_requests');
     const found = await this.database.inTenant(NO_COMPANY, async (client) => (await client.query<{ id: string; tenant_id: string }>('SELECT * FROM cdp.source_by_key($1)', [hashWriteKey(key)])).rows[0]);
     if (!found || !(await companyActive(this.database.pool, found.tenant_id))) throw new ApiError(401, 'cdp_key_invalid');
+    const source = await this.database.inTenant(found.tenant_id, async (client) => (await client.query<Source>('SELECT id, tenant_id, name, platform, brand_id, allowed_origins FROM cdp.sources WHERE id = $1', [found.id])).rows[0]!);
+    const publicKey = isPublicPlatform(source.platform);
+    // Requests per key; EVENTS per company, public and server keys each with a budget of their own;
+    // events per visitor address for public keys (WD-246).
+    const events = read.events.length;
     await checkLimits(this.database.pool, [
       { key: `cdp:key:${found.id}`, max: CDP_LIMITS.keyPerMinute, seconds: 60 },
-      { key: `cdp:company:${found.tenant_id}`, max: CDP_LIMITS.companyPerMinute, seconds: 60 },
+      publicKey
+        ? { key: `cdp:company:${found.tenant_id}:public`, max: CDP_LIMITS.companyPublicEventsPerMinute, seconds: 60, cost: events }
+        : { key: `cdp:company:${found.tenant_id}:server`, max: CDP_LIMITS.companyServerEventsPerMinute, seconds: 60, cost: events },
+      ...(publicKey && address !== null ? [{ key: `cdp:ip:${found.tenant_id}:${address}`, max: CDP_LIMITS.publicIpEventsPerMinute, seconds: 60, cost: events }] : []),
     ]);
     return this.database.inTenant(found.tenant_id, async (client) => {
-      const source = (await client.query<Source>('SELECT id, tenant_id, name, platform, brand_id, allowed_origins FROM cdp.sources WHERE id = $1', [found.id])).rows[0]!;
       if (source.allowed_origins.length && meta.origin !== undefined && !source.allowed_origins.includes(meta.origin.toLowerCase())) throw new ApiError(403, 'cdp_origin_not_allowed');
       const company = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!;
       const pack = this.packs.get(company.country);
@@ -162,7 +165,16 @@ export class CdpIngestService implements OnModuleInit {
       `SELECT kind, contact_id FROM cdp.identifiers WHERE (kind = 'user_id' AND value = $1) OR (kind = 'anonymous_id' AND value = $2)`,
       [event.userId, anonymous],
     );
-    let contactId = await this.activeContact(client, known.rows.find((row) => row.kind === 'user_id')?.contact_id ?? known.rows.find((row) => row.kind === 'anonymous_id')?.contact_id);
+    const userOwner = known.rows.find((row) => row.kind === 'user_id')?.contact_id ?? null;
+    const browserOwner = known.rows.find((row) => row.kind === 'anonymous_id')?.contact_id ?? null;
+    let contactId: string | null;
+    if (!publicKey) contactId = await this.activeContact(client, userOwner ?? browserOwner);
+    else if (userOwner && userOwner !== browserOwner) {
+      // Fix round 1 (WD-247): anyone can send a known user id with a public key. Only a browser /
+      // device a server already joined to that same person reaches them; otherwise the event waits
+      // (no person, no ledger lookup, so the caller's own consent flags never unlock anyone).
+      contactId = null;
+    } else contactId = await this.activeContact(client, browserOwner);
     let traitsMatch: { id: string | null; email: string | null; phone: string | null } | null = null;
     if (!contactId && event.type === 'identify' && !publicKey) {
       traitsMatch = await this.byTraits(client, event, rules.country);
@@ -190,22 +202,27 @@ export class CdpIngestService implements OnModuleInit {
     );
     if (!inserted.rowCount) return 'duplicate';
 
-    // The identifiers seen with this event.
+    // The identifiers seen with this event. A public key never links or re-points a browser / device
+    // (its contact is only ever the one a server gave it), and never changes the user id hint of one
+    // already linked (so a later server identify of that user id cannot pull it away, WD-247).
     if (anonymous) {
+      const linkTo = publicKey ? null : contactId;
       await client.query(
         `INSERT INTO cdp.identifiers (kind, value, contact_id, user_hint, source_id, linked_via, first_seen_at, last_seen_at) VALUES ('anonymous_id', $1, $2, $3, $4, $5, $6, $6)
          ON CONFLICT (tenant_id, kind, value) DO UPDATE SET contact_id = coalesce(EXCLUDED.contact_id, cdp.identifiers.contact_id),
-           user_hint = coalesce(EXCLUDED.user_hint, cdp.identifiers.user_hint), linked_via = CASE WHEN EXCLUDED.contact_id IS NOT NULL AND EXCLUDED.contact_id IS DISTINCT FROM cdp.identifiers.contact_id THEN EXCLUDED.linked_via ELSE cdp.identifiers.linked_via END,
+           user_hint = CASE WHEN $7 AND cdp.identifiers.contact_id IS NOT NULL THEN cdp.identifiers.user_hint ELSE coalesce(EXCLUDED.user_hint, cdp.identifiers.user_hint) END,
+           linked_via = CASE WHEN EXCLUDED.contact_id IS NOT NULL AND EXCLUDED.contact_id IS DISTINCT FROM cdp.identifiers.contact_id THEN EXCLUDED.linked_via ELSE cdp.identifiers.linked_via END,
            last_seen_at = greatest(cdp.identifiers.last_seen_at, EXCLUDED.last_seen_at)`,
-        [anonymous, contactId, userId, source.id, contactId ? (userId ? 'user_id' : 'identify') : null, occurredAt],
+        [anonymous, linkTo, userId, source.id, linkTo ? (userId ? 'user_id' : 'identify') : null, occurredAt, publicKey],
       );
     }
     if (device) {
       await client.query(
         `INSERT INTO cdp.identifiers (kind, value, contact_id, source_id, linked_via, first_seen_at, last_seen_at) VALUES ('device_id', $1, $2, $3, $4, $5, $5)
-         ON CONFLICT (tenant_id, kind, value) DO UPDATE SET contact_id = coalesce(EXCLUDED.contact_id, cdp.identifiers.contact_id),
+         ON CONFLICT (tenant_id, kind, value) DO UPDATE SET
+           contact_id = CASE WHEN $6 THEN coalesce(cdp.identifiers.contact_id, EXCLUDED.contact_id) ELSE coalesce(EXCLUDED.contact_id, cdp.identifiers.contact_id) END,
            linked_via = coalesce(cdp.identifiers.linked_via, EXCLUDED.linked_via), last_seen_at = greatest(cdp.identifiers.last_seen_at, EXCLUDED.last_seen_at)`,
-        [device, contactId, source.id, contactId ? 'device' : null, occurredAt],
+        [device, contactId, source.id, contactId ? 'device' : null, occurredAt, publicKey],
       );
     }
     if (userId) {
@@ -221,7 +238,6 @@ export class CdpIngestService implements OnModuleInit {
     }
     if (contactId && event.type !== 'identify') await this.toTimeline(client, contactId, source.platform, [{ ...event, occurredAt }]);
     else await this.eventLog.publish(client, source.tenant_id, { name: `cdp.${event.type}`, contactId, source: 'events_api', occurredAt, properties: this.logProperties(event) });
-    for (const hook of this.hooks) await hook(client, { tenantId: source.tenant_id, sourceId: source.id, platform: source.platform, event, contactId, anonymousHash: anonymous });
     return 'kept';
   }
 
@@ -344,9 +360,17 @@ export class CdpIngestService implements OnModuleInit {
 
 /** Erasure (M01-05 rights requests): the person's CDP events and identifiers go, with their devices' events. */
 export async function eraseCdpData(client: pg.PoolClient, contactId: string): Promise<number> {
-  const ids = await client.query<{ value: string }>(`DELETE FROM cdp.identifiers WHERE contact_id = $1 RETURNING CASE WHEN kind = 'anonymous_id' THEN value END AS value`, [contactId]);
-  const hashes = ids.rows.map((row) => row.value).filter((value): value is string => !!value);
-  const events = await client.query('DELETE FROM cdp.events WHERE contact_id = $1 OR anonymous_id = ANY($2::text[])', [contactId, hashes]);
+  const ids = await client.query<{ kind: string; value: string }>(`DELETE FROM cdp.identifiers WHERE contact_id = $1 RETURNING kind, value`, [contactId]);
+  const userIds = ids.rows.filter((row) => row.kind === 'user_id').map((row) => row.value);
+  // Fix round 1: browsers / devices still waiting under the person's user ids (seen with a public
+  // key, never joined) go too; a browser joined to someone else only loses the user id hint.
+  const waiting = userIds.length
+    ? await client.query<{ value: string }>(`DELETE FROM cdp.identifiers WHERE kind = 'anonymous_id' AND contact_id IS NULL AND user_hint = ANY($1::text[]) RETURNING value`, [userIds])
+    : { rows: [] };
+  if (userIds.length) await client.query('UPDATE cdp.identifiers SET user_hint = NULL WHERE user_hint = ANY($1::text[])', [userIds]);
+  const hashes = [...ids.rows.filter((row) => row.kind === 'anonymous_id').map((row) => row.value), ...waiting.rows.map((row) => row.value)];
+  // Their events, their browsers' / devices' events, and events still waiting under their user ids.
+  const events = await client.query('DELETE FROM cdp.events WHERE contact_id = $1 OR anonymous_id = ANY($2::text[]) OR user_id = ANY($3::text[])', [contactId, hashes, userIds]);
   await client.query('DELETE FROM cdp.match_suggestions WHERE contact_a = $1 OR contact_b = $1', [contactId]);
   await client.query('DELETE FROM cdp.account_members WHERE contact_id = $1', [contactId]);
   await client.query('DELETE FROM cdp.profile_summaries WHERE contact_id = $1', [contactId]);
