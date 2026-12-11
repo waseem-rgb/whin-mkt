@@ -3828,13 +3828,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M23-03-images-generate-edit-resize-to-every-ad-",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
-   "doneAt": null,
-   "commit": null,
+   "doneAt": "2026-12-11",
+   "commit": "79ee63b",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
   },
   {
