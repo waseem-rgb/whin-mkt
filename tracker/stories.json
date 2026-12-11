@@ -3301,7 +3301,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M21-06-join-handlers-after-commit-and-backlog-w",
    "startedAt": "2026-12-11",

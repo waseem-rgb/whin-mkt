@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 137 of 138 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 137
+**Progress:** 137 of 138 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 137
 
 ## Modules
 
@@ -319,6 +319,6 @@ One profile per customer from every source: a public Events API with per-company
 | M21-03 | Identity graph with explainable probabilistic matching | Must | L | Done | `fix/M21-03-merge-from-possible-matches-in-one-trans` | 2026-12-11 |
 | M21-04 | Merge and unmerge, reversible and audited | Must | M | Done | `fix/M21-04-erasure-clears-merge-records` | 2026-12-11 |
 | M21-05 | B2B accounts: companies, buying committee, account score | Must | M | Done | `story/M21-05-b2b-accounts-companies-buying-committee-` | 2026-12-11 |
-| M21-06 | Real-time segments | Must | M | Fixing | `fix/M21-06-join-handlers-after-commit-and-backlog-w` | 2026-12-11 |
+| M21-06 | Real-time segments | Must | M | Built | `fix/M21-06-join-handlers-after-commit-and-backlog-w` | 2026-12-11 |
 | M21-07 | AI profile summary | Must | M | Done | `story/M21-07-ai-profile-summary` | 2026-12-11 |
 | M21-08 | Speed tests: lookup, real-time refresh, batch | Must | M | Done | `story/M21-08-speed-tests-lookup-real-time-refresh-bat` | 2026-12-11 |
