@@ -3186,7 +3186,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M21-01-public-key-user-ids-quotas-erasure-of-wa",
    "startedAt": "2026-12-10",

@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 137 of 138 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 137
+**Progress:** 137 of 138 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 137
 
 ## Modules
 
@@ -314,7 +314,7 @@ One profile per customer from every source: a public Events API with per-company
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M21-01 | Events API with write keys | Must | L | Fixing | `fix/M21-01-public-key-user-ids-quotas-erasure-of-wa` | 2026-12-11 |
+| M21-01 | Events API with write keys | Must | L | Built | `fix/M21-01-public-key-user-ids-quotas-erasure-of-wa` | 2026-12-11 |
 | M21-02 | SDKs: JavaScript, iOS, Android, Flutter, React Native | Must | L | Done | `story/M21-02-sdks-javascript-ios-android-flutter-reac` | 2026-12-11 |
 | M21-03 | Identity graph with explainable probabilistic matching | Must | L | Done | `story/M21-03-identity-graph-with-explainable-probabil` | 2026-12-11 |
 | M21-04 | Merge and unmerge, reversible and audited | Must | M | Done | `story/M21-04-merge-and-unmerge-reversible-and-audited` | 2026-12-11 |
