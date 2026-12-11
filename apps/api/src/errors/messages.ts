@@ -3395,6 +3395,11 @@ const MESSAGES = {
     ar: "هذا التطبيق غير مثبّت.",
     hi: "यह ऐप इंस्टॉल नहीं है।",
   },
+  hub_chat_user_not_yours: {
+    en: "In the practice workspace you can type only as your own linked chat user, or as one nobody has linked.",
+    ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",
+    hi: "अभ्यास वर्कस्पेस में आप केवल अपने जुड़े चैट यूज़र के रूप में, या ऐसे यूज़र के रूप में लिख सकते हैं जिसे किसी ने नहीं जोड़ा है।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

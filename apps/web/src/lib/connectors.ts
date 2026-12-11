@@ -240,9 +240,10 @@ export const MATCH_KEYS: Record<MatchOn, MessageKey> = {
 
 // ------------------------------------------------------------------ M22-08: Slack and Teams
 
-export type ChatSettings = { channel: string | null; approvals: boolean; syncFailures: boolean };
-export type ChatLink = { id: string; userName: string; chatUserId: string; linkedAt: string; mine: boolean };
-export type ChatMessage = { id: string; kind: 'approval' | 'sync_failed' | 'reply'; channel: string | null; to: string | null; text: string; at: string; actions: { decision: 'approve' | 'reject'; token: string }[] };
+export type ChatSettings = { channel: string | null; approvals: boolean; syncFailures: boolean; insights: boolean };
+/** chatUserId is null for other people's links (only one's own is shown). */
+export type ChatLink = { id: string; userName: string; chatUserId: string | null; linkedAt: string; mine: boolean };
+export type ChatMessage = { id: string; kind: 'approval' | 'sync_failed' | 'insight' | 'reply'; channel: string | null; to: string | null; text: string; at: string; actions: { decision: 'approve' | 'reject'; token: string }[] };
 export type ChatView = { settings: ChatSettings; links: ChatLink[]; linked: boolean; messages: ChatMessage[] };
 
 // ------------------------------------------------------------------ M22-09: public API keys
