@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 160 of 166 stories done (96%) · To do: 5 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 160
+**Progress:** 160 of 166 stories done (96%) · To do: 5 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 160
 
 ## Modules
 
@@ -368,7 +368,7 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-03 | Images: generate, edit, resize to every ad format, brand checker | Must | L | Done | `story/M23-03-images-generate-edit-resize-to-every-ad-` | 2026-12-11 |
 | M23-04 | Short video: reels, UGC-style ads and animated banners | Must | L | Done | `story/M23-04-short-video-reels-ugc-style-ads-and-anim` | 2026-12-11 |
 | M23-05 | Voice-overs in many languages | Must | M | Done | `story/M23-05-voice-overs-in-many-languages` | 2026-12-11 |
-| M23-06 | Channel variants from one master message | Must | M | In progress | `story/M23-06-channel-variants-from-one-master-message` |  |
+| M23-06 | Channel variants from one master message | Must | M | Built | `story/M23-06-channel-variants-from-one-master-message` |  |
 | M23-07 | More Indian languages with cultural adaptation | Must | M | To do |  |  |
 | M23-08 | Drafts inspired by our best-performing content (retrieval) | Must | M | To do |  |  |
 | M23-09 | Predicted performance score before sending | Must | L | To do |  |  |
