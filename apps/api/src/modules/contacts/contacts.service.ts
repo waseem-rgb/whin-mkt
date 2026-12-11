@@ -11,6 +11,7 @@ import { ContactEventsService, EVENT_TYPES, type EventType } from './contact-eve
 import {
   checkContact,
   CONSENT_STATES,
+  type ConsentState,
   type ContactLanguage,
   type ContactValues,
   type CustomFieldDefinition,
@@ -105,6 +106,55 @@ const SELECT = `SELECT c.id, c.first_name, c.last_name, c.display_name, c.email,
   c.tags, c.brand_ids, c.custom, c.status, c.merged_into, c.crm_status, c.crm_id, c.crm_synced_at, c.sample, c.created_at, c.updated_at, c.erased_at
   FROM contacts.contacts c`;
 
+export type MergeOrigin = 'manual' | 'duplicates' | 'match_suggestion';
+export type MergeHook = (client: pg.PoolClient, tenantId: string, contactIds: string[]) => Promise<void>;
+type MergeMoved = {
+  events: string[];
+  visitors: string[];
+  consentProofs: string[];
+  cdpIdentifiers: string[];
+  cdpEvents: string[];
+  lists: { listId: string; survivorHad: boolean }[];
+  copiedConsent: string[];
+  reapplied: string[];
+  account?: { accountId: string; role: string; linkedVia: string; survivorHad: boolean };
+};
+type MergeRow = {
+  id: string;
+  survivor_id: string;
+  merged_id: string;
+  origin: MergeOrigin;
+  suggestion_id: string | null;
+  survivor_before: ContactValues;
+  merged_before: ContactValues;
+  survivor_after: ContactValues;
+  survivor_consent: Record<string, ConsentState | null>;
+  moved: Partial<MergeMoved>;
+  status: 'active' | 'undone';
+  merged_by_name: string | null;
+  merged_at: Date;
+  undone_by_name: string | null;
+  undone_at: Date | null;
+  undo_result: Record<string, unknown> | null;
+};
+export type MergeView = {
+  id: string;
+  role: 'survivor' | 'merged';
+  other: { id: string; name: string };
+  origin: MergeOrigin;
+  status: 'active' | 'undone';
+  mergedAt: string;
+  mergedBy: string | null;
+  undoneAt: string | null;
+  undoneBy: string | null;
+  moved: { events: number; visitors: number; identifiers: number; lists: number; consentCopied: number };
+  keptChanges: string[];
+  undoBlockedBy: string | null;
+  canUndo: boolean;
+};
+/** The values an unmerge puts back (unless changed since the merge). */
+const MERGE_FIELDS = ['firstName', 'lastName', 'displayName', 'email', 'phone', 'whatsapp', 'language', 'city', 'country', 'companyName', 'source', 'ownerId', 'tags', 'brandIds', 'custom'] as const;
+
 const SORTS = { name: 'lower(c.display_name)', created: 'c.created_at', updated: 'c.updated_at' } as const;
 
 function valuesOf(row: ContactRow): ContactValues {
@@ -153,6 +203,7 @@ function auditValues(values: ContactValues) {
 export class ContactsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Contacts');
   private readonly pending = new Set<Promise<void>>();
+  private readonly mergeHooks: MergeHook[] = [];
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -607,20 +658,31 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** Runs inside a merge's or unmerge's transaction for the people involved (lead scoring registers here). */
+  onMergeChange(hook: MergeHook): void {
+    this.mergeHooks.push(hook);
+  }
+
   /**
    * Merges `mergedId` into `survivorId`: the survivor keeps its values and takes the other's where
-   * it has none (tags and brands combined); the timeline moves over; consent records are copied to
-   * the survivor as new records referring to the originals (which are never changed); the merged
-   * contact is archived with merged_into.
+   * it has none (tags and brands combined); the timeline, website visitors, CDP identifiers and
+   * events and list memberships move over; consent records are copied to the survivor as new
+   * records referring to the originals (which are never changed); the merged contact is archived
+   * with merged_into. M21-04: a merge record keeps both people's values and every moved or copied
+   * row, so the merge can be undone (unmerge).
    */
-  async merge(company: CompanyContext, body: unknown): Promise<Contact> {
-    const { survivorId, mergedId } = objectWithOnly(body, ['survivorId', 'mergedId']);
+  async merge(company: CompanyContext, body: unknown, via?: { origin: 'match_suggestion'; suggestionId: string }): Promise<Contact> {
+    const { survivorId, mergedId, origin } = objectWithOnly(body, ['survivorId', 'mergedId', 'origin']);
     if (!isUuid(survivorId) || !isUuid(mergedId)) throw ApiError.invalidFields([{ field: 'mergedId', code: 'invalid_choice' }]);
+    if (origin !== undefined && origin !== 'manual' && origin !== 'duplicates') throw ApiError.invalidFields([{ field: 'origin', code: 'invalid_choice' }]);
     if (survivorId.toLowerCase() === mergedId.toLowerCase()) throw new ApiError(400, 'merge_same_contact');
+    const mergeOrigin: MergeOrigin = via?.origin ?? (origin === 'duplicates' ? 'duplicates' : 'manual');
     await this.database.inTenant(company.tenantId, async (client) => {
       const survivor = await this.row(client, company, survivorId, true);
       const merged = await this.row(client, company, mergedId, true);
       if (survivor.status !== 'active' || merged.status !== 'active') throw new ApiError(409, 'contact_archived');
+      // Each side's current choice per purpose, before the merged contact's records are copied.
+      const beforeCopy = await this.consent.summaries(client, [survivorId, mergedId]);
       await client.query(`UPDATE contacts.contacts SET status = 'archived', merged_into = $2, archived_at = now(), updated_by = $3, updated_at = now() WHERE id = $1`, [
         mergedId,
         survivorId,
@@ -641,51 +703,263 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
            custom = $15, updated_by = $16, updated_at = now() WHERE id = $17`,
         [...this.columns(values), company.userId, survivorId],
       );
-      const moved = await client.query('UPDATE contacts.events SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
-      // M11: the merged contact's website visitors (and their banner proofs) go with them, so new
-      // visits land on the surviving contact and erasing it deletes them too (M11 system test CW2).
-      await client.query('UPDATE tracking.visitors SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
-      await client.query('UPDATE tracking.consent_proofs SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
-      // Each side's current choice per purpose, before the merged contact's records are copied.
-      const beforeCopy = await this.consent.summaries(client, [survivorId, mergedId]);
-      const copied = await client.query(
-        `INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at, notice_version_id, language, ip,
-           user_agent, proof, recorded_by, recorded_by_name, copied_from, sample)
-         SELECT $1, purpose, status, source, occurred_at, notice_version_id, language, ip, user_agent, proof, $3, $4, id, sample
-           FROM contacts.consent_records WHERE contact_id = $2 ORDER BY seq`,
-        [survivorId, mergedId, company.userId, company.userName],
+      const ids = (result: pg.QueryResult<{ id: string }>) => result.rows.map((row) => row.id);
+      const moved: MergeMoved = {
+        events: ids(await client.query<{ id: string }>('UPDATE contacts.events SET contact_id = $1 WHERE contact_id = $2 RETURNING id', [survivorId, mergedId])),
+        // M11: the merged contact's website visitors (and their banner proofs) go with them, so new
+        // visits land on the surviving contact and erasing it deletes them too (M11 system test CW2).
+        visitors: ids(await client.query<{ id: string }>('UPDATE tracking.visitors SET contact_id = $1 WHERE contact_id = $2 RETURNING id', [survivorId, mergedId])),
+        consentProofs: ids(await client.query<{ id: string }>('UPDATE tracking.consent_proofs SET contact_id = $1 WHERE contact_id = $2 RETURNING id', [survivorId, mergedId])),
+        // M21-04: the CDP's identifiers (user ids, browsers, devices) and kept events.
+        cdpIdentifiers: ids(await client.query<{ id: string }>(`UPDATE cdp.identifiers SET contact_id = $1, linked_via = 'merge' WHERE contact_id = $2 RETURNING id`, [survivorId, mergedId])),
+        cdpEvents: ids(await client.query<{ id: string }>('UPDATE cdp.events SET contact_id = $1 WHERE contact_id = $2 RETURNING id', [survivorId, mergedId])),
+        lists: [],
+        copiedConsent: [],
+        reapplied: [],
+      };
+      // Static list memberships move to the survivor (noting the lists the survivor was in already).
+      const lists = await client.query<{ list_id: string; survivor_had: boolean }>(
+        `SELECT m.list_id, EXISTS (SELECT 1 FROM segments.list_members s WHERE s.list_id = m.list_id AND s.contact_id = $1) AS survivor_had
+           FROM segments.list_members m WHERE m.contact_id = $2`,
+        [survivorId, mergedId],
+      );
+      for (const list of lists.rows) {
+        if (!list.survivor_had) await client.query('INSERT INTO segments.list_members (list_id, contact_id, added_by) VALUES ($1, $2, $3)', [list.list_id, survivorId, company.userId]);
+        await client.query('DELETE FROM segments.list_members WHERE list_id = $1 AND contact_id = $2', [list.list_id, mergedId]);
+        moved.lists.push({ listId: list.list_id, survivorHad: list.survivor_had });
+      }
+      // M21-05: the B2B account membership goes with the person (unless the survivor is in one).
+      const membership = (await client.query<{ account_id: string; role: string; linked_via: string }>('SELECT account_id, role, linked_via FROM cdp.account_members WHERE contact_id = $1', [mergedId])).rows[0];
+      if (membership) {
+        const survivorHad = ((await client.query('SELECT 1 FROM cdp.account_members WHERE contact_id = $1', [survivorId])).rowCount ?? 0) > 0;
+        if (survivorHad) await client.query('DELETE FROM cdp.account_members WHERE contact_id = $1', [mergedId]);
+        else await client.query('UPDATE cdp.account_members SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
+        moved.account = { accountId: membership.account_id, role: membership.role, linkedVia: membership.linked_via, survivorHad };
+      }
+      moved.copiedConsent = ids(
+        await client.query<{ id: string }>(
+          `INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at, notice_version_id, language, ip,
+             user_agent, proof, recorded_by, recorded_by_name, copied_from, sample)
+           SELECT $1, purpose, status, source, occurred_at, notice_version_id, language, ip, user_agent, proof, $3, $4, id, sample
+             FROM contacts.consent_records WHERE contact_id = $2 ORDER BY seq RETURNING id`,
+          [survivorId, mergedId, company.userId, company.userName],
+        ),
       );
       // A copied older "given" must never undo either side's withdrawal or objection (M01 system
       // test CAN-WAIT 4): when the survivor's current status would now be "given", the stricter
       // choice is recorded again on the survivor, as of now.
       const afterCopy = (await this.consent.summaries(client, [survivorId])).get(survivorId)!;
-      let reapplied = 0;
       for (const purpose of PURPOSES) {
         const sides = [beforeCopy.get(survivorId)![purpose], beforeCopy.get(mergedId)![purpose]];
         const stricter = sides.includes('objected') ? 'objected' : sides.includes('withdrawn') ? 'withdrawn' : null;
         if (!stricter || afterCopy[purpose] === 'withdrawn' || afterCopy[purpose] === 'objected') continue;
-        await this.consent.record(
-          client,
-          { contactId: survivorId, purpose, status: stricter, source: 'manual', proof: `Merge: one of the merged contacts had ${stricter} this consent`, recordedBy: { id: company.userId, name: company.userName } },
-          survivor.display_name,
+        moved.reapplied.push(
+          await this.consent.record(
+            client,
+            { contactId: survivorId, purpose, status: stricter, source: 'manual', proof: `Merge: one of the merged contacts had ${stricter} this consent`, recordedBy: { id: company.userId, name: company.userName } },
+            survivor.display_name,
+          ),
         );
-        reapplied += 1;
       }
+      const record = await client.query<{ id: string }>(
+        `INSERT INTO contacts.merges (survivor_id, merged_id, origin, suggestion_id, survivor_before, merged_before, survivor_after, survivor_consent, moved, merged_by, merged_by_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+        [survivorId, mergedId, mergeOrigin, via?.suggestionId ?? null, JSON.stringify(before), JSON.stringify(other), JSON.stringify(values), JSON.stringify(beforeCopy.get(survivorId)), JSON.stringify(moved), company.userId, company.userName],
+      );
+      const mergeId = record.rows[0]!.id;
       await this.events.record(client, {
         contactId: survivorId,
         type: 'merged',
         actorId: company.userId,
-        summary: { mergedContactId: mergedId, mergedName: merged.display_name, events: moved.rowCount ?? 0, consentRecords: copied.rowCount ?? 0 },
+        summary: { mergedContactId: mergedId, mergedName: merged.display_name, mergeId, events: moved.events.length, consentRecords: moved.copiedConsent.length },
       });
+      // On the other person's timeline too (it stays with them).
+      await this.events.record(client, { contactId: mergedId, type: 'merged_into', actorId: company.userId, summary: { survivorContactId: survivorId, mergedName: survivor.display_name, mergeId } });
       await this.audit.record(client, {
         action: 'merge',
         record: { type: 'contact', id: survivorId, label: survivor.display_name },
         before: { ...auditValues(before), mergedContactId: null },
-        after: { ...auditValues(values), mergedContactId: mergedId, eventsMoved: moved.rowCount ?? 0, consentRecordsCopied: copied.rowCount ?? 0, withdrawalsReapplied: reapplied },
+        after: {
+          ...auditValues(values),
+          mergedContactId: mergedId,
+          mergeId,
+          origin: mergeOrigin,
+          eventsMoved: moved.events.length,
+          consentRecordsCopied: moved.copiedConsent.length,
+          withdrawalsReapplied: moved.reapplied.length,
+          listsMoved: moved.lists.length,
+          identifiersMoved: moved.cdpIdentifiers.length,
+        },
       });
+      for (const hook of this.mergeHooks) await hook(client, company.tenantId, [survivorId, mergedId]);
     });
     this.pushLater(company.tenantId, survivorId);
     return this.get(company, survivorId);
+  }
+
+  /** M21-04: the merges a contact took part in (as survivor or as the merged person), newest first. */
+  async mergeHistory(company: CompanyContext, id: string): Promise<{ items: MergeView[]; canUndo: boolean }> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      await this.row(client, company, id);
+      const { rows } = await client.query<MergeRow & { survivor_name: string; merged_name: string }>(
+        `SELECT m.*, s.display_name AS survivor_name, d.display_name AS merged_name FROM contacts.merges m
+           JOIN contacts.contacts s ON s.id = m.survivor_id JOIN contacts.contacts d ON d.id = m.merged_id
+          WHERE m.survivor_id = $1 OR m.merged_id = $1 ORDER BY m.merged_at DESC LIMIT 50`,
+        [id],
+      );
+      const items: MergeView[] = [];
+      for (const row of rows) {
+        const survivorSide = row.survivor_id === id;
+        const blocked = row.status === 'active' ? await this.laterMerge(client, row) : null;
+        items.push({
+          id: row.id,
+          role: survivorSide ? 'survivor' : 'merged',
+          other: survivorSide ? { id: row.merged_id, name: row.merged_name } : { id: row.survivor_id, name: row.survivor_name },
+          origin: row.origin,
+          status: row.status,
+          mergedAt: row.merged_at.toISOString(),
+          mergedBy: row.merged_by_name,
+          undoneAt: row.undone_at?.toISOString() ?? null,
+          undoneBy: row.undone_by_name,
+          moved: { events: row.moved.events?.length ?? 0, visitors: row.moved.visitors?.length ?? 0, identifiers: row.moved.cdpIdentifiers?.length ?? 0, lists: row.moved.lists?.length ?? 0, consentCopied: row.moved.copiedConsent?.length ?? 0 },
+          keptChanges: (row.undo_result?.keptChanges as string[] | undefined) ?? [],
+          undoBlockedBy: blocked ? blocked.name : null,
+          canUndo: survivorSide && row.status === 'active' && !blocked,
+        });
+      }
+      return { items, canUndo: can(company, 'contacts:edit') };
+    });
+  }
+
+  /** A later merge (still in force) involving either person: the earlier one cannot be undone. */
+  private async laterMerge(client: pg.PoolClient, row: MergeRow): Promise<{ name: string } | null> {
+    const { rows } = await client.query<{ name: string }>(
+      `SELECT CASE WHEN m.survivor_id = ANY($3::uuid[]) THEN d.display_name ELSE s.display_name END AS name FROM contacts.merges m
+         JOIN contacts.contacts s ON s.id = m.survivor_id JOIN contacts.contacts d ON d.id = m.merged_id
+        WHERE m.status = 'active' AND m.id <> $1 AND m.merged_at > $2 AND (m.survivor_id = ANY($3::uuid[]) OR m.merged_id = ANY($3::uuid[]))
+        ORDER BY m.merged_at LIMIT 1`,
+      [row.id, row.merged_at, [row.survivor_id, row.merged_id]],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * M21-04: undoes a merge. The other person comes back as an active contact with their own values,
+   * timeline events, website visitors, CDP identifiers and events and list memberships. The
+   * survivor's values return to what they were, except fields changed since the merge (kept and
+   * listed). Consent never becomes more permissive (WD-253): copied records stay in the ledger;
+   * where they made the survivor "given", the survivor's earlier choice is recorded again; a
+   * withdrawal or objection recorded on the survivor after the merge is recorded for both people.
+   */
+  async unmerge(company: CompanyContext, contactId: string, mergeId: string): Promise<{ survivor: Contact; restored: Contact; keptChanges: string[]; consentRecorded: number }> {
+    if (!isUuid(contactId) || !isUuid(mergeId)) throw ApiError.notFound();
+    const result = await this.database.inTenant(company.tenantId, async (client) => {
+      const row = (await client.query<MergeRow>('SELECT * FROM contacts.merges WHERE id = $1 AND survivor_id = $2 FOR UPDATE', [mergeId, contactId])).rows[0];
+      if (!row) throw ApiError.notFound();
+      const survivor = await this.row(client, company, row.survivor_id, true);
+      const merged = await this.row(client, company, row.merged_id, true);
+      if (row.status === 'undone') throw new ApiError(409, 'unmerge_done');
+      if (survivor.erased_at || merged.erased_at) throw new ApiError(409, 'contact_erased');
+      const later = await this.laterMerge(client, row);
+      if (later) throw new ApiError(409, 'unmerge_later_merge', [], {}, { laterMergeWith: later.name });
+      if (survivor.status !== 'active' || merged.merged_into !== survivor.id) throw new ApiError(409, 'unmerge_later_merge', [], {}, { laterMergeWith: survivor.display_name });
+
+      // Values: back to before the merge, unless changed since (kept and listed).
+      const current = valuesOf(survivor);
+      const restored: ContactValues = { ...current };
+      const keptChanges: string[] = [];
+      for (const field of MERGE_FIELDS) {
+        const now = JSON.stringify(current[field] ?? null);
+        if (now === JSON.stringify(row.survivor_after[field] ?? null)) (restored as Record<string, unknown>)[field] = row.survivor_before[field] ?? null;
+        else keptChanges.push(field);
+      }
+      await client.query(
+        `UPDATE contacts.contacts SET first_name = $1, last_name = $2, display_name = $3, email = $4, phone = $5, whatsapp = $6,
+           language = $7, city = $8, country = $9, company_name = $10, source = $11, owner_id = $12, tags = $13, brand_ids = $14,
+           custom = $15, updated_by = $16, updated_at = now() WHERE id = $17`,
+        [...this.columns(restored), company.userId, survivor.id],
+      );
+      await client.query('SAVEPOINT unmerge_restore');
+      try {
+        await client.query(`UPDATE contacts.contacts SET status = 'active', merged_into = NULL, archived_at = NULL, updated_by = $2, updated_at = now() WHERE id = $1`, [merged.id, company.userId]);
+        await client.query('RELEASE SAVEPOINT unmerge_restore');
+      } catch (error) {
+        await client.query('ROLLBACK TO SAVEPOINT unmerge_restore');
+        // The survivor took the email or phone again since (kept above): two active people cannot share it.
+        if ((error as { code?: string }).code === '23505') throw new ApiError(409, 'contact_duplicate');
+        throw error;
+      }
+      const moved = row.moved;
+      const back = async (sql: string, list: string[] | undefined) => (list?.length ? ((await client.query(sql, [merged.id, list, survivor.id])).rowCount ?? 0) : 0);
+      const eventsBack = await back('UPDATE contacts.events SET contact_id = $1 WHERE id = ANY($2::uuid[]) AND contact_id = $3', moved.events);
+      await back('UPDATE tracking.visitors SET contact_id = $1 WHERE id = ANY($2::uuid[]) AND contact_id = $3', moved.visitors);
+      await back('UPDATE tracking.consent_proofs SET contact_id = $1 WHERE id = ANY($2::uuid[]) AND contact_id = $3', moved.consentProofs);
+      await back(`UPDATE cdp.identifiers SET contact_id = $1, linked_via = 'unmerge' WHERE id = ANY($2::uuid[]) AND contact_id = $3`, moved.cdpIdentifiers);
+      await back('UPDATE cdp.events SET contact_id = $1 WHERE id = ANY($2::uuid[]) AND contact_id = $3', moved.cdpEvents);
+      for (const list of moved.lists ?? []) {
+        await client.query('INSERT INTO segments.list_members (list_id, contact_id, added_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [list.listId, merged.id, company.userId]);
+        if (!list.survivorHad) await client.query('DELETE FROM segments.list_members WHERE list_id = $1 AND contact_id = $2', [list.listId, survivor.id]);
+      }
+
+      if (moved.account) {
+        const { accountId, role, linkedVia, survivorHad } = moved.account;
+        if (survivorHad) {
+          await client.query('INSERT INTO cdp.account_members (account_id, contact_id, role, linked_via) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [accountId, merged.id, role, linkedVia]);
+        } else await client.query('UPDATE cdp.account_members SET contact_id = $1 WHERE account_id = $2 AND contact_id = $3', [merged.id, accountId, survivor.id]);
+      }
+
+      // Consent: never more permissive than before (WD-253).
+      let consentRecorded = 0;
+      const by = { id: company.userId, name: company.userName };
+      const copied = new Set(moved.copiedConsent ?? []);
+      const latest = await client.query<{ id: string; purpose: Purpose; status: ConsentState; occurred_at: Date; recorded_at: Date; copied_from: string | null }>(
+        `SELECT DISTINCT ON (contact_id, purpose) id, purpose, status, occurred_at, recorded_at, copied_from FROM contacts.consent_records
+          WHERE contact_id = $1 ORDER BY contact_id, purpose, occurred_at DESC, seq DESC`,
+        [survivor.id],
+      );
+      const restoredNow = (await this.consent.summaries(client, [merged.id])).get(merged.id)!;
+      for (const record of latest.rows) {
+        if (!(PURPOSES as readonly string[]).includes(record.purpose)) continue;
+        const earlier = (row.survivor_consent as Record<string, ConsentState | null>)[record.purpose] ?? null;
+        if (record.status === 'given' && copied.has(record.id) && earlier !== 'given') {
+          const status = earlier ?? 'withdrawn';
+          await this.consent.record(client, { contactId: survivor.id, purpose: record.purpose, status, source: 'manual', proof: `Unmerge: this consent came from ${merged.display_name}; ${survivor.display_name}'s earlier choice is recorded again`, recordedBy: by }, survivor.display_name);
+          consentRecorded += 1;
+        }
+        // A withdrawal or objection made on the merged profile after the merge may have been either person's.
+        const madeAfter = !copied.has(record.id) && !(moved.reapplied ?? []).includes(record.id) && record.copied_from === null && record.occurred_at > row.merged_at;
+        if (madeAfter && (record.status === 'withdrawn' || record.status === 'objected') && restoredNow[record.purpose] !== 'withdrawn' && restoredNow[record.purpose] !== 'objected') {
+          await this.consent.record(client, { contactId: merged.id, purpose: record.purpose, status: record.status, source: 'manual', proof: `Unmerge: recorded on the merged profile of ${survivor.display_name} after the merge`, recordedBy: by }, merged.display_name);
+          consentRecorded += 1;
+        }
+      }
+
+      for (const [id, other] of [[survivor.id, merged.display_name], [merged.id, survivor.display_name]] as const) {
+        await this.events.record(client, { contactId: id, type: 'unmerged', actorId: company.userId, summary: { mergedName: other, mergeId } });
+      }
+      await client.query(`UPDATE contacts.merges SET status = 'undone', undone_by = $2, undone_by_name = $3, undone_at = now(), undo_result = $4 WHERE id = $1`, [
+        mergeId,
+        company.userId,
+        company.userName,
+        JSON.stringify({ keptChanges, consentRecorded, eventsMovedBack: eventsBack }),
+      ]);
+      // A suggestion that led to this merge: they are different people after all.
+      if (row.suggestion_id) {
+        await client.query(`UPDATE cdp.match_suggestions SET status = 'dismissed', decided_by = $2, decided_by_name = $3, decided_at = now(), updated_at = now() WHERE id = $1`, [row.suggestion_id, company.userId, company.userName]);
+      }
+      await this.audit.record(client, {
+        action: 'unmerge',
+        record: { type: 'contact', id: survivor.id, label: survivor.display_name },
+        before: { ...auditValues(current), mergedContactId: merged.id },
+        after: { ...auditValues(restored), mergedContactId: null, mergeId, keptChanges: keptChanges.join(', ') || null, eventsMovedBack: eventsBack, consentRecorded },
+      });
+      await this.audit.record(client, { action: 'unmerge', record: { type: 'contact', id: merged.id, label: merged.display_name }, before: { status: 'archived', mergedInto: survivor.id }, after: { status: 'active', mergedInto: null, mergeId } });
+      for (const hook of this.mergeHooks) await hook(client, company.tenantId, [survivor.id, merged.id]);
+      return { survivorId: survivor.id, restoredId: merged.id, keptChanges, consentRecorded };
+    });
+    this.pushLater(company.tenantId, result.survivorId);
+    this.pushLater(company.tenantId, result.restoredId);
+    return { survivor: await this.get(company, result.survivorId), restored: await this.get(company, result.restoredId), keptChanges: result.keptChanges, consentRecorded: result.consentRecorded };
   }
 
   // ------------------------------------------------------------ consent and timeline

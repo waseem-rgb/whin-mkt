@@ -9,14 +9,31 @@ export type SegmentKind = 'list' | 'segment';
 
 export type FieldCondition = { type: 'field'; field: string; operator: string; value?: RuleValue };
 export type CustomCondition = { type: 'custom'; key: string; operator: string; value?: RuleValue };
-export type EventCondition = { type: 'event'; event: string; channel?: string; did: boolean; atLeast?: number; lastDays?: number; from?: string; to?: string; amountAtLeast?: string };
+export type EventCondition = {
+  type: 'event';
+  event: string;
+  channel?: string;
+  did: boolean;
+  atLeast?: number;
+  lastDays?: number;
+  from?: string;
+  to?: string;
+  amountAtLeast?: string;
+  /** M21-06: real-time parts. */
+  lastMinutes?: number;
+  pathStartsWith?: string;
+  name?: string;
+  property?: { key: string; value: string | number | boolean };
+};
 export type ConsentCondition = { type: 'consent'; purpose: Purpose; status: 'given' | 'withdrawn' | 'objected' | 'none' };
 export type MemberCondition = { type: 'member'; of: string; member: boolean };
 /** M16-03: a survey answer (the latest NPS / CSAT category, or an answer to a question). */
 export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; category?: ('promoter' | 'passive' | 'detractor')[]; question?: string; answer?: string; lastDays?: number };
 /** M17-03: a predicted score's band or range (only people with profiling consent ever match). */
 export type ScoreCondition = { type: 'score'; model: 'conversion' | 'churn'; band?: ('high' | 'medium' | 'low')[]; atLeast?: number; atMost?: number };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition;
+/** M21-05: the person's B2B account (score, industry, size, committee role), or not in one. */
+export type AccountCondition = { type: 'account'; inAccount?: boolean; scoreAtLeast?: number; scoreAtMost?: number; industry?: string[]; size?: string[]; role?: string[] };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition;
 export type RuleValue = string | number | string[] | { from: string; to: string };
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };
@@ -35,9 +52,22 @@ export type Segment = {
   excludedCount: number;
   refreshedAt: string | null;
   sample: boolean;
+  /** M21-06: a minute window makes the segment real-time. */
+  realtime?: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+/** M21-06: GET /v1/segments/{id}/realtime. */
+export type RealtimeStats = {
+  members: number;
+  joinedLastHour: number;
+  leftLastHour: number;
+  latency: { p50: number | null; p95: number | null; joins: number };
+  checkedAt: string;
+};
+export const REALTIME_MAX_MINUTES = 1440;
+export const PAGE_EVENTS: readonly string[] = ['page_view', 'page_visit'];
 
 export type Preview = {
   matched: number;
@@ -93,7 +123,7 @@ export const OPERATORS_OF: Record<FieldSpec['kind'] | 'custom_text' | 'custom_nu
 };
 
 /** Event types people pick in the builder (the API takes any code). */
-export const RULE_EVENTS = ['purchase', 'message_opened', 'message_clicked', 'message_sent', 'page_visit', 'form_submitted'] as const;
+export const RULE_EVENTS = ['purchase', 'message_opened', 'message_clicked', 'message_sent', 'page_visit', 'page_view', 'site_event', 'form_submitted'] as const;
 export const RULE_CHANNELS = ['email', 'whatsapp', 'sms'] as const;
 
 export const operatorKey = (operator: string) => `segments.op.${operator.replaceAll('_', '-')}` as MessageKey;

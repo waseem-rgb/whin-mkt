@@ -7,8 +7,9 @@ import { sameOriginGuard } from './security/same-origin.js';
 import { requestIdMiddleware } from './errors/request-id.js';
 import { AUTH, type Auth, AUTH_BASE_PATH } from './modules/identity/auth.js';
 import { clientIpMiddlewareFor } from './modules/identity/client-ip.js';
-import { AD_LEAD_WEBHOOK_ROUTE, EMAIL_WEBHOOK_ROUTE, JOURNEY_API_ROUTE, LEAD_WEBHOOK_ROUTE, MISSED_CALL_WEBHOOK_ROUTE, MESSAGING_WEBHOOK_ROUTE, PAYMENT_WEBHOOK_ROUTE, SITE_LEAD_WEBHOOK_ROUTE, SOCIAL_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
+import { AD_LEAD_WEBHOOK_ROUTE, CDP_EVENTS_ROUTE, EMAIL_WEBHOOK_ROUTE, JOURNEY_API_ROUTE, LEAD_WEBHOOK_ROUTE, MISSED_CALL_WEBHOOK_ROUTE, MESSAGING_WEBHOOK_ROUTE, PAYMENT_WEBHOOK_ROUTE, SITE_LEAD_WEBHOOK_ROUTE, SOCIAL_WEBHOOK_ROUTE, uploadBodyTooLarge, WEBHOOK_BODY_LIMIT, WEBHOOK_ROUTE, webhookBodyTooLarge } from './security/same-origin.js';
 import { requestContextMiddleware } from './modules/audit/request-context.js';
+import { CDP_BODY_LIMIT } from './modules/cdp/cdp-rules.js';
 
 /**
  * Shared set-up for the real server and the tests: request ids first (so every answer has one),
@@ -57,6 +58,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   server.post(PAYMENT_WEBHOOK_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
   // M09-02: signed API enrolment into a journey.
   server.post(JOURNEY_API_ROUTE, express.raw({ type: () => true, limit: WEBHOOK_BODY_LIMIT }), webhookBodyTooLarge);
+  // M21-01: the Events API reads its body as text (JSON, or JSON sent as text/plain by a browser beacon).
+  server.post(CDP_EVENTS_ROUTE, express.text({ type: () => true, limit: CDP_BODY_LIMIT }), webhookBodyTooLarge);
   // M08-09: a lead CSV upload arrives as base64 JSON.
   server.post('/v1/leads/import', express.json({ limit: '15mb' }));
   server.post('/v1/leads/import/preview', express.json({ limit: '15mb' }));

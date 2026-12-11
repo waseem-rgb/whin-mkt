@@ -148,5 +148,12 @@
   "audit.type.eventOrder": "طلب تذكرة",
   "audit.type.eventRefund": "استرداد تذكرة",
   "audit.type.eventPaymentSettings": "إعدادات الدفع والإيصالات",
-  "audit.type.dataRegion": "منطقة البيانات"
+  "audit.type.dataRegion": "منطقة البيانات",
+  "audit.action.unmerge": "فُكّ الدمج",
+  "audit.action.revoke": "أُلغي",
+  "audit.type.cdpSource": "مصدر بيانات",
+  "audit.type.identityMatch": "تطابق محتمل",
+  "audit.type.identitySettings": "إعدادات المطابقة",
+  "audit.type.account": "حساب",
+  "audit.type.accountMember": "عضو حساب"
 }

@@ -5,13 +5,18 @@
 //   profile lookup p95                                    ≤ 50 ms
 //   event-to-action p95                                   ≤ 5 s
 //   decision p95 (the Compliance guard's send check)      ≤ 100 ms
+// M21-08, the CDP:
+//   lookup by email / phone / user id / anonymous id p95  ≤ 50 ms (100,000 profiles)
+//   real-time segment: event to membership p95            ≤ 5 s at 50 events a second
+//   batch Events API: 1,000,000 events                    ≤ 15 minutes (a scaled run, extrapolated)
 //
 //   pnpm --filter @whin-mkt/api build      (once, and after code changes)
-//   pnpm load:test [--people 20000] [--companies 2] [--messages 20000] [--workers 4] [--samples 500] [--events 300] [--keep]
+//   pnpm load:test [--people 20000] [--companies 2] [--messages 20000] [--workers 4] [--samples 500] [--events 300]
+//                  [--rt-events 500] [--rt-rate 50] [--cdp-events 20000] [--only core|cdp] [--keep]
 //
 // Safety: refuses NODE_ENV=production, and any database host that is not this machine unless
 // --allow-test-server is given (a test server with generated data only).
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { dirname, join } from 'node:path';
@@ -23,7 +28,7 @@ const DIST = join(ROOT, 'apps', 'api', 'dist');
 // The API's own packages (pg, Nest), resolved from apps/api so this folder needs no install.
 const fromApi = createRequire(join(ROOT, 'apps', 'api', 'package.json'));
 const pg = fromApi('pg');
-const TARGETS = { messagesPerHour: 1_000_000, profileP95Ms: 50, eventToActionP95Ms: 5_000, decisionP95Ms: 100 };
+const TARGETS = { messagesPerHour: 1_000_000, profileP95Ms: 50, eventToActionP95Ms: 5_000, decisionP95Ms: 100, cdpLookupP95Ms: 50, cdpRealtimeP95Ms: 5_000, cdpMillionMinutes: 15 };
 
 // ------------------------------------------------------------------ options and safety
 const args = process.argv.slice(2);
@@ -39,7 +44,16 @@ const settings = {
   workers: option('workers', 4),
   samples: option('samples', 500),
   events: option('events', 300),
+  // M21-08: the CDP scenarios.
+  rtEvents: option('rt-events', 500),
+  rtRate: option('rt-rate', 50),
+  cdpEvents: option('cdp-events', 20_000),
 };
+const onlyAt = args.indexOf('--only');
+const only = onlyAt >= 0 ? args[onlyAt + 1] : null;
+if (only !== null && !['core', 'cdp'].includes(only)) fail('--only takes core or cdp.');
+/** Which group of scenarios runs: core (M19-06: messages, profile, event to action, decision) and cdp (M21-08). */
+const wanted = (group) => only === null || only === group;
 
 const envFile = join(ROOT, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -162,7 +176,7 @@ log(`cache: ${redis}`);
 const results = {};
 
 // ------------------------------------------------------------------ 1. messages queued and handed to the provider
-{
+if (wanted('core')) {
   const handed = [];
   registerJobHandler({
     type: 'load.message',
@@ -210,7 +224,7 @@ const results = {};
 }
 
 // ------------------------------------------------------------------ 2. profile lookup
-{
+if (wanted('core')) {
   const cold = [];
   const warm = [];
   const company = companies[0];
@@ -229,7 +243,7 @@ const results = {};
 }
 
 // ------------------------------------------------------------------ 3. event to action
-{
+if (wanted('core')) {
   const published = new Map();
   const delays = [];
   registerSubscriber({
@@ -273,7 +287,7 @@ const results = {};
 }
 
 // ------------------------------------------------------------------ 4. decision (the Compliance guard's send check)
-{
+if (wanted('core')) {
   const times = [];
   const outcomes = {};
   const company = companies[0];
@@ -287,16 +301,205 @@ const results = {};
   log(`decision: ${JSON.stringify(results.decision)}`);
 }
 
+// ------------------------------------------------------------------ 5–7. CDP (M21-08)
+// Lookup by any identifier, real-time segment refresh, and the batch Events API.
+if (wanted('cdp')) {
+  const { CdpLookupService } = await dist('modules/cdp/lookup.service.js');
+  const { CdpIngestService } = await dist('modules/cdp/ingest.service.js');
+  const { hashWriteKey } = await dist('modules/cdp/cdp-rules.js');
+  const lookups = app.get(CdpLookupService);
+  const ingest = app.get(CdpIngestService);
+  const company = companies[0];
+
+  // Identifiers for every generated person: the app's user id and a browser's (hashed) anonymous id.
+  const missing = (await admin.query(`SELECT c.id, c.seq FROM contacts.contacts c WHERE c.tenant_id = $1 AND NOT EXISTS (SELECT 1 FROM cdp.identifiers i WHERE i.tenant_id = $1 AND i.kind = 'user_id' AND i.contact_id = c.id)`, [company.id])).rows;
+  for (let start = 0; start < missing.length; start += 5000) {
+    const slice = missing.slice(start, start + 5000);
+    await admin.query(
+      `INSERT INTO cdp.identifiers (tenant_id, kind, value, contact_id, linked_via)
+       SELECT $1, k.kind, k.value, k.contact_id, 'load_test' FROM unnest($2::text[], $3::text[], $4::uuid[]) AS k(kind, value, contact_id) ON CONFLICT DO NOTHING`,
+      [
+        company.id,
+        slice.flatMap(() => ['user_id', 'anonymous_id']),
+        slice.flatMap((row) => [`load-user-${row.seq}`, ingest.hashAnonymous(company.id, `load-anon-${row.seq}`)]),
+        slice.flatMap((row) => [row.id, row.id]),
+      ],
+    );
+  }
+  if (missing.length) log(`${company.name}: identifiers for ${missing.length} people`);
+
+  // 5. Lookup: each sample by email, phone, user id or anonymous id in turn; first read without cache, then with.
+  {
+    const sample = (await admin.query('SELECT id, email, phone, seq FROM contacts.contacts WHERE tenant_id = $1 ORDER BY random() LIMIT $2', [company.id, settings.samples])).rows;
+    const kinds = ['email', 'phone', 'userId', 'anonymousId'];
+    const cold = [];
+    const warm = [];
+    const byKind = Object.fromEntries(kinds.map((kind) => [kind, []]));
+    let misses = 0;
+    for (const [index, row] of sample.entries()) {
+      const kind = kinds[index % kinds.length];
+      const value = kind === 'email' ? row.email : kind === 'phone' ? row.phone : kind === 'userId' ? `load-user-${row.seq}` : `load-anon-${row.seq}`;
+      await cache.clearContact(company.id, row.id);
+      let started = performance.now();
+      const found = await lookups.lookup(company.id, kind, value, 'IN');
+      const first = performance.now() - started;
+      cold.push(first);
+      byKind[kind].push(first);
+      if (found?.id !== row.id) misses += 1;
+      started = performance.now();
+      await lookups.lookup(company.id, kind, value, 'IN');
+      warm.push(performance.now() - started);
+    }
+    const profiles = Number((await admin.query('SELECT count(*) FROM contacts.contacts WHERE tenant_id = $1', [company.id])).rows[0].count);
+    results.cdpLookup = {
+      samples: sample.length,
+      profiles,
+      misses,
+      p50: round(percentile(cold, 50)),
+      p95: round(percentile(cold, 95)),
+      cachedP95: round(percentile(warm, 95)),
+      p95ByKind: Object.fromEntries(kinds.map((kind) => [kind, round(percentile(byKind[kind], 95))])),
+    };
+    log(`cdp lookup: ${JSON.stringify(results.cdpLookup)}`);
+  }
+
+  // 6. Real-time segment: page views at 50 a second; event to membership measured by the segment itself.
+  {
+    const marker = `/load-rt-${Date.now()}`;
+    const rules = { version: 1, root: { op: 'and', rules: [{ type: 'event', event: 'page_view', did: true, lastMinutes: 10, pathStartsWith: marker }] } };
+    const segmentId = (
+      await admin.query(
+        `INSERT INTO segments.segments (tenant_id, kind, name, rules, marketable_for, realtime, refreshed_at) VALUES ($1, 'segment', $2, $3::jsonb, '{email}', true, now()) RETURNING id`,
+        [company.id, `Load real-time ${new Date().toISOString().slice(0, 19)}`, JSON.stringify(rules)],
+      )
+    ).rows[0].id;
+    // People with email consent (the segment's filter), one event each.
+    const targets = (await admin.query(`SELECT c.id FROM contacts.contacts c WHERE c.tenant_id = $1 AND c.seq % 2 = 0 ORDER BY random() LIMIT $2`, [company.id, settings.rtEvents])).rows.map((row) => row.id);
+    await admin.query(
+      `INSERT INTO eventlog.cursors (tenant_id, subscriber, last_tx, last_seq)
+       SELECT $1, 'segments.realtime', coalesce(max(tx), '0'::xid8), coalesce(max(seq), 0) FROM eventlog.events WHERE tenant_id = $1
+       ON CONFLICT (tenant_id, subscriber) DO UPDATE SET last_tx = EXCLUDED.last_tx, last_seq = EXCLUDED.last_seq, retry_at = NULL, failures = 0`,
+      [company.id],
+    );
+    let delivering = true;
+    const loop = (async () => {
+      while (delivering) {
+        await eventLog.deliver(['segments.realtime']);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    })();
+    const gap = 1000 / settings.rtRate;
+    const sendStarted = performance.now();
+    for (const [index, contactId] of targets.entries()) {
+      await admin.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, channel, summary, source) VALUES ($1, $2, 'page_view', 'web', $3::jsonb, 'site_script')`, [company.id, contactId, JSON.stringify({ page: `${marker}/${index}` })]);
+      const due = sendStarted + (index + 1) * gap;
+      const wait = due - performance.now();
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    const sendSeconds = (performance.now() - sendStarted) / 1000;
+    const waitUntil = Date.now() + 30_000;
+    let joined = 0;
+    while (Date.now() < waitUntil) {
+      joined = Number((await admin.query(`SELECT count(*) FROM segments.realtime_moves WHERE segment_id = $1 AND kind = 'entered'`, [segmentId])).rows[0].count);
+      if (joined >= targets.length) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    delivering = false;
+    await loop;
+    const latencies = (await admin.query(`SELECT latency_ms FROM segments.realtime_moves WHERE segment_id = $1 AND kind = 'entered' AND latency_ms IS NOT NULL`, [segmentId])).rows.map((row) => row.latency_ms);
+    results.cdpRealtime = { events: targets.length, rate: round(targets.length / sendSeconds), joined, p50: round(percentile(latencies, 50)), p95: round(percentile(latencies, 95)), max: round(Math.max(...latencies, 0)) };
+    log(`cdp real-time: ${JSON.stringify(results.cdpRealtime)}`);
+    await admin.query(`UPDATE segments.segments SET status = 'archived', realtime = false WHERE id = $1`, [segmentId]);
+    await admin.query(`DELETE FROM segments.memberships WHERE segment_id = $1`, [segmentId]);
+    await admin.query(`DELETE FROM segments.changes WHERE tenant_id = $1`, [company.id]);
+  }
+
+  // 7. Batch: events through the batch Events API (100 a request) by N senders, each with its own write keys.
+  {
+    const senders = settings.workers;
+    const keys = [];
+    for (let n = 0; n < senders * 2; n++) {
+      const key = `whcdp_${randomBytes(32).toString('base64url')}`;
+      await admin.query(`INSERT INTO cdp.sources (tenant_id, name, platform, prefix, key_hash) VALUES ($1, $2, 'server', $3, $4)`, [company.id, `Load batch ${n + 1}`, key.slice(0, 10), hashWriteKey(key)]);
+      keys.push(key);
+    }
+    const sample = (await admin.query('SELECT seq FROM contacts.contacts WHERE tenant_id = $1 ORDER BY random() LIMIT 1000', [company.id])).rows.map((row) => row.seq);
+    const total = settings.cdpEvents;
+    const batches = Math.ceil(total / 100);
+    let next = 0;
+    let kept = 0;
+    let counted = 0;
+    let refused = 0;
+    let waits = 0;
+    const run = `${Date.now()}`;
+    const started = performance.now();
+    await Promise.all(
+      Array.from({ length: senders }, async (_, worker) => {
+        let turn = 0;
+        for (let batch = next++; batch < batches; batch = next++) {
+          const events = [];
+          for (let i = batch * 100; i < Math.min(total, (batch + 1) * 100); i++) {
+            // Nine in ten: anonymous page views and events (analytics consent); one in ten: a known app user.
+            const known = i % 10 === 0;
+            events.push({
+              type: i % 3 === 0 ? 'page' : 'track',
+              event: i % 3 === 0 ? undefined : 'Load Event',
+              messageId: `load-${run}-${i}`,
+              ...(known ? { userId: `load-user-${sample[i % sample.length]}` } : { anonymousId: `load-anon-visitor-${i % 50000}` }),
+              properties: { n: i, plan: i % 2 ? 'pro' : 'basic' },
+              context: { page: { path: `/load/${i % 200}` }, consent: { analytics: true, marketing: known } },
+            });
+          }
+          const key = keys[worker * 2 + (turn++ % 2)];
+          for (;;) {
+            try {
+              const result = await ingest.ingest({ batch: events }, { authorization: `Bearer ${key}`, privacySignal: false });
+              kept += result.kept;
+              counted += result.counted + result.duplicates;
+              refused += result.refused.length;
+              break;
+            } catch (error) {
+              if (error?.status !== 429) throw error;
+              waits += 1;
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+          }
+        }
+      }),
+    );
+    const seconds = (performance.now() - started) / 1000;
+    const perSecond = total / seconds;
+    results.cdpBatch = { events: total, senders, seconds: round(seconds), perSecond: Math.round(perSecond), kept, counted, refused, rateLimitWaits: waits, minutesForMillion: round(1_000_000 / perSecond / 60) };
+    log(`cdp batch: ${JSON.stringify(results.cdpBatch)}`);
+    await admin.query(`UPDATE cdp.sources SET revoked_at = now(), revoked_by_name = 'load test' WHERE tenant_id = $1 AND name LIKE 'Load batch %' AND revoked_at IS NULL`, [company.id]);
+  }
+}
+
 await app.close();
 
 // ------------------------------------------------------------------ report
 const pass = (ok) => (ok ? 'Pass' : 'Fail');
-const rows = [
-  ['Messages queued and handed to the provider per hour', `${results.messages.endToEndPerHour.toLocaleString('en-US')} (queued ${results.messages.queuedPerHour.toLocaleString('en-US')}/h, handed ${results.messages.handedPerHour.toLocaleString('en-US')}/h)`, `≥ ${TARGETS.messagesPerHour.toLocaleString('en-US')}`, pass(results.messages.endToEndPerHour >= TARGETS.messagesPerHour && results.messages.failed === 0)],
-  ['Profile lookup p95', `${results.profile.p95} ms (without cache ${results.profile.coldP95} ms)`, `≤ ${TARGETS.profileP95Ms} ms`, pass(results.profile.p95 !== null && results.profile.p95 <= TARGETS.profileP95Ms)],
-  ['Event-to-action p95', `${results.eventToAction.p95} ms (${results.eventToAction.delivered} of ${results.eventToAction.events} delivered)`, `≤ ${TARGETS.eventToActionP95Ms} ms`, pass(results.eventToAction.delivered === results.eventToAction.events && results.eventToAction.p95 <= TARGETS.eventToActionP95Ms)],
-  ['Decision p95 (Compliance guard send check)', `${results.decision.p95} ms`, `≤ ${TARGETS.decisionP95Ms} ms`, pass(results.decision.p95 !== null && results.decision.p95 <= TARGETS.decisionP95Ms)],
-];
+const rows = [];
+const cdpRows = [];
+if (results.messages) {
+  rows.push(
+    ['Messages queued and handed to the provider per hour', `${results.messages.endToEndPerHour.toLocaleString('en-US')} (queued ${results.messages.queuedPerHour.toLocaleString('en-US')}/h, handed ${results.messages.handedPerHour.toLocaleString('en-US')}/h)`, `≥ ${TARGETS.messagesPerHour.toLocaleString('en-US')}`, pass(results.messages.endToEndPerHour >= TARGETS.messagesPerHour && results.messages.failed === 0), { code: 'messages', value: results.messages.endToEndPerHour, unit: 'per_hour', target: TARGETS.messagesPerHour }],
+    ['Profile lookup p95', `${results.profile.p95} ms (without cache ${results.profile.coldP95} ms)`, `≤ ${TARGETS.profileP95Ms} ms`, pass(results.profile.p95 !== null && results.profile.p95 <= TARGETS.profileP95Ms), { code: 'profile', value: results.profile.p95, unit: 'ms', target: TARGETS.profileP95Ms }],
+    ['Event-to-action p95', `${results.eventToAction.p95} ms (${results.eventToAction.delivered} of ${results.eventToAction.events} delivered)`, `≤ ${TARGETS.eventToActionP95Ms} ms`, pass(results.eventToAction.delivered === results.eventToAction.events && results.eventToAction.p95 <= TARGETS.eventToActionP95Ms), { code: 'event_to_action', value: results.eventToAction.p95, unit: 'ms', target: TARGETS.eventToActionP95Ms }],
+    ['Decision p95 (Compliance guard send check)', `${results.decision.p95} ms`, `≤ ${TARGETS.decisionP95Ms} ms`, pass(results.decision.p95 !== null && results.decision.p95 <= TARGETS.decisionP95Ms), { code: 'decision', value: results.decision.p95, unit: 'ms', target: TARGETS.decisionP95Ms }],
+  );
+}
+if (results.cdpLookup) {
+  const lookup = results.cdpLookup;
+  const realtime = results.cdpRealtime;
+  const batch = results.cdpBatch;
+  cdpRows.push(
+    ['CDP lookup by identifier p95 (first read, no cache)', `${lookup.p95} ms on ${lookup.profiles.toLocaleString('en-US')} profiles (cached ${lookup.cachedP95} ms; ${lookup.misses} not found)`, `≤ ${TARGETS.cdpLookupP95Ms} ms`, pass(lookup.p95 !== null && lookup.p95 <= TARGETS.cdpLookupP95Ms && lookup.misses === 0), { code: 'cdp_lookup', value: lookup.p95, unit: 'ms', target: TARGETS.cdpLookupP95Ms, size: lookup.profiles }],
+    ['Real-time segment: event to membership p95', `${realtime.p95} ms at ${realtime.rate} events/s (${realtime.joined} of ${realtime.events} joined)`, `≤ ${TARGETS.cdpRealtimeP95Ms} ms at 50/s`, pass(realtime.joined === realtime.events && realtime.p95 !== null && realtime.p95 <= TARGETS.cdpRealtimeP95Ms && realtime.rate >= 45), { code: 'cdp_realtime', value: realtime.p95, unit: 'ms', target: TARGETS.cdpRealtimeP95Ms, size: realtime.events }],
+    ['Batch Events API: 1 million events', `${batch.minutesForMillion} min (measured ${batch.events.toLocaleString('en-US')} events in ${batch.seconds} s, ${batch.perSecond.toLocaleString('en-US')}/s, ${batch.senders} senders)`, `≤ ${TARGETS.cdpMillionMinutes} min`, pass(batch.refused === 0 && batch.minutesForMillion <= TARGETS.cdpMillionMinutes), { code: 'cdp_batch', value: batch.minutesForMillion, unit: 'min', target: TARGETS.cdpMillionMinutes, size: batch.events }],
+  );
+}
+rows.push(...cdpRows);
 const now = new Date();
 const stamp = now.toISOString().replace(/[:.]/g, '-');
 const report = `# Load test ${now.toISOString()}
@@ -306,18 +509,21 @@ const report = `# Load test ${now.toISOString()}
 | Machine | ${os.hostname()} · ${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()} ${os.release()} |
 | Database | ${loadDb} on ${host} (generated data only) |
 | Data | ${companies.length} companies × ${settings.people.toLocaleString('en-US')} people |
-| Run | ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events |
+| Run | ${only ?? 'core and cdp'}: ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events; CDP: ${settings.rtEvents} real-time events at ${settings.rtRate}/s, ${settings.cdpEvents.toLocaleString('en-US')} batch events |
 | Cache | ${redis} |
 
 | Measure | Result | Target | |
 | --- | --- | --- | --- |
-${rows.map((row) => `| ${row.join(' | ')} |`).join('\n')}
+${rows.map((row) => `| ${row.slice(0, 4).join(' | ')} |`).join('\n')}
 
-Messages: queued in batches of 1,000 into the job queue, then claimed by ${settings.workers} in-process workers (\`JobsService.runDue\`), each reading the person's consent (cached) and handing the message to a mock provider (in memory). ${results.messages.failed} not handed over.
+${results.messages ? `Messages: queued in batches of 1,000 into the job queue, then claimed by ${settings.workers} in-process workers (\`JobsService.runDue\`), each reading the person's consent (cached) and handing the message to a mock provider (in memory). ${results.messages.failed} not handed over.
 Profile: \`ContactProfileService.summary\` (p50 ${results.profile.p50} ms; first read without cache p50 ${results.profile.coldP50} ms).
 Event to action: \`EventLogService.publish\` → the delivery loop at its live 1-second interval → a subscriber (p50 ${results.eventToAction.p50} ms, max ${results.eventToAction.max} ms).
 Decision: \`ComplianceGuardService.check\` for an email marketing send (p50 ${results.decision.p50} ms; outcomes ${JSON.stringify(results.decision.outcomes)}).
-
+` : ''}${results.cdpLookup ? `CDP lookup: \`CdpLookupService.lookup\` by email, phone, user id and anonymous id in turn, the first read with the profile cache cleared (p50 ${results.cdpLookup.p50} ms; p95 by kind ${JSON.stringify(results.cdpLookup.p95ByKind)}).
+Real-time: page views written to the timeline at ${settings.rtRate} a second for people with email consent; the subscriber \`segments.realtime\` at the live 1-second delivery interval; latency is the segment's own measure (event recorded → membership; p50 ${results.cdpRealtime.p50} ms, max ${results.cdpRealtime.max} ms).
+Batch: \`CdpIngestService.ingest\` with 100 events a request, ${settings.workers} senders (two write keys each); nine in ten anonymous, one in ten a known app user (on the timeline). Kept ${results.cdpBatch.kept}, counted ${results.cdpBatch.counted}, refused ${results.cdpBatch.refused}, rate-limit waits ${results.cdpBatch.rateLimitWaits}.
+` : ''}
 \`\`\`json
 ${JSON.stringify({ settings, results }, null, 2)}
 \`\`\`
@@ -327,9 +533,23 @@ mkdirSync(dir, { recursive: true });
 const file = join(dir, `${stamp}.md`);
 writeFileSync(file, report);
 log(`report: ${file}`);
+// M21-08: Platform admin › Background work shows the numbers of the last run (main database, not the load one).
+try {
+  const main = new pg.Client({ connectionString: adminBase });
+  await main.connect();
+  const machine = `${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()}`;
+  const toRow = (row) => ({ ...row[4], pass: row[3] === 'Pass' });
+  for (const [kind, list] of [['cdp', cdpRows], ['core', rows.filter((row) => !cdpRows.includes(row))]]) {
+    if (list.length) await main.query('INSERT INTO platform.speed_runs (kind, machine, settings, results) VALUES ($1, $2, $3::jsonb, $4::jsonb)', [kind, machine.slice(0, 300), JSON.stringify(settings), JSON.stringify(list.map(toRow))]);
+  }
+  await main.end();
+  log('results saved for Platform admin › Background work');
+} catch (error) {
+  log(`results not saved for Platform admin (${error.message.split('\n')[0]}); run the migrations on the main database`);
+}
 for (const row of rows) log(`${row[3].padEnd(4)}  ${row[0]}: ${row[1]} (target ${row[2]})`);
 if (!flag('keep')) {
-  await admin.query(`DELETE FROM eventlog.cursors WHERE subscriber = 'load.action'`);
+  await admin.query(`DELETE FROM eventlog.cursors WHERE subscriber IN ('load.action', 'segments.realtime')`);
 }
 await admin.end();
 process.exit(0);

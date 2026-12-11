@@ -153,6 +153,18 @@ importers:
         specifier: ^5.0.5
         version: 5.1.2(@types/node@24.19.4)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0))
 
+  packages/cdp-sdk:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.1.2(@types/node@24.19.4)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0))
+
   packages/whin-ui:
     dependencies:
       lucide-react:

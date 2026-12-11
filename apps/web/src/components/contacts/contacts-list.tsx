@@ -157,6 +157,10 @@ export function ContactsList(props: {
             <Link className="btn btn-outline" href="/audience/duplicates">
               {t('contacts.duplicatesLink')}
             </Link>
+            {/* M21-03: the identity graph's possible matches. */}
+            <Link className="btn btn-outline" href="/audience/matches">
+              {t('identity.matches.link')}
+            </Link>
             {props.canEdit && (
               <Link className="btn btn-outline" href="/audience/import">
                 {t('imports.link')}

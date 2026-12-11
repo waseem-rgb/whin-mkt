@@ -575,6 +575,62 @@ const MESSAGES = {
     ar: 'رمز المساعد هذا مُلغى بالفعل.',
     hi: 'यह असिस्टेंट टोकन पहले ही रद्द हो चुका है।',
   },
+  // M21: the customer data platform (Events API write keys, identity graph, accounts).
+  cdp_key_invalid: {
+    en: 'This write key is not valid: it is unknown or revoked. Make a new one in Settings → Data sources.',
+    ar: 'مفتاح الكتابة هذا غير صالح: غير معروف أو مُلغى. أنشئ مفتاحًا جديدًا من الإعدادات ← مصادر البيانات.',
+    hi: 'यह राइट की मान्य नहीं है: अज्ञात है या रद्द हो चुकी है। सेटिंग्स → डेटा स्रोत में नई बनाएँ।',
+  },
+  cdp_origin_not_allowed: {
+    en: 'This website is not allowed to send events with this write key.',
+    ar: 'لا يُسمح لهذا الموقع بإرسال أحداث بمفتاح الكتابة هذا.',
+    hi: 'इस वेबसाइट को इस राइट की से इवेंट भेजने की अनुमति नहीं है।',
+  },
+  cdp_event_invalid: {
+    en: 'The events could not be read. Send JSON with a type (track, identify, page or screen) and an anonymousId or userId.',
+    ar: 'تعذّرت قراءة الأحداث. أرسل JSON يتضمن نوعًا (track أو identify أو page أو screen) ومعرّف anonymousId أو userId.',
+    hi: 'इवेंट पढ़े नहीं जा सके। JSON भेजें जिसमें type (track, identify, page या screen) और anonymousId या userId हो।',
+  },
+  cdp_batch_too_large: {
+    en: 'Too many events in one request: send at most 100.',
+    ar: 'أحداث كثيرة جدًا في طلب واحد: أرسل 100 حدث على الأكثر.',
+    hi: 'एक अनुरोध में बहुत ज़्यादा इवेंट: अधिकतम 100 भेजें।',
+  },
+  cdp_source_revoked: {
+    en: 'This data source is already revoked.',
+    ar: 'مصدر البيانات هذا مُلغى بالفعل.',
+    hi: 'यह डेटा स्रोत पहले ही रद्द हो चुका है।',
+  },
+  unmerge_done: {
+    en: 'This merge was already undone.',
+    ar: 'تم التراجع عن هذا الدمج بالفعل.',
+    hi: 'यह मर्ज पहले ही पलटा जा चुका है।',
+  },
+  unmerge_later_merge: {
+    en: 'This merge cannot be undone: a later merge involving the same people must be undone first.',
+    ar: 'لا يمكن التراجع عن هذا الدمج: يجب أولًا التراجع عن دمج لاحق يشمل الأشخاص أنفسهم.',
+    hi: 'यह मर्ज पलटा नहीं जा सकता: पहले उन्हीं लोगों वाला बाद का मर्ज पलटें।',
+  },
+  account_free_mail_domain: {
+    en: 'A free email domain (like gmail.com) cannot be an account’s domain.',
+    ar: 'لا يمكن أن يكون نطاق بريد مجاني (مثل gmail.com) نطاقًا لحساب.',
+    hi: 'मुफ़्त ईमेल डोमेन (जैसे gmail.com) किसी अकाउंट का डोमेन नहीं हो सकता।',
+  },
+  account_domain_taken: {
+    en: 'Another account already has this domain.',
+    ar: 'لدى حساب آخر هذا النطاق بالفعل.',
+    hi: 'यह डोमेन पहले से किसी दूसरे अकाउंट का है।',
+  },
+  account_member_elsewhere: {
+    en: 'This contact is already in another account. Remove them there first.',
+    ar: 'جهة الاتصال هذه موجودة في حساب آخر بالفعل. أزلها من هناك أولًا.',
+    hi: 'यह संपर्क पहले से किसी दूसरे अकाउंट में है। पहले उसे वहाँ से हटाएँ।',
+  },
+  identity_match_closed: {
+    en: 'This possible match was already decided or no longer applies.',
+    ar: 'تم البت في هذا التطابق المحتمل بالفعل أو لم يعد ينطبق.',
+    hi: 'इस संभावित मिलान पर पहले ही फ़ैसला हो चुका है या यह अब लागू नहीं है।',
+  },
   compliance_guard_locked: {
     en: 'The Compliance guard is always on and cannot be changed.',
     ar: 'حارس الامتثال يعمل دائمًا ولا يمكن تغييره.',

@@ -59,6 +59,13 @@ export class SegmentsController {
     return this.segments.update(company, 'segment', id, body);
   }
 
+  /** M21-06: a real-time segment's figures (members now, joins / leaves in the last hour, latency). */
+  @Get(':id/realtime')
+  @RequirePermission('segments:view')
+  realtime(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.segments.realtimeStats(company, id);
+  }
+
   /** { name } */
   @Post(':id/duplicate')
   @RequirePermission('segments:edit')

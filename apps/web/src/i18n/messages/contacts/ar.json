@@ -146,6 +146,8 @@
   "contacts.event.note": "ملاحظة",
   "contacts.event.crm-synced": "مُزامنة مع نظام إدارة العملاء",
   "contacts.event.merged": "دُمجت مع جهة اتصال أخرى",
+  "contacts.event.merged-into": "دُمجت في جهة اتصال أخرى",
+  "contacts.event.unmerged": "تم التراجع عن الدمج",
   "contacts.event.created": "أُنشئت جهة الاتصال",
   "contacts.event.other": "نشاط",
   "contacts.crm.notLinkedTitle": "لا يوجد نظام لإدارة العملاء متصل",

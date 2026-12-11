@@ -2,6 +2,7 @@
 // express, and the compiler that turns a checked document into ONE parameterised SQL condition over
 // `contacts.contacts c`. User values only ever travel as query parameters ($n), never in the text.
 // docs/integrations/segments.md describes the format with examples (M01-07's Audience agent writes it).
+import { COMMITTEE_ROLES, type CommitteeRole, SIZE_BANDS, type SizeBand } from '../cdp/account-rules.js';
 import { Ajv, type ErrorObject } from 'ajv';
 import { type CountryCode, getCountryCallingCode, isSupportedCountry } from 'libphonenumber-js';
 import type { FieldProblem } from '../../errors/api-error.js';
@@ -66,7 +67,18 @@ export type EventCondition = {
   from?: string;
   to?: string;
   amountAtLeast?: string;
+  /** M21-06: a minute window (1–1,440): the segment becomes real-time. Not with lastDays / from / to. */
+  lastMinutes?: number;
+  /** M21-06: page views (page_view, page_visit) whose path starts with this (lower case, "/…"). */
+  pathStartsWith?: string;
+  /** M21-06: website / app / Events API events (site_event) with this name. */
+  name?: string;
+  /** M21-06: a property of the event (props.key) equals the value (compared as text). */
+  property?: { key: string; value: string | number | boolean };
 };
+/** M21-06: the timeline types a path / name / property refers to. */
+export const PAGE_EVENTS = ['page_view', 'page_visit'] as const;
+export const REALTIME_MAX_MINUTES = 1440;
 export type ConsentCondition = { type: 'consent'; purpose: SegmentPurpose; status: (typeof CONSENT_RULE_STATES)[number] };
 export type MemberCondition = { type: 'member'; of: string; member: boolean };
 /**
@@ -84,7 +96,12 @@ export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; c
 export const SCORE_MODELS = ['conversion', 'churn'] as const;
 export const SCORE_BANDS = ['high', 'medium', 'low'] as const;
 export type ScoreCondition = { type: 'score'; model: (typeof SCORE_MODELS)[number]; band?: (typeof SCORE_BANDS)[number][]; atLeast?: number; atMost?: number };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition;
+/**
+ * M21-05: the person's B2B account. In an account (or not, with `inAccount: false`), optionally with
+ * the account's score range, industries, size bands and the person's buying-committee roles.
+ */
+export type AccountCondition = { type: 'account'; inAccount?: boolean; scoreAtLeast?: number; scoreAtMost?: number; industry?: string[]; size?: SizeBand[]; role?: CommitteeRole[] };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition;
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };
 
@@ -113,7 +130,7 @@ export const RULES_SCHEMA = {
     condition: {
       type: 'object',
       required: ['type'],
-      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score'] } },
+      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score', 'account'] } },
       allOf: [
         {
           if: { properties: { type: { const: 'field' } } },
@@ -146,6 +163,15 @@ export const RULES_SCHEMA = {
               from: { type: 'string', pattern: DATE },
               to: { type: 'string', pattern: DATE },
               amountAtLeast: { type: 'string', pattern: '^\\d{1,14}(\\.\\d{1,4})?$' },
+              lastMinutes: { type: 'integer', minimum: 1, maximum: REALTIME_MAX_MINUTES },
+              pathStartsWith: { type: 'string', pattern: '^/[^\\s]{0,199}$' },
+              name: { type: 'string', minLength: 1, maxLength: 80 },
+              property: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['key', 'value'],
+                properties: { key: { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_.-]{0,39}$' }, value: { oneOf: [{ type: 'string', maxLength: 200 }, { type: 'number' }, { type: 'boolean' }] } },
+              },
             },
           },
         },
@@ -178,6 +204,22 @@ export const RULES_SCHEMA = {
               question: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,39}$' },
               answer: { type: 'string', minLength: 1, maxLength: 200 },
               lastDays: { type: 'integer', minimum: 1, maximum: 3650 },
+            },
+          },
+        },
+        {
+          if: { properties: { type: { const: 'account' } } },
+          then: {
+            additionalProperties: false,
+            required: ['type'],
+            properties: {
+              type: true,
+              inAccount: { type: 'boolean' },
+              scoreAtLeast: { type: 'integer', minimum: 0, maximum: 100 },
+              scoreAtMost: { type: 'integer', minimum: 0, maximum: 100 },
+              industry: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 80 } },
+              size: { type: 'array', minItems: 1, maxItems: SIZE_BANDS.length, items: { enum: SIZE_BANDS } },
+              role: { type: 'array', minItems: 1, maxItems: COMMITTEE_ROLES.length, items: { enum: COMMITTEE_ROLES } },
             },
           },
         },
@@ -319,6 +361,11 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
     }
     case 'event': {
       if (rule.lastDays !== undefined && (rule.from !== undefined || rule.to !== undefined)) return 'field_invalid';
+      // A minute window replaces the day window; a path is for page views, a name for site events.
+      if (rule.lastMinutes !== undefined && (rule.lastDays !== undefined || rule.from !== undefined || rule.to !== undefined)) return 'field_invalid';
+      if (rule.pathStartsWith !== undefined && !(PAGE_EVENTS as readonly string[]).includes(rule.event)) return 'field_invalid';
+      if (rule.name !== undefined && rule.event !== 'site_event') return 'field_invalid';
+      if (rule.property !== undefined && rule.event !== 'site_event' && !(PAGE_EVENTS as readonly string[]).includes(rule.event)) return 'field_invalid';
       if ((rule.from !== undefined && !isDate(rule.from)) || (rule.to !== undefined && !isDate(rule.to))) return 'field_invalid';
       if (rule.from && rule.to && rule.from > rule.to) return 'field_invalid';
       return null;
@@ -332,6 +379,12 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
     case 'survey':
       // A question needs its answer and the other way round.
       return (rule.question === undefined) !== (rule.answer === undefined) ? 'field_invalid' : null;
+    case 'account': {
+      // "Not in an account" takes no other filter; a range that cannot match is refused.
+      const filtered = rule.scoreAtLeast !== undefined || rule.scoreAtMost !== undefined || rule.industry || rule.size || rule.role;
+      if (rule.inAccount === false && filtered) return 'field_invalid';
+      return rule.scoreAtLeast !== undefined && rule.scoreAtMost !== undefined && rule.scoreAtLeast > rule.scoreAtMost ? 'field_invalid' : null;
+    }
     case 'score':
       // A band or a range; a range that cannot match is refused.
       if (!rule.band && rule.atLeast === undefined && rule.atMost === undefined) return 'field_invalid';
@@ -457,6 +510,14 @@ function eventSql(rule: EventCondition, params: Params, tzParam: () => string, c
   if (rule.lastDays) where.push(`e.occurred_at >= ${dayStart(`${today(tzParam())} - ${params.p(rule.lastDays, '::int')}`, tzParam())}`);
   if (rule.from) where.push(`e.occurred_at >= ${dayStart(params.p(rule.from, '::date'), tzParam())}`);
   if (rule.to) where.push(`e.occurred_at < ${dayStart(`${params.p(rule.to, '::date')} + 1`, tzParam())}`);
+  // M21-06: real-time parts (minute window, page path, event name and property).
+  if (rule.lastMinutes) where.push(`e.occurred_at >= now() - make_interval(mins => ${params.p(rule.lastMinutes, '::int')})`);
+  if (rule.pathStartsWith) {
+    const prefix = params.p(rule.pathStartsWith.toLowerCase());
+    where.push(`left(lower(coalesce(e.summary ->> 'page', '')), length(${prefix})) = ${prefix}`);
+  }
+  if (rule.name) where.push(`lower(e.summary ->> 'event') = lower(${params.p(rule.name)})`);
+  if (rule.property) where.push(`(e.summary -> 'props' ->> ${params.p(rule.property.key)}) = ${params.p(String(rule.property.value))}`);
   const atLeast = rule.atLeast ?? 1;
   let sql: string;
   if (atLeast === 1 && !rule.amountAtLeast) sql = `EXISTS (SELECT 1 FROM contacts.events e WHERE ${where.join(' AND ')})`;
@@ -494,6 +555,18 @@ function scoreSql(rule: ScoreCondition, params: Params): string {
   if (rule.atLeast !== undefined) where.push(`p.score >= ${params.p(rule.atLeast, '::int')}`);
   if (rule.atMost !== undefined) where.push(`p.score <= ${params.p(rule.atMost, '::int')}`);
   return `(EXISTS (SELECT 1 FROM predict.scores p WHERE ${where.join(' AND ')}) AND coalesce(${latestConsentSql(params.p('profiling'))} = 'given', false))`;
+}
+
+/** M21-05: the person's account (cdp.account_members / cdp.accounts). */
+function accountSql(rule: AccountCondition, params: Params): string {
+  const where = ['am.contact_id = c.id', `a.status = 'active'`];
+  if (rule.scoreAtLeast !== undefined) where.push(`a.score >= ${params.p(rule.scoreAtLeast, '::int')}`);
+  if (rule.scoreAtMost !== undefined) where.push(`a.score <= ${params.p(rule.scoreAtMost, '::int')}`);
+  if (rule.industry) where.push(`lower(a.industry) = ANY(${params.p(rule.industry.map((one) => one.toLowerCase()), '::text[]')})`);
+  if (rule.size) where.push(`a.size_band = ANY(${params.p(rule.size, '::text[]')})`);
+  if (rule.role) where.push(`am.role = ANY(${params.p(rule.role, '::text[]')})`);
+  const exists = `EXISTS (SELECT 1 FROM cdp.account_members am JOIN cdp.accounts a ON a.id = am.account_id WHERE ${where.join(' AND ')})`;
+  return rule.inAccount === false ? `NOT ${exists}` : exists;
 }
 
 /** The latest consent status of one purpose (null: never asked), via the (contact, purpose, time) index. */
@@ -549,6 +622,8 @@ function conditionSql(rule: Condition, context: CompileContext, params: Params, 
       return surveySql(rule, params, tzParam);
     case 'score':
       return scoreSql(rule, params);
+    case 'account':
+      return accountSql(rule, params);
   }
 }
 
@@ -566,6 +641,22 @@ export function compileRules(rules: RuleDocument, context: CompileContext, param
     return `(${parts.join(node.op === 'and' ? ' AND ' : ' OR ')})`;
   };
   return group(rules.root);
+}
+
+/** M21-06: a segment is real-time when any condition has a minute window. */
+export function isRealtime(rules: RuleDocument | null): boolean {
+  const walk = (group: RuleGroup): boolean => group.rules.some((rule) => ('op' in rule ? walk(rule) : rule.type === 'event' && rule.lastMinutes !== undefined));
+  return rules ? walk(rules.root) : false;
+}
+
+/**
+ * M21-06: whether people can JOIN a real-time segment just because time passes ("did not view
+ * /pricing in the last 10 minutes"): then the expiry check rebuilds the whole segment, otherwise
+ * it re-checks only the members (who leave when their window passes).
+ */
+export function joinsByTime(rules: RuleDocument | null): boolean {
+  const walk = (group: RuleGroup): boolean => group.rules.some((rule) => ('op' in rule ? walk(rule) : rule.type === 'event' && rule.lastMinutes !== undefined && !rule.did));
+  return rules ? walk(rules.root) : false;
 }
 
 /** Contacts that can ever be in an audience: active, not merged, not erased (tombstoned). */

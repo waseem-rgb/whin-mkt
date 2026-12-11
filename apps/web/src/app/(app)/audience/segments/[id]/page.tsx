@@ -5,7 +5,7 @@ import { NoAccess } from '@/components/no-access';
 import { SegmentBuilder } from '@/components/segments/segment-builder';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
-import type { Segment } from '@/lib/segments';
+import type { RealtimeStats, Segment } from '@/lib/segments';
 import { loadBuilderContext } from '@/lib/segments-server';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +19,8 @@ export default async function SegmentPage(props: { params: Promise<{ id: string 
   if (!can(session, 'segments:view')) return <NoAccess session={session} />;
   const [segment, context] = await Promise.all([serverGet<Segment>(`/v1/segments/${encodeURIComponent(id)}`), loadBuilderContext(session, id)]);
   if (!segment) notFound();
+  // M21-06: a real-time segment's figures (the card refreshes them every 15 seconds).
+  const realtime = segment.realtime ? await serverGet<RealtimeStats>(`/v1/segments/${encodeURIComponent(id)}/realtime`) : null;
   return (
     <SegmentBuilder
       key={`${segment.id}-${segment.updatedAt}`}
@@ -30,6 +32,7 @@ export default async function SegmentPage(props: { params: Promise<{ id: string 
       canViewContacts={can(session, 'contacts:view')}
       brandRequired={session.brandIds !== null}
       grouping={session.company?.numberFormat ?? 'international'}
+      realtime={realtime}
     />
   );
 }

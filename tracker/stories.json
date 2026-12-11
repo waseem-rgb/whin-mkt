@@ -283,6 +283,17 @@
    "review": "docs/reviews/M25-review.md",
    "handTest": "docs/testing/M25-ask-your-data.md",
    "closedAt": null
+  },
+  {
+   "id": "M21",
+   "name": "Customer data platform",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "One profile per customer from every source: a public Events API with per-company write keys and SDKs (JavaScript, iOS, Android, Flutter, React Native), an explainable identity graph with probabilistic matching, reversible and audited merge and unmerge, B2B accounts with buying committees and an account score, real-time segments, an AI profile summary and speed tests against the blueprint's numbers.",
+   "status": "Building",
+   "review": "docs/reviews/M21-review.md",
+   "handTest": "docs/testing/M21-customer-data-platform.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -3159,6 +3170,191 @@
    "doneAt": "2026-12-10",
    "commit": "c69f463",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19 closed (--force)."
+  },
+  {
+   "id": "M21-01",
+   "module": "M21",
+   "title": "Events API with write keys",
+   "story": "As a developer at the company, I want to send customer events (track, identify, page, screen) from our servers and apps to WHIN-MKT with a write key, so that every touchpoint lands on the customer's profile.",
+   "acceptance": [
+    "Settings › Data sources: make a write key per source (server, website, iOS, Android, Flutter, React Native) with a name and optional allowed website origins; the key is shown once, only its SHA-256 is stored, and it can be revoked; create and revoke are in the audit log (integrations:manage; integrations:view reads)",
+    "POST /v1/public/cdp/events (one event) and /v1/public/cdp/batch (up to 100) take track, identify, page and screen calls with the key in the Authorization header or the body; no session cookie, CORS answered for browsers; a revoked, unknown or wrong-origin key gets 401/403 and nothing is kept",
+    "Limits: request body at most 500 KB (413), one event at most 32 KB, at most 50 properties nested 3 deep, names checked; per key per minute and per company per minute rate limits (429); a messageId is accepted once (duplicates are skipped, not double-counted)",
+    "Consent from the country pack: where analytics consent is required an event without consent.analytics=true is only counted (no ids, no properties kept); linking an event to a known contact needs consent.marketing=true as on the website (M11) and never happens when the contact's ledger shows the purpose withdrawn or objected; a browser's Global Privacy Control / Do-Not-Track signal drops the event; nothing personal is kept in properties that look like emails or phone numbers",
+    "Kept events go to the event log (eventlog.events) and, for a known contact, to the contact timeline, so segments, scoring and journeys see them; anonymous events are kept against the anonymous id and move to the profile when the person is identified",
+    "Settings › Data sources shows each source's events today, last event, refused counts by reason, and a live list of the last 50 events (no personal values); events are deleted after the pack's tracking retention days"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-01-events-api-with-write-keys",
+   "startedAt": "2026-12-10",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "1722ea6",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-02",
+   "module": "M21",
+   "title": "SDKs: JavaScript, iOS, Android, Flutter, React Native",
+   "story": "As a developer, I want ready SDKs for the web and our mobile apps, so that sending events takes minutes and respects consent by default.",
+   "acceptance": [
+    "A TypeScript core (packages/cdp-sdk) used by the browser and Node: track, identify, page, screen, reset, consent(); a queue that batches (up to 100 or every 2 s), retries with back-off on network errors and 5xx/429, keeps at most 1,000 queued events, and drops nothing silently (an onError hook)",
+    "Consent by default: until consent({ analytics: true }) is called, the SDK sends nothing that identifies the person; it honours the browser's Global Privacy Control; anonymous id is a random id kept in first-party storage only after analytics consent",
+    "The browser build is one small file served by the web app (/sdk/whin-cdp.js) with a copy-paste snippet on Settings › Data sources; the Node build is used by a server example",
+    "Thin wrappers for iOS (Swift package), Android (Kotlin), Flutter (Dart) and React Native (TypeScript over the core) with the same calls, each with a README and example; the React Native wrapper is tested here; the native wrappers' builds and app-store samples wait for the owner's Apple and Google developer accounts (working decision)",
+    "Unit tests cover batching, retry, the queue cap, consent gating and the payload limits; an end-to-end test sends events from the core to the local API and finds them on the profile"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-02-sdks-javascript-ios-android-flutter-reac",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "7a16792",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-03",
+   "module": "M21",
+   "title": "Identity graph with explainable probabilistic matching",
+   "story": "As a marketer, I want every id a customer uses (browser, device, app user id, email, phone, CRM id) joined into one profile, and likely duplicates found with the reasons shown, so that I see one person instead of five.",
+   "acceptance": [
+    "Each profile keeps its identifiers (anonymous id, device id, website visitor, user id, email, phone, CRM id) with where and when each was first seen; an identify call joins them deterministically (same user id, email or phone after normalising)",
+    "A probabilistic matcher scores pairs of profiles (0 to 100) from weighted, explainable signals: same normalised phone or email, similar names (fuzzy), same company email domain plus similar name, same city, shared device or browser, same IP network in a short window; each suggestion lists every signal with its points",
+    "Suggestions at or above the company's threshold (default 85) are shown in Audience › Possible matches with the reasons; nothing is merged without a person's decision (working decision); people can merge or dismiss; dismissed pairs are not suggested again",
+    "Profile page: an Identity card lists the person's identifiers and linked profiles (masked emails and phones for people without contacts:view of that brand)",
+    "Matching runs on new identifiers through the event log (subscriber) and nightly in batches; contacts:view reads, contacts:edit decides; decisions are audited"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-03-identity-graph-with-explainable-probabil",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "cd6df36",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-04",
+   "module": "M21",
+   "title": "Merge and unmerge, reversible and audited",
+   "story": "As a marketer, I want to undo a wrong merge, so that two different people are never stuck as one.",
+   "acceptance": [
+    "Every merge (by hand, from a match suggestion or from duplicates) keeps a merge record: both people's values before, which timeline events, website visitors, identifiers, list memberships and consent records moved or were copied",
+    "Unmerge on the surviving profile's merge history brings the other person back as an active contact with their own values, timeline events, identifiers, visitors and list memberships; the survivor's values return to what they were unless changed since (changes after the merge are kept and listed)",
+    "Consent after unmerge never becomes more permissive: consent records copied by the merge stay in the ledger (append-only) and, where they made the survivor 'given', the survivor's earlier choice is recorded again (working decision)",
+    "Merge and unmerge are in the audit log and on both timelines; contacts:edit only; an unmerge of a merge that was later followed by another merge of the same people is refused with a clear reason",
+    "Segment memberships and lead scores are refreshed for both people after an unmerge"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-04-merge-and-unmerge-reversible-and-audited",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "14f5988",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-05",
+   "module": "M21",
+   "title": "B2B accounts: companies, buying committee, account score",
+   "story": "As a B2B marketer, I want people grouped into their companies with their role in the buying decision and one score per account, so that I can target and hand over accounts, not just people.",
+   "acceptance": [
+    "Accounts (company name, website domain, industry, size band, country, owner) are created by hand or suggested from contacts' work email domains (free-mail domains like gmail.com never make an account); contacts are linked by domain or by hand",
+    "Each account member has a buying-committee role (decision maker, champion, influencer, user, blocker, unknown); the account page shows the committee, missing roles and the members' recent activity",
+    "An account score 0–100 from the members' lead scores, engagement in the last 30 days, committee coverage and number of engaged people, with the reasons shown; recalculated when members' events arrive",
+    "Segments can use account conditions (account score, industry, size, role); Audience › Accounts lists accounts with filters and score",
+    "contacts:view reads, contacts:edit changes; create, update, delete, link and unlink are audited; Agency sees only accounts whose members are in their brands"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-05-b2b-accounts-companies-buying-committee-",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "825d73a",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-06",
+   "module": "M21",
+   "title": "Real-time segments",
+   "story": "As a marketer, I want segments like \"viewed the pricing page in the last 10 minutes\" that update within seconds, so that journeys and sales alerts can act while the person is still interested.",
+   "acceptance": [
+    "Segment rules take minute windows (last 1–1,440 minutes) and page (path starts with) and event property conditions on website, app and Events API events",
+    "A segment with a minute window is marked Real-time; people join within 5 seconds of the event that qualifies them (through the event log) and leave when the window passes (expiry check every 15 seconds)",
+    "Joining and leaving are published to the event log (segment.entered, segment.left) and on the timeline, so journeys can start on them; consent filters of the segment apply as for every segment",
+    "The segment page shows Real-time, the members now, joins and leaves in the last hour, and the measured time from event to membership (median and 95th percentile)",
+    "Works without Redis; no new permission (segments:view / segments:edit)"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-06-real-time-segments",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "64469d8",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-07",
+   "module": "M21",
+   "title": "AI profile summary",
+   "story": "As a marketer or salesperson, I want a short AI summary of a person, so that I understand who they are and what they care about in seconds.",
+   "acceptance": [
+    "On the contact page an AI chip summarises the person in 3–5 sentences in the reader's language (EN/AR/HI): who (role, company, account), interests (pages, products, events), engagement trend, consent state and lead / predicted scores, and a suggested next step",
+    "Only facts from the profile go to the model, masked (names, emails, phones replaced) whatever the company's redaction setting; a person without profiling consent gets a summary of service facts only (no interests or predictions) (working decision)",
+    "Every sentence is checked against the facts: numbers the facts do not hold are refused and the code's own summary is shown instead; the summary shows its sources (which facts it used) and when it was made",
+    "Cached per person and language until the profile changes (cache key with the company id, cleared on any contact change); per-person AI rate limit and budget apply; data region rules for AI apply",
+    "Needs contacts:view and agents:use; works with the fake provider on localhost"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-07-ai-profile-summary",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "ff767c3",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M21-08",
+   "module": "M21",
+   "title": "Speed tests: lookup, real-time refresh, batch",
+   "story": "As the platform team, I want measured proof of the blueprint's CDP numbers, so that we know where we stand before customers depend on them.",
+   "acceptance": [
+    "A profile lookup by any identifier (email, phone, user id, anonymous id) answers in under 50 ms at the 95th percentile on a company with 100,000 profiles (database indexes, cache in front)",
+    "Real-time segment refresh: an event to membership in under 5 seconds at the 95th percentile at 50 events a second",
+    "Batch: 1 million events through the batch Events API processed in under 15 minutes on the target server size (the Mac result recorded; scaled run on the load database)",
+    "pnpm load:test runs the CDP scenarios (qa/load) and writes the results; qa/load/README.md records the numbers and the server size needed; small versions run in pnpm test as guards",
+    "Platform admin › Background work shows the CDP numbers of the last run"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M21-08-speed-tests-lookup-real-time-refresh-bat",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "5578de2",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
   }
  ]
 }

@@ -22,7 +22,7 @@ export function DuplicatesList(props: { pairs: DuplicatePair[]; canEdit: boolean
   async function merge() {
     if (!merging) return;
     setBusy(true);
-    const result = await api<Contact>('/v1/contacts/merge', { method: 'POST', body: { survivorId: merging.survivor.id, mergedId: merging.merged.id } });
+    const result = await api<Contact>('/v1/contacts/merge', { method: 'POST', body: { survivorId: merging.survivor.id, mergedId: merging.merged.id, origin: 'duplicates' } });
     setBusy(false);
     if (!result.ok) {
       toast.show({ tone: 'error', message: result.problem.message || t('contacts.saveFailed') });

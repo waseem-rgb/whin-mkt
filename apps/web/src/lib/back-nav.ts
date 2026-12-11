@@ -6,7 +6,7 @@
 export const PAGE_ROUTES: readonly string[] = [
   '/', '/account/password', '/ads', '/ads-mock/[platform]/authorize', '/ads/connect/callback', '/ads/connect/pick/[id]', '/agents',
   '/analytics', '/analytics/attribution', '/analytics/dashboards', '/analytics/funnel', '/analytics/reports', '/analytics/reports/[id]',
-  '/audience', '/audience/[id]', '/audience/duplicates', '/audience/import', '/audience/lists', '/audience/lists/[id]', '/audience/segments',
+  '/audience', '/audience/[id]', '/audience/duplicates', '/audience/matches', '/audience/accounts', '/audience/accounts/[id]', '/audience/import', '/audience/lists', '/audience/lists/[id]', '/audience/segments',
   '/audience/segments/[id]', '/audience/segments/new', '/budget', '/campaigns', '/campaigns/[id]', '/campaigns/[id]/edit',
   '/campaigns/broadcasts', '/campaigns/broadcasts/[id]', '/campaigns/broadcasts/new', '/campaigns/calendar', '/campaigns/new',
   '/campaigns/push', '/campaigns/push/[id]', '/campaigns/push/new', '/campaigns/sends', '/campaigns/sends/[id]', '/campaigns/sends/[id]/report',
@@ -17,7 +17,7 @@ export const PAGE_ROUTES: readonly string[] = [
   '/leads/quality', '/leads/roi', '/leads/sources', '/loyalty', '/messaging', '/messaging/[id]', '/pages', '/pages/[id]', '/pages/popups/[id]',
   '/plan', '/plan/[id]', '/plan/draft', '/plan/new', '/settings', '/settings/ad-leads', '/settings/ad-leads/[id]', '/settings/ai',
   '/settings/assistants', '/settings/audit', '/settings/brand-voice', '/settings/brands', '/settings/channels', '/settings/channels/suppressions',
-  '/settings/company', '/settings/contact-fields', '/settings/data-region', '/settings/country-packs', '/settings/integrations', '/settings/lead-pipeline',
+  '/settings/company', '/settings/contact-fields', '/settings/data-region', '/settings/data-sources', '/settings/country-packs', '/settings/integrations', '/settings/lead-pipeline',
   '/settings/lead-scoring', '/settings/lead-sites', '/settings/lead-sites/[id]', '/settings/privacy-notices', '/settings/privacy-requests',
   '/settings/privacy-requests/[id]', '/settings/roles', '/settings/users', '/settings/website-tracking', '/social', '/social-mock/[network]/authorize',
   '/social/connect/callback', '/social/inbox/[id]', '/social/posts/[id]', '/social/posts/new', '/surveys', '/surveys/[id]', '/website',

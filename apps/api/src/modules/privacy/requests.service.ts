@@ -18,6 +18,7 @@ import type { CompanyContext } from '../identity/session-context.js';
 import type { RequestTypeDefinition } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { renderExportHtml } from './export-html.js';
+import { eraseCdpData } from '../cdp/ingest.service.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { b64ToUuid, uuidToB64 } from './preferences.service.js';
 import { onlyActive } from '../platform/site-settings.js';
@@ -771,6 +772,8 @@ export class RightsRequestsService implements OnModuleInit {
     const visits = await client.query('DELETE FROM tracking.events WHERE visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [person.id]);
     await client.query('UPDATE tracking.consent_proofs SET contact_id = NULL, visitor_id = NULL WHERE contact_id = $1 OR visitor_id IN (SELECT id FROM tracking.visitors WHERE contact_id = $1)', [person.id]);
     await client.query('DELETE FROM tracking.visitors WHERE contact_id = $1', [person.id]);
+    // M21-01: their Events API events and identifiers (and their browsers' / devices' events) go.
+    await eraseCdpData(client, person.id);
     return { blanked: blanked.rowCount ?? 0, replies: replies.rowCount ?? 0, conversations: conversations.rowCount ?? 0, visits: visits.rowCount ?? 0 };
   }
 }

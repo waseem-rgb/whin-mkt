@@ -14,6 +14,8 @@ import {
   compileRules,
   consentSql,
   hasScoreRule,
+  isRealtime,
+  joinsByTime,
   Params,
   referencesOf,
   RULES_SCHEMA,
@@ -24,6 +26,7 @@ import {
 import type { DraftContext } from './segment-rules-guide.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop, runsBackground } from '../../background/loops.js';
+import { registerSubscriber } from '../../eventlog/eventlog.service.js';
 
 export type SegmentKind = 'list' | 'segment';
 
@@ -41,8 +44,20 @@ export type Segment = {
   excludedCount: number;
   refreshedAt: string | null;
   sample: boolean;
+  /** M21-06: has a minute window; joins within seconds and leaves when the window passes. */
+  realtime: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+/** M21-06: the segment page's real-time figures. */
+export type RealtimeStats = {
+  members: number;
+  joinedLastHour: number;
+  leftLastHour: number;
+  /** Time from the qualifying event to membership over the last 24 hours (ms); null: no joins yet. */
+  latency: { p50: number | null; p95: number | null; joins: number };
+  checkedAt: string;
 };
 
 export type Preview = {
@@ -75,6 +90,7 @@ type SegmentRow = {
   excluded_count: number;
   refreshed_at: Date | null;
   sample: boolean;
+  realtime: boolean;
   created_at: Date;
   updated_at: Date;
 };
@@ -82,7 +98,7 @@ type SegmentRow = {
 type Definition = Pick<SegmentRow, 'rules' | 'brand_id' | 'marketable_for' | 'include_non_consented'>;
 
 const COLUMNS = `s.id, s.kind, s.name, s.description, s.brand_id, s.rules, s.marketable_for, s.include_non_consented, s.status,
-  s.member_count, s.excluded_count, s.refreshed_at, s.sample, s.created_at, s.updated_at`;
+  s.member_count, s.excluded_count, s.refreshed_at, s.sample, s.realtime, s.created_at, s.updated_at`;
 
 const view = (row: SegmentRow, listCount?: number): Segment => ({
   id: row.id,
@@ -98,12 +114,18 @@ const view = (row: SegmentRow, listCount?: number): Segment => ({
   excludedCount: row.excluded_count,
   refreshedAt: row.refreshed_at?.toISOString() ?? null,
   sample: row.sample,
+  realtime: row.realtime,
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
 
 const BATCH = 500;
 const NOBODY = '00000000-0000-0000-0000-000000000000';
+/** M21-06: the expiry check runs every 15 seconds; join / leave records are kept 7 days. */
+export const REALTIME_EXPIRY_MS = 15_000;
+const REALTIME_KEEP_DAYS = 7;
+/** Event-log events older than this are history being replayed, not something to react to now. */
+const REALTIME_REPLAY_MS = 10 * 60_000;
 
 /** "Asha Rao" → "A••• R•••" (sample rows for roles without contacts:view). */
 const maskName = (name: string) =>
@@ -141,6 +163,10 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
     registerLoop({ name: 'segments.queue', everyMs: 2_000, firstAfterMs: 2_000, run: () => this.processQueue() });
     registerLoop({ name: 'segments.safety-recompute', everyMs: 24 * 60 * 60_000, firstAfterMs: 24 * 60 * 60_000, leaseMs: 60 * 60_000, run: () => this.recomputeEverything() });
     registerLoop({ name: 'segments.build-new', everyMs: 60 * 60_000, firstAfterMs: 3_000, once: true, run: () => this.buildNew() });
+    // M21-06: real-time segments. The event log hands every new event of a person to this subscriber
+    // (people join within seconds); the expiry check lets people leave when their window passes.
+    registerSubscriber({ name: 'segments.realtime', handle: (event, client) => this.onLoggedEvent(event, client) });
+    registerLoop({ name: 'segments.realtime-expiry', everyMs: REALTIME_EXPIRY_MS, firstAfterMs: REALTIME_EXPIRY_MS, run: () => this.expireRealtime() });
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -422,9 +448,9 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
         if (kind === 'segment') await this.refuseScoreRules(client, company, checked.rules);
         await this.checkBrand(client, checked.brandId);
         const { rows } = await client.query<{ id: string }>(
-          `INSERT INTO segments.segments (kind, name, description, brand_id, rules, marketable_for, include_non_consented, created_by, updated_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id`,
-          [kind, checked.name, checked.description, checked.brandId, kind === 'segment' ? JSON.stringify(checked.rules) : null, checked.marketableFor, checked.includeNonConsented, company.userId],
+          `INSERT INTO segments.segments (kind, name, description, brand_id, rules, marketable_for, include_non_consented, created_by, updated_by, realtime)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9) RETURNING id`,
+          [kind, checked.name, checked.description, checked.brandId, kind === 'segment' ? JSON.stringify(checked.rules) : null, checked.marketableFor, checked.includeNonConsented, company.userId, kind === 'segment' && isRealtime(checked.rules ?? null)],
         );
         const created = rows[0]!.id;
         await this.audit.record(client, {
@@ -453,8 +479,8 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
         if (kind === 'segment' && checked.rulesChanged) await this.refuseScoreRules(client, company, checked.rules);
         if (kind === 'segment' && checked.rulesChanged) await this.refuseCycle(client, id, checked.rules!);
         await client.query(
-          `UPDATE segments.segments SET name = $2, description = $3, rules = $4, marketable_for = $5, include_non_consented = $6, updated_by = $7, updated_at = now() WHERE id = $1`,
-          [id, checked.name, checked.description, kind === 'segment' ? JSON.stringify(checked.rules) : null, checked.marketableFor, checked.includeNonConsented, company.userId],
+          `UPDATE segments.segments SET name = $2, description = $3, rules = $4, marketable_for = $5, include_non_consented = $6, updated_by = $7, updated_at = now(), realtime = $8 WHERE id = $1`,
+          [id, checked.name, checked.description, kind === 'segment' ? JSON.stringify(checked.rules) : null, checked.marketableFor, checked.includeNonConsented, company.userId, kind === 'segment' && isRealtime(checked.rules ?? null)],
         );
         recompute =
           kind === 'segment' &&
@@ -670,9 +696,10 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
-  /** Re-checks these contacts against every active segment. */
-  private async refreshContacts(client: pg.PoolClient, tenantId: string, ids: string[]): Promise<JoinEvent[]> {
-    const segments = await this.ordered(client);
+  /** Re-checks these contacts against every active segment (or only the real-time ones). */
+  private async refreshContacts(client: pg.PoolClient, tenantId: string, ids: string[], only?: 'realtime' | SegmentRow, tally?: { left: number }): Promise<JoinEvent[]> {
+    const all = only && only !== 'realtime' ? [only] : await this.ordered(client);
+    const segments = only === 'realtime' ? all.filter((segment) => segment.realtime) : all;
     if (!segments.length) return [];
     const context = await this.compileContext(client, null);
     const joined: JoinEvent[] = [];
@@ -683,12 +710,17 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
       const before = await client.query<{ contact_id: string }>('SELECT contact_id FROM segments.memberships WHERE segment_id = $1 AND contact_id = ANY($2::uuid[])', [segment.id, ids]);
       const inNow = new Set(now.rows.map((row) => row.id));
       const inBefore = new Set(before.rows.map((row) => row.contact_id));
-      const joins = [...inNow].filter((id) => !inBefore.has(id));
-      const leaves = [...inBefore].filter((id) => !inNow.has(id));
+      let joins = [...inNow].filter((id) => !inBefore.has(id));
+      let leaves = [...inBefore].filter((id) => !inNow.has(id));
       if (!joins.length && !leaves.length) continue;
-      if (joins.length) await client.query('INSERT INTO segments.memberships (segment_id, contact_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [segment.id, joins]);
-      if (leaves.length) await client.query('DELETE FROM segments.memberships WHERE segment_id = $1 AND contact_id = ANY($2::uuid[])', [segment.id, leaves]);
+      // RETURNING: the change queue and the real-time subscriber may check the same person at once;
+      // only the one that really changed the membership writes the timeline and the figures.
+      if (joins.length) joins = (await client.query<{ contact_id: string }>('INSERT INTO segments.memberships (segment_id, contact_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING RETURNING contact_id', [segment.id, joins])).rows.map((row) => row.contact_id);
+      if (leaves.length) leaves = (await client.query<{ contact_id: string }>('DELETE FROM segments.memberships WHERE segment_id = $1 AND contact_id = ANY($2::uuid[]) RETURNING contact_id', [segment.id, leaves])).rows.map((row) => row.contact_id);
+      if (!joins.length && !leaves.length) continue;
       await this.timeline(client, segment, joins, leaves);
+      if (segment.realtime) await this.recordMoves(client, segment.id, joins, leaves);
+      if (tally) tally.left += leaves.length;
       await client.query('UPDATE segments.segments SET member_count = (SELECT count(*) FROM segments.memberships WHERE segment_id = $1) WHERE id = $1', [segment.id]);
       if (joins.length) joined.push({ tenantId, segmentId: segment.id, contactIds: joins });
     }
@@ -726,6 +758,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
       );
       const { joined: joins, left: leaves, matched: total, included } = diff.rows[0]!;
       if (options.events) await this.timeline(client, segment, joins ?? [], leaves ?? []);
+      if (options.events && segment.realtime) await this.recordMoves(client, segment.id, joins ?? [], leaves ?? []);
       await client.query('UPDATE segments.segments SET member_count = $2, excluded_count = $3, refreshed_at = now() WHERE id = $1', [segmentId, included, total - included]);
       if (options.events && joins?.length) joined.push({ tenantId, segmentId, contactIds: joins });
       return { joined: joins?.length ?? 0, left: leaves?.length ?? 0 };
@@ -771,6 +804,85 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
       }
     }
     return count;
+  }
+
+  // ------------------------------------------------------------ M21-06 real-time segments
+
+  /**
+   * Joins and leaves of a real-time segment, for its page. A join's latency is the time from the
+   * person's latest recorded activity (the qualifying event) to now.
+   */
+  private async recordMoves(client: pg.PoolClient, segmentId: string, joins: string[], leaves: string[]): Promise<void> {
+    if (joins.length) {
+      await client.query(
+        `INSERT INTO segments.realtime_moves (segment_id, contact_id, kind, latency_ms)
+         SELECT $1, j.id, 'entered',
+                (SELECT greatest(0, round(extract(epoch FROM clock_timestamp() - max(e.recorded_at)) * 1000))::int
+                   FROM contacts.events e WHERE e.contact_id = j.id AND e.recorded_at > clock_timestamp() - interval '1 day' AND e.type NOT IN ('segment_joined', 'segment_left'))
+           FROM unnest($2::uuid[]) AS j(id)`,
+        [segmentId, joins],
+      );
+    }
+    if (leaves.length) await client.query(`INSERT INTO segments.realtime_moves (segment_id, contact_id, kind) SELECT $1, unnest($2::uuid[]), 'left'`, [segmentId, leaves]);
+  }
+
+  /** The event-log subscriber: a person did something, so check them against the real-time segments now. */
+  async onLoggedEvent(event: { tenantId: string; contactId: string | null; name: string; recordedAt: Date }, client: pg.PoolClient): Promise<void> {
+    if (!event.contactId || event.name.startsWith('segment.') || Date.now() - event.recordedAt.getTime() > REALTIME_REPLAY_MS) return;
+    const any = await client.query("SELECT 1 FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND realtime LIMIT 1");
+    if (!any.rowCount) return;
+    const joined = await this.refreshContacts(client, event.tenantId, [event.contactId], 'realtime');
+    // Join handlers run after this transaction (the delivery's) commits: queue them.
+    if (joined.length) setImmediate(() => void this.emit(joined));
+  }
+
+  /**
+   * Every 15 seconds: members of real-time segments are re-checked (they leave when their window
+   * passes); a segment people can join just because time passes ("did not … in the last N
+   * minutes") is rebuilt. Old join / leave records are removed.
+   */
+  async expireRealtime(): Promise<number> {
+    const companies = await onlyActive(this.database.pool, (await this.database.inTenant(NOBODY, (client) => client.query<{ id: string }>('SELECT segments.companies_with_realtime() AS id'))).rows);
+    let changed = 0;
+    for (const { id: tenantId } of companies) {
+      const segments = await this.database.inTenant(tenantId, async (client) => (await this.ordered(client)).filter((segment) => segment.realtime));
+      for (const segment of segments) {
+        if (joinsByTime(segment.rules)) {
+          const result = await this.recompute(tenantId, segment.id, { events: true });
+          changed += result.joined + result.left;
+          continue;
+        }
+        const joined: JoinEvent[] = [];
+        changed += await this.database.inTenant(tenantId, async (client) => {
+          const members = (await client.query<{ contact_id: string }>('SELECT contact_id FROM segments.memberships WHERE segment_id = $1', [segment.id])).rows.map((row) => row.contact_id);
+          const tally = { left: 0 };
+          for (let start = 0; start < members.length; start += BATCH) joined.push(...(await this.refreshContacts(client, tenantId, members.slice(start, start + BATCH), segment, tally)));
+          return tally.left;
+        });
+        await this.emit(joined);
+      }
+      await this.database.inTenant(tenantId, (client) => client.query(`DELETE FROM segments.realtime_moves WHERE at < now() - make_interval(days => ${REALTIME_KEEP_DAYS})`));
+    }
+    return changed;
+  }
+
+  /** GET /v1/segments/{id}/realtime: members now, joins / leaves in the last hour, latency p50 / p95. */
+  async realtimeStats(company: CompanyContext, id: string): Promise<RealtimeStats> {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const segment = await this.row(client, company, 'segment', id);
+      const { rows } = await client.query<{ members: number; joined: number; left: number; p50: number | null; p95: number | null; joins: number }>(
+        `SELECT (SELECT count(*)::int FROM segments.memberships WHERE segment_id = $1) AS members,
+                (SELECT count(*)::int FROM segments.realtime_moves WHERE segment_id = $1 AND kind = 'entered' AND at > now() - interval '1 hour') AS joined,
+                (SELECT count(*)::int FROM segments.realtime_moves WHERE segment_id = $1 AND kind = 'left' AND at > now() - interval '1 hour') AS left,
+                l.p50, l.p95, l.joins
+           FROM (SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms))::int AS p50,
+                        round(percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms))::int AS p95, count(*)::int AS joins
+                   FROM segments.realtime_moves WHERE segment_id = $1 AND kind = 'entered' AND latency_ms IS NOT NULL AND at > now() - interval '24 hours') l`,
+        [segment.id],
+      );
+      const row = rows[0]!;
+      return { members: row.members, joinedLastHour: row.joined, leftLastHour: row.left, latency: { p50: row.p50, p95: row.p95, joins: row.joins }, checkedAt: new Date().toISOString() };
+    });
   }
 
   private async emit(events: JoinEvent[]): Promise<void> {

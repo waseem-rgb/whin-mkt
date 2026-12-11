@@ -146,6 +146,8 @@
   "contacts.event.note": "Note",
   "contacts.event.crm-synced": "Synced with the CRM",
   "contacts.event.merged": "Merged with another contact",
+  "contacts.event.merged-into": "Merged into another contact",
+  "contacts.event.unmerged": "Merge undone",
   "contacts.event.created": "Contact created",
   "contacts.event.other": "Activity",
   "contacts.crm.notLinkedTitle": "No CRM connected",

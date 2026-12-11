@@ -71,6 +71,21 @@ export class ContactsController {
     return this.contacts.merge(company, body);
   }
 
+  /** M21-04: the merges this contact took part in. */
+  @Get(':id/merges')
+  @RequirePermission('contacts:view')
+  merges(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.contacts.mergeHistory(company, id);
+  }
+
+  /** M21-04: undo a merge (on the surviving contact). */
+  @Post(':id/merges/:mergeId/undo')
+  @HttpCode(200)
+  @RequirePermission('contacts:edit')
+  unmerge(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Param('mergeId') mergeId: string) {
+    return this.contacts.unmerge(company, id, mergeId);
+  }
+
   /** M19-04: the profile summary (cached): who, where, brands, consent, lead score, last activity. */
   @Get(':id/profile')
   @RequirePermission('contacts:view')
