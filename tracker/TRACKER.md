@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 168 of 169 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 168
+**Progress:** 169 of 169 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 169
 
 ## Modules
 
@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M20 | Real channels and Send Governor | P5 | Fixing | 13/14 | █████████░ 93% | [review](../docs/reviews/M20-review.md) | [guide](../docs/testing/M20-real-channels.md) |
+| M20 | Real channels and Send Governor | P5 | Fixing | 14/14 | ██████████ 100% | [review](../docs/reviews/M20-review.md) | [guide](../docs/testing/M20-real-channels.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
@@ -304,7 +304,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 | M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | Done | `fix/M20-01-email-live-switch-and-pilot-check` | 2026-12-11 |
 | M20-02 | WhatsApp live: Meta Cloud API, Gupshup and MSG91, with template approval sync | Must | L | Done | `story/M20-02-whatsapp-live-meta-cloud-api-gupshup-and` | 2026-12-11 |
 | M20-03 | India SMS with DLT (MSG91, Gupshup) and UAE sender IDs | Must | L | Done | `story/M20-03-india-sms-with-dlt-msg91-gupshup-and-uae` | 2026-12-11 |
-| M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | Built | `fix/M20-04-push-dedup-across-batches` | 2026-12-11 |
+| M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | Done | `fix/M20-04-push-dedup-across-batches` | 2026-12-11 |
 | M20-05 | RCS business messages | Must | L | Done | `fix/M20-05-erasure-of-channel-messages` | 2026-12-11 |
 | M20-06 | In-app messages through the SDKs | Must | L | Done | `story/M20-06-in-app-messages-through-the-sdks` | 2026-12-11 |
 | M20-07 | Social publishing: live adapters for Meta, LinkedIn, TikTok and YouTube | Must | L | Done | `story/M20-07-social-publishing-live-adapters-for-meta` | 2026-12-11 |
