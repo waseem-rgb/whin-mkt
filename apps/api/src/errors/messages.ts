@@ -3390,6 +3390,11 @@ const MESSAGES = {
     ar: "هذا التطبيق مثبّت بالفعل. ألغِ تثبيته أولًا لتثبيته من جديد.",
     hi: "यह ऐप पहले से इंस्टॉल है। दोबारा इंस्टॉल करने के लिए पहले इसे अनइंस्टॉल करें।",
   },
+  marketplace_region_not_allowed: {
+    en: "This app handles data outside your company's data region. Allow providers outside the region in Settings → Data region to install it.",
+    ar: "يعالج هذا التطبيق البيانات خارج منطقة بيانات شركتك. اسمح بالمزودين خارج المنطقة من الإعدادات ← منطقة البيانات لتثبيته.",
+    hi: "यह ऐप आपकी कंपनी के डेटा क्षेत्र से बाहर डेटा संभालता है। इसे इंस्टॉल करने के लिए सेटिंग्स → डेटा क्षेत्र में क्षेत्र से बाहर के प्रोवाइडर की अनुमति दें।",
+  },
   marketplace_app_not_installed: {
     en: "This app is not installed.",
     ar: "هذا التطبيق غير مثبّت.",
