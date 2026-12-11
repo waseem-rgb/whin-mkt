@@ -38,6 +38,7 @@ import { InsightsModule } from './modules/insights/insights.module.js';
 import { CdpModule } from './modules/cdp/cdp.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { OpenApiModule } from './modules/open-api/open-api.module.js';
+import { MarketplaceModule } from './modules/marketplace/marketplace.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { BackgroundModule } from './background/background.module.js';
 import { EventLogModule } from './eventlog/eventlog.module.js';
@@ -119,6 +120,8 @@ import { CacheModule } from './cache/cache.module.js';
     McpModule,
     // M22-09: the public API v1 and its keys.
     OpenApiModule,
+    // M22-10: the marketplace (connectors and partner apps).
+    MarketplaceModule,
     // M21: the customer data platform.
     CdpModule,
     // Hosted test site: the platform admin portal (/v1/platform, PLATFORM_ADMIN_EMAILS only).

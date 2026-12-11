@@ -271,3 +271,20 @@ export type ApiKey = {
   revokedBy: string | null;
 };
 export type ApiKeysAnswer = { items: ApiKey[]; scopes: ApiScope[] };
+
+// ------------------------------------------------------------------ M22-10: marketplace
+
+export type MarketplaceItem = {
+  kind: 'connector' | 'app';
+  id: string;
+  name: string;
+  category: string;
+  publisher: string;
+  reads: string[];
+  writes: string[];
+  location: string;
+  status: 'installed' | 'available' | 'coming_soon';
+  scopes: ApiScope[];
+  installedAt: string | null;
+  installedBy: string | null;
+};

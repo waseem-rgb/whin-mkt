@@ -3380,6 +3380,21 @@ const MESSAGES = {
     ar: "توجد جهة اتصال بهذا البريد في علامة تجارية لا يراها منشئ هذا المفتاح.",
     hi: "इस ईमेल वाला संपर्क ऐसे ब्रांड में है जिसे इस कुंजी का निर्माता नहीं देख सकता।",
   },
+  marketplace_app_not_ready: {
+    en: "This app is coming soon and cannot be installed yet.",
+    ar: "هذا التطبيق قادم قريبًا ولا يمكن تثبيته بعد.",
+    hi: "यह ऐप जल्द आ रहा है और अभी इंस्टॉल नहीं किया जा सकता।",
+  },
+  marketplace_app_installed: {
+    en: "This app is already installed. Uninstall it first to install it again.",
+    ar: "هذا التطبيق مثبّت بالفعل. ألغِ تثبيته أولًا لتثبيته من جديد.",
+    hi: "यह ऐप पहले से इंस्टॉल है। दोबारा इंस्टॉल करने के लिए पहले इसे अनइंस्टॉल करें।",
+  },
+  marketplace_app_not_installed: {
+    en: "This app is not installed.",
+    ar: "هذا التطبيق غير مثبّت.",
+    hi: "यह ऐप इंस्टॉल नहीं है।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
