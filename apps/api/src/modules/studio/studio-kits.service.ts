@@ -14,6 +14,7 @@ import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { type Language, messageIn } from '../../errors/messages.js';
 import { AgentsService } from '../ai/agents.service.js';
 import { AiGateway } from '../ai/ai-gateway.js';
+import { maskPersonalData } from '../ai/redaction.js';
 import { peekUse } from '../ai/ai-scope.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
@@ -86,6 +87,12 @@ export class StudioKitsService {
   private readonly logger = new Logger('StudioKits');
   /** Kits running in this process (tests wait for them). */
   private readonly running = new Map<string, Promise<void>>();
+  /**
+   * The brief as typed (emails and phone numbers removed), for the kit's runs in this process. The
+   * stored brief is masked like every studio brief (known contact names too, which can hit everyday
+   * words); a run after a restart uses the stored one.
+   */
+  private readonly typed = new Map<string, KitBrief>();
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -219,16 +226,23 @@ export class StudioKitsService {
     const { short, estimate } = await this.shortages(company);
     if (short.length) throw new ApiError(409, 'studio_kit_short', [], {}, { short });
 
+    // Stored masked, as studio briefs are (WD-36): emails, phone numbers
+    // and known contact names never sit in the kit, its templates' names or its media.
+    const masked = await this.agents.maskForStorage(company, { ...brief, name: name.slice(0, 120) });
+    const storedBrief: KitBrief = { goal: masked.goal.slice(0, 300), audience: masked.audience.slice(0, 300), offer: masked.offer.slice(0, 300), keyPoints: masked.keyPoints.slice(0, 1000) };
+    const storedName = masked.name.slice(0, 120) || storedBrief.goal.slice(0, 120);
     const id = await this.database.inTenant(company.tenantId, async (client) => {
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO studio.kits (brand_id, name, language, brief, estimate, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [brand.id, name.slice(0, 120), language, JSON.stringify(brief), estimate, company.userId, company.userName],
+        [brand.id, storedName, language, JSON.stringify(storedBrief), estimate, company.userId, company.userName],
       );
       const kitId = rows[0]!.id;
       for (const [sort, key] of KIT_KEYS.entries()) await client.query(`INSERT INTO studio.kit_items (kit_id, key, sort) VALUES ($1, $2, $3)`, [kitId, key, sort]);
-      await this.audit.record(client, { action: 'create', record: { type: 'studio_kit', id: kitId, label: name }, after: { brandId: brand.id, language, items: KIT_KEYS.join(', '), estimate } });
+      await this.audit.record(client, { action: 'create', record: { type: 'studio_kit', id: kitId, label: storedName }, after: { brandId: brand.id, language, items: KIT_KEYS.join(', '), estimate } });
       return kitId;
     });
+    this.typed.set(id, maskPersonalData(brief) as KitBrief);
+    if (this.typed.size > 500) this.typed.delete(this.typed.keys().next().value!);
     this.start(company, uiLanguage, id, [...KIT_KEYS]);
     return this.get(company, id);
   }
@@ -290,9 +304,20 @@ export class StudioKitsService {
     }
   }
 
-  private async run(company: CompanyContext, uiLanguage: Language, id: string, keys: KitKey[]): Promise<void> {
-    const { kit, items } = await this.database.inTenant(company.tenantId, (client) => this.rows(client, id));
+  private async run(company: CompanyContext, uiLanguage: Language, id: string, keysIn: KitKey[]): Promise<void> {
+    const { kit, items, reelMedia } = await this.database.inTenant(company.tenantId, async (client) => {
+      const read = await this.rows(client, id);
+      const reelId = read.items.find((item) => item.key === 'reel')?.result.mediaId;
+      const media = typeof reelId === 'string' && isUuid(reelId) ? ((await client.query<{ status: string }>('SELECT status FROM studio.media WHERE id = $1', [reelId])).rows[0]?.status ?? null) : null;
+      return { ...read, reelMedia: media };
+    });
     if (!kit) return;
+    kit.brief = this.typed.get(id) ?? kit.brief;
+    // A retry runs after the lanes still going in this process (start chains it): what they made
+    // meanwhile is never made (or charged) again — a ready item, or a reel whose render is still
+    // queued, rendering or ready (it is followed instead).
+    const reelAlive = reelMedia === 'queued' || reelMedia === 'rendering' || reelMedia === 'ready';
+    const keys = keysIn.filter((key) => items.find((item) => item.key === key)?.status !== 'ready' && !(key === 'reel' && reelAlive));
     const brand = { id: kit.brand_id, name: kit.brand_name };
     const captions = captionsOf(kit.brief, brand.name);
     const heroId = () => items.find((item) => item.key === 'hero')?.result.mediaId as string | undefined;
@@ -315,7 +340,8 @@ export class StudioKitsService {
       const reel = keys.includes('reel') ? this.attempt(company, uiLanguage, id, 'reel', () => this.reel(company, kit, captions, hero)) : Promise.resolve(null);
       if (keys.includes('carousel')) await this.attempt(company, uiLanguage, id, 'carousel', () => this.carousel(company, kit, captions));
       const queued = await reel;
-      if (queued?.mediaId) await this.waitForReel(company, id, String(queued.mediaId));
+      if (queued?.mediaId) await this.waitForReel(company, id);
+      else if (keysIn.includes('reel') && reelAlive) await this.waitForReel(company, id);
     })();
 
     await Promise.all([templates, visuals]);
@@ -391,7 +417,7 @@ export class StudioKitsService {
   }
 
   /** The reel renders through the job queue: follow it until ready or failed, at most until the minute is up. */
-  private async waitForReel(company: CompanyContext, id: string, mediaId: string): Promise<void> {
+  private async waitForReel(company: CompanyContext, id: string): Promise<void> {
     const kit = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ started_at: Date }>('SELECT started_at FROM studio.kits WHERE id = $1', [id])).rows[0]);
     const deadline = (kit?.started_at.getTime() ?? Date.now()) + KIT_DEADLINE_MS;
     while (Date.now() < deadline) {

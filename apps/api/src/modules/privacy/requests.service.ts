@@ -25,6 +25,7 @@ import { b64ToUuid, uuidToB64 } from './preferences.service.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
 import { EventLogService } from '../../eventlog/eventlog.service.js';
+import { erasureNeedles, eraseFromStudio } from '../studio/studio-erasure.js';
 
 export const REQUEST_TYPES = ['access', 'correction', 'erasure', 'objection', 'withdrawal'] as const;
 export type RightsRequestType = (typeof REQUEST_TYPES)[number];
@@ -147,7 +148,7 @@ const PRIVACY_DUE_DEFINITION = (onApproved: RequestTypeDefinition['onApproved'])
  * withdrawal act on the contact; requests due within 3 days or overdue raise an Inbox item.
  */
 /** A contact being erased: the person, or a contact merged into them (QA-22). */
-type ErasedPerson = { id: string; email: string | null; phone: string | null; whatsapp: string | null };
+type ErasedPerson = { id: string; email: string | null; phone: string | null; whatsapp: string | null; display_name: string | null };
 
 @Injectable()
 export class RightsRequestsService implements OnModuleInit {
@@ -623,7 +624,7 @@ export class RightsRequestsService implements OnModuleInit {
       const people = (
         await client.query<ErasedPerson>(
           `WITH RECURSIVE merged AS (SELECT $1::uuid AS id UNION SELECT c.id FROM contacts.contacts c JOIN merged m ON c.merged_into = m.id)
-           SELECT c.id, c.email, c.phone, c.whatsapp FROM contacts.contacts c JOIN merged USING (id) ORDER BY (c.id = $1) DESC FOR UPDATE OF c`,
+           SELECT c.id, c.email, c.phone, c.whatsapp, c.display_name FROM contacts.contacts c JOIN merged USING (id) ORDER BY (c.id = $1) DESC FOR UPDATE OF c`,
           [row.contact_id],
         )
       ).rows;
@@ -796,6 +797,8 @@ export class RightsRequestsService implements OnModuleInit {
       [person.id],
     );
     await client.query('DELETE FROM social.inbox_items WHERE contact_id = $1', [person.id]);
+    // M23 review fix: their email, numbers and full name in studio text (kits, variant sets, media) go.
+    await eraseFromStudio(client, erasureNeedles({ email: person.email, phone: person.phone, whatsapp: person.whatsapp, displayName: person.display_name }));
     // M07-07: their push subscriptions stop and lose the device address and keys.
     await client.query(`UPDATE push.subscriptions SET status = 'unsubscribed', unsubscribed_at = coalesce(unsubscribed_at, now()), endpoint = 'https://erased.invalid/' || id, p256dh = NULL, auth = NULL WHERE contact_id = $1`, [person.id]);
     // M11-01: their website visits (visitor ids and every page view / event of them) go; their
