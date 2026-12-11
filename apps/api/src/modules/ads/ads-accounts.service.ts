@@ -6,6 +6,9 @@
 // before a long one ends and marks an ended one "Needs reconnect" (as M12, WD-148). Connecting,
 // reconnecting, disconnecting and "Sync now" need integrations:manage; reading needs
 // campaigns:view, and money (spend) needs budget:view. Agency: their brands only.
+// M20-08: TikTok Ads joins as a practice platform; a live connection builds the platform's real consent
+// address only with the server's developer credentials, the company's Live sending switch and not on a
+// pilot site; finishing it needs ADS_PROVIDER_LIVE=on (WD-313).
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
@@ -18,6 +21,8 @@ import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { InboxService } from '../inbox/inbox.service.js';
+import { LiveSendingService } from '../channels/live-sending.service.js';
+import { ADS_KEY_ENV, adsAuthorizeUrl, adsKeys, liveAdsCallsAllowed } from './ads-live.js';
 import type { Requester } from '../inbox/inbox-types.js';
 import { hashOAuthState, newOAuthState, OAUTH_STATE_MINUTES, plausibleOAuthState } from '../integrations/mock-oauth.js';
 import { SecretBox } from '../integrations/secret-box.js';
@@ -82,6 +87,7 @@ export class AdsAccountsService implements OnModuleInit {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(InboxService) private readonly inbox: InboxService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(LiveSendingService) private readonly liveSending: LiveSendingService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
     this.providers = mockAdsProviders(config.integrationsKey, config.webOrigin);
@@ -204,6 +210,7 @@ export class AdsAccountsService implements OnModuleInit {
         items: visible.map((row) => this.view(row, company, extras.get(row.id), now)),
         brands: brands.filter((brand) => mayUseBrand(company, brand.id)),
         platforms: AD_PLATFORMS.map((platform) => ({ platform, scopes: PLATFORM_RULES[platform].scopes, refreshes: PLATFORM_RULES[platform].token.refresh, lookalike: PLATFORM_RULES[platform].lookalike?.kind ?? null })),
+        live: await this.liveView(company.tenantId),
         warningDays: EXPIRY_WARNING_DAYS,
         canConnect: can(company, 'integrations:manage'),
         canSeeSpend: can(company, 'budget:view'),
@@ -248,19 +255,26 @@ export class AdsAccountsService implements OnModuleInit {
 
   // ------------------------------------------------------------ OAuth and the account picker
 
-  /** POST /v1/ads/accounts/connect { brandId, platform } or { accountId } (reconnect) → the platform's consent page. */
+  /**
+   * POST /v1/ads/accounts/connect { brandId, platform, live? } or { accountId } (reconnect) → the
+   * platform's consent page. M20-08: a live connection needs the server's developer credentials for
+   * the platform and the company's Live sending switch, and never on a pilot site; otherwise it is
+   * refused with the reason (audited).
+   */
   async start(company: CompanyContext, body: unknown, now = new Date()) {
-    this.mockOnly();
-    const input = objectWithOnly(body, ['brandId', 'platform', 'accountId']);
-    return this.database.inTenant(company.tenantId, async (client) => {
+    const input = objectWithOnly(body, ['brandId', 'platform', 'accountId', 'live']);
+    if (input.live !== undefined && typeof input.live !== 'boolean') throw ApiError.invalidFields([{ field: 'live', code: 'invalid_choice' }]);
+    const outcome = await this.database.inTenant(company.tenantId, async (client) => {
       let brandId: string;
       let platform: AdPlatform;
       let reconnect: string | null = null;
+      let live = input.live === true;
       if (input.accountId !== undefined) {
         const account = await this.row(client, company, String(input.accountId));
         if (account.status === 'disconnected') throw new ApiError(409, 'ads_account_disconnected');
         ({ brand_id: brandId, platform } = account);
         reconnect = account.id;
+        live = account.mode === 'live';
       } else {
         if (!isAdPlatform(input.platform)) throw ApiError.invalidFields([{ field: 'platform', code: 'invalid_choice' }]);
         platform = input.platform;
@@ -268,24 +282,53 @@ export class AdsAccountsService implements OnModuleInit {
         if (!brand || !mayUseBrand(company, brand.id)) throw ApiError.invalidFields([{ field: 'brandId', code: 'invalid_choice' }]);
         brandId = brand.id;
       }
+      const brandName = (await client.query<{ name: string }>('SELECT name FROM tenant.brands WHERE id = $1', [brandId])).rows[0]!.name;
+      if (live) {
+        const refused = await this.liveRefusal(company.tenantId, platform);
+        if (refused) return { refused, platform, brandName };
+      } else this.mockOnly();
       const state = newOAuthState();
       await client.query(`DELETE FROM ads.oauth_states WHERE expires_at < now() - interval '1 day'`);
       await client.query(`DELETE FROM ads.grants WHERE expires_at < now()`);
-      await client.query(`INSERT INTO ads.oauth_states (state_hash, brand_id, platform, reconnect_account_id, user_id, expires_at) VALUES ($1, $2, $3, $4, $5, $6)`, [
+      await client.query(`INSERT INTO ads.oauth_states (state_hash, brand_id, platform, reconnect_account_id, user_id, expires_at, mode) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
         hashOAuthState(state),
         brandId,
         platform,
         reconnect,
         company.userId,
         new Date(now.getTime() + OAUTH_STATE_MINUTES * 60_000),
+        live ? 'live' : 'mock',
       ]);
-      return { authorizeUrl: this.providers[platform].authorizeUrl({ state, redirectUri: `${this.config.webOrigin}/ads/connect/callback` }), platform, reconnect: reconnect !== null };
+      const redirectUri = `${this.config.webOrigin}/ads/connect/callback`;
+      if (live) await this.audit.record(client, { action: 'test', record: { type: 'ad_account', id: reconnect, label: `${brandName} (${platform})` }, after: { brand: brandName, platform, mode: 'live', step: 'consent_started' } });
+      return { refused: null, authorizeUrl: live ? adsAuthorizeUrl(platform, adsKeys(platform)!, state, redirectUri) : this.providers[platform].authorizeUrl({ state, redirectUri }), platform, reconnect: reconnect !== null };
     });
+    if (outcome.refused) {
+      const refused = outcome.refused;
+      await this.database.inTenant(company.tenantId, (client) =>
+        this.audit.record(client, { action: 'refuse', record: { type: 'ad_account', label: `${outcome.brandName} (${outcome.platform})` }, after: { brand: outcome.brandName, platform: outcome.platform, mode: 'live', reason: refused.code } }),
+      );
+      throw new ApiError(409, refused.code, [], {}, refused.details);
+    }
+    return { authorizeUrl: outcome.authorizeUrl, platform: outcome.platform, reconnect: outcome.reconnect };
+  }
+
+  /** M20-08: why a live connection cannot start now, or null when it may (WD-313). */
+  private async liveRefusal(tenantId: string, platform: AdPlatform): Promise<{ code: 'ads_live_pilot' | 'ads_live_keys_missing' | 'live_sending_off'; details?: Record<string, unknown> } | null> {
+    if (this.config.pilotMode) return { code: 'ads_live_pilot' };
+    if (!adsKeys(platform)) return { code: 'ads_live_keys_missing', details: { keys: ADS_KEY_ENV[platform] } };
+    if (!(await this.liveSending.allowed(tenantId))) return { code: 'live_sending_off' };
+    return null;
+  }
+
+  /** M20-08: what the connect window shows about live connections. */
+  async liveView(tenantId: string) {
+    return { pilot: this.config.pilotMode, liveSending: await this.liveSending.allowed(tenantId), platforms: AD_PLATFORMS.map((platform) => ({ platform, keysPresent: adsKeys(platform) !== null })) };
   }
 
   private async stateRow(client: pg.PoolClient, company: CompanyContext, state: unknown, now: Date, lock: boolean) {
     if (!plausibleOAuthState(state)) throw new ApiError(400, 'ads_oauth_state_invalid');
-    const { rows } = await client.query<{ id: string; brand_id: string; platform: AdPlatform; reconnect_account_id: string | null; user_id: string; expires_at: Date; used_at: Date | null; brand_name: string }>(
+    const { rows } = await client.query<{ id: string; brand_id: string; platform: AdPlatform; mode: 'mock' | 'live'; reconnect_account_id: string | null; user_id: string; expires_at: Date; used_at: Date | null; brand_name: string }>(
       `SELECT s.*, b.name AS brand_name FROM ads.oauth_states s JOIN tenant.brands b ON b.id = s.brand_id WHERE s.state_hash = $1${lock ? ' FOR UPDATE OF s' : ''}`,
       [hashOAuthState(state)],
     );
@@ -330,14 +373,23 @@ export class AdsAccountsService implements OnModuleInit {
    * The state is used up in its own transaction first (as M12, WD-164).
    */
   async callback(company: CompanyContext, body: unknown, now = new Date()) {
-    this.mockOnly();
     const input = objectWithOnly(body, ['state', 'code', 'error', 'platform']);
     const state = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.stateRow(client, company, input.state, now, true);
       await client.query('UPDATE ads.oauth_states SET used_at = now() WHERE id = $1', [row.id]);
       return row;
     });
+    if (state.mode !== 'live') this.mockOnly();
     if (input.error !== undefined || typeof input.code !== 'string') throw new ApiError(400, 'ads_oauth_denied');
+    if (state.mode === 'live') {
+      // M20-08: checked again (the gate may have closed); the platform is called only with live calls on.
+      const refused = await this.liveRefusal(company.tenantId, state.platform);
+      if (refused) throw new ApiError(409, refused.code, [], {}, refused.details);
+      if (!liveAdsCallsAllowed()) throw new ApiError(409, 'ads_live_calls_off');
+      // The live code exchange and account sync are built as tested requests (ads-live.ts) but not
+      // wired to the sync, audiences, conversions and pacing jobs yet (WD-313).
+      throw new ApiError(409, 'ads_live_not_built');
+    }
     const answer = this.providers[state.platform].exchangeCode(input.code, String(input.state), now);
     if (!answer) throw new ApiError(400, 'ads_oauth_code_invalid');
     const choices = this.providers[state.platform].adAccounts(answer.tokens.accessToken, answer.login);

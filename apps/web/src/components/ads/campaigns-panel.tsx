@@ -54,7 +54,7 @@ export function CampaignsPanel(props: { initial: CampaignsAnswer; brands: { id: 
           onRowOpen={(row) => setOpenId(row.id)}
           columns={[
             { id: 'name', header: t('ads.campaign.name'), value: (row) => row.name, render: (row) => <bdi>{row.name}</bdi>, mobile: 'title', sortable: true },
-            { id: 'account', header: t('ads.campaign.account'), value: (row) => `${t(`ads.platform.${row.account.platform}` as MessageKey)} · ${row.account.name}`, mobile: 'subtitle', sortable: true },
+            { id: 'account', header: t('ads.campaign.account'), value: (row) => `${t(row.channel === 'youtube' ? 'ads.platform.youtube' : (`ads.platform.${row.account.platform}` as MessageKey))} · ${row.account.name}`, mobile: 'subtitle', sortable: true },
             { id: 'mapped', header: t('ads.campaign.mappedTo'), value: (row) => row.campaign?.name ?? t('ads.campaign.notMapped'), render: (row) => (row.campaign ? <bdi>{row.campaign.name}</bdi> : <span className="ads-muted">{t('ads.campaign.notMapped')}</span>), sortable: true },
             ...(answer.canSeeSpend
               ? [
@@ -140,7 +140,7 @@ function CampaignSheet(props: { id: string; timeZone: string; grouping: Grouping
           )}
           <FactList
             facts={[
-              { id: 'account', label: t('ads.campaign.account'), value: `${t(`ads.platform.${item.account.platform}` as MessageKey)} · ${item.account.name}` },
+              { id: 'account', label: t('ads.campaign.account'), value: `${t(item.channel === 'youtube' ? 'ads.platform.youtube' : (`ads.platform.${item.account.platform}` as MessageKey))} · ${item.account.name}` },
               { id: 'brand', label: t('ads.brand'), value: item.brand.name },
               { id: 'objective', label: t('ads.campaign.objective'), value: item.objective },
               { id: 'status', label: t('ads.campaign.status'), value: t(`ads.campaign.platformStatus.${item.platformStatus}` as MessageKey) },

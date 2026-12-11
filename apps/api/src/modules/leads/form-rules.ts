@@ -23,7 +23,7 @@ export const CHALLENGES = ['none', 'proof_of_work'] as const;
 export const CAPTCHAS = ['none', 'hcaptcha', 'turnstile'] as const;
 export const MAX_FIELDS = 30;
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
-const RESERVED_KEYS = new Set(['website', ...UTM_KEYS, 'page', 'referrer', 'gclid', 'fbclid', 'li_fat_id']);
+const RESERVED_KEYS = new Set(['website', ...UTM_KEYS, 'page', 'referrer', 'gclid', 'fbclid', 'li_fat_id', 'ttclid']);
 
 export type LocalText = Partial<Record<ContactLanguage, string>>;
 export type FormField = {
@@ -379,8 +379,8 @@ export function readTracking(raw: unknown): { utm: Record<string, string>; page:
   return { utm, page, referrer: url(input.referrer), via, clickIds };
 }
 
-/** M13-03: the ad click ids a form keeps (Google gclid, Meta fbclid, LinkedIn li_fat_id). */
-export const CLICK_ID_KEYS = ['gclid', 'fbclid', 'li_fat_id'] as const;
+/** M13-03: the ad click ids a form keeps (Google gclid, Meta fbclid, LinkedIn li_fat_id; M20-08 TikTok ttclid). */
+export const CLICK_ID_KEYS = ['gclid', 'fbclid', 'li_fat_id', 'ttclid'] as const;
 
 /** The click ids found by `get`, each only when it looks like one (letters, digits, - _ . ; 8–200 long). */
 export function readClickIds(get: (key: (typeof CLICK_ID_KEYS)[number]) => string | null | undefined): Record<string, string> {

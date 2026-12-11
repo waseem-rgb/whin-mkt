@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import type { AccountState, Grant, MockConsent as Consent } from '@/lib/ads';
 import { api } from '@/lib/api-client';
 
-const PLATFORM = /^(google|meta|linkedin)$/;
+const PLATFORM = /^(google|meta|linkedin|tiktok)$/;
 
 function BackLink() {
   const { t } = useI18n();

@@ -12,7 +12,7 @@ const consents = (...given: string[]) => new Map<string, ConsentState>(given.map
 
 describe('M13-03 offline conversion rules', () => {
   it('click ids are read from the form or the page address, only when they look like one', () => {
-    expect(readClickIds((key) => ({ gclid: 'Cj0KCQiA-abc_123', fbclid: 'x', li_fat_id: 'a b c d e f g h' })[key])).toEqual({ gclid: 'Cj0KCQiA-abc_123' });
+    expect(readClickIds((key) => ({ gclid: 'Cj0KCQiA-abc_123', fbclid: 'x', li_fat_id: 'a b c d e f g h', ttclid: 'E.C.P.tt-1234' })[key])).toEqual({ gclid: 'Cj0KCQiA-abc_123', ttclid: 'E.C.P.tt-1234' });
     const tracking = readTracking({ page: 'https://lotus.example/offer?fbclid=IwAR1234abcd&utm_source=facebook', utm_source: 'facebook' });
     expect(tracking.clickIds).toEqual({ fbclid: 'IwAR1234abcd' });
     expect(readTracking({ gclid: 'TeSt-gclid-0001', page: 'not a url' }).clickIds).toEqual({ gclid: 'TeSt-gclid-0001' });

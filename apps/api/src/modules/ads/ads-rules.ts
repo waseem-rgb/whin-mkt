@@ -1,7 +1,8 @@
 // M13-01, M13-02: what each ad platform allows and the rules of the ads module, with no database
 // (unit-tested in ads-rules.test.ts).
-//  - Platforms: Google Ads, Meta (Facebook / Instagram ads) and LinkedIn — the same three as the
-//    M08-06 lead forms (AD_PLATFORMS in leads/ad-lead-providers.ts).
+//  - Platforms: Google Ads (YouTube through its video campaigns), Meta (Facebook / Instagram ads),
+//    LinkedIn — the three of the M08-06 lead forms (AD_PLATFORMS in leads/ad-lead-providers.ts) — and
+//    TikTok Ads (M20-08; no lead forms).
 //  - Customer lists take only SHA-256 hashes of identifiers normalised the platform's way: emails
 //    trimmed and lower-cased; phones in E.164 (Google: with "+", Meta: digits only); LinkedIn
 //    matched audiences take emails only here.
@@ -9,11 +10,12 @@
 //    "predictive audience" in the mocks (WD-175: what each real platform offers is checked when the
 //    live providers are built).
 import { createHash } from 'node:crypto';
-import type { AdPlatform } from '../leads/ad-lead-providers.js';
+import type { AdPlatform as LeadAdPlatform } from '../leads/ad-lead-providers.js';
 
-export type { AdPlatform };
-/** The same three as the lead forms' AD_PLATFORMS (a copy: the seed loads this file without the leads module). */
-export const AD_PLATFORMS = ['meta', 'google', 'linkedin'] as const satisfies readonly AdPlatform[];
+/** The lead forms' three platforms and TikTok Ads (M20-08). */
+export type AdPlatform = LeadAdPlatform | 'tiktok';
+/** The lead forms' AD_PLATFORMS and TikTok (a copy: the seed loads this file without the leads module). */
+export const AD_PLATFORMS = ['meta', 'google', 'linkedin', 'tiktok'] as const satisfies readonly AdPlatform[];
 
 export function isAdPlatform(value: unknown): value is AdPlatform {
   return typeof value === 'string' && (AD_PLATFORMS as readonly string[]).includes(value);
@@ -63,6 +65,16 @@ export const PLATFORM_RULES: Record<AdPlatform, PlatformRules> = {
     lookalike: { kind: 'predictive', percents: [1] },
     vendorWords: ['linkedin'],
     vendor: 'LinkedIn ads',
+  },
+  // M20-08: TikTok's advertiser tokens last until the access is taken back (shown as a year here).
+  tiktok: {
+    scopes: ['Ad account management', 'Ads management', 'Reporting', 'Audience management'],
+    token: { refresh: false, days: 365 },
+    identifiers: ['email', 'phone'],
+    phoneFormat: 'e164_plus',
+    lookalike: { kind: 'lookalike', percents: [1, 5, 10] },
+    vendorWords: ['tiktok'],
+    vendor: 'TikTok ads',
   },
 };
 

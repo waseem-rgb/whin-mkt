@@ -37,7 +37,7 @@ export interface AdsProvider {
   adAccounts(accessToken: string, login: { hint: string; currency: string }): AdAccountChoice[];
   refresh(refreshToken: string, now: Date): TokenSet | null;
   /** Campaigns of an ad account with their days from..to (inclusive, the account's days). */
-  campaigns(accessToken: string, account: { externalId: string; currency: string }, from: string, to: string): CampaignsAnswer;
+  campaigns(accessToken: string, account: { externalId: string; currency: string; name?: string }, from: string, to: string): CampaignsAnswer;
   createAudience(accessToken: string, account: { externalId: string }, name: string, now: Date): AudienceAnswer;
   addMembers(accessToken: string, audienceId: string, hashes: string[], now: Date): MembersAnswer;
   removeMembers(accessToken: string, audienceId: string, hashes: string[], now: Date): MembersAnswer;
@@ -49,7 +49,7 @@ export interface AdsProvider {
   setDailyBudget(accessToken: string, account: { externalId: string }, campaignExternalId: string, dailyBudgetMinor: number): BudgetAnswer;
 }
 
-const TOKEN_PREFIX: Record<AdPlatform, string> = { google: 'ya29.', meta: 'EAAB', linkedin: 'AQX' };
+const TOKEN_PREFIX: Record<AdPlatform, string> = { google: 'ya29.', meta: 'EAAB', linkedin: 'AQX', tiktok: 'act.' };
 /** A refresh token with this word is refused (an access the person took back). */
 export const MOCK_REVOKED = 'revoked';
 /** A click id with this word is refused by the mock as not one of the platform's (hand test, tests). */
@@ -121,7 +121,7 @@ class MockAdsProvider implements AdsProvider {
     return this.tokens(now);
   }
 
-  campaigns(accessToken: string, account: { externalId: string; currency: string }, from: string, to: string): CampaignsAnswer {
+  campaigns(accessToken: string, account: { externalId: string; currency: string; name?: string }, from: string, to: string): CampaignsAnswer {
     if (!this.valid(accessToken)) return { ok: false, code: 'token_expired' };
     if (account.externalId.startsWith(MOCK_BILLING_PREFIX)) return { ok: false, code: 'billing_issue' };
     const campaigns = mockCampaigns(this.key, this.platform, account, from, to).map((campaign) => ({ ...campaign, dailyBudgetMinor: this.budgets.get(campaign.externalId) ?? campaign.dailyBudgetMinor }));

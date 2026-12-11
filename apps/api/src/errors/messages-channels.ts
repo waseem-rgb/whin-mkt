@@ -81,4 +81,19 @@ export const CHANNEL_MESSAGES = {
     ar: 'لم تجد الشبكة صفحة أو حساب أعمال أو قناة يُسمح لتسجيل الدخول هذا بالنشر عليها. تحقّق من دور الحساب على الشبكة ثم أعد الربط.',
     hi: 'नेटवर्क को कोई पेज, बिज़नेस खाता या चैनल नहीं मिला जिस पर यह साइन-इन पोस्ट कर सके। नेटवर्क पर खाते की भूमिका जाँचें, फिर दोबारा जोड़ें।',
   },
+  ads_live_pilot: {
+    en: 'This is a test site: live ad accounts cannot be connected here. Practice accounts work as before.',
+    ar: 'هذا موقع تجريبي: لا يمكن ربط حسابات إعلانية فعلية هنا. تعمل الحسابات التجريبية كما كانت.',
+    hi: 'यह एक टेस्ट साइट है: यहाँ असली विज्ञापन खाते नहीं जोड़े जा सकते। अभ्यास खाते पहले की तरह काम करते हैं।',
+  },
+  ads_live_keys_missing: {
+    en: 'This server has no developer credentials for this ad platform, so a live account cannot be connected. Ask your WHIN-MKT administrator to add them.',
+    ar: 'لا توجد على هذا الخادم بيانات اعتماد المطوّر لمنصة الإعلانات هذه، لذلك لا يمكن ربط حساب فعلي. اطلب من مسؤول WHIN-MKT إضافتها.',
+    hi: 'इस सर्वर पर इस विज्ञापन प्लेटफ़ॉर्म के डेवलपर क्रेडेंशियल नहीं हैं, इसलिए लाइव खाता नहीं जोड़ा जा सकता। अपने WHIN-MKT व्यवस्थापक से इन्हें जोड़ने को कहें।',
+  },
+  ads_live_calls_off: {
+    en: 'Live calls to the ad platforms are switched off on this server, so the connection could not be finished. Nothing was sent to the platform.',
+    ar: 'الاتصالات الفعلية بمنصات الإعلانات متوقفة على هذا الخادم، لذلك تعذّر إكمال الربط. لم يُرسَل شيء إلى المنصة.',
+    hi: 'इस सर्वर पर विज्ञापन प्लेटफ़ॉर्म से लाइव कॉल बंद हैं, इसलिए कनेक्शन पूरा नहीं हो सका। प्लेटफ़ॉर्म को कुछ नहीं भेजा गया।',
+  },
 } as const;

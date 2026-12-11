@@ -227,15 +227,16 @@ describe('Ad accounts, synced spend and ad audiences (M13-01, M13-02)', () => {
     await marketer.post('/v1/ads/accounts/connect').send({ brandId: brand, platform: 'google' }).expect(403);
     await viewer.post('/v1/ads/accounts/connect').send({ brandId: brand, platform: 'google' }).expect(403);
     await agency.post('/v1/ads/accounts/connect').send({ brandId: brand, platform: 'google' }).expect(403);
-    await owner.post('/v1/ads/accounts/connect').send({ brandId: brand, platform: 'tiktok' }).expect(400);
+    await owner.post('/v1/ads/accounts/connect').send({ brandId: brand, platform: 'snapchat' }).expect(400);
 
     const first = await connect(owner, { brandId: brand, platform: 'google' });
     expect(first.start.authorizeUrl).toMatch(/^http:\/\/localhost:\d+\/ads-mock\/google\/authorize\?/);
     expect(first.consent.scopes).toEqual(['https://www.googleapis.com/auth/adwords']);
     expect(first.callback.status).toBe(200);
     const picker = first.callback.body.picker;
-    expect(picker.choices).toHaveLength(3);
-    expect(picker.choices.map((choice: { otherCurrency: boolean }) => choice.otherCurrency)).toEqual([false, false, true]);
+    // M20-08: the fourth is the YouTube (video campaigns) account.
+    expect(picker.choices).toHaveLength(4);
+    expect(picker.choices.map((choice: { otherCurrency: boolean }) => choice.otherCurrency)).toEqual([false, false, true, false]);
     expect(JSON.stringify(first.callback.body)).not.toMatch(/ya29|sealed|mockrefresh/);
     // The state works once.
     await owner.post('/v1/ads/accounts/callback').send({ state: first.state, code: first.back.searchParams.get('code') }).expect(400);
