@@ -243,6 +243,7 @@
   "predict.recompute": "أعد الحساب الآن",
   "predict.recomputed": "أُعيد حساب التوقعات.",
   "predict.refusal.modelDidNotFit": "لم تُنتج البيانات نموذجًا صالحًا (مثلًا، يتصرف كل العملاء بالطريقة نفسها). سيحاول مجددًا غدًا.",
+  "predict.refusal.modelTooLarge": "جاء النموذج أكبر من أن يُحفَظ ({have} حرفًا؛ الحد الأقصى {need})، فلم يُحفَظ. سيحاول مجددًا غدًا.",
   "predict.refusal.tooFewCustomers": "يحتاج إلى مشتريات من {need} عميلًا على الأقل وافقوا على التنميط؛ يوجد {have}.",
   "predict.refusal.tooFewCustomersWithProducts": "يحتاج إلى {need} عميلًا على الأقل تذكر مشترياتهم اسم المنتج؛ يوجد {have}.",
   "predict.refusal.tooFewDiscountedPurchases": "يحتاج إلى {need} عملية شراء على الأقل سجّلت خصمًا أو قسيمة؛ يوجد {have}. يمكن لموصلات المتاجر والمشتريات اليدوية تسجيلها.",

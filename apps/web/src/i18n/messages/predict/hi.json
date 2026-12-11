@@ -243,6 +243,7 @@
   "predict.recompute": "अभी फिर से गणना करें",
   "predict.recomputed": "पूर्वानुमान फिर से गणना किए गए।",
   "predict.refusal.modelDidNotFit": "डेटा से काम का मॉडल नहीं बना (जैसे, हर ग्राहक एक जैसा व्यवहार करता है)। कल फिर कोशिश होगी।",
+  "predict.refusal.modelTooLarge": "मॉडल रखने के लिए बहुत बड़ा निकला ({have} अक्षर; ज़्यादा से ज़्यादा {need}), इसलिए सहेजा नहीं गया। कल फिर कोशिश होगी।",
   "predict.refusal.tooFewCustomers": "प्रोफ़ाइलिंग सहमति वाले कम से कम {need} ग्राहकों की ख़रीद चाहिए; अभी {have} हैं।",
   "predict.refusal.tooFewCustomersWithProducts": "कम से कम {need} ऐसे ग्राहक चाहिए जिनकी ख़रीद में प्रोडक्ट का नाम हो; अभी {have} हैं।",
   "predict.refusal.tooFewDiscountedPurchases": "कम से कम {need} ऐसी ख़रीद चाहिए जिनमें छूट या कूपन दर्ज हो; अभी {have} हैं। स्टोर कनेक्टर और मैन्युअल ख़रीद इन्हें दर्ज कर सकते हैं।",

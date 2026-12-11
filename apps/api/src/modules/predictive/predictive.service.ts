@@ -30,6 +30,8 @@ export const VALUES_JOB = 'predict.values';
 export const REFIT_DAYS = 30;
 const DAY_MS = 86_400_000;
 const WRITE_BATCH = 1000;
+/** Under the 200,000-character CHECK on predict.value_models.params (jsonb text adds spaces). */
+const MAX_PARAMS = 180_000;
 
 /** JSON with sorted keys (jsonb does not keep key order). */
 const canonical = (value: unknown): string =>
@@ -242,7 +244,9 @@ export class PredictiveService implements OnModuleInit {
 
   /** A new version of one kind (or, for a refusal that has not changed, the same version re-checked). */
   private async refit(client: pg.PoolClient, kind: ValueKind, data: CompanyData, trigger: Trigger, by: CompanyContext | null, previous: ValueModelRow | undefined): Promise<ValueModelRow> {
-    const result = this.fit(kind, data);
+    let result = this.fit(kind, data);
+    // Review issue 5: a model too large for its column is refused, not a failed insert.
+    if (result.outcome === 'fitted' && JSON.stringify(result.params).length > MAX_PARAMS) result = { outcome: 'refused', refusal: { code: 'model_too_large', have: JSON.stringify(result.params).length, need: MAX_PARAMS } };
     if (result.outcome === 'refused' && previous?.outcome === 'refused' && previous.currency === data.currency && canonical(previous.refusal) === canonical(result.refusal)) {
       await client.query(`UPDATE predict.value_models SET checked_at = $2, trained_at = CASE WHEN $3 THEN $2 ELSE trained_at END WHERE id = $1`, [previous.id, data.now, trigger === 'manual']);
       return { ...previous, checked_at: data.now };
@@ -294,8 +298,18 @@ export class PredictiveService implements OnModuleInit {
       for (const kind of VALUE_KINDS) {
         const model = models.get(kind);
         const stale = !model || model.currency !== data.currency || now.getTime() - model.trained_at.getTime() >= REFIT_DAYS * DAY_MS || trigger === 'manual';
-        if (stale) models.set(kind, await this.refit(client, kind, data, model ? trigger : 'first', by, model));
-        else await client.query(`UPDATE predict.value_models SET checked_at = $2 WHERE id = $1`, [model.id, now]);
+        if (stale) {
+          // Review issue 5: each model is refitted in its own savepoint, so one model's failure keeps the others (and its previous version).
+          await client.query('SAVEPOINT refit');
+          try {
+            models.set(kind, await this.refit(client, kind, data, model ? trigger : 'first', by, model));
+            await client.query('RELEASE SAVEPOINT refit');
+          } catch (error) {
+            await client.query('ROLLBACK TO SAVEPOINT refit');
+            this.logger.warn(`Refitting the ${kind} model failed: ${(error as Error).message.split('\n')[0]}`);
+            if (model && model.currency !== data.currency) models.delete(kind);
+          }
+        } else await client.query(`UPDATE predict.value_models SET checked_at = $2 WHERE id = $1`, [model.id, now]);
       }
       const rows = this.values(data, models);
       await client.query('DELETE FROM predict.customer_values');
