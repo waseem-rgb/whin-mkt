@@ -1,5 +1,6 @@
 'use client';
 
+import { COMMITTEE_ROLES, ROLE_KEYS } from '@/lib/accounts';
 import { Button, Card, CheckboxField, ConfirmDialog, FilterSelect, IconButton, PageHeader, SegmentedControl, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -71,6 +72,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
     if (value === 'consent') return props.onChange({ type: 'consent', purpose: 'email', status: 'given' });
     if (value === 'survey') return props.onChange({ type: 'survey', did: true, category: ['detractor'] });
     if (value === 'score') return props.onChange({ type: 'score', model: 'churn', band: ['high'] });
+    if (value === 'account') return props.onChange({ type: 'account', role: ['decision_maker'] });
     if (value === 'member' && context.references[0]) return props.onChange({ type: 'member', of: context.references[0].id, member: true });
   };
   const disabled = props.readOnly;
@@ -171,6 +173,42 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
           options={(['given', 'withdrawn', 'objected', 'none'] as const).map((status) => ({ value: status, label: t(consentKey(status === 'none' ? null : status)) }))}
           onChange={(e) => props.onChange({ ...condition, status: e.target.value as typeof condition.status })}
         />
+      </>
+    );
+  } else if (condition.type === 'account') {
+    // M21-05: in a B2B account with a committee role and an account score, or not in one.
+    const notIn = condition.inAccount === false;
+    how = (
+      <>
+        <FilterSelect
+          label={t('accounts.segment.role')}
+          value={notIn ? 'none' : (condition.role?.[0] ?? '')}
+          disabled={disabled}
+          options={[
+            { value: '', label: t('accounts.segment.anyRole') },
+            ...COMMITTEE_ROLES.map((role) => ({ value: role, label: t(ROLE_KEYS[role]) })),
+            { value: 'none', label: t('accounts.segment.notIn') },
+          ]}
+          onChange={(e) =>
+            props.onChange(
+              e.target.value === 'none'
+                ? { type: 'account', inAccount: false }
+                : { type: 'account', ...(e.target.value ? { role: [e.target.value] } : {}), ...(condition.scoreAtLeast !== undefined ? { scoreAtLeast: condition.scoreAtLeast } : {}) },
+            )
+          }
+        />
+        {!notIn && (
+          <FilterSelect
+            label={t('accounts.segment.scoreAtLeast')}
+            value={condition.scoreAtLeast === undefined ? '' : String(condition.scoreAtLeast)}
+            disabled={disabled}
+            options={[{ value: '', label: t('accounts.filter.any') }, ...['20', '40', '60', '80'].map((value) => ({ value, label: value }))]}
+            onChange={(e) => {
+              const { scoreAtLeast: _old, ...rest } = condition;
+              props.onChange(e.target.value ? { ...rest, scoreAtLeast: Number(e.target.value) } : rest);
+            }}
+          />
+        )}
       </>
     );
   } else if (condition.type === 'score') {
@@ -290,6 +328,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
               { value: 'consent', label: t('segments.what.consent') },
               { value: 'survey', label: t('segments.what.survey') },
               { value: 'score', label: t('segments.what.score'), disabled: context.scores === false },
+              { value: 'account', label: t('accounts.segment.what') },
               { value: 'member', label: t('segments.what.member'), disabled: !context.references.length },
             ],
           },

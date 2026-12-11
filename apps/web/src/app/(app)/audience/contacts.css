@@ -201,3 +201,46 @@
 .identity-value {
   overflow-wrap: anywhere;
 }
+
+/* M21-05: Audience › Accounts. */
+.accounts-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  margin-block: var(--sp-3);
+}
+.accounts-suggestions,
+.account-grid {
+  margin-block: var(--sp-4);
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--sp-4);
+}
+.account-committee {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.account-committee li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.account-missing {
+  color: var(--warning);
+  margin-block-start: var(--sp-3);
+}
+.account-member {
+  align-items: center;
+}
+.account-add {
+  margin-block-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-2);
+}

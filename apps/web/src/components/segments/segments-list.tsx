@@ -12,14 +12,15 @@ import { purposeKey } from '@/lib/contacts';
 import { gridColumn, listOf, type Segment, type SegmentKind } from '@/lib/segments';
 
 /** Contacts & segments: Contacts · Lists · Segments (each its own page). */
-export function AudienceTabs(props: { selected: 'contacts' | 'lists' | 'segments'; showContacts?: boolean }) {
+export function AudienceTabs(props: { selected: 'contacts' | 'lists' | 'segments' | 'accounts'; showContacts?: boolean; showLists?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
-  const href = { contacts: '/audience', lists: '/audience/lists', segments: '/audience/segments' } as const;
+  const href = { contacts: '/audience', lists: '/audience/lists', segments: '/audience/segments', accounts: '/audience/accounts' } as const;
   const items = [
     ...(props.showContacts === false ? [] : [{ id: 'contacts', label: t('segments.tab.contacts') }]),
-    { id: 'lists', label: t('segments.tab.lists') },
-    { id: 'segments', label: t('segments.tab.segments') },
+    ...(props.showLists === false ? [] : [{ id: 'lists', label: t('segments.tab.lists') }, { id: 'segments', label: t('segments.tab.segments') }]),
+    // M21-05: B2B accounts (contacts:view).
+    ...(props.showContacts === false ? [] : [{ id: 'accounts', label: t('accounts.tab') }]),
   ];
   return <Tabs id="audience" className="audience-tabs" label={t('segments.tabsLabel')} items={items} selected={props.selected} onSelect={(id) => router.push(href[id as keyof typeof href])} />;
 }

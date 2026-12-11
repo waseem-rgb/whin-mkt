@@ -80,3 +80,13 @@ before, and the ids of every moved or copied row). `GET /v1/contacts/{id}/merges
 merges; `POST /v1/contacts/{id}/merges/{mergeId}/undo` undoes one (WD-253). `POST /v1/contacts/merge`
 accepts an optional `origin` (`manual`, `duplicates`). Modules that keep per-person state register
 `ContactsService.onMergeChange` (lead scoring does).
+
+## B2B accounts (M21-05)
+
+`cdp.accounts` and `cdp.account_members` hold companies and their buying committee (WD-254).
+`/v1/accounts`: `GET` (filters `q`, `industry`, `size`, `minScore`), `GET suggestions`,
+`GET of-contact/{contactId}`, `POST`, `GET/PATCH/DELETE {id}`, `POST {id}/members`,
+`PATCH/DELETE {id}/members/{contactId}`. People join by work email domain automatically
+(subscriber `cdp.accounts`); scores are recomputed on member changes and by the 6-hourly loop
+`cdp.accounts.score`. Segments accept `{type:"account", inAccount?, scoreAtLeast?, scoreAtMost?,
+industry?, size?, role?}`.

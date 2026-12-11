@@ -16,7 +16,9 @@ export type MemberCondition = { type: 'member'; of: string; member: boolean };
 export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; category?: ('promoter' | 'passive' | 'detractor')[]; question?: string; answer?: string; lastDays?: number };
 /** M17-03: a predicted score's band or range (only people with profiling consent ever match). */
 export type ScoreCondition = { type: 'score'; model: 'conversion' | 'churn'; band?: ('high' | 'medium' | 'low')[]; atLeast?: number; atMost?: number };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition;
+/** M21-05: the person's B2B account (score, industry, size, committee role), or not in one. */
+export type AccountCondition = { type: 'account'; inAccount?: boolean; scoreAtLeast?: number; scoreAtMost?: number; industry?: string[]; size?: string[]; role?: string[] };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition;
 export type RuleValue = string | number | string[] | { from: string; to: string };
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };

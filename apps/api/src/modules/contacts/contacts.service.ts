@@ -117,6 +117,7 @@ type MergeMoved = {
   lists: { listId: string; survivorHad: boolean }[];
   copiedConsent: string[];
   reapplied: string[];
+  account?: { accountId: string; role: string; linkedVia: string; survivorHad: boolean };
 };
 type MergeRow = {
   id: string;
@@ -727,6 +728,14 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
         await client.query('DELETE FROM segments.list_members WHERE list_id = $1 AND contact_id = $2', [list.list_id, mergedId]);
         moved.lists.push({ listId: list.list_id, survivorHad: list.survivor_had });
       }
+      // M21-05: the B2B account membership goes with the person (unless the survivor is in one).
+      const membership = (await client.query<{ account_id: string; role: string; linked_via: string }>('SELECT account_id, role, linked_via FROM cdp.account_members WHERE contact_id = $1', [mergedId])).rows[0];
+      if (membership) {
+        const survivorHad = ((await client.query('SELECT 1 FROM cdp.account_members WHERE contact_id = $1', [survivorId])).rowCount ?? 0) > 0;
+        if (survivorHad) await client.query('DELETE FROM cdp.account_members WHERE contact_id = $1', [mergedId]);
+        else await client.query('UPDATE cdp.account_members SET contact_id = $1 WHERE contact_id = $2', [survivorId, mergedId]);
+        moved.account = { accountId: membership.account_id, role: membership.role, linkedVia: membership.linked_via, survivorHad };
+      }
       moved.copiedConsent = ids(
         await client.query<{ id: string }>(
           `INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at, notice_version_id, language, ip,
@@ -890,6 +899,13 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       for (const list of moved.lists ?? []) {
         await client.query('INSERT INTO segments.list_members (list_id, contact_id, added_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [list.listId, merged.id, company.userId]);
         if (!list.survivorHad) await client.query('DELETE FROM segments.list_members WHERE list_id = $1 AND contact_id = $2', [list.listId, survivor.id]);
+      }
+
+      if (moved.account) {
+        const { accountId, role, linkedVia, survivorHad } = moved.account;
+        if (survivorHad) {
+          await client.query('INSERT INTO cdp.account_members (account_id, contact_id, role, linked_via) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [accountId, merged.id, role, linkedVia]);
+        } else await client.query('UPDATE cdp.account_members SET contact_id = $1 WHERE account_id = $2 AND contact_id = $3', [merged.id, accountId, survivor.id]);
       }
 
       // Consent: never more permissive than before (WD-253).

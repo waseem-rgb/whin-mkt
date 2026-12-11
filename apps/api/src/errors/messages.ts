@@ -611,6 +611,21 @@ const MESSAGES = {
     ar: 'لا يمكن التراجع عن هذا الدمج: يجب أولًا التراجع عن دمج لاحق يشمل الأشخاص أنفسهم.',
     hi: 'यह मर्ज पलटा नहीं जा सकता: पहले उन्हीं लोगों वाला बाद का मर्ज पलटें।',
   },
+  account_free_mail_domain: {
+    en: 'A free email domain (like gmail.com) cannot be an account’s domain.',
+    ar: 'لا يمكن أن يكون نطاق بريد مجاني (مثل gmail.com) نطاقًا لحساب.',
+    hi: 'मुफ़्त ईमेल डोमेन (जैसे gmail.com) किसी अकाउंट का डोमेन नहीं हो सकता।',
+  },
+  account_domain_taken: {
+    en: 'Another account already has this domain.',
+    ar: 'لدى حساب آخر هذا النطاق بالفعل.',
+    hi: 'यह डोमेन पहले से किसी दूसरे अकाउंट का है।',
+  },
+  account_member_elsewhere: {
+    en: 'This contact is already in another account. Remove them there first.',
+    ar: 'جهة الاتصال هذه موجودة في حساب آخر بالفعل. أزلها من هناك أولًا.',
+    hi: 'यह संपर्क पहले से किसी दूसरे अकाउंट में है। पहले उसे वहाँ से हटाएँ।',
+  },
   identity_match_closed: {
     en: 'This possible match was already decided or no longer applies.',
     ar: 'تم البت في هذا التطابق المحتمل بالفعل أو لم يعد ينطبق.',

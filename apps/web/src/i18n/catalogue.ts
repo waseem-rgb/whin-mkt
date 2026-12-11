@@ -39,6 +39,9 @@ import calendarHi from './messages/calendar/hi.json';
 import cdpAr from './messages/cdp/ar.json';
 import cdpEn from './messages/cdp/en.json';
 import cdpHi from './messages/cdp/hi.json';
+import accountsAr from './messages/accounts/ar.json';
+import accountsEn from './messages/accounts/en.json';
+import accountsHi from './messages/accounts/hi.json';
 import identityAr from './messages/identity/ar.json';
 import identityEn from './messages/identity/en.json';
 import identityHi from './messages/identity/hi.json';
@@ -193,6 +196,7 @@ const NAMESPACES = {
   calendar: { en: calendarEn, ar: calendarAr, hi: calendarHi },
   cdp: { en: cdpEn, ar: cdpAr, hi: cdpHi },
   identity: { en: identityEn, ar: identityAr, hi: identityHi },
+  accounts: { en: accountsEn, ar: accountsAr, hi: accountsHi },
   campaigns: { en: campaignsEn, ar: campaignsAr, hi: campaignsHi },
   channels: { en: channelsEn, ar: channelsAr, hi: channelsHi },
   common: { en: commonEn, ar: commonAr, hi: commonHi },
