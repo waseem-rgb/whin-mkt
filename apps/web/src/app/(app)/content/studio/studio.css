@@ -40,3 +40,5 @@
 .studio-score { display: grid; gap: var(--sp-2); margin-block-start: var(--sp-3); }
 .studio-score p { margin: 0; }
 .studio-score-head { margin: var(--sp-2) 0 0; font-size: var(--fs-body); font-weight: 600; }
+.studio-a11y-line { display: grid; gap: var(--sp-1); justify-items: start; padding-block: var(--sp-2); border-block-end: 1px solid var(--line); }
+.studio-a11y-line p { margin: 0; }

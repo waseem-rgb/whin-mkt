@@ -3492,6 +3492,22 @@ const MESSAGES = {
     ar: 'النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات غير مثبتة). أصلحه أولًا.',
     hi: 'टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या बिना सबूत के दावे)। पहले ठीक करें।',
   },
+  // M23-10 auto-accessibility
+  studio_alt_undo_expired: {
+    en: 'It is too late to undo: Undo is possible for 30 seconds.',
+    ar: 'فات وقت التراجع: يمكن التراجع خلال 30 ثانية فقط.',
+    hi: 'अब पूर्ववत नहीं हो सकता: पूर्ववत सिर्फ़ 30 सेकंड तक संभव है।',
+  },
+  studio_alt_none: {
+    en: 'There is no alt text to accept or dismiss yet. Suggest alt text first.',
+    ar: 'لا يوجد نص بديل لقبوله أو تجاهله بعد. اقترح نصًا بديلًا أولًا.',
+    hi: 'अभी स्वीकार या ख़ारिज करने के लिए कोई वैकल्पिक टेक्स्ट नहीं है। पहले वैकल्पिक टेक्स्ट सुझाएँ।',
+  },
+  studio_fix_not_needed: {
+    en: 'This fix does not apply here.',
+    ar: 'هذا الإصلاح لا ينطبق هنا.',
+    hi: 'यह सुधार यहाँ लागू नहीं होता।',
+  },
   studio_voice_not_in_library: {
     en: 'Voice-overs stay in the studio; the asset library does not keep audio. Download it instead.',
     ar: 'تبقى التعليقات الصوتية في الاستوديو؛ لا تحفظ مكتبة الأصول الملفات الصوتية. نزّلها بدلًا من ذلك.',

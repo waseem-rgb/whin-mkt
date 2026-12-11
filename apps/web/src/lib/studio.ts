@@ -34,6 +34,8 @@ export type Piece = {
   updatedBy: string;
   updatedAt: string;
   can: { edit: boolean; ready: boolean; archive: boolean; restore: boolean; decideAi: boolean };
+  /** M23-10: readability, capitals, emoji and link text. */
+  a11y?: A11yReport;
 };
 export type PieceDetail = Piece & { versions: { version: number; madeBy: 'ai' | 'person'; by: string; at: string; blocking: number }[] };
 
@@ -126,7 +128,12 @@ export type Media = {
   createdAt: string;
   updatedAt: string;
   previewUrl: string | null;
-  can: { edit: boolean; aiEdit: boolean; library: boolean; archive: boolean };
+  /** M23-10: alt text per language (an AI suggestion until accepted, changed or dismissed). */
+  alt?: Record<string, string> | null;
+  altState?: 'suggested' | 'accepted' | 'edited' | 'dismissed' | null;
+  altUndoUntil?: string | null;
+  a11y?: A11yReport | null;
+  can: { edit: boolean; aiEdit: boolean; library: boolean; archive: boolean; fix?: boolean };
 };
 export type MediaFile = { variant: string; contentType: string; width: number | null; height: number | null; size: number; url: string };
 export type MediaDetail = Media & { files: MediaFile[] };
@@ -215,3 +222,11 @@ export type ScorePart = { feature: string; present: boolean; effect: number };
 export type ScoreResult =
   | { channel: ScoreChannel; available: false; model: ScoreModel }
   | { channel: ScoreChannel; available: true; model: ScoreModel; rate: number; low: number; high: number; percentile: number; raises: ScorePart[]; lowers: ScorePart[]; beatsNaive: boolean };
+
+// ------------------------------------------------------------ M23-10 auto-accessibility
+
+export type A11yStatus = 'pass' | 'warn' | 'fail';
+export type A11yFix = 'shorten' | 'contrast' | 'captions' | 'alt';
+export type A11yResult = { check: string; status: A11yStatus; code: string; params?: Record<string, string | number>; fix?: A11yFix };
+export type A11yReport = { status: A11yStatus; results: A11yResult[] };
+export const A11Y_TONE = { pass: 'success', warn: 'warning', fail: 'error' } as const;

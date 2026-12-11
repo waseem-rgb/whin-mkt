@@ -45,12 +45,18 @@ import {
 import { type ImageProvider, imageProviderFor } from './image-providers.js';
 import { type MediaConfig, readMediaConfig } from './media-config.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
+import { type AltState, altFor, checkMediaA11y } from './studio-a11y.js';
 import { CONTENT_LANGUAGES, type ContentLanguage, directionOf } from './studio-languages.js';
 
 export const MEDIA_CONFIG = Symbol('MEDIA_CONFIG');
 
 type MediaRow = {
   id: string;
+  alt: Record<string, string> | null;
+  alt_state: AltState | null;
+  alt_previous: { alt: Record<string, string> | null; state: AltState | null } | null;
+  alt_changed_at: Date | null;
+  has_captions: boolean;
   brand_id: string;
   brand_name: string;
   kind: 'image' | 'video' | 'voice';
@@ -73,7 +79,11 @@ type MediaRow = {
   created_at: Date;
   updated_at: Date;
 };
-const SELECT = `SELECT m.*, m.cost::text AS cost, b.name AS brand_name FROM studio.media m JOIN tenant.brands b ON b.id = m.brand_id`;
+const SELECT = `SELECT m.*, m.cost::text AS cost, b.name AS brand_name,
+  EXISTS (SELECT 1 FROM studio.media_files f WHERE f.media_id = m.id AND f.variant = 'captions') AS has_captions
+  FROM studio.media m JOIN tenant.brands b ON b.id = m.brand_id`;
+/** M23-10: Undo of an alt text decision is possible for 30 seconds. */
+export const ALT_UNDO_MS = 30_000;
 
 type ImageSpec = {
   prompt?: string;
@@ -177,14 +187,39 @@ export class StudioMediaService {
       createdBy: row.created_by_name,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
+      alt: row.alt,
+      altState: row.alt_state,
+      altUndoUntil: row.alt_previous && row.alt_changed_at && Date.now() - row.alt_changed_at.getTime() < ALT_UNDO_MS ? new Date(row.alt_changed_at.getTime() + ALT_UNDO_MS).toISOString() : null,
+      a11y: row.kind === 'voice' ? null : this.a11yOf(row),
       previewUrl: row.status === 'ready' ? `/v1/studio/media/${row.id}/file?variant=${row.kind === 'video' ? 'poster' : 'original'}&inline=1` : null,
       can: {
         edit: can(company, 'content:edit') && row.kind === 'image' && row.status === 'ready',
         aiEdit: can(company, 'content:edit') && can(company, 'agents:use') && row.kind === 'image' && row.status === 'ready',
         library: can(company, 'content:edit') && row.kind !== 'voice' && row.status === 'ready' && !row.asset_id && !blocked,
         archive: can(company, 'content:edit') && row.status !== 'archived' && row.status !== 'queued' && row.status !== 'rendering',
+        fix: can(company, 'content:edit') && row.kind !== 'voice' && row.status === 'ready',
       },
     };
+  }
+
+  /** M23-10: the accessibility report of an image or video, from what is stored. */
+  a11yOf(row: MediaRow) {
+    const spec = row.spec as { overlay?: { text?: string } | null; scenes?: { voiceover?: string; onScreenText?: string }[] };
+    const checks = row.checks as Partial<MediaChecks>;
+    const scenes = Array.isArray(spec.scenes) ? spec.scenes : [];
+    const spoken = scenes.filter((scene) => (scene.voiceover ?? '').trim()).length;
+    const hasText = row.kind === 'video' ? scenes.some((scene) => (scene.onScreenText ?? '').trim() || (scene.voiceover ?? '').trim()) : Boolean(spec.overlay?.text);
+    return checkMediaA11y({
+      kind: row.kind,
+      alt: row.alt,
+      altState: row.alt_state,
+      contrast: checks.contrast === null || checks.contrast === undefined ? null : Number(checks.contrast),
+      hasOverlay: hasText,
+      spokenLines: spoken,
+      // The studio draws a caption of every spoken line on the frames (M23-04).
+      captionsBurned: spoken > 0,
+      captionsTrack: row.has_captions,
+    });
   }
 
   /** GET /v1/studio/media?kind=&brandId=&status= */
@@ -217,7 +252,7 @@ export class StudioMediaService {
       const row = await this.findRow(client, company, id);
       const { rows } = await client.query<{ content_type: string; data: Buffer }>('SELECT content_type, data FROM studio.media_files WHERE media_id = $1 AND variant = $2', [row.id, variant]);
       if (!rows[0]) throw ApiError.notFound();
-      const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[rows[0].content_type] ?? 'bin';
+      const extension = { 'text/vtt': 'vtt', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[rows[0].content_type] ?? 'bin';
       const base = row.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) || 'studio-media';
       return { fileName: `${base}${variant === 'original' ? '' : `-${variant.replace(/_/g, '-')}`}.${extension}`, contentType: rows[0].content_type, data: rows[0].data };
     });
@@ -307,6 +342,11 @@ export class StudioMediaService {
         [input.brandId, input.name, input.provider, input.model, input.ai, JSON.stringify(input.spec), JSON.stringify(checks), input.parentId, made.width, made.height, input.cost, company.userId, company.userName],
       );
       const id = rows[0]!.id;
+      // M23-10: generated images get alt text (EN/AR/HI and the content's language) as a suggestion.
+      if (input.ai) {
+        const described = input.spec.prompt ?? input.spec.instruction ?? input.name;
+        await client.query(`UPDATE studio.media SET alt = $2, alt_state = 'suggested' WHERE id = $1`, [id, JSON.stringify(altFor('image', described, input.spec.overlay?.text ?? null, input.spec.language))]);
+      }
       const baseMeta = await sharp(input.base).metadata();
       await this.storeFile(client, id, 'base', input.base, baseMeta.width ?? null, baseMeta.height ?? null);
       await this.storeFile(client, id, 'original', made.data, made.width, made.height);
@@ -319,10 +359,10 @@ export class StudioMediaService {
     });
   }
 
-  async storeFile(client: pg.PoolClient, mediaId: string, variant: string, data: Buffer, width: number | null, height: number | null): Promise<void> {
+  async storeFile(client: pg.PoolClient, mediaId: string, variant: string, data: Buffer, width: number | null, height: number | null, textType?: 'text/vtt'): Promise<void> {
     const type = detectType(data);
     const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4'];
-    const contentType = type && allowed.includes(type) ? type : audioType(data);
+    const contentType = textType ?? (type && allowed.includes(type) ? type : audioType(data));
     if (!contentType) throw new ApiError(502, 'studio_media_failed');
     if (data.length > MAX_MEDIA_BYTES) throw new ApiError(400, 'studio_media_too_large');
     await client.query(

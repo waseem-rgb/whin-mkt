@@ -7,6 +7,7 @@ import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioMediaService } from './studio-media.service.js';
 import { StudioMemoryService } from './studio-memory.service.js';
 import { StudioScoresService } from './studio-scores.service.js';
+import { StudioA11yService } from './studio-a11y.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
 import { StudioVariantsService } from './studio-variants.service.js';
@@ -21,7 +22,7 @@ import { StudioWriterService } from './studio-writer.service.js';
 @Module({
   imports: [AiModule, AuditModule, ContentModule],
   controllers: [StudioController],
-  providers: [StudioPiecesService, StudioWriterService, StudioProductsService, StudioMediaService, StudioVideoService, StudioVoiceService, StudioVariantsService, StudioMemoryService, StudioScoresService],
+  providers: [StudioPiecesService, StudioWriterService, StudioProductsService, StudioMediaService, StudioVideoService, StudioVoiceService, StudioVariantsService, StudioMemoryService, StudioScoresService, StudioA11yService],
   exports: [StudioPiecesService, StudioWriterService, StudioMediaService],
 })
 export class StudioModule {}
