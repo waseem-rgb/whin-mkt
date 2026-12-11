@@ -4201,7 +4201,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M23-05-archived-script-refused",
    "startedAt": "2026-12-11",
