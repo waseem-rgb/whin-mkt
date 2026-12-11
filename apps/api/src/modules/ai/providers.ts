@@ -12,6 +12,7 @@ import { fakeContentDraftStep } from './fake-content-draft.js';
 import { fakeJourneyDraftStep } from './fake-journey-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
 import { fakeLeadLine, fakeLeadSummary } from '../leads/lead-summary-fake.js';
+import { fakeProfileSummary } from '../cdp/profile-summary-text.js';
 import { fakeScoringWeights } from '../leads/scoring-weights-fake.js';
 import { fakeSurveyThemes } from '../surveys/survey-themes-fake.js';
 import { fakeBriefing } from '../insights/briefing-text.js';
@@ -198,6 +199,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   // M08-05 / M08-09: the Lead agent's summary and one-line summary (deterministic, in the asked language).
   if (request.purpose === 'summarise.lead') return fakeLeadSummary(request.meta as Parameters<typeof fakeLeadSummary>[0]);
   if (request.purpose === 'summarise.lead_line') return fakeLeadLine(request.meta as Parameters<typeof fakeLeadLine>[0]);
+  // M21-07: the profile summary (the code's own summary of the facts, in the asked language).
+  if (request.purpose === 'summarise.contact') return fakeProfileSummary(request.meta as Parameters<typeof fakeProfileSummary>[0]);
   // M16-03: the theme summary of survey comments (deterministic, in the asked language).
   // M17-01: the weekly autopilot plan (Strategist) and its outcome summary (Analyst).
   if (request.purpose === 'autopilot.plan') return fakeAutopilotPlan(request.meta as Parameters<typeof fakeAutopilotPlan>[0]);

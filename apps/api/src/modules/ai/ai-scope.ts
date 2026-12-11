@@ -60,6 +60,8 @@ export const AI_LIMITS = {
   // M25-06: the Analyst's daily briefing ("Make today's briefing now" and the scheduled one).
   'insights.briefing': 10,
   'insights.why': 20,
+  // M21-07: the AI profile summary on the contact page (one use per summary made).
+  'contacts.summary': 20,
 };
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 

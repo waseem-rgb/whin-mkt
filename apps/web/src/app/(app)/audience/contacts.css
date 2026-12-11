@@ -244,3 +244,14 @@
   display: grid;
   gap: var(--sp-2);
 }
+
+/* M21-07: the AI profile summary card. */
+.profile-summary-text {
+  margin: 0 0 var(--sp-2);
+  line-height: 1.6;
+}
+.identity-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-3);
+}

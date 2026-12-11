@@ -99,3 +99,12 @@ join through the event-log subscriber `segments.realtime` and leave through the 
 `segments.realtime-expiry` (WD-255). Joining and leaving publish `segment.entered` / `segment.left`.
 `GET /v1/segments/{id}/realtime` (segments:view) gives members now, joins and leaves in the last
 hour and the event-to-membership latency (p50 / p95 over 24 hours).
+
+## AI profile summary (M21-07)
+
+`GET /v1/contacts/{id}/ai-summary?language=` gives the cached summary (or `null`, never a model
+call); `POST /v1/contacts/{id}/ai-summary` `{language?, refresh?}` makes one (contacts:view and
+agents:use; AI feature `contacts.summary`, purpose `summarise.contact`). The answer is
+`{sentences: [{text, sources}], madeBy: "ai" | "code", serviceOnly, language, at, cached}`
+(WD-256). `cdp.profile_summaries` holds the cache per company, person and language; triggers clear
+it when the person, timeline, consent, account membership or scores change.

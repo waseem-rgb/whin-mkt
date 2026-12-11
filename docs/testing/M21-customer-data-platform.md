@@ -118,6 +118,23 @@ Result: Pending
 | 6.10 | As the viewer, open the real-time segment. | The page and its Real-time card are visible read-only. | | |
 | 6.11 | Switch to Arabic and Hindi. | The new fields, the chip and the card are translated; Arabic is right to left. | | |
 
+## M21-07 · AI profile summary
+
+Uses the fake AI provider on localhost (Settings → AI & agents: the Audience agent on).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | Take a contact with a company name, email consent **given**, **profiling consent given**, a few page views (`/pricing`) and a website event (steps 6.1–6.7), and in a B2B account (step 5.2). Open the contact. | A **Profile summary** card with "Summarise". | | |
+| 7.2 | Click **Summarise**. | An **AI summary** chip with 3–5 sentences: company and account role, interests (`/pricing`, the event), engagement trend with numbers, consent, lead / predicted scores if any, and a next step. Below: "Sources: …" and "Made by the Audience agent on <time>; every number was checked". **Why?** says only masked facts were sent. | | |
+| 7.3 | Read the summary text. | It holds no email address or phone number; the person's name is not needed to understand it. (The API test checks that the model never receives the name, email or phone.) | | |
+| 7.4 | Reload the contact page. | The same summary appears at once (cached); clicking Summarise again does not change the time unless **Summarise again** is used. | | |
+| 7.5 | Edit the contact's city and save. Reload. | The summary is gone (the profile changed); Summarise makes a new one. | | |
+| 7.6 | Switch your language to Hindi, then Arabic, and summarise. | The sentences are in Hindi / Arabic (right to left), each language cached on its own. | | |
+| 7.7 | Take a contact **without profiling consent** and summarise. | No pages, events or scores in the text; "No profiling consent: only service facts…" under Why?. | | |
+| 7.8 | Click Summarise again more than 20 times in a few minutes. | Refused: "You used this AI feature many times in a short time…"; other people are not affected. | | |
+| 7.9 | Sign in as the viewer and open a contact. | No access (no contacts:view). | | |
+| 7.10 | Turn the Audience agent off and summarise. | Refused: "This agent is switched off…". | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -131,6 +148,7 @@ Result: Pending
 | Audience → Accounts | | | | | | | | |
 | Account page | | | | | | | | |
 | Segment → Real-time card and minute-window fields | | | | | | | | |
+| Contact → Profile summary (AI chip) | | | | | | | | |
 
 ## Sign-off
 
