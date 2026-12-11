@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M20 | Real channels and Send Governor | P5 | Building | 14/14 | ██████████ 100% | — | [guide](../docs/testing/M20-real-channels.md) |
+| M20 | Real channels and Send Governor | P5 | In review | 14/14 | ██████████ 100% | [review](../docs/reviews/M20-review.md) | [guide](../docs/testing/M20-real-channels.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
@@ -295,7 +295,7 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |
 | M19-07 | Data region per company | Must | M | Done | `fix/M19-07-data-region-test-send-ads-push` | 2026-12-10 |
 
-## M20 · Real channels and Send Governor — Building
+## M20 · Real channels and Send Governor — In review
 
 Real provider adapters behind config for every channel: email (Resend, Amazon SES, SendGrid), WhatsApp (Meta Cloud API, Gupshup, MSG91) with template approval sync, India SMS with DLT (MSG91, Gupshup) and UAE sender IDs, app push (FCM, APNs) beside web push, RCS, in-app messages through the M21 SDKs, social publishing and paid ads (Meta, Google Ads, LinkedIn, TikTok, YouTube), voice/IVR (Exotel, Twilio) and direct mail (print API). One Send Governor in front of the Compliance guard for every send (one frequency cap across all channels, quiet hours in the customer's own time zone, consent, dedup), channel fallback (WhatsApp to SMS), deliverability (dedicated IP, warm-up, reputation), delivery webhooks to the profile and event log, and a 1M-messages-an-hour load test. Live sending is an Owner switch per company, off by default; pilot sites keep every message in the test mailbox; every story runs against local practice providers.
 

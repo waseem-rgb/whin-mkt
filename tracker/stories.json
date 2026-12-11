@@ -279,7 +279,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "Real provider adapters behind config for every channel: email (Resend, Amazon SES, SendGrid), WhatsApp (Meta Cloud API, Gupshup, MSG91) with template approval sync, India SMS with DLT (MSG91, Gupshup) and UAE sender IDs, app push (FCM, APNs) beside web push, RCS, in-app messages through the M21 SDKs, social publishing and paid ads (Meta, Google Ads, LinkedIn, TikTok, YouTube), voice/IVR (Exotel, Twilio) and direct mail (print API). One Send Governor in front of the Compliance guard for every send (one frequency cap across all channels, quiet hours in the customer's own time zone, consent, dedup), channel fallback (WhatsApp to SMS), deliverability (dedicated IP, warm-up, reputation), delivery webhooks to the profile and event log, and a 1M-messages-an-hour load test. Live sending is an Owner switch per company, off by default; pilot sites keep every message in the test mailbox; every story runs against local practice providers.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M20-review.md",
    "handTest": "docs/testing/M20-real-channels.md",
    "closedAt": null
