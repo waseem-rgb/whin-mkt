@@ -3266,7 +3266,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M20-12-fallback-cap-category-template",
    "startedAt": "2026-12-11",

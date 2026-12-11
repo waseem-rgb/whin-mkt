@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 168 of 169 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 168
+**Progress:** 168 of 169 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 168
 
 ## Modules
 
@@ -312,7 +312,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 | M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | Done | `story/M20-09-voice-calls-and-ivr-exotel-twilio` | 2026-12-11 |
 | M20-10 | Direct mail through a print API | Must | L | Done | `story/M20-10-direct-mail-through-a-print-api` | 2026-12-11 |
 | M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `story/M20-11-send-governor-one-frequency-cap-across-a` | 2026-12-11 |
-| M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | Fixing | `fix/M20-12-fallback-cap-category-template` | 2026-12-11 |
+| M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | Built | `fix/M20-12-fallback-cap-category-template` | 2026-12-11 |
 | M20-13 | Throughput: 1 million messages an hour through the Governor | Must | M | Done | `story/M20-13-throughput-1-million-messages-an-hour-th` | 2026-12-11 |
 | M20-14 | Deliverability: dedicated IP, warm-up plan, reputation monitoring | Must | L | Done | `story/M20-14-deliverability-dedicated-ip-warm-up-plan` | 2026-12-11 |
 
