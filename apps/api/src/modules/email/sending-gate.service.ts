@@ -32,6 +32,7 @@ import { mockAdapter } from './providers/smtp.js';
 import { emailOf, type EventType, type OutgoingEmail, type SmtpMessageSpec } from './providers/types.js';
 import { mocksAllowed, mailboxUrl } from '../../mocks.js';
 import { emailProviderLocation, processingAllowed, regionSettings } from '../tenant/data-region.js';
+import { pausesCategory } from './deliverability.js';
 
 export type GateInput = {
   brandId: string;
@@ -117,6 +118,8 @@ export class SendingGateService {
       };
       if (!config) block('email_provider_not_set');
       else if (config.mode === 'live' && config.status !== 'connected') block('email_provider_not_connected');
+      // M20-14: promotional email of a brand paused for its complaint or bounce rate (transactional goes on).
+      if (config?.promo_paused_at && pausesCategory(input.category)) block('email_promotional_paused');
       if (!domain) block('email_from_domain_unknown');
       else if (!decision.sandbox && domain.status !== 'verified') block('email_domain_unverified');
 

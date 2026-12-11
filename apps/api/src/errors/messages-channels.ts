@@ -96,4 +96,24 @@ export const CHANNEL_MESSAGES = {
     ar: 'الاتصالات الفعلية بمنصات الإعلانات متوقفة على هذا الخادم، لذلك تعذّر إكمال الربط. لم يُرسَل شيء إلى المنصة.',
     hi: 'इस सर्वर पर विज्ञापन प्लेटफ़ॉर्म से लाइव कॉल बंद हैं, इसलिए कनेक्शन पूरा नहीं हो सका। प्लेटफ़ॉर्म को कुछ नहीं भेजा गया।',
   },
+  email_promotional_paused: {
+    en: 'Promotional email for this brand is paused because of its complaint or bounce rate. Transactional email still goes out. An Owner or Marketing manager can resume it in Settings › Sending › Deliverability.',
+    ar: 'البريد الترويجي لهذه العلامة التجارية متوقف مؤقتًا بسبب معدل الشكاوى أو الارتداد. ما زال البريد التشغيلي يُرسل. يمكن للمالك أو مدير التسويق استئنافه من الإعدادات › الإرسال › قابلية التسليم.',
+    hi: 'शिकायत या बाउंस दर के कारण इस ब्रांड का प्रचार ईमेल रुका हुआ है। लेन-देन वाला ईमेल अब भी जाता है। कोई Owner या मार्केटिंग मैनेजर इसे सेटिंग्स › भेजना › डिलीवरेबिलिटी में फिर शुरू कर सकता है।',
+  },
+  deliverability_not_paused: {
+    en: 'Promotional email for this brand is not paused.',
+    ar: 'البريد الترويجي لهذه العلامة التجارية غير متوقف.',
+    hi: 'इस ब्रांड का प्रचार ईमेल रुका हुआ नहीं है।',
+  },
+  deliverability_practice_only: {
+    en: 'Simulated provider events can only be added to a practice email set-up on this computer or the test site.',
+    ar: 'لا يمكن إضافة أحداث مزوّد محاكاة إلا إلى إعداد بريد تجريبي على هذا الجهاز أو الموقع التجريبي.',
+    hi: 'सिम्युलेटेड प्रदाता इवेंट सिर्फ़ इस कंप्यूटर या टेस्ट साइट पर अभ्यास ईमेल सेट-अप में जोड़े जा सकते हैं।',
+  },
+  deliverability_pool_needs_dedicated: {
+    en: 'An IP or pool name is only kept for a dedicated IP. Choose a dedicated IP in the brand’s email set-up first.',
+    ar: 'يُحفظ اسم عنوان IP أو المجموعة لعنوان IP مخصّص فقط. اختر عنوان IP مخصّصًا في إعداد البريد للعلامة التجارية أولًا.',
+    hi: 'IP या पूल का नाम सिर्फ़ समर्पित IP के लिए रखा जाता है। पहले ब्रांड के ईमेल सेट-अप में समर्पित IP चुनें।',
+  },
 } as const;

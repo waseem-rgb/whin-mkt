@@ -206,6 +206,24 @@ Sign in as the Owner of Lotus Retail.
 
 ---
 
+## M20-14 · Deliverability: warm-up, rates, the promotional pause
+
+Sign in as the Owner of Lotus Retail.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 14.1 | Open **Settings → Channels → Email** for Lotus Kids; choose **Dedicated IP**, save. Add a sending domain and verify it (the practice DNS check). | The domain shows a warm-up: day 1 of 14, **50** emails today. | | |
+| 14.2 | Send a promotional email to a segment of more than 50 people from Lotus Kids today. | 50 go out today; the rest show **Waiting** and go out tomorrow (none are dropped). | | |
+| 14.3 | Open **Settings → Sending → Deliverability**. | Each brand with an email set-up: sent, delivered, hard bounces and complaints for 7 days, the IP (Dedicated for Lotus Kids), the domain's warm-up day and today's cap, Google and Microsoft reputation (practice feed), WhatsApp quality and SMS delivered. | | |
+| 14.4 | For Lotus Kids type the pool name `whin-lotus-1` and **Save IP**. | "IP saved"; the IP line reads "Dedicated: whin-lotus-1"; the audit log has it. | | |
+| 14.5 | For a practice set-up click **Simulate 1,000 emails with 5 complaints**. | Complaints 0.5 % "over the pause line"; the brand shows **Promotional email paused: complaints**; reputation turns Bad / Red. | | |
+| 14.6 | Open the **Inbox** (as the Owner, then as the Marketing manager). | "Promotional email paused" with the rate and the pause line. A Marketer does not see it. | | |
+| 14.7 | Try to send a promotional email from that brand. Then send a transactional one. | The promotional send is refused ("paused for its complaint or bounce rate"); the transactional one goes. | | |
+| 14.8 | Back in Deliverability click **Resume promotional email**. | "Promotional email resumed"; the counts start afresh; the Inbox alert is closed; the audit log has *pause* (system) and *resume* (you). | | |
+| 14.9 | Switch to Arabic, then Hindi. | The card is translated; Arabic reads right to left; numbers keep the company's grouping. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.
