@@ -243,6 +243,7 @@
   "predict.recompute": "Recompute now",
   "predict.recomputed": "Predictions recomputed.",
   "predict.refusal.modelDidNotFit": "The data did not give a usable model (for example, every customer behaves the same). It will try again tomorrow.",
+  "predict.refusal.modelTooLarge": "The model came out too large to keep ({have} characters; the most is {need}), so it was not saved. It will try again tomorrow.",
   "predict.refusal.tooFewCustomers": "Needs purchases from at least {need} customers with profiling consent; there are {have}.",
   "predict.refusal.tooFewCustomersWithProducts": "Needs at least {need} customers whose purchases name the product; there are {have}.",
   "predict.refusal.tooFewDiscountedPurchases": "Needs at least {need} purchases that recorded a discount or coupon; there are {have}. Store connectors and manual purchases can record them.",

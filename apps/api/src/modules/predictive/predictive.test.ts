@@ -3,7 +3,7 @@
 // another company's data and erasure.
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
@@ -141,6 +141,30 @@ describe('Predictive 2 (M24)', () => {
     await marketer.post('/v1/predictions/recompute').expect(403);
     const overview = (await marketer.get('/v1/predictions').expect(200)).body;
     expect(overview.can).toEqual({ recompute: false, seeContacts: true, lookalikes: true, campaignForecast: true });
+  });
+
+  it('one model failing to refit keeps its previous version and does not lose the others (review issue 5)', async () => {
+    const models = async () => Object.fromEntries((await asAdmin(async (client) => (await client.query<{ kind: string; version: number }>(`SELECT kind, version FROM predict.value_models WHERE tenant_id = $1 AND status = 'active'`, [LOTUS_ID])).rows)).map((row) => [row.kind, row.version]));
+    const before = await models();
+    const fit = (predictive as unknown as { fit: (kind: string, data: unknown) => unknown }).fit.bind(predictive);
+    const spy = vi.spyOn(predictive as unknown as { fit: (kind: string, data: unknown) => unknown }, 'fit').mockImplementation((kind: string, data: unknown) => {
+      if (kind === 'affinity') throw new Error('affinity broke');
+      return fit(kind, data);
+    });
+    try {
+      await owner.post('/v1/predictions/recompute').expect(200);
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await models();
+    expect(after.affinity).toBe(before.affinity);
+    expect(after.clv).toBe(before.clv! + 1);
+    expect(after.next_purchase).toBe(before.next_purchase! + 1);
+    // The values were still written with the kept affinity model.
+    const affinityId = await asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM predict.value_models WHERE tenant_id = $1 AND kind = 'affinity' AND status = 'active'`, [LOTUS_ID])).rows[0]!.id);
+    const using = await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.customer_values WHERE tenant_id = $1 AND affinity_model_id = $2`, [LOTUS_ID, affinityId])).rowCount);
+    const fitted = (await owner.get('/v1/predictions').expect(200)).body.models.affinity.outcome === 'fitted';
+    if (fitted) expect(using).toBeGreaterThan(0);
   });
 
   it('withdrawn profiling consent or erasure removes the person’s values; the daily job runs once a day', async () => {

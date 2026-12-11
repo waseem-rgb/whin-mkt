@@ -2,7 +2,7 @@
 // suggestions with reasons, leave-last-out holdout against best sellers) and discount sensitivity
 // (shrinkage, bands, AUC holdout) — and each one's refusals.
 import { describe, expect, it } from 'vitest';
-import { fitAffinity, favouriteOf, productKey, type ProductHistory, suggestionsFor } from './affinity-rules.js';
+import { fitAffinity, favouriteOf, MAX_PAIRS_PER_PRODUCT, MAX_PRODUCTS, PARAMS_BUDGET, productKey, type ProductHistory, suggestionsFor } from './affinity-rules.js';
 import type { History } from './clv-rules.js';
 import { type DealHistory, fitDiscount, sensitivityOf, usedDiscount } from './discount-rules.js';
 import { fitNextPurchase, nextPurchaseOf } from './next-purchase-rules.js';
@@ -72,6 +72,24 @@ describe('Product affinity (M24-02)', () => {
     expect(fitAffinity(histories.slice(0, 10))).toMatchObject({ outcome: 'refused', refusal: { code: 'too_few_customers_with_products', have: 10, need: 30 } });
     const single = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, purchases: [{ day: 1, product: 'Only thing' }, { day: 2, product: `Unique ${i}` }] }));
     expect(fitAffinity(single)).toMatchObject({ outcome: 'refused', refusal: { code: 'too_few_products', have: 1, need: 3 } });
+  });
+
+  it('300 products and 2,000 customers: the model stays well under its 200,000-character column (review issue 5)', () => {
+    const rand = random(5);
+    const name = (n: number) => `Handwoven cotton product number ${n} in the long catalogue name style`;
+    const big: ProductHistory[] = Array.from({ length: 2000 }, (_, i) => ({ id: `b${i}`, purchases: Array.from({ length: 12 }, (_, n) => ({ day: n + 1, product: name(Math.floor(rand() * 300)) })) }));
+    const fit = fitAffinity(big);
+    expect(fit.outcome).toBe('fitted');
+    if (fit.outcome !== 'fitted') return;
+    expect(JSON.stringify(fit.params).length).toBeLessThanOrEqual(PARAMS_BUDGET);
+    expect(Object.keys(fit.params.counts).length).toBeLessThanOrEqual(MAX_PRODUCTS);
+    // Each product keeps at most its strongest pairs (a pair stays when strong for either side).
+    const per = new Map<string, number>();
+    for (const key of Object.keys(fit.params.pairs)) for (const product of key.split('\u0001')) per.set(product, (per.get(product) ?? 0) + 1);
+    expect(Object.keys(fit.params.pairs).length).toBeLessThanOrEqual(MAX_PRODUCTS * MAX_PAIRS_PER_PRODUCT);
+    expect(Object.keys(fit.params.pairs).length).toBeGreaterThan(0);
+    // Still suggests from what is kept.
+    expect(suggestionsFor(fit.params, new Set([productKey(name(1))])).length).toBeGreaterThan(0);
   });
 });
 
