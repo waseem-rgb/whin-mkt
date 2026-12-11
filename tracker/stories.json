@@ -3516,7 +3516,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M22-07-reverse-etl-and-audiences-as-table-plus-",
    "startedAt": "2026-12-11",

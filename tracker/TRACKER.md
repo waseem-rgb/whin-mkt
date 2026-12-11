@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 147 of 148 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 147
+**Progress:** 147 of 148 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 147
 
 ## Modules
 
@@ -336,7 +336,7 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-04 | Payment connectors: Razorpay and Stripe | Must | L | Done | `fix/M22-04-a-payment-recorded-once-whatever-its-lat` | 2026-12-11 |
 | M22-05 | Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile | Must | M | Done | `story/M22-05-support-connectors-zendesk-freshdesk-int` | 2026-12-11 |
 | M22-06 | Analytics connectors: GA4 and Segment | Must | M | Done | `story/M22-06-analytics-connectors-ga4-and-segment` | 2026-12-11 |
-| M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | Fixing | `fix/M22-07-reverse-etl-and-audiences-as-table-plus-` | 2026-12-11 |
+| M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | Built | `fix/M22-07-reverse-etl-and-audiences-as-table-plus-` | 2026-12-11 |
 | M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | Done | `fix/M22-08-chat-acts-only-as-the-caller-s-own-link-` | 2026-12-11 |
 | M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Done | `story/M22-09-public-rest-api-v1-with-scoped-keys-read` | 2026-12-11 |
 | M22-10 | App marketplace and partner connector SDK | Must | M | Done | `story/M22-10-app-marketplace-and-partner-connector-sd` | 2026-12-11 |
