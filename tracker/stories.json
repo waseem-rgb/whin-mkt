@@ -305,6 +305,17 @@
    "review": "docs/reviews/M22-review.md",
    "handTest": "docs/testing/M22-integrations-hub.md",
    "closedAt": null
+  },
+  {
+   "id": "M24",
+   "name": "Predictive 2",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "Predictions computed in-house on the company's own data, each explainable and honest about its accuracy: customer lifetime value (BG/NBD + Gamma-Gamma), next purchase date, product affinity, discount sensitivity, best channel per person, revenue forecasts for quarters and campaigns, lookalike audiences from top customers, plain-language SHAP-style explanations, predictions as segment filters and journey conditions, and accuracy measured on a holdout. A model with too little data refuses to predict and says what is missing. Only people with profiling consent are predicted.",
+   "status": "Not started",
+   "review": "docs/reviews/M24-review.md",
+   "handTest": "docs/testing/M24-predictive-2.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -3590,6 +3601,161 @@
    "doneAt": "2026-12-11",
    "commit": "7c7b96f",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M24-01",
+   "module": "M24",
+   "title": "Customer lifetime value (BG/NBD + Gamma-Gamma)",
+   "story": "As a marketing manager, I want each customer's expected value over the next 12 months, worked out from our own purchases, so that I can spend more on the customers worth most and see how sure the model is.",
+   "acceptance": [
+    "A Predictions screen (scores:view, checked in the API) shows the lifetime-value model per company: method BG/NBD for how often and how long people keep buying and Gamma-Gamma for how much they spend, fitted by maximum likelihood on the company's own purchases in its currency (purchases in other currencies are left out and counted), only from people with profiling consent; the same data always gives the same model",
+    "Each predicted customer gets: chance still active, expected purchases and expected spend in the next 12 months (decimal money, never a float in the database), and a band (top 20%, middle, bottom 30%); the profile shows them with the date computed",
+    "Accuracy on a holdout: the model is first fitted on purchases up to a cut-off 180 days ago and checked on what people really bought after it (total predicted vs actual purchases, mean absolute error per person, and the same for a naive 'same rate as before' baseline); the screen shows these numbers, never invented ones",
+    "With too little data (fewer than 50 customers, fewer than 10 repeat buyers, or under a year of history for the holdout) the model refuses: no values are written and the screen says what is missing in EN/AR/HI",
+    "Values are recomputed daily by a registered loop through the job queue (one company at a time, idempotent per day) and on 'Recompute now' (scores:train); each fit is versioned and audited (who or the system, method, counts, holdout figures); erasure or withdrawn profiling consent removes the person's values at the next run"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
+  },
+  {
+   "id": "M24-02",
+   "module": "M24",
+   "title": "Next purchase date, product affinity, discount sensitivity",
+   "story": "As a marketer, I want to know when each customer is likely to buy again, what else they are likely to want and whether they buy mainly on discount, so that I can time and shape offers without giving away margin.",
+   "acceptance": [
+    "Next purchase: for people with at least two purchases, the expected date is the last purchase plus their typical gap, pulled towards the company's typical gap when they have few purchases (shrinkage), with a window; people past their window are marked Overdue; holdout check: share of real next purchases inside the predicted window and mean error in days",
+    "Product affinity: from the product names on purchases (store connectors and manual purchases), products bought together across customers give a lift score; each person gets up to 3 products they have not bought yet with the products that led to them; products bought by fewer than 3 customers are not used; holdout check: hide each customer's last product and measure the hit rate of the top 3 against simply suggesting the best sellers",
+    "Discount sensitivity: the share of a person's purchases that used a discount or coupon (recorded by store connectors and on manual purchases), shrunk towards the company's share, as High / Medium / Low; people with fewer than 2 purchases get none; holdout check: how well it ranks discounted purchases after the cut-off (AUC)",
+    "Each measure refuses with too little data (shown with what is missing, EN/AR/HI) and writes nothing; only people with profiling consent; all three show on the profile and on the Predictions screen with their holdout figures; computed in the same daily run and audited with it"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
+  },
+  {
+   "id": "M24-03",
+   "module": "M24",
+   "title": "Lookalike audiences from top customers",
+   "story": "As a marketing manager, I want an audience of people who behave like my best customers, so that I can reach likely buyers instead of everyone.",
+   "acceptance": [
+    "Make a lookalike (segments:edit and scores:view, checked in the API) from a seed: the top 10% or 20% of customers by lifetime value, or a list or segment; a seed under 20 people is refused",
+    "Candidates are active contacts with profiling consent who are not in the seed; each gets a similarity from the same behaviour signals as the scores (no protected or sensitive attribute), standardised, with the top signals that make them similar",
+    "The result is saved as a list of the chosen size (at most 5,000), usable in campaigns and ad audiences like any list; refreshing re-ranks it",
+    "Accuracy on holdout: a quarter of the seed is held out and the screen shows what share of them land in the audience compared with chance (lift)",
+    "Create, refresh and delete are audited; another company's lookalikes are never visible"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
+  },
+  {
+   "id": "M24-04",
+   "module": "M24",
+   "title": "Revenue forecast for campaigns and quarters",
+   "story": "As a marketing manager, I want a forecast of revenue for this and next quarter and for a planned campaign, with a range, so that I can plan budgets with honest numbers.",
+   "acceptance": [
+    "Quarter forecast from the company's monthly purchase revenue minus refunds in its currency: Holt-Winters with yearly seasonality when there are 24 months, Holt's trend otherwise from 6 months, refused below 6 months; this quarter shows actual so far plus the forecast rest; each month and quarter has an 80% range",
+    "Holdout: the last 3 full months are forecast from the months before them and compared with what happened (mean absolute percentage error) next to a naive forecast (same as last month); the screen shows both",
+    "Campaign forecast for a draft or scheduled campaign (campaigns:view): its audience size times the revenue per recipient of the company's past sent campaigns on the same channel, with a low-high range from those campaigns; refused with fewer than 3 past campaigns on that channel",
+    "Numbers are decimal money in the company currency, formatted per language; forecasts are computed on request and cached for an hour, cleared when a new fit runs"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
+  },
+  {
+   "id": "M24-05",
+   "module": "M24",
+   "title": "Best channel per person",
+   "story": "As a marketer, I want to know which channel each customer answers best on, so that journeys and campaigns reach them where they respond.",
+   "acceptance": [
+    "For each person with profiling consent: the response rate per channel (email, WhatsApp, SMS, push) from messages sent and their opens, clicks and replies in the last 180 days, shrunk towards the company's rate for that channel; the best channel is the highest one the person can be reached on now (consent given and an address)",
+    "The reasons in plain words (for example 'Replied to 3 of 5 WhatsApp messages; opened 1 of 10 emails'); people with too few messages get the company's best reachable channel, marked as such",
+    "Holdout: the best channel is worked out from data before the last 30 days and checked against the channel people really responded on after it, next to always choosing the company's best channel",
+    "Shown on the profile and on the Predictions screen with how many people are best reached on each channel; refused with too little sending data"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
+  },
+  {
+   "id": "M24-06",
+   "module": "M24",
+   "title": "Plain-language explanations (SHAP-style)",
+   "story": "As a marketer, I want to see why a prediction is what it is, in plain words, so that I can trust it and explain it to others.",
+   "acceptance": [
+    "For conversion and churn scores the explanation splits the score into each signal's share against the average person (exact Shapley values for the linear model), and for lifetime value and next purchase into the share of each input (how often, how recently, how long a customer, how much they spend) against the company's typical customer (exact Shapley values over the inputs)",
+    "The profile shows a 'Why?' panel: the starting point (average), each signal's push up or down in points or money, largest first, and the result; each line in EN/AR/HI words with the person's real value; the shares add up to the result",
+    "Explanations are only for people with profiling consent and need scores:view; nothing is shown for a model that refused"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
+  },
+  {
+   "id": "M24-07",
+   "module": "M24",
+   "title": "Predictions as segment filters and journey conditions; accuracy on holdout",
+   "story": "As a marketer, I want to build segments and journey branches on predictions and see one page of how accurate each model is, so that automation uses predictions I can trust.",
+   "acceptance": [
+    "Segments: a 'Prediction' condition: lifetime-value band or amount range, chance still active, next purchase within N days or overdue, discount sensitivity band, best channel, likely to want a product; only people with profiling consent match; only people with scores:view may preview or save one (as with score conditions)",
+    "Journeys: a branch and goal condition on the same predictions, read when the person reaches the step",
+    "An Accuracy tab lists every model with its holdout figures next to its baseline (conversion and churn AUC, lifetime-value error, next-purchase hit rate, affinity hit rate, discount AUC, best-channel hit rate, forecast error, lookalike lift), the data it used, when it was fitted, and 'Not enough data' with the reason where a model refused",
+    "EN/AR/HI, RTL, light/dark and 1440/834/390 on every new screen; hand-test guide docs/testing/M24-predictive-2.md"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2."
   }
  ]
 }
