@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 153 of 155 stories done (99%) · To do: 1 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 153
+**Progress:** 153 of 155 stories done (99%) · To do: 0 · In progress: 2 · Built: 0 · In review: 0 · Fixing: 0 · Done: 153
 
 ## Modules
 
@@ -354,4 +354,4 @@ Predictions computed in-house on the company's own data, each explainable and ho
 | M24-04 | Revenue forecast for campaigns and quarters | Must | M | Done | `story/M24-04-revenue-forecast-for-campaigns-and-quart` | 2026-12-11 |
 | M24-05 | Best channel per person | Must | M | Done | `story/M24-05-best-channel-per-person` | 2026-12-11 |
 | M24-06 | Plain-language explanations (SHAP-style) | Must | M | In progress | `story/M24-06-plain-language-explanations-shap-style` |  |
-| M24-07 | Predictions as segment filters and journey conditions; accuracy on holdout | Must | M | To do |  |  |
+| M24-07 | Predictions as segment filters and journey conditions; accuracy on holdout | Must | M | In progress | `story/M24-07-predictions-as-segment-filters-and-journ` |  |
