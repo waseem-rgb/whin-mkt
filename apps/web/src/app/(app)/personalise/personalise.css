@@ -42,3 +42,12 @@
   display: grid;
   gap: var(--sp-1);
 }
+
+.personal-snippet {
+  overflow-x: auto;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  font-size: 0.85em;
+  white-space: pre;
+}

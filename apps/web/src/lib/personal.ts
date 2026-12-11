@@ -59,3 +59,8 @@ export type RecoModel = {
 export type RecoOverview = { products: Product[]; settings: { marginWeight: number; controlPct: number }; inUse: number | null; model: RecoModel | null; can: { edit: boolean; train: boolean; contacts: boolean } };
 export type Recommended = { key: string; name: string; url: string | null; imageUrl: string | null; price: string | null; currency: string | null; because: string[] };
 export type PersonReco = { arm: 'personal' | 'control' | 'default'; fitted: boolean; items: Recommended[] };
+
+// M26-04 placements on websites and apps.
+export type PlacementKind = 'banner' | 'popup' | 'product_sort';
+export const PLACEMENT_KINDS: PlacementKind[] = ['banner', 'popup', 'product_sort'];
+export type Placement = { id: string; brandId: string; name: string; kind: PlacementKind; page: string; blockId: string | null; category: 'promotional' | 'service'; everyDays: number; controlPct: number; status: Status; seen: { people: number; control: number } };

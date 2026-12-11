@@ -4,6 +4,7 @@ import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { BlocksService } from './blocks.service.js';
 import { OffersService } from './offers.service.js';
+import { PageService } from './page.service.js';
 import { RecoService } from './reco.service.js';
 
 /** M26 Personalise (campaigns:view reads; content:edit changes, audited; previews need contacts:view too). */
@@ -13,6 +14,7 @@ export class PersonalController {
     @Inject(BlocksService) private readonly blocks: BlocksService,
     @Inject(OffersService) private readonly offers: OffersService,
     @Inject(RecoService) private readonly reco: RecoService,
+    @Inject(PageService) private readonly pages: PageService,
   ) {}
 
   @Get('options')
@@ -149,6 +151,32 @@ export class PersonalController {
   recoForPerson(@CurrentCompany() company: CompanyContext, @Query('contact') contact?: string) {
     return this.reco.forContact(company, contact);
   }
+
+  // M26-04 placements on websites and apps.
+  @Get('placements')
+  @RequirePermission('campaigns:view')
+  placements(@CurrentCompany() company: CompanyContext) {
+    return this.pages.list(company);
+  }
+
+  @Post('placements')
+  @RequirePermission('content:edit')
+  createPlacement(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.pages.create(company, body);
+  }
+
+  @Put('placements/:id')
+  @RequirePermission('content:edit')
+  updatePlacement(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.pages.update(company, id, body);
+  }
+
+  @Post('placements/:id/status')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  placementStatus(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.pages.setStatus(company, id, body);
+  }
 }
 
 /** M26: the SDK's personalisation endpoints (brand write key; any site or app may call them). */
@@ -158,6 +186,7 @@ export class PublicPersonalController {
     @Inject(BlocksService) private readonly blocks: BlocksService,
     @Inject(OffersService) private readonly offers: OffersService,
     @Inject(RecoService) private readonly reco: RecoService,
+    @Inject(PageService) private readonly pages: PageService,
   ) {}
 
   static cors(response: Response): void {
@@ -174,7 +203,7 @@ export class PublicPersonalController {
     return { authorization: typeof auth === 'string' ? auth : undefined, clientIp: typeof ip === 'string' ? ip : null, userAgent: typeof agent === 'string' ? agent : null };
   }
 
-  @Options(['block', 'offer', 'recommendations'])
+  @Options(['block', 'offer', 'recommendations', 'personalise'])
   @Public()
   preflight(@Res() response: Response) {
     PublicPersonalController.cors(response);
@@ -203,5 +232,13 @@ export class PublicPersonalController {
   recommendations(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
     PublicPersonalController.cors(response);
     return this.reco.fetch(body, PublicPersonalController.meta(request));
+  }
+
+  @Post('personalise')
+  @Public()
+  @HttpCode(200)
+  personalise(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    PublicPersonalController.cors(response);
+    return this.pages.personalise(body, PublicPersonalController.meta(request));
   }
 }

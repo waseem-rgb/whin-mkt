@@ -226,9 +226,11 @@ describe('roles and permissions (M00-05)', () => {
         'OPTIONS /v1/public/cdp/block',
         'OPTIONS /v1/public/cdp/offer',
         'OPTIONS /v1/public/cdp/recommendations',
+        'OPTIONS /v1/public/cdp/personalise',
         'POST /v1/public/cdp/block',
         'POST /v1/public/cdp/offer',
         'POST /v1/public/cdp/recommendations',
+        'POST /v1/public/cdp/personalise',
         // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
         'POST /v1/public/connector-webhooks/:connectionId',
         // M22-09: the public API v1: an API key in the Authorization header, checked per call.
