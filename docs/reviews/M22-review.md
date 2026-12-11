@@ -68,14 +68,14 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | M22-08 | Major | Anyone with integrations:manage can approve as another person through the practice chat endpoint (any chatUserId accepted; linked ids visible to integrations:view). Confirmed by probe: manager approved as owner. (hub-chat.service.ts simulate/view) | | Open |
-| 2 | M22-03/04 | Major | The same order or payment can be recorded as a purchase twice (counted not sticky: processing → cancelled → processing gives 2 purchases; captured → failed → captured likewise). Event-id headers are unsigned, so replays with a new id add to it. (hub-commerce.service.ts keep) | | Open |
-| 3 | M22-08 | Major | Acceptance criteria not built and not recorded: no /whin inbox count command; insight alerts never posted. (hub-chat.service.ts) | | Open |
-| 4 | M22-01/08 | Minor | Reconnect overwrites the live row before success: settings replaced (Slack/Teams alert channel and flags erased); mode changes while status stays connected. (hub.service.ts startOAuth/connectWithKeys) | | Open |
-| 5 | M22-01 | Minor | WD-260: when a record matches an existing person, fillBlanks copies email/phone without the erased-value (tombstone) check. (hub-records.service.ts) | | Open |
-| 6 | M22-07 | Minor | Reverse ETL is a free-text query with a keyword blocklist, not the table + filter with bound values in the acceptance criteria; WD-266 records it but the story was not updated; blocklist misses SELECT … INTO. | | Open |
-| 7 | M22-09 | Nit | Public API: { source: 'api', ...input } lets a key holder set source to a connector slug. (open-api.service.ts) | | Open |
-| 8 | M22-10 | Nit | Installing a partner app does not check the company's data region (processingAllowed) although apps process data in EU/US. (marketplace.service.ts) | | Open |
+| 1 | M22-08 | Major | Anyone with integrations:manage can approve as another person through the practice chat endpoint (any chatUserId accepted; linked ids visible to integrations:view). Confirmed by probe: manager approved as owner. (hub-chat.service.ts simulate/view) | 215afca (fix round 1) | Fixed |
+| 2 | M22-03/04 | Major | The same order or payment can be recorded as a purchase twice (counted not sticky: processing → cancelled → processing gives 2 purchases; captured → failed → captured likewise). Event-id headers are unsigned, so replays with a new id add to it. (hub-commerce.service.ts keep) | b2c2324 (fix round 1) | Fixed |
+| 3 | M22-08 | Major | Acceptance criteria not built and not recorded: no /whin inbox count command; insight alerts never posted. (hub-chat.service.ts) | 215afca (fix round 1) | Fixed |
+| 4 | M22-01/08 | Minor | Reconnect overwrites the live row before success: settings replaced (Slack/Teams alert channel and flags erased); mode changes while status stays connected. (hub.service.ts startOAuth/connectWithKeys) | bab5a3b (fix round 1) | Fixed |
+| 5 | M22-01 | Minor | WD-260: when a record matches an existing person, fillBlanks copies email/phone without the erased-value (tombstone) check. (hub-records.service.ts) | bab5a3b (fix round 1) | Fixed |
+| 6 | M22-07 | Minor | Reverse ETL is a free-text query with a keyword blocklist, not the table + filter with bound values in the acceptance criteria; WD-266 records it but the story was not updated; blocklist misses SELECT … INTO. | 03609fe (fix round 1) | Fixed |
+| 7 | M22-09 | Nit | Public API: { source: 'api', ...input } lets a key holder set source to a connector slug. (open-api.service.ts) | 26c3f45 (fix round 1) | Fixed |
+| 8 | M22-10 | Nit | Installing a partner app does not check the company's data region (processingAllowed) although apps process data in EU/US. (marketplace.service.ts) | 81ed54b (fix round 1) | Fixed |
 
 ## Decision
 
