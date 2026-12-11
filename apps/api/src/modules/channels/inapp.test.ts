@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { Database } from '../../database/database.js';
@@ -86,6 +86,18 @@ describe('M20-06 in-app messages', () => {
   });
 
   it('a promotional message needs in-app consent; a segment limits who gets it; an ended message stays as it was', async () => {
+    // India's promotional window (10:00–21:00 IST): the clock is set to the last noon in India so the
+    // test does not depend on the hour it runs (only Date is faked; timers stay real).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(lastNoonInIndia(new Date()));
+    try {
+      await promotionalCase();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  async function promotionalCase() {
     const promo = (await owner.post('/v1/inapp/messages').send({ brandId: brand, name: 'Promo banner', category: 'promotional', content: { en: { title: 'Sale', text: 'Big sale' } } }).expect(201)).body;
     await owner.post(`/v1/inapp/messages/${promo.id}/status`).send({ status: 'live' }).expect(200);
     // No in-app consent yet: held (asked again next time), nothing given.
@@ -100,5 +112,11 @@ describe('M20-06 in-app messages', () => {
     expect((await pub('in-app', { userId }).expect(200)).body.messages).toEqual([]);
     await owner.post(`/v1/inapp/messages/${listed.id}/status`).send({ status: 'ended' }).expect(200);
     expect((await owner.put(`/v1/inapp/messages/${listed.id}`).send({ name: 'Changed' }).expect(409)).body.error.code).toBe('inapp_message_ended');
-  });
+  }
 });
+
+/** 12:00 in India (06:30 UTC) today, or yesterday when it is not yet noon there: always in the past. */
+function lastNoonInIndia(now: Date): Date {
+  const noon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 6, 30));
+  return noon.getTime() <= now.getTime() ? noon : new Date(noon.getTime() - 86_400_000);
+}
