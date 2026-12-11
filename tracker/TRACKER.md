@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 156 of 166 stories done (94%) · To do: 9 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 156
+**Progress:** 157 of 166 stories done (95%) · To do: 9 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 157
 
 ## Modules
 
@@ -32,7 +32,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
-| M23 | AI Content Studio 2 | P5 | Building | 1/11 | █░░░░░░░░░ 9% | — | [guide](../docs/testing/M23-content-studio-2.md) |
+| M23 | AI Content Studio 2 | P5 | Building | 2/11 | ██░░░░░░░░ 18% | — | [guide](../docs/testing/M23-content-studio-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -364,7 +364,7 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M23-01 | Ad copy, blogs, landing pages and video scripts | Must | L | Done | `story/M23-01-ad-copy-blogs-landing-pages-and-video-sc` | 2026-12-11 |
-| M23-02 | Product descriptions from the catalogue | Must | M | Built | `story/M23-02-product-descriptions-from-the-catalogue` |  |
+| M23-02 | Product descriptions from the catalogue | Must | M | Done | `story/M23-02-product-descriptions-from-the-catalogue` | 2026-12-11 |
 | M23-03 | Images: generate, edit, resize to every ad format, brand checker | Must | L | To do |  |  |
 | M23-04 | Short video: reels, UGC-style ads and animated banners | Must | L | To do |  |  |
 | M23-05 | Voice-overs in many languages | Must | M | To do |  |  |
