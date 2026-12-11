@@ -68,8 +68,36 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M22-08 | Major | Anyone with integrations:manage can approve as another person through the practice chat endpoint (any chatUserId accepted; linked ids visible to integrations:view). Confirmed by probe: manager approved as owner. (hub-chat.service.ts simulate/view) | | Open |
+| 2 | M22-03/04 | Major | The same order or payment can be recorded as a purchase twice (counted not sticky: processing → cancelled → processing gives 2 purchases; captured → failed → captured likewise). Event-id headers are unsigned, so replays with a new id add to it. (hub-commerce.service.ts keep) | | Open |
+| 3 | M22-08 | Major | Acceptance criteria not built and not recorded: no /whin inbox count command; insight alerts never posted. (hub-chat.service.ts) | | Open |
+| 4 | M22-01/08 | Minor | Reconnect overwrites the live row before success: settings replaced (Slack/Teams alert channel and flags erased); mode changes while status stays connected. (hub.service.ts startOAuth/connectWithKeys) | | Open |
+| 5 | M22-01 | Minor | WD-260: when a record matches an existing person, fillBlanks copies email/phone without the erased-value (tombstone) check. (hub-records.service.ts) | | Open |
+| 6 | M22-07 | Minor | Reverse ETL is a free-text query with a keyword blocklist, not the table + filter with bound values in the acceptance criteria; WD-266 records it but the story was not updated; blocklist misses SELECT … INTO. | | Open |
+| 7 | M22-09 | Nit | Public API: { source: 'api', ...input } lets a key holder set source to a connector slug. (open-api.service.ts) | | Open |
+| 8 | M22-10 | Nit | Installing a partner app does not check the company's data region (processingAllowed) although apps process data in EU/US. (marketplace.service.ts) | | Open |
 
 ## Decision
 
 Change the line at the top to `Result: Passed` only when no Blocker or Major issue is open and the hand test has passed.
+
+## Review summary (fresh reviewer, 11 Dec 2026, main 861ec0e)
+
+3 major, 3 minor, 2 nit.
+
+Checked and passed:
+- RLS on all 10 new tables; the four SECURITY DEFINER functions return only a tenant id, or the sealed secret for an unguessable connection id.
+- Webhook signatures are compared in constant time, with time windows, a 256 KB limit and rate limits; a bad signature stores nothing.
+- Credentials are sealed, only the last 4 characters are shown, and they are erased on disconnect.
+- OAuth state is hashed, single-use, lasts 15 minutes and is checked against the company.
+- API keys are stored as SHA-256, scopes are narrowed to the maker's role, keys are revoked and expire, and they are rate-limited.
+- GraphQL is read-only, with depth 4, cost 5000 and per-field scopes.
+- The /v1/open same-origin exemption is narrow.
+- Chat action tokens are HMAC-signed and expire after 72 hours; link codes are hashed and single-use.
+- Marketplace consent must match the app's scopes exactly.
+- Tickets never create contacts, consent is never taken from providers, and erasure reaches hub_records.
+- EN/AR/HI text is complete and the UI uses tokens.
+
+Tests: hub, open-api, marketplace and cdp 150 passed; connector-sdk 8 passed; API typecheck clean.
+
+Residual: live adapters untested (WD-259); GraphQL call cost could later count against the key's limit.
