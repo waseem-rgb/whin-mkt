@@ -30,7 +30,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
-| M22 | Integrations hub | P5 | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
+| M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -324,19 +324,19 @@ One profile per customer from every source: a public Events API with per-company
 | M21-07 | AI profile summary | Must | M | Done | `fix/M21-07-digits-and-stale-cached-summary` | 2026-12-11 |
 | M21-08 | Speed tests: lookup, real-time refresh, batch | Must | M | Done | `story/M21-08-speed-tests-lookup-real-time-refresh-bat` | 2026-12-11 |
 
-## M22 · Integrations hub — In review
+## M22 · Integrations hub — Fixing
 
 One connector framework (OAuth or keys stored encrypted, sync jobs with retries, a field-mapping screen, signed provider webhooks) and the first connectors on it: Salesforce, HubSpot, Zoho and WHIN-CRM live; Shopify, WooCommerce, Magento; Razorpay, Stripe; Zendesk, Freshdesk, Intercom; GA4, Segment; Snowflake, BigQuery, Databricks with reverse ETL and warehouse audiences; Slack and Teams alerts and approvals; a versioned public REST API with scoped keys and a read-only GraphQL; an app marketplace and a partner connector SDK. Every connector has a local mock; live adapters wait for the owner's sandbox accounts.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | Done | `story/M22-01-connector-framework-connect-sync-with-re` | 2026-12-11 |
+| M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | Done | `fix/M22-01-reconnect-changes-nothing-until-it-succe` | 2026-12-11 |
 | M22-02 | CRM connectors: Salesforce, HubSpot, Zoho; WHIN-CRM live | Must | L | Done | `story/M22-02-crm-connectors-salesforce-hubspot-zoho-w` | 2026-12-11 |
-| M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | Done | `story/M22-03-store-connectors-shopify-woocommerce-mag` | 2026-12-11 |
-| M22-04 | Payment connectors: Razorpay and Stripe | Must | L | Done | `story/M22-04-payment-connectors-razorpay-and-stripe` | 2026-12-11 |
+| M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | Done | `fix/M22-03-an-order-counted-once-whatever-its-later` | 2026-12-11 |
+| M22-04 | Payment connectors: Razorpay and Stripe | Must | L | Done | `fix/M22-04-a-payment-recorded-once-whatever-its-lat` | 2026-12-11 |
 | M22-05 | Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile | Must | M | Done | `story/M22-05-support-connectors-zendesk-freshdesk-int` | 2026-12-11 |
 | M22-06 | Analytics connectors: GA4 and Segment | Must | M | Done | `story/M22-06-analytics-connectors-ga4-and-segment` | 2026-12-11 |
-| M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | Done | `story/M22-07-warehouse-snowflake-bigquery-databricks-` | 2026-12-11 |
-| M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | Done | `story/M22-08-slack-and-teams-bot-alerts-and-approvals` | 2026-12-11 |
-| M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Done | `story/M22-09-public-rest-api-v1-with-scoped-keys-read` | 2026-12-11 |
-| M22-10 | App marketplace and partner connector SDK | Must | M | Done | `story/M22-10-app-marketplace-and-partner-connector-sd` | 2026-12-11 |
+| M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | Done | `fix/M22-07-reverse-etl-and-audiences-as-table-plus-` | 2026-12-11 |
+| M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | Done | `fix/M22-08-chat-acts-only-as-the-caller-s-own-link-` | 2026-12-11 |
+| M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Done | `fix/M22-09-public-api-source-always-api` | 2026-12-11 |
+| M22-10 | App marketplace and partner connector SDK | Must | M | Done | `fix/M22-10-app-install-checks-the-company-data-regi` | 2026-12-11 |

@@ -3390,10 +3390,30 @@ const MESSAGES = {
     ar: "هذا التطبيق مثبّت بالفعل. ألغِ تثبيته أولًا لتثبيته من جديد.",
     hi: "यह ऐप पहले से इंस्टॉल है। दोबारा इंस्टॉल करने के लिए पहले इसे अनइंस्टॉल करें।",
   },
+  marketplace_region_not_allowed: {
+    en: "This app handles data outside your company's data region. Allow providers outside the region in Settings → Data region to install it.",
+    ar: "يعالج هذا التطبيق البيانات خارج منطقة بيانات شركتك. اسمح بالمزودين خارج المنطقة من الإعدادات ← منطقة البيانات لتثبيته.",
+    hi: "यह ऐप आपकी कंपनी के डेटा क्षेत्र से बाहर डेटा संभालता है। इसे इंस्टॉल करने के लिए सेटिंग्स → डेटा क्षेत्र में क्षेत्र से बाहर के प्रोवाइडर की अनुमति दें।",
+  },
   marketplace_app_not_installed: {
     en: "This app is not installed.",
     ar: "هذا التطبيق غير مثبّت.",
     hi: "यह ऐप इंस्टॉल नहीं है।",
+  },
+  hub_warehouse_table_unknown: {
+    en: "This table is not in the warehouse, or the model was saved before tables and filters: open it, pick its table and save it again.",
+    ar: "هذا الجدول غير موجود في المستودع، أو حُفظ النموذج قبل الجداول والمرشحات: افتحه واختر جدوله واحفظه مرة أخرى.",
+    hi: "यह टेबल वेयरहाउस में नहीं है, या मॉडल टेबल और फ़िल्टर से पहले सहेजा गया था: इसे खोलें, इसकी टेबल चुनें और फिर से सहेजें।",
+  },
+  hub_reconnect_refused: {
+    en: "The new details were refused, so the connection keeps working with its current details.",
+    ar: "رُفضت التفاصيل الجديدة، لذلك يستمر الاتصال بالعمل بتفاصيله الحالية.",
+    hi: "नए विवरण अस्वीकार कर दिए गए, इसलिए कनेक्शन अपने मौजूदा विवरणों के साथ चलता रहेगा।",
+  },
+  hub_chat_user_not_yours: {
+    en: "In the practice workspace you can type only as your own linked chat user, or as one nobody has linked.",
+    ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",
+    hi: "अभ्यास वर्कस्पेस में आप केवल अपने जुड़े चैट यूज़र के रूप में, या ऐसे यूज़र के रूप में लिख सकते हैं जिसे किसी ने नहीं जोड़ा है।",
   },
 } as const satisfies Record<string, Record<Language, string>>;
 

@@ -17,6 +17,7 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
   const [channel, setChannel] = useState('');
   const [approvals, setApprovals] = useState(true);
   const [syncFailures, setSyncFailures] = useState(true);
+  const [insights, setInsights] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
     setChannel(next.settings.channel ?? '');
     setApprovals(next.settings.approvals);
     setSyncFailures(next.settings.syncFailures);
+    setInsights(next.settings.insights);
   }, []);
   const load = useCallback(async () => {
     const result = await api<ChatView>(base);
@@ -40,7 +42,7 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy('save');
-    const result = await api<ChatView>(`${base}/settings`, { method: 'PUT', body: { channel, approvals, syncFailures } });
+    const result = await api<ChatView>(`${base}/settings`, { method: 'PUT', body: { channel, approvals, syncFailures, insights } });
     setBusy(null);
     if (!result.ok) {
       setErrors(fieldErrors(result.problem));
@@ -92,7 +94,7 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
   const command = props.provider === 'slack' ? '/whin link' : 'link';
   const linkColumns: GridColumn<ChatLink>[] = [
     { id: 'name', header: t('hub.chat.person'), value: (row) => row.userName, mobile: 'title' },
-    { id: 'chat', header: t('hub.chat.chatUser'), value: (row) => row.chatUserId, render: (row) => <bdi dir="ltr">{row.chatUserId}</bdi>, mobile: 'subtitle' },
+    { id: 'chat', header: t('hub.chat.chatUser'), value: (row) => row.chatUserId ?? '', render: (row) => (row.chatUserId ? <bdi dir="ltr">{row.chatUserId}</bdi> : '—'), mobile: 'subtitle' },
     { id: 'at', header: t('hub.chat.linkedAt'), value: (row) => row.linkedAt, render: (row) => formatDateTime(t, row.linkedAt, props.timeZone) },
     {
       id: 'actions',
@@ -106,7 +108,7 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
     },
   ];
   const messageColumns: GridColumn<ChatMessage>[] = [
-    { id: 'kind', header: t('hub.chat.kind'), value: (row) => row.kind, render: (row) => <StatusChip tone={row.kind === 'sync_failed' ? 'error' : row.kind === 'approval' ? 'warning' : 'neutral'}>{t(KIND_KEYS[row.kind])}</StatusChip>, mobile: 'subtitle' },
+    { id: 'kind', header: t('hub.chat.kind'), value: (row) => row.kind, render: (row) => <StatusChip tone={row.kind === 'sync_failed' ? 'error' : row.kind === 'approval' || row.kind === 'insight' ? 'warning' : 'neutral'}>{t(KIND_KEYS[row.kind])}</StatusChip>, mobile: 'subtitle' },
     { id: 'text', header: t('hub.chat.message'), value: (row) => row.text, mobile: 'title' },
     { id: 'to', header: t('hub.chat.where'), value: (row) => row.to ?? row.channel ?? '', render: (row) => <bdi dir="ltr">{row.to ?? row.channel ?? '—'}</bdi> },
     {
@@ -134,6 +136,7 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
           <TextField label={t('hub.chat.channel')} help={t('hub.chat.channelHint')} value={channel} maxLength={80} error={errors.channel} disabled={!props.manage} onChange={(event) => setChannel(event.target.value)} />
           <CheckboxField label={t('hub.chat.alertApprovals')} checked={approvals} disabled={!props.manage} onChange={(event) => setApprovals(event.target.checked)} />
           <CheckboxField label={t('hub.chat.alertSyncFailures')} checked={syncFailures} disabled={!props.manage} onChange={(event) => setSyncFailures(event.target.checked)} />
+          <CheckboxField label={t('hub.chat.alertInsights')} checked={insights} disabled={!props.manage} onChange={(event) => setInsights(event.target.checked)} />
           {props.manage && (
             <span className="hub-actions">
               <Button type="submit" variant="primary" icon="save" loading={busy === 'save'}>
@@ -189,5 +192,6 @@ export function ChatPanel(props: { provider: 'slack' | 'teams'; providerName: st
 const KIND_KEYS: Record<ChatMessage['kind'], MessageKey> = {
   approval: 'hub.chat.kindApproval',
   sync_failed: 'hub.chat.kindSyncFailed',
+  insight: 'hub.chat.kindInsight',
   reply: 'hub.chat.kindReply',
 };

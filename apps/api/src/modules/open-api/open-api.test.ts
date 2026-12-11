@@ -93,10 +93,17 @@ describe('M22-09 public API v1', () => {
     expect(event.id).toBeTruthy();
     const kept = (await asAdmin((db) => db.query(`SELECT type, source, amount::numeric(16,2)::text AS amount FROM contacts.events WHERE id = $1`, [event.id]))).rows[0];
     expect(kept).toEqual({ type: 'purchase', source: 'api', amount: '1500.00' });
+    // A key cannot pass a contact or an event off as a connector's: the source is always "api".
+    const posing = await api().put('/v1/open/contacts').set(bearer(full)).send({ email: 'posing.as.shopify@example.test', source: 'shopify' }).expect(201);
+    expect(posing.body.contact.source).toBe('api');
+    await api().put('/v1/open/contacts').set(bearer(full)).send({ email: 'posing.as.shopify@example.test', source: 'hubspot' }).expect(200);
+    expect((await asAdmin((db) => db.query(`SELECT source FROM contacts.contacts WHERE id = $1`, [posing.body.contact.id]))).rows[0].source).toBe('api');
+    const posed = (await api().post(`/v1/open/contacts/${id}/events`).set(bearer(full)).send({ type: 'purchase', source: 'stripe', amount: { amount: '10.00', currency: 'INR' } }).expect(201)).body;
+    expect((await asAdmin((db) => db.query(`SELECT source FROM contacts.events WHERE id = $1`, [posed.id]))).rows[0].source).toBe('api');
     const owners = (await asAdmin((db) => db.query(`SELECT a.actor_id, u.email FROM audit.entries a JOIN identity.users u ON u.id = a.actor_id WHERE a.tenant_id = $1 AND a.record_type = 'contact' AND a.record_id = $2 AND a.action = 'create'`, [LOTUS_ID, id]))).rows;
     expect(owners.every((row) => row.email === LOTUS_OWNER)).toBe(true);
     const onKey = (await asAdmin((db) => db.query(`SELECT after->>'call' AS call FROM audit.entries WHERE tenant_id = $1 AND record_type = 'api_key' AND record_id = $2 AND action = 'receive' ORDER BY seq`, [LOTUS_ID, fullId]))).rows.map((row) => row.call);
-    expect(onKey).toEqual(['PUT /v1/open/contacts (create)', 'PUT /v1/open/contacts (update)', 'POST /v1/open/contacts/:id/events']);
+    expect(onKey).toEqual(['PUT /v1/open/contacts (create)', 'PUT /v1/open/contacts (update)', 'POST /v1/open/contacts/:id/events', 'PUT /v1/open/contacts (create)', 'PUT /v1/open/contacts (update)', 'POST /v1/open/contacts/:id/events']);
     const calls = (await asAdmin((db) => db.query(`SELECT calls::int AS n, last_used_at FROM integrations.api_keys WHERE id = $1`, [fullId]))).rows[0];
     expect(calls.n).toBeGreaterThanOrEqual(4);
     expect(calls.last_used_at).not.toBeNull();

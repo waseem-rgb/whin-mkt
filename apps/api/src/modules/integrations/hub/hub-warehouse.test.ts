@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../../test/test-app.js';
 import { runOpenSync } from '../../../../test/hub-helpers.js';
-import { checkQuery, runMockQuery } from './hub-warehouse.service.js';
+import { checkQuery, runMockQuery, statementOf } from './hub-warehouse.service.js';
 
 describe('M22-07 warehouses', () => {
   let app: INestApplication;
@@ -30,16 +30,21 @@ describe('M22-07 warehouses', () => {
     await app?.close();
   });
 
-  it('a query must be one read-only SELECT; the practice warehouse runs a small form of it', () => {
+  it('a statement must be one read-only SELECT; models are a table plus a filter with the value bound', () => {
     expect(checkQuery('select email from t')).toBe('select email from t');
     expect(checkQuery('WITH x AS (SELECT 1) SELECT * FROM x;')).toBe('WITH x AS (SELECT 1) SELECT * FROM x');
-    for (const bad of ['delete from t', 'select 1; drop table t', 'select * from t -- x', 'select * from t /* x */', 'update t set a = 1', "select * from t where a = 'x'; delete from users; ", 'create table x as select 1', '']) expect(checkQuery(bad)).toBeNull();
+    for (const bad of ['delete from t', 'select 1; drop table t', 'select * from t -- x', 'select * from t /* x */', 'update t set a = 1', "select * from t where a = 'x'; delete from users; ", 'create table x as select 1', 'select * into backup from t', 'SELECT a INTO new_table FROM t', '']) expect(checkQuery(bad)).toBeNull();
     // A word inside a quoted value is not a write.
     expect(checkQuery("select email from t where note = 'please update me'")).not.toBeNull();
     const tables = new Map([['traits', [{ email: 'a@x.test', v: 3 }, { email: 'b@x.test', v: 9 }]]]);
-    expect(runMockQuery('select email from traits where v > 5', tables)).toEqual([{ email: 'b@x.test' }]);
-    expect(runMockQuery('SELECT * FROM analytics.traits LIMIT 1', tables)).toEqual([{ email: 'a@x.test', v: 3 }]);
-    expect(() => runMockQuery('select email from traits join x on true', tables)).toThrow();
+    expect(runMockQuery({ table: 'traits', filter: { column: 'v', operator: '>', value: 5 } }, tables)).toEqual([{ email: 'b@x.test', v: 9 }]);
+    expect(runMockQuery({ table: 'analytics.traits', filter: null }, tables)).toHaveLength(2);
+    // A value is compared as a value, never read as SQL.
+    expect(runMockQuery({ table: 'traits', filter: { column: 'email', operator: '=', value: "a@x.test' OR '1'='1" } }, tables)).toEqual([]);
+    expect(() => runMockQuery({ table: 'missing', filter: null }, tables)).toThrow();
+    // The statement for a live warehouse: names quoted, the value only as a bound parameter.
+    expect(statementOf({ table: 'analytics.traits', filter: { column: 'v', operator: '>=', value: 5 } })).toBe('SELECT * FROM "analytics"."traits" WHERE "v" >= ?');
+    expect(checkQuery(statementOf({ table: 'traits', filter: null }))).not.toBeNull();
   });
 
   it('Snowflake (keys): export people (erased as markers only) and events', async () => {
@@ -58,13 +63,16 @@ describe('M22-07 warehouses', () => {
   it('a reverse ETL model sets computed traits on known people only; audited', async () => {
     const overview = (await viewer.get('/v1/connectors/snowflake/warehouse').expect(200)).body;
     expect(overview.tables).toEqual([{ name: 'customer_traits', columns: expect.arrayContaining(['email', 'lifetime_value', 'churn_risk']), rows: 6 }]);
-    const body = { name: 'Customer traits', query: 'select email, lifetime_value, churn_risk, favourite_category from customer_traits', matchOn: 'email', keyColumn: 'email', fieldMap: { lifetime_value: 'custom:lifetime_value', churn_risk: 'custom:churn_risk' }, everyMinutes: 1440 };
+    const body = { name: 'Customer traits', table: 'customer_traits', filter: null, matchOn: 'email', keyColumn: 'email', fieldMap: { lifetime_value: 'custom:lifetime_value', churn_risk: 'custom:churn_risk' }, everyMinutes: 1440 };
     await viewer.post('/v1/connectors/snowflake/warehouse/models').send(body).expect(403);
-    const bad = (await owner.post('/v1/connectors/snowflake/warehouse/models').send({ ...body, query: 'delete from customer_traits', fieldMap: { lifetime_value: 'custom:nope' } }).expect(400)).body;
-    expect(JSON.stringify(bad)).toContain('hub_warehouse_query_invalid');
-    expect(JSON.stringify(bad)).toContain('invalid_choice');
+    const bad = (await owner.post('/v1/connectors/snowflake/warehouse/models').send({ ...body, table: 'customer_traits; delete from x', filter: { column: 'churn_risk', operator: 'like', value: 'x' }, fieldMap: { lifetime_value: 'custom:nope' } }).expect(400)).body;
+    expect(bad.error.fields.map((field: { field: string }) => field.field).sort()).toEqual(['fieldMap.lifetime_value', 'filter.operator', 'table']);
+    // Free query text is not taken: without a table the model is refused.
+    const free = (await owner.post('/v1/connectors/snowflake/warehouse/models').send({ ...body, table: undefined, query: 'select * from customer_traits' }).expect(400)).body;
+    expect(free.error.fields).toEqual([{ field: 'table', code: 'field_required', message: expect.any(String) }]);
+    await owner.post('/v1/connectors/snowflake/warehouse/models').send({ ...body, filter: { column: 'churn_risk', operator: '>', value: 'high' } }).expect(400);
     const model = (await owner.post('/v1/connectors/snowflake/warehouse/models').send(body).expect(201)).body;
-    expect(model).toMatchObject({ name: 'Customer traits', matchOn: 'email', everyMinutes: 1440, lastRunAt: null });
+    expect(model).toMatchObject({ name: 'Customer traits', table: 'customer_traits', filter: null, query: 'SELECT * FROM "customer_traits"', matchOn: 'email', everyMinutes: 1440, lastRunAt: null });
     expect((await owner.post('/v1/connectors/snowflake/warehouse/models').send(body).expect(400)).body.error.fields[0].code).toBe('hub_warehouse_name_taken');
     const run = (await owner.post(`/v1/connectors/snowflake/warehouse/models/${model.id}/run`).expect(200)).body;
     // The first two rows are this company's people; four are not and are never made.
@@ -77,7 +85,7 @@ describe('M22-07 warehouses', () => {
   });
 
   it('a warehouse audience keeps a static list in step (added, removed); needs segments:edit too', async () => {
-    const body = { name: 'Likely to churn', query: 'select email from customer_traits where churn_risk > 0.5', matchOn: 'email', keyColumn: 'email', everyMinutes: null };
+    const body = { name: 'Likely to churn', table: 'customer_traits', filter: { column: 'churn_risk', operator: '>', value: 0.5 }, matchOn: 'email', keyColumn: 'email', everyMinutes: null };
     const audience = (await owner.post('/v1/connectors/snowflake/warehouse/audiences').send(body).expect(201)).body;
     const run = (await owner.post(`/v1/connectors/snowflake/warehouse/audiences/${audience.id}/run`).expect(200)).body;
     // churn > 0.5: rows 1 (known), 3 and 5 (not known).

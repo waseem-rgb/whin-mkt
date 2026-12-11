@@ -74,4 +74,20 @@ describe('M22-10 marketplace', () => {
     expect(again.key).not.toBe(installed.key);
     await owner.delete('/v1/marketplace/apps/loyalty_lens').expect(200);
   });
+  it('an app that processes data outside the company’s region is refused unless the company allows it (review issue 8)', async () => {
+    await asAdmin((db) => db.query('UPDATE tenant.companies SET providers_outside_region = false WHERE id = $1', [LOTUS_ID]));
+    try {
+      // Review Relay processes data in the EU; Lotus Retail keeps its data in India.
+      const refused = (await owner.post('/v1/marketplace/apps/review_relay/install').send({ consent: ['contacts:read', 'events:write'] }).expect(409)).body;
+      expect(refused.error.code).toBe('marketplace_region_not_allowed');
+      expect(refused.error.message).toMatch(/outside your company's data region/);
+      // Loyalty Lens processes data in India: allowed.
+      await owner.post('/v1/marketplace/apps/loyalty_lens/install').send({ consent: ['contacts:read', 'segments:read'] }).expect(201);
+      await owner.delete('/v1/marketplace/apps/loyalty_lens').expect(200);
+    } finally {
+      await asAdmin((db) => db.query('UPDATE tenant.companies SET providers_outside_region = true WHERE id = $1', [LOTUS_ID]));
+    }
+    await owner.post('/v1/marketplace/apps/review_relay/install').send({ consent: ['contacts:read', 'events:write'] }).expect(201);
+    await owner.delete('/v1/marketplace/apps/review_relay').expect(200);
+  });
 });

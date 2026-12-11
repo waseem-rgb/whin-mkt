@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Database } from '../../../database/database.js';
 import { InboxService } from '../../inbox/inbox.service.js';
 import { SAMPLE_AGENT_PROPOSAL } from '../../inbox/sample-agent-proposal.js';
-import { LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../../test/sample-data.js';
+import { LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../../test/test-app.js';
 import { connectOAuth } from '../../../../test/hub-helpers.js';
 import { chatBody, HubChatService } from './hub-chat.service.js';
@@ -19,6 +19,7 @@ describe('M22-08 Slack and Teams', () => {
   let owner: request.Agent;
   let marketer: request.Agent;
   let viewer: request.Agent;
+  let manager: request.Agent;
   let marketerUser: { id: string; name: string };
   let ownerUser: { id: string; name: string };
 
@@ -51,6 +52,7 @@ describe('M22-08 Slack and Teams', () => {
     owner = await signedIn(app, mailer, LOTUS_OWNER);
     marketer = await signedIn(app, mailer, LOTUS_MARKETER);
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
+    manager = await signedIn(app, mailer, LOTUS_MANAGER);
     const users = (await asAdmin((db) => db.query(`SELECT id, name, email FROM identity.users WHERE email = ANY($1::text[])`, [[LOTUS_OWNER, LOTUS_MARKETER]]))).rows;
     ownerUser = users.find((one) => one.email === LOTUS_OWNER)!;
     marketerUser = users.find((one) => one.email === LOTUS_MARKETER)!;
@@ -70,7 +72,7 @@ describe('M22-08 Slack and Teams', () => {
     const bad = (await owner.put('/v1/connectors/slack/chat/settings').send({ channel: 'no<script>', approvals: 'yes', syncFailures: true }).expect(400)).body;
     expect(bad.error.fields.map((field: { field: string }) => field.field).sort()).toEqual(['approvals', 'channel']);
     const saved = (await owner.put('/v1/connectors/slack/chat/settings').send({ channel: '#marketing-approvals', approvals: true, syncFailures: true }).expect(200)).body;
-    expect(saved.settings).toEqual({ channel: '#marketing-approvals', approvals: true, syncFailures: true });
+    expect(saved.settings).toEqual({ channel: '#marketing-approvals', approvals: true, syncFailures: true, insights: true });
     await owner.get('/v1/connectors/hubspot/chat').expect(404);
   });
 
@@ -91,7 +93,8 @@ describe('M22-08 Slack and Teams', () => {
     await fromChat('slack', 'U0OWNER', { text: `/whin link ${ownerCode}` }).expect(200);
     const view = (await owner.get('/v1/connectors/slack/chat').expect(200)).body;
     expect(view.linked).toBe(true);
-    expect(view.links.map((link: { chatUserId: string }) => link.chatUserId).sort()).toEqual(['U0MARKETER', 'U0OWNER']);
+    // Both are listed, but only one's own chat user id is shown.
+    expect(view.links.map((link: { userName: string; chatUserId: string | null; mine: boolean }) => [link.userName, link.chatUserId, link.mine]).sort()).toEqual([[marketerUser.name, null, false], [ownerUser.name, 'U0OWNER', true]].sort());
     expect((await marketer.get('/v1/connectors/slack/chat').expect(200)).body).toMatchObject({ linked: true, messages: [] });
     const audit = (await asAdmin((db) => db.query(`SELECT actor_id FROM audit.entries WHERE tenant_id = $1 AND record_type = 'chat_link' AND action = 'create'`, [LOTUS_ID]))).rows.map((row) => row.actor_id);
     expect(audit.sort()).toEqual([marketerUser.id, ownerUser.id].sort());
@@ -171,14 +174,66 @@ describe('M22-08 Slack and Teams', () => {
     expect((await asAdmin((db) => db.query(`SELECT status FROM inbox.requests WHERE id = $1`, [id]))).rows[0].status).toBe('rejected');
   });
 
+  it('/whin inbox: the count of requests waiting for the linked person; unlinked people are refused', async () => {
+    const id = await raise('Chat approval: inbox count');
+    const expected = (await owner.get('/v1/inbox/count').expect(200)).body;
+    await fromChat('slack', 'U0OWNER', { text: '/whin inbox' }).expect(200);
+    expect(await lastReply('slack', 'U0OWNER')).toBe(`Waiting for your decision: ${expected.count ?? expected}. Open the Inbox in WHIN-MKT to see them.`);
+    // The marketer may not decide campaign approvals: none wait for them.
+    await fromChat('slack', 'U0MARKETER', { text: 'inbox' }).expect(200);
+    expect(await lastReply('slack', 'U0MARKETER')).toMatch(/^Waiting for your decision: 0\./);
+    await fromChat('slack', 'U0STRANGER', { text: 'inbox' }).expect(200);
+    expect(await lastReply('slack', 'U0STRANGER')).toMatch(/Link your account first/);
+    await fromChat('slack', 'U0STRANGER', { text: 'help' }).expect(200);
+    expect(await lastReply('slack', 'U0STRANGER')).toMatch(/\/whin inbox/);
+    await app.get(Database).inTenant(LOTUS_ID, (client) => app.get(InboxService).withdrawByModule(client, id, { type: 'user', ...marketerUser }));
+  });
+
+  it('insight alerts go to the channel once; money figures are not posted', async () => {
+    const [leads, spend] = (await asAdmin((db) => db.query(
+      `INSERT INTO insights.anomalies (tenant_id, metric, currency, day, value, median, low, high, score, direction) VALUES
+         ($1, 'leads', '', '2020-01-02', 20, 4, 2, 6, 5, 'up'), ($1, 'spend', 'INR', '2020-01-02', 90000, 10000, 8000, 12000, 6, 'up') RETURNING id`,
+      [LOTUS_ID],
+    ))).rows.map((row) => row.id as string);
+    expect((await owner.post('/v1/connectors/slack/chat/alerts-now').expect(200)).body).toEqual({ sent: 2 });
+    expect((await owner.post('/v1/connectors/slack/chat/alerts-now').expect(200)).body).toEqual({ sent: 0 });
+    const text = async (about: string) => (await asAdmin((db) => db.query(`SELECT data->>'text' AS text FROM integrations.hub_mock_objects WHERE tenant_id = $1 AND provider = 'slack' AND external_id = $2`, [LOTUS_ID, `msg_insight_${about}`]))).rows[0]?.text as string;
+    expect(await text(leads!)).toBe('Insight alert: Leads on 2020-01-02: 20, usually 2 – 6 (higher than usual). Open Insights in WHIN-MKT.');
+    const money = await text(spend!);
+    expect(money).toMatch(/^Insight alert: Unusual .*\(INR\) on 2020-01-02 \(higher than usual\)\./);
+    expect(money).not.toMatch(/90|12|8,000|8000/);
+    // Turned off: nothing more is posted.
+    await owner.put('/v1/connectors/slack/chat/settings').send({ channel: '#marketing-approvals', approvals: true, syncFailures: true, insights: false }).expect(200);
+    await asAdmin((db) => db.query(`INSERT INTO insights.anomalies (tenant_id, metric, currency, day, value, median, low, high, score, direction) VALUES ($1, 'leads', '', '2020-01-03', 20, 4, 2, 6, 5, 'up')`, [LOTUS_ID]));
+    expect((await owner.post('/v1/connectors/slack/chat/alerts-now').expect(200)).body).toEqual({ sent: 0 });
+    await owner.put('/v1/connectors/slack/chat/settings').send({ channel: '#marketing-approvals', approvals: true, syncFailures: true, insights: true }).expect(200);
+  });
+
+  it('the practice workspace never lets a manager act as another linked person', async () => {
+    const id = await raise('Chat approval: not as the owner');
+    await owner.post('/v1/connectors/slack/chat/alerts-now').expect(200);
+    const card = (await asAdmin((db) => db.query(`SELECT external_id FROM integrations.hub_mock_objects WHERE tenant_id = $1 AND provider = 'slack' AND external_id = $2`, [LOTUS_ID, `msg_approval_${id}`]))).rows[0];
+    expect(card).toBeDefined();
+    // The manager (integrations:manage) does not even see the owner's chat user id…
+    const seen = (await manager.get('/v1/connectors/slack/chat').expect(200)).body.links;
+    expect(seen.map((link: { chatUserId: string | null }) => link.chatUserId)).toEqual([null, null]);
+    // …and typing or clicking as it (or as another unlinked id) is refused.
+    for (const body of [{ chatUserId: 'U0OWNER', messageId: card.external_id, decision: 'approve' }, { chatUserId: 'U0OWNER', text: 'inbox' }, { chatUserId: 'U0OWNER', text: 'link ABCD2345' }, { chatUserId: 'U0NOBODY', messageId: card.external_id, decision: 'approve' }]) {
+      expect((await manager.post('/v1/connectors/slack/mock/chat').send(body).expect(403)).body.error.code).toBe('hub_chat_user_not_yours');
+    }
+    expect((await asAdmin((db) => db.query(`SELECT status FROM inbox.requests WHERE id = $1`, [id]))).rows[0].status).toBe('awaiting_approval');
+    // The owner may click as their own link.
+    expect((await owner.post('/v1/connectors/slack/mock/chat').send({ chatUserId: 'U0OWNER', messageId: card.external_id, decision: 'approve' }).expect(200)).body.reply).toBe('Approved: Chat approval: not as the owner');
+  });
+
   it('the practice workspace: type as a chat user; unlink (own link, or with integrations:manage)', async () => {
     const help = (await owner.post('/v1/connectors/slack/mock/chat').send({ chatUserId: 'U0PRACTICE', text: 'hello' }).expect(200)).body;
     expect(help.reply).toMatch(/\/whin link/);
     await marketer.post('/v1/connectors/slack/mock/chat').send({ chatUserId: 'U0PRACTICE', text: 'hello' }).expect(403);
     const view = (await owner.get('/v1/connectors/slack/chat').expect(200)).body;
     expect(view.messages.length).toBeGreaterThan(0);
-    const ownerLink = view.links.find((link: { chatUserId: string }) => link.chatUserId === 'U0OWNER');
-    const marketerLink = view.links.find((link: { chatUserId: string }) => link.chatUserId === 'U0MARKETER');
+    const ownerLink = view.links.find((link: { mine: boolean }) => link.mine);
+    const marketerLink = view.links.find((link: { userName: string }) => link.userName === marketerUser.name);
     await viewer.delete(`/v1/connectors/slack/chat/links/${ownerLink.id}`).expect(403);
     await marketer.delete(`/v1/connectors/slack/chat/links/${marketerLink.id}`).expect(200);
     await owner.delete(`/v1/connectors/slack/chat/links/${ownerLink.id}`).expect(200);

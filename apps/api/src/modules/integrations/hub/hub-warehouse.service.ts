@@ -1,13 +1,14 @@
 // M22-07: data warehouses (Snowflake, BigQuery, Databricks).
 // - Export: people changed since the last run (an erased person as an erasure marker only) and
 //   timeline events since the last run go to the warehouse's WHIN-MKT tables.
-// - Reverse ETL models: a read-only query in the warehouse; each row finds a person by email, phone
-//   or user id and sets the mapped custom fields (computed traits such as lifetime value) or fills
-//   empty standard fields. Rows never make people.
-// - Warehouse-native audiences: a read-only query whose rows name people; a static list is kept in
-//   step with it (added / removed). Sending to the list still needs each person's consent.
-// The query text is checked to be one read-only SELECT; in the local mock only a small form of
-// SELECT runs (on the mock's tables), live it runs in the company's warehouse (untested, WD-259).
+// - Reverse ETL models: a warehouse table and an optional filter (column, operator, value); each row
+//   finds a person by email, phone or user id and sets the mapped custom fields (computed traits
+//   such as lifetime value) or fills empty standard fields. Rows never make people.
+// - Warehouse-native audiences: a table plus filter whose rows name people; a static list is kept
+//   in step with it (added / removed). Sending to the list still needs each person's consent.
+// There is no free query text (review fix round 1): WHIN-MKT builds `SELECT * FROM "<table>"
+// [WHERE "<column>" <op> ?]` with quoted names and the value bound as a parameter, never pasted in.
+// The practice warehouse reads its own tables; live it runs in the company's warehouse (WD-259).
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import { Database } from '../../../database/database.js';
@@ -26,14 +27,19 @@ const ROW_LIMIT = 5000;
 const MATCH_ON = ['email', 'phone', 'user_id'] as const;
 const EVERY = [60, 360, 1440] as const;
 const COLUMN = /^[a-z_][a-z0-9_]{0,62}$/;
-const WRITES = /\b(insert|update|delete|merge|upsert|drop|alter|create|grant|revoke|truncate|call|copy|put|get|use|set|exec|execute|attach|detach|vacuum|optimize|refresh|comment|undrop|replace)\b/i;
+const TABLE = /^[a-z_][a-z0-9_]{0,62}(\.[a-z_][a-z0-9_]{0,62}){0,2}$/;
+export const FILTER_OPERATORS = ['=', '!=', '>', '>=', '<', '<='] as const;
+// INTO: SELECT … INTO makes a table in some warehouses (review fix round 1).
+const WRITES = /\b(insert|update|delete|merge|upsert|drop|alter|create|grant|revoke|truncate|call|copy|put|get|use|set|exec|execute|attach|detach|vacuum|optimize|refresh|comment|undrop|replace|into)\b/i;
 
 type MatchOn = (typeof MATCH_ON)[number];
-type ModelRow = { id: string; connection_id: string; name: string; query: string; match_on: MatchOn; key_column: string; field_map: Record<string, string>; every_minutes: number | null; status: 'active' | 'paused'; last_run_at: Date | null; last_counts: Counts; last_error: string | null; created_by_name: string | null; created_at: Date };
+export type Filter = { column: string; operator: (typeof FILTER_OPERATORS)[number]; value: string | number | boolean };
+export type Source = { table: string; filter: Filter | null };
+type ModelRow = { id: string; connection_id: string; name: string; query: string; source_table: string | null; filter: Filter | null; match_on: MatchOn; key_column: string; field_map: Record<string, string>; every_minutes: number | null; status: 'active' | 'paused'; last_run_at: Date | null; last_counts: Counts; last_error: string | null; created_by_name: string | null; created_at: Date };
 type AudienceRow = Omit<ModelRow, 'field_map'> & { list_id: string | null; list_name?: string | null };
 type Row = Record<string, unknown>;
 
-/** One read-only statement: SELECT or WITH … SELECT, no second statement, no writes. */
+/** One read-only statement: SELECT or WITH … SELECT, no second statement, no writes (nor SELECT … INTO). */
 export function checkQuery(text: unknown): string | null {
   if (typeof text !== 'string') return null;
   const query = text.trim().replace(/;\s*$/, '');
@@ -45,26 +51,26 @@ export function checkQuery(text: unknown): string | null {
   return query;
 }
 
-/**
- * The local mock's warehouse: `SELECT <columns | *> FROM <table> [WHERE <column> <op> <value>] [LIMIT n]`
- * on the mock's tables. Live warehouses run the full query themselves.
- */
-export function runMockQuery(query: string, tables: Map<string, Row[]>): Row[] {
-  const match = /^select\s+(\*|[a-z_][a-z0-9_]*(?:\s*,\s*[a-z_][a-z0-9_]*)*)\s+from\s+([a-z_][a-z0-9_.]*)(?:\s+where\s+([a-z_][a-z0-9_]*)\s*(=|!=|<>|>=|<=|>|<)\s*('(?:[^']*)'|-?\d+(?:\.\d+)?|true|false))?(?:\s+limit\s+(\d{1,6}))?\s*$/i.exec(query.trim());
-  if (!match) throw new ApiError(400, 'hub_warehouse_query_unsupported');
-  const [, columns, table, column, op, literal, limit] = match;
-  const rows = tables.get(table!.toLowerCase().split('.').pop()!);
-  if (!rows) throw new ApiError(400, 'hub_warehouse_query_unsupported');
-  const value: unknown = literal === undefined ? undefined : literal.startsWith("'") ? literal.slice(1, -1) : literal === 'true' ? true : literal === 'false' ? false : Number(literal);
+/** The statement a live warehouse runs: names quoted, the filter's value bound as the one parameter (?). */
+export function statementOf(source: Source): string {
+  const quote = (name: string) => name.split('.').map((part) => `"${part}"`).join('.');
+  return `SELECT * FROM ${quote(source.table)}${source.filter ? ` WHERE ${quote(source.filter.column)} ${source.filter.operator} ?` : ''}`;
+}
+
+/** The local mock's warehouse: the table's rows that pass the filter (compared as typed), at most 5,000. */
+export function runMockQuery(source: Source, tables: Map<string, Row[]>): Row[] {
+  const rows = tables.get(source.table.toLowerCase().split('.').pop()!);
+  if (!rows) throw new ApiError(400, 'hub_warehouse_table_unknown');
+  const filter = source.filter;
   const keep = (row: Row) => {
-    if (column === undefined) return true;
-    const cell = row[column.toLowerCase()];
-    const a = typeof value === 'number' ? Number(cell) : cell;
-    switch (op) {
+    if (!filter) return true;
+    const cell = row[filter.column];
+    const a = typeof filter.value === 'number' ? Number(cell) : cell;
+    const value = filter.value;
+    switch (filter.operator) {
       case '=':
         return a === value;
       case '!=':
-      case '<>':
         return a !== value;
       case '>':
         return (a as number) > (value as number);
@@ -76,11 +82,28 @@ export function runMockQuery(query: string, tables: Map<string, Row[]>): Row[] {
         return (a as number) <= (value as number);
     }
   };
-  const picked = columns === '*' ? null : columns!.split(',').map((name) => name.trim().toLowerCase());
-  return rows
-    .filter(keep)
-    .slice(0, limit ? Number(limit) : ROW_LIMIT)
-    .map((row) => (picked ? Object.fromEntries(picked.map((name) => [name, row[name] ?? null])) : row));
+  return rows.filter(keep).slice(0, ROW_LIMIT);
+}
+
+/** A table and filter from a request body (problems are added for what is wrong). */
+export function readSource(input: Record<string, unknown>, problems: FieldProblem[]): Source | null {
+  const table = typeof input.table === 'string' ? input.table.trim().toLowerCase() : '';
+  if (!table) problems.push({ field: 'table', code: 'field_required' });
+  else if (!TABLE.test(table)) problems.push({ field: 'table', code: 'field_invalid' });
+  let filter: Filter | null = null;
+  if (input.filter !== null && input.filter !== undefined) {
+    const raw = (typeof input.filter === 'object' && !Array.isArray(input.filter) ? input.filter : {}) as Record<string, unknown>;
+    const column = typeof raw.column === 'string' ? raw.column.trim().toLowerCase() : '';
+    const operator = FILTER_OPERATORS.find((one) => one === raw.operator);
+    const value = raw.value;
+    const okValue = (typeof value === 'string' && value.length <= 200) || (typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean';
+    if (!COLUMN.test(column)) problems.push({ field: 'filter.column', code: 'field_invalid' });
+    if (!operator) problems.push({ field: 'filter.operator', code: 'invalid_choice' });
+    else if (typeof value !== 'number' && !['=', '!='].includes(operator)) problems.push({ field: 'filter.value', code: 'field_invalid' });
+    if (!okValue) problems.push({ field: 'filter.value', code: 'field_invalid' });
+    if (COLUMN.test(column) && operator && okValue) filter = { column, operator, value: value as Filter['value'] };
+  }
+  return table && TABLE.test(table) ? { table, filter } : null;
 }
 
 @Injectable()
@@ -161,11 +184,13 @@ export class HubWarehouseService implements OnModuleInit {
     return tables;
   }
 
-  private async rowsOf(client: pg.PoolClient, connectionId: string, provider: ProviderDef, query: string): Promise<Row[]> {
+  private async rowsOf(client: pg.PoolClient, connectionId: string, provider: ProviderDef, item: { source_table: string | null; filter: Filter | null }): Promise<Row[]> {
     const connection = (await client.query<{ mode: string; status: string }>('SELECT mode, status FROM integrations.hub_connections WHERE id = $1', [connectionId])).rows[0];
     if (!connection || connection.status === 'not_connected') throw new ApiError(409, 'hub_not_connected');
+    // Saved before tables and filters (free query text that could not be read back): save it again.
+    if (!item.source_table) throw new ApiError(400, 'hub_warehouse_table_unknown');
     if (connection.mode !== 'mock') throw new ApiError(501, 'integration_live_not_ready');
-    return runMockQuery(query, await this.tables(client, provider));
+    return runMockQuery({ table: item.source_table, filter: item.filter }, await this.tables(client, provider));
   }
 
   /** The WHIN-MKT person a row's key names (never made). */
@@ -195,7 +220,7 @@ export class HubWarehouseService implements OnModuleInit {
   private async runModelIn(client: pg.PoolClient, connectionId: string, provider: ProviderDef, id: string, actor: AuditActor | typeof SYSTEM, now: Date): Promise<Counts> {
     const model = (await client.query<ModelRow>('SELECT * FROM integrations.warehouse_models WHERE id = $1 AND connection_id = $2', [id, connectionId])).rows[0];
     if (!model) throw ApiError.notFound();
-    const rows = await this.rowsOf(client, connectionId, provider, model.query);
+    const rows = await this.rowsOf(client, connectionId, provider, model);
     const country = await this.country(client);
     const customKeys = new Set((await client.query<{ key: string }>(`SELECT key FROM contacts.custom_fields WHERE status = 'active'`)).rows.map((row) => row.key));
     const counts: Counts = { received: rows.length, updated: 0, unchanged: 0, unmatched: 0 };
@@ -233,7 +258,7 @@ export class HubWarehouseService implements OnModuleInit {
   private async runAudienceIn(client: pg.PoolClient, connectionId: string, provider: ProviderDef, id: string, actor: AuditActor | typeof SYSTEM, now: Date): Promise<Counts> {
     const audience = (await client.query<AudienceRow>('SELECT * FROM integrations.warehouse_audiences WHERE id = $1 AND connection_id = $2', [id, connectionId])).rows[0];
     if (!audience) throw ApiError.notFound();
-    const rows = await this.rowsOf(client, connectionId, provider, audience.query);
+    const rows = await this.rowsOf(client, connectionId, provider, audience);
     const country = await this.country(client);
     const members = new Set<string>();
     let unmatched = 0;
@@ -290,8 +315,9 @@ export class HubWarehouseService implements OnModuleInit {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name) problems.push({ field: 'name', code: 'field_required' });
     else if (name.length > 120) problems.push({ field: 'name', code: 'field_too_long' });
-    const query = checkQuery(input.query);
-    if (!query) problems.push({ field: 'query', code: 'hub_warehouse_query_invalid' });
+    const source = readSource(input, problems);
+    // Defence in depth: the statement WHIN-MKT builds must itself be one read-only SELECT.
+    if (source && !checkQuery(statementOf(source))) problems.push({ field: 'table', code: 'field_invalid' });
     const matchOn = MATCH_ON.includes(input.matchOn as MatchOn) ? (input.matchOn as MatchOn) : null;
     if (!matchOn) problems.push({ field: 'matchOn', code: 'invalid_choice' });
     const keyColumn = typeof input.keyColumn === 'string' && COLUMN.test(input.keyColumn) ? input.keyColumn : null;
@@ -300,7 +326,7 @@ export class HubWarehouseService implements OnModuleInit {
     if (every === undefined) problems.push({ field: 'everyMinutes', code: 'invalid_choice' });
     const status = input.status === undefined ? 'active' : input.status === 'active' || input.status === 'paused' ? input.status : null;
     if (!status) problems.push({ field: 'status', code: 'invalid_choice' });
-    return { input, name, query: query ?? '', matchOn: matchOn ?? 'email', keyColumn: keyColumn ?? '', every: every ?? null, status: status ?? 'active' };
+    return { input, name, source, query: source ? statementOf(source) : '', matchOn: matchOn ?? 'email', keyColumn: keyColumn ?? '', every: every ?? null, status: status ?? 'active' };
   }
 
   async saveModel(company: CompanyContext, providerId: string, modelId: string | null, body: unknown) {
@@ -327,17 +353,17 @@ export class HubWarehouseService implements OnModuleInit {
       if (problems.length) throw ApiError.invalidFields(problems);
       const before = modelId ? (await client.query<ModelRow>('SELECT * FROM integrations.warehouse_models WHERE id = $1 AND connection_id = $2', [isUuid(modelId) ? modelId : null, connectionId])).rows[0] : undefined;
       if (modelId && !before) throw ApiError.notFound();
-      const values = [common.name, common.query, common.matchOn, common.keyColumn, JSON.stringify(fieldMap), common.every, common.status];
+      const values = [common.name, common.query, common.matchOn, common.keyColumn, JSON.stringify(fieldMap), common.every, common.status, common.source!.table, common.source!.filter ? JSON.stringify(common.source!.filter) : null];
       let saved: ModelRow;
       try {
         saved = before
-          ? (await client.query<ModelRow>(`UPDATE integrations.warehouse_models SET name = $2, query = $3, match_on = $4, key_column = $5, field_map = $6, every_minutes = $7, status = $8, updated_at = now() WHERE id = $1 RETURNING *`, [before.id, ...values])).rows[0]!
-          : (await client.query<ModelRow>(`INSERT INTO integrations.warehouse_models (connection_id, name, query, match_on, key_column, field_map, every_minutes, status, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`, [connectionId, ...values, company.userId, company.userName])).rows[0]!;
+          ? (await client.query<ModelRow>(`UPDATE integrations.warehouse_models SET name = $2, query = $3, match_on = $4, key_column = $5, field_map = $6, every_minutes = $7, status = $8, source_table = $9, filter = $10, updated_at = now() WHERE id = $1 RETURNING *`, [before.id, ...values])).rows[0]!
+          : (await client.query<ModelRow>(`INSERT INTO integrations.warehouse_models (connection_id, name, query, match_on, key_column, field_map, every_minutes, status, source_table, filter, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`, [connectionId, ...values, company.userId, company.userName])).rows[0]!;
       } catch (error) {
         if ((error as { code?: string }).code === '23505') throw ApiError.invalidFields([{ field: 'name', code: 'hub_warehouse_name_taken' }]);
         throw error;
       }
-      const shape = (row: ModelRow) => ({ name: row.name, query: row.query, matchOn: row.match_on, keyColumn: row.key_column, fieldMap: row.field_map, everyMinutes: row.every_minutes, status: row.status });
+      const shape = (row: ModelRow) => ({ name: row.name, table: row.source_table, filter: row.filter ? `${row.filter.column} ${row.filter.operator} ${String(row.filter.value)}` : null, matchOn: row.match_on, keyColumn: row.key_column, fieldMap: row.field_map, everyMinutes: row.every_minutes, status: row.status });
       await this.audit.record(client, { action: before ? 'update' : 'create', record: { type: 'warehouse_model', id: saved.id, label: saved.name }, ...(before && { before: shape(before) }), after: shape(saved) });
       return modelView(saved);
     });
@@ -351,17 +377,17 @@ export class HubWarehouseService implements OnModuleInit {
       if (problems.length) throw ApiError.invalidFields(problems);
       const before = audienceId ? (await client.query<AudienceRow>('SELECT * FROM integrations.warehouse_audiences WHERE id = $1 AND connection_id = $2', [isUuid(audienceId) ? audienceId : null, connectionId])).rows[0] : undefined;
       if (audienceId && !before) throw ApiError.notFound();
-      const values = [common.name, common.query, common.matchOn, common.keyColumn, common.every, common.status];
+      const values = [common.name, common.query, common.matchOn, common.keyColumn, common.every, common.status, common.source!.table, common.source!.filter ? JSON.stringify(common.source!.filter) : null];
       let saved: AudienceRow;
       try {
         saved = before
-          ? (await client.query<AudienceRow>(`UPDATE integrations.warehouse_audiences SET name = $2, query = $3, match_on = $4, key_column = $5, every_minutes = $6, status = $7, updated_at = now() WHERE id = $1 RETURNING *`, [before.id, ...values])).rows[0]!
-          : (await client.query<AudienceRow>(`INSERT INTO integrations.warehouse_audiences (connection_id, name, query, match_on, key_column, every_minutes, status, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`, [connectionId, ...values, company.userId, company.userName])).rows[0]!;
+          ? (await client.query<AudienceRow>(`UPDATE integrations.warehouse_audiences SET name = $2, query = $3, match_on = $4, key_column = $5, every_minutes = $6, status = $7, source_table = $8, filter = $9, updated_at = now() WHERE id = $1 RETURNING *`, [before.id, ...values])).rows[0]!
+          : (await client.query<AudienceRow>(`INSERT INTO integrations.warehouse_audiences (connection_id, name, query, match_on, key_column, every_minutes, status, source_table, filter, created_by, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`, [connectionId, ...values, company.userId, company.userName])).rows[0]!;
       } catch (error) {
         if ((error as { code?: string }).code === '23505') throw ApiError.invalidFields([{ field: 'name', code: 'hub_warehouse_name_taken' }]);
         throw error;
       }
-      const shape = (row: AudienceRow) => ({ name: row.name, query: row.query, matchOn: row.match_on, keyColumn: row.key_column, everyMinutes: row.every_minutes, status: row.status });
+      const shape = (row: AudienceRow) => ({ name: row.name, table: row.source_table, filter: row.filter ? `${row.filter.column} ${row.filter.operator} ${String(row.filter.value)}` : null, matchOn: row.match_on, keyColumn: row.key_column, everyMinutes: row.every_minutes, status: row.status });
       await this.audit.record(client, { action: before ? 'update' : 'create', record: { type: 'warehouse_audience', id: saved.id, label: saved.name }, ...(before && { before: shape(before) }), after: shape(saved) });
       return audienceView(saved);
     });
@@ -391,11 +417,11 @@ export class HubWarehouseService implements OnModuleInit {
 }
 
 function modelView(row: ModelRow) {
-  return { id: row.id, name: row.name, query: row.query, matchOn: row.match_on, keyColumn: row.key_column, fieldMap: row.field_map, everyMinutes: row.every_minutes, status: row.status, lastRunAt: row.last_run_at?.toISOString() ?? null, lastCounts: row.last_counts, lastError: row.last_error, createdByName: row.created_by_name };
+  return { id: row.id, name: row.name, query: row.query, table: row.source_table, filter: row.filter, matchOn: row.match_on, keyColumn: row.key_column, fieldMap: row.field_map, everyMinutes: row.every_minutes, status: row.status, lastRunAt: row.last_run_at?.toISOString() ?? null, lastCounts: row.last_counts, lastError: row.last_error, createdByName: row.created_by_name };
 }
 
 function audienceView(row: AudienceRow) {
-  return { id: row.id, name: row.name, query: row.query, matchOn: row.match_on, keyColumn: row.key_column, listId: row.list_id, listName: row.list_name ?? null, everyMinutes: row.every_minutes, status: row.status, lastRunAt: row.last_run_at?.toISOString() ?? null, lastCounts: row.last_counts, lastError: row.last_error, createdByName: row.created_by_name };
+  return { id: row.id, name: row.name, query: row.query, table: row.source_table, filter: row.filter, matchOn: row.match_on, keyColumn: row.key_column, listId: row.list_id, listName: row.list_name ?? null, everyMinutes: row.every_minutes, status: row.status, lastRunAt: row.last_run_at?.toISOString() ?? null, lastCounts: row.last_counts, lastError: row.last_error, createdByName: row.created_by_name };
 }
 
 export const WAREHOUSE_TARGETS = PERSON_TARGETS;

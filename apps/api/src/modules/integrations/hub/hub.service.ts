@@ -49,6 +49,8 @@ export type ConnectionRow = {
   webhook_secret_encrypted: string | null;
   mock_failures: { remaining: number; kind: 'temporary' | 'credential' } | null;
   cdp_source_id: string | null;
+  /** OAuth: the mode and settings typed at the start, applied only when the callback succeeds. */
+  pending_connect: { mode: 'mock' | 'live'; settings: Record<string, string> } | null;
   connected_at: Date | null;
   updated_at: Date;
 };
@@ -94,6 +96,18 @@ export function hubContext(tenantId: string, provider: string, purpose: 'credent
 }
 
 const TOKEN_HOURS = 1;
+
+/** What a connect would store: applied to the row only when it succeeds (or on a first connect). */
+type Candidate = { mode: 'mock' | 'live'; settings: Record<string, unknown>; secrets: Record<string, string>; sealed: string | null; last4: string | null; tokenExpiresAt: Date | null };
+
+/**
+ * The settings after a connect: the typed connection values replace the old ones (a cleared optional
+ * value goes), and every other setting (a chat channel and its alert boxes…) is kept.
+ */
+export function mergeSettings(provider: ProviderDef, current: Record<string, unknown>, typed: Record<string, string>): Record<string, unknown> {
+  const kept = Object.fromEntries(Object.entries(current ?? {}).filter(([key]) => !provider.credentials.some((field) => field.key === key)));
+  return { ...kept, ...typed };
+}
 const REFRESH_BEFORE_MS = 5 * 60_000;
 
 @Injectable()
@@ -265,20 +279,17 @@ export class HubService {
     const provider = this.ready(providerId);
     if (provider.auth !== 'keys') throw new ApiError(409, 'hub_wrong_auth');
     const input = this.readInput(provider, body, true);
-    await this.database.inTenant(company.tenantId, async (client) => {
+    const refusedReconnect = await this.database.inTenant(company.tenantId, async (client) => {
       await this.checkLive(client, company.tenantId, provider, input.mode, input.settings);
       const row = await this.ensureRow(client, provider, company.userId);
       const sealed = Object.keys(input.secrets).length ? this.box.seal(JSON.stringify(input.secrets), hubContext(company.tenantId, provider.id, 'credentials')) : null;
       const firstSecret = Object.values(input.secrets)[0];
-      await client.query(
-        `UPDATE integrations.hub_connections SET mode = $2, settings = $3, credentials_encrypted = $4, credential_last4 = $5, token_expires_at = NULL,
-            status = 'connecting', status_reason = NULL, updated_by = $6, updated_at = now() WHERE id = $1`,
-        [row.id, input.mode, JSON.stringify(input.settings), sealed, firstSecret ? lastFour(firstSecret) : null, company.userId],
-      );
       // A mock key with "wrong" in it is refused, so the hand test can see a refused credential.
       const refused = input.mode === 'mock' && Object.values(input.secrets).some((value) => /wrong/i.test(value));
-      await this.finishConnect(client, company, provider, row.id, refused ? 'credential_rejected' : null, `${provider.name} (${input.mode === 'mock' ? 'mock' : input.settings[provider.credentials[0]?.key ?? ''] ?? provider.name})`, row.status === 'not_connected');
+      const candidate: Candidate = { mode: input.mode, settings: mergeSettings(provider, row.settings, input.settings), secrets: input.secrets, sealed, last4: firstSecret ? lastFour(firstSecret) : null, tokenExpiresAt: null };
+      return this.finishConnect(client, company, provider, row, candidate, refused ? 'credential_rejected' : null, `${provider.name} (${input.mode === 'mock' ? 'mock' : input.settings[provider.credentials[0]?.key ?? ''] ?? provider.name})`, row.status === 'not_connected');
     });
+    if (refusedReconnect) throw new ApiError(409, 'hub_reconnect_refused');
     return this.afterConnect(company, provider);
   }
 
@@ -292,10 +303,12 @@ export class HubService {
       await this.checkLive(client, company.tenantId, provider, input.mode, input.settings);
       if (input.mode === 'live' && !this.liveApp(provider)) throw new ApiError(409, 'hub_live_app_missing');
       const row = await this.ensureRow(client, provider, company.userId);
+      // The live row keeps its mode and settings until the callback succeeds (a reconnect that is
+      // abandoned or refused changes nothing).
       await client.query(
-        `UPDATE integrations.hub_connections SET mode = $2, settings = $3, oauth_state_hash = $4, oauth_state_expires_at = $5,
-            status = CASE WHEN status = 'connected' THEN status ELSE 'connecting' END, updated_by = $6, updated_at = now() WHERE id = $1`,
-        [row.id, input.mode, JSON.stringify(input.settings), hashOAuthState(state), new Date(now.getTime() + OAUTH_STATE_MINUTES * 60_000), company.userId],
+        `UPDATE integrations.hub_connections SET pending_connect = $2, oauth_state_hash = $3, oauth_state_expires_at = $4,
+            status = CASE WHEN status = 'connected' THEN status ELSE 'connecting' END, updated_by = $5, updated_at = now() WHERE id = $1`,
+        [row.id, JSON.stringify({ mode: input.mode, settings: input.settings }), hashOAuthState(state), new Date(now.getTime() + OAUTH_STATE_MINUTES * 60_000), company.userId],
       );
     });
     if (input.mode === 'mock') return { authorizeUrl: `${this.config.webOrigin}/settings/connectors/mock/${provider.id}/authorize?state=${encodeURIComponent(state)}` };
@@ -328,7 +341,7 @@ export class HubService {
     const state = (body as { state?: unknown } | null)?.state;
     if (!plausibleOAuthState(state)) throw new ApiError(400, 'hub_oauth_state_invalid');
     const found = await this.database.inTenant(company.tenantId, async (client) =>
-      (await client.query<{ id: string; mode: string }>(`SELECT id, mode FROM integrations.hub_connections WHERE provider = $1 AND oauth_state_hash = $2 AND oauth_state_expires_at > $3`, [provider.id, hashOAuthState(state), now])).rows[0],
+      (await client.query<{ id: string; mode: string }>(`SELECT id, coalesce(pending_connect->>'mode', mode) AS mode FROM integrations.hub_connections WHERE provider = $1 AND oauth_state_hash = $2 AND oauth_state_expires_at > $3`, [provider.id, hashOAuthState(state), now])).rows[0],
     );
     if (!found || found.mode !== 'mock') throw new ApiError(400, 'hub_oauth_state_invalid');
     const company_ = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ display_name: string }>('SELECT display_name FROM tenant.companies WHERE id = $1', [company.tenantId])).rows[0]?.display_name ?? '');
@@ -344,38 +357,39 @@ export class HubService {
     // Another company's state, or an old one: nothing is said about which.
     if (!target || target.tenant_id !== company.tenantId) throw new ApiError(400, 'hub_oauth_state_invalid');
     let providerDef: ProviderDef | null = null;
-    await this.database.inTenant(company.tenantId, async (client) => {
+    const refusedReconnect = await this.database.inTenant(company.tenantId, async (client) => {
       const row = (await client.query<ConnectionRow>('SELECT * FROM integrations.hub_connections WHERE id = $1 FOR UPDATE', [target.id])).rows[0];
       if (!row) throw new ApiError(400, 'hub_oauth_state_invalid');
       const provider = this.ready(row.provider);
       providerDef = provider;
       // One use: the state is gone whatever happens next.
-      await client.query('UPDATE integrations.hub_connections SET oauth_state_hash = NULL, oauth_state_expires_at = NULL WHERE id = $1', [row.id]);
+      await client.query('UPDATE integrations.hub_connections SET oauth_state_hash = NULL, oauth_state_expires_at = NULL, pending_connect = NULL WHERE id = $1', [row.id]);
+      const pending = row.pending_connect ?? { mode: row.mode, settings: {} };
+      const settings = mergeSettings(provider, row.settings, pending.settings ?? {});
       let tokens: { accessToken: string; refreshToken: string; expiresAt: Date };
       let account: string;
-      if (row.mode === 'mock') {
+      if (pending.mode === 'mock') {
         const data = this.signer(provider.id).read<{ account: string }>(code, state, now);
         if (!data) throw new ApiError(400, 'hub_oauth_code_invalid');
         tokens = mockTokens(now);
         account = data.account;
       } else {
         // Live token exchange: written, not exercised here (no sandbox accounts, WD-259).
-        tokens = await this.exchangeLive(provider, row, code, now);
+        tokens = await this.exchangeLive(provider, settings, code, now);
         account = provider.name;
       }
-      await client.query(
-        `UPDATE integrations.hub_connections SET credentials_encrypted = $2, credential_last4 = $3, token_expires_at = $4, status = 'connecting', status_reason = NULL, updated_by = $5, updated_at = now() WHERE id = $1`,
-        [row.id, this.box.seal(JSON.stringify({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }), hubContext(company.tenantId, provider.id, 'credentials')), lastFour(tokens.accessToken), tokens.expiresAt, company.userId],
-      );
-      await this.finishConnect(client, company, provider, row.id, null, account, row.connected_at === null);
+      const secrets = { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
+      const candidate: Candidate = { mode: pending.mode, settings, secrets, sealed: this.box.seal(JSON.stringify(secrets), hubContext(company.tenantId, provider.id, 'credentials')), last4: lastFour(tokens.accessToken), tokenExpiresAt: tokens.expiresAt };
+      return this.finishConnect(client, company, provider, row, candidate, null, account, row.connected_at === null);
     });
+    if (refusedReconnect) throw new ApiError(409, 'hub_reconnect_refused');
     return this.afterConnect(company, providerDef!);
   }
 
-  private async exchangeLive(provider: ProviderDef, row: ConnectionRow, code: string, now: Date): Promise<{ accessToken: string; refreshToken: string; expiresAt: Date }> {
+  private async exchangeLive(provider: ProviderDef, settings: Record<string, unknown>, code: string, now: Date): Promise<{ accessToken: string; refreshToken: string; expiresAt: Date }> {
     const app = this.liveApp(provider);
     if (!app || !provider.oauth) throw new ApiError(409, 'hub_live_app_missing');
-    const url = provider.oauth.tokenUrl.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(row.settings[key] ?? '')));
+    const url = provider.oauth.tokenUrl.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(settings[key] ?? '')));
     try {
       await checkAddress(url, this.policy);
       const response = await fetch(url, {
@@ -401,37 +415,53 @@ export class HubService {
     ).rows[0]!;
   }
 
-  /** After the credential is stored: test, mark, webhook secret, mock data, CDP source, audit. */
-  private async finishConnect(client: pg.PoolClient, company: CompanyContext, provider: ProviderDef, id: string, refused: HubReason | null, account: string, first: boolean): Promise<void> {
-    const row = (await client.query<ConnectionRow>('SELECT * FROM integrations.hub_connections WHERE id = $1', [id])).rows[0]!;
+  /**
+   * Test the candidate credential; on success store it (mode, merged settings, sealed secret) and
+   * mark connected, then the webhook secret, mock data, CDP source and audit. A failed first connect
+   * is stored as Failed (to show why); a failed **reconnect** of a working connection changes
+   * nothing on it and returns true (the caller then refuses with hub_reconnect_refused).
+   */
+  private async finishConnect(client: pg.PoolClient, company: CompanyContext, provider: ProviderDef, before: ConnectionRow, candidate: Candidate, refused: HubReason | null, account: string, first: boolean): Promise<boolean> {
     let reason: HubReason | null = refused;
-    if (!reason && row.mode === 'live') {
+    if (!reason && candidate.mode === 'live') {
       try {
-        await new LiveClient(provider.id, this.secrets(row), this.policy).test();
+        await new LiveClient(provider.id, candidate.secrets, this.policy).test();
       } catch (error) {
         reason = error instanceof ConnectorError ? error.reason : 'not_reachable';
       }
     }
     const ok = reason === null;
+    const id = before.id;
+    if (!ok && before.status === 'connected') {
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'connector', id, label: provider.name },
+        after: { provider: provider.id, mode: candidate.mode, result: reason, kept: 'the current connection' },
+      });
+      return true;
+    }
     await client.query(
-      `UPDATE integrations.hub_connections SET status = $2, status_reason = $3, account_label = $4, connected_at = CASE WHEN $5 THEN coalesce(connected_at, now()) ELSE connected_at END,
+      `UPDATE integrations.hub_connections SET mode = $8, settings = $9, credentials_encrypted = $10, credential_last4 = $11, token_expires_at = $12,
+          status = $2, status_reason = $3, account_label = $4, connected_at = CASE WHEN $5 THEN coalesce(connected_at, now()) ELSE connected_at END,
           connected_by = CASE WHEN $5 THEN $6::uuid ELSE connected_by END,
           sync_every_minutes = CASE WHEN $5 THEN coalesce(sync_every_minutes, 60) ELSE sync_every_minutes END,
-          mapping = CASE WHEN mapping = '{}'::jsonb THEN $7::jsonb ELSE mapping END WHERE id = $1`,
-      [id, ok ? 'connected' : 'failed', reason, account, ok, company.userId, JSON.stringify(defaultMapping(provider))],
+          mapping = CASE WHEN mapping = '{}'::jsonb THEN $7::jsonb ELSE mapping END, updated_by = $6, updated_at = now() WHERE id = $1`,
+      [id, ok ? 'connected' : 'failed', reason, account, ok, company.userId, JSON.stringify(defaultMapping(provider)), candidate.mode, JSON.stringify(candidate.settings), candidate.sealed, candidate.last4, candidate.tokenExpiresAt],
     );
-    if (ok && provider.webhook && !row.webhook_secret_encrypted) {
+    if (ok && provider.webhook && !before.webhook_secret_encrypted) {
       await client.query('UPDATE integrations.hub_connections SET webhook_secret_encrypted = $2 WHERE id = $1', [id, this.box.seal(newSecret(), hubContext(company.tenantId, provider.id, 'webhook'))]);
     }
     if (ok) {
       await this.records.ensureCdpSource(client, id, provider);
-      if (row.mode === 'mock') await this.seedMock(client, company.tenantId, provider);
+      if (candidate.mode === 'mock') await this.seedMock(client, company.tenantId, provider);
     }
     await this.audit.record(client, {
       action: first ? 'create' : 'update',
       record: { type: 'connector', id, label: provider.name },
-      after: { provider: provider.id, mode: row.mode, status: ok ? 'connected' : 'failed', result: reason ?? 'connected', keyEnding: row.credential_last4, settings: Object.keys(row.settings).join(', ') || null },
+      ...(!first && { before: { mode: before.mode, status: before.status, keyEnding: before.credential_last4 } }),
+      after: { provider: provider.id, mode: candidate.mode, status: ok ? 'connected' : 'failed', result: reason ?? 'connected', keyEnding: candidate.last4, settings: Object.keys(candidate.settings).join(', ') || null },
     });
+    return false;
   }
 
   private async afterConnect(company: CompanyContext, provider: ProviderDef): Promise<ConnectorDetail> {
