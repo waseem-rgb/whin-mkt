@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 142 of 148 stories done (96%) · To do: 5 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 142
+**Progress:** 143 of 148 stories done (97%) · To do: 5 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 143
 
 ## Modules
 
@@ -30,7 +30,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
-| M22 | Integrations hub | P5 | Building | 4/10 | ████░░░░░░ 40% | — | [guide](../docs/testing/M22-integrations-hub.md) |
+| M22 | Integrations hub | P5 | Building | 5/10 | █████░░░░░ 50% | — | [guide](../docs/testing/M22-integrations-hub.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -334,7 +334,7 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-02 | CRM connectors: Salesforce, HubSpot, Zoho; WHIN-CRM live | Must | L | Done | `story/M22-02-crm-connectors-salesforce-hubspot-zoho-w` | 2026-12-11 |
 | M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | Done | `story/M22-03-store-connectors-shopify-woocommerce-mag` | 2026-12-11 |
 | M22-04 | Payment connectors: Razorpay and Stripe | Must | L | Done | `story/M22-04-payment-connectors-razorpay-and-stripe` | 2026-12-11 |
-| M22-05 | Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile | Must | M | Built | `story/M22-05-support-connectors-zendesk-freshdesk-int` |  |
+| M22-05 | Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile | Must | M | Done | `story/M22-05-support-connectors-zendesk-freshdesk-int` | 2026-12-11 |
 | M22-06 | Analytics connectors: GA4 and Segment | Must | M | To do |  |  |
 | M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | To do |  |  |
 | M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | To do |  |  |
