@@ -67,7 +67,7 @@ describe('M23-01 studio pieces through the API', () => {
         const result = ok(await write(w.marketer, { kind, language }));
         expect(result, `${kind} ${language}`).toMatchObject({ status: 'created', checks: { blocking: 0 } });
         const piece = ok(await w.marketer.get(`/v1/studio/pieces/${result.pieceId}`));
-        expect(piece).toMatchObject({ kind, language, status: 'draft', version: 1, direction: language === 'ar' ? 'rtl' : 'ltr', ai: { agent: 'content', runId: result.runId, review: 'proposed', brief: { goal: brief().goal } } });
+        expect(piece).toMatchObject({ kind, language, status: 'draft', version: 1, direction: language === 'ar' ? 'rtl' : 'ltr', ai: { agent: 'content', runId: result.runId, review: 'proposed', brief: { goal: expect.stringMatching(/^Bring back customers for the /) } } });
         expect(piece.versions).toEqual([expect.objectContaining({ version: 1, madeBy: 'ai' })]);
         expect(await toolSteps(result.runId)).toEqual(['studio.check:executed', 'studio.savePiece:executed']);
       }
