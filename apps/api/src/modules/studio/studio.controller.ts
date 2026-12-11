@@ -6,6 +6,7 @@ import { StudioMediaService } from './studio-media.service.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
+import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
 
 /**
@@ -20,6 +21,7 @@ export class StudioController {
     @Inject(StudioProductsService) private readonly products: StudioProductsService,
     @Inject(StudioMediaService) private readonly media: StudioMediaService,
     @Inject(StudioVideoService) private readonly video: StudioVideoService,
+    @Inject(StudioVoiceService) private readonly voice: StudioVoiceService,
   ) {}
 
   @Get()
@@ -127,7 +129,7 @@ export class StudioController {
   @Get('media/setup')
   @RequirePermission('content:view')
   async mediaSetup(@CurrentCompany() company: CompanyContext) {
-    return { ...(await this.media.setup(company)), ...(await this.video.setupPart(company)) };
+    return { ...(await this.media.setup(company)), ...(await this.video.setupPart(company)), ...(await this.voice.setupPart(company)) };
   }
 
   @Get('media')
@@ -148,6 +150,13 @@ export class StudioController {
   @RequirePermission('agents:use')
   makeVideo(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.video.create(company, body);
+  }
+
+  @Post('media/voices')
+  @HttpCode(200)
+  @RequirePermission('agents:use')
+  makeVoice(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.voice.create(company, body);
   }
 
   @Post('media/from-asset')

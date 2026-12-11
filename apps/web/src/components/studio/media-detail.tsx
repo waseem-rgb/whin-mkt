@@ -95,6 +95,7 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
               <p className="studio-error" role="alert">{t('studio.videos.failed')}</p>
             ) : media.kind === 'voice' && original ? (
               <figure className="studio-audio">
+                <p className="studio-note" role="note">{t('studio.voices.aiVoice')}</p>
                 <audio controls preload="none" src={`/api${original.url}&inline=1`} />
                 <figcaption>
                   <strong>{t('studio.voices.transcript')}</strong>

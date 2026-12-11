@@ -101,3 +101,22 @@ Before: Lotus Home has a brand kit with a logo (as in M23-03). The server uses p
 | 4.11 | As the owner switch the Content agent off; as the marketer press **Make video**. | Refused with the agent-off message. Switch it back on. | | |
 | 4.12 | Sign in as the viewer. | Videos are listed and play; there is no **Make video**. | | |
 | 4.13 | Arabic and Hindi, phone width, dark mode. | Labels translated; the list becomes cards; the video fits the screen. | | |
+
+## M23-05 · Voice-overs in many languages
+
+Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the default on this computer). Have the video script piece from M23-04.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | As the marketer open **Content → Studio → Voice-overs**. | A note says "Practice voices: soft tones made on this server, no account and no real AI voice." "No voice-overs yet" (or the list). | | |
+| 5.2 | Press **Make voice-over**, start from **A video script piece**, choose your script, voice **Practice female · Female**, speed **Normal**, press **Make voice-over**. | "Voice-over ready." The page opens with "AI voice: this is a synthetic voice, not a real person.", an audio player, and the **Transcript** (the script's voice-over lines). Press play: you hear soft tones about as long as reading the text aloud. | | |
+| 5.3 | Look at the **Voice** list. | Only ready-made voices are offered; the help says copying a real person's voice is not offered. There is nowhere to upload a voice sample. | | |
+| 5.4 | Make one from **My own text**: language **हिन्दी**, text "नया मौसम आ गया है।", speed **Slow**. | Made; the list shows the language as हिन्दी. A longer text gives a longer voice-over. | | |
+| 5.5 | Make one with language **हिन्दी** and English text "New season". | Refused: "The text is not written in the chosen language's script." Nothing is charged. | | |
+| 5.6 | Make one with the text "The best linen, guaranteed." | Refused: the text breaks the brand rules. Nothing is charged. | | |
+| 5.7 | Paste more than 3,000 characters. | The counter passes 3000 and the text is refused as too long. | | |
+| 5.8 | On a voice-over press **Download** on the original. | A WAV file downloads (not played in the browser tab). There is no **Save to library**. | | |
+| 5.9 | As the owner open **Settings → AI & agents** usage. | One media charge per voice-over (a price per character); nothing for the refused ones. **Settings → Audit log** lists each voice-over with its language, voice and character count. | | |
+| 5.10 | Sign in as the viewer. | Voice-overs are listed and play; there is no **Make voice-over**. | | |
+| 5.11 | Sign in as the Desert Bloom owner and open a Lotus voice-over link. | Not found. | | |
+| 5.12 | Arabic, phone width, dark mode. | The page reads right to left; the Arabic transcript reads right to left; the player fits the screen. | | |
