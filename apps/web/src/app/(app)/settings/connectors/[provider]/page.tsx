@@ -18,5 +18,5 @@ export default async function ConnectorPage(props: { params: Promise<{ provider:
   if (!/^[a-z][a-z0-9_]{1,39}$/.test(provider)) return <ErrorState title={t('hub.loadFailed')} />;
   const detail = await serverGet<ConnectorDetail>(`/v1/connectors/${provider}`);
   if (!detail) return <ErrorState title={t('hub.loadFailed')} />;
-  return <ConnectorScreen initial={detail} timeZone={session.company?.timeZone ?? 'UTC'} />;
+  return <ConnectorScreen initial={detail} timeZone={session.company?.timeZone ?? 'UTC'} manage={can(session, 'integrations:manage')} lists={can(session, 'segments:edit')} />;
 }

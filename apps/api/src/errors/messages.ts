@@ -3335,6 +3335,21 @@ const MESSAGES = {
     ar: "يعالج هذا المزود البيانات خارج منطقة بيانات شركتك. اسمح بالمزودين خارج المنطقة من الإعدادات ← منطقة البيانات، أو استخدم وضع التدريب (المحاكاة).",
     hi: "यह प्रोवाइडर आपकी कंपनी के डेटा क्षेत्र से बाहर डेटा संभालता है। सेटिंग्स → डेटा क्षेत्र में क्षेत्र से बाहर के प्रोवाइडर की अनुमति दें, या अभ्यास (मॉक) मोड इस्तेमाल करें।",
   },
+  hub_warehouse_query_invalid: {
+    en: "Use one read-only query that starts with SELECT or WITH, without comments or a second statement.",
+    ar: "استخدم استعلامًا واحدًا للقراءة فقط يبدأ بـ SELECT أو WITH، بلا تعليقات أو عبارة ثانية.",
+    hi: "एक ही रीड-ओनली क्वेरी इस्तेमाल करें जो SELECT या WITH से शुरू हो, बिना टिप्पणी या दूसरे स्टेटमेंट के।",
+  },
+  hub_warehouse_query_unsupported: {
+    en: "The practice warehouse runs only SELECT columns FROM a table, with one simple WHERE and LIMIT.",
+    ar: "مستودع التدريب يشغّل فقط SELECT لأعمدة FROM جدول، مع WHERE بسيط واحد وLIMIT.",
+    hi: "प्रैक्टिस वेयरहाउस केवल किसी टेबल से कॉलम का SELECT चलाता है, एक सरल WHERE और LIMIT के साथ।",
+  },
+  hub_warehouse_name_taken: {
+    en: "This warehouse already has one with that name.",
+    ar: "يوجد بالفعل عنصر بهذا الاسم في هذا المستودع.",
+    hi: "इस वेयरहाउस में इस नाम का एक पहले से है।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

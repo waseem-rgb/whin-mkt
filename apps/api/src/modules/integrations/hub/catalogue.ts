@@ -274,7 +274,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     objects: [{ key: 'export', kind: 'warehouse_export', direction: 'out' }],
     webhook: null,
     location: 'unknown',
-    ready: false,
+    ready: true,
   },
   {
     id: 'bigquery',
@@ -288,7 +288,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     objects: [{ key: 'export', kind: 'warehouse_export', direction: 'out' }],
     webhook: null,
     location: 'unknown',
-    ready: false,
+    ready: true,
   },
   {
     id: 'databricks',
@@ -302,7 +302,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     objects: [{ key: 'export', kind: 'warehouse_export', direction: 'out' }],
     webhook: null,
     location: 'unknown',
-    ready: false,
+    ready: true,
   },
   // ------------------------------------------------------------------ Slack and Teams (M22-08)
   {

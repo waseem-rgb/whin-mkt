@@ -299,6 +299,21 @@ function segmentActivity({ seed, now, count, reuseEmails }: ActivityInput): { re
   return { records: [], webhook: { topic: 'batch', body: { batch }, headers: {} } };
 }
 
+// ------------------------------------------------------------------ warehouses (M22-07)
+
+/** Warehouse mocks: a computed-traits table for the company's two first people and four others. */
+function warehouseSeed({ people, seed }: SeedInput): MockRecord[] {
+  const categories = ['home', 'fashion', 'food', 'gifts'];
+  return people.map((person, index) => {
+    const n = seed + index * 13;
+    return {
+      object: 'table:customer_traits',
+      id: `row_${index + 1}`,
+      data: { email: person.email, phone: person.phone, user_id: null, lifetime_value: 5000 + (n % 45000), churn_risk: [0.82, 0.15, 0.64, 0.3, 0.9, 0.05][index] ?? 0.5, orders_count: 1 + (n % 12), favourite_category: categories[n % categories.length] },
+    };
+  });
+}
+
 export const SEEDERS: Record<string, Seeder> = {
   hubspot: crmSeed,
   salesforce: crmSeed,
@@ -312,6 +327,9 @@ export const SEEDERS: Record<string, Seeder> = {
   freshdesk: supportSeed,
   intercom: supportSeed,
   ga4: ga4Seed,
+  snowflake: warehouseSeed,
+  bigquery: warehouseSeed,
+  databricks: warehouseSeed,
 };
 
 /**
