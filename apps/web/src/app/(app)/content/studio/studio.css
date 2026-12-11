@@ -29,3 +29,8 @@
 .studio-error { color: var(--error); font-size: var(--fs-small); }
 .studio-batch > li { padding-block: var(--sp-2); border-block-end: 1px solid var(--line); }
 .studio-batch-name { font-weight: 600; }
+/* M23-03 media */
+.studio-thumb { inline-size: 64px; block-size: 64px; object-fit: cover; border-radius: var(--radius-input); border: 1px solid var(--line); }
+.studio-preview { display: block; max-inline-size: 100%; max-block-size: 520px; margin-inline: auto; border-radius: var(--radius-input); border: 1px solid var(--line); background: var(--surface-2); }
+.studio-ai-label { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.studio-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block-end: var(--sp-3); }
