@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 148 of 162 stories done (91%) · To do: 14 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 148
+**Progress:** 148 of 162 stories done (91%) · To do: 13 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 148
 
 ## Modules
 
@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M20 | Real channels and Send Governor | P5 | Not started | 0/14 | ░░░░░░░░░░ 0% | — | — |
+| M20 | Real channels and Send Governor | P5 | Building | 0/14 | ░░░░░░░░░░ 0% | — | — |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
@@ -294,13 +294,13 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |
 | M19-07 | Data region per company | Must | M | Done | `fix/M19-07-data-region-test-send-ads-push` | 2026-12-10 |
 
-## M20 · Real channels and Send Governor — Not started
+## M20 · Real channels and Send Governor — Building
 
 Real provider adapters behind config for every channel: email (Resend, Amazon SES, SendGrid), WhatsApp (Meta Cloud API, Gupshup, MSG91) with template approval sync, India SMS with DLT (MSG91, Gupshup) and UAE sender IDs, app push (FCM, APNs) beside web push, RCS, in-app messages through the M21 SDKs, social publishing and paid ads (Meta, Google Ads, LinkedIn, TikTok, YouTube), voice/IVR (Exotel, Twilio) and direct mail (print API). One Send Governor in front of the Compliance guard for every send (one frequency cap across all channels, quiet hours in the customer's own time zone, consent, dedup), channel fallback (WhatsApp to SMS), deliverability (dedicated IP, warm-up, reputation), delivery webhooks to the profile and event log, and a 1M-messages-an-hour load test. Live sending is an Owner switch per company, off by default; pilot sites keep every message in the test mailbox; every story runs against local practice providers.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | To do |  |  |
+| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | In progress | `story/M20-01-live-email-resend-ses-and-sendgrid-behin` |  |
 | M20-02 | WhatsApp live: Meta Cloud API, Gupshup and MSG91, with template approval sync | Must | L | To do |  |  |
 | M20-03 | India SMS with DLT (MSG91, Gupshup) and UAE sender IDs | Must | L | To do |  |  |
 | M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | To do |  |  |

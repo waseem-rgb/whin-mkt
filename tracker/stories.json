@@ -279,7 +279,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "Real provider adapters behind config for every channel: email (Resend, Amazon SES, SendGrid), WhatsApp (Meta Cloud API, Gupshup, MSG91) with template approval sync, India SMS with DLT (MSG91, Gupshup) and UAE sender IDs, app push (FCM, APNs) beside web push, RCS, in-app messages through the M21 SDKs, social publishing and paid ads (Meta, Google Ads, LinkedIn, TikTok, YouTube), voice/IVR (Exotel, Twilio) and direct mail (print API). One Send Governor in front of the Compliance guard for every send (one frequency cap across all channels, quiet hours in the customer's own time zone, consent, dedup), channel fallback (WhatsApp to SMS), deliverability (dedicated IP, warm-up, reputation), delivery webhooks to the profile and event log, and a 1M-messages-an-hour load test. Live sending is an Owner switch per company, off by default; pilot sites keep every message in the test mailbox; every story runs against local practice providers.",
-   "status": "Not started",
+   "status": "Building",
    "review": "docs/reviews/M20-review.md",
    "handTest": "docs/testing/M20-real-channels.md",
    "closedAt": null
@@ -3005,14 +3005,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M20-01-live-email-resend-ses-and-sendgrid-behin",
+   "startedAt": "2026-12-11",
    "builtAt": null,
    "doneAt": null,
    "commit": null,
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Owner rule: no real sending to real people and no paid accounts; every adapter is behind config and every story is tested against a local practice provider. Built by builder 1 on build2/M20-real-channels."
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Owner rule: no real sending to real people and no paid accounts; every adapter is behind config and every story is tested against a local practice provider. Built by builder 1 on build2/M20-real-channels. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19 closed (--force)."
   },
   {
    "id": "M20-02",
