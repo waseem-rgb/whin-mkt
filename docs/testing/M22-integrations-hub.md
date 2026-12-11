@@ -67,6 +67,18 @@ Result: Pending
 | 3.7 | Sign in as Desert Bloom's owner. Open **WooCommerce**, enter a store address, consumer key and consumer secret (any practice values of 8+ characters), **Connect**. | **Connected**; only the last 4 characters of the key are shown. The first run brings orders, a refund and left checkouts in the company's currency. | | |
 | 3.8 | Open **Magento**, enter a store address and an access token, **Connect**; then **Add sample activity**. | Connected; its runs and webhook look like WooCommerce's. | | |
 
+## M22-04 · Payment connectors: Razorpay, Stripe
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | As the Lotus owner open **Settings → Connectors → Razorpay**. Enter a key id and a key secret (any practice values, the secret 8+ characters), keep **Practice (mock)**, **Connect**. | **Connected**; only the last 4 characters of the secret are shown. | | |
+| 4.2 | After a few seconds press **Refresh**. | The first run is **Done**: payments "4 received · 3 recorded · 1 skipped" (one is still waiting to be captured); refunds "1 recorded". | | |
+| 4.3 | Open the person of the ₹1,499.00 payment. | The timeline shows **Purchase** ₹1,499.00 via Razorpay and **Purchase refunded** ₹500.00. | | |
+| 4.4 | Open the person of the second payment (it was for Shopify order **#1002**; connect Shopify first, M22-03). | The timeline shows **Payment received** for #1002 (no amount counted again): the order is still one purchase. | | |
+| 4.5 | Open the person of the failed payment (the same person as the ₹1,499.00 payment). | **Payment failed** with a short reason ("payment_declined") and the method (UPI). No card, UPI id or bank detail appears anywhere. | | |
+| 4.6 | Press **Add sample activity**, then **Sync now**, **Refresh**. | Webhooks: `payment.captured` **Applied** "1 recorded". The run shows payments "1 received · 1 already had". | | |
+| 4.7 | As Desert Bloom's owner connect **Stripe** with a practice secret key. | Connected; the first run records amounts in the company's currency (cents turned into AED). A failed payment shows "insufficient_funds". | | |
+
 ---
 
 ## Matrix checks (UI stories)

@@ -179,6 +179,25 @@ function storeTopic(topicHeader: string, split: RegExp): WebhookParser {
 export const WEBHOOK_PARSERS: Record<string, WebhookParser> = {
   shopify: storeTopic('x-shopify-topic', /\//),
   woocommerce: storeTopic('x-wc-webhook-topic', /\./),
+  // Razorpay: `{ event: "payment.captured", payload: { payment: { entity } } }` (refund.* the same).
+  razorpay: (body) => {
+    if (!isObject(body) || typeof body.event !== 'string' || !isObject(body.payload)) return null;
+    const [thing] = body.event.split('.');
+    const holder = thing === 'payment' || thing === 'refund' ? body.payload[thing!] : null;
+    const entity = isObject(holder) && isObject(holder.entity) ? holder.entity : null;
+    const id = entity ? idText(entity.id) : null;
+    if (!entity || !id) return { eventId: null, topic: body.event.slice(0, 80), items: [] };
+    return { eventId: null, topic: body.event.slice(0, 80), items: [{ object: thing === 'payment' ? 'payments' : 'refunds', id, data: entity }] };
+  },
+  // Stripe: `{ id: "evt_…", type: "payment_intent.succeeded", data: { object } }` (refund.* the same).
+  stripe: (body) => {
+    if (!isObject(body) || typeof body.type !== 'string' || !isObject(body.data) || !isObject(body.data.object)) return null;
+    const eventId = idText(body.id);
+    const object = body.data.object;
+    const id = idText(object.id);
+    const kind = body.type.startsWith('payment_intent.') ? 'payments' : body.type.startsWith('refund.') || body.type === 'charge.refund.updated' ? 'refunds' : null;
+    return { eventId, topic: body.type.slice(0, 80), items: kind && id ? [{ object: kind, id, data: object }] : [] };
+  },
   // Magento (Adobe Commerce webhooks): `{ event: "observer.<name>", data: { entity_id, … } }`.
   magento: (body) => {
     if (!isObject(body) || typeof body.event !== 'string' || body.event.length > 120 || !isObject(body.data)) return null;
