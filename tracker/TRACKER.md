@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 148 of 155 stories done (95%) · To do: 7 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 148
+**Progress:** 148 of 155 stories done (95%) · To do: 6 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 148
 
 ## Modules
 
@@ -31,7 +31,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | In review | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
-| M24 | Predictive 2 | P5 | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
+| M24 | Predictive 2 | P5 | Building | 0/7 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -342,13 +342,13 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Done | `story/M22-09-public-rest-api-v1-with-scoped-keys-read` | 2026-12-11 |
 | M22-10 | App marketplace and partner connector SDK | Must | M | Done | `story/M22-10-app-marketplace-and-partner-connector-sd` | 2026-12-11 |
 
-## M24 · Predictive 2 — Not started
+## M24 · Predictive 2 — Building
 
 Predictions computed in-house on the company's own data, each explainable and honest about its accuracy: customer lifetime value (BG/NBD + Gamma-Gamma), next purchase date, product affinity, discount sensitivity, best channel per person, revenue forecasts for quarters and campaigns, lookalike audiences from top customers, plain-language SHAP-style explanations, predictions as segment filters and journey conditions, and accuracy measured on a holdout. A model with too little data refuses to predict and says what is missing. Only people with profiling consent are predicted.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M24-01 | Customer lifetime value (BG/NBD + Gamma-Gamma) | Must | L | To do |  |  |
+| M24-01 | Customer lifetime value (BG/NBD + Gamma-Gamma) | Must | L | In progress | `story/M24-01-customer-lifetime-value-bg-nbd-gamma-gam` |  |
 | M24-02 | Next purchase date, product affinity, discount sensitivity | Must | L | To do |  |  |
 | M24-03 | Lookalike audiences from top customers | Must | M | To do |  |  |
 | M24-04 | Revenue forecast for campaigns and quarters | Must | M | To do |  |  |
