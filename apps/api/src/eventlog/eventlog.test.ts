@@ -66,8 +66,13 @@ describe('event log and subscribers (M19-03)', () => {
     await asAdmin((db) => db.query(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at) VALUES ($1, $2, 'email', 'given', 'form', now())`, [LOTUS_ID, contact]));
     await app.get(ContactEventsService).recordIn(LOTUS_ID, { contactId: contact, type: 'form_submitted', summary: { form: 'Newsletter' }, source: 'form' });
     await database.inTenant(LOTUS_ID, (client) => client.query(`UPDATE contacts.contacts SET city = 'Pune' WHERE id = $1`, [contact]));
-    await log.deliver(['test.good']);
-    const mine = received.filter((item) => item.event.contactId === contact).map((item) => item.event);
+    // Other test files write events at the same time: deliver until this contact's two have arrived.
+    let mine: (typeof received)[number]['event'][] = [];
+    for (let round = 0; round < 40 && mine.length < 2; round += 1) {
+      await log.deliver(['test.good']);
+      mine = received.filter((item) => item.event.contactId === contact).map((item) => item.event);
+      if (mine.length < 2) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     expect(mine.map((event) => event.name)).toEqual(['form.submitted', 'contact.changed']);
     expect(mine[0]).toMatchObject({ tenantId: LOTUS_ID, source: 'form', consent: { email: 'given' }, properties: { type: 'form_submitted', summary: { form: 'Newsletter' } } });
     expect(mine[1]!.properties).toEqual({ fields: ['city'] });

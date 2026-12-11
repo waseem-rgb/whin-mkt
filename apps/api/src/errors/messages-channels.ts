@@ -16,6 +16,11 @@ export const CHANNEL_MESSAGES = {
     ar: 'لا يمكن اعتماد أو رفض معرّف المرسل إلا إذا كان بانتظار الاعتماد. سجّله أولًا.',
     hi: 'सिर्फ़ स्वीकृति की प्रतीक्षा वाली सेंडर आईडी ही स्वीकृत या अस्वीकृत की जा सकती है। पहले इसे पंजीकृत करें।',
   },
+  push_app_no_brand: {
+    en: 'This data source has no brand, so an app push token cannot be kept. Choose the brand of the source in Settings › Data sources.',
+    ar: 'مصدر البيانات هذا بلا علامة تجارية، لذلك لا يمكن حفظ رمز إشعارات التطبيق. اختر العلامة التجارية للمصدر من الإعدادات › مصادر البيانات.',
+    hi: 'इस डेटा स्रोत का कोई ब्रांड नहीं है, इसलिए ऐप पुश टोकन नहीं रखा जा सकता। सेटिंग्स › डेटा स्रोत में स्रोत का ब्रांड चुनें।',
+  },
   live_sending_off: {
     en: 'Live sending is switched off for this company, so no real provider was called. An Owner can switch it on in Settings › Sending.',
     ar: 'الإرسال الفعلي متوقف لهذه الشركة، لذلك لم يُستدعَ أي مزوّد حقيقي. يمكن للمالك تشغيله من الإعدادات › الإرسال.',

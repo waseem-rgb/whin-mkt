@@ -97,3 +97,20 @@ machine, and publishing to Maven Central / pub.dev / CocoaPods and the sample ap
 Apple and Google developer accounts and real devices. The TypeScript core is the reference: its
 tests (`pnpm --filter @whin-mkt/cdp-sdk test`) and the API end-to-end test
 (`apps/api/test/cdp-sdk.e2e.test.ts`) run in `pnpm test`.
+
+## App push tokens (M20-04)
+
+After the person allowed notifications, send the device's push token; WHIN-MKT keeps it only for a person a server has identified, with push consent, one token per device.
+
+```ts
+// TypeScript core (website, Node, React Native)
+await whin.registerPushToken(fcmOrApnsToken, Platform.OS === 'ios' ? 'ios' : 'android', { language: 'ar' });
+// when the app is opened from a push: the push's data carries whin_delivery
+await whin.pushOpened(notification.data.whin_delivery);
+```
+
+- **Swift (iOS):** in `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`, turn the token into hex (`deviceToken.map { String(format: "%02x", $0) }.joined()`) and POST `{ token, platform: "ios", userId, deviceId, consent: { push: true } }` to `…/v1/public/cdp/push-token` with the write key (the same call the wrapper's `send` makes).
+- **Kotlin (Android):** in `FirebaseMessagingService.onNewToken(token)`, POST `{ token, platform: "android", userId, deviceId, consent: { push: true } }` to the same address.
+- **Flutter:** `FirebaseMessaging.instance.getToken()` (Android) or `getAPNSToken()` (iOS), then the same POST.
+
+Server keys send the key in `Authorization: Bearer`; app and website keys send it in the body.

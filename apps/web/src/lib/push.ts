@@ -11,8 +11,8 @@ export type PushSettings = {
   mode: 'mock' | 'live';
   liveAllowed: boolean;
   web: { publicKey: string | null; subject: string | null; createdAt: string | null };
-  fcm: { projectId: string | null; keyEnding: string | null };
-  apns: { keyId: string | null; teamId: string | null; bundleId: string | null; keyEnding: string | null };
+  fcm: { projectId: string | null; keyEnding: string | null; clientEmail?: string | null };
+  apns: { keyId: string | null; teamId: string | null; bundleId: string | null; keyEnding: string | null; environment?: 'sandbox' | 'production' };
   prompt: Partial<Record<'en' | 'ar' | 'hi', PushPromptWords>>;
   subscribers: { active: number; unsubscribed: number };
   subscribeUrl: string | null;

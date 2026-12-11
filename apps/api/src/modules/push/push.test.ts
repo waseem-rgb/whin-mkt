@@ -5,7 +5,7 @@
 // clock (only this file's pushes), the mock push service (a gone subscription expires), simulated
 // delivered / clicked, the tracked click, stats and CSV, roles and company isolation. Works on Lotus
 // Kids (the samples set up Lotus Home); every row this file makes is removed afterwards.
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -121,19 +121,22 @@ describe('Push notifications (M07-07)', () => {
     siteKey = made.siteKey;
     const stored = (await asAdmin((client) => client.query(`SELECT vapid_private_encrypted FROM push.settings WHERE brand_id = $1`, [kids]))).rows[0];
     expect(stored.vapid_private_encrypted).toEqual(expect.any(String));
-    const fcmKey = `AAAA${unique()}fake-fcm-server-key-1234`;
-    const pem = `-----BEGIN PRIVATE KEY-----\nMIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQgfakeAPNS${unique()}WXYZ\n-----END PRIVATE KEY-----`;
+    // M20-04: FCM takes the service-account JSON (HTTP v1); APNs a real EC .p8 key (made here).
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+    const fcmKey = JSON.stringify({ type: 'service_account', project_id: 'lotus-kids-app', private_key: rsa.privateKey, client_email: 'push@lotus-kids-app.iam.gserviceaccount.com', token_uri: 'https://oauth2.googleapis.com/token' });
+    const pem = generateKeyPairSync('ec', { namedCurve: 'P-256', privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }).privateKey;
+    const pemEnding = pem.replace(/-----END PRIVATE KEY-----\s*$/, '').trim().slice(-4);
     const saved = (
       await owner
         .put(`/v1/push/settings/${kids}`)
-        .send({ fcm: { projectId: 'lotus-kids-app', serverKey: fcmKey }, apns: { keyId: 'ABC123DEFG', teamId: 'TEAM123456', bundleId: 'example.lotus.kids', key: pem }, prompt: { en: { title: 'Kids offers?' } } })
+        .send({ fcm: { projectId: 'lotus-kids-app', serviceAccount: fcmKey }, apns: { keyId: 'ABC123DEFG', teamId: 'TEAM123456', bundleId: 'example.lotus.kids', key: pem }, prompt: { en: { title: 'Kids offers?' } } })
         .expect(200)
     ).body;
-    expect(saved.fcm).toEqual({ projectId: 'lotus-kids-app', keyEnding: '1234' });
-    expect(saved.apns).toMatchObject({ keyId: 'ABC123DEFG', teamId: 'TEAM123456', bundleId: 'example.lotus.kids', keyEnding: 'WXYZ' });
+    expect(saved.fcm).toEqual({ projectId: 'lotus-kids-app', keyEnding: expect.stringMatching(/^.{4}$/), clientEmail: 'push@lotus-kids-app.iam.gserviceaccount.com' });
+    expect(saved.apns).toMatchObject({ keyId: 'ABC123DEFG', teamId: 'TEAM123456', bundleId: 'example.lotus.kids', keyEnding: pemEnding, environment: 'production' });
     // Nothing secret comes back, anywhere.
     const listed = JSON.stringify((await viewer.get('/v1/push/settings').expect(200)).body);
-    for (const secret of [fcmKey, 'fakeAPNS', 'vapid_private', stored.vapid_private_encrypted]) expect(listed).not.toContain(secret);
+    for (const secret of [fcmKey, rsa.privateKey.slice(40, 80), pem.slice(40, 80), 'vapid_private', stored.vapid_private_encrypted]) expect(listed).not.toContain(secret);
     expect(JSON.stringify(saved)).not.toContain(fcmKey);
     // Audited without the keys.
     const audit = await asAdmin(async (client) => (await client.query(`SELECT action, after FROM audit.entries WHERE record_type = 'push_settings' AND tenant_id = $1 ORDER BY occurred_at DESC, seq DESC LIMIT 2`, [LOTUS_ID])).rows);

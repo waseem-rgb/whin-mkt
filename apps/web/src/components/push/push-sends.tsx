@@ -425,7 +425,7 @@ function Report(props: { push: PushSend; timeZone: string; grouping: Grouping })
       live = false;
     };
   }, [p.id, status, s.sent, s.delivered, s.clicked]);
-  async function simulate(event: 'delivered' | 'clicked') {
+  async function simulate(event: 'delivered' | 'clicked' | 'opened') {
     setBusy(event);
     const result = await api<{ changed: number }>(`/v1/push/sends/${p.id}/simulate`, { method: 'POST', body: { event } });
     setBusy('');
@@ -460,6 +460,9 @@ function Report(props: { push: PushSend; timeZone: string; grouping: Grouping })
             </Button>
             <Button variant="outline" loading={busy === 'clicked'} onClick={() => void simulate('clicked')}>
               {t('push.simulate.clicked')}
+            </Button>
+            <Button variant="outline" loading={busy === 'opened'} onClick={() => void simulate('opened')}>
+              {t('sending.push.simulateOpened')}
             </Button>
           </div>
         </Card>

@@ -41,7 +41,8 @@ export const CONNECTOR_WEBHOOK_ROUTE = '/v1/public/connector-webhooks/:connectio
 const CONNECTOR_WEBHOOK_PATH = /^\/v1\/public\/connector-webhooks\/[0-9a-f-]{36}$/;
 /** M21-01: the public Events API (a write key in the header or the body; never a cookie): same exemption, any body type. */
 export const CDP_EVENTS_ROUTE = '/v1/public/cdp/:kind';
-const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch)$/;
+// M20-04: the SDKs' app push token and "opened" calls use the same key and the same exemption.
+const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch|push-token|push-opened)$/;
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 

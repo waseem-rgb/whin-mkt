@@ -82,6 +82,24 @@ Sign in as the Owner of Lotus Retail. Practice providers on Lotus Home (WhatsApp
 
 ---
 
+## M20-04 · App push: FCM and APNs beside web push, tokens from the SDKs
+
+Practice mode only, as the Owner of Desert Bloom. You need a Firebase service-account JSON and an Apple .p8 key **for practice only** — the developer team can make throw-away ones (`node -e` with `crypto.generateKeyPairSync`); never paste a real company key on this computer.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | **Settings → Channels → Push**, a Desert Bloom brand. Paste the practice service-account JSON under **Android (FCM) service account**; fill Key ID, Team ID, App bundle ID, choose **Sandbox**, paste the .p8 key. **Save**. | Saved. The facts show the service account "ends with ····" and its e-mail; the iOS key "ends with ····". Reloading the page never shows a key. | | |
+| 4.2 | Paste `{"type":"service_account"}` as the service account and save. | Refused: the service-account field is marked invalid. | | |
+| 4.3 | Click **Test Android keys**, then **Test iOS keys**. | Both **Passed** with "Practice: signed on this computer, nothing sent to Google or Apple". On a brand with no keys: **Not passed** — "No key is saved for this platform yet." | | |
+| 4.4 | (Developer helper) Run the SDK example: `registerPushToken('<an FCM-like token>', 'android')` for a person the server already identified, with push permission given. | Answer `registered: true`. The person's consent shows **Push · Given** from the push prompt. Without push permission the call is refused; for an unknown person the answer is `not_identified` and nothing is kept. | | |
+| 4.5 | Register a second token from the **same device**. | The first token is **expired**; the person has one active Android device. | | |
+| 4.6 | **Campaigns → Push**: make a transactional push to a list with that person, schedule **Now**. | Sent to the Android and the iOS device through the practice provider; each delivery has a Compliance result (Allowed). | | |
+| 4.7 | In the push report click **Simulate app opened**. | One delivery is opened; the person's timeline shows **Opened · Push**, and the event log has `push.opened`. Clicking again opens the next device only. | | |
+| 4.8 | Register an Android token starting with `gone`, send a push again. | That delivery **Failed — subscription gone**; the token is expired. | | |
+| 4.9 | Switch Arabic, then dark mode, then 390 px width on the Push settings. | Labels in Arabic, right to left; the test results and buttons stay readable. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.

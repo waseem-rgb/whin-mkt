@@ -22,6 +22,8 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { windowMove } from '../messaging/broadcast-rules.js';
 import { SegmentsService } from '../segments/segments.service.js';
 import { recordPushClick } from './push-clicks.js';
+import { recordPushOpened } from './app-tokens.service.js';
+import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { pushRate } from './push-rules.js';
 import { mocksAllowed } from '../../mocks.js';
 import { ApprovalLimitsService } from '../identity/approval-limits.service.js';
@@ -76,6 +78,7 @@ export class PushSendsService {
     @Inject(SegmentsService) private readonly segments: SegmentsService,
     @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
     @Inject(SendApprovals) private readonly approvals: SendApprovals,
+    @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -444,7 +447,7 @@ export class PushSendsService {
     if (!mocksAllowed(this.config)) throw ApiError.notFound();
     if (!can(company, 'sends:send')) throw ApiError.forbidden();
     const input = objectWithOnly(body ?? {}, ['event', 'deliveryId']);
-    if (input.event !== 'delivered' && input.event !== 'clicked') throw ApiError.invalidFields([{ field: 'event', code: 'invalid_choice' }]);
+    if (input.event !== 'delivered' && input.event !== 'clicked' && input.event !== 'opened') throw ApiError.invalidFields([{ field: 'event', code: 'invalid_choice' }]);
     const deliveryId = typeof input.deliveryId === 'string' && isUuid(input.deliveryId) ? input.deliveryId : null;
     const changed = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.row(client, company, id);
@@ -456,6 +459,12 @@ export class PushSendsService {
           [row.id, deliveryId],
         );
         return result.rowCount ?? 0;
+      }
+      if (input.event === 'opened') {
+        // M20-04: what the app reports when it is opened from the push (timeline: push.opened).
+        const opened = (await client.query<{ id: string }>(`SELECT id FROM push.deliveries WHERE send_id = $1 AND status IN ('sent', 'delivered') AND opened_at IS NULL AND ($2::uuid IS NULL OR id = $2) ORDER BY sent_at, id LIMIT 1`, [row.id, deliveryId])).rows[0];
+        if (!opened) return 0;
+        return (await recordPushOpened(client, this.contactEvents, opened.id, new Date(), row.brand_id, 'simulated')).opened ? 1 : 0;
       }
       const target = (
         await client.query<{ id: string }>(

@@ -206,3 +206,27 @@ describe('M21-02 the browser file', () => {
     expect(served).not.toMatch(/\bimport\b.*from/);
   });
 });
+
+describe('M20-04 SDK core: app push tokens', () => {
+  it('registerPushToken posts the token beside the batch address, only after marketing consent; pushOpened reports the delivery', async () => {
+    const { client, sent } = harness({ deviceId: 'pixel-7' });
+    expect(await client.registerPushToken('fcm-token-1234567890abcdef', 'android')).toBe(false);
+    expect(sent).toHaveLength(0);
+    await client.consent({ analytics: true, marketing: true });
+    await client.identify('u-42');
+    expect(await client.registerPushToken('fcm-token-1234567890abcdef', 'android', { language: 'ar' })).toBe(true);
+    const call = sent.find((item) => item.url.endsWith('/push-token'))!;
+    expect(call.url).toBe('http://api.test/v1/public/cdp/push-token');
+    expect(JSON.parse(call.body)).toMatchObject({ writeKey: KEY, token: 'fcm-token-1234567890abcdef', platform: 'android', consent: { push: true }, userId: 'u-42', deviceId: 'pixel-7', language: 'ar' });
+    expect(await client.pushOpened('6f9e1c6a-2d0e-4c55-9d43-0d6a3b1f7a10')).toBe(true);
+    expect(sent.at(-1)!.url).toBe('http://api.test/v1/public/cdp/push-opened');
+  });
+
+  it('a server sends the key in the header and names the user', async () => {
+    const { client, sent } = harness({ platform: 'server', keyInHeader: true });
+    expect(await client.registerPushToken('a'.repeat(64), 'ios', { userId: 'u-9' })).toBe(true);
+    expect(sent[0]!.headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(JSON.parse(sent[0]!.body)).toMatchObject({ token: 'a'.repeat(64), platform: 'ios', userId: 'u-9' });
+    expect(JSON.parse(sent[0]!.body).writeKey).toBeUndefined();
+  });
+});

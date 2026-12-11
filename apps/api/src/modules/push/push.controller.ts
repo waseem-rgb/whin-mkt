@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Inject, Options, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { AppPushTokensService } from './app-tokens.service.js';
 import type { Request, Response } from 'express';
 import { Database } from '../../database/database.js';
 import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
@@ -31,6 +32,14 @@ export class PushController {
   @RequirePermission('integrations:manage')
   vapid(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Body() body: unknown) {
     return this.settings.generateVapid(company, brandId, body);
+  }
+
+  /** M20-04: test the Android (FCM) or iOS (APNs) keys: practice signs on this computer; live asks the provider. */
+  @Post('settings/:brandId/test')
+  @HttpCode(200)
+  @RequirePermission('integrations:manage')
+  test(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Body() body: unknown) {
+    return this.settings.testConnection(company, brandId, body);
   }
 
   @Put('settings/:brandId')
@@ -165,5 +174,52 @@ export class PublicPushConfirmController {
     const ip = typeof address === 'string' ? address : null;
     await checkLimits(this.database.pool, [{ key: `push-confirm:ip:${ip ?? 'unknown'}`, max: 30, seconds: 15 * 60 }]);
     return this.push.confirm(token, { ip, userAgent: userAgent ?? null });
+  }
+}
+
+/**
+ * M20-04: the SDKs' app push calls, beside the Events API (same write key, same CORS, no cookie):
+ * POST /v1/public/cdp/push-token registers a device's FCM / APNs token for an identified person
+ * with push consent; POST /v1/public/cdp/push-opened reports the app opened from a push.
+ */
+@Controller('public/cdp')
+export class PublicAppPushController {
+  constructor(@Inject(AppPushTokensService) private readonly tokens: AppPushTokensService) {}
+
+  private cors(response: Response): void {
+    response.setHeader('Access-Control-Allow-Origin', '*');
+    response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    response.setHeader('Access-Control-Max-Age', '600');
+  }
+
+  private meta(request: Request) {
+    const ip = request.headers[CLIENT_IP_HEADER];
+    const auth = request.headers.authorization;
+    const agent = request.headers['user-agent'];
+    return { authorization: typeof auth === 'string' ? auth : undefined, clientIp: typeof ip === 'string' ? ip : null, userAgent: typeof agent === 'string' ? agent : null };
+  }
+
+  @Options(['push-token', 'push-opened'])
+  @Public()
+  preflight(@Res() response: Response) {
+    this.cors(response);
+    response.status(204).end();
+  }
+
+  @Post('push-token')
+  @Public()
+  @HttpCode(200)
+  register(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    this.cors(response);
+    return this.tokens.register(body, this.meta(request));
+  }
+
+  @Post('push-opened')
+  @Public()
+  @HttpCode(200)
+  opened(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    this.cors(response);
+    return this.tokens.opened(body, this.meta(request));
   }
 }
