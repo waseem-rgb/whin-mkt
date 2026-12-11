@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+// M24 Predictions: the lifetime-value model with its holdout figures, a refused model with what is
+// missing, recompute, and the profile card (values, no consent) in English and Arabic.
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MESSAGES } from '@/i18n/catalogue';
+import { I18nProvider } from '@/i18n/i18n-provider';
+import type { Locale } from '@/i18n/locale-basics';
+import type { ContactPredictions, PredictionsOverview, ValueModel } from '@/lib/predictions';
+import { WhinUiProviders } from '../whin-ui-providers';
+import { ContactPredictionsCard } from './contact-predictions';
+import { PredictionsHome } from './predictions-home';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/predictions' }));
+
+function renderIn(locale: Locale, children: ReactNode) {
+  return render(
+    <I18nProvider locale={locale} messages={MESSAGES[locale]}>
+      <WhinUiProviders>{children}</WhinUiProviders>
+    </I18nProvider>,
+  );
+}
+const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const base = { id: 'm1', version: 3, trigger: 'manual', currency: 'INR', trainedAt: '2026-12-01T10:00:00Z', checkedAt: '2026-12-10T10:00:00Z', trainedBy: 'Asha', nextRefitOn: '2026-12-31' } as const;
+
+const fitted: PredictionsOverview = {
+  currency: 'INR',
+  models: {
+    clv: {
+      ...base,
+      outcome: 'fitted',
+      refusal: null,
+      metrics: {
+        customers: 240,
+        repeatBuyers: 120,
+        leftOutOtherCurrency: 3,
+        frequencySpendCorrelation: 0.1,
+        holdout: { cutoff: '2026-06-14', days: 180, customers: 200, predictedPurchases: 310.4, actualPurchases: 298, purchasesErrorPct: 4.2, mae: 0.81, baselineMae: 1.02, predictedSpend: '930000.00', actualSpend: '901000.00', spendErrorPct: 3.2 },
+      },
+    },
+  },
+  clv: { bands: { top: 48, middle: 120, low: 72 }, total12m: '2450000.00', top: [{ id: 'c1', name: 'Meera Rao', spend12m: '84000.00', pAlive: 0.93, purchases12m: 7.2, band: 'top' }] },
+  can: { recompute: true, seeContacts: true },
+};
+const refused: ValueModel = { ...base, outcome: 'refused', metrics: null, refusal: { code: 'too_few_repeat_buyers', have: 4, need: 10 } };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Predictions (M24-01)', () => {
+  it('shows the fitted model, its holdout check against the simple guess, the bands and the top customers', () => {
+    renderIn('en', <PredictionsHome overview={fitted} timeZone="Asia/Kolkata" grouping="lakh" />);
+    expect(screen.getByText('Customer lifetime value')).toBeTruthy();
+    expect(screen.getByText('Predicted 310.4, actual 298')).toBeTruthy();
+    expect(screen.getByText(/0.81 purchases \(a simple “same rate as before” guess: 1.02\)/)).toBeTruthy();
+    expect(screen.getByText('The model misses less than the simple guess.')).toBeTruthy();
+    expect(screen.getByText('24,50,000.00')).toBeTruthy();
+    expect(screen.getAllByText('Meera Rao').length).toBeGreaterThan(0);
+    expect(screen.getByText('3 customers who paid in a currency other than INR')).toBeTruthy();
+  });
+
+  it('a refused model says what is missing, in Arabic too; recompute updates the page', async () => {
+    const overview = { ...fitted, models: { clv: refused as PredictionsOverview['models']['clv'] }, clv: { bands: { top: 0, middle: 0, low: 0 }, total12m: '0.00', top: [] } };
+    const fetchMock = vi.fn(async () => answer(200, fitted));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('ar', <PredictionsHome overview={overview} timeZone="Asia/Dubai" grouping="international" />);
+    expect(screen.getByText('يحتاج إلى 10 عملاء على الأقل اشتروا أكثر من مرة؛ يوجد 4.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'أعد الحساب الآن' }));
+    await waitFor(() => expect(screen.getByText('القيمة الدائمة للعميل')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('المتوقع 310.4، الفعلي 298')).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/v1/predictions/recompute'), expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('the profile card: the value with its group, or why there is none', () => {
+    const value: ContactPredictions = { profilingConsent: true, models: { clv: 'fitted' }, clv: { currency: 'INR', pAlive: 0.87, purchases12m: 4.25, valuePerPurchase: '3100.00', spend12m: '13175.00', band: 'top', inputs: { x: 5, recencyWeeks: 2, ageWeeks: 40, avgValue: 3000 }, computedAt: '2026-12-10T10:00:00Z' } };
+    const { unmount } = renderIn('en', <ContactPredictionsCard predictions={value} timeZone="Asia/Kolkata" grouping="lakh" />);
+    expect(screen.getByText('13,175.00')).toBeTruthy();
+    expect(screen.getByText('87%')).toBeTruthy();
+    expect(screen.getByText('Top 20%')).toBeTruthy();
+    unmount();
+    renderIn('hi', <ContactPredictionsCard predictions={{ profilingConsent: false, models: { clv: 'fitted' }, clv: null }} timeZone="Asia/Kolkata" grouping="lakh" />);
+    expect(screen.getByText('कोई पूर्वानुमान नहीं: इस व्यक्ति ने प्रोफ़ाइलिंग की सहमति नहीं दी है।')).toBeTruthy();
+  });
+});
