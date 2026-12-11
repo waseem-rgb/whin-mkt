@@ -54,11 +54,31 @@ Result: Pending
 
 ---
 
+## M21-03 · Identity graph with explainable probabilistic matching
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | Signed in as the owner (`owner@lotusretail.test`), **Audience → Add contact**: Neha Verma, `neha.verma@gmail.com`, phone `9800011122`, city Pune, brand Lotus Home. | Saved. | | |
+| 3.2 | Add another: first name `Verma`, last name `Neha`, `nehaverma+shop@gmail.com`, phone `9800033344`, WhatsApp `9800011122`, city Pune, brand Lotus Kids. | Saved (no duplicate warning: the email and phone differ). | | |
+| 3.3 | Wait a few seconds, then **Audience → Possible matches**. | One pair, **Score 100**, "Found when the profile changed", with the reasons: Same phone or WhatsApp number +60, Same mailbox written differently +40, Same name +25, Same city +5. Neither contact was merged. | | |
+| 3.4 | Open Neha Verma. | An **Identity** card lists her email and phone (from, first seen) and, under Linked profiles, "Verma Neha · Possible match · score 100", with **Review possible matches**. | | |
+| 3.5 | Sign in as the agency person (`agency@example.test`, company Lotus Retail; Lotus Home only), open Neha Verma. | The linked profile shows a masked email (`n***@gmail.com`) and phone, no link, and "Another brand's profile: details are hidden." **Possible matches** does not list the pair. | | |
+| 3.6 | Back as the owner, set **Show matches scoring at least** to `120` and Save. | "Enter a whole number from 50 to 100." Then `60` saves; **Settings → Audit log** shows the threshold change. Set it back to 85. | | |
+| 3.7 | On the pair, **Not the same person**. Then **Check now**. | The pair disappears and does not come back. The audit log has the decision. | | |
+| 3.8 | Add Imran Sheikh (`imran.s@gmail.com`, phone `9800055566`, Mumbai, Lotus Home) and Imran Shaikh (`imrans@gmail.com`, WhatsApp `9800055566`, Mumbai, Lotus Home). Click **Check now**. | A pair at score 100 with Same phone, Same mailbox, Very similar name, Same city. | | |
+| 3.9 | **Keep Imran Sheikh**, confirm **Merge**. | "Merged into Imran Sheikh." Imran Shaikh is archived; Imran Sheikh's Identity card shows Imran Shaikh as "Merged into this profile"; the audit log shows the merge and the decision. | | |
+| 3.10 | With a server key (M21-01), identify Neha with a device: `curl -s -X POST http://localhost:4200/v1/public/cdp/events -H "Authorization: Bearer KEY" -H "Content-Type: application/json" -d '{"type":"identify","userId":"u-neha","anonymousId":"anon-neha-0001","traits":{"email":"neha.verma@gmail.com"},"context":{"device":{"id":"device-neha-0001"},"consent":{"analytics":true,"marketing":true}}}'` | Her Identity card adds **User id** `u-neha` (from your source, first seen now), **Browser or app install** and **Device** (each a short code, never the raw id). | | |
+| 3.11 | Sign in as the viewer and open `/audience/matches`. | No access (the Viewer role has no contacts:view). | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Settings → Data sources | | | | | | | | |
+| Audience → Possible matches | | | | | | | | |
+| Contact → Identity card | | | | | | | | |
 
 ## Sign-off
 

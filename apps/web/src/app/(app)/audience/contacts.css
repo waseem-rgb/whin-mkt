@@ -151,3 +151,53 @@
   color: var(--ink-2);
   font-size: var(--fs-small);
 }
+
+/* M21-03: Possible matches and the Identity card. */
+.identity-threshold {
+  margin-block-end: var(--sp-4);
+}
+.identity-threshold-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+.identity-match-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-3);
+}
+.identity-why {
+  font-size: inherit;
+  margin-block: var(--sp-3) var(--sp-2);
+}
+.identity-signals,
+.identity-identifiers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.identity-signals li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-block-end: var(--sp-1);
+  border-block-end: 1px solid var(--line);
+}
+.identity-identifiers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+}
+.identity-kind {
+  min-inline-size: 10rem;
+  font-weight: 600;
+}
+.identity-value {
+  overflow-wrap: anywhere;
+}

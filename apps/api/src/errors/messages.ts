@@ -601,6 +601,11 @@ const MESSAGES = {
     ar: 'مصدر البيانات هذا مُلغى بالفعل.',
     hi: 'यह डेटा स्रोत पहले ही रद्द हो चुका है।',
   },
+  identity_match_closed: {
+    en: 'This possible match was already decided or no longer applies.',
+    ar: 'تم البت في هذا التطابق المحتمل بالفعل أو لم يعد ينطبق.',
+    hi: 'इस संभावित मिलान पर पहले ही फ़ैसला हो चुका है या यह अब लागू नहीं है।',
+  },
   compliance_guard_locked: {
     en: 'The Compliance guard is always on and cannot be changed.',
     ar: 'حارس الامتثال يعمل دائمًا ولا يمكن تغييره.',
