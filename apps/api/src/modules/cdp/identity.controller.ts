@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
 import { IdentityService } from './identity.service.js';
+import { CdpLookupService } from './lookup.service.js';
 
 /**
  * M21-03 the identity graph: Audience › Possible matches and the profile's Identity card.
@@ -8,7 +9,17 @@ import { IdentityService } from './identity.service.js';
  */
 @Controller('identity')
 export class IdentityController {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(
+    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(CdpLookupService) private readonly lookups: CdpLookupService,
+  ) {}
+
+  /** M21-08: a person by exactly one of email, phone, userId or anonymousId (their profile summary). */
+  @Get('lookup')
+  @RequirePermission('contacts:view')
+  lookup(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.lookups.forCompany(company, query);
+  }
 
   @Get('matches')
   @RequirePermission('contacts:view')

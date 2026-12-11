@@ -8,6 +8,7 @@ import { AccountsService } from './accounts.service.js';
 import { IdentityController } from './identity.controller.js';
 import { IdentityService } from './identity.service.js';
 import { CdpIngestService } from './ingest.service.js';
+import { CdpLookupService } from './lookup.service.js';
 import { ProfileSummaryController } from './profile-summary.controller.js';
 import { ProfileSummaryService } from './profile-summary.service.js';
 import { CdpSourcesService } from './sources.service.js';
@@ -16,7 +17,7 @@ import { CdpSourcesService } from './sources.service.js';
 @Module({
   imports: [CountryPacksModule, ContactsModule, AiModule],
   controllers: [CdpController, PublicCdpController, IdentityController, AccountsController, ProfileSummaryController],
-  providers: [CdpSourcesService, CdpIngestService, IdentityService, AccountsService, ProfileSummaryService],
-  exports: [CdpIngestService, IdentityService, AccountsService],
+  providers: [CdpSourcesService, CdpIngestService, IdentityService, AccountsService, ProfileSummaryService, CdpLookupService],
+  exports: [CdpIngestService, IdentityService, AccountsService, CdpLookupService],
 })
 export class CdpModule {}

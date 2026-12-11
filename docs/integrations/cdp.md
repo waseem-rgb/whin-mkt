@@ -108,3 +108,12 @@ agents:use; AI feature `contacts.summary`, purpose `summarise.contact`). The ans
 `{sentences: [{text, sources}], madeBy: "ai" | "code", serviceOnly, language, at, cached}`
 (WD-256). `cdp.profile_summaries` holds the cache per company, person and language; triggers clear
 it when the person, timeline, consent, account membership or scores change.
+
+## Lookup and speed (M21-08)
+
+`GET /v1/identity/lookup?email=|phone=|userId=|anonymousId=` (contacts:view, exactly one) returns
+`{contactId, profile}` (the cached profile summary); a merged person leads to the survivor.
+`CdpLookupService.lookup(tenantId, kind, value)` is the same for code. The speed targets (lookup p95
+≤ 50 ms on 100,000 profiles, real-time ≤ 5 s p95 at 50 events/s, 1 million batch events ≤ 15 min)
+are measured by `pnpm load:test` (`--only cdp`), recorded in qa/load/README.md and shown in
+Platform admin › Background work (WD-257).
