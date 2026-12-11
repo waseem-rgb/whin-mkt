@@ -90,6 +90,8 @@ type ValueRow = {
   best_channel_model_id: string | null;
 };
 
+type FitResult = { outcome: 'fitted'; params: unknown; metrics: Record<string, unknown> } | { outcome: 'refused'; refusal: Record<string, unknown> };
+
 /** The data a run reads once and every model uses. */
 export type CompanyData = { currency: string; now: Date; endDay: number; histories: History[]; products: ProductHistory[]; deals: DealHistory[]; leftOutOtherCurrency: number; channels: ChannelHistory[] };
 
@@ -140,7 +142,10 @@ export class PredictiveService implements OnModuleInit {
   async companyData(client: pg.PoolClient, now: Date): Promise<CompanyData> {
     const currency = (await client.query<{ currency: string }>('SELECT currency FROM tenant.companies')).rows[0]!.currency.trim();
     const { rows } = await client.query<{ contact_id: string; occurred_at: Date; amount: string; summary: Record<string, unknown> }>(
-      `SELECT e.contact_id, e.occurred_at, e.amount::text AS amount, e.summary
+      // Only the purchase-record fields the models read (product name, discount), not the whole record.
+      `SELECT e.contact_id, e.occurred_at, e.amount::text AS amount,
+              jsonb_strip_nulls(jsonb_build_object('item', e.summary->'item', 'product', e.summary->'product', 'discount', e.summary->'discount', 'discountAmount', e.summary->'discountAmount',
+                'discount_total', e.summary->'discount_total', 'coupon', e.summary->'coupon', 'discountCode', e.summary->'discountCode', 'couponCode', e.summary->'couponCode')) AS summary
          FROM contacts.events e JOIN contacts.contacts c ON c.id = e.contact_id
         WHERE e.type = 'purchase' AND e.currency = $1 AND e.amount IS NOT NULL AND e.occurred_at <= $2 AND ${USABLE}
         ORDER BY e.contact_id, e.occurred_at`,
@@ -154,15 +159,19 @@ export class PredictiveService implements OnModuleInit {
     const byPerson = new Map<string, Purchase[]>();
     const products = new Map<string, ProductHistory['purchases']>();
     const deals = new Map<string, DealHistory['purchases']>();
+    // Each person's lists grow in place (no copy per row: review issue 6).
+    const listOf = <T>(map: Map<string, T[]>, id: string): T[] => {
+      let list = map.get(id);
+      if (!list) map.set(id, (list = []));
+      return list;
+    };
     for (const row of rows) {
       const day = dayOf(row.occurred_at);
-      const list = byPerson.get(row.contact_id) ?? [];
-      list.push({ day, amount: Number(row.amount) });
-      byPerson.set(row.contact_id, list);
+      listOf(byPerson, row.contact_id).push({ day, amount: Number(row.amount) });
       // M24-02: the product name a store connector or a manual purchase recorded (item / product).
       const product = typeof row.summary?.item === 'string' ? row.summary.item : typeof row.summary?.product === 'string' ? row.summary.product : null;
-      if (product && productKey(product)) products.set(row.contact_id, [...(products.get(row.contact_id) ?? []), { day, product }]);
-      deals.set(row.contact_id, [...(deals.get(row.contact_id) ?? []), { day, discounted: usedDiscount(row.summary) }]);
+      if (product && productKey(product)) listOf(products, row.contact_id).push({ day, product });
+      listOf(deals, row.contact_id).push({ day, discounted: usedDiscount(row.summary) });
     }
     return {
       currency,
@@ -191,7 +200,11 @@ export class PredictiveService implements OnModuleInit {
       [since, now],
     );
     const touches = new Map<string, Touch[]>();
-    for (const row of rows) touches.set(row.contact_id, [...(touches.get(row.contact_id) ?? []), { day: dayOf(row.at), channel: row.channel, kind: row.kind }]);
+    for (const row of rows) {
+      let list = touches.get(row.contact_id);
+      if (!list) touches.set(row.contact_id, (list = []));
+      list.push({ day: dayOf(row.at), channel: row.channel, kind: row.kind });
+    }
     if (!touches.size) return [];
     const consent = (purpose: string) => `coalesce((SELECT r.status FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = '${purpose}' ORDER BY r.occurred_at DESC, r.seq DESC LIMIT 1) = 'given', false)`;
     const reach = await client.query<{ id: string; email: boolean; whatsapp: boolean; sms: boolean; push: boolean }>(
@@ -215,7 +228,7 @@ export class PredictiveService implements OnModuleInit {
 
   // ------------------------------------------------------------------ fitting
 
-  private fit(kind: ValueKind, data: CompanyData): { outcome: 'fitted'; params: unknown; metrics: Record<string, unknown> } | { outcome: 'refused'; refusal: Record<string, unknown> } {
+  private fit(kind: ValueKind, data: CompanyData): FitResult {
     switch (kind) {
       case 'clv': {
         const result: ClvFit = fitClv(data.histories, data.endDay, data.leftOutOtherCurrency);
@@ -243,10 +256,14 @@ export class PredictiveService implements OnModuleInit {
   }
 
   /** A new version of one kind (or, for a refusal that has not changed, the same version re-checked). */
-  private async refit(client: pg.PoolClient, kind: ValueKind, data: CompanyData, trigger: Trigger, by: CompanyContext | null, previous: ValueModelRow | undefined): Promise<ValueModelRow> {
-    let result = this.fit(kind, data);
-    // Review issue 5: a model too large for its column is refused, not a failed insert.
-    if (result.outcome === 'fitted' && JSON.stringify(result.params).length > MAX_PARAMS) result = { outcome: 'refused', refusal: { code: 'model_too_large', have: JSON.stringify(result.params).length, need: MAX_PARAMS } };
+  /** Fits one kind (outside any transaction). A model too large for its column is refused, not a failed insert (review issue 5). */
+  private fitted(kind: ValueKind, data: CompanyData): FitResult {
+    const result = this.fit(kind, data);
+    if (result.outcome === 'fitted' && JSON.stringify(result.params).length > MAX_PARAMS) return { outcome: 'refused', refusal: { code: 'model_too_large', have: JSON.stringify(result.params).length, need: MAX_PARAMS } };
+    return result;
+  }
+
+  private async refit(client: pg.PoolClient, kind: ValueKind, result: FitResult, data: CompanyData, trigger: Trigger, by: CompanyContext | null, previous: ValueModelRow | undefined): Promise<ValueModelRow> {
     if (result.outcome === 'refused' && previous?.outcome === 'refused' && previous.currency === data.currency && canonical(previous.refusal) === canonical(result.refusal)) {
       await client.query(`UPDATE predict.value_models SET checked_at = $2, trained_at = CASE WHEN $3 THEN $2 ELSE trained_at END WHERE id = $1`, [previous.id, data.now, trigger === 'manual']);
       return { ...previous, checked_at: data.now };
@@ -291,47 +308,76 @@ export class PredictiveService implements OnModuleInit {
    * profiling consent, were erased or merged drop out here).
    */
   async runCompany(tenantId: string, now = new Date(), trigger: 'schedule' | 'manual' = 'schedule', by: CompanyContext | null = null): Promise<void> {
-    const pruned = await this.database.inTenant(tenantId, async (client) => {
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':predict:values'))`);
-      const data = await this.companyData(client, now);
-      const models = await this.activeModels(client);
+    // Fix round 1 (review issue 6): read, fit, write. The data and the models are read under the
+    // company's advisory lock, the slow fitting runs with no transaction open, and the write takes the
+    // lock again and goes ahead only when no other run changed the models in between (else this run
+    // starts again from fresh data, once; a scheduled run simply leaves it to the other run).
+    const lock = `SELECT pg_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':predict:values'))`;
+    let pruned: number | null = null;
+    for (let attempt = 0; attempt < 2 && pruned === null; attempt += 1) {
+      const { data, read } = await this.database.inTenant(tenantId, async (client) => {
+        await client.query(lock);
+        return { data: await this.companyData(client, now), read: await this.activeModels(client) };
+      });
+      const stale = (model: ValueModelRow | undefined) => !model || model.currency !== data.currency || now.getTime() - model.trained_at.getTime() >= REFIT_DAYS * DAY_MS || trigger === 'manual';
+      const results = new Map<ValueKind, FitResult | Error>();
       for (const kind of VALUE_KINDS) {
-        const model = models.get(kind);
-        const stale = !model || model.currency !== data.currency || now.getTime() - model.trained_at.getTime() >= REFIT_DAYS * DAY_MS || trigger === 'manual';
-        if (stale) {
-          // Review issue 5: each model is refitted in its own savepoint, so one model's failure keeps the others (and its previous version).
+        if (!stale(read.get(kind))) continue;
+        try {
+          results.set(kind, this.fitted(kind, data));
+        } catch (error) {
+          results.set(kind, error as Error);
+        }
+      }
+      pruned = await this.database.inTenant(tenantId, async (client) => {
+        await client.query(lock);
+        const models = await this.activeModels(client);
+        const same = VALUE_KINDS.every((kind) => models.get(kind)?.id === read.get(kind)?.id && models.get(kind)?.checked_at.getTime() === read.get(kind)?.checked_at.getTime());
+        if (!same) return null;
+        for (const kind of VALUE_KINDS) {
+          const model = models.get(kind);
+          const result = results.get(kind);
+          if (!result) {
+            await client.query(`UPDATE predict.value_models SET checked_at = $2 WHERE id = $1`, [model!.id, now]);
+            continue;
+          }
+          // Review issue 5: each model is saved in its own savepoint, so one model's failure keeps the others (and its previous version).
           await client.query('SAVEPOINT refit');
           try {
-            models.set(kind, await this.refit(client, kind, data, model ? trigger : 'first', by, model));
+            if (result instanceof Error) throw result;
+            models.set(kind, await this.refit(client, kind, result, data, model ? trigger : 'first', by, model));
             await client.query('RELEASE SAVEPOINT refit');
           } catch (error) {
             await client.query('ROLLBACK TO SAVEPOINT refit');
             this.logger.warn(`Refitting the ${kind} model failed: ${(error as Error).message.split('\n')[0]}`);
             if (model && model.currency !== data.currency) models.delete(kind);
           }
-        } else await client.query(`UPDATE predict.value_models SET checked_at = $2 WHERE id = $1`, [model.id, now]);
-      }
-      const rows = this.values(data, models);
-      await client.query('DELETE FROM predict.customer_values');
-      for (let index = 0; index < rows.length; index += WRITE_BATCH) {
-        await client.query(
-          `INSERT INTO predict.customer_values (contact_id, currency, p_alive, purchases_12m, value_per_purchase, spend_12m, clv_band, clv_inputs, clv_model_id,
-             next_purchase_on, next_purchase_from, next_purchase_to, next_purchase_status, purchase_gap_days, next_purchase_model_id,
-             affinity, favourite_product, affinity_model_id, discount_share, discount_band, discount_counts, discount_model_id,
-             best_channel, best_channel_basis, channel_rates, best_channel_model_id, computed_at)
-           SELECT r.contact_id, $2, r.p_alive, r.purchases_12m, r.value_per_purchase, r.spend_12m, r.clv_band, r.clv_inputs, r.clv_model_id,
-                  r.next_purchase_on, r.next_purchase_from, r.next_purchase_to, r.next_purchase_status, r.purchase_gap_days, r.next_purchase_model_id,
-                  r.affinity, r.favourite_product, r.affinity_model_id, r.discount_share, r.discount_band, r.discount_counts, r.discount_model_id,
-                  r.best_channel, r.best_channel_basis, r.channel_rates, r.best_channel_model_id, $3
-             FROM jsonb_to_recordset($1::jsonb) AS r(contact_id uuid, p_alive numeric, purchases_12m numeric, value_per_purchase numeric, spend_12m numeric, clv_band text, clv_inputs jsonb, clv_model_id uuid,
-                  next_purchase_on date, next_purchase_from date, next_purchase_to date, next_purchase_status text, purchase_gap_days integer, next_purchase_model_id uuid,
-                  affinity jsonb, favourite_product text, affinity_model_id uuid, discount_share numeric, discount_band text, discount_counts jsonb, discount_model_id uuid,
-                  best_channel text, best_channel_basis text, channel_rates jsonb, best_channel_model_id uuid)`,
-          [JSON.stringify(rows.slice(index, index + WRITE_BATCH)), data.currency, now],
-        );
-      }
-      return this.pruneLookalikes(client);
-    });
+        }
+        const rows = this.values(data, models);
+        await client.query('DELETE FROM predict.customer_values');
+        for (let index = 0; index < rows.length; index += WRITE_BATCH) {
+          await client.query(
+            `INSERT INTO predict.customer_values (contact_id, currency, p_alive, purchases_12m, value_per_purchase, spend_12m, clv_band, clv_inputs, clv_model_id,
+               next_purchase_on, next_purchase_from, next_purchase_to, next_purchase_status, purchase_gap_days, next_purchase_model_id,
+               affinity, favourite_product, affinity_model_id, discount_share, discount_band, discount_counts, discount_model_id,
+               best_channel, best_channel_basis, channel_rates, best_channel_model_id, computed_at)
+             SELECT r.contact_id, $2, r.p_alive, r.purchases_12m, r.value_per_purchase, r.spend_12m, r.clv_band, r.clv_inputs, r.clv_model_id,
+                    r.next_purchase_on, r.next_purchase_from, r.next_purchase_to, r.next_purchase_status, r.purchase_gap_days, r.next_purchase_model_id,
+                    r.affinity, r.favourite_product, r.affinity_model_id, r.discount_share, r.discount_band, r.discount_counts, r.discount_model_id,
+                    r.best_channel, r.best_channel_basis, r.channel_rates, r.best_channel_model_id, $3
+               FROM jsonb_to_recordset($1::jsonb) AS r(contact_id uuid, p_alive numeric, purchases_12m numeric, value_per_purchase numeric, spend_12m numeric, clv_band text, clv_inputs jsonb, clv_model_id uuid,
+                    next_purchase_on date, next_purchase_from date, next_purchase_to date, next_purchase_status text, purchase_gap_days integer, next_purchase_model_id uuid,
+                    affinity jsonb, favourite_product text, affinity_model_id uuid, discount_share numeric, discount_band text, discount_counts jsonb, discount_model_id uuid,
+                    best_channel text, best_channel_basis text, channel_rates jsonb, best_channel_model_id uuid)`,
+            [JSON.stringify(rows.slice(index, index + WRITE_BATCH)), data.currency, now],
+          );
+        }
+        // People who stopped being usable while the models were fitted drop out here too.
+        await client.query(`DELETE FROM predict.customer_values v WHERE NOT EXISTS (SELECT 1 FROM contacts.contacts c WHERE c.id = v.contact_id AND ${USABLE})`);
+        return this.pruneLookalikes(client);
+      });
+      if (pruned === null && trigger === 'schedule') return;
+    }
     if (pruned) this.segments.kick();
     // M24-07: segments built on predictions follow the new values.
     const segmentIds = await this.database.inTenant(tenantId, async (client) => (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND rules::text LIKE '%"type": "prediction"%'`)).rows.map((row) => row.id));
