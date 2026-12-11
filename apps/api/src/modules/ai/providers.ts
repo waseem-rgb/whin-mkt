@@ -9,6 +9,7 @@ import { guessCategory } from '../messaging/whatsapp-template-rules.js';
 import { ADS_FIGURES_TOOL, fakeAdsStep } from './fake-ads.js';
 import { ANALYST_FIGURES_TOOL, fakeAnalystStep } from './fake-analyst.js';
 import { fakeContentDraftStep } from './fake-content-draft.js';
+import { fakeStudioStep } from './fake-studio.js';
 import { fakeJourneyDraftStep } from './fake-journey-draft.js';
 import { fakeStrategistStep } from './fake-strategist.js';
 import { fakeLeadLine, fakeLeadSummary } from '../leads/lead-summary-fake.js';
@@ -158,6 +159,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
     if (request.meta?.agent === 'audience' && tools.length === 1 && tools[0] === 'segments.draft') return fakeAudienceDraft(request, step);
     // M05-05: the Content agent's template draft (templates.draft offered).
     if (request.meta?.agent === 'content' && tools.includes('templates.draft')) return fakeContentDraftStep(request);
+    // M23: the Content Studio's pieces (studio.check offered).
+    if (request.meta?.agent === 'content' && tools.includes('studio.check')) return fakeStudioStep(request);
     // M02-06: the brand voice preview (content.check offered).
     if (request.meta?.agent === 'content' && tools.includes('content.check')) return fakeContentRewrite(request, step);
     // M09-05: the Journey agent's draft from a sentence (only journeys.draft offered).

@@ -162,6 +162,9 @@ import sendsHi from './messages/sends/hi.json';
 import settingsAr from './messages/settings/ar.json';
 import settingsEn from './messages/settings/en.json';
 import settingsHi from './messages/settings/hi.json';
+import studioAr from './messages/studio/ar.json';
+import studioEn from './messages/studio/en.json';
+import studioHi from './messages/studio/hi.json';
 import surveysAr from './messages/surveys/ar.json';
 import surveysEn from './messages/surveys/en.json';
 import surveysHi from './messages/surveys/hi.json';
@@ -246,6 +249,8 @@ const NAMESPACES = {
   broadcasts: { en: broadcastsEn, ar: broadcastsAr, hi: broadcastsHi },
   sends: { en: sendsEn, ar: sendsAr, hi: sendsHi },
   settings: { en: settingsEn, ar: settingsAr, hi: settingsHi },
+  // M23: AI Content Studio 2.
+  studio: { en: studioEn, ar: studioAr, hi: studioHi },
   surveys: { en: surveysEn, ar: surveysAr, hi: surveysHi },
   shell: { en: shellEn, ar: shellAr, hi: shellHi },
   sites: { en: sitesEn, ar: sitesAr, hi: sitesHi },

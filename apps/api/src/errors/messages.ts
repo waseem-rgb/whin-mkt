@@ -3424,6 +3424,146 @@ const MESSAGES = {
     ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",
     hi: "अभ्यास वर्कस्पेस में आप केवल अपने जुड़े चैट यूज़र के रूप में, या ऐसे यूज़र के रूप में लिख सकते हैं जिसे किसी ने नहीं जोड़ा है।",
   },
+  // M23-03 studio media (images; video and voice reuse them)
+  studio_media_off: {
+    en: 'Making this kind of media is switched off on this server.',
+    ar: 'إنشاء هذا النوع من الوسائط متوقف على هذا الخادم.',
+    hi: 'इस सर्वर पर इस तरह का मीडिया बनाना बंद है।',
+  },
+  studio_media_not_ready: {
+    en: 'The media provider is not set up yet: it needs the owner’s account key.',
+    ar: 'مزوّد الوسائط غير مُعدّ بعد: يحتاج إلى مفتاح حساب المالك.',
+    hi: 'मीडिया प्रोवाइडर अभी सेट नहीं है: इसे मालिक के अकाउंट की कुंजी चाहिए।',
+  },
+  studio_media_failed: {
+    en: 'The media could not be made. Nothing was charged; try again.',
+    ar: 'تعذّر إنشاء الوسائط. لم يُحتسب أي مبلغ؛ حاول مرة أخرى.',
+    hi: 'मीडिया नहीं बन सका। कोई शुल्क नहीं लगा; फिर कोशिश करें।',
+  },
+  studio_media_too_large: {
+    en: 'The file is larger than 10 MB.',
+    ar: 'الملف أكبر من 10 ميغابايت.',
+    hi: 'फ़ाइल 10 MB से बड़ी है।',
+  },
+  studio_media_blocked: {
+    en: 'The brand checker blocked this media: fix the reasons shown first.',
+    ar: 'منع مدقق العلامة هذه الوسائط: أصلح الأسباب الظاهرة أولًا.',
+    hi: 'ब्रांड चेकर ने यह मीडिया रोका है: पहले दिखाए गए कारण ठीक करें।',
+  },
+  studio_media_in_library: {
+    en: 'This media is already in the asset library.',
+    ar: 'هذه الوسائط موجودة بالفعل في مكتبة الأصول.',
+    hi: 'यह मीडिया पहले से एसेट लाइब्रेरी में है।',
+  },
+  studio_media_not_image: {
+    en: 'Only PNG, JPEG or WebP images can be used here.',
+    ar: 'يمكن استخدام صور PNG أو JPEG أو WebP فقط هنا.',
+    hi: 'यहाँ केवल PNG, JPEG या WebP इमेज इस्तेमाल हो सकती हैं।',
+  },
+  studio_media_archived: {
+    en: 'This media is archived.',
+    ar: 'هذه الوسائط مؤرشفة.',
+    hi: 'यह मीडिया आर्काइव है।',
+  },
+  studio_media_busy: {
+    en: 'This media is still being made. Wait until it is ready or failed.',
+    ar: 'ما زالت هذه الوسائط قيد الإنشاء. انتظر حتى تجهز أو تفشل.',
+    hi: 'यह मीडिया अभी बन रहा है। तैयार या विफल होने तक रुकें।',
+  },
+  // M23-04 studio video, M23-05 voice-overs
+  studio_video_needs_script: {
+    en: 'Choose a video script piece.',
+    ar: 'اختر قطعة من نوع نص فيديو.',
+    hi: 'वीडियो स्क्रिप्ट वाला पीस चुनें।',
+  },
+  studio_video_too_long: {
+    en: 'The video is longer than this format allows (reels up to 90 seconds, banners up to 15).',
+    ar: 'الفيديو أطول مما تسمح به هذه الصيغة (الريلز حتى 90 ثانية واللافتات حتى 15).',
+    hi: 'वीडियो इस फ़ॉर्मेट की सीमा से लंबा है (रील 90 सेकंड तक, बैनर 15 तक)।',
+  },
+  studio_voice_language: {
+    en: 'The voice provider does not speak this language. Nothing was charged.',
+    ar: 'مزوّد الصوت لا يدعم هذه اللغة. لم يُحتسب أي مبلغ.',
+    hi: 'वॉइस प्रोवाइडर यह भाषा नहीं बोलता। कोई शुल्क नहीं लगा।',
+  },
+  studio_voice_script: {
+    en: 'The text is not written in the chosen language’s script.',
+    ar: 'النص غير مكتوب بخط اللغة المختارة.',
+    hi: 'टेक्स्ट चुनी गई भाषा की लिपि में नहीं लिखा है।',
+  },
+  studio_voice_blocked: {
+    en: 'The text breaks the brand rules (banned words or unproven claims). Fix it first.',
+    ar: 'النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات غير مثبتة). أصلحه أولًا.',
+    hi: 'टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या बिना सबूत के दावे)। पहले ठीक करें।',
+  },
+  // M23-11 campaign kit
+  studio_kit_short: {
+    en: 'The campaign kit cannot start: something it needs is short. Nothing was made.',
+    ar: 'لا يمكن بدء حزمة الحملة: ينقصها شيء تحتاجه. لم يُنشأ شيء.',
+    hi: 'कैंपेन किट शुरू नहीं हो सकती: इसकी ज़रूरत की कोई चीज़ कम है। कुछ नहीं बनाया गया।',
+  },
+  studio_kit_not_retryable: {
+    en: 'Only an item that failed or timed out can be tried again.',
+    ar: 'يمكن إعادة محاولة العنصر الذي فشل أو انتهت مهلته فقط.',
+    hi: 'सिर्फ़ वही आइटम दोबारा आज़माया जा सकता है जो विफल हुआ या जिसका समय ख़त्म हुआ।',
+  },
+  studio_kit_item_failed: {
+    en: 'The Content agent could not write a draft that passes the checks. Try again.',
+    ar: 'لم يتمكن وكيل المحتوى من كتابة مسودة تجتاز الفحوصات. حاول مرة أخرى.',
+    hi: 'कंटेंट एजेंट जाँच पास करने वाला ड्राफ़्ट नहीं लिख सका। फिर से कोशिश करें।',
+  },
+  // M23-10 auto-accessibility
+  studio_alt_undo_expired: {
+    en: 'It is too late to undo: Undo is possible for 30 seconds.',
+    ar: 'فات وقت التراجع: يمكن التراجع خلال 30 ثانية فقط.',
+    hi: 'अब पूर्ववत नहीं हो सकता: पूर्ववत सिर्फ़ 30 सेकंड तक संभव है।',
+  },
+  studio_alt_none: {
+    en: 'There is no alt text to accept or dismiss yet. Suggest alt text first.',
+    ar: 'لا يوجد نص بديل لقبوله أو تجاهله بعد. اقترح نصًا بديلًا أولًا.',
+    hi: 'अभी स्वीकार या ख़ारिज करने के लिए कोई वैकल्पिक टेक्स्ट नहीं है। पहले वैकल्पिक टेक्स्ट सुझाएँ।',
+  },
+  studio_fix_not_needed: {
+    en: 'This fix does not apply here.',
+    ar: 'هذا الإصلاح لا ينطبق هنا.',
+    hi: 'यह सुधार यहाँ लागू नहीं होता।',
+  },
+  studio_voice_not_in_library: {
+    en: 'Voice-overs stay in the studio; the asset library does not keep audio. Download it instead.',
+    ar: 'تبقى التعليقات الصوتية في الاستوديو؛ لا تحفظ مكتبة الأصول الملفات الصوتية. نزّلها بدلًا من ذلك.',
+    hi: 'वॉइस-ओवर स्टूडियो में ही रहते हैं; एसेट लाइब्रेरी ऑडियो नहीं रखती। इसके बजाय डाउनलोड करें।',
+  },
+  // M23-01 the Content Studio's pieces
+  studio_piece_archived: {
+    en: "This piece is archived. Restore it before changing it.",
+    ar: "هذه القطعة مؤرشفة. استعدها قبل تغييرها.",
+    hi: "यह पीस आर्काइव है। बदलने से पहले इसे वापस लाएँ।",
+  },
+  studio_piece_not_archived: {
+    en: "This piece is not archived.",
+    ar: "هذه القطعة ليست مؤرشفة.",
+    hi: "यह पीस आर्काइव नहीं है।",
+  },
+  studio_piece_not_draft: {
+    en: "Only a draft can be marked ready.",
+    ar: "يمكن وضع علامة جاهز على المسودة فقط.",
+    hi: "केवल ड्राफ़्ट को तैयार चिह्नित किया जा सकता है।",
+  },
+  studio_piece_not_ready: {
+    en: "This piece is not marked ready.",
+    ar: "هذه القطعة غير محددة كجاهزة.",
+    hi: "यह पीस तैयार चिह्नित नहीं है।",
+  },
+  studio_piece_blocked: {
+    en: "This piece still has problems that must be fixed (see the checks). Fix them, save, then mark it ready.",
+    ar: "ما زالت في هذه القطعة مشكلات يجب إصلاحها (راجع الفحوص). أصلحها واحفظ ثم حددها كجاهزة.",
+    hi: "इस पीस में अभी भी ऐसी समस्याएँ हैं जिन्हें ठीक करना ज़रूरी है (जाँच देखें)। उन्हें ठीक करें, सेव करें, फिर तैयार चिह्नित करें।",
+  },
+  studio_piece_changed: {
+    en: "Someone else saved this piece meanwhile. Reload it to see their changes, then save again.",
+    ar: "حفظ شخص آخر هذه القطعة في الأثناء. أعد تحميلها لترى تغييراته ثم احفظ مرة أخرى.",
+    hi: "इस बीच किसी और ने यह पीस सेव कर दिया। उनके बदलाव देखने के लिए इसे दोबारा लोड करें, फिर से सेव करें।",
+  },
   // M24-03 lookalike audiences
   lookalike_seed_too_small: {
     en: "The seed has fewer than 20 people with profiling consent. Choose a bigger seed.",

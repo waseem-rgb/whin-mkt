@@ -1,5 +1,6 @@
 import '../../content.css';
 import '../templates.css';
+import '../../studio/studio.css';
 import { notFound } from 'next/navigation';
 import { NoAccess } from '@/components/no-access';
 import { TemplateEditor } from '@/components/templates/template-editor';

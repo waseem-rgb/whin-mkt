@@ -18,6 +18,7 @@ import { SpendModule } from './modules/spend/spend.module.js';
 import { StrategyModule } from './modules/strategy/strategy.module.js';
 import { CampaignsModule } from './modules/campaigns/campaigns.module.js';
 import { ContentModule } from './modules/content/content.module.js';
+import { StudioModule } from './modules/studio/studio.module.js';
 import { EmailModule } from './modules/email/email.module.js';
 import { ComplianceModule } from './modules/compliance/compliance.module.js';
 import { MessagingModule } from './modules/messaging/messaging.module.js';
@@ -91,6 +92,8 @@ import { ChannelsModule } from './modules/channels/channels.module.js';
     CampaignsModule,
     // M05-01, M05-02: brand kits and the asset library.
     ContentModule,
+    // M23: the AI Content Studio 2 (pieces, products, images, video, voice, variants, languages, memory, scores, accessibility, kits).
+    StudioModule,
     // M06-06, M06-01: email providers per brand, sending domains, provider events, sending gate.
     EmailModule,
     // M07-08: the Compliance guard every send passes (email, WhatsApp, SMS).

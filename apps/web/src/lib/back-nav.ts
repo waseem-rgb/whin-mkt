@@ -11,6 +11,7 @@ export const PAGE_ROUTES: readonly string[] = [
   '/campaigns/broadcasts', '/campaigns/broadcasts/[id]', '/campaigns/broadcasts/new', '/campaigns/calendar', /* M20-06 */ '/campaigns/in-app', '/campaigns/new',
   '/campaigns/push', '/campaigns/push/[id]', '/campaigns/push/new', '/campaigns/sends', '/campaigns/sends/[id]', '/campaigns/sends/[id]/report',
   '/campaigns/sends/new', '/campaigns/sends/reports', '/content', '/content/assets/[id]', '/content/brand-kit', '/content/brand-kit/[brandId]',
+  /* M23 */ '/content/studio', '/content/studio/pieces/[id]', '/content/studio/media/[id]',
   '/content/templates', '/content/templates/[id]', '/content/templates/[id]/builder', '/content/templates/builder', '/content/templates/draft',
   '/content/templates/new', '/events', '/events/[id]', '/forms', '/forms/[id]', '/inbox', '/inbox/[id]', '/insights', '/insights/alerts', '/insights/briefing', '/insights/metrics', '/insights/reports', '/journeys', '/journeys/[id]',
   '/journeys/starters', '/leads', '/leads/[id]', '/leads/board', '/leads/find', '/leads/proofs', '/leads/prospects', '/leads/prospects/[id]',
