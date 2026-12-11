@@ -3395,6 +3395,11 @@ const MESSAGES = {
     ar: "هذا التطبيق غير مثبّت.",
     hi: "यह ऐप इंस्टॉल नहीं है।",
   },
+  hub_reconnect_refused: {
+    en: "The new details were refused, so the connection keeps working with its current details.",
+    ar: "رُفضت التفاصيل الجديدة، لذلك يستمر الاتصال بالعمل بتفاصيله الحالية.",
+    hi: "नए विवरण अस्वीकार कर दिए गए, इसलिए कनेक्शन अपने मौजूदा विवरणों के साथ चलता रहेगा।",
+  },
   hub_chat_user_not_yours: {
     en: "In the practice workspace you can type only as your own linked chat user, or as one nobody has linked.",
     ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",

@@ -9,6 +9,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESERT_OWNER, LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../../test/test-app.js';
 import { connectOAuth, runOpenSync } from '../../../../test/hub-helpers.js';
+import { Database } from '../../../database/database.js';
+import { addTombstones } from '../../contacts/tombstones.js';
+import { providerOf } from './catalogue.js';
+import { HubRecordsService } from './hub-records.service.js';
 import { HubService } from './hub.service.js';
 import { signatureHeaders, verifySignature } from './signatures.js';
 
@@ -228,5 +232,56 @@ describe('M22-01 connector framework', () => {
     await request(app.getHttpServer()).post(`/v1/public/connector-webhooks/${connectionId}`).set('content-type', 'application/json').send('[]').expect(401);
     // Connect again for the later stories' tests in this file.
     expect((await connectOAuth(owner, 'hubspot')).status).toBe('connected');
+  });
+  it('a reconnect changes nothing until it succeeds; other settings are kept (review issue 4)', async () => {
+    const values = { storeUrl: 'https://shop.lotus.example', consumerKey: 'ck_mock_11111111', consumerSecret: 'cs_mock_11111111' };
+    expect((await owner.post('/v1/connectors/woocommerce/keys').send({ mode: 'mock', values }).expect(200)).body).toMatchObject({ status: 'connected', credentialLast4: '1111' });
+    const row = async () => (await asAdmin((db) => db.query(`SELECT mode, status, settings, credential_last4, credentials_encrypted, pending_connect FROM integrations.hub_connections WHERE tenant_id = $1 AND provider = 'woocommerce'`, [LOTUS_ID]))).rows[0];
+    await asAdmin((db) => db.query(`UPDATE integrations.hub_connections SET settings = settings || '{"channel": "#keep-me", "alertApprovals": false}' WHERE tenant_id = $1 AND provider = 'woocommerce'`, [LOTUS_ID]));
+    const before = await row();
+    // Refused new keys: the working connection keeps its keys, settings and status.
+    const refused = (await owner.post('/v1/connectors/woocommerce/keys').send({ mode: 'mock', values: { ...values, storeUrl: 'https://other.lotus.example', consumerSecret: 'cs_wrong_22222222' } }).expect(409)).body;
+    expect(refused.error.code).toBe('hub_reconnect_refused');
+    expect(await row()).toEqual(before);
+    // Accepted: the typed values replace the old ones, every other setting stays.
+    await owner.post('/v1/connectors/woocommerce/keys').send({ mode: 'mock', values: { ...values, storeUrl: 'https://other.lotus.example', consumerKey: 'ck_mock_33333333' } }).expect(200);
+    expect(await row()).toMatchObject({ status: 'connected', credential_last4: '3333', settings: { storeUrl: 'https://other.lotus.example', channel: '#keep-me', alertApprovals: false } });
+
+    // OAuth: starting a reconnect (here in live mode) leaves the live row as it is until the callback.
+    await asAdmin((db) => db.query(`UPDATE integrations.hub_connections SET settings = settings || '{"channel": "#keep-me"}' WHERE tenant_id = $1 AND provider = 'hubspot'`, [LOTUS_ID]));
+    const hubspot = async () => (await asAdmin((db) => db.query(`SELECT mode, status, settings, credentials_encrypted, pending_connect FROM integrations.hub_connections WHERE tenant_id = $1 AND provider = 'hubspot'`, [LOTUS_ID]))).rows[0];
+    const was = await hubspot();
+    process.env.HUB_HUBSPOT_CLIENT_ID = 'test-client';
+    process.env.HUB_HUBSPOT_CLIENT_SECRET = 'test-secret';
+    try {
+      await owner.post('/v1/connectors/hubspot/oauth/start').send({ mode: 'live' }).expect(200);
+    } finally {
+      delete process.env.HUB_HUBSPOT_CLIENT_ID;
+      delete process.env.HUB_HUBSPOT_CLIENT_SECRET;
+    }
+    const waiting = await hubspot();
+    expect(waiting).toMatchObject({ mode: 'mock', status: 'connected', settings: was.settings, credentials_encrypted: was.credentials_encrypted, pending_connect: { mode: 'live', settings: {} } });
+    // A finished mock reconnect applies its mode and keeps the other settings.
+    expect((await connectOAuth(owner, 'hubspot')).status).toBe('connected');
+    expect(await hubspot()).toMatchObject({ mode: 'mock', status: 'connected', settings: { channel: '#keep-me' }, pending_connect: null });
+  });
+
+  it('a connector never fills in an erased email or phone on a matched person (review issue 5, WD-260)', async () => {
+    const database = app.get(Database);
+    const records = app.get(HubRecordsService);
+    const erasedEmail = 'erased.person.hub@example.test';
+    const result = await database.inTenant(LOTUS_ID, async (client) => {
+      const person = (await client.query<{ id: string; phone: string }>(`INSERT INTO contacts.contacts (first_name, display_name, phone, source, brand_ids, language) SELECT 'Hub', 'Hub fill test', '+919800012345', 'manual', ARRAY[id], 'en' FROM tenant.brands WHERE status = 'active' ORDER BY created_at LIMIT 1 RETURNING id, phone`)).rows[0]!;
+      const gone = (await client.query<{ id: string }>(`SELECT id FROM contacts.contacts ORDER BY seq LIMIT 1`)).rows[0]!;
+      await addTombstones(client, gone.id, [{ kind: 'email', value: erasedEmail }]);
+      const provider = providerOf('hubspot')!;
+      const context = { client, tenantId: LOTUS_ID, connectionId: connectionId, provider, object: provider.objects[0]!, mapping: {}, cdpSourceId: connectionId, country: 'IN', currency: 'INR', now: new Date() };
+      const found = await records.person(context, null, { phone: '+919800012345', email: erasedEmail, city: 'Pune' }, true);
+      const after = (await client.query<{ email: string | null; city: string | null }>(`SELECT email, city FROM contacts.contacts WHERE id = $1`, [person.id])).rows[0]!;
+      return { found, after, id: person.id };
+    });
+    expect(result.found).toEqual({ contactId: result.id, outcome: 'linked' });
+    // The city is filled; the erased email is not.
+    expect(result.after).toEqual({ email: null, city: 'Pune' });
   });
 });
