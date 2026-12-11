@@ -74,7 +74,12 @@ describe('Predictive 2 (M24)', () => {
     expect(holdout.predictedSpend).toMatch(/^\d+\.\d{2}$/);
     // Bands: top 20%, bottom 30%.
     const { top, middle, low } = body.clv.bands;
-    expect(top + middle + low).toBe(model.metrics.customers);
+    // Everyone the model learnt from has a band; a usable person whose first purchase is today (an
+    // earlier test file may add one) is not learnt from (no time as a customer yet) but still gets a value.
+    const firstToday = await asAdmin(async (client) =>
+      (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM predict.customer_values v WHERE v.tenant_id = $1 AND v.clv_band IS NOT NULL AND (v.clv_inputs->>'ageWeeks')::numeric = 0`, [LOTUS_ID])).rows[0]!.n,
+    );
+    expect(top + middle + low).toBe(model.metrics.customers + firstToday);
     expect(top).toBeGreaterThan(0);
     expect(low).toBeGreaterThan(top);
     expect(body.clv.top).toHaveLength(10);
