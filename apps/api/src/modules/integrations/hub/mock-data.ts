@@ -92,6 +92,23 @@ const toMinor = (price: string) => Math.round(Number(price) * 100);
 type StoreOrder = { n: number; person: Person; personId: string; price: string; product: string; cancelled: boolean; daysAgo: number };
 
 function orderAs(provider: string, order: StoreOrder, currency: string): Record<string, unknown> {
+  // M24-02: every second order used a coupon (discount sensitivity reads it).
+  const deal = order.n % 2 === 0;
+  return { ...orderShape(provider, order, currency), ...dealAs(provider, deal) };
+}
+
+function dealAs(provider: string, deal: boolean): Record<string, unknown> {
+  switch (provider) {
+    case 'shopify':
+      return { total_discounts: deal ? '100.00' : '0.00', discount_codes: deal ? [{ code: 'WELCOME10' }] : [] };
+    case 'woocommerce':
+      return { discount_total: deal ? '100.00' : '0.00', coupon_lines: deal ? [{ code: 'welcome10' }] : [] };
+    default:
+      return { discount_amount: deal ? -100 : 0, coupon_code: deal ? 'WELCOME10' : null };
+  }
+}
+
+function orderShape(provider: string, order: StoreOrder, currency: string): Record<string, unknown> {
   switch (provider) {
     case 'shopify':
       return { name: `#${1000 + order.n}`, email: order.person.email, phone: order.person.phone, customer: { id: order.personId, first_name: order.person.first, last_name: order.person.last }, total_price: order.price, currency, created_at: '', line_items: [{ title: order.product, quantity: 1 }], cancelled_at: order.cancelled ? 'yes' : null };

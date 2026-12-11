@@ -25,6 +25,7 @@ import {
   nextOf,
   NODE_TYPES,
   type NodeType,
+  PREDICTION_VALUES,
   PUSH_CATEGORIES,
   SETTABLE_FIELDS,
   SETTABLE_LEAD_STATUSES,
@@ -261,6 +262,7 @@ export function ConditionEditor(props: { condition: Condition; options: JourneyO
       field: { kind: 'field', field: 'city', op: 'equals', value: '' },
       score: { kind: 'score', op: 'gte', value: 50 },
       tag: { kind: 'tag', tag: '', has: true },
+      prediction: { kind: 'prediction', measure: 'clv_band', value: 'top' },
     };
     props.onChange(fresh[kind]);
   };
@@ -290,6 +292,27 @@ export function ConditionEditor(props: { condition: Condition; options: JourneyO
         <>
           <SelectField label={t('journeys.editor.op')} value={c.op} options={[{ value: 'gte', label: t('journeys.editor.op.gte') }, { value: 'lt', label: t('journeys.editor.op.lt') }]} onChange={(event) => props.onChange({ ...c, op: event.target.value as 'gte' })} />
           <TextField label={t('journeys.editor.value')} inputMode="numeric" value={String(c.value)} error={err('value')} onChange={(event) => props.onChange({ ...c, value: Number(event.target.value) || 0 })} />
+        </>
+      )}
+      {c.kind === 'prediction' && (
+        <>
+          <SelectField
+            label={t('journeys.editor.prediction')}
+            value={c.measure}
+            error={err('measure')}
+            options={(Object.keys(PREDICTION_VALUES) as (keyof typeof PREDICTION_VALUES)[]).map((measure) => ({ value: measure, label: t(k(`journeys.prediction.${camel(measure)}`)) }))}
+            onChange={(event) => {
+              const measure = event.target.value as keyof typeof PREDICTION_VALUES;
+              props.onChange({ kind: 'prediction', measure, value: PREDICTION_VALUES[measure][0] });
+            }}
+          />
+          <SelectField
+            label={t('journeys.editor.value')}
+            value={c.value}
+            error={err('value')}
+            options={PREDICTION_VALUES[c.measure].map((value) => ({ value, label: t(k(`journeys.prediction.${camel(c.measure)}.${camel(value)}`)) }))}
+            onChange={(event) => props.onChange({ ...c, value: event.target.value })}
+          />
         </>
       )}
       {c.kind === 'tag' && (

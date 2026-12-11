@@ -33,6 +33,7 @@ import { EventsModule } from './modules/events/events.module.js';
 import { LoyaltyModule } from './modules/loyalty/loyalty.module.js';
 import { SurveysModule } from './modules/surveys/surveys.module.js';
 import { AutopilotModule } from './modules/autopilot/autopilot.module.js';
+import { PredictiveModule } from './modules/predictive/predictive.module.js';
 import { ProspectsModule } from './modules/prospects/prospects.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { CdpModule } from './modules/cdp/cdp.module.js';
@@ -113,6 +114,8 @@ import { CacheModule } from './cache/cache.module.js';
     SurveysModule,
     // M17-01, M17-02, M17-03: autopilot, send-time optimisation, predictive scores.
     AutopilotModule,
+    // M24: Predictive 2 (lifetime value, next purchase, affinity, best channel, forecasts, lookalikes).
+    PredictiveModule,
     ProspectsModule,
     // M25: Ask your data and insights.
     InsightsModule,

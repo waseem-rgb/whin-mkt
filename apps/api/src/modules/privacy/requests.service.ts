@@ -775,6 +775,9 @@ export class RightsRequestsService implements OnModuleInit {
     // M17 (WD-222): their predicted scores and send-time profiles go (both are profiling about the person).
     await client.query('DELETE FROM predict.scores WHERE contact_id = $1', [person.id]);
     await client.query('DELETE FROM predict.send_times WHERE contact_id = $1', [person.id]);
+    // M24: lifetime value and the other predictions of the person.
+    await client.query('DELETE FROM predict.customer_values WHERE contact_id = $1', [person.id]);
+    await client.query('DELETE FROM predict.lookalike_members WHERE contact_id = $1', [person.id]);
     // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
     // every item of the same person on the same account, not only the one the lead came from.
     await client.query(

@@ -26,9 +26,15 @@ const minor = (value: unknown, currency: string) => {
 const asObject = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const unix = (value: unknown, fallback: Date) => (typeof value === 'number' && Number.isFinite(value) ? new Date(value * 1000) : timeOf(value, fallback));
 const short = (value: string | null, max = 80) => (value ? value.slice(0, max) : null);
+/** A decimal above zero, or null (M24-02: an order's discount). */
+const positive = (value: unknown) => {
+  const amount = decimal(value);
+  return amount !== null && Number(amount) > 0 ? amount : null;
+};
 
 type Buyer = { personId: string | null; email: string | null; phone: string | null; first: string | null; last: string | null };
-export type Order = { id: string; number: string; buyer: Buyer; total: string | null; currency: string; at: Date; items: number; item: string | null; cancelled: boolean };
+/** M24-02: `discount` (decimal, > 0) and `coupon` when the store recorded them (discount sensitivity). */
+export type Order = { id: string; number: string; buyer: Buyer; total: string | null; currency: string; at: Date; items: number; item: string | null; cancelled: boolean; discount?: string | null; coupon?: string | null };
 export type Refund = { id: string; parent: 'orders' | 'payments'; parentId: string; amount: string | null; currency: string; at: Date };
 export type Checkout = { id: string; buyer: Buyer; total: string | null; currency: string; at: Date; items: number; completed: boolean };
 export type Payment = { id: string; buyer: Buyer; amount: string | null; currency: string; at: Date; status: 'succeeded' | 'failed' | 'pending'; orderRef: string | null; reason: string | null; method: string | null };
@@ -52,6 +58,8 @@ const ORDER_READERS: Record<string, Reader<Order>> = {
       items: items.length,
       item: pathValue(asObject(items[0]), 'title'),
       cancelled: Boolean(data.cancelled_at),
+      discount: positive(data.total_discounts),
+      coupon: short(pathValue(asObject(Array.isArray(data.discount_codes) ? data.discount_codes[0] : null), 'code'), 40),
     };
   },
   woocommerce: (data, id, context) => {
@@ -67,6 +75,8 @@ const ORDER_READERS: Record<string, Reader<Order>> = {
       items: items.length,
       item: pathValue(asObject(items[0]), 'name'),
       cancelled: ['cancelled', 'failed', 'refunded'].includes(String(data.status)),
+      discount: positive(data.discount_total),
+      coupon: short(pathValue(asObject(Array.isArray(data.coupon_lines) ? data.coupon_lines[0] : null), 'code'), 40),
     };
   },
   magento: (data, id, context) => {
@@ -81,6 +91,9 @@ const ORDER_READERS: Record<string, Reader<Order>> = {
       items: items.length,
       item: pathValue(asObject(items[0]), 'name'),
       cancelled: ['canceled', 'closed'].includes(String(data.status)),
+      // Magento writes the discount as a negative amount.
+      discount: positive(typeof data.discount_amount === 'string' || typeof data.discount_amount === 'number' ? String(data.discount_amount).replace(/^-/, '') : null),
+      coupon: short(pathValue(data, 'coupon_code'), 40),
     };
   },
 };
@@ -227,7 +240,7 @@ export class HubCommerceService implements OnModuleInit {
         counts.duplicates! += 1;
         continue;
       }
-      await this.records.timeline(context, person.contactId, 'purchase', { orderNumber: order.number.slice(0, 60), item: short(order.item), items: order.items }, order.at, { amount: order.total!, currency: order.currency });
+      await this.records.timeline(context, person.contactId, 'purchase', { orderNumber: order.number.slice(0, 60), item: short(order.item), items: order.items, ...(order.discount ? { discount: order.discount } : {}), ...(order.coupon ? { coupon: order.coupon } : {}) }, order.at, { amount: order.total!, currency: order.currency });
       await this.records.cdpEvent(context, `${context.provider.id}:order:${order.id}`, 'Order Completed', person.contactId, { orderId: order.number, revenue: order.total, currency: order.currency, items: order.items }, order.at);
       counts.recorded! += 1;
     }

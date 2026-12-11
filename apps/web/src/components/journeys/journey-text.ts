@@ -63,6 +63,8 @@ export function conditionLabel(t: Translate, condition: Condition | undefined, o
       return t('journeys.summary.score', { op: t(condition.op === 'gte' ? 'journeys.editor.op.gte' : 'journeys.editor.op.lt'), value: condition.value });
     case 'tag':
       return t('journeys.summary.tag', { tag: condition.tag }) + (condition.has ? '' : ` (${t('journeys.editor.hasNot')})`);
+    case 'prediction':
+      return t('journeys.summary.prediction', { measure: t(key(`journeys.prediction.${camel(condition.measure)}`)), value: t(key(`journeys.prediction.${camel(condition.measure)}.${camel(condition.value)}`)) });
     case 'field': {
       const field = condition.field.startsWith('custom.') ? (options?.customFields.find((item) => `custom.${item.key}` === condition.field)?.label ?? condition.field) : t(key(`journeys.field.${camel(condition.field)}`));
       return t('journeys.summary.field', { field, op: t(key(`journeys.editor.op.${camel(condition.op)}`)), value: condition.value ?? '' });

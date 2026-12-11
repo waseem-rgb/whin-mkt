@@ -2,6 +2,7 @@ import '../../loyalty/loyalty.css';
 import '../contacts.css';
 import '../segments.css';
 import '../../agents/agents.css';
+import '../../predictions/predictions.css';
 import { ContactMemberships } from '@/components/segments/list-detail';
 import type { Segment } from '@/lib/segments';
 import { notFound } from 'next/navigation';
@@ -18,6 +19,8 @@ import type { ContactLoyalty } from '@/lib/loyalty';
 import { ContactSurveysCard } from '@/components/surveys/contact-surveys';
 import type { ContactSurveys } from '@/lib/surveys';
 import { ContactInsightsCard } from '@/components/autopilot/contact-insights';
+import { ContactPredictionsCard } from '@/components/predictions/contact-predictions';
+import type { ContactPredictions } from '@/lib/predictions';
 import type { ContactScores, ContactSendTimes } from '@/lib/autopilot';
 import { NoAccess } from '@/components/no-access';
 import { ContactScoreCard } from '@/components/scoring/contact-score';
@@ -37,7 +40,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
   const session = result.session;
   if (!can(session, 'contacts:view')) return <NoAccess session={session} />;
   const path = `/v1/contacts/${encodeURIComponent(id)}`;
-  const [contact, consent, events, context, crm, score, loyalty, surveys, predicted, sendTimes, identity, merges, aiSummary, tickets] = await Promise.all([
+  const [contact, consent, events, context, crm, score, loyalty, surveys, predicted, sendTimes, identity, merges, aiSummary, tickets, predictions] = await Promise.all([
     serverGet<Contact>(path),
     serverGet<{ current: ConsentSummary; items: ConsentRecord[] }>(`${path}/consent`),
     serverGet<{ items: ContactEvent[]; nextCursor: string | null }>(`${path}/events`),
@@ -60,6 +63,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     can(session, 'agents:use') ? serverGet<{ summary: ProfileSummary | null }>(`${path}/ai-summary`) : Promise.resolve(null),
     // M22-05: open support tickets from connected help desks.
     serverGet<ContactTickets>(`${path}/tickets`),
+    // M24: lifetime value and the other predictions (profiling consent only).
+    can(session, 'scores:view') ? serverGet<ContactPredictions>(`/v1/predictions/contacts/${encodeURIComponent(id)}`) : Promise.resolve(null),
   ]);
   if (!contact) notFound();
   // M01-06: the lists and segments the person is in.
@@ -92,6 +97,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     {score && <ContactScoreCard items={score.items} history={score.history} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M17-02, M17-03: predicted scores and the best send times. */}
     <ContactInsightsCard scores={predicted} sendTimes={sendTimes} />
+    <ContactPredictionsCard contactId={contact.id} predictions={predictions} timeZone={company?.timeZone ?? 'UTC'} grouping={company?.numberFormat ?? 'international'} />
     {/* M16-01: the survey answers. */}
     {surveys && <ContactSurveysCard data={surveys} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M15-01: the loyalty balance, tier and referral code. */}

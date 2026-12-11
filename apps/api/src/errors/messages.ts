@@ -3415,6 +3415,27 @@ const MESSAGES = {
     ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",
     hi: "अभ्यास वर्कस्पेस में आप केवल अपने जुड़े चैट यूज़र के रूप में, या ऐसे यूज़र के रूप में लिख सकते हैं जिसे किसी ने नहीं जोड़ा है।",
   },
+  // M24-03 lookalike audiences
+  lookalike_seed_too_small: {
+    en: "The seed has fewer than 20 people with profiling consent. Choose a bigger seed.",
+    ar: "تضم البذرة أقل من 20 شخصًا لديهم موافقة على التحليل. اختر بذرة أكبر.",
+    hi: "सीड में प्रोफ़ाइलिंग सहमति वाले 20 से कम लोग हैं। बड़ा सीड चुनें।",
+  },
+  lookalike_needs_clv: {
+    en: "Lifetime value has not been worked out yet, so there are no top customers to start from. Use a list or segment instead.",
+    ar: "لم تُحسب القيمة الدائمة للعميل بعد، لذلك لا يوجد كبار عملاء للبدء منهم. استخدم قائمة أو شريحة بدلًا من ذلك.",
+    hi: "लाइफ़टाइम वैल्यू अभी तक नहीं निकाली गई है, इसलिए शुरू करने के लिए कोई टॉप ग्राहक नहीं हैं। इसके बजाय कोई सूची या सेगमेंट इस्तेमाल करें।",
+  },
+  lookalike_seed_gone: {
+    en: "The list or segment this lookalike started from has been archived.",
+    ar: "تمت أرشفة القائمة أو الشريحة التي بدأ منها هذا الجمهور المشابه.",
+    hi: "जिस सूची या सेगमेंट से यह मिलती-जुलती ऑडियंस बनी थी, उसे आर्काइव कर दिया गया है।",
+  },
+  lookalike_no_candidates: {
+    en: "There is nobody else with profiling consent to choose from.",
+    ar: "لا يوجد أي شخص آخر لديه موافقة على التحليل للاختيار منه.",
+    hi: "चुनने के लिए प्रोफ़ाइलिंग सहमति वाला कोई और व्यक्ति नहीं है।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

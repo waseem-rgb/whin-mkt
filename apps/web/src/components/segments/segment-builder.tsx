@@ -15,6 +15,8 @@ import { consentKey, type CustomField, fieldLabel, PURPOSES, type Purpose, purpo
 import {
   type Condition,
   CONTACT_FIELDS,
+  type PredictionCondition,
+  type PredictionMeasure,
   countConditions,
   defaultValue,
   emptyRules,
@@ -75,6 +77,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
     if (value === 'consent') return props.onChange({ type: 'consent', purpose: 'email', status: 'given' });
     if (value === 'survey') return props.onChange({ type: 'survey', did: true, category: ['detractor'] });
     if (value === 'score') return props.onChange({ type: 'score', model: 'churn', band: ['high'] });
+    if (value === 'prediction') return props.onChange({ type: 'prediction', measure: 'clv', band: ['top'] });
     if (value === 'account') return props.onChange({ type: 'account', role: ['decision_maker'] });
     if (value === 'member' && context.references[0]) return props.onChange({ type: 'member', of: context.references[0].id, member: true });
   };
@@ -277,6 +280,67 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
         )}
       </>
     );
+  } else if (condition.type === 'prediction') {
+    // M24-07: an M24 prediction (profiling consent is always required).
+    const fresh: Record<PredictionMeasure, PredictionCondition> = {
+      clv: { type: 'prediction', measure: 'clv', band: ['top'] },
+      p_alive: { type: 'prediction', measure: 'p_alive', atLeast: 50 },
+      next_purchase: { type: 'prediction', measure: 'next_purchase', withinDays: 30 },
+      discount: { type: 'prediction', measure: 'discount', band: ['high'] },
+      best_channel: { type: 'prediction', measure: 'best_channel', channel: ['email'] },
+      affinity: { type: 'prediction', measure: 'affinity', product: '' },
+    };
+    const m = condition.measure;
+    how = (
+      <>
+        <FilterSelect
+          label={t('segments.prediction.measure')}
+          value={m}
+          disabled={disabled}
+          options={(Object.keys(fresh) as PredictionMeasure[]).map((one) => ({ value: one, label: t(`segments.prediction.${one === 'p_alive' ? 'pAlive' : one === 'next_purchase' ? 'nextPurchase' : one === 'best_channel' ? 'bestChannel' : one}` as MessageKey) }))}
+          onChange={(e) => props.onChange(fresh[e.target.value as PredictionMeasure])}
+        />
+        {(m === 'clv' || m === 'discount') && (
+          <FilterSelect
+            label={t('segments.prediction.band')}
+            value={condition.band?.[0] ?? ''}
+            disabled={disabled}
+            options={(m === 'clv' ? (['top', 'middle', 'low'] as const) : (['high', 'medium', 'low'] as const)).map((band) => ({ value: band, label: t(`segments.prediction.${m}.${band}` as MessageKey) }))}
+            onChange={(e) => props.onChange({ type: 'prediction', measure: m, band: [e.target.value as 'top'] })}
+          />
+        )}
+        {m === 'p_alive' && (
+          <FilterSelect
+            label={t('segments.prediction.atLeast')}
+            value={String(condition.atLeast ?? 50)}
+            disabled={disabled}
+            options={['25', '50', '75', '90'].map((value) => ({ value, label: t('segments.prediction.percent', { n: value }) }))}
+            onChange={(e) => props.onChange({ type: 'prediction', measure: 'p_alive', atLeast: Number(e.target.value) })}
+          />
+        )}
+        {m === 'next_purchase' && (
+          <FilterSelect
+            label={t('segments.prediction.when')}
+            value={condition.overdue ? 'overdue' : String(condition.withinDays ?? 30)}
+            disabled={disabled}
+            options={[...['7', '14', '30', '60'].map((value) => ({ value, label: t('segments.prediction.within', { n: value }) })), { value: 'overdue', label: t('segments.prediction.overdue') }]}
+            onChange={(e) => props.onChange(e.target.value === 'overdue' ? { type: 'prediction', measure: 'next_purchase', overdue: true } : { type: 'prediction', measure: 'next_purchase', withinDays: Number(e.target.value) })}
+          />
+        )}
+        {m === 'best_channel' && (
+          <FilterSelect
+            label={t('segments.prediction.channel')}
+            value={condition.channel?.[0] ?? 'email'}
+            disabled={disabled}
+            options={(['email', 'whatsapp', 'sms', 'push'] as const).map((channel) => ({ value: channel, label: t(`predict.channel.${channel}` as MessageKey) }))}
+            onChange={(e) => props.onChange({ type: 'prediction', measure: 'best_channel', channel: [e.target.value as 'email'] })}
+          />
+        )}
+        {m === 'affinity' && (
+          <TextField label={t('segments.prediction.product')} value={condition.product ?? ''} disabled={disabled} maxLength={200} onChange={(e) => props.onChange({ type: 'prediction', measure: 'affinity', product: e.target.value })} />
+        )}
+      </>
+    );
   } else if (condition.type === 'score') {
     // M17-03: a predicted score in a band (profiling consent is always required).
     how = (
@@ -394,6 +458,7 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
               { value: 'consent', label: t('segments.what.consent') },
               { value: 'survey', label: t('segments.what.survey') },
               { value: 'score', label: t('segments.what.score'), disabled: context.scores === false },
+              { value: 'prediction', label: t('segments.what.prediction'), disabled: context.scores === false },
               { value: 'account', label: t('accounts.segment.what') },
               { value: 'member', label: t('segments.what.member'), disabled: !context.references.length },
             ],

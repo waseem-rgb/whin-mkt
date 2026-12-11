@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 148 of 148 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 148
+**Progress:** 155 of 155 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 155
 
 ## Modules
 
@@ -31,6 +31,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
+| M24 | Predictive 2 | P5 | Building | 7/7 | ██████████ 100% | — | [guide](../docs/testing/M24-predictive-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -340,3 +341,17 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | Done | `fix/M22-08-chat-acts-only-as-the-caller-s-own-link-` | 2026-12-11 |
 | M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Done | `fix/M22-09-public-api-source-always-api` | 2026-12-11 |
 | M22-10 | App marketplace and partner connector SDK | Must | M | Done | `fix/M22-10-app-install-checks-the-company-data-regi` | 2026-12-11 |
+
+## M24 · Predictive 2 — Building
+
+Predictions computed in-house on the company's own data, each explainable and honest about its accuracy: customer lifetime value (BG/NBD + Gamma-Gamma), next purchase date, product affinity, discount sensitivity, best channel per person, revenue forecasts for quarters and campaigns, lookalike audiences from top customers, plain-language SHAP-style explanations, predictions as segment filters and journey conditions, and accuracy measured on a holdout. A model with too little data refuses to predict and says what is missing. Only people with profiling consent are predicted.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M24-01 | Customer lifetime value (BG/NBD + Gamma-Gamma) | Must | L | Done | `story/M24-01-customer-lifetime-value-bg-nbd-gamma-gam` | 2026-12-11 |
+| M24-02 | Next purchase date, product affinity, discount sensitivity | Must | L | Done | `story/M24-02-next-purchase-date-product-affinity-disc` | 2026-12-11 |
+| M24-03 | Lookalike audiences from top customers | Must | M | Done | `story/M24-03-lookalike-audiences-from-top-customers` | 2026-12-11 |
+| M24-04 | Revenue forecast for campaigns and quarters | Must | M | Done | `story/M24-04-revenue-forecast-for-campaigns-and-quart` | 2026-12-11 |
+| M24-05 | Best channel per person | Must | M | Done | `story/M24-05-best-channel-per-person` | 2026-12-11 |
+| M24-06 | Plain-language explanations (SHAP-style) | Must | M | Done | `story/M24-06-plain-language-explanations-shap-style` | 2026-12-11 |
+| M24-07 | Predictions as segment filters and journey conditions; accuracy on holdout | Must | M | Done | `story/M24-07-predictions-as-segment-filters-and-journ` | 2026-12-11 |

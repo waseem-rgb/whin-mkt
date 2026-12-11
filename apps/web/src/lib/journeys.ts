@@ -43,14 +43,17 @@ export const CONTACT_FIELDS = ['city', 'country', 'language', 'company_name', 's
 export const SETTABLE_FIELDS = ['city', 'company_name', 'language'] as const;
 export const AD_PLATFORMS = ['meta', 'google', 'linkedin'] as const;
 export const PUSH_CATEGORIES = ['promotional', 'transactional', 'service'] as const;
-export const CONDITION_KINDS = ['event', 'consent', 'field', 'score', 'tag'] as const;
+export const CONDITION_KINDS = ['event', 'consent', 'field', 'score', 'tag', 'prediction'] as const;
+/** M24-07: what a prediction condition may test, and its values. */
+export const PREDICTION_VALUES = { clv_band: ['top', 'middle', 'low'], discount_band: ['high', 'medium', 'low'], best_channel: ['email', 'whatsapp', 'sms', 'push'], next_purchase: ['due_7', 'due_30', 'overdue'] } as const;
 
 export type Condition =
   | { kind: 'field'; field: string; op: 'equals' | 'not_equals' | 'contains' | 'is_set' | 'is_not_set'; value?: string }
   | { kind: 'consent'; purpose: string; given: boolean }
   | { kind: 'score'; op: 'gte' | 'lt'; value: number }
   | { kind: 'event'; event: string; happened: boolean }
-  | { kind: 'tag'; tag: string; has: boolean };
+  | { kind: 'tag'; tag: string; has: boolean }
+  | { kind: 'prediction'; measure: keyof typeof PREDICTION_VALUES; value: string };
 
 export type Trigger = { kind: TriggerKind; formId?: string | null; pageId?: string | null; segmentId?: string | null; stage?: string | null; atLeast?: number | null; source?: 'any' | 'finance' | 'manual'; minAmount?: string | null; field?: string | null; offsetDays?: number; time?: string; eventId?: string | null };
 export type Entry = { reEntry: 'never' | 'after_exit' | 'after_days'; days?: number };
