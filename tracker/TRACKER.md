@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 146 of 148 stories done (99%) · To do: 1 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 146
+**Progress:** 147 of 148 stories done (99%) · To do: 1 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 147
 
 ## Modules
 
@@ -30,7 +30,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
-| M22 | Integrations hub | P5 | Building | 8/10 | ████████░░ 80% | — | [guide](../docs/testing/M22-integrations-hub.md) |
+| M22 | Integrations hub | P5 | Building | 9/10 | █████████░ 90% | — | [guide](../docs/testing/M22-integrations-hub.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -338,5 +338,5 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-06 | Analytics connectors: GA4 and Segment | Must | M | Done | `story/M22-06-analytics-connectors-ga4-and-segment` | 2026-12-11 |
 | M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | Done | `story/M22-07-warehouse-snowflake-bigquery-databricks-` | 2026-12-11 |
 | M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | Done | `story/M22-08-slack-and-teams-bot-alerts-and-approvals` | 2026-12-11 |
-| M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Built | `story/M22-09-public-rest-api-v1-with-scoped-keys-read` |  |
+| M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | Done | `story/M22-09-public-rest-api-v1-with-scoped-keys-read` | 2026-12-11 |
 | M22-10 | App marketplace and partner connector SDK | Must | M | To do |  |  |
