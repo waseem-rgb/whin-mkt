@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 156 of 166 stories done (94%) · To do: 9 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 156
+**Progress:** 156 of 166 stories done (94%) · To do: 9 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 156
 
 ## Modules
 
@@ -364,7 +364,7 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M23-01 | Ad copy, blogs, landing pages and video scripts | Must | L | Done | `story/M23-01-ad-copy-blogs-landing-pages-and-video-sc` | 2026-12-11 |
-| M23-02 | Product descriptions from the catalogue | Must | M | In progress | `story/M23-02-product-descriptions-from-the-catalogue` |  |
+| M23-02 | Product descriptions from the catalogue | Must | M | Built | `story/M23-02-product-descriptions-from-the-catalogue` |  |
 | M23-03 | Images: generate, edit, resize to every ad format, brand checker | Must | L | To do |  |  |
 | M23-04 | Short video: reels, UGC-style ads and animated banners | Must | L | To do |  |  |
 | M23-05 | Voice-overs in many languages | Must | M | To do |  |  |
