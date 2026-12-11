@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 148 of 162 stories done (91%) · To do: 13 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 148
+**Progress:** 148 of 162 stories done (91%) · To do: 13 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 148
 
 ## Modules
 
@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M20 | Real channels and Send Governor | P5 | Building | 0/14 | ░░░░░░░░░░ 0% | — | — |
+| M20 | Real channels and Send Governor | P5 | Building | 0/14 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M20-real-channels.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
@@ -300,7 +300,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | In progress | `story/M20-01-live-email-resend-ses-and-sendgrid-behin` |  |
+| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | Built | `story/M20-01-live-email-resend-ses-and-sendgrid-behin` |  |
 | M20-02 | WhatsApp live: Meta Cloud API, Gupshup and MSG91, with template approval sync | Must | L | To do |  |  |
 | M20-03 | India SMS with DLT (MSG91, Gupshup) and UAE sender IDs | Must | L | To do |  |  |
 | M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | To do |  |  |
