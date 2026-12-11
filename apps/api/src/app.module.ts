@@ -44,6 +44,7 @@ import { BackgroundModule } from './background/background.module.js';
 import { EventLogModule } from './eventlog/eventlog.module.js';
 import { CacheModule } from './cache/cache.module.js';
 import { ChannelsCoreModule } from './modules/channels/channels-core.module.js';
+import { ChannelsModule } from './modules/channels/channels.module.js';
 
 // One modular NestJS app (ADR-0001). Each WHIN-MKT module (contacts, campaigns, journeys…)
 // becomes a Nest module under src/modules/<name> and is listed here.
@@ -59,6 +60,7 @@ import { ChannelsCoreModule } from './modules/channels/channels-core.module.js';
     CacheModule,
     // M20: the Live sending switch every channel's send path asks (and, from M20-11, the Send Governor).
     ChannelsCoreModule,
+    ChannelsModule,
     HealthModule,
     // M00-04: sign-in, sessions, companies, brands and people.
     IdentityModule,

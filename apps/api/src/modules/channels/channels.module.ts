@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { ComplianceModule } from '../compliance/compliance.module.js';
+import { ContactsModule } from '../contacts/contacts.module.js';
+import { ChannelMessagesService } from './channel-messages.service.js';
+import { ChannelProvidersService } from './channel-providers.service.js';
+import { ChannelsController, ChannelWebhooksController } from './channels.controller.js';
+import { RcsService } from './rcs.service.js';
+
+/**
+ * M20-05 onwards: the channels beyond email, WhatsApp, SMS and push — one set-up table, one message
+ * table and one webhook ledger (channels.*), with each channel's own service (RCS here; voice and
+ * direct mail next). The Live sending switch and the Send Governor come from ChannelsCoreModule.
+ */
+@Module({
+  imports: [ComplianceModule, ContactsModule],
+  controllers: [ChannelsController, ChannelWebhooksController],
+  providers: [ChannelProvidersService, ChannelMessagesService, RcsService],
+  exports: [ChannelProvidersService, ChannelMessagesService],
+})
+export class ChannelsModule {}

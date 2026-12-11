@@ -102,7 +102,17 @@ export class FallbackService implements OnModuleInit {
   /** The job: the rule that applies, then one message on the next channel. Returns what happened. */
   async run(tenantId: string, messageId: string, reason: string, now = new Date()): Promise<string> {
     const found = await this.database.inTenant(tenantId, async (client) => {
-      const message = (await client.query<MessageRow>('SELECT * FROM messaging.messages WHERE id = $1', [messageId])).rows[0];
+      const message =
+        (await client.query<MessageRow>('SELECT * FROM messaging.messages WHERE id = $1', [messageId])).rows[0] ??
+        // M20-05: RCS (and later voice) messages live in channels.messages; "cannot receive RCS" counts as unreachable.
+        (
+          await client.query<MessageRow>(
+            `SELECT id, brand_id, channel, category, contact_id, CASE WHEN failure ~ 'not_capable' THEN 'blocked' ELSE status END AS status, failure, NULL AS template_name, NULL AS campaign_id, NULL AS fallback_of, content->>'text' AS body,
+                    CASE WHEN failure ~ 'not_capable' THEN '{"reasons":[{"code":"recipient_address_missing"}]}'::jsonb ELSE coalesce(compliance, '{}'::jsonb) END AS compliance
+               FROM channels.messages WHERE id = $1`,
+            [messageId],
+          )
+        ).rows[0];
       if (!message) return null;
       const already = (await client.query('SELECT 1 FROM messaging.messages WHERE fallback_of = $1 LIMIT 1', [messageId])).rowCount;
       const rules = (await client.query<RuleRow>('SELECT * FROM channels.fallback_rules WHERE brand_id = $1 AND from_channel = $2 AND enabled ORDER BY position', [message.brand_id, message.channel])).rows;
@@ -123,7 +133,7 @@ export class FallbackService implements OnModuleInit {
     if (!rule) return 'no_rule';
     if (!(SENDABLE as readonly string[]).includes(rule.to_channel)) return 'channel_not_sendable';
     const mapped = message.template_name ? rule.sms_templates[message.template_name] : undefined;
-    const text = rule.to_channel === 'sms' ? (mapped?.text ?? (message.channel === 'sms' ? message.body : null)) : message.body;
+    const text = rule.to_channel === 'sms' ? (mapped?.text ?? (message.channel === 'sms' || message.channel === 'rcs' ? message.body : null)) : message.body;
     if (!text) return 'no_wording';
     const result = await this.sends.send(
       tenantId,

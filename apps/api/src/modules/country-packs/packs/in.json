@@ -447,6 +447,18 @@
     },
     "push": {
       "note": "Promotional push follows the promotional window (product policy)."
+    },
+    "rcs": {
+      "note": "RCS business messages: consent for RCS, the promotional window; promotional RCS follows the same rules as WhatsApp (product policy)."
+    },
+    "voice": {
+      "note": "Promotional calls: NCPR scrub (TCCCPR 2018) and the 10:00–21:00 window; a promotional voice call needs consent for calls. Transactional and service calls are not scrubbed."
+    },
+    "mail": {
+      "note": "Direct (postal) mail: consent for postal marketing under the DPDP Act; no time window."
+    },
+    "inapp": {
+      "note": "In-app messages: shown only to identified people with in-app consent for promotional messages; the promotional window applies (product policy)."
     }
   },
   "rateCards": {
@@ -695,11 +707,46 @@
       "when": {
         "channels": [
           "whatsapp",
-          "push"
+          "push",
+          "rcs",
+          "inapp"
         ],
         "categories": [
           "promotional",
           "marketing"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "in.voice.dnd",
+      "type": "dnd-registry",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "voice"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": {
+        "registry": "NCPR",
+        "unknownStatus": "block"
+      }
+    },
+    {
+      "id": "in.voice.window",
+      "type": "time-window",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "voice"
+        ],
+        "categories": [
+          "promotional"
         ]
       },
       "params": {

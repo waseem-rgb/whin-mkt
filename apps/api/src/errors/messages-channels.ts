@@ -21,6 +21,16 @@ export const CHANNEL_MESSAGES = {
     ar: 'مصدر البيانات هذا بلا علامة تجارية، لذلك لا يمكن حفظ رمز إشعارات التطبيق. اختر العلامة التجارية للمصدر من الإعدادات › مصادر البيانات.',
     hi: 'इस डेटा स्रोत का कोई ब्रांड नहीं है, इसलिए ऐप पुश टोकन नहीं रखा जा सकता। सेटिंग्स › डेटा स्रोत में स्रोत का ब्रांड चुनें।',
   },
+  channel_not_set_up: {
+    en: 'This channel is not set up for the brand yet. Choose a provider in Settings › Channels first.',
+    ar: 'هذه القناة غير مُعدّة لهذه العلامة التجارية بعد. اختر مزوّدًا من الإعدادات › القنوات أولًا.',
+    hi: 'इस ब्रांड के लिए यह चैनल अभी सेट नहीं है। पहले सेटिंग्स › चैनल में कोई प्रदाता चुनें।',
+  },
+  channel_message_blocked: {
+    en: 'This message was blocked by the compliance check, so nothing can be simulated for it.',
+    ar: 'حُظرت هذه الرسالة في فحص الامتثال، لذلك لا يمكن محاكاة أي شيء لها.',
+    hi: 'यह संदेश अनुपालन जाँच में रोका गया था, इसलिए इसके लिए कुछ भी सिम्युलेट नहीं किया जा सकता।',
+  },
   live_sending_off: {
     en: 'Live sending is switched off for this company, so no real provider was called. An Owner can switch it on in Settings › Sending.',
     ar: 'الإرسال الفعلي متوقف لهذه الشركة، لذلك لم يُستدعَ أي مزوّد حقيقي. يمكن للمالك تشغيله من الإعدادات › الإرسال.',
