@@ -64,6 +64,11 @@ describe('M23-05 studio voice-overs through the API', () => {
     expect(made.spec.transcript.length).toBeGreaterThan(0);
     const ad = ok(await w.marketer.post('/v1/studio/pieces/write').send({ brandId: home, kind: 'ad_copy', language: 'en', brief: brief() }));
     expect((await speak({ pieceId: ad.pieceId, text: undefined }).expect(409)).body.error.code).toBe('studio_video_needs_script');
+    // An archived script is refused (review fix), before any cost.
+    ok(await w.marketer.post(`/v1/studio/pieces/${piece.pieceId}/archive`));
+    const before = (await calls()).length;
+    expect((await speak({ pieceId: piece.pieceId, text: undefined }).expect(409)).body.error.code).toBe('studio_piece_archived');
+    expect((await calls()).length).toBe(before);
   });
 
   it('Hindi and Arabic in their own script; refusals before any cost: language, voice, script, claims, too long', async () => {
