@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 159 of 162 stories done (98%) · To do: 3 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 159
+**Progress:** 159 of 162 stories done (98%) · To do: 2 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 159
 
 ## Modules
 
@@ -307,7 +307,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 | M20-05 | RCS business messages | Must | L | Done | `story/M20-05-rcs-business-messages` | 2026-12-11 |
 | M20-06 | In-app messages through the SDKs | Must | L | Done | `story/M20-06-in-app-messages-through-the-sdks` | 2026-12-11 |
 | M20-07 | Social publishing: live adapters for Meta, LinkedIn, TikTok and YouTube | Must | L | Done | `story/M20-07-social-publishing-live-adapters-for-meta` | 2026-12-11 |
-| M20-08 | Paid ads: live adapters for Meta, Google Ads (with YouTube), LinkedIn and TikTok | Must | L | To do |  |  |
+| M20-08 | Paid ads: live adapters for Meta, Google Ads (with YouTube), LinkedIn and TikTok | Must | L | In progress | `story/M20-08-paid-ads-live-adapters-for-meta-google-a` |  |
 | M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | Done | `story/M20-09-voice-calls-and-ivr-exotel-twilio` | 2026-12-11 |
 | M20-10 | Direct mail through a print API | Must | L | Done | `story/M20-10-direct-mail-through-a-print-api` | 2026-12-11 |
 | M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `story/M20-11-send-governor-one-frequency-cap-across-a` | 2026-12-11 |
