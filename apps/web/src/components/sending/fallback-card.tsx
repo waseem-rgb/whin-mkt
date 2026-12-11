@@ -18,6 +18,8 @@ export type FallbackRule = {
   afterMinutes: number | null;
   onUnreachable: boolean;
   smsTemplates: Record<string, { dltTemplateId: string; text: string }>;
+  /** Fix round 1: the wording (SMS: with its DLT template id) when the first message has no template name. */
+  defaultTemplate: { dltTemplateId: string; text: string } | null;
   enabled: boolean;
 };
 export type FallbackAnswer = { items: FallbackRule[]; canChange: boolean };
@@ -91,6 +93,8 @@ function FallbackSheet(props: { brands: { id: string; name: string }[]; onClose:
   const [template, setTemplate] = useState('');
   const [dlt, setDlt] = useState('');
   const [text, setText] = useState('');
+  const [defaultDlt, setDefaultDlt] = useState('');
+  const [defaultText, setDefaultText] = useState('');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
 
@@ -106,6 +110,7 @@ function FallbackSheet(props: { brands: { id: string; name: string }[]; onClose:
       onUnreachable,
       afterMinutes: minutes.trim() ? Number(minutes.trim()) : null,
       smsTemplates: to === 'sms' && template.trim() ? { [template.trim()]: { dltTemplateId: dlt.trim(), text: text.trim() } } : {},
+      defaultTemplate: defaultText.trim() || defaultDlt.trim() ? { dltTemplateId: to === 'sms' ? defaultDlt.trim() : '', text: defaultText.trim() } : null,
     };
     const answer = await api<FallbackRule>('/v1/sending/fallback', { method: 'POST', body });
     setBusy(false);
@@ -142,6 +147,8 @@ function FallbackSheet(props: { brands: { id: string; name: string }[]; onClose:
             <TextField label={t('sending.fallback.smsText')} value={text} error={template ? errors[`smsTemplates.${template.trim()}`] : undefined} onChange={(event) => setText(event.target.value)} />
           </>
         )}
+        <TextField label={t('sending.fallback.defaultText')} help={t('sending.fallback.defaultHelp')} value={defaultText} error={errors['defaultTemplate.text']} onChange={(event) => setDefaultText(event.target.value)} />
+        {to === 'sms' && <TextField label={t('sending.fallback.defaultDlt')} dir="ltr" value={defaultDlt} error={errors['defaultTemplate.dltTemplateId']} onChange={(event) => setDefaultDlt(event.target.value)} />}
       </form>
     </SideSheet>
   );
