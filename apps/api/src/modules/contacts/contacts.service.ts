@@ -136,6 +136,8 @@ type MergeRow = {
   undone_by_name: string | null;
   undone_at: Date | null;
   undo_result: Record<string, unknown> | null;
+  /** Fix round 1: set when either person was erased (the values above are then cleared). */
+  erased_at: Date | null;
 };
 export type MergeView = {
   id: string;
@@ -824,7 +826,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
           moved: { events: row.moved.events?.length ?? 0, visitors: row.moved.visitors?.length ?? 0, identifiers: row.moved.cdpIdentifiers?.length ?? 0, lists: row.moved.lists?.length ?? 0, consentCopied: row.moved.copiedConsent?.length ?? 0 },
           keptChanges: (row.undo_result?.keptChanges as string[] | undefined) ?? [],
           undoBlockedBy: blocked ? blocked.name : null,
-          canUndo: survivorSide && row.status === 'active' && !blocked,
+          canUndo: survivorSide && row.status === 'active' && !blocked && !row.erased_at,
         });
       }
       return { items, canUndo: can(company, 'contacts:edit') };
@@ -859,7 +861,7 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
       const survivor = await this.row(client, company, row.survivor_id, true);
       const merged = await this.row(client, company, row.merged_id, true);
       if (row.status === 'undone') throw new ApiError(409, 'unmerge_done');
-      if (survivor.erased_at || merged.erased_at) throw new ApiError(409, 'contact_erased');
+      if (survivor.erased_at || merged.erased_at || row.erased_at) throw new ApiError(409, 'contact_erased');
       const later = await this.laterMerge(client, row);
       if (later) throw new ApiError(409, 'unmerge_later_merge', [], {}, { laterMergeWith: later.name });
       if (survivor.status !== 'active' || merged.merged_into !== survivor.id) throw new ApiError(409, 'unmerge_later_merge', [], {}, { laterMergeWith: survivor.display_name });
