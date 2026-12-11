@@ -305,16 +305,18 @@ export class WhatsAppTemplatesService {
         `SELECT DISTINCT ON (waba_id) waba_id, mode, number_id FROM messaging.whatsapp_template_submissions WHERE item_id = $1 ORDER BY waba_id, submitted_at DESC`,
         [item.id],
       );
-      const out: { wabaId: string; mode: 'mock' | 'live'; token: string | null; phoneNumberId: string | null }[] = [];
+      const out: { wabaId: string; mode: 'mock' | 'live'; token: string | null; phoneNumberId: string | null; config: ConfigRow | null }[] = [];
       for (const account of rows) {
-        const number = account.number_id ? (await client.query<{ id: string; tenant_id: string; token_encrypted: string | null; phone_number_id: string }>('SELECT id, tenant_id, token_encrypted, phone_number_id FROM messaging.whatsapp_numbers WHERE id = $1', [account.number_id])).rows[0] : undefined;
+        const number = account.number_id ? (await client.query<{ id: string; tenant_id: string; token_encrypted: string | null; phone_number_id: string; config_id: string | null }>('SELECT id, tenant_id, token_encrypted, phone_number_id, config_id FROM messaging.whatsapp_numbers WHERE id = $1', [account.number_id])).rows[0] : undefined;
+        // M20-02: the number's set-up may use Gupshup or MSG91 instead of Meta directly.
+        const config = number?.config_id ? ((await client.query<ConfigRow>('SELECT * FROM messaging.provider_configs WHERE id = $1', [number.config_id])).rows[0] ?? null) : null;
         let token: string | null = null;
         try {
           token = number ? this.numbers.openToken(number) : null;
         } catch {
           token = null;
         }
-        out.push({ wabaId: account.waba_id, mode: account.mode, token, phoneNumberId: number?.phone_number_id ?? null });
+        out.push({ wabaId: account.waba_id, mode: account.mode, token, phoneNumberId: number?.phone_number_id ?? null, config });
       }
       const names = (await client.query<{ meta_name: string }>('SELECT DISTINCT meta_name FROM messaging.whatsapp_template_submissions WHERE item_id = $1', [item.id])).rows.map((row) => row.meta_name);
       return { item, list: out, names: new Set(names) };
@@ -322,10 +324,11 @@ export class WhatsAppTemplatesService {
     let changed = 0;
     let reason: string | null = null;
     for (const account of accounts.list) {
-      const adapter = adapterFor('whatsapp', account.mode === 'live' ? 'meta_cloud' : 'mock') as WhatsAppAdapter;
-      const spec = adapter.buildTemplateList({ settings: { wabaId: account.wabaId }, secrets: { accessToken: account.token ?? '' } });
+      const own = account.mode === 'live' && account.config && account.config.provider !== 'meta_cloud' ? account.config : null;
+      const adapter = adapterFor('whatsapp', account.mode === 'live' ? (own?.provider ?? 'meta_cloud') : 'mock') as WhatsAppAdapter;
       let listed: ProviderTemplate[] = [];
       try {
+        const spec = adapter.buildTemplateList(own ? this.channels.credentialsOf(own) : { settings: { wabaId: account.wabaId }, secrets: { accessToken: account.token ?? '' } });
         const answer = account.mode === 'live' ? ((await this.live.allowed(company.tenantId)) ? await this.delivery.live(spec) : null) : await this.delivery.mock(spec);
         if (answer === null) reason = LIVE_SENDING_OFF;
         else if (answer === LIVE_OFF) reason = 'live_calls_off';

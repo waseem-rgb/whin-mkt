@@ -1,0 +1,6 @@
+{"ok":{"status":202,"body":{"status":"submitted","messageId":"ee4a68a0-1203-4c85-8dc3-49d0b3226a35"}},
+ "throttled":{"status":429,"body":{"status":"error","message":"Too Many Requests"}},
+ "credentials":{"status":401,"body":{"status":"error","message":"Authentication Failed"}},
+ "recipient":{"status":400,"body":{"status":"error","message":"Invalid Destination"}},
+ "message":{"status":400,"body":{"status":"error","message":"Template Not Found"}},
+ "server":{"status":502,"body":{"status":"error","message":"Bad Gateway"}}}

@@ -2,6 +2,7 @@
 // id and India's DLT entity / header ids; WhatsApp display number), a primary provider and an
 // optional failover provider (mock, Meta Cloud API, Twilio-style SMS), each with sealed keys (only
 // the last 4 characters shown), a connection test and its rates per country and category.
+import { webhookToken } from './providers/token-webhook.js';
 import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -148,13 +149,24 @@ export class MessagingChannelsService {
       mode: row.mode,
       settings: row.settings,
       secretLast4: row.secret_last4,
-      webhookUrl: this.webhookUrl(row.id),
+      // M20-02: Gupshup and MSG91 do not sign their webhooks: the address carries the connection's token (WD-304).
+      webhookUrl: this.tokenWebhookUrl(row),
       status: row.status,
       statusReason: row.status_reason,
       lastTestedAt: row.last_tested_at?.toISOString() ?? null,
       rates,
       updatedAt: row.updated_at.toISOString(),
     };
+  }
+
+  /** The callback address to give the provider (live token providers: with ?token=). */
+  tokenWebhookUrl(row: ConfigRow): string {
+    if (row.mode !== 'live' || adapterFor(row.channel, row.provider).webhookAuth !== 'token' || !row.webhook_secret_encrypted) return this.webhookUrl(row.id);
+    try {
+      return `${this.webhookUrl(row.id)}?token=${webhookToken(this.box.open(row.webhook_secret_encrypted, secretContext(row.tenant_id, row.id, 'webhook')))}`;
+    } catch {
+      return this.webhookUrl(row.id);
+    }
   }
 
   webhookUrl(configId: string): string {

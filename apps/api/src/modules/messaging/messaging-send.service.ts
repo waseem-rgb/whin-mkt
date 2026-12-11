@@ -216,7 +216,7 @@ export class MessagingSendService {
           to,
           reference,
           callbackUrl: this.channels.webhookUrl(config.id),
-          ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters } } : { text: request.text ?? '' }),
+          ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters, id: request.template.id ?? null } } : { text: request.text ?? '' }),
           ...(request.channel === 'sms' ? { sender: { ...(sender.senderId ? { senderId: sender.senderId } : {}), ...(sender.dltEntityId ? { dltEntityId: sender.dltEntityId } : {}), ...(sender.dltHeaderId ? { dltHeaderId: sender.dltHeaderId } : {}), ...(request.dltTemplateId ? { dltTemplateId: request.dltTemplateId } : {}) } } : {}),
         };
         const result =

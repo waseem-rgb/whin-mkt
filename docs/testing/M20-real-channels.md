@@ -34,6 +34,21 @@ Result: Pending
 | 1.10 | Simulate **Complaint** for another contact's address, then the same complaint again. | One **Marked as spam** entry on that person's timeline; the address is suppressed (complaint) and the email consent shows **Objected**. The second simulation is a new event (simulations get new ids) but the address stays suppressed once. | | |
 | 1.11 | Open **Settings → Audit log**, filter type **Live sending**. | Empty while nobody switched it (or one entry per change, with who and when). | | |
 
+## M20-02 · WhatsApp live: Meta Cloud API, Gupshup and MSG91, with template approval sync
+
+Sign in as the Owner of Lotus Retail. Practice mode only: no account and no real message.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | Open **Settings → Channels → WhatsApp**, brand **Lotus Kids**. Choose provider **Gupshup**, mode **Practice**, save. | Saved; provider **Gupshup**, mode **Practice**. **Test connection** answers OK (practice). | | |
+| 2.2 | Set the **failover** provider to **MSG91**, mode **Practice**. | Saved; both shown. | | |
+| 2.3 | Change the primary to Gupshup **Live**: app name `LotusKidsApp`, app id `a1b2c3`, the app's WhatsApp number `+918035735000`, API key `gs-demo-key-1234`. Save. | The key shows only as `•••• 1234`. The **Webhook address** ends with `?token=` and 32 characters (this is what you would paste into Gupshup). **Test connection**: "Live sending is off for the company…"; nothing is called. | | |
+| 2.4 | Put the primary back to **Practice**. Open **Content → Templates**, a WhatsApp template that was submitted (or submit one), click **Sync now**. | The template's status and category are read from the practice provider; the audit log has a **sync** entry. A template whose category the provider changed is flagged. | | |
+| 2.5 | On the WhatsApp channel, **Send a test** with an approved template to a contact with WhatsApp consent. | Sent through the practice provider; the message is in **Recent messages**. (It passed the Send rules and the Compliance guard.) | | |
+| 2.6 | In **Practice tools**, simulate **Delivered**, then **Read** for that message; send a second test and simulate **Failed** for it. | The first message moves to Delivered, then Read; the second to Failed. The contact's **Timeline** shows **Delivered**, **Read** and **Failed** on WhatsApp, once each (a replay of the same provider event adds nothing). | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.

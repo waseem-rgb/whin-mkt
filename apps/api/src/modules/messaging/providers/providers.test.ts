@@ -82,7 +82,7 @@ adapterContract('Twilio SMS', twilioSmsAdapter, () => ({
 
 describe('adapters (M07-09)', () => {
   it('every adapter in the registry has a contract run above', () => {
-    expect(ALL_ADAPTERS.map((adapter) => `${adapter.channel}:${adapter.kind}`).sort()).toEqual(['sms:mock', 'sms:twilio', 'whatsapp:meta_cloud', 'whatsapp:mock']);
+    expect(ALL_ADAPTERS.map((adapter) => `${adapter.channel}:${adapter.kind}`).sort()).toEqual(['sms:gupshup', 'sms:mock', 'sms:msg91', 'sms:twilio', 'whatsapp:gupshup', 'whatsapp:meta_cloud', 'whatsapp:mock', 'whatsapp:msg91']); // M20-02/03: Gupshup and MSG91 run in providers-india.test.ts
   });
 
   it('Meta: a template message, a text and a media message have the Cloud API shapes', () => {

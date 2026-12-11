@@ -82,5 +82,15 @@
   "sending.person.zoneHelp": "مثل Asia/Dubai أو Asia/Kolkata. اتركه فارغًا لاستخدام منطقة بلده.",
   "sending.person.zoneInvalid": "هذا ليس اسم منطقة زمنية. استخدم اسمًا مثل Asia/Dubai.",
   "sending.person.saveZone": "حفظ المنطقة الزمنية",
-  "sending.person.saved": "تم حفظ المنطقة الزمنية."
+  "sending.person.saved": "تم حفظ المنطقة الزمنية.",
+  "messaging.provider.gupshup": "جوبشوب (Gupshup)",
+  "messaging.provider.msg91": "إم إس جي 91 (MSG91)",
+  "settings.dataRegion.provider.gupshup": "جوبشوب (Gupshup)",
+  "settings.dataRegion.provider.msg91": "إم إس جي 91 (MSG91)",
+  "messaging.field.appName": "اسم التطبيق (معرّف مستخدم Gupshup للرسائل القصيرة)",
+  "messaging.field.appId": "معرّف التطبيق",
+  "messaging.field.sourceNumber": "رقم واتساب الخاص بالتطبيق",
+  "messaging.field.integratedNumber": "رقم واتساب المرتبط",
+  "messaging.field.apiKey": "مفتاح API (أو كلمة مرور الرسائل القصيرة)",
+  "messaging.field.authKey": "مفتاح المصادقة"
 }

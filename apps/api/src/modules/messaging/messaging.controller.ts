@@ -115,6 +115,8 @@ export class MessagingController {
     const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     const headers: Record<string, string | undefined> = {};
     for (const [name, value] of Object.entries(request.headers)) headers[name] = Array.isArray(value) ? value[0] : value;
+    // M20-02: Gupshup / MSG91 call back to an address with our token (WD-304); it is checked like a header.
+    if (typeof request.query.token === 'string' && !headers['x-whin-token']) headers['x-whin-token'] = request.query.token.slice(0, 64);
     return this.events.receive(configId, raw, headers, headers[CLIENT_IP_HEADER] ?? null);
   }
 

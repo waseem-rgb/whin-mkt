@@ -82,5 +82,15 @@
   "sending.person.zoneHelp": "जैसे Asia/Dubai या Asia/Kolkata। उनके देश का इस्तेमाल करने के लिए खाली छोड़ें।",
   "sending.person.zoneInvalid": "यह समय क्षेत्र का नाम नहीं है। Asia/Dubai जैसा नाम लिखें।",
   "sending.person.saveZone": "समय क्षेत्र सेव करें",
-  "sending.person.saved": "समय क्षेत्र सेव हो गया।"
+  "sending.person.saved": "समय क्षेत्र सेव हो गया।",
+  "messaging.provider.gupshup": "गपशप (Gupshup)",
+  "messaging.provider.msg91": "एमएसजी91 (MSG91)",
+  "settings.dataRegion.provider.gupshup": "गपशप (Gupshup)",
+  "settings.dataRegion.provider.msg91": "एमएसजी91 (MSG91)",
+  "messaging.field.appName": "ऐप का नाम (SMS के लिए Gupshup यूज़र आईडी)",
+  "messaging.field.appId": "ऐप आईडी",
+  "messaging.field.sourceNumber": "ऐप का WhatsApp नंबर",
+  "messaging.field.integratedNumber": "जुड़ा हुआ WhatsApp नंबर",
+  "messaging.field.apiKey": "API कुंजी (या SMS पासवर्ड)",
+  "messaging.field.authKey": "प्रमाणीकरण कुंजी"
 }
