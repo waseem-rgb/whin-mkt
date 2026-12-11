@@ -49,6 +49,7 @@ const block: Block = {
 const rest: Omit<PersonalData, 'options' | 'blocks'> = {
   offers: { items: [], slots: [] },
   reco: { products: [], settings: { marginWeight: 30, controlPct: 10 }, inUse: null, model: null, can: { edit: true, train: true, contacts: true } },
+  placements: [],
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -134,5 +135,15 @@ describe('Personalise › Recommendations (M26-03)', () => {
     await waitFor(() => expect(screen.getByText('Chef knife')).toBeTruthy());
     expect(screen.getByText(/because they bought Steel pan/)).toBeTruthy();
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('/v1/personal/recommendations/person?contact=asha%40example.in');
+  });
+});
+
+describe('Personalise › Website and app (M26-04)', () => {
+  it('shows how many saw each placement and its control group; the test page snippet', () => {
+    const placement = { id: 'pl1', brandId: 'b1', name: 'Home banner', kind: 'banner' as const, page: '/', blockId: 'k1', category: 'promotional' as const, everyDays: 7, controlPct: 10, status: 'live' as const, seen: { people: 120, control: 12 } };
+    renderIn('en', <PersonalHome data={{ options, blocks: [block], ...rest, placements: [placement] }} initialTab="placements" />);
+    expect(screen.getByText('120 people · 12 in the control group (10%)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Test page snippet' }));
+    expect(screen.getByText(/whin\.personalise\('\/'/)).toBeTruthy();
   });
 });

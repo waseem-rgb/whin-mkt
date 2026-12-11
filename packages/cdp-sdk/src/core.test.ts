@@ -264,3 +264,37 @@ describe('M20-06 SDK core: in-app messages', () => {
     expect(await client.inAppMessages({ userId: 'u-1' })).toEqual([]);
   });
 });
+
+describe('M26-04 SDK core: personalise a page', () => {
+  const answer = { decisionIds: ['d-1'], banners: [{ placementId: 'p1', language: 'ar', dir: 'rtl', title: 'مرحبا', text: 'نص', button: null, url: null, imageUrl: null }], products: ['Pan', 'Sold'], popup: null };
+
+  it('a browser asks only after analytics consent; the page answer comes back; without consent the site order', async () => {
+    const sent: TransportRequest[] = [];
+    const client = new CdpClient({
+      writeKey: KEY,
+      endpoint: 'http://api.test/v1/public/cdp/batch',
+      storage: memoryStorage(),
+      setTimer: () => 0,
+      clearTimer: () => {},
+      transport: async (request) => {
+        sent.push(request);
+        return request.url.endsWith('/personalise') ? { status: 200, body: JSON.stringify(answer) } : { status: 200 };
+      },
+    });
+    expect(await client.personalise('/shop', { products: ['Sold', 'Pan'] })).toEqual({ banners: [], products: ['Sold', 'Pan'], popup: null, decisionIds: [] });
+    expect(sent).toHaveLength(0);
+    await client.consent({ analytics: true, marketing: false });
+    expect(await client.personalise('/shop', { products: ['Sold', 'Pan'], language: 'ar' })).toEqual(answer);
+    const asked = sent.find((item) => item.url.endsWith('/personalise'))!;
+    expect(asked.url).toBe('http://api.test/v1/public/cdp/personalise');
+    expect(JSON.parse(asked.body)).toMatchObject({ writeKey: KEY, page: '/shop', products: ['Sold', 'Pan'], language: 'ar', anonymousId: expect.any(String) });
+  });
+
+  it('a server passes the user id; a failed or bad answer keeps the site order', async () => {
+    const sent: TransportRequest[] = [];
+    const client = new CdpClient({ writeKey: KEY, endpoint: 'http://api.test/v1/public/cdp/batch', platform: 'server', storage: memoryStorage(), setTimer: () => 0, clearTimer: () => {}, transport: async (request) => (sent.push(request), { status: 500 }) });
+    expect(await client.personalise('/', { products: ['A'], userId: 'u-1' })).toEqual({ banners: [], products: ['A'], popup: null, decisionIds: [] });
+    expect(JSON.parse(sent[0]!.body)).toMatchObject({ page: '/', userId: 'u-1' });
+    expect(sent[0]!.headers.Authorization).toBe(`Bearer ${KEY}`);
+  });
+});

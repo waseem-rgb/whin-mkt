@@ -26,7 +26,7 @@ function defaultRandomId() {
 }
 const defaultTransport = async (request) => {
     const response = await fetch(request.url, { method: 'POST', body: request.body, headers: request.headers, keepalive: request.body.length < 60000 });
-    return { status: response.status, body: request.url.endsWith('/in-app') ? await response.text() : undefined };
+    return { status: response.status, body: request.url.endsWith('/in-app') || request.url.endsWith('/personalise') ? await response.text() : undefined };
 };
 /** A memory store (nothing kept between runs). */
 export function memoryStorage() {
@@ -340,6 +340,44 @@ export class CdpClient {
         }
         catch {
             return [];
+        }
+    }
+    /**
+     * M26-04: what to show on this page for this person: the banners' content (each in the person's
+     * language, `dir` "rtl" for Arabic), the page's products re-ordered for them (pass the product names
+     * in the site's order; the same order comes back for the control group or without consent) and at
+     * most one pop-up (it passed WHIN-MKT's compliance checks). A browser asks only after analytics
+     * consent; a server passes the user id. Any failure gives the site's own order and nothing else.
+     */
+    async personalise(page, options = {}) {
+        const fallback = { banners: [], products: options.products ?? [], popup: null, decisionIds: [] };
+        await this.ready;
+        if (this.options.privacySignal?.())
+            return fallback;
+        if (!this.isServer && !this.consentState.analytics)
+            return fallback;
+        const userId = this.isServer ? (options.userId ?? null) : this.userId;
+        const answer = await this.request('personalise', {
+            page,
+            ...(options.products ? { products: options.products } : {}),
+            ...(userId ? { userId } : {}),
+            ...(this.anonymousId ? { anonymousId: this.anonymousId } : {}),
+            ...(this.options.deviceId ? { deviceId: this.options.deviceId } : {}),
+            ...(options.language ? { language: options.language } : {}),
+        });
+        if (!answer || answer.status < 200 || answer.status >= 300 || !answer.body)
+            return fallback;
+        try {
+            const parsed = JSON.parse(answer.body);
+            return {
+                banners: Array.isArray(parsed.banners) ? parsed.banners : [],
+                products: Array.isArray(parsed.products) ? parsed.products : fallback.products,
+                popup: parsed.popup ?? null,
+                decisionIds: Array.isArray(parsed.decisionIds) ? parsed.decisionIds : [],
+            };
+        }
+        catch {
+            return fallback;
         }
     }
     /** M20-06: an in-app message was shown, clicked or dismissed (each counted once). */

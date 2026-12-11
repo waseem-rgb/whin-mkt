@@ -70,3 +70,19 @@ Result: Pending
 | 3.9 | Email: a Lotus Home template with `{{reco_top|Our best sellers}}`, approved and sent. | Each person gets their 3 product names (with links when set). | | |
 | 3.10 | SDK: `curl -s -X POST http://localhost:4200/v1/public/cdp/recommendations -H "Authorization: Bearer <server key>" -H 'Content-Type: application/json' -d '{"userId":"<a known user id>","limit":3}'` | `{"decisionId":…,"items":[…]}` without the "because" part; `limit` 50 is refused. With a JavaScript key and a `userId` you get the best sellers (the visitor is not that person). | | |
 | 3.11 | Wait for the hourly loop (or **Platform admin → Background work**): it queues one job a day per company. | The jobs list shows `personal.reco` once a day per company; the model version goes up. | | |
+
+---
+
+## M26-04 · Website and app personalisation: banners, product sort, pop-ups
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | **Personalise → Website and app → New placement**: name "Home banner", kind **Banner**, pages `/`, content block **Home hero** (live). Save and **Go live**. Make a second: "Welcome pop-up", kind **Pop-up**, pages `*`, block Home hero, message type **Promotional**, at most once every 7 days. Make a third: "Shop sort", kind **Product sort**, pages `/shop*`. | Three placements; Seen "0 people · 0 in the control group (10%)". | | |
+| 4.2 | Try pages `shop` (no slash) or a pop-up without a block. | Refused, with the field marked. | | |
+| 4.3 | Press **Test page snippet** on Home banner. | A short `<script type="module">` with `createBrowserClient` and `whin.personalise('/', …)`; paste it into a test page with a JavaScript key. | | |
+| 4.4 | Between 9 am and 9 pm India time (pop-ups respect quiet hours), server call for a person with profiling and in-app consent: `curl -s -X POST http://localhost:4200/v1/public/cdp/personalise -H "Authorization: Bearer <server key>" -H 'Content-Type: application/json' -d '{"page":"/shop/pans","products":["<a sold-out product>","<another product>"],"userId":"<their user id>"}'` | `banners` (Home hero for them), `products` re-ordered with the sold-out one last (the control group keeps your order), and `popup` with the pop-up text. | | |
+| 4.5 | Repeat the same call. | `popup` is `null`: at most once in 7 days. | | |
+| 4.6 | The same for a person **without in-app consent**. | No pop-up: the Compliance guard blocks a promotional in-app message. | | |
+| 4.7 | With the **JavaScript** key and someone's `userId`. | Defaults only and no pop-up: a public key never names a person. | | |
+| 4.8 | Back on the screen. | Seen shows the people counted and how many were in the control group. **Settings → Audit log** (*personal_placement*) shows each change. | | |
+| 4.9 | Developers: `pnpm --filter @whin-mkt/cdp-sdk test`. | Passes, including `personalise()`; the README has the example. | | |

@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { ComplianceModule } from '../compliance/compliance.module.js';
 import { BlocksService } from './blocks.service.js';
 import { DecisionsService } from './decisions.service.js';
 import { OffersService } from './offers.service.js';
+import { PageService } from './page.service.js';
 import { PersonalController, PublicPersonalController } from './personal.controller.js';
 import { PersonalSendService } from './personal-send.service.js';
 import { RecoService } from './reco.service.js';
@@ -13,8 +15,9 @@ import { RecoService } from './reco.service.js';
  * PersonalSendService to fill personal variables after the Compliance guard and the Send Governor.
  */
 @Module({
+  imports: [ComplianceModule],
   controllers: [PersonalController, PublicPersonalController],
-  providers: [DecisionsService, BlocksService, OffersService, RecoService, PersonalSendService],
+  providers: [DecisionsService, BlocksService, OffersService, RecoService, PageService, PersonalSendService],
   exports: [PersonalSendService],
 })
 export class PersonalModule {}
