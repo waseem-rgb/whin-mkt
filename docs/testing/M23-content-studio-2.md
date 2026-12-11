@@ -59,3 +59,25 @@ Before: as the owner open **Settings → Brand voice**, Lotus Home, and upload a
 | 2.9 | As the owner open **Settings → AI & agents → Content agent → Runs**. | The batch is one saved action (studio.savePieces) whatever the number of products. | | |
 | 2.10 | Sign in as the Lotus **viewer**. | The products are listed but nothing can be ticked or written. | | |
 | 2.11 | Switch to Hindi and Arabic, phone width. | Labels translated; the table becomes cards; prices keep their currency. | | |
+
+## M23-03 · Images: generate, edit, resize to every ad format, brand checker
+
+Before: as the owner open **Settings → Brand kit**, Lotus Home, and set a logo and brand colours (any picture from the library). The server uses practice images (`MEDIA_IMAGE_PROVIDER=practice`, the default on this computer).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | As the marketer open **Content → Studio → Images**. | A note says "Practice images: drawn on this server, no account and no real AI." "No images yet" (or the list). | | |
+| 3.2 | Press **Generate image**: prompt "A linen cushion on a sofa", style Photo, shape Square, text "New season", position Bottom, logo Bottom start. Press **Generate image**. | The image page opens: a 1080 × 1080 picture in the brand colours with the text, the logo and a dark **AI-generated** mark in the bottom corner. Chips: **AI-generated** and **Pass** or **Warn**. | | |
+| 3.3 | Press **Download** on the original. | A PNG downloads (it is not shown in the browser tab); the AI mark is in the file. | | |
+| 3.4 | Generate another with text "The best cushion, guaranteed". | **Brand check: Blocked** — "The text makes a claim the brand has not proven: best/guaranteed". There is no **Save to library** button. | | |
+| 3.5 | Generate one with text "Soft linen" and set the text colour very close to the picture (or use the edit in 3.6 with a pale background). | When the text is hard to read: "The text is hard to read on the picture (contrast …:1, needs 4.5:1)" and **Blocked**. | | |
+| 3.6 | On the first image press **Edit**: crop to Story 9:16, brightness 1.2, press **Make the new image**. | A new image opens (1080 × 1920) with "Made from another image"; the first one is unchanged. | | |
+| 3.7 | **Edit** again with the AI edit "make the sofa green". | A new image with the AI mark; Settings → AI & agents → usage shows one more media charge. | | |
+| 3.8 | Press **Resize to every ad format**. | "All 12 ad formats are ready." **Files** lists Meta feed square 1080 × 1080, Meta feed portrait 1080 × 1350, Story and reel 1080 × 1920, 300 × 250, 336 × 280, 728 × 90, 300 × 600, 320 × 50, 160 × 600, Landscape 1200 × 628, YouTube thumbnail 1280 × 720, LinkedIn 1200 × 627. Each downloads at exactly that size with the AI mark. | | |
+| 3.9 | Press **Save to library**. | "Saved to the asset library, tagged ai-generated." **Content → Assets** shows it with the tag; the button is gone. | | |
+| 3.10 | On **Images** press **Edit a library image**, choose a photo you uploaded, **Open for editing**, then crop it. | Your picture opens with **no** AI label; the cropped copy has no AI mark. | | |
+| 3.11 | As the owner set the monthly AI budget to 0.01 in **Settings → AI & agents** once something has been spent; as the marketer generate. | Refused: the AI budget is used up. Put the budget back. | | |
+| 3.12 | As the owner switch the Content agent off; as the marketer generate. | Refused with the agent-off message. Switch it back on. | | |
+| 3.13 | Sign in as the viewer. | Images are listed and open; there is no **Generate image**, **Edit** or **Save to library**. | | |
+| 3.14 | Sign in as the Desert Bloom owner and open an image link of Lotus. | Not found. | | |
+| 3.15 | Arabic, phone width, dark mode. | The page reads right to left; previews fit the screen; nothing overlaps. | | |

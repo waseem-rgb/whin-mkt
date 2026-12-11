@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
+import { contentDisposition } from '../content/asset-rules.js';
+import { StudioMediaService } from './studio-media.service.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
@@ -15,6 +17,7 @@ export class StudioController {
     @Inject(StudioPiecesService) private readonly pieces: StudioPiecesService,
     @Inject(StudioWriterService) private readonly writer: StudioWriterService,
     @Inject(StudioProductsService) private readonly products: StudioProductsService,
+    @Inject(StudioMediaService) private readonly media: StudioMediaService,
   ) {}
 
   @Get()
@@ -115,5 +118,80 @@ export class StudioController {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return csv;
+  }
+
+  // ------------------------------------------------------------ M23-03 media (images)
+
+  @Get('media/setup')
+  @RequirePermission('content:view')
+  mediaSetup(@CurrentCompany() company: CompanyContext) {
+    return this.media.setup(company);
+  }
+
+  @Get('media')
+  @RequirePermission('content:view')
+  mediaList(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.media.list(company, query);
+  }
+
+  @Post('media/images')
+  @HttpCode(200)
+  @RequirePermission('agents:use')
+  generateImage(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.media.generate(company, body);
+  }
+
+  @Post('media/from-asset')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  fromAsset(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.media.fromAsset(company, body);
+  }
+
+  @Get('media/:id')
+  @RequirePermission('content:view')
+  mediaGet(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.media.get(company, id);
+  }
+
+  @Get('media/:id/file')
+  @RequirePermission('content:view')
+  async mediaFile(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('variant') variant: string | undefined, @Query('inline') inline: string | undefined, @Res() response: Response) {
+    const file = await this.media.file(company, id, variant);
+    const viewable = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'audio/wav', 'audio/mpeg'].includes(file.contentType);
+    response.setHeader('Content-Type', file.contentType);
+    response.setHeader('Content-Disposition', contentDisposition(inline === '1' && viewable ? 'inline' : 'attachment', file.fileName));
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; media-src 'self'; sandbox");
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(file.data);
+  }
+
+  @Post('media/:id/edit')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  editMedia(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.media.edit(company, id, body);
+  }
+
+  @Post('media/:id/formats')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  mediaFormats(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.media.formats(company, id);
+  }
+
+  @Post('media/:id/library')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  mediaToLibrary(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.media.toLibrary(company, id);
+  }
+
+  @Post('media/:id/archive')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  archiveMedia(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.media.archive(company, id);
   }
 }

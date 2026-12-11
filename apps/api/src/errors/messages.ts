@@ -3420,6 +3420,52 @@ const MESSAGES = {
     ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",
     hi: "अभ्यास वर्कस्पेस में आप केवल अपने जुड़े चैट यूज़र के रूप में, या ऐसे यूज़र के रूप में लिख सकते हैं जिसे किसी ने नहीं जोड़ा है।",
   },
+  // M23-03 studio media (images; video and voice reuse them)
+  studio_media_off: {
+    en: 'Making this kind of media is switched off on this server.',
+    ar: 'إنشاء هذا النوع من الوسائط متوقف على هذا الخادم.',
+    hi: 'इस सर्वर पर इस तरह का मीडिया बनाना बंद है।',
+  },
+  studio_media_not_ready: {
+    en: 'The media provider is not set up yet: it needs the owner’s account key.',
+    ar: 'مزوّد الوسائط غير مُعدّ بعد: يحتاج إلى مفتاح حساب المالك.',
+    hi: 'मीडिया प्रोवाइडर अभी सेट नहीं है: इसे मालिक के अकाउंट की कुंजी चाहिए।',
+  },
+  studio_media_failed: {
+    en: 'The media could not be made. Nothing was charged; try again.',
+    ar: 'تعذّر إنشاء الوسائط. لم يُحتسب أي مبلغ؛ حاول مرة أخرى.',
+    hi: 'मीडिया नहीं बन सका। कोई शुल्क नहीं लगा; फिर कोशिश करें।',
+  },
+  studio_media_too_large: {
+    en: 'The file is larger than 10 MB.',
+    ar: 'الملف أكبر من 10 ميغابايت.',
+    hi: 'फ़ाइल 10 MB से बड़ी है।',
+  },
+  studio_media_blocked: {
+    en: 'The brand checker blocked this media: fix the reasons shown first.',
+    ar: 'منع مدقق العلامة هذه الوسائط: أصلح الأسباب الظاهرة أولًا.',
+    hi: 'ब्रांड चेकर ने यह मीडिया रोका है: पहले दिखाए गए कारण ठीक करें।',
+  },
+  studio_media_in_library: {
+    en: 'This media is already in the asset library.',
+    ar: 'هذه الوسائط موجودة بالفعل في مكتبة الأصول.',
+    hi: 'यह मीडिया पहले से एसेट लाइब्रेरी में है।',
+  },
+  studio_media_not_image: {
+    en: 'Only PNG, JPEG or WebP images can be used here.',
+    ar: 'يمكن استخدام صور PNG أو JPEG أو WebP فقط هنا.',
+    hi: 'यहाँ केवल PNG, JPEG या WebP इमेज इस्तेमाल हो सकती हैं।',
+  },
+  studio_media_archived: {
+    en: 'This media is archived.',
+    ar: 'هذه الوسائط مؤرشفة.',
+    hi: 'यह मीडिया आर्काइव है।',
+  },
+  studio_media_busy: {
+    en: 'This media is still being made. Wait until it is ready or failed.',
+    ar: 'ما زالت هذه الوسائط قيد الإنشاء. انتظر حتى تجهز أو تفشل.',
+    hi: 'यह मीडिया अभी बन रहा है। तैयार या विफल होने तक रुकें।',
+  },
   // M23-01 the Content Studio's pieces
   studio_piece_archived: {
     en: "This piece is archived. Restore it before changing it.",

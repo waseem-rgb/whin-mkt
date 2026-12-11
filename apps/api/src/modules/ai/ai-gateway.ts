@@ -257,6 +257,39 @@ export class AiGateway implements OnModuleInit {
     throw new ApiError(503, 'ai_unavailable');
   }
 
+  /**
+   * M23-03: a media provider's price (an image, a video render, a voice-over) reserved from the
+   * company's monthly AI budget under the same lock as model calls; refused (409 ai_budget_reached)
+   * when it would go over. Settled with settleSpend after the provider answers.
+   */
+  async reserveSpend(input: { tenantId: string; agent: string; purpose: string; provider: string; model: string; cost: string; runId?: string | null }): Promise<string> {
+    const call: CompleteInput = { tenantId: input.tenantId, agent: input.agent, purpose: input.purpose, runId: input.runId ?? undefined, system: '', messages: [] };
+    const id = await this.database.inTenant(input.tenantId, async (client) => {
+      const facts = await this.settings.companyFacts(client, input.tenantId);
+      const company = await this.settings.company(client);
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':ai-budget'))`);
+      const { rows } = await client.query<{ used: string; month: string }>(
+        `SELECT coalesce(sum(cost), 0)::text AS used, to_char(now() AT TIME ZONE $1, 'YYYY-MM') AS month FROM ai.calls WHERE created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)`,
+        [facts.timeZone],
+      );
+      if (toMicros(rows[0]!.used) + toMicros(input.cost) > toMicros(company.monthlyBudget)) {
+        await this.recordCall(client, call, 'refused_budget', 0, { provider: input.provider, model: input.model });
+        if (toMicros(rows[0]!.used) >= toMicros(company.monthlyBudget)) await this.noticeOnce(client, rows[0]!.month, company.monthlyBudget, rows[0]!.used);
+        return null;
+      }
+      return this.recordCall(client, call, 'reserved', 0, { provider: input.provider, model: input.model, cost: input.cost });
+    });
+    if (!id) throw new ApiError(409, 'ai_budget_reached');
+    return id;
+  }
+
+  /** M23-03: the media call's outcome and its real price (0 when the provider failed before charging). */
+  async settleSpend(tenantId: string, id: string, result: { ok: boolean; cost: string; latencyMs: number }): Promise<void> {
+    await this.database.inTenant(tenantId, (client) =>
+      client.query(`UPDATE ai.calls SET outcome = $2, cost = $3, latency_ms = $4, attempts = 1 WHERE id = $1`, [id, result.ok ? 'ok' : 'failed', result.cost, result.latencyMs]),
+    );
+  }
+
   private async attempt(provider: AiProvider, request: ProviderRequest): Promise<ProviderAnswer> {
     const controller = new AbortController();
     let timer: NodeJS.Timeout | undefined;

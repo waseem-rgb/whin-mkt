@@ -99,3 +99,55 @@ export function productOf(piece: { source: Record<string, unknown> | null }): { 
   if (!product || typeof product.name !== 'string') return null;
   return { name: product.name, source: product.source === 'store' ? 'store' : 'catalogue', store: typeof product.store === 'string' ? product.store : null };
 }
+
+// ------------------------------------------------------------ M23-03 media (images; video and voice reuse it)
+
+export type MediaReason = { code: string; severity: 'block' | 'warn'; term?: string; params?: Record<string, string | number> };
+export type MediaChecks = { status: 'pass' | 'warn' | 'block'; reasons: MediaReason[]; colourShare: number; contrast: string | null; aiMark: boolean };
+export type Media = {
+  id: string;
+  brandId: string;
+  brandName: string;
+  kind: 'image' | 'video' | 'voice';
+  name: string;
+  status: 'queued' | 'rendering' | 'ready' | 'failed' | 'archived';
+  provider: string;
+  ai: boolean;
+  spec: Record<string, unknown>;
+  checks: MediaChecks | Record<string, never>;
+  parentId: string | null;
+  pieceId: string | null;
+  assetId: string | null;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  error: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  previewUrl: string | null;
+  can: { edit: boolean; aiEdit: boolean; library: boolean; archive: boolean };
+};
+export type MediaFile = { variant: string; contentType: string; width: number | null; height: number | null; size: number; url: string };
+export type MediaDetail = Media & { files: MediaFile[] };
+export type ProviderState = { provider: string; ready: boolean; location: string | null; allowed: boolean; practice: boolean };
+export type MediaSetup = {
+  image: ProviderState;
+  video?: ProviderState;
+  voice?: ProviderState & { languages?: string[]; voices?: { id: string; gender: string }[] };
+  formats: { key: string; width: number; height: number }[];
+  aspects: { key: string; width: number; height: number }[];
+  styles: string[];
+  positions: string[];
+  logoPositions: string[];
+  can: { view: boolean; make: boolean; edit: boolean };
+};
+
+export const aspectKey = (key: string) => `studio.aspect.${camel(key)}` as MessageKey;
+export const styleKey = (key: string) => `studio.style.${camel(key)}` as MessageKey;
+export const positionKey = (key: string) => `studio.position.${camel(key)}` as MessageKey;
+export const logoPositionKey = (key: string) => `studio.logoPosition.${camel(key)}` as MessageKey;
+export const formatKey = (key: string) => `studio.format.${camel(key)}` as MessageKey;
+export const rotateKey = (key: string) => `studio.media.rotate.${key}` as MessageKey;
+export const mediaCheckKey = (key: string) => `studio.media.check.${camel(key)}` as MessageKey;
+export const mediaReasonKey = (key: string) => `studio.media.reason.${camel(key)}` as MessageKey;
