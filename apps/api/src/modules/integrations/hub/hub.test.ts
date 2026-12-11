@@ -49,6 +49,8 @@ describe('M22-01 connector framework', () => {
   }, 60_000);
 
   afterAll(async () => {
+    // The tests run sync jobs directly, so their queued jobs are cleared for the suites after.
+    await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'hub.%'`));
     await app?.close();
   });
 
