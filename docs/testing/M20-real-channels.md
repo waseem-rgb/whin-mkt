@@ -206,6 +206,22 @@ Sign in as the Owner of Lotus Retail.
 
 ---
 
+## M20-13 · Throughput: 1 million messages an hour through the Governor
+
+On this computer (never the test site's database). Needs the database and Redis running.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 13.1 | Run `pnpm --filter @whin-mkt/api build`, then `pnpm load:test --only channels`. | It makes or tops up `<your database>_load` with "Load Test Co" companies and generated people, then prints the channels line and three Pass/Fail lines. | | |
+| 13.2 | Read the three lines. | Messages per hour ≥ 1,000,000 (Pass), Send Governor decision p95 ≤ 100 ms (Pass), correctness 0: over the cap 0, duplicates 0, handed twice 0, ledger = handed (Pass). | | |
+| 13.3 | Open the report named on the last line (`qa/load/reports/…md`). | Machine, data size, the table, the rules used, and outcomes per channel (allowed, cap reached, duplicate); WhatsApp, SMS, push, RCS and email all have messages handed over. | | |
+| 13.4 | Sign in to Platform admin, open **Background work** and scroll to **Speed tests**. | A section "Sending through the Send Governor" with the run's time and machine and the three measures against their targets (Pass). | | |
+| 13.5 | Switch the language to Arabic, then Hindi. | The section and measure names are translated; Arabic reads right to left. | | |
+| 13.6 | Run it again with `--workers 1 --messages 20000`. | A new run replaces the one shown; all three still Pass. | | |
+| 13.7 | Run `pnpm --filter @whin-mkt/api exec vitest run src/modules/channels/governor-concurrency.test.ts`. | 2 tests pass (concurrent admissions never exceed the cap; one key goes once). | | |
+
+---
+
 ## M20-14 · Deliverability: warm-up, rates, the promotional pause
 
 Sign in as the Owner of Lotus Retail.

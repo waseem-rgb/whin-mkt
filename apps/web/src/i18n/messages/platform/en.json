@@ -182,5 +182,10 @@
   "platform.speed.measure.messages": "Messages queued and handed to the provider",
   "platform.speed.measure.profile": "Profile summary (95th percentile)",
   "platform.speed.measure.eventToAction": "Event to action (95th percentile)",
-  "platform.speed.measure.decision": "Compliance decision (95th percentile)"
+  "platform.speed.measure.decision": "Compliance decision (95th percentile)",
+  "platform.speed.kind.channels": "Sending through the Send Governor",
+  "platform.speed.unit.count": "{n}",
+  "platform.speed.measure.channelsMessages": "Messages through the Governor, the Compliance guard and the providers (email, WhatsApp, SMS, push, RCS)",
+  "platform.speed.measure.governorDecision": "Send Governor decision for a batch of 100 (95th percentile)",
+  "platform.speed.measure.governorCorrect": "People over the cap or sent a duplicate (must be 0)"
 }

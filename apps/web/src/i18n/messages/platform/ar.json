@@ -182,5 +182,10 @@
   "platform.speed.measure.messages": "الرسائل المصطفة والمسلّمة إلى المزوّد",
   "platform.speed.measure.profile": "ملخص الملف الشخصي (المئين 95)",
   "platform.speed.measure.eventToAction": "من الحدث إلى الإجراء (المئين 95)",
-  "platform.speed.measure.decision": "قرار الامتثال (المئين 95)"
+  "platform.speed.measure.decision": "قرار الامتثال (المئين 95)",
+  "platform.speed.kind.channels": "الإرسال عبر منظّم الإرسال",
+  "platform.speed.unit.count": "العدد {n}",
+  "platform.speed.measure.channelsMessages": "الرسائل عبر المنظّم وحارس الامتثال والمزوّدين (البريد وواتساب والرسائل القصيرة والإشعارات وRCS)",
+  "platform.speed.measure.governorDecision": "قرار منظّم الإرسال لدفعة من 100 (المئين 95)",
+  "platform.speed.measure.governorCorrect": "أشخاص تجاوزوا الحد أو أُرسلت إليهم رسالة مكررة (يجب أن يكون 0)"
 }
