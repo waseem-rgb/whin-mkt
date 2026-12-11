@@ -288,18 +288,26 @@ export class LeadAutoReplyService {
     if (!decision.allowed || !verdict?.allowed) {
       return { status: 'blocked', channel: 'email', template: item.name, reasons: [...decision.reasons, ...(verdict?.reasons ?? [])].map((reason) => ({ code: reason.code, ...(reason.message ? { message: reason.message } : {}) })), failure: null, messageId: null, at };
     }
-    const kit = await this.sends.renderKit(tenantId, { brand_id: lead.brand_id, template_id: rule.template_id!, template_version: item.version, language: item.language, created_by: rule.updated_by });
-    const links = { unsubscribe: '', preferences: '' };
-    const rendered = renderFor(kit, { ...valuesFor(kit, lead, {}, links), ...this.values(lead) }, links);
-    const answer = await this.sends.deliver(config, {
-      from: { email: from, name: lead.brand_name },
-      to: { email: lead.email!, name: lead.display_name ?? '' },
-      subject: rendered.subject.slice(0, 300),
-      html: rendered.html,
-      text: rendered.text,
-      metadata: { whin_lead_auto_reply: lead.id },
-    });
-    return { status: answer.failure ? 'failed' : 'sent', channel: 'email', template: item.name, reasons: [], failure: answer.failure, messageId: answer.messageId, at };
+    // M20 fix round 1: the Send Governor's place is released unless the email went out.
+    const admitted = verdict.governorRef ?? null;
+    let sent = false;
+    try {
+      const kit = await this.sends.renderKit(tenantId, { brand_id: lead.brand_id, template_id: rule.template_id!, template_version: item.version, language: item.language, created_by: rule.updated_by });
+      const links = { unsubscribe: '', preferences: '' };
+      const rendered = renderFor(kit, { ...valuesFor(kit, lead, {}, links), ...this.values(lead) }, links);
+      const answer = await this.sends.deliver(config, {
+        from: { email: from, name: lead.brand_name },
+        to: { email: lead.email!, name: lead.display_name ?? '' },
+        subject: rendered.subject.slice(0, 300),
+        html: rendered.html,
+        text: rendered.text,
+        metadata: { whin_lead_auto_reply: lead.id },
+      });
+      sent = !answer.failure;
+      return { status: answer.failure ? 'failed' : 'sent', channel: 'email', template: item.name, reasons: [], failure: answer.failure, messageId: answer.messageId, at };
+    } finally {
+      if (!sent) await this.gate.release(tenantId, admitted);
+    }
   }
 
   private async message(tenantId: string, lead: LeadForReply, channel: 'whatsapp' | 'sms', rule: RuleRow, country: string, now: Date): Promise<AutoReplyResult> {

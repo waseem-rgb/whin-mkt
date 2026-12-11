@@ -303,22 +303,30 @@ export class EventMailService {
       await this.log(tenantId, registrationId, kind, 'blocked', reasons, null);
       return { status: 'blocked' as const, reasons };
     }
-    const headers = marketing ? await this.preferences.headersFor(tenantId, registration.contact_id!, registration.brand_id) : null;
-    const email = await this.compose(registration, kind, from, { ...extra, unsubscribeUrl: headers ? headers['List-Unsubscribe'].replace(/^<|>$/g, '') : undefined });
-    const answer = await this.sends.deliver(config, {
-      ...(headers ? { headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] } } : {}),
-      from: { email: from, name: registration.brand_name },
-      to: { email: registration.email!, name: registration.display_name },
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      metadata: { whin_event_registration: registration.id },
-      attachments: [...email.attachments, ...(extra.attachments ?? [])],
-    });
-    const status = answer.failure ? ('failed' as const) : ('sent' as const);
-    const reasons = answer.failure ? [{ code: answer.failure }] : [];
-    await this.log(tenantId, registrationId, kind, status, reasons, answer.messageId);
-    return { status, reasons };
+    // M20 fix round 1: the Send Governor's place is released unless the email went out.
+    const admitted = verdict.governorRef ?? null;
+    let sent = false;
+    try {
+      const headers = marketing ? await this.preferences.headersFor(tenantId, registration.contact_id!, registration.brand_id) : null;
+      const email = await this.compose(registration, kind, from, { ...extra, unsubscribeUrl: headers ? headers['List-Unsubscribe'].replace(/^<|>$/g, '') : undefined });
+      const answer = await this.sends.deliver(config, {
+        ...(headers ? { headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] } } : {}),
+        from: { email: from, name: registration.brand_name },
+        to: { email: registration.email!, name: registration.display_name },
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+        metadata: { whin_event_registration: registration.id },
+        attachments: [...email.attachments, ...(extra.attachments ?? [])],
+      });
+      sent = !answer.failure;
+      const status = answer.failure ? ('failed' as const) : ('sent' as const);
+      const reasons = answer.failure ? [{ code: answer.failure }] : [];
+      await this.log(tenantId, registrationId, kind, status, reasons, answer.messageId);
+      return { status, reasons };
+    } finally {
+      if (!sent) await this.gate.release(tenantId, admitted);
+    }
   }
 
   private async log(tenantId: string, registrationId: string, kind: EventMailKind, status: string, reasons: unknown[], messageId: string | null): Promise<void> {

@@ -74,6 +74,9 @@ export type SendPreview = {
   reasons: { code: string; outcome: string; message: string }[];
 };
 
+/** M20 fix round 1: the Send Governor's reference of a journey step's message (stable: a retry reuses it). */
+const journeyRef = (ctx: StepContext, channel: 'email' | 'push' | 'message'): string => `journey-${channel}:${ctx.step.id}`;
+
 /** A reason's sentence in a language: the guard's words, else the error text, else the code. */
 export function reasonText(code: string, params: Record<string, string | number>, language: Language): string {
   const bare = code.replace(/^compliance:/, '');
@@ -442,12 +445,14 @@ export class JourneyActions {
    * The sending gate's verdict for one contact: the brand's from-address, the unsubscribe link every
    * journey email carries, the template's category, at `at`. Blocks and warnings as codes with outcomes.
    */
-  private async emailGate(plan: PlanContext, contact: ContactRow, from: string, category: Category, at: Date, language: Language) {
-    const decision = await this.gate.check(plan.tenantId, { brandId: plan.journey.brand_id, from, recipients: [{ email: contact.email!, contactId: contact.id }], category, hasUnsubscribeLink: true, scheduledAt: at.toISOString() }, language, at);
+  private async emailGate(plan: PlanContext, contact: ContactRow, from: string, category: Category, at: Date, language: Language, stage: 'send' | 'check', ref: string | null = null) {
+    // M20 fix round 1: "Test with a contact" only looks (stage check: nothing counted by the Send Governor);
+    // the send is admitted under the step's own reference, so a retry of the step reuses its place.
+    const decision = await this.gate.check(plan.tenantId, { brandId: plan.journey.brand_id, from, recipients: [{ email: contact.email!, contactId: contact.id, ref }], category, hasUnsubscribeLink: true, scheduledAt: at.toISOString(), stage }, language, at);
     const verdict = decision.recipients[0];
     const blocks = [...decision.reasons, ...(verdict?.reasons ?? [])].map((reason) => ({ code: reason.code, outcome: 'block' }));
     const warnings = verdict?.compliance?.reasons.filter((reason) => reason.outcome === 'warn').map((reason) => ({ code: reason.code, outcome: 'warn', params: reason.params })) ?? [];
-    return { allowed: Boolean(decision.allowed && verdict?.allowed), blocks, warnings, params: Object.fromEntries((verdict?.compliance?.reasons ?? []).map((reason) => [reason.code, reason.params])) as Record<string, Record<string, string | number>> };
+    return { allowed: Boolean(decision.allowed && verdict?.allowed), governorRef: verdict?.governorRef ?? null, blocks, warnings, params: Object.fromEntries((verdict?.compliance?.reasons ?? []).map((reason) => [reason.code, reason.params])) as Record<string, Record<string, string | number>> };
   }
 
   private async sendEmail(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
@@ -460,11 +465,33 @@ export class JourneyActions {
     const done = (result: StepResult, extra: Partial<MessageExtra> = {}) => this.finishMessage(ctx, claim.id, result, { channel: 'email', audit: true, label: item.name, ...extra }, now);
     if (!domain || !config) return done({ status: 'blocked', outcome: 'email_no_domain' }, { reasons: [{ code: 'email_no_domain' }] });
     const from = `hello@${domain}`;
-    const gate = await this.emailGate(ctx, contact, from, item.category, now, 'en');
+    const gate = await this.emailGate(ctx, contact, from, item.category, now, 'en', 'send', journeyRef(ctx, 'email'));
     if (!gate.allowed) {
       const reasons = gate.blocks.map((reason) => ({ code: reason.code }));
       return done({ status: 'blocked', outcome: reasons[0]?.code ?? 'blocked', detail: { reasons: reasons.map((reason) => reason.code) } }, { reasons });
     }
+    // M20 fix round 1: not sent after all (any outcome but "sent", or an error): the Governor's place is given back.
+    let sent = false;
+    try {
+      return await this.deliverEmail(ctx, claim.id, contact, item, from, config, gate.warnings, done).then((result) => {
+        sent = result.status === 'done' && result.outcome === 'sent';
+        return result;
+      });
+    } finally {
+      if (!sent) await this.gate.release(ctx.tenantId, gate.governorRef);
+    }
+  }
+
+  private async deliverEmail(
+    ctx: StepContext,
+    claimId: string,
+    contact: ContactRow,
+    item: { name: string; category: Category; language: 'en' | 'ar' | 'hi'; version: number | null },
+    from: string,
+    config: NonNullable<Awaited<ReturnType<JourneyActions['emailSetup']>>['config']>,
+    warnings: { code: string }[],
+    done: (result: StepResult, extra?: Partial<MessageExtra>) => Promise<StepResult>,
+  ): Promise<StepResult> {
     let headers: Awaited<ReturnType<PreferencesService['headersFor']>>;
     try {
       headers = await this.preferences.headersFor(ctx.tenantId, contact.id, ctx.journey.brand_id);
@@ -472,20 +499,20 @@ export class JourneyActions {
       return done({ status: 'blocked', outcome: 'contact_not_in_brand' }, { reasons: [{ code: 'contact_not_in_brand' }] });
     }
     const links = { unsubscribe: headers['List-Unsubscribe'].replace(/^<|>$/g, ''), preferences: headers.preferencesUrl };
-    const kit = await this.sends.renderKit(ctx.tenantId, { brand_id: ctx.journey.brand_id, template_id: ctx.node.config.templateId as string, template_version: item.version, language: item.language, created_by: ctx.journey.created_by });
+    const kit = await this.sends.renderKit(ctx.tenantId, { brand_id: ctx.journey.brand_id, template_id: ctx.node.config.templateId as string, template_version: item.version!, language: item.language, created_by: ctx.journey.created_by });
     // CW-7: a contact without a first name is greeted by the first word of their name, as on WhatsApp and SMS.
     const rendered = renderFor(kit, valuesFor(kit, { ...contact, first_name: this.firstName(contact) }, {}, links), links);
     const answer = await this.sends.deliver(config, {
       from: { email: from, name: ctx.journey.brand_name },
-      to: { email: contact.email, name: contact.display_name },
+      to: { email: contact.email!, name: contact.display_name },
       subject: rendered.subject.slice(0, 300),
       html: rendered.html,
       text: rendered.text,
       headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] },
-      metadata: { whin_journey_message_id: claim.id },
+      metadata: { whin_journey_message_id: claimId },
     });
     if (answer.failure) return done({ status: 'failed', outcome: answer.failure, retry: TRANSIENT.has(answer.failure) }, { reasons: [{ code: answer.failure }] });
-    return done({ status: 'done', outcome: 'sent', detail: { to: maskEmail(contact.email), template: item.name } }, { providerMessageId: answer.messageId, reasons: gate.warnings.map((reason) => ({ code: reason.code })) });
+    return done({ status: 'done', outcome: 'sent', detail: { to: maskEmail(contact.email!), template: item.name } }, { providerMessageId: answer.messageId, reasons: warnings.map((reason) => ({ code: reason.code })) });
   }
 
   private firstName(contact: ContactRow): string {
@@ -551,7 +578,8 @@ export class JourneyActions {
     if (before.deferUntil) return { status: 'done', outcome: 'outside_window', deferUntil: before.deferUntil, detail: { nextAllowedAt: before.deferUntil.toISOString() } };
     const claim = await this.claimMessage(ctx, channel, prepared.request.category, prepared.marketing, prepared.label, now);
     if ('stop' in claim) return claim.stop;
-    const sent = await this.sender.send(ctx.tenantId, prepared.request, null, 'en', now);
+    // M20 fix round 1: the step's own Send Governor reference (the sender gives it back when not sent; a retry reuses it).
+    const sent = await this.sender.send(ctx.tenantId, { ...prepared.request, governorRef: journeyRef(ctx, 'message') }, null, 'en', now);
     const reasons = sent.compliance.reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome }));
     const finish = (result: StepResult) => this.finishMessage(ctx, claim.id, result, { channel, audit: false, label: prepared.label, providerMessageId: sent.providerMessageId, messagingMessageId: sent.messageId || null, reasons }, now);
     // The window closed between the check and the send (its edge): the row waits, it is used again at the opening.
@@ -596,7 +624,7 @@ export class JourneyActions {
       const cap = await overCap(marketing, at);
       if (cap) return out('would_be_blocked', [cap], { marketing });
       if (!domain || !config) return out('would_be_blocked', [{ code: 'email_no_domain', outcome: 'block' }], { marketing });
-      const gate = await this.emailGate(plan, contact, `hello@${domain}`, item.category, at, language);
+      const gate = await this.emailGate(plan, contact, `hello@${domain}`, item.category, at, language, 'check');
       const blocks = gate.blocks.map((reason) => ({ ...reason, params: gate.params[reason.code.replace(/^compliance:/, '')] ?? {} }));
       return out(verdict(blocks, gate.warnings), [...blocks, ...gate.warnings], { marketing });
     }
@@ -624,11 +652,11 @@ export class JourneyActions {
       const subscriptions = await this.database.inTenant(plan.tenantId, async (client) => (await client.query(`SELECT 1 FROM push.subscriptions WHERE brand_id = $1 AND contact_id = $2 AND status = 'active' LIMIT 1`, [plan.journey.brand_id, contact.id])).rowCount);
       if (!subscriptions) return out('would_be_skipped', [{ code: 'no_push_subscription', outcome: 'block' }]);
       let when = at;
-      let result = await this.guard.check(plan.tenantId, this.pushGuardInput(config, contact, when), { contactId: contact.id }, language, when);
+      let result = await this.guard.check(plan.tenantId, this.pushGuardInput(config, contact, when, 'check'), { contactId: contact.id }, language, when);
       const move = result.decision === 'block' ? windowMove(result) : null;
       if (move?.next && !move.blocked) {
         when = move.next;
-        result = await this.guard.check(plan.tenantId, this.pushGuardInput(config, contact, when), { contactId: contact.id }, language, when);
+        result = await this.guard.check(plan.tenantId, this.pushGuardInput(config, contact, when, 'check'), { contactId: contact.id }, language, when);
       }
       const marketing = config.category === 'promotional';
       const extra = { at: when, movedToWindow: when !== at, marketing };
@@ -642,8 +670,8 @@ export class JourneyActions {
   }
 
   /** The guard's input for a push step (the send and the test). */
-  private pushGuardInput(config: { title: string; body: string; category: Category }, contact: ContactRow, at: Date) {
-    return { channel: 'push' as const, category: config.category, stage: 'send' as const, scheduledAt: at.toISOString(), sender: {}, template: null, content: { text: `${config.title}\n${config.body}`, language: contact.language } };
+  private pushGuardInput(config: { title: string; body: string; category: Category }, contact: ContactRow, at: Date, stage: 'send' | 'check') {
+    return { channel: 'push' as const, category: config.category, stage, scheduledAt: at.toISOString(), sender: {}, template: null, content: { text: `${config.title}\n${config.body}`, language: contact.language } };
   }
 
   private async sendPush(ctx: StepContext, contact: ContactRow, now: Date): Promise<StepResult> {
@@ -659,11 +687,34 @@ export class JourneyActions {
     }));
     if (!setup.subscriptions.length) return { status: 'skipped', outcome: 'no_push_subscription' };
     const marketing = config.category === 'promotional';
-    const result = await this.guard.check(ctx.tenantId, this.pushGuardInput(config, contact, now), { contactId: contact.id }, 'en', now);
+    // M20 fix round 1: admitted under the step's own reference (a retry reuses its place); given back
+    // on every outcome but "sent" (failed, live sending off, blocked by the journey's cap, an error).
+    const result = await this.guard.check(ctx.tenantId, this.pushGuardInput(config, contact, now, 'send'), { contactId: contact.id, governorRef: journeyRef(ctx, 'push') }, 'en', now);
+    const admitted = result.governor?.ref ?? null;
     if (result.decision === 'block') {
       const move = windowMove(result);
       if (move.next && !move.blocked) return { status: 'done', outcome: 'outside_window', deferUntil: move.next, detail: { nextAllowedAt: move.next.toISOString() } };
     }
+    let sent = false;
+    try {
+      const step = await this.deliverPush(ctx, contact, config, setup, result, marketing, now);
+      // A step already sent (or interrupted mid-send) keeps the place it was given.
+      sent = step.status === 'done' || step.outcome === 'already_sent' || step.outcome === 'interrupted';
+      return step;
+    } finally {
+      if (!sent) await this.gate.release(ctx.tenantId, admitted);
+    }
+  }
+
+  private async deliverPush(
+    ctx: StepContext,
+    contact: ContactRow,
+    config: { title: string; body: string; url: string | null; category: Category },
+    setup: { settings: Awaited<ReturnType<PushSettingsService['row']>>; subscriptions: { id: string; platform: 'web' | 'android' | 'ios'; endpoint: string; p256dh: string | null; auth: string | null }[] },
+    result: Awaited<ReturnType<ComplianceGuardService['check']>>,
+    marketing: boolean,
+    now: Date,
+  ): Promise<StepResult> {
     const claim = await this.claimMessage(ctx, 'push', config.category, marketing, config.title, now);
     if ('stop' in claim) return claim.stop;
     const reasons = storedResult(result).reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome }));
