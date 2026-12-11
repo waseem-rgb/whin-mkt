@@ -3616,7 +3616,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M24-01-predictions-read-fit-then-write-lighter-",
    "startedAt": "2026-12-11",

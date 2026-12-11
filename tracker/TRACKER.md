@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 154 of 155 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 154
+**Progress:** 154 of 155 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 154
 
 ## Modules
 
@@ -348,7 +348,7 @@ Predictions computed in-house on the company's own data, each explainable and ho
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M24-01 | Customer lifetime value (BG/NBD + Gamma-Gamma) | Must | L | Fixing | `fix/M24-01-predictions-read-fit-then-write-lighter-` | 2026-12-11 |
+| M24-01 | Customer lifetime value (BG/NBD + Gamma-Gamma) | Must | L | Built | `fix/M24-01-predictions-read-fit-then-write-lighter-` | 2026-12-11 |
 | M24-02 | Next purchase date, product affinity, discount sensitivity | Must | L | Done | `fix/M24-02-affinity-params-bounded-each-model-refit` | 2026-12-11 |
 | M24-03 | Lookalike audiences from top customers | Must | M | Done | `fix/M24-03-lookalikes-keep-only-people-with-profili` | 2026-12-11 |
 | M24-04 | Revenue forecast for campaigns and quarters | Must | M | Done | `story/M24-04-revenue-forecast-for-campaigns-and-quart` | 2026-12-11 |
