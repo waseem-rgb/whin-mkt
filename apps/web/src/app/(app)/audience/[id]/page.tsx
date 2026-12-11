@@ -9,6 +9,7 @@ import { ContactTagSuggestion } from '@/components/ai/contact-tag-suggestion';
 import { ContactProfile } from '@/components/contacts/contact-profile';
 import { ContactIdentityCard } from '@/components/identity/identity-card';
 import { MergeHistoryCard } from '@/components/identity/merge-history';
+import { type ProfileSummary, ProfileSummaryCard } from '@/components/identity/profile-summary';
 import type { IdentityCard, MergeView } from '@/lib/identity';
 import { ContactLoyaltyCard } from '@/components/loyalty/contact-loyalty';
 import type { ContactLoyalty } from '@/lib/loyalty';
@@ -34,7 +35,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
   const session = result.session;
   if (!can(session, 'contacts:view')) return <NoAccess session={session} />;
   const path = `/v1/contacts/${encodeURIComponent(id)}`;
-  const [contact, consent, events, context, crm, score, loyalty, surveys, predicted, sendTimes, identity, merges] = await Promise.all([
+  const [contact, consent, events, context, crm, score, loyalty, surveys, predicted, sendTimes, identity, merges, aiSummary] = await Promise.all([
     serverGet<Contact>(path),
     serverGet<{ current: ConsentSummary; items: ConsentRecord[] }>(`${path}/consent`),
     serverGet<{ items: ContactEvent[]; nextCursor: string | null }>(`${path}/events`),
@@ -53,6 +54,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     serverGet<IdentityCard>(`/v1/identity/contacts/${encodeURIComponent(id)}`),
     // M21-04: the merges this person took part in (undo on the surviving profile).
     serverGet<{ items: MergeView[] }>(`${path}/merges`),
+    // M21-07: the cached AI profile summary in the reader's language (no model call here).
+    can(session, 'agents:use') ? serverGet<{ summary: ProfileSummary | null }>(`${path}/ai-summary`) : Promise.resolve(null),
   ]);
   if (!contact) notFound();
   // M01-06: the lists and segments the person is in.
@@ -74,6 +77,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
       canEdit={can(session, 'contacts:edit')}
       crmLinked={crm?.status === 'connected'}
     />
+    {/* M21-07: the AI profile summary (AI chip, on demand). */}
+    {can(session, 'agents:use') && contact.status === 'active' && <ProfileSummaryCard contactId={contact.id} initial={aiSummary?.summary ?? null} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M21-03: the identity graph. */}
     {identity && <ContactIdentityCard card={identity} timeZone={company?.timeZone ?? 'UTC'} />}
     {merges && <MergeHistoryCard contactId={contact.id} items={merges.items} canEdit={can(session, 'contacts:edit')} timeZone={company?.timeZone ?? 'UTC'} />}
