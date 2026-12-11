@@ -637,6 +637,22 @@ export class RightsRequestsService implements OnModuleInit {
         const counts = await this.eraseRecords(client, person, company.userId);
         for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += counts[key];
       }
+      // M21-04 fix round 1: every merge record either person took part in loses both people's values
+      // (before / after, the survivor's consent before, what an undo kept) and is marked erased; the
+      // other person's merged / unmerged timeline entries that name this person are blanked (timeline
+      // events are append-only: an erasure may only blank a summary, never edit it).
+      const merges = await client.query<{ id: string }>(
+        `UPDATE contacts.merges SET survivor_before = '{}'::jsonb, merged_before = '{}'::jsonb, survivor_after = '{}'::jsonb, survivor_consent = '{}'::jsonb,
+                moved = moved - 'account', undo_result = CASE WHEN undo_result IS NULL THEN NULL ELSE undo_result - 'keptChanges' END, erased_at = coalesce(erased_at, now())
+          WHERE survivor_id = ANY($1::uuid[]) OR merged_id = ANY($1::uuid[]) RETURNING id`,
+        [people.map((person) => person.id)],
+      );
+      if (merges.rowCount) {
+        await client.query(
+          `UPDATE contacts.events SET summary = '{"erased": true}'::jsonb WHERE type IN ('merged', 'merged_into', 'unmerged') AND summary ? 'mergedName' AND summary ->> 'mergeId' = ANY($1::text[])`,
+          [merges.rows.map((merge) => merge.id)],
+        );
+      }
       await this.history(client, row.id, 'erased', null, company.userName);
       // The audit entry says what was erased, never the erased values.
       await this.audit.record(client, {
@@ -650,6 +666,7 @@ export class RightsRequestsService implements OnModuleInit {
           conversationsDeleted: totals.conversations,
           websiteVisitsDeleted: totals.visits,
           mergedContactsErased: people.length - 1,
+          mergeRecordsCleared: merges.rowCount ?? 0,
           tombstones,
           consentRecordsKept: true,
         },

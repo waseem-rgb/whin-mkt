@@ -94,6 +94,12 @@ Result: Pending
 | 4.8 | Add Anil, Bina and Chet. Merge Anil into Bina, then Chet into Bina. In Bina's Merge history try to undo the Anil merge. | No Undo button on it: "Undo the later merge with Chet first." Undo Chet's merge, then Anil's: both work. | | |
 | 4.9 | Merge a pair from **Possible matches** (M21-03 step 3.8) and undo it from the survivor's Merge history. | The history says "From possible matches"; after the undo the pair is not suggested again. | | |
 
+**Fix round 1** (review issue 2):
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.10 | After 4.6, erase Sarah (**Privacy → New request**, erasure, then **Erase** with `ERASE`). Open Sara → **Merge history**. | The entry stays (who merged, when) but has no **Undo merge**; Sara's "Merged" and "Merge undone" timeline entries that named Sarah show as erased. **Settings → Audit log**: the erase entry says **Merge records cleared: 1**. | | |
+
 ## M21-05 · B2B accounts: companies, buying committee, account score
 
 | # | Steps | Expected result | Result | Notes |

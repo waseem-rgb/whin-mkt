@@ -134,4 +134,27 @@ describe('M21-04 merge and unmerge', () => {
     const status = (await asAdmin((db) => db.query('SELECT status FROM cdp.match_suggestions WHERE id = $1', [suggestion]))).rows[0].status;
     expect(status).toBe('dismissed');
   });
+
+  it('fix round 1: erasing a person clears both people\'s values from their merge records and the other timeline', async () => {
+    const tag = unique();
+    const kept = await create({ firstName: 'Kavya', email: `kavya.${tag}@example.in`, city: 'Kochi' });
+    const gone = await create({ firstName: 'Gopal', email: `gopal.${tag}@example.in`, city: 'Goa' });
+    await owner.post('/v1/contacts/merge').send({ survivorId: kept.id, mergedId: gone.id }).expect(200);
+    const record = (await owner.get(`/v1/contacts/${kept.id}/merges`).expect(200)).body.items[0];
+    await owner.post(`/v1/contacts/${kept.id}/merges/${record.id}/undo`).expect(200);
+    // Gopal (back as his own contact) asks to be erased.
+    const request = (await owner.post('/v1/privacy/requests').send({ contactId: gone.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
+    await owner.post(`/v1/privacy/requests/${request.id}/erase`).send({ confirm: 'ERASE' }).expect(200);
+    const row = (await asAdmin((db) => db.query('SELECT * FROM contacts.merges WHERE id = $1', [record.id]))).rows[0];
+    expect(row).toMatchObject({ survivor_before: {}, merged_before: {}, survivor_after: {}, survivor_consent: {} });
+    expect(row.erased_at).not.toBeNull();
+    expect(row.undo_result.keptChanges).toBeUndefined();
+    expect(JSON.stringify(row)).not.toMatch(new RegExp(`Gopal|gopal\\.${tag}|Goa|Kavya|kavya\\.${tag}|Kochi`));
+    // Kavya's merged / unmerged timeline entries that named him are blanked.
+    const named = (await asAdmin((db) => db.query(`SELECT summary FROM contacts.events WHERE contact_id = $1 AND type IN ('merged', 'unmerged') ORDER BY seq`, [kept.id]))).rows;
+    expect(named).toEqual([{ summary: { erased: true } }, { summary: { erased: true } }]);
+    // The erase audit entry counts the cleared merge records.
+    const audit = (await asAdmin((db) => db.query(`SELECT after FROM audit.entries WHERE tenant_id = $1 AND record_id = $2 AND action = 'erase'`, [LOTUS_ID, gone.id]))).rows[0];
+    expect(audit.after.mergeRecordsCleared).toBe(1);
+  });
 });
