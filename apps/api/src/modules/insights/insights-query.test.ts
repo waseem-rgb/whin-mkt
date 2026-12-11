@@ -93,6 +93,37 @@ describe('M25-03 safe queries in the database', () => {
     expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT b.row_to_json FROM insights.brands b'))).toBe('refused:column_not_allowed');
   });
 
+  it('fix round 1: memory and temporary-file limits hold for the query, which cannot raise them', async () => {
+    const settings = await runner.execute(LOTUS_ID, "SELECT current_setting('work_mem') AS work_mem, current_setting('temp_file_limit') AS temp_file_limit, current_user AS who", []);
+    expect(settings.rows).toEqual([{ work_mem: '16MB', temp_file_limit: '100MB', who: 'whinmkt_insights' }]);
+    // Past the checker, the query role still may not raise temp_file_limit.
+    expect(await refusal(runner.execute(LOTUS_ID, "SELECT set_config('temp_file_limit', '-1', true) AS x", []))).toBe('refused:permission');
+    // A sort that needs more temporary files than allowed stops with "too much data at once".
+    QUERY_LIMITS.workMem = '64kB';
+    QUERY_LIMITS.tempFileLimit = '64kB';
+    expect(await refusal(runner.execute(LOTUS_ID, 'SELECT md5(g::text) AS k FROM generate_series(1, 200000) AS g ORDER BY 1', [], 10))).toBe('insights_query_too_costly');
+    Object.assign(QUERY_LIMITS, saved);
+    // The role keeps the same limits for any session that runs as it.
+    const role = await asAdmin(async (client) => (await client.query<{ config: string[] }>(`SELECT rolconfig AS config FROM pg_roles WHERE rolname = 'whinmkt_insights'`)).rows[0]!.config);
+    expect(role).toEqual(expect.arrayContaining(['temp_file_limit=100MB', 'work_mem=16MB']));
+  });
+
+  it('fix round 1: an answer over the byte limit is refused before any row is sent', async () => {
+    // string_agg over the views makes one large value.
+    const big = "SELECT string_agg(a.name || b.name, ',') AS s FROM insights.campaigns a, insights.campaigns b";
+    const ok = await runner.runFree(LOTUS_ID, big);
+    expect(ok.rows).toHaveLength(1);
+    const size = Buffer.byteLength(ok.rows[0]!.s ?? '');
+    expect(size).toBeGreaterThan(100);
+    QUERY_LIMITS.maxBytes = Math.floor(size / 2);
+    expect(await refusal(runner.runFree(LOTUS_ID, big))).toBe('insights_answer_too_large');
+    // Small answers (and no rows at all) still come back, columns kept.
+    expect((await runner.runFree(LOTUS_ID, MARCH_LEADS)).rows).toEqual([{ n: EXPECTED.leads }]);
+    const none = await runner.runFree(LOTUS_ID, "SELECT id, name AS n FROM insights.campaigns WHERE name = 'no such campaign'");
+    expect(none).toMatchObject({ columns: ['id', 'n'], rows: [], truncated: false });
+    Object.assign(QUERY_LIMITS, saved);
+  });
+
   it('limits: cost (EXPLAIN), time-out and rows', async () => {
     QUERY_LIMITS.costLimit = 1;
     expect(await refusal(runner.runFree(LOTUS_ID, 'SELECT count(*) FROM insights.leads'))).toBe('insights_query_too_costly');
