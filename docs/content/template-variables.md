@@ -35,5 +35,5 @@ The personalisation engine fills these per recipient when the email is sent (aft
 | `{{block_<key>}}` | The content block version chosen for the person (title, text and the button's link) | M26-01 |
 | `{{offer_<slot>}}` | The offer the bandit chose for the person in that slot | M26-02 |
 | `{{reco_top}}` | The person's top 3 recommended products | M26-03 |
-| `{{discount_<slot>}}` | The discount the ladder chose for the person (e.g. "10%") | M26-05 |
+| `{{discount_<slot>}}` | The discount the ladder chose for the person ("10% off (Code: SAVE10)"; empty for 0%) | M26-05 |
 | `{{live_<key>}}` | A picture drawn when the email is opened (countdown, stock, weather) | M26-06 |

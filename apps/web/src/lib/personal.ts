@@ -43,3 +43,19 @@ export type SlotLearning = {
   contexts: { context: string; offers: { offerId: string; shown: number; bought: number; rate: number | null; expected: number; share: number }[] }[];
 };
 export type OfferTry = { arm: 'personal' | 'control' | 'default'; context: string | null; offer: { id: string; name: string; code: string | null; costPct: number } | null; language: Language | null; text: BlockText | null };
+
+// M26-03 products and recommendations.
+export type Product = { id: string; key: string; name: string; category: string; price: string | null; currency: string | null; marginPct: number | null; stock: number | null; url: string | null; imageUrl: string | null; neverRecommend: boolean; active: boolean; source: 'catalogue' | 'purchases' | 'manual'; practice: boolean };
+export type RecoModel = {
+  id: string;
+  version: number;
+  outcome: 'fitted' | 'refused';
+  trigger: 'schedule' | 'manual';
+  metrics: { buyers: number; products: number; holdout: { judged: number; hitRate: number; baselineHitRate: number } } | null;
+  refusal: { code: 'too_few_buyers' | 'too_few_products'; have: number; need: number } | null;
+  trainedAt: string;
+  trainedBy: string | null;
+};
+export type RecoOverview = { products: Product[]; settings: { marginWeight: number; controlPct: number }; inUse: number | null; model: RecoModel | null; can: { edit: boolean; train: boolean; contacts: boolean } };
+export type Recommended = { key: string; name: string; url: string | null; imageUrl: string | null; price: string | null; currency: string | null; because: string[] };
+export type PersonReco = { arm: 'personal' | 'control' | 'default'; fitted: boolean; items: Recommended[] };

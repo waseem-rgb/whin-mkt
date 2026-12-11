@@ -4,6 +4,7 @@ import { DecisionsService } from './decisions.service.js';
 import { OffersService } from './offers.service.js';
 import { PersonalController, PublicPersonalController } from './personal.controller.js';
 import { PersonalSendService } from './personal-send.service.js';
+import { RecoService } from './reco.service.js';
 
 /**
  * M26 Personalisation engine: content blocks, offers, recommendations, page personalisation,
@@ -13,7 +14,7 @@ import { PersonalSendService } from './personal-send.service.js';
  */
 @Module({
   controllers: [PersonalController, PublicPersonalController],
-  providers: [DecisionsService, BlocksService, OffersService, PersonalSendService],
+  providers: [DecisionsService, BlocksService, OffersService, RecoService, PersonalSendService],
   exports: [PersonalSendService],
 })
 export class PersonalModule {}

@@ -46,7 +46,10 @@ const block: Block = {
 };
 
 /** The other tabs, empty. */
-const rest: Omit<PersonalData, 'options' | 'blocks'> = { offers: { items: [], slots: [] } };
+const rest: Omit<PersonalData, 'options' | 'blocks'> = {
+  offers: { items: [], slots: [] },
+  reco: { products: [], settings: { marginWeight: 30, controlPct: 10 }, inUse: null, model: null, can: { edit: true, train: true, contacts: true } },
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -112,5 +115,24 @@ describe('Personalise › Offers (M26-02)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show what they get' }));
     await waitFor(() => expect(screen.getByText('Personalised')).toBeTruthy());
     expect(String((fetchMock.mock.calls.at(-1) as unknown[])[0])).toContain('/v1/personal/slots/s9/try?contact=asha%40example.in');
+  });
+});
+
+describe('Personalise › Recommendations (M26-03)', () => {
+  it('a refusal says what is missing; products with practice values; a person\'s picks and why', async () => {
+    const product = { id: 'p1', key: 'steel pan', name: 'Steel pan', category: '', price: null, currency: null, marginPct: 30, stock: 0, url: null, imageUrl: null, neverRecommend: false, active: true, source: 'purchases' as const, practice: true };
+    const reco = { ...rest.reco, products: [product], inUse: 2, model: { id: 'm3', version: 3, outcome: 'refused' as const, trigger: 'manual' as const, metrics: null, refusal: { code: 'too_few_buyers' as const, have: 12, need: 30 }, trainedAt: '2026-12-10T10:00:00Z', trainedBy: 'Owner' } };
+    const fetchMock = vi.fn(async () => answer(200, { arm: 'personal', fitted: true, items: [{ key: 'knife', name: 'Chef knife', url: null, imageUrl: null, price: null, currency: null, because: ['Steel pan'] }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <PersonalHome data={{ options, blocks: [], ...rest, reco }} initialTab="products" />);
+    expect(screen.getByText('12 buyers with profiling consent; at least 30 are needed. Nothing was changed.')).toBeTruthy();
+    expect(screen.getByText('Version 2 stays in use until a new one can be fitted.')).toBeTruthy();
+    expect(screen.getAllByText('Sold out').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Practice').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Person (email or contact ID)'), { target: { value: 'asha@example.in' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show what they get' }));
+    await waitFor(() => expect(screen.getByText('Chef knife')).toBeTruthy());
+    expect(screen.getByText(/because they bought Steel pan/)).toBeTruthy();
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('/v1/personal/recommendations/person?contact=asha%40example.in');
   });
 });
