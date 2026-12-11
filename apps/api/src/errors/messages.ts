@@ -3395,6 +3395,11 @@ const MESSAGES = {
     ar: "هذا التطبيق غير مثبّت.",
     hi: "यह ऐप इंस्टॉल नहीं है।",
   },
+  hub_warehouse_table_unknown: {
+    en: "This table is not in the warehouse, or the model was saved before tables and filters: open it, pick its table and save it again.",
+    ar: "هذا الجدول غير موجود في المستودع، أو حُفظ النموذج قبل الجداول والمرشحات: افتحه واختر جدوله واحفظه مرة أخرى.",
+    hi: "यह टेबल वेयरहाउस में नहीं है, या मॉडल टेबल और फ़िल्टर से पहले सहेजा गया था: इसे खोलें, इसकी टेबल चुनें और फिर से सहेजें।",
+  },
   hub_reconnect_refused: {
     en: "The new details were refused, so the connection keeps working with its current details.",
     ar: "رُفضت التفاصيل الجديدة، لذلك يستمر الاتصال بالعمل بتفاصيله الحالية.",

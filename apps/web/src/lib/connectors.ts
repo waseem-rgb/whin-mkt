@@ -227,7 +227,9 @@ export type Ga4Day = { date: string; sessions: number; users: number; conversion
 // ------------------------------------------------------------------ M22-07: warehouses
 
 export type MatchOn = 'email' | 'phone' | 'user_id';
-type WarehouseRunInfo = { id: string; name: string; query: string; matchOn: MatchOn; keyColumn: string; everyMinutes: number | null; status: 'active' | 'paused'; lastRunAt: string | null; lastCounts: Record<string, number>; lastError: string | null; createdByName: string | null };
+export const FILTER_OPERATORS = ['=', '!=', '>', '>=', '<', '<='] as const;
+export type WarehouseFilter = { column: string; operator: (typeof FILTER_OPERATORS)[number]; value: string | number | boolean };
+type WarehouseRunInfo = { id: string; name: string; query: string; table: string | null; filter: WarehouseFilter | null; matchOn: MatchOn; keyColumn: string; everyMinutes: number | null; status: 'active' | 'paused'; lastRunAt: string | null; lastCounts: Record<string, number>; lastError: string | null; createdByName: string | null };
 export type WarehouseModel = WarehouseRunInfo & { fieldMap: Record<string, string> };
 export type WarehouseAudience = WarehouseRunInfo & { listId: string | null; listName: string | null };
 export type WarehouseOverview = { tables: { name: string; columns: string[]; rows: number }[]; models: WarehouseModel[]; audiences: WarehouseAudience[] };
