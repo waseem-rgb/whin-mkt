@@ -22,6 +22,7 @@ describe('M21-01 Events API', () => {
   let jsKey: string;
   let jsSourceId: string;
   let serverSourceId: string;
+  let logStart = '0';
 
   const post = (path: 'events' | 'batch', body: unknown, headers: Record<string, string> = {}) => {
     const call = request(app.getHttpServer()).post(`/v1/public/cdp/${path}`);
@@ -34,6 +35,8 @@ describe('M21-01 Events API', () => {
     app = await createTestApp(mailer);
     owner = await signedIn(app, mailer, LOTUS_OWNER);
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
+    // Other test files may have published cdp.* events already: only this file's count.
+    logStart = (await asAdmin((db) => db.query<{ seq: string }>('SELECT coalesce(max(seq), 0) AS seq FROM eventlog.events'))).rows[0]!.seq;
     brandId = (await asAdmin((db) => db.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE tenant_id = $1 AND status = 'active' ORDER BY name LIMIT 1`, [LOTUS_ID]))).rows[0]!.id;
   }, 60_000);
 
@@ -60,7 +63,7 @@ describe('M21-01 Events API', () => {
     await viewer.post('/v1/cdp/sources').send({ name: 'x', platform: 'server' }).expect(403);
     await owner.post('/v1/cdp/sources').send({ name: 'x', platform: 'server', allowedOrigins: ['https://a.example'] }).expect(400);
     await owner.post('/v1/cdp/sources').send({ name: '', platform: 'fax' }).expect(400);
-    const audit = (await asAdmin((db) => db.query(`SELECT action FROM audit.entries WHERE tenant_id = $1 AND record_type = 'cdp_source' ORDER BY occurred_at`, [LOTUS_ID]))).rows;
+    const audit = (await asAdmin((db) => db.query(`SELECT action FROM audit.entries WHERE tenant_id = $1 AND record_type = 'cdp_source' AND record_id = ANY($2::text[]) ORDER BY occurred_at`, [LOTUS_ID, [serverSourceId, jsSourceId]]))).rows;
     expect(audit.map((row) => row.action)).toEqual(['create', 'create']);
   });
 
@@ -99,7 +102,7 @@ describe('M21-01 Events API', () => {
     expect(kept.find((row) => row.type === 'track').properties).toEqual({ plan: 'pro', email: '[hidden]' });
     expect(kept.find((row) => row.type === 'page').context).toEqual({ page: { path: '/pricing' } });
     // Not on any timeline: published to the event log as cdp.<type> with no person.
-    const logged = (await asAdmin((db) => db.query(`SELECT name, contact_id, properties FROM eventlog.events WHERE tenant_id = $1 AND name LIKE 'cdp.%' ORDER BY seq`, [LOTUS_ID]))).rows;
+    const logged = (await asAdmin((db) => db.query(`SELECT name, contact_id, properties FROM eventlog.events WHERE tenant_id = $1 AND name LIKE 'cdp.%' AND seq > $2 ORDER BY seq`, [LOTUS_ID, logStart]))).rows;
     expect(logged.map((row) => row.name)).toEqual(['cdp.page', 'cdp.track']);
     expect(logged[1]).toMatchObject({ contact_id: null, properties: { event: 'Signed Up' } });
     // A browser's privacy signal drops a public key's event.

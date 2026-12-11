@@ -179,6 +179,9 @@ export class CdpIngestService implements OnModuleInit {
     }
     const userId = decision.link ? event.userId : null;
     const consent = { analytics: decision.keep, marketing: decision.link };
+    // M21-03: a device id is kept only as a keyed hash, like an anonymous id.
+    const device = event.context.deviceId ? this.hashAnonymous(source.tenant_id, `device:${event.context.deviceId}`) : null;
+    if (device) event.context = { ...event.context, deviceId: device };
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO cdp.events (source_id, message_id, type, name, anonymous_id, user_id, contact_id, properties, context, consent, on_timeline, occurred_at, received_at)
        VALUES ($1, coalesce($2, gen_random_uuid()::text), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
@@ -195,6 +198,14 @@ export class CdpIngestService implements OnModuleInit {
            user_hint = coalesce(EXCLUDED.user_hint, cdp.identifiers.user_hint), linked_via = CASE WHEN EXCLUDED.contact_id IS NOT NULL AND EXCLUDED.contact_id IS DISTINCT FROM cdp.identifiers.contact_id THEN EXCLUDED.linked_via ELSE cdp.identifiers.linked_via END,
            last_seen_at = greatest(cdp.identifiers.last_seen_at, EXCLUDED.last_seen_at)`,
         [anonymous, contactId, userId, source.id, contactId ? (userId ? 'user_id' : 'identify') : null, occurredAt],
+      );
+    }
+    if (device) {
+      await client.query(
+        `INSERT INTO cdp.identifiers (kind, value, contact_id, source_id, linked_via, first_seen_at, last_seen_at) VALUES ('device_id', $1, $2, $3, $4, $5, $5)
+         ON CONFLICT (tenant_id, kind, value) DO UPDATE SET contact_id = coalesce(EXCLUDED.contact_id, cdp.identifiers.contact_id),
+           linked_via = coalesce(cdp.identifiers.linked_via, EXCLUDED.linked_via), last_seen_at = greatest(cdp.identifiers.last_seen_at, EXCLUDED.last_seen_at)`,
+        [device, contactId, source.id, contactId ? 'device' : null, occurredAt],
       );
     }
     if (userId) {
@@ -336,5 +347,6 @@ export async function eraseCdpData(client: pg.PoolClient, contactId: string): Pr
   const ids = await client.query<{ value: string }>(`DELETE FROM cdp.identifiers WHERE contact_id = $1 RETURNING CASE WHEN kind = 'anonymous_id' THEN value END AS value`, [contactId]);
   const hashes = ids.rows.map((row) => row.value).filter((value): value is string => !!value);
   const events = await client.query('DELETE FROM cdp.events WHERE contact_id = $1 OR anonymous_id = ANY($2::text[])', [contactId, hashes]);
+  await client.query('DELETE FROM cdp.match_suggestions WHERE contact_a = $1 OR contact_b = $1', [contactId]);
   return events.rowCount ?? 0;
 }

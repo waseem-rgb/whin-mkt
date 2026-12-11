@@ -59,3 +59,16 @@ browser build at `/sdk/whin-cdp.js` (open to any site, cached 5 minutes) and pas
 `/api/v1/public/cdp/batch`, so a website needs only the web address. See
 `packages/cdp-sdk/README.md` for usage, WD-249 for the consent defaults and WD-250 for what waits for
 the owner's Apple and Google accounts.
+
+## Identity graph (M21-03)
+
+Identifiers per profile: email, phone, WhatsApp, CRM id (on the contact), user ids, anonymous ids
+and device ids (`cdp.identifiers`, the last two as keyed hashes) and website visitors
+(`tracking.visitors`). `IdentityService.matchContact` scores a profile against candidates found by
+shared phone, canonical mailbox (`cdp.canonical_email`, indexed), shared browser or device, similar
+name (pg_trgm) and company domain, with `scorePair` (`identity-rules.ts`, WD-251). Pairs from 50
+points are kept in `cdp.match_suggestions` (open, merged, dismissed, gone); the company threshold
+(`cdp.identity_settings`) decides what is shown. The `cdp.identity` event log subscriber matches on
+new identifiers; the `cdp.identity.nightly` loop runs the batch. API: `GET /v1/identity/matches`,
+`POST /v1/identity/matches/{id}/merge|dismiss`, `POST /v1/identity/matches/scan`,
+`GET|PUT /v1/identity/settings`, `GET /v1/identity/contacts/{id}` (the Identity card).

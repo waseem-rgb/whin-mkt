@@ -6,7 +6,7 @@
 export const PAGE_ROUTES: readonly string[] = [
   '/', '/account/password', '/ads', '/ads-mock/[platform]/authorize', '/ads/connect/callback', '/ads/connect/pick/[id]', '/agents',
   '/analytics', '/analytics/attribution', '/analytics/dashboards', '/analytics/funnel', '/analytics/reports', '/analytics/reports/[id]',
-  '/audience', '/audience/[id]', '/audience/duplicates', '/audience/import', '/audience/lists', '/audience/lists/[id]', '/audience/segments',
+  '/audience', '/audience/[id]', '/audience/duplicates', '/audience/matches', '/audience/import', '/audience/lists', '/audience/lists/[id]', '/audience/segments',
   '/audience/segments/[id]', '/audience/segments/new', '/budget', '/campaigns', '/campaigns/[id]', '/campaigns/[id]/edit',
   '/campaigns/broadcasts', '/campaigns/broadcasts/[id]', '/campaigns/broadcasts/new', '/campaigns/calendar', '/campaigns/new',
   '/campaigns/push', '/campaigns/push/[id]', '/campaigns/push/new', '/campaigns/sends', '/campaigns/sends/[id]', '/campaigns/sends/[id]/report',
