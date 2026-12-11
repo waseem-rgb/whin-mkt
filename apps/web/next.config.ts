@@ -33,6 +33,15 @@ const nextConfig: NextConfig = {
       // /s/<16-character public key>; a personal invite page /s/<token> keeps the header).
       { source: '/((?!f/|t/popup/|s/[a-z0-9]{16}$).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
       { source: '/f/confirm/:path*', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+      // M21-02: the CDP SDK file is a module script loaded by the company's own sites (CORS).
+      {
+        source: '/sdk/:path*',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cache-Control', value: 'public, max-age=300' },
+          { key: 'Content-Type', value: 'text/javascript; charset=utf-8' },
+        ],
+      },
     ];
   },
 };

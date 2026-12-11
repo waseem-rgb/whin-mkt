@@ -60,13 +60,25 @@ const REASON_KEYS: Record<string, MessageKey> = { invalid: 'cdp.reason.invalid',
 /** The header a server sends (a technical value, never translated). */
 const HEADER_EXAMPLE = 'Authorization: Bearer whcdp_…';
 
+/** M21-02: the website snippet (code, never translated). */
+export function websiteSnippet(sdkUrl: string, endpoint: string, key: string): string {
+  return [
+    '<script type="module">',
+    `  import { createBrowserClient } from '${sdkUrl}';`,
+    `  window.whinCdp = createBrowserClient({ writeKey: '${key}', endpoint: '${endpoint}' });`,
+    '  // From your cookie banner: whinCdp.consent({ analytics: true, marketing: true });',
+    '  whinCdp.page();',
+    '</script>',
+  ].join('\n');
+}
+
 const refusedTotal = (source: DataSource) => Object.values(source.today.refused).reduce((sum, value) => sum + value, 0);
 
 /**
  * M21-01 Settings › Data sources: the company's Events API sources, a write key per source (shown
  * once), today's numbers, the live list of the last events, and revoke.
  */
-export function DataSources(props: { initial: DataSourcesAnswer; brands: { id: string; name: string }[]; timeZone: string; endpoint: string }) {
+export function DataSources(props: { initial: DataSourcesAnswer; brands: { id: string; name: string }[]; timeZone: string; endpoint: string; browser: { sdkUrl: string; endpoint: string } }) {
   const { t } = useI18n();
   const toast = useToast();
   const [items, setItems] = useState(props.initial.items);
@@ -162,7 +174,7 @@ export function DataSources(props: { initial: DataSourcesAnswer; brands: { id: s
           }}
         />
       )}
-      {shown && <ShownOnce shown={shown} endpoint={props.endpoint} onClose={() => setShown(null)} />}
+      {shown && <ShownOnce shown={shown} endpoint={props.endpoint} browser={props.browser} onClose={() => setShown(null)} />}
       {watching && <LiveSheet source={watching} timeZone={props.timeZone} onClose={() => setWatching(null)} />}
       <ConfirmDialog
         open={revoking !== null}
@@ -256,7 +268,7 @@ function AddSheet(props: { brands: { id: string; name: string }[]; onClose: () =
 }
 
 /** The key, once: copy it now; it is never shown again. */
-function ShownOnce(props: { shown: { key: string; source: DataSource }; endpoint: string; onClose: () => void }) {
+function ShownOnce(props: { shown: { key: string; source: DataSource }; endpoint: string; browser: { sdkUrl: string; endpoint: string }; onClose: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const copy = async (text: string) => {
@@ -287,12 +299,21 @@ function ShownOnce(props: { shown: { key: string; source: DataSource }; endpoint
           {t('cdp.sources.copy')}
         </Button>
       </div>
+      {props.shown.source.platform === 'javascript' && (
+        <>
+          <p className="muted settings-note">{t('cdp.sources.snippet')}</p>
+          <pre className="cdp-snippet" dir="ltr">
+            <code>{websiteSnippet(props.browser.sdkUrl, props.browser.endpoint, props.shown.key)}</code>
+          </pre>
+          <p className="muted settings-note">{t('cdp.sources.snippetHint')}</p>
+        </>
+      )}
       <dl className="assistant-connect">
         <dt>{t('cdp.sources.endpoint')}</dt>
         <dd>
-          <code dir="ltr">{props.endpoint}</code>
+          <code dir="ltr">{props.shown.source.platform === 'javascript' ? props.browser.endpoint : props.endpoint}</code>
         </dd>
-        {!props.shown.source.publicKey && (
+        {props.shown.source.platform !== 'javascript' && (
           <>
             <dt>{t('cdp.sources.headerLabel')}</dt>
             <dd>

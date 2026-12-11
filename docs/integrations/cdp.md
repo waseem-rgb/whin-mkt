@@ -50,3 +50,12 @@ device seen with that user id belongs to the person, and their waiting events mo
 
 Other modules can hook into each kept event with `CdpIngestService.onKept(hook)` (inside the
 event's transaction).
+
+## SDKs (M21-02)
+
+`packages/cdp-sdk` holds one TypeScript core (website, Node, React Native) and thin iOS, Android and
+Flutter wrappers with the same queue, batching, retry and consent rules. The web app serves the
+browser build at `/sdk/whin-cdp.js` (open to any site, cached 5 minutes) and passes the events on at
+`/api/v1/public/cdp/batch`, so a website needs only the web address. See
+`packages/cdp-sdk/README.md` for usage, WD-249 for the consent defaults and WD-250 for what waits for
+the owner's Apple and Google accounts.

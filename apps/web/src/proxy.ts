@@ -56,6 +56,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Not for the API proxy or Next.js's own files.
-  matcher: ['/((?!api/|_next/|favicon\\.ico|icon\\.svg).*)'],
+  // Not for the API proxy, Next.js's own files or the CDP SDK file (M21-02: loaded by other sites).
+  matcher: ['/((?!api/|_next/|sdk/|favicon\\.ico|icon\\.svg).*)'],
 };

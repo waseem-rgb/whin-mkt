@@ -239,3 +239,13 @@
   background: var(--surface-2);
   overflow-wrap: anywhere;
 }
+.cdp-snippet {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  overflow-x: auto;
+  white-space: pre;
+  font-size: 0.8125rem;
+}

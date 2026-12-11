@@ -40,13 +40,14 @@ const source: DataSource = {
 const limits = { batchEvents: 100, bodyBytes: 512000, keyPerMinute: 1200 };
 const PLACEHOLDER = `whcdp_${'x'.repeat(43)}`;
 const endpoint = 'http://localhost:4200/v1/public/cdp/batch';
+const browser = { sdkUrl: 'http://localhost:3200/sdk/whin-cdp.js', endpoint: 'http://localhost:3200/api/v1/public/cdp/batch' };
 
 describe('Settings → Data sources (M21-01)', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('adds a website source with its allowed sites and shows the key once', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(201, { key: PLACEHOLDER, item: { ...source, id: '22222222-2222-4222-8222-222222222222', name: 'Website', platform: 'javascript', publicKey: true } }));
-    renderIn('en', <DataSources initial={{ items: [source], can: { manage: true }, limits }} brands={[{ id: 'b1', name: 'Lotus Home' }]} timeZone="Asia/Kolkata" endpoint={endpoint} />);
+    renderIn('en', <DataSources initial={{ items: [source], can: { manage: true }, limits }} brands={[{ id: 'b1', name: 'Lotus Home' }]} timeZone="Asia/Kolkata" endpoint={endpoint} browser={browser} />);
     expect(screen.getAllByText('Shop backend').length).toBeGreaterThan(0);
     expect(screen.getAllByText('7 of 10').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('button', { name: 'Add a source' })[0]!);
@@ -55,13 +56,15 @@ describe('Settings → Data sources (M21-01)', () => {
     fireEvent.change(screen.getByLabelText(/^Allowed websites/), { target: { value: 'https://shop.example\nhttps://www.shop.example' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Add a source' }).at(-1)!);
     await waitFor(() => expect(screen.getByText(PLACEHOLDER)).toBeTruthy());
-    expect(screen.getAllByText(endpoint).length).toBeGreaterThan(0);
+    // M21-02: the website snippet loads the SDK from the web app and sends through its /api address.
+    expect(screen.getByText(/createBrowserClient/).textContent).toContain(`writeKey: '${PLACEHOLDER}', endpoint: '${browser.endpoint}'`);
+    expect(screen.getAllByText(browser.endpoint).length).toBeGreaterThan(0);
     const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body));
     expect(body).toEqual({ name: 'Website', platform: 'javascript', allowedOrigins: ['https://shop.example', 'https://www.shop.example'] });
   });
 
   it('read-only: no Add button; Hindi words', () => {
-    renderIn('hi', <DataSources initial={{ items: [source], can: { manage: false }, limits }} brands={[]} timeZone="Asia/Kolkata" endpoint={endpoint} />);
+    renderIn('hi', <DataSources initial={{ items: [source], can: { manage: false }, limits }} brands={[]} timeZone="Asia/Kolkata" endpoint={endpoint} browser={browser} />);
     expect(screen.queryByRole('button', { name: 'स्रोत जोड़ें' })).toBeNull();
     expect(screen.getAllByText('डेटा स्रोत (इवेंट API)').length).toBeGreaterThan(0);
     expect(screen.getAllByText('सक्रिय').length).toBeGreaterThan(0);
