@@ -327,6 +327,17 @@
    "review": "docs/reviews/M24-review.md",
    "handTest": "docs/testing/M24-predictive-2.md",
    "closedAt": null
+  },
+  {
+   "id": "M26",
+   "name": "Personalisation engine",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "One decision engine, computed in-house, that picks what each person sees: 1:1 content blocks at send and open time, next-best-offer with a contextual bandit, recommendations (collaborative filtering, in-house item embeddings, margin and stock rules), website and app personalisation through the SDKs (banners, product sort, pop-ups), the smallest discount that still converts (uplift by discount-sensitivity band with a holdout), live email content rendered at open (countdown, stock, practice weather), decisions under 100 ms and uplift against an always-on control group shown honestly (no claim without enough data). Only people with profiling consent are personalised; everyone else gets the default. Every send still passes the Compliance guard and the Send Governor.",
+   "status": "Not started",
+   "review": "docs/reviews/M26-review.md",
+   "handTest": "docs/testing/M26-personalisation.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -4085,6 +4096,160 @@
    "doneAt": "2026-12-11",
    "commit": "053d696",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22 closed (--force). | Fix 2026-12-11: journey prediction conditions need scores view"
+  },
+  {
+   "id": "M26-01",
+   "module": "M26",
+   "title": "Per-person content blocks at send and open time",
+   "story": "As a marketer, I want one content block with several versions (for top customers, for discount lovers, for people who like a product, for a segment, a default) and WHIN-MKT to pick the right version for each person when the email is sent or when a site or app shows it, so that every person sees the version most relevant to them.",
+   "acceptance": [
+    "A Personalise page (campaigns:view, checked in the API; changes need content:edit) lists each brand's content blocks; a block has a key (used as {{block_<key>}}), versions in priority order each with a rule (lifetime-value band, discount sensitivity, a product they are likely to want, a segment or list, language, best channel, or the default, which is always last) and text in EN/AR/HI (title, text, button and https link); Draft → Live ⇄ Paused → Archived; create, change and status changes are audited; brand-limited people see only their brands",
+    "Choosing a version: the first version whose rule fits the person, using the M24 predictions and segment memberships; people without profiling consent (or erased, merged, unsubscribed from everything) always get the default and are not profiled; an always-on control group (5–50%, default 10%, the same people every time for a block) gets the default so the difference can be measured; every decision is logged with its arm, version and the time it took",
+    "At send time: an email may use {{block_<key>}} (with an optional fallback); the template accepts it, previews show the default, and each recipient gets their own version after the Compliance guard and the Send Governor have passed the email; at open time: the SDK endpoint (brand write key) gives a site or app visitor's version, finding the person only from their own visitor or device id on public keys, so a public key can never read another person's content or data",
+    "Preview for a person (also needs contacts:view) shows which version they would get and why, in EN/AR/HI; purchases within 7 days after a decision are recorded as its outcome by a background loop (once per decision), the basis for uplift in M26-07"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+  },
+  {
+   "id": "M26-02",
+   "module": "M26",
+   "title": "Next-best-offer with a contextual bandit",
+   "story": "As a marketing manager, I want WHIN-MKT to learn which offer works best for which kind of customer and give each person the offer most likely to make them buy while still keeping margin, so that we stop giving the same offer to everyone.",
+   "acceptance": [
+    "Offers per brand (content:edit; audited): name, a slot they compete in (e.g. checkout, email_hero), kind (discount, free delivery, product, content), what it costs as a share of the order, an optional code, text in EN/AR/HI and an optional segment that may get it; Live / Paused / Archived",
+    "Choosing: a contextual bandit (Thompson sampling with a Beta prior per offer and per context: lifetime-value band × discount sensitivity, shrunk towards the offer's overall results) picks the offer with the best expected kept value (chance to buy × (1 − cost)); results come from the decision outcomes (purchases within 7 days); the same inputs and seed give the same choice",
+    "An always-on control group (default 10%) gets no offer; people without profiling consent get the slot's first offer without profiling; each decision is logged with its context and time taken; the slot's screen shows per offer and context: shown, bought, rate and the share of choices it now gets, and says 'still learning' while there is too little data",
+    "Used by email ({{offer_<slot>}}, after the Compliance guard and the Send Governor), by the SDK endpoint (brand write key, visitor-only on public keys) and by 'Try for a person' (needs contacts:view)"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+  },
+  {
+   "id": "M26-03",
+   "module": "M26",
+   "title": "Recommendations: collaborative filtering, item embeddings, margin and stock rules",
+   "story": "As a marketer, I want product recommendations for each person worked out from what similar customers bought and what products are alike, without pushing products that are out of stock or earn little, so that recommendations sell and are worth selling.",
+   "acceptance": [
+    "Products (content:edit to change; audited) come from the brand catalogue and the product names on purchases, with price, margin %, stock, category, link and a 'never recommend' switch; 'Load practice stock and margins' fills invented values marked Practice for local testing",
+    "A daily registered loop (through the job queue, one company at a time, and 'Recompute now' with scores:train) fits an item-to-item model from purchases of people with profiling consent: collaborative filtering (cosine on who bought what) blended with in-house item embeddings (hashed word and letter vectors of name, category and description, for new products); too little data (fewer than 30 buyers or 5 products bought by 3 or more people) refuses with what is missing in EN/AR/HI and nothing is written",
+    "Accuracy on a holdout: each customer's last product is hidden and the hit rate of the top 3 is compared with simply suggesting the best sellers; only measured figures are shown",
+    "Business rules: never what the person already bought, never out of stock or switched off, a margin weight (0–100%) that lifts higher-margin products, and best sellers for people without profiling consent and for the always-on control group; recommendations show on the person (contacts:view), in email as {{reco_top}} and through the SDK endpoint (visitor-only on public keys); every decision is logged"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+  },
+  {
+   "id": "M26-04",
+   "module": "M26",
+   "title": "Website and app personalisation: banners, product sort, pop-ups",
+   "story": "As a marketer, I want our website and app to show each visitor their own banner, sort product lists by what they are likely to buy and show a pop-up only to the right people, so that the site feels made for them.",
+   "acceptance": [
+    "Placements per brand (content:edit; audited): a banner or pop-up that shows a content block on pages matching a path (e.g. /, /shop*), or a product sort for a page; Live / Paused / Archived; a pop-up has a category (promotional or service) and shows at most once per person per chosen number of days",
+    "One SDK call (personalise, brand write key) answers for a page: the banners' chosen block versions, the page's products re-ordered by the person's recommendations (out of stock last; the control group keeps the site's order) and at most one pop-up; public keys find the person only from their own visitor or device id and get nothing about anyone else",
+    "Pop-ups are messages: each passes the Compliance guard and the Send Governor (in-app channel, promotional needs in-app consent) before it is given; visitors without profiling consent get defaults; every decision is logged; the JavaScript, React Native and Node SDK core gets personalise() with tests and README examples, and app pop-ups use the same call as the M20 in-app messages",
+    "The placements screen shows, per placement, how many people saw it, the control group size and a test page snippet"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+  },
+  {
+   "id": "M26-05",
+   "module": "M26",
+   "title": "Smallest discount that still converts (uplift and holdout)",
+   "story": "As a marketing manager, I want WHIN-MKT to find for each kind of customer the smallest discount that still makes them buy, measured against people who got no discount, so that we stop giving away margin to people who would have bought anyway.",
+   "acceptance": [
+    "Discount ladders per brand (content:edit; audited): a slot, levels in % (0% is always the first), an optional code per level, the share that keeps exploring (default 20%), the tolerance (keep at least this share of the best level's buying rate, default 90%) and an always-on holdout that gets 0% (default 10%)",
+    "Uplift by discount-sensitivity band (M24 High / Medium / Low / unknown): per level the people, buyers and rate from decision outcomes, the uplift against 0% with a 95% interval, and the chosen level: the smallest whose rate is within the tolerance of the best level; a band with fewer than 30 people on a level is 'still learning' and says what is missing (EN/AR/HI) and explores evenly",
+    "Choosing for a person: holdout → 0%; exploring → an even random level; otherwise their band's chosen level; without profiling consent the ladder's default level; each decision logged; used in email ({{discount_<slot>}}), through the SDK endpoint (visitor-only on public keys) and in 'Try for a person'",
+    "The screen shows per band the levels' figures, the chosen level and the margin saved compared with always giving the highest level, never an invented figure"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+  },
+  {
+   "id": "M26-06",
+   "module": "M26",
+   "title": "Live email content: countdown, stock and weather at open time",
+   "story": "As a marketer, I want parts of an email that are worked out when the person opens it (time left on an offer, how many are in stock, the weather in their city), so that the email is right whenever it is read.",
+   "acceptance": [
+    "Live items per brand (content:edit; audited): a key (used as {{live_<key>}}), a kind (countdown to a date and time, stock of a product from the M26-03 products, weather in the person's city or a chosen city) and a caption in EN/AR/HI; Live / Paused / Archived",
+    "In an email the item becomes a picture whose address is signed per message (company, item and person; it cannot be guessed or changed); opening the email asks WHIN-MKT for the picture, drawn in-house as a PNG at that moment (time left or Ended; number left or Sold out; temperature and sky), never cached, with the caption in the email's language beside it",
+    "Weather comes from a built-in practice source (seasonal values for Indian and UAE cities, the same for a city and day, marked Practice on screen) behind an interface for a real provider later; no paid weather service is called",
+    "The screen previews each item now, counts how many times it was drawn, and an archived or paused item draws a neutral picture; a wrong or changed signature gets 404"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+  },
+  {
+   "id": "M26-07",
+   "module": "M26",
+   "title": "Decisions under 100 ms; uplift against control shown",
+   "story": "As the owner, I want proof that personalisation answers quickly enough for websites and emails and an honest view of whether it actually sells more than doing nothing, so that I can trust it and show it.",
+   "acceptance": [
+    "Every decision records how long it took; the Results tab shows per kind (block, offer, recommendation, page, discount) the count, the median, 95th and 99th percentile times of the last 7 days and the share under 100 ms",
+    "A speed test in the test suite makes 300 decisions of each kind against the database and fails if the 95th percentile is 100 ms or more; the load-test kit gets a decisions scenario with its numbers recorded",
+    "Uplift vs control per block, offer slot, recommendation, placement and discount ladder: people and buyers in the personalised and control groups, rates, the difference with a 95% interval and revenue per person; with fewer than 100 people in either group or fewer than 10 buyers it says 'not enough data yet' with what is missing, and it says uplift is proven only when the interval is above zero",
+    "The Results tab is in EN/AR/HI with right-to-left Arabic, uses only measured figures, and needs campaigns:view (checked in the API)"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
   }
  ]
 }
