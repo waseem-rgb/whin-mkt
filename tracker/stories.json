@@ -301,7 +301,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One connector framework (OAuth or keys stored encrypted, sync jobs with retries, a field-mapping screen, signed provider webhooks) and the first connectors on it: Salesforce, HubSpot, Zoho and WHIN-CRM live; Shopify, WooCommerce, Magento; Razorpay, Stripe; Zendesk, Freshdesk, Intercom; GA4, Segment; Snowflake, BigQuery, Databricks with reverse ETL and warehouse audiences; Slack and Teams alerts and approvals; a versioned public REST API with scoped keys and a read-only GraphQL; an app marketplace and a partner connector SDK. Every connector has a local mock; live adapters wait for the owner's sandbox accounts.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M22-review.md",
    "handTest": "docs/testing/M22-integrations-hub.md",
    "closedAt": null
