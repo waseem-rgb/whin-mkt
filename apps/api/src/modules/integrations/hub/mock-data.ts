@@ -10,8 +10,9 @@ export type MockRecord = { object: string; id: string; data: Record<string, unkn
 export type MockWebhook = { topic: string; body: Record<string, unknown> | unknown[]; headers: Record<string, string> };
 export type Person = { first: string; last: string; email: string; phone: string; city: string; country: string; company: string };
 
-const FIRST = ['Aarav', 'Diya', 'Kabir', 'Meera', 'Rohan', 'Sara', 'Vihaan', 'Zara', 'Omar', 'Layla', 'Arjun', 'Fatima'];
-const LAST = ['Sharma', 'Khan', 'Iyer', 'Patel', 'Nair', 'Al Mansoori', 'Gupta', 'Haddad', 'Reddy', 'Rahman', 'Kapoor', 'Saleh'];
+// Names no seed or test uses, so a connector's made-up people never show up in other tests' searches.
+const FIRST = ['Advait', 'Amara', 'Rehan', 'Inaya', 'Zayd', 'Anaya', 'Nirav', 'Rumi', 'Hiba', 'Kavish', 'Rania', 'Darsh'];
+const LAST = ['Hashmi', 'Naqvi', 'Tamimi', 'Varghese', 'Zaidi', 'Mirza', 'Jaber', 'Aziz', 'Lobo', 'Kamath', 'Sodhi', 'Wadia'];
 const CITIES: [string, string][] = [['Mumbai', 'IN'], ['Bengaluru', 'IN'], ['Dubai', 'AE'], ['Pune', 'IN'], ['Abu Dhabi', 'AE'], ['Delhi', 'IN']];
 const COMPANIES = ['Lotus Traders', 'Gulf Interiors', 'Sunrise Foods', 'Blue Palm LLC', 'Indigo Textiles', 'Cedar Homes'];
 

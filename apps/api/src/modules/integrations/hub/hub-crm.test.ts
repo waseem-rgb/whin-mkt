@@ -22,7 +22,7 @@ describe('M22-02 CRM connectors', () => {
   /** What the WHIN-CRM stand-in holds. */
   const crm = {
     contacts: [
-      { id: 'crm_c_1', marketingContactId: '', firstName: 'Noor', lastName: 'Haddad', email: 'noor.haddad@example.test', phone: '+971501112233', companyId: null, country: 'AE', ownerName: 'Hassan Ali', updatedAt: '2026-12-01T08:00:00.000Z' },
+      { id: 'crm_c_1', marketingContactId: '', firstName: 'Rumi', lastName: 'Lobo', email: 'rumi.lobo@example.test', phone: '+971501112233', companyId: null, country: 'AE', ownerName: 'Hassan Ali', updatedAt: '2026-12-01T08:00:00.000Z' },
     ],
     companies: [{ id: 'crm_co_1', marketingCompanyId: '', name: 'Gulf Interiors', domain: 'gulfinteriors.example.test', country: 'AE', industry: null, updatedAt: '2026-12-01T08:00:00.000Z' }],
   };
@@ -87,9 +87,15 @@ describe('M22-02 CRM connectors', () => {
     expect(fromCrm.length).toBeGreaterThan(0);
     expect(own.filter((row) => fromCrm.includes(row.data.whinMktId))).toHaveLength(0);
 
-    // A second run sends nothing that did not change, and records no stage twice.
-    await owner.post('/v1/connectors/salesforce/sync').expect(200);
-    const second = await runOpenSync(app, LOTUS_ID, 'salesforce');
+    // Runs send at most 200 people each: later runs send the rest, then nothing that did not
+    // change, and record no stage twice.
+    let second = first;
+    for (let round = 0; round < 30; round++) {
+      await owner.post('/v1/connectors/salesforce/sync').expect(200);
+      second = await runOpenSync(app, LOTUS_ID, 'salesforce');
+      expect(second.error).toBeNull();
+      if (second.counts!.contacts_out!.sent === 0) break;
+    }
     expect(second.counts!.contacts_out).toEqual({ sent: 0 });
     expect(second.counts!.opportunity_stages).toEqual({ received: 0 });
   });
@@ -135,7 +141,7 @@ describe('M22-02 CRM connectors', () => {
     expect(sync).toMatchObject({ ok: true, reason: 'connected' });
     expect(sync.counts).toMatchObject({ contacts: 1, companies: 1 });
     expect(served.some((url) => url.startsWith('/v1/contacts?limit=100'))).toBe(true);
-    const made = (await asAdmin((db) => db.query(`SELECT crm_id FROM contacts.contacts WHERE tenant_id = $1 AND email = 'noor.haddad@example.test'`, [LOTUS_ID]))).rows[0];
+    const made = (await asAdmin((db) => db.query(`SELECT crm_id FROM contacts.contacts WHERE tenant_id = $1 AND email = 'rumi.lobo@example.test'`, [LOTUS_ID]))).rows[0];
     expect(made.crm_id).toBe('crm_c_1');
     // A refused key fails the sync with the coarse reason.
     await owner.put('/v1/integrations/crm').send({ mode: 'live', baseUrl: fakeUrl, apiKey: 'crm-wrong-key-0000' }).expect(200);
