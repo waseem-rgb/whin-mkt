@@ -274,6 +274,31 @@ function supportActivity(provider: string): ActivityBuilder {
   };
 }
 
+// ------------------------------------------------------------------ analytics (M22-06)
+
+/** GA4 mock: the last 14 days of a property's numbers (today excluded). */
+function ga4Seed({ seed, now }: SeedInput): MockRecord[] {
+  return Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(now.getTime() - (index + 1) * 86_400_000).toISOString().slice(0, 10);
+    const n = seed + index * 31;
+    const sessions = 400 + (n % 350);
+    return { object: 'daily', id: day, data: { sessions, totalUsers: Math.round(sessions * 0.8), conversions: 5 + (n % 20), totalRevenue: `${(15000 + (n % 9000)).toFixed(2)}` } };
+  });
+}
+
+/** Segment: two events from a site (an identify of the company's first person, with analytics allowed, and a page view). */
+function segmentActivity({ seed, now, count, reuseEmails }: ActivityInput): { records: MockRecord[]; webhook: MockWebhook | null } {
+  const tag = seed % 10000;
+  const email = reuseEmails[0] ?? `segment.${tag}@example.test`;
+  const consent = { categoryPreferences: { Analytics: true, Advertising: false } };
+  const userId = `seg_user_${tag}`;
+  const batch = [
+    { type: 'identify', messageId: `seg-${tag}-${count}-1`, userId, anonymousId: `seg-anon-${tag}`, traits: { email }, timestamp: now.toISOString(), context: { consent } },
+    { type: 'page', name: 'Pricing', messageId: `seg-${tag}-${count}-2`, userId, anonymousId: `seg-anon-${tag}`, properties: { path: '/pricing' }, timestamp: now.toISOString(), context: { consent } },
+  ];
+  return { records: [], webhook: { topic: 'batch', body: { batch }, headers: {} } };
+}
+
 export const SEEDERS: Record<string, Seeder> = {
   hubspot: crmSeed,
   salesforce: crmSeed,
@@ -286,6 +311,7 @@ export const SEEDERS: Record<string, Seeder> = {
   zendesk: supportSeed,
   freshdesk: supportSeed,
   intercom: supportSeed,
+  ga4: ga4Seed,
 };
 
 /**
@@ -320,6 +346,7 @@ export const ACTIVITY: Record<string, ActivityBuilder> = {
   zendesk: (input) => supportActivity('zendesk')(input),
   freshdesk: (input) => supportActivity('freshdesk')(input),
   intercom: (input) => supportActivity('intercom')(input),
+  segment: segmentActivity,
   hubspot: ({ seed, now, count }) => {
     const person = mockPeople(seed + 1000 + count * 13, 1)[0]!;
     const id = `hsc_new_${seed % 10000}_${count}`;

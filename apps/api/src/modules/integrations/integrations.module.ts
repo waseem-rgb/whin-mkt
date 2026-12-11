@@ -4,6 +4,8 @@ import { HubController, HubWebhookController } from './hub/hub.controller.js';
 import { HubRecordsService } from './hub/hub-records.service.js';
 import { HubSyncService } from './hub/hub-sync.service.js';
 import { HubCommerceService } from './hub/hub-commerce.service.js';
+import { HubAnalyticsController } from './hub/hub-analytics.controller.js';
+import { HubAnalyticsService } from './hub/hub-analytics.service.js';
 import { HubCrmService } from './hub/hub-crm.service.js';
 import { HubSupportService } from './hub/hub-support.service.js';
 import { HubTicketsController } from './hub/hub-tickets.controller.js';
@@ -19,8 +21,8 @@ import { IntegrationsService } from './integrations.service.js';
  */
 @Module({
   imports: [CountryPacksModule],
-  controllers: [IntegrationsController, HubController, HubWebhookController, HubTicketsController],
-  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService, HubCrmService, HubCommerceService, HubSupportService],
+  controllers: [IntegrationsController, HubController, HubWebhookController, HubTicketsController, HubAnalyticsController],
+  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService, HubCrmService, HubCommerceService, HubSupportService, HubAnalyticsService],
   exports: [IntegrationsService, HubService, HubRecordsService, HubSyncService],
 })
 export class IntegrationsModule {}

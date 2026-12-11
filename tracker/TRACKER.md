@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 143 of 148 stories done (97%) · To do: 5 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 143
+**Progress:** 143 of 148 stories done (97%) · To do: 4 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 143
 
 ## Modules
 
@@ -335,7 +335,7 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | Done | `story/M22-03-store-connectors-shopify-woocommerce-mag` | 2026-12-11 |
 | M22-04 | Payment connectors: Razorpay and Stripe | Must | L | Done | `story/M22-04-payment-connectors-razorpay-and-stripe` | 2026-12-11 |
 | M22-05 | Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile | Must | M | Done | `story/M22-05-support-connectors-zendesk-freshdesk-int` | 2026-12-11 |
-| M22-06 | Analytics connectors: GA4 and Segment | Must | M | To do |  |  |
+| M22-06 | Analytics connectors: GA4 and Segment | Must | M | Built | `story/M22-06-analytics-connectors-ga4-and-segment` |  |
 | M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | To do |  |  |
 | M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | To do |  |  |
 | M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | To do |  |  |

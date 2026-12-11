@@ -125,3 +125,10 @@
   gap: var(--sp-1);
   align-items: center;
 }
+
+/* M22-06: a short note above a connector panel. */
+.hub-note {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
