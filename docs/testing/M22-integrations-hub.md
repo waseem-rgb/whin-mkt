@@ -129,6 +129,23 @@ Result: Pending
 | 8.9 | Connect **Microsoft Teams** the same way, set channel `Marketing`, link with `link <code>` as `29:practice`, then repeat 8.5 and press **Reject**. | "Rejected: …"; the request is rejected by the owner. | | |
 | 8.10 | In **Linked people** press **Unlink** on your own link; as the viewer open Slack. | The link is gone (audited). The viewer sees the page but no Save, Send alerts now, practice workspace or Unlink on others' links. | | |
 
+## M22-09 · Public REST API v1 with scoped keys; read-only GraphQL
+
+You need a terminal with `curl` for 9.4 to 9.9 (or any HTTP tool). `API` below is the API address shown on the reference page (on this machine `http://localhost:4200`).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 9.1 | As the Lotus owner open **Settings → API keys**. Sign in as the marketer in another browser and look for the page. | The owner sees the page with **Make a key** and **API reference**. The marketer has no **API keys** item, and the address shows "no access". | | |
+| 9.2 | **Make a key**: name "Website", tick **Read contacts**, **Create and update contacts**, **Add purchases and events**, **Read segments and lists**, **Read campaigns**, 90 days, 120 a minute. | A window shows the key (`whapi_…`) once with **Copy key**. After closing, the list shows only its start (`whapi_xxxxxx…`), Active, 0 calls. | | |
+| 9.3 | Make a second key "Reporting" with only **Read contacts**. Copy it too. | Listed as Active. | | |
+| 9.4 | `curl API/v1/open/contacts?limit=2 -H "Authorization: Bearer <Website key>"` | JSON with 2 contacts and a `nextCursor`; calling again with `&cursor=<nextCursor>` gives the next two. Without the header: 401 `api_key_invalid`. | | |
+| 9.5 | `curl -X PUT API/v1/open/contacts -H "Authorization: Bearer <Website key>" -H "Content-Type: application/json" -d '{"email":"api.test@example.test","firstName":"Api"}'` then the same with `"city":"Pune"`. | First answer 201 `created: true`; second 200 `created: false` with city Pune. The contact is in **Audience**; **Settings → Audit log** shows the create and the update by the owner, and "receive" entries on the key. | | |
+| 9.6 | Same PUT with the **Reporting** key. | 403 `api_scope_missing`. | | |
+| 9.7 | `curl -X POST API/v1/open/contacts/<id>/events -H "Authorization: Bearer <Website key>" -H "Content-Type: application/json" -d '{"type":"purchase","amount":{"amount":"1500.00","currency":"INR"}}'` | 201 with an id; the contact's timeline shows the purchase. | | |
+| 9.8 | `curl -X POST API/v1/open/graphql -H "Authorization: Bearer <Website key>" -H "Content-Type: application/json" -d '{"query":"{ contacts(first: 2) { items { id email } } segments { name } }"}'`; then `{"query":"mutation { x }"}`; then open `API/v1/open/graphql/schema` in a browser. | The first gives `data` with 2 contacts and the segments; the second 400 `GRAPHQL_READ_ONLY`; the schema page lists `type Contact`, `type Segment`… | | |
+| 9.9 | On **API keys** revoke "Reporting" and call 9.4 with it. | 401. The list shows it Revoked; the audit log has the revoke. | | |
+| 9.10 | Open **API reference**. | The eight addresses with their scopes and the rules (401/403/429, the maker's role, GraphQL limits). | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -142,4 +159,5 @@ Result: Pending
 | GA4 page (daily table) and Segment guide | | | | | | | | |
 | Warehouse page (tables, models, audiences, add form) | | | | | | | | |
 | Slack / Teams panels (alerts, link code, linked people, practice workspace) | | | | | | | | |
+| Settings → API keys (list, make sheet, shown-once window, revoke) and API reference | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

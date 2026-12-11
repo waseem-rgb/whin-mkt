@@ -37,6 +37,7 @@ import { ProspectsModule } from './modules/prospects/prospects.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { CdpModule } from './modules/cdp/cdp.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
+import { OpenApiModule } from './modules/open-api/open-api.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { BackgroundModule } from './background/background.module.js';
 import { EventLogModule } from './eventlog/eventlog.module.js';
@@ -116,6 +117,8 @@ import { CacheModule } from './cache/cache.module.js';
     InsightsModule,
     // M17-04: the MCP server (assistant tokens, the MCP endpoint).
     McpModule,
+    // M22-09: the public API v1 and its keys.
+    OpenApiModule,
     // M21: the customer data platform.
     CdpModule,
     // Hosted test site: the platform admin portal (/v1/platform, PLATFORM_ADMIN_EMAILS only).

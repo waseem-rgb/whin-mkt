@@ -72,6 +72,11 @@ const PAYMENT_WEBHOOK_PATH = /^\/v1\/public\/payment-webhooks\/mock-gateway\/[0-
  * the web app itself (DNS-rebinding protection the MCP specification asks for).
  */
 export const MCP_PATH = /^\/v1\/mcp$/;
+/**
+ * M22-09: the public API v1 (an API key in the Authorization header; a cookie is never read there).
+ * Same rule as MCP: a browser page of another site is refused, and a body must be JSON.
+ */
+const OPEN_API_PATH = /^\/v1\/open\/(contacts|contacts\/[0-9a-f-]{36}\/events|graphql)$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
@@ -96,7 +101,7 @@ export function sameOriginGuard(webOrigin: string) {
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();
     if (request.method === 'POST' && CDP_EVENTS_PATH.test(request.path)) return next();
-    if (request.method === 'POST' && MCP_PATH.test(request.path)) {
+    if ((request.method === 'POST' && MCP_PATH.test(request.path)) || ((request.method === 'POST' || request.method === 'PUT') && OPEN_API_PATH.test(request.path))) {
       if (request.headers.origin !== undefined && request.headers.origin !== webOrigin) return refuse(request, response, 403, 'forbidden');
       if (hasBody(request) && (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') return refuse(request, response, 415, 'unsupported_media_type');
       return next();

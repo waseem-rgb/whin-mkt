@@ -3350,6 +3350,36 @@ const MESSAGES = {
     ar: "يوجد بالفعل عنصر بهذا الاسم في هذا المستودع.",
     hi: "इस वेयरहाउस में इस नाम का एक पहले से है।",
   },
+  api_key_invalid: {
+    en: "Send a valid API key in the Authorization header (Bearer whapi_…). It may be wrong, expired or revoked.",
+    ar: "أرسل مفتاح API صالحًا في ترويسة Authorization ‏(Bearer whapi_…). قد يكون خاطئًا أو منتهيًا أو ملغى.",
+    hi: "Authorization हेडर में मान्य API कुंजी भेजें (Bearer whapi_…)। यह गलत, समाप्त या रद्द हो सकती है।",
+  },
+  api_scope_missing: {
+    en: "This API key is not allowed to do this. Its scopes, or its maker's role, do not include it.",
+    ar: "لا يُسمح لمفتاح API هذا بذلك. لا تشمله نطاقاته أو دور منشئه.",
+    hi: "इस API कुंजी को यह करने की अनुमति नहीं है। इसके दायरे या इसे बनाने वाले की भूमिका में यह शामिल नहीं है।",
+  },
+  api_scope_not_allowed: {
+    en: "You can only give a key scopes your own role has.",
+    ar: "يمكنك منح المفتاح فقط النطاقات التي يملكها دورك.",
+    hi: "आप कुंजी को केवल वही दायरे दे सकते हैं जो आपकी अपनी भूमिका में हैं।",
+  },
+  api_key_limit: {
+    en: "This company already has 25 active API keys. Revoke one you no longer use first.",
+    ar: "لدى هذه الشركة 25 مفتاح API نشطًا بالفعل. ألغِ أولًا مفتاحًا لم تعد تستخدمه.",
+    hi: "इस कंपनी के पास पहले से 25 सक्रिय API कुंजियाँ हैं। पहले कोई ऐसी कुंजी रद्द करें जिसका अब उपयोग नहीं होता।",
+  },
+  api_key_revoked: {
+    en: "This API key is already revoked.",
+    ar: "مفتاح API هذا ملغى بالفعل.",
+    hi: "यह API कुंजी पहले ही रद्द है।",
+  },
+  api_contact_not_visible: {
+    en: "A contact with this email exists in a brand this key's maker cannot see.",
+    ar: "توجد جهة اتصال بهذا البريد في علامة تجارية لا يراها منشئ هذا المفتاح.",
+    hi: "इस ईमेल वाला संपर्क ऐसे ब्रांड में है जिसे इस कुंजी का निर्माता नहीं देख सकता।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;
