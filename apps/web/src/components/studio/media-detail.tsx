@@ -9,7 +9,8 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
-import { aspectKey, formatKey, logoPositionKey, type MediaDetail, type MediaSetup, MEDIA_STATUS_TONE, mediaStatusKey, positionKey, rotateKey } from '@/lib/studio';
+import { type A11yFix, aspectKey, formatKey, logoPositionKey, type MediaDetail, type MediaSetup, MEDIA_STATUS_TONE, mediaStatusKey, positionKey, rotateKey } from '@/lib/studio';
+import { A11yCard, AltTextCard } from './a11y-card';
 import { AiMediaLabel, MediaCheckChip, MediaCheckList } from './media-bits';
 
 /**
@@ -18,7 +19,7 @@ import { AiMediaLabel, MediaCheckChip, MediaCheckList } from './media-bits';
  * M23-04/05 pass `player` for a video or a voice-over.
  */
 export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; timeZone: string; player?: ReactNode }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
   const router = useRouter();
   const [media, setMedia] = useState(props.media);
@@ -37,6 +38,18 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
     return () => clearInterval(timer);
   }, [pending, media.id]);
   const original = media.files.find((file) => file.variant === 'original');
+  const captions = media.files.find((file) => file.variant === 'captions');
+  // M23-10: the alt text the person accepted or changed (else a plain description of the file).
+  const altText = media.alt && media.altState !== 'dismissed' && media.altState !== 'suggested' ? (media.alt[locale] ?? media.alt.en ?? Object.values(media.alt)[0]) : undefined;
+  const alt = altText ?? t('studio.media.alt', { name: media.name });
+
+  /** M23-10: a one-click accessibility fix; the contrast fix makes a new image and opens it. */
+  async function fixMedia(fix: A11yFix) {
+    const made = await act(`fix-${fix}`, `/v1/studio/media/${media.id}/fix`, { fix }, `studio.a11y.fixed.${fix}`);
+    if (!made) return;
+    if (made.id !== media.id) router.push(`/content/studio/media/${made.id}`);
+    else setMedia(made);
+  }
 
   async function act(key: string, path: string, body: unknown, done: string) {
     setBusy(key);
@@ -103,14 +116,16 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
                 </figcaption>
               </figure>
             ) : media.kind === 'video' && original?.contentType === 'video/mp4' ? (
-              <video className="studio-preview" controls preload="none" poster={`/api/v1/studio/media/${media.id}/file?variant=poster&inline=1`} src={`/api${original.url}&inline=1`} />
+              <video className="studio-preview" controls preload="none" aria-label={alt} poster={`/api/v1/studio/media/${media.id}/file?variant=poster&inline=1`} src={`/api${original.url}&inline=1`}>
+                {captions && <track kind="captions" src={`/api${captions.url}&inline=1`} srcLang={String(media.spec.language ?? 'en')} label={t('studio.videos.captions')} default />}
+              </video>
             ) : media.kind === 'video' && original ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="studio-preview" src={`/api${original.url}&inline=1`} alt={t('studio.media.alt', { name: media.name })} />
+              <img className="studio-preview" src={`/api${original.url}&inline=1`} alt={alt} />
             ) : (
               media.previewUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img className="studio-preview" src={`/api${media.previewUrl}`} alt={t('studio.media.alt', { name: media.name })} />
+                <img className="studio-preview" src={`/api${media.previewUrl}`} alt={alt} />
               )
             ))}
           <div className="studio-actions">
@@ -145,6 +160,8 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
           <Card title={t('studio.media.check')} titleAs="h2">
             <MediaCheckList checks={media.checks} />
           </Card>
+          {media.kind !== 'voice' && media.status === 'ready' && <AltTextCard media={media} onChange={setMedia} />}
+          {media.status === 'ready' && <A11yCard report={media.a11y ?? null} canFix={Boolean(media.can.fix)} onFix={fixMedia} />}
           <Card title={t('studio.piece.about')} titleAs="h2">
             <FactList
               facts={[

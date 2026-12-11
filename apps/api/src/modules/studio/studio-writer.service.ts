@@ -59,6 +59,8 @@ export type WriteJob = {
   shapeBody?: (raw: unknown) => unknown;
   /** M23-02: writing the same product again adds a version to its piece (same brand and language). */
   upsertKey?: string;
+  /** M23-10: the piece to add the draft to as a new version (the Shorten fix). */
+  versionOf?: string;
   /** M23-02: a batch is ONE write action, reserved on the first save and settled by the caller. */
   batch?: BatchAction;
   inspiredBy?: unknown[];
@@ -294,7 +296,11 @@ export class StudioWriterService implements OnModuleInit {
     try {
       const input = { brandId: job.brandId, kind: job.kind, language: job.language, name, body: chosen.body, checks: chosen.checks, ai: marker, source: job.source ?? null };
       const saved = await this.database.inTenant(company.tenantId, async (client) =>
-        job.upsertKey ? this.pieces.insertOrVersion(client, company, input, job.upsertKey) : { id: await this.pieces.insert(client, company, input), version: 1 },
+        job.versionOf
+          ? this.pieces.addAiVersion(client, company, job.versionOf, input)
+          : job.upsertKey
+            ? this.pieces.insertOrVersion(client, company, input, job.upsertKey)
+            : { id: await this.pieces.insert(client, company, input), version: 1 },
       );
       if (batch) batch.pieceIds.push(saved.id);
       else await this.agents.settleAction(company, run.id, seq, { executed: true, output: { pieceId: saved.id, version: saved.version, status: 'draft' }, started });

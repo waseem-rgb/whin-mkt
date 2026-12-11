@@ -176,3 +176,20 @@ Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the de
 | 9.6 | As the owner open **Settings → Audit log**. | One "studio score model" entry per channel per fit, with its version and figures or the reason it refused. | | |
 | 9.7 | Sign in as the marketer. | Scores can be predicted, but there is no **Retrain** button. | | |
 | 9.8 | Arabic, phone width, dark mode. | The tab and cards read right to left; percentages show correctly; the channel cards stack. | | |
+
+## M23-10 · Auto-accessibility: alt text, contrast, readability
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 10.1 | As the marketer open any studio piece. | An **Accessibility** card lists Easy to read, Capital letters, Emoji and Link and button text, each **Pass**, **Warn** or **Fail** with a short reason; the card's chip shows the worst. | | |
+| 10.2 | Change a headline to "HUGE SALE TODAY ONLY" and add "click here" to the text; **Save**. | Capital letters **Fail** ("3 words are all in capitals…"); Link and button text **Warn** (""click here" does not say where it leads…"). | | |
+| 10.3 | Paste a long, complicated sentence (30+ words) into the main text and **Save**. Press **Shorten sentences**. | Easy to read is **Warn** or **Fail** with the reading ease and the target. After Shorten, a message says the Content agent wrote a new version; the version number goes up and the AI chip asks to review it. | | |
+| 10.4 | **Images**: generate an image with overlay text "New season". Open it. | An **Alt text** card shows an AI suggestion ("AI-generated image: … Text on it: "New season".") with **Accept**, **Change**, **Dismiss**; Alt text is **Warn** until reviewed. | | |
+| 10.5 | Press **Accept**. Then press **Undo** in the message within 30 seconds. | Accepted, then back to the suggestion. After 30 seconds Undo is no longer possible. | | |
+| 10.6 | Press **Change**. | One field per language (English, العربية, हिन्दी, and the content's language when it is another). Save: the card says "Written by a person"; the preview's alt text is yours (check with a screen reader). | | |
+| 10.7 | **Dismiss** the alt text. | Alt text **Fail** with **Suggest alt text**; pressing it brings a new suggestion. | | |
+| 10.8 | Edit an image and set the overlay colour very close to the background (e.g. pale grey on a light picture). | Text contrast **Fail** "…{ratio}:1; at least 4.5:1 is needed…". Press **Fix contrast**: a new image opens with readable text in a brand colour (or black/white) and contrast **Pass**; the original is unchanged. | | |
+| 10.9 | **Videos**: make a video from a video script with spoken lines; when ready open it. | Captions **Warn** "Captions are drawn on the video; add a captions track…". Press **Add captions track**: Captions **Pass**; the files list has a captions (.vtt) file and the player offers captions. | | |
+| 10.10 | As the owner open **Settings → Audit log**. | Entries for each alt text decision, undo and fix. | | |
+| 10.11 | Sign in as the viewer. | The Accessibility card is visible but has no fix buttons; the alt text has no Accept/Change/Dismiss. | | |
+| 10.12 | Arabic, phone width, dark mode. | The cards read right to left; the Arabic alt text field reads right to left; status chips show words, not colour alone. | | |

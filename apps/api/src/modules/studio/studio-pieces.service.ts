@@ -11,6 +11,7 @@ import type { CheckOptions } from '../ai/content-checks.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { factChecks, readFacts } from './product-facts.js';
+import { checkPieceA11y } from './studio-a11y.js';
 import { checkPiece, type PieceChecks, bannedFor } from './studio-checks.js';
 import { BRIEF_KINDS, CALLS_TO_ACTION, LIMITS, type PieceBody, type PieceKind, PIECE_KINDS, textsOf } from './studio-kinds.js';
 import { CONTENT_LANGUAGES, type ContentLanguage, directionOf } from './studio-languages.js';
@@ -82,6 +83,8 @@ export class StudioPiecesService {
       version: row.version,
       body: row.body,
       checks: row.checks,
+      // M23-10: readability, capitals, emoji and link text, checked on every read.
+      a11y: checkPieceA11y(row.kind, row.language as ContentLanguage, textsOf(row.kind, row.body), row.kind === 'landing_page' ? [String((row.body as { ctaLabel?: string }).ctaLabel ?? '')] : []),
       ai: row.ai,
       source: row.source,
       createdBy: row.created_by_name,
@@ -212,6 +215,22 @@ export class StudioPiecesService {
     );
     const row = rows[0];
     if (!row) return { id: await this.insert(client, company, input), version: 1 };
+    return this.versionRow(client, company, row, input);
+  }
+
+  /** M23-10: a new AI-made version of this piece (the Shorten fix). */
+  async addAiVersion(client: pg.PoolClient, company: CompanyContext, id: string, input: Parameters<StudioPiecesService['insert']>[2] & { ai: AiMarker }): Promise<{ id: string; version: number }> {
+    const row = await this.find(client, company, id, true);
+    if (row.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
+    return this.versionRow(client, company, row, input);
+  }
+
+  private async versionRow(
+    client: pg.PoolClient,
+    company: CompanyContext,
+    row: { id: string; version: number; status: PieceStatus; name: string },
+    input: Parameters<StudioPiecesService['insert']>[2] & { ai: AiMarker },
+  ): Promise<{ id: string; version: number }> {
     const version = row.version + 1;
     await client.query(
       `UPDATE studio.pieces SET body = $2, checks = $3, ai = $4, source = $5, version = $6, status = 'draft', updated_by = $7, updated_by_name = $8, updated_at = now() WHERE id = $1`,

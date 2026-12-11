@@ -8,6 +8,7 @@ import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
 import { StudioMemoryService } from './studio-memory.service.js';
 import { StudioScoresService } from './studio-scores.service.js';
+import { StudioA11yService } from './studio-a11y.service.js';
 import { StudioVariantsService } from './studio-variants.service.js';
 import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
@@ -28,6 +29,7 @@ export class StudioController {
     @Inject(StudioVariantsService) private readonly variants: StudioVariantsService,
     @Inject(StudioMemoryService) private readonly memory: StudioMemoryService,
     @Inject(StudioScoresService) private readonly scores: StudioScoresService,
+    @Inject(StudioA11yService) private readonly a11y: StudioA11yService,
   ) {}
 
   @Get()
@@ -135,6 +137,29 @@ export class StudioController {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return csv;
+  }
+
+  // ------------------------------------------------------------ M23-10 auto-accessibility
+
+  @Post('media/:id/alt')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  mediaAlt(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.a11y.decideAlt(company, id, body);
+  }
+
+  @Post('media/:id/fix')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  mediaFix(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.a11y.fixMedia(company, id, body);
+  }
+
+  @Post('pieces/:id/fix')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  pieceFix(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown) {
+    return this.a11y.fixPiece(company, auth.user.language, id, body);
   }
 
   // ------------------------------------------------------------ M23-09 predicted performance
@@ -254,7 +279,7 @@ export class StudioController {
   @RequirePermission('content:view')
   async mediaFile(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('variant') variant: string | undefined, @Query('inline') inline: string | undefined, @Res() response: Response) {
     const file = await this.media.file(company, id, variant);
-    const viewable = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'audio/wav', 'audio/mpeg'].includes(file.contentType);
+    const viewable = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'audio/wav', 'audio/mpeg', 'text/vtt'].includes(file.contentType);
     response.setHeader('Content-Type', file.contentType);
     response.setHeader('Content-Disposition', contentDisposition(inline === '1' && viewable ? 'inline' : 'attachment', file.fileName));
     response.setHeader('X-Content-Type-Options', 'nosniff');

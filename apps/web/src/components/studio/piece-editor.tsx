@@ -10,8 +10,9 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { ScoreCard } from './score-card';
+import { A11yCard } from './a11y-card';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
-import { adaptedOf, kindKey, LANGUAGE_NATIVE, memoryChannelKey, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview, type WriteResult } from '@/lib/studio';
+import { type A11yFix, adaptedOf, kindKey, LANGUAGE_NATIVE, memoryChannelKey, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview, type WriteResult } from '@/lib/studio';
 import { PieceChecksList } from './piece-checks';
 import { PieceFields } from './piece-fields';
 
@@ -62,6 +63,26 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
     setBody(next.body);
     setName(next.name);
     toast.show({ tone: 'success', message: t(done as MessageKey) });
+  }
+
+  /** M23-10: Shorten — the Content agent rewrites with shorter sentences as a new version. */
+  async function fixPiece(fix: A11yFix): Promise<void> {
+    const result = await api<WriteResult>(`/v1/studio/pieces/${piece.id}/fix`, { method: 'POST', body: { fix } });
+    if (!result.ok) {
+      toast.show({ tone: 'error', message: result.problem.message });
+      return;
+    }
+    if (result.data.status === 'failed') {
+      toast.show({ tone: 'error', message: result.data.reasons.map((reason) => reason.message ?? reason.code).join(' ') || t('studio.a11y.fixFailed') });
+      return;
+    }
+    const fresh = await api<PieceDetail>(`/v1/studio/pieces/${piece.id}`);
+    if (fresh.ok) {
+      setPiece(fresh.data);
+      setBody(fresh.data.body);
+      setName(fresh.data.name);
+    }
+    toast.show({ tone: 'success', message: t('studio.a11y.fixed.shorten') });
   }
 
   const ai = piece.ai;
@@ -147,6 +168,7 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
               ]}
             />
           </Card>
+          <A11yCard report={piece.a11y ?? null} canFix={piece.can.edit} onFix={fixPiece} />
           <ScoreCard pieceId={piece.id} dirty={dirty} />
           {ai?.inspiredBy && ai.inspiredBy.length > 0 && (
             <Card title={t('studio.memory.inspiredBy')} titleAs="h2" icon="ai">

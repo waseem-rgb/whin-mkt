@@ -9,6 +9,7 @@
 // every scene's text, the text contrast on its frame, the brand colours, the logo, the AI mark and
 // the duration, and a Block stops Save to library.
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { altFor } from './studio-a11y.js';
 import sharp from 'sharp';
 import { JobsService } from '../../background/jobs.service.js';
 import { registerJobHandler } from '../../background/jobs.js';
@@ -146,9 +147,10 @@ export class StudioVideoService implements OnModuleInit {
     const { width, height } = VIDEO_FORMATS[format];
     const id = await this.database.inTenant(company.tenantId, async (client) => {
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO studio.media (brand_id, kind, name, status, provider, model, ai, spec, piece_id, width, height, duration_ms, cost, created_by, created_by_name, updated_by, updated_by_name)
-         VALUES ($1, 'video', $2, 'queued', $3, $4, true, $5, $6, $7, $8, $9, $10, $11, $12, $11, $12) RETURNING id`,
-        [brand.id, name, provider!.id, provider!.model, JSON.stringify(spec), pieceId, width, height, total * 1000, price, company.userId, company.userName],
+        `INSERT INTO studio.media (brand_id, kind, name, status, provider, model, ai, spec, piece_id, width, height, duration_ms, cost, created_by, created_by_name, updated_by, updated_by_name, alt, alt_state)
+         VALUES ($1, 'video', $2, 'queued', $3, $4, true, $5, $6, $7, $8, $9, $10, $11, $12, $11, $12, $13, 'suggested') RETURNING id`,
+        // M23-10: the alt text suggestion, from the title and the first on-screen line.
+        [brand.id, name, provider!.id, provider!.model, JSON.stringify(spec), pieceId, width, height, total * 1000, price, company.userId, company.userName, JSON.stringify(altFor('video', title || name, scenes[0]?.onScreenText || null, language))],
       );
       const mediaId = rows[0]!.id;
       await this.jobs.enqueue({ type: RENDER_JOB, tenantId: company.tenantId, payload: { mediaId, by: company.userId, name: company.userName }, idempotencyKey: `studio.render:${mediaId}` }, client);
