@@ -1,0 +1,20 @@
+{
+  "name": "@whin-mkt/cdp-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WHIN-MKT customer data platform SDK (M21-02): a TypeScript core for browsers, Node and React Native, plus thin iOS, Android and Flutter wrappers",
+  "exports": {
+    ".": "./src/core.ts",
+    "./react-native": "./react-native/index.ts"
+  },
+  "scripts": {
+    "test": "tsc --noEmit -p tsconfig.json && vitest run",
+    "build:browser": "node scripts/build-browser.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

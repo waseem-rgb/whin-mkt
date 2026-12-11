@@ -60,5 +60,7 @@
   "cdp.sources.endpoint": "Send events to",
   "cdp.sources.headerLabel": "With the header",
   "cdp.sources.limits": "Limits: {events} events per request, {size} KB per request, {perMinute} requests a minute per key.",
-  "cdp.sources.loadFailed": "We could not load the data sources. Please try again."
+  "cdp.sources.loadFailed": "We could not load the data sources. Please try again.",
+  "cdp.sources.snippet": "Paste this into every page of your website (before </body>):",
+  "cdp.sources.snippetHint": "Call whinCdp.consent() from your cookie banner. Until then events are only counted and nothing is stored in the browser. Mobile apps: use the iOS, Android, Flutter or React Native SDK with this key."
 }

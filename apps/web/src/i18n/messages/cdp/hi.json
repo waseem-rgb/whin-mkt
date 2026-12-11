@@ -60,5 +60,7 @@
   "cdp.sources.endpoint": "इवेंट यहाँ भेजें",
   "cdp.sources.headerLabel": "इस हेडर के साथ",
   "cdp.sources.limits": "सीमाएँ: हर अनुरोध में {events} इवेंट, हर अनुरोध {size} KB, हर कुंजी से एक मिनट में {perMinute} अनुरोध।",
-  "cdp.sources.loadFailed": "डेटा स्रोत लोड नहीं हो सके। कृपया फिर से कोशिश करें।"
+  "cdp.sources.loadFailed": "डेटा स्रोत लोड नहीं हो सके। कृपया फिर से कोशिश करें।",
+  "cdp.sources.snippet": "इसे अपनी वेबसाइट के हर पेज में चिपकाएँ (</body> से पहले):",
+  "cdp.sources.snippetHint": "अपने कुकी बैनर से whinCdp.consent() कॉल करें। तब तक इवेंट सिर्फ़ गिने जाते हैं और ब्राउज़र में कुछ नहीं रखा जाता। मोबाइल ऐप के लिए: इस कुंजी के साथ iOS, Android, Flutter या React Native SDK इस्तेमाल करें।"
 }

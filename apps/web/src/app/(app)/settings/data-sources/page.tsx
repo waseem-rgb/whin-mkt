@@ -20,8 +20,11 @@ export default async function DataSourcesPage() {
   if (!answer) return <ErrorState title={t('cdp.sources.loadFailed')} />;
   // Servers and apps call the API itself; the website SDK may also use the web app's /api address.
   const endpoint = `${(process.env.API_PUBLIC_URL ?? SERVER_API_URL).replace(/\/$/, '')}/v1/public/cdp/batch`;
+  // M21-02: a website loads the SDK file from this web app and sends through its /api address.
+  const webOrigin = (process.env.WEB_ORIGIN ?? 'http://localhost:3200').replace(/\/$/, '');
   return (
     <DataSources
+      browser={{ sdkUrl: `${webOrigin}/sdk/whin-cdp.js`, endpoint: `${webOrigin}/api/v1/public/cdp/batch` }}
       initial={answer}
       brands={(brands?.items ?? []).filter((brand) => brand.status === 'active').map(({ id, name }) => ({ id, name }))}
       timeZone={session.company?.timeZone ?? 'UTC'}

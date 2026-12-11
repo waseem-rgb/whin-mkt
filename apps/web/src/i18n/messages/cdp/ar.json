@@ -60,5 +60,7 @@
   "cdp.sources.endpoint": "أرسل الأحداث إلى",
   "cdp.sources.headerLabel": "مع الترويسة",
   "cdp.sources.limits": "الحدود: {events} حدث لكل طلب، و{size} كيلوبايت لكل طلب، و{perMinute} طلب في الدقيقة لكل مفتاح.",
-  "cdp.sources.loadFailed": "تعذّر تحميل مصادر البيانات. يرجى المحاولة مرة أخرى."
+  "cdp.sources.loadFailed": "تعذّر تحميل مصادر البيانات. يرجى المحاولة مرة أخرى.",
+  "cdp.sources.snippet": "الصق هذا في كل صفحة من موقعك (قبل ‎</body>‎):",
+  "cdp.sources.snippetHint": "استدعِ whinCdp.consent()‎ من شريط ملفات تعريف الارتباط. حتى ذلك الحين تُحصى الأحداث فقط ولا يُحفظ شيء في المتصفح. لتطبيقات الجوال: استخدم حزمة iOS أو Android أو Flutter أو React Native مع هذا المفتاح."
 }

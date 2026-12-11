@@ -39,6 +39,21 @@ Result: Pending
 
 ---
 
+## M21-02 · SDKs: JavaScript, iOS, Android, Flutter, React Native
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | **Settings → Data sources → Add a source**: name `Shop site`, platform **Website (JavaScript)**, allowed websites `http://localhost:3200`. | The key window shows a **website snippet** that loads `http://localhost:3200/sdk/whin-cdp.js` and sends to `http://localhost:3200/api/v1/public/cdp/batch`, with the key filled in. | | |
+| 2.2 | Open `http://localhost:3200/sdk/whin-cdp.js` in the browser. | A JavaScript file starting with a "WHIN-MKT CDP SDK" comment; no sign-in page. | | |
+| 2.3 | On any page of `http://localhost:3200`, open the browser console and paste: `const { createBrowserClient } = await import('/sdk/whin-cdp.js'); const w = createBrowserClient({ writeKey: 'KEY', endpoint: '/api/v1/public/cdp/batch', flushAt: 1 }); await w.track('No consent yet'); await w.consent({ analytics: true }); await w.page(); await w.track('Added To Cart', { sku: 'A-1' });` | In the source's **Live events** you see the page view and **Added To Cart**; the first event is only counted (the numbers show it, the list does not). Local storage holds `whin_cdp_anonymous_id` only after the consent call. | | |
+| 2.4 | Same console: `await w.consent({ analytics: false })`. | `whin_cdp_anonymous_id` and `whin_cdp_consent` disappear from local storage. | | |
+| 2.5 | Turn on Global Privacy Control in the browser (or a privacy extension) and repeat 2.3. | Nothing new is kept. | | |
+| 2.6 | With a **Server** key: `cd packages/cdp-sdk && WHIN_CDP_KEY=KEY node --experimental-strip-types examples/server.ts`. | "Sent." In **Audience → Contacts**, `asha.example@example.com` exists with **Order Placed** on her timeline. | | |
+| 2.7 | On a Mac: `cd packages/cdp-sdk/native/ios && swift run WhinCdpChecks`. | "All checks passed." | | |
+| 2.8 | Read `packages/cdp-sdk/README.md`. | Usage for website, Node, React Native, iOS, Android and Flutter, and the consent table. Android and Flutter say they are not built here (WD-250). | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
