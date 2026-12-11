@@ -74,15 +74,16 @@ export const AI_LIMITS = {
 export type AiFeature = Exclude<keyof typeof AI_LIMITS, 'windowMs'>;
 
 /** Counts one use of `feature` by this person; over the limit: 429. */
-export async function countUse(db: Pick<pg.Pool, 'query'>, company: CompanyContext, feature: AiFeature, code: ErrorCode = 'ai_rate_limited'): Promise<void> {
+export async function countUse(db: Pick<pg.Pool, 'query'>, company: CompanyContext, feature: AiFeature, code: ErrorCode = 'ai_rate_limited', uses = 1): Promise<void> {
   const now = Date.now();
+  // M23-02: a batch (product descriptions) counts one use per item.
   const { rows } = await db.query<{ count: number }>(
-    `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, 1, $2)
+    `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, $4, $2)
      ON CONFLICT (key) DO UPDATE SET
-       count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN 1 ELSE rate_limits.count + 1 END,
+       count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $4 ELSE rate_limits.count + $4 END,
        last_request = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $2 ELSE rate_limits.last_request END
      RETURNING count`,
-    [`ai:${feature}:${company.tenantId}:${company.userId}`, now, AI_LIMITS.windowMs],
+    [`ai:${feature}:${company.tenantId}:${company.userId}`, now, AI_LIMITS.windowMs, Math.max(1, Math.floor(uses))],
   );
   if (rows[0]!.count > AI_LIMITS[feature]) throw new ApiError(429, code);
 }

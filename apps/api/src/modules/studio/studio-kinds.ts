@@ -25,7 +25,9 @@ export type BlogPost = { title: string; metaDescription: string; sections: Secti
 export type LandingPage = { headline: string; subheadline: string; sections: Section[]; ctaLabel: string; seoTitle: string; seoDescription: string };
 export type Scene = { visual: string; voiceover: string; onScreenText: string; seconds: number };
 export type VideoScript = { title: string; durationSeconds: number; scenes: Scene[] };
-export type ProductDescription = { seoTitle: string; short: string; long: string; bullets: string[] };
+export const PRODUCT_PARTS = ['seoTitle', 'short', 'long', 'bullets'] as const;
+export type ProductPart = (typeof PRODUCT_PARTS)[number];
+export type ProductDescription = { seoTitle: string; short: string; long: string; bullets: string[]; parts: ProductPart[] };
 export type PieceBody = AdCopy | BlogPost | LandingPage | VideoScript | ProductDescription;
 
 /** A problem with a body: where, what, and what was expected (in English, for the model). */
@@ -126,11 +128,16 @@ export function parseBody(kind: PieceKind, value: unknown): { body: PieceBody; p
     body = { title: read.text(raw.title, 'title', l.title), durationSeconds: durationOk ? duration : total, scenes };
   } else {
     const l = LIMITS.product_description;
+    // M23-02: the parts the person asked for (all four by default); the others stay empty.
+    const parts = Array.isArray(raw.parts) ? PRODUCT_PARTS.filter((part) => (raw.parts as unknown[]).includes(part)) : [...PRODUCT_PARTS];
+    const wanted = parts.length ? parts : [...PRODUCT_PARTS];
+    const has = (part: ProductPart) => wanted.includes(part);
     body = {
-      seoTitle: read.text(raw.seoTitle, 'seoTitle', l.seoTitle),
-      short: read.text(raw.short, 'short', l.short),
-      long: read.text(raw.long, 'long', l.long),
-      bullets: read.list(raw.bullets, 'bullets', l.bullets, (item, at) => read.text(item, at, l.bullet)),
+      seoTitle: has('seoTitle') ? read.text(raw.seoTitle, 'seoTitle', l.seoTitle) : '',
+      short: has('short') ? read.text(raw.short, 'short', l.short) : '',
+      long: has('long') ? read.text(raw.long, 'long', l.long) : '',
+      bullets: has('bullets') ? read.list(raw.bullets, 'bullets', l.bullets, (item, at) => read.text(item, at, l.bullet)) : [],
+      parts: wanted,
     };
   }
   return { body, problems: read.problems };
@@ -169,7 +176,7 @@ export function formatGuide(kind: PieceKind): string {
     blog_post: { title: 'How to refresh a room for the new season', metaDescription: 'Five simple ideas to bring new colour and comfort into your home this season.', sections: [{ heading: 'Start with one colour', text: '…' }, { heading: 'Add soft textures', text: '…' }, { heading: 'Light it well', text: '…' }] },
     landing_page: { headline: 'A new season at Lotus Home', subheadline: 'Soft linens and warm colours, chosen for Indian homes.', sections: [{ heading: 'Made to last', text: '…' }, { heading: 'Easy returns', text: '…' }], ctaLabel: 'See the collection', seoTitle: 'New season collection | Lotus Home', seoDescription: 'Soft linens and warm colours for every room.' },
     video_script: { title: 'New season reel', durationSeconds: 15, scenes: [{ visual: 'A bright living room, morning light', voiceover: 'A new season is here.', onScreenText: 'New season', seconds: 5 }, { visual: 'Close-up of linen cushions', voiceover: 'Soft linens in warm colours.', onScreenText: 'Soft. Warm. Yours.', seconds: 5 }, { visual: 'Logo on the brand colour', voiceover: 'Lotus Home.', onScreenText: 'Shop now', seconds: 5 }] },
-    product_description: { seoTitle: 'Linen cushion cover, sage | Lotus Home', short: 'A soft linen cushion cover in sage green.', long: '…', bullets: ['100% linen', 'Hidden zip', 'Machine washable'] },
+    product_description: { seoTitle: 'Linen cushion cover, sage | Lotus Home', short: 'A soft linen cushion cover in sage green.', long: '…', bullets: ['Pure linen', 'Hidden zip', 'Machine washable'], parts: ['seoTitle', 'short', 'long', 'bullets'] },
   };
   const rules: Record<PieceKind, string> = {
     ad_copy: `"headlines": ${LIMITS.ad_copy.headlines[0]}–${LIMITS.ad_copy.headlines[1]} headlines of at most ${LIMITS.ad_copy.headline} characters; "primaryText" at most ${LIMITS.ad_copy.primaryText}; "description" at most ${LIMITS.ad_copy.description}; "cta" one of ${CALLS_TO_ACTION.join(', ')}.`,

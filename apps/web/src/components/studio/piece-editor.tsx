@@ -9,7 +9,7 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
-import { kindKey, LANGUAGE_NATIVE, type PieceDetail, STATUS_TONE, statusKey, type StudioOverview } from '@/lib/studio';
+import { kindKey, LANGUAGE_NATIVE, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview } from '@/lib/studio';
 import { PieceChecksList } from './piece-checks';
 import { PieceFields } from './piece-fields';
 
@@ -26,6 +26,7 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const dirty = JSON.stringify(body) !== JSON.stringify(piece.body) || name !== piece.name;
+  const product = productOf(piece);
 
   async function act(key: string, path: string, method: 'POST' | 'PUT', payload: unknown, done: string) {
     setBusy(key);
@@ -114,6 +115,7 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
               facts={[
                 { id: 'brand', label: t('studio.col.brand'), value: piece.brandName },
                 { id: 'kind', label: t('studio.col.kind'), value: t(kindKey(piece.kind)) },
+                ...(product ? [{ id: 'product', label: t('studio.products.linked'), value: <bdi>{product.name}</bdi> }, { id: 'source', label: t('studio.col.source'), value: product.source === 'store' ? (product.store ?? '') : t('studio.products.fromCatalogue') }] : []),
                 { id: 'created', label: t('studio.piece.created'), value: formatDateTime(t, piece.createdAt, props.timeZone) },
               ]}
             />

@@ -1,6 +1,8 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { type CompanyContext, CurrentAuth, CurrentCompany, type RequestAuth, RequirePermission } from '../identity/session-context.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
+import { StudioProductsService } from './studio-products.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
 
 /**
@@ -12,6 +14,7 @@ export class StudioController {
   constructor(
     @Inject(StudioPiecesService) private readonly pieces: StudioPiecesService,
     @Inject(StudioWriterService) private readonly writer: StudioWriterService,
+    @Inject(StudioProductsService) private readonly products: StudioProductsService,
   ) {}
 
   @Get()
@@ -86,5 +89,31 @@ export class StudioController {
   @RequirePermission('content:edit')
   decideAi(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
     return this.pieces.decideAi(company, id, body);
+  }
+
+  // ------------------------------------------------------------ M23-02 product descriptions
+
+  @Get('products')
+  @RequirePermission('content:view')
+  productList(@CurrentCompany() company: CompanyContext, @Query('brandId') brandId: unknown) {
+    return this.products.products(company, brandId);
+  }
+
+  @Post('products/write')
+  @HttpCode(200)
+  @RequirePermission('agents:use')
+  writeProducts(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.products.write(company, auth.user.language, body);
+  }
+
+  @Get('products/export.csv')
+  @RequirePermission('content:view')
+  async exportProducts(@CurrentCompany() company: CompanyContext, @Query('ids') ids: unknown, @Res({ passthrough: true }) response: Response): Promise<string> {
+    const { csv, filename } = await this.products.exportCsv(company, ids);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    return csv;
   }
 }

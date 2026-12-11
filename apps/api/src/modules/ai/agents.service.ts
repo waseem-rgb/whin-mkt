@@ -408,9 +408,9 @@ export class AgentsService implements OnModuleInit {
    * only read and suggest, which every autonomy allows. The monthly budget is checked (and
    * reserved) by the gateway on each call.
    */
-  async ensureFeature(company: CompanyContext, agent: AgentKey, feature: AiFeature): Promise<void> {
+  async ensureFeature(company: CompanyContext, agent: AgentKey, feature: AiFeature, uses = 1): Promise<void> {
     await this.database.inTenant(company.tenantId, (client) => this.ensureUsable(client, agent));
-    await countUse(this.database.pool, company, feature, feature === 'copilot' ? 'copilot_rate_limited' : 'ai_rate_limited');
+    await countUse(this.database.pool, company, feature, feature === 'copilot' ? 'copilot_rate_limited' : 'ai_rate_limited', uses);
   }
 
   /**

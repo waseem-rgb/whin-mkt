@@ -41,3 +41,21 @@ _Sections for M23-01 … M23-11 are added as each story is built._
 | 1.14 | Sign in as the agency user (`agency@example.test`, choose Lotus Retail). | Only the Lotus Home brand can be chosen and only Lotus Home pieces are listed. | | |
 | 1.15 | Sign in as the Desert Bloom owner. | None of Lotus's pieces is listed. | | |
 | 1.16 | Switch the app to Arabic and to a phone width (390 px), light and dark. | The Studio reads right to left; the list becomes cards; nothing overlaps. | | |
+
+## M23-02 · Product descriptions from the catalogue
+
+Before: as the owner open **Settings → Brand voice**, Lotus Home, and upload a product list (CSV) with at least these rows — `name,description,price,currency,category` / `Linen cushion 45 cm,Sage green pure linen,1299,INR,Cushions` / `Cotton throw,Soft cotton throw,,,Throws` / `zz7-invent lamp,A table lamp,2499,INR,Lighting`.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | As the marketer open **Content → Studio → Products**. | The three products are listed with **Product list** as the source, their category and price (the throw says "No price"). A note says "No store connected." with a **Connect a store** link. | | |
+| 2.2 | Tick all three products. Leave all four parts ticked, language English. Press **Write descriptions**. | "2 of 3 descriptions written." **This batch** lists the cushion and the throw as **Written** with **Open**, and the lamp as **Not written**: "States a number that is not in the product's facts: 999". | | |
+| 2.3 | **Open** the cushion. | A Draft **Product description** with SEO title, short, long and bullet points, the AI chip, and **Written for the product: Linen cushion 45 cm**, source **Product list**. No price or number appears that is not in its facts. | | |
+| 2.4 | In the short description add "Now 30% off" and **Save**. | Saved as a new version; **Checks** says **Needs fixing**: "States a number that is not in the product's facts: 30". **Mark ready** is refused until it is removed. | | |
+| 2.5 | Back on **Products**, untick **SEO title** and **Long description**, tick only the cushion, **Write descriptions**. | Written again; opening it shows version 3 made by the AI and only the short description and bullet points. | | |
+| 2.6 | Press **Export CSV**. | A file `product-descriptions-<date>.csv` downloads with the columns product, source, language, SEO title, short, long, bullets. Open it in a spreadsheet: no cell runs as a formula. | | |
+| 2.7 | As the owner open **Settings → Connectors**, connect **Shopify** (practice mode) and run a sync so orders arrive. Back on **Products**. | The note is gone; products from the store's orders appear with the source **Shopify** and their order count, and no price. | | |
+| 2.8 | Tick more than 20 products. | "Choose at most 20 products in one batch." and **Write descriptions** is off. | | |
+| 2.9 | As the owner open **Settings → AI & agents → Content agent → Runs**. | The batch is one saved action (studio.savePieces) whatever the number of products. | | |
+| 2.10 | Sign in as the Lotus **viewer**. | The products are listed but nothing can be ticked or written. | | |
+| 2.11 | Switch to Hindi and Arabic, phone width. | Labels translated; the table becomes cards; prices keep their currency. | | |

@@ -20,7 +20,7 @@ import { ToolRegistry } from '../ai/tool-registry.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { type Brief, readBrief } from '../content/content-draft-rules.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
-import { checkPiece, describeProblems, type PieceChecks } from './studio-checks.js';
+import { checkPiece, describeProblems, type PieceChecks, type StudioViolation } from './studio-checks.js';
 import { BRIEF_KINDS, formatGuide, type PieceBody, type PieceKind } from './studio-kinds.js';
 import { CONTENT_LANGUAGE_NAMES, type ContentLanguage, isContentLanguage } from './studio-languages.js';
 import { type AiMarker, StudioPiecesService } from './studio-pieces.service.js';
@@ -35,7 +35,7 @@ const KIND_WORDS: Record<PieceKind, string> = {
   product_description: 'a product description',
 };
 
-type Scope = { kind: PieceKind; language: ContentLanguage; options: CheckOptions; accepted: { name: unknown; body: unknown }[] };
+type Scope = { kind: PieceKind; language: ContentLanguage; options: CheckOptions; accepted: { name: unknown; body: unknown }[]; shapeBody?: (raw: unknown) => unknown; extraChecks?: (body: PieceBody) => StudioViolation[] };
 const scope = new AsyncLocalStorage<Scope>();
 
 export type WriteJob = {
@@ -52,12 +52,20 @@ export type WriteJob = {
   name: string | null;
   source?: Record<string, unknown> | null;
   /** M23-02: extra checks on the draft (facts not in the product's entry). */
-  extraChecks?: (body: PieceBody) => import('../ai/content-checks.js').Violation[];
+  extraChecks?: (body: PieceBody) => StudioViolation[];
+  /** M23-02: fixes the body before the checks (the parts the person asked for). */
+  shapeBody?: (raw: unknown) => unknown;
+  /** M23-02: writing the same product again adds a version to its piece (same brand and language). */
+  upsertKey?: string;
+  /** M23-02: a batch is ONE write action, reserved on the first save and settled by the caller. */
+  batch?: BatchAction;
   inspiredBy?: unknown[];
 };
 
+export type BatchAction = { runId: string | null; seq: number | null; started: number; pieceIds: string[] };
+
 export type WriteResult =
-  | { status: 'created'; pieceId: string; runId: string; name: string; confidence: string; checks: PieceChecks }
+  | { status: 'created'; pieceId: string; version: number; runId: string; name: string; confidence: string; checks: PieceChecks }
   | { status: 'failed'; runId: string | null; reasons: { code: string; field?: string; term?: string; message?: string }[] };
 
 const record = (value: unknown): Record<string, unknown> | null => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
@@ -87,7 +95,10 @@ export class StudioWriterService implements OnModuleInit {
       handler: async (_context, input) => {
         const current = scope.getStore();
         if (!current) throw new ApiError(400, 'validation_failed', [{ field: 'body', code: 'field_invalid' }]);
-        const { body, checks } = checkPiece(current.kind, input.body, current.language, current.options);
+        const shaped = current.shapeBody ? current.shapeBody(input.body) : input.body;
+        const first = checkPiece(current.kind, shaped, current.language, current.options);
+        const extra = current.extraChecks?.(first.body) ?? [];
+        const { body, checks } = extra.length ? checkPiece(current.kind, shaped, current.language, current.options, extra) : first;
         if (checks.blocking) throw new ApiError(400, 'validation_failed', [{ field: 'body', code: 'field_invalid' }], {}, { problems: describeProblems(checks, CONTENT_LANGUAGE_NAMES[current.language]) });
         current.accepted.push({ name: input.name, body });
         return { valid: true, warnings: checks.violations.map((item) => item.code), note: 'The draft checks out. Finish with your final answer now.' };
@@ -144,7 +155,7 @@ export class StudioWriterService implements OnModuleInit {
     const { voice, catalogue, scope: voiceScope } = await this.voices.effective(company, job.brandId);
     // The voice block is per app language; the extra languages use the English tone notes.
     const voiceLanguage: Language = job.language === 'ar' || job.language === 'hi' ? job.language : 'en';
-    const current: Scope = { kind: job.kind, language: job.language, options, accepted: [] };
+    const current: Scope = { kind: job.kind, language: job.language, options, accepted: [], shapeBody: job.shapeBody, extraChecks: job.extraChecks };
     const target = `Studio target: ${JSON.stringify({ kind: job.kind, language: job.language })}`;
     const instructions = [
       `${target}`,
@@ -178,12 +189,10 @@ export class StudioWriterService implements OnModuleInit {
       const candidates = [...(final ? [{ name: final.name, body: final.body }] : []), ...[...current.accepted].reverse()];
       let first: PieceChecks | null = null;
       for (const candidate of candidates) {
-        const checked = checkPiece(job.kind, candidate.body, job.language, options);
-        const extra = job.extraChecks?.(checked.body) ?? [];
-        if (extra.length) {
-          checked.checks.violations.push(...extra);
-          checked.checks.blocking += extra.filter((item) => item.severity === 'block').length;
-        }
+        const shaped = job.shapeBody ? job.shapeBody(candidate.body) : candidate.body;
+        const plain = checkPiece(job.kind, shaped, job.language, options);
+        const extra = job.extraChecks?.(plain.body) ?? [];
+        const checked = extra.length ? checkPiece(job.kind, shaped, job.language, options, extra) : plain;
         if (!checked.checks.blocking) return { chosen: { name: candidate.name, ...checked }, checks: checked.checks };
         first ??= checked.checks;
       }
@@ -221,16 +230,29 @@ export class StudioWriterService implements OnModuleInit {
     const marker: AiMarker = { agent: 'content', runId: run.id, confidence: confidence.toFixed(2), reasons, brief: job.storedBrief, review: 'proposed', ...(job.inspiredBy?.length ? { inspiredBy: job.inspiredBy } : {}) };
 
     const started = performance.now();
-    const seq = await this.agents.reserveAction(company, 'content', run.id, 'studio.savePiece', { kind: job.kind, language: job.language });
+    const batch = job.batch;
+    let seq: number;
     try {
-      const pieceId = await this.database.inTenant(company.tenantId, (client) =>
-        this.pieces.insert(client, company, { brandId: job.brandId, kind: job.kind, language: job.language, name, body: chosen.body, checks: chosen.checks, ai: marker, source: job.source ?? null }),
+      if (batch && batch.seq !== null) seq = batch.seq;
+      else {
+        seq = await this.agents.reserveAction(company, 'content', run.id, batch ? 'studio.savePieces' : 'studio.savePiece', { kind: job.kind, language: job.language });
+        if (batch) Object.assign(batch, { runId: run.id, seq });
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      return { status: 'failed', runId: run.id, reasons: [{ code: error.code, message: messageIn(error.code, uiLanguage) }] };
+    }
+    try {
+      const input = { brandId: job.brandId, kind: job.kind, language: job.language, name, body: chosen.body, checks: chosen.checks, ai: marker, source: job.source ?? null };
+      const saved = await this.database.inTenant(company.tenantId, async (client) =>
+        job.upsertKey ? this.pieces.insertOrVersion(client, company, input, job.upsertKey) : { id: await this.pieces.insert(client, company, input), version: 1 },
       );
-      await this.agents.settleAction(company, run.id, seq, { executed: true, output: { pieceId, version: 1, status: 'draft' }, started });
-      return { status: 'created', pieceId, runId: run.id, name, confidence: marker.confidence, checks: chosen.checks };
+      if (batch) batch.pieceIds.push(saved.id);
+      else await this.agents.settleAction(company, run.id, seq, { executed: true, output: { pieceId: saved.id, version: saved.version, status: 'draft' }, started });
+      return { status: 'created', pieceId: saved.id, version: saved.version, runId: run.id, name, confidence: marker.confidence, checks: chosen.checks };
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'internal_error';
-      await this.agents.settleAction(company, run.id, seq, { executed: false, code, started });
+      if (!batch) await this.agents.settleAction(company, run.id, seq, { executed: false, code, started });
       if (!(error instanceof ApiError)) throw error;
       return { status: 'failed', runId: run.id, reasons: [{ code, message: messageIn(code, uiLanguage) }] };
     }

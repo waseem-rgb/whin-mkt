@@ -80,3 +80,22 @@ export function queryString(query: Record<string, string | undefined>): string {
   const text = params.toString();
   return text ? `?${text}` : '';
 }
+
+// ------------------------------------------------------------ M23-02 product descriptions
+
+export const PRODUCT_PARTS = ['seoTitle', 'short', 'long', 'bullets'] as const;
+export const partKey = (part: string) => `studio.products.part.${part}` as MessageKey;
+export type Product = { key: string; source: 'catalogue' | 'store'; name: string; description: string; category: string; price: string | null; currency: string | null; store: string | null; orders: number | null };
+export type ProductsView = { brandId: string; catalogue: Product[]; store: Product[]; stores: { id: string; name: string }[]; storeConnected: boolean };
+export type BatchItem = { key: string; name: string; source: 'catalogue' | 'store'; store: string | null } & (
+  | { status: 'created'; pieceId: string; version: number; runId: string; name: string; confidence: string; checks: PieceChecks }
+  | { status: 'failed'; runId: string | null; reasons: { code: string; field?: string; term?: string; message?: string }[] }
+);
+export type BatchResult = { items: BatchItem[]; written: number; notWritten: number };
+
+/** The product a description was written for (source.product), if any. */
+export function productOf(piece: { source: Record<string, unknown> | null }): { name: string; source: 'catalogue' | 'store'; store: string | null } | null {
+  const product = piece.source?.product as { name?: unknown; source?: unknown; store?: unknown } | undefined;
+  if (!product || typeof product.name !== 'string') return null;
+  return { name: product.name, source: product.source === 'store' ? 'store' : 'catalogue', store: typeof product.store === 'string' ? product.store : null };
+}
