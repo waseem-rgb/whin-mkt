@@ -135,6 +135,19 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** M24-04: clears a company's cached reads by key (e.g. a forecast after a new fit). */
+  async clear(tenantId: string, keys: string[]): Promise<void> {
+    const full = keys.map((key) => keyOf(tenantId, key));
+    for (const key of full) for (const fill of this.filling.get(key) ?? []) fill.stale = true;
+    const store = this.store;
+    if (!store || !full.length) return;
+    try {
+      await store.del(full);
+    } catch (error) {
+      this.failed(error, this.longestTtlMs);
+    }
+  }
+
   /** Clears a person's cached reads (profile, consent) in that company. */
   async clearContact(tenantId: string, contactId: string): Promise<void> {
     const keys = CONTACT_KEYS.map((kind) => keyOf(tenantId, `contact:${contactId}:${kind}`));

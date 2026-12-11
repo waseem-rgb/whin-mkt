@@ -135,12 +135,55 @@ describe('Lookalikes (M24-03)', () => {
 
   it('without lifetime value the top-customer choices are off, in Arabic too', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer(200, { items: [] })));
-    const overview = { ...fitted, models: { ...fitted.models, clv: refused }, can: { ...fitted.can, lookalikes: true } };
+    const overview = { ...fitted, models: { ...fitted.models, clv: refused as PredictionsOverview["models"]["clv"] }, can: { ...fitted.can, lookalikes: true } };
     renderIn('ar', <PredictionsHome overview={overview} timeZone="Asia/Dubai" grouping="international" initialTab="lookalikes" />);
     expect(await screen.findByText('لا توجد جماهير مشابهة بعد')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'جمهور مشابه جديد' }));
     expect(await screen.findByText(/يحتاج كبار العملاء إلى القيمة الدائمة/)).toBeTruthy();
     const option = screen.getByRole('option', { name: 'أعلى 10٪ من العملاء حسب القيمة الدائمة' }) as HTMLOptionElement;
     expect(option.disabled).toBe(true);
+  });
+});
+
+describe('Forecast (M24-04)', () => {
+  const forecast = {
+    currency: 'INR',
+    computedAt: '2026-12-11T10:00:00Z',
+    months: [{ month: '2026-11', revenue: '120000.00' }],
+    thisMonthSoFar: '40000.00',
+    outcome: 'fitted',
+    refusal: null,
+    method: 'holt_winters',
+    params: { alpha: 0.3, beta: 0.05, gamma: 0.1, months: 30, spread: '9000.00' },
+    forecast: [{ month: '2026-12', value: '130000.00', low: '118000.00', high: '142000.00' }],
+    quarters: { this: { quarter: '2026-Q4', actual: '280000.00', rest: '90000.00', total: '370000.00', low: '355000.00', high: '385000.00' }, next: { quarter: '2027-Q1', total: '390000.00', low: '350000.00', high: '430000.00' } },
+    holdout: { months: 3, mape: 6.2, naiveMape: 14.5, rows: [{ month: '2026-09', actual: '110000.00', forecast: '104000.00', naive: '98000.00' }] },
+  };
+
+  it('shows the quarters with ranges, the method and the holdout against "same as last month"; a campaign refusal in plain words', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('/forecast/campaign')
+          ? answer(200, { currency: 'INR', channel: 'whatsapp', audience: 1000, segmentName: null, windowDays: 30, outcome: 'refused', refusal: { code: 'too_few_past_sends', have: 1, need: 3 }, revenue: null, low: null, high: null, basis: null })
+          : url.includes('/forecast')
+            ? answer(200, forecast)
+            : answer(200, { items: [] }),
+      ),
+    );
+    renderIn('en', <PredictionsHome overview={{ ...fitted, can: { ...fitted.can, campaignForecast: true } }} timeZone="Asia/Kolkata" grouping="lakh" initialTab="forecast" />);
+    expect(await screen.findByText('This quarter (2026-Q4)')).toBeTruthy();
+    expect(screen.getByText('Trend and 12-month season (Holt-Winters), from 30 months')).toBeTruthy();
+    expect(screen.getByText(/were off by 6.2% on average; "same as last month" was off by 14.5%/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Number of people'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
+    expect(await screen.findByText('Needs at least 3 past sends on this channel (finished 30 days to 13 months ago); there are 1.')).toBeTruthy();
+  });
+
+  it('a refused forecast shows no numbers, in Hindi too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { ...forecast, outcome: 'refused', refusal: { code: 'too_little_revenue_history', have: 2, need: 6 }, method: null, params: null, forecast: [], quarters: null, holdout: null })));
+    renderIn('hi', <PredictionsHome overview={fitted} timeZone="Asia/Kolkata" grouping="lakh" initialTab="forecast" />);
+    expect(await screen.findByText('कम से कम 6 पूरे महीनों का राजस्व चाहिए; अभी 2 हैं।')).toBeTruthy();
+    expect(screen.queryByText('यह तिमाही (2026-Q4)')).toBeNull();
   });
 });

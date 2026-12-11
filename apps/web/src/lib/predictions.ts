@@ -42,7 +42,7 @@ export type PredictionsOverview = {
   nextPurchase: { due30: number; overdue: number; soon: { id: string; name: string | null; on: string; from: string; to: string; status: NextStatus }[] | null };
   affinity: { pairs: { a: string; b: string; customers: number; lift: number }[] };
   discount: { bands: Record<DiscountBand, number> };
-  can: { recompute: boolean; seeContacts: boolean; lookalikes?: boolean };
+  can: { recompute: boolean; seeContacts: boolean; lookalikes?: boolean; campaignForecast?: boolean };
 };
 export type ContactClv = { currency: string; pAlive: number; purchases12m: number; valuePerPurchase: string; spend12m: string; band: ClvBand; inputs: { x: number; recencyWeeks: number; ageWeeks: number; avgValue: number | null }; computedAt: string };
 export type ContactPredictions = {
@@ -71,3 +71,21 @@ export type LookalikeMetrics = { seed: number; candidates: number; size: number;
 export type LookalikeSeed = { kind: 'top_clv'; share: number } | { kind: 'list' | 'segment'; id: string; name: string | null };
 export type Lookalike = { id: string; listId: string; name: string; seed: LookalikeSeed; size: number; members: number; metrics: LookalikeMetrics; refreshedAt: string; createdAt: string };
 export type LookalikeDetail = Lookalike & { top: { id: string; name: string | null; rank: number; similarity: number; reasons: LookalikeSignal[] }[] | null };
+
+/** M24-04 revenue and campaign forecasts. */
+type ForecastBase = { currency: string; computedAt: string; months: { month: string; revenue: string }[]; thisMonthSoFar: string };
+export type RevenueForecast =
+  | (ForecastBase & { outcome: 'refused'; refusal: Refusal; method: null; params: null; forecast: []; quarters: null; holdout: null })
+  | (ForecastBase & {
+      outcome: 'fitted';
+      refusal: null;
+      method: 'holt' | 'holt_winters';
+      params: { alpha: number; beta: number; gamma: number | null; months: number; spread: string };
+      forecast: { month: string; value: string; low: string; high: string }[];
+      quarters: { this: { quarter: string; actual: string; rest: string; total: string; low: string; high: string }; next: { quarter: string; total: string; low: string; high: string } };
+      holdout: { months: number; mape: number | null; naiveMape: number | null; rows: { month: string; actual: string; forecast: string; naive: string }[] } | null;
+    });
+type CampaignBase = { currency: string; channel: string; audience: number; segmentName: string | null; windowDays: number };
+export type CampaignForecast =
+  | (CampaignBase & { outcome: 'refused'; refusal: Refusal; revenue: null; low: null; high: null; basis: null })
+  | (CampaignBase & { outcome: 'fitted'; refusal: null; revenue: string; low: string; high: string; basis: { sends: number; recipients: number; perRecipient: number; checked: number; mape: number | null } });

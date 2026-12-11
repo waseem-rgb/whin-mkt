@@ -67,6 +67,18 @@ Sign in as the Lotus owner (or a marketer: both have "edit lists" and "see score
 | 3.7 | As the Desert Bloom owner open **Lookalikes** and press **New lookalike**. | The top-customer choices are greyed out with "Top customers need lifetime value, which has not been worked out yet…". | | |
 | 3.8 | As the Lotus viewer open `/predictions`. | No access (Viewers do not see predictions). | | |
 
+## M24-04 · Revenue forecast for campaigns and quarters
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | As the Lotus owner open **Predictions › Forecast**. | **Revenue forecast** shows three cards: this quarter (e.g. "This quarter (2026-Q4)") with "8 in 10 chance between … and …", this quarter so far "plus about … expected", and next quarter with its range. | | |
+| 4.2 | Read **Method** and **How accurate it is**. | "Trend and 12-month season (Holt-Winters), from N months" (or "Trend only (Holt)… the season needs 24"), and "The last 3 months … were off by X% on average; 'same as last month' was off by Y%." The **Check on the last 3 months** table shows actual, forecast and "same as last month" per month. | | |
+| 4.3 | Read **The next 6 months**. | One row per month from this month on, each with the expected revenue and its likely range; ranges widen further ahead. | | |
+| 4.4 | In **Forecast a campaign** choose Email, an audience (a segment or list), press **Forecast**. | If the company has 3 or more past email sends: "About … from N people (likely … – …)", what it is based on, and how far off forecasting each past send was. Otherwise: "Needs at least 3 past sends on this channel …; there are N." | | |
+| 4.5 | Choose **Type a number instead**, type 1000, choose WhatsApp, press **Forecast**. | A forecast for 1,000 people or the same plain refusal for WhatsApp. | | |
+| 4.6 | As the Desert Bloom owner open **Forecast**. | **Not enough data**: "Needs at least 6 complete months of revenue; there are N." No numbers are shown. | | |
+| 4.7 | Record a purchase on a person today, then press **Recompute now** and reopen **Forecast**. | "This quarter so far" includes the new purchase (the forecast is kept for an hour otherwise). | | |
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -75,6 +87,7 @@ Sign in as the Lotus owner (or a marketer: both have "edit lists" and "see score
 | Profile › Predictions card | | | | | | | | |
 | Predictions › Next purchase, Products and discounts tabs | | | | | | | | |
 | Predictions › Lookalikes tab and New lookalike dialog | | | | | | | | |
+| Predictions › Forecast tab (revenue and campaign) | | | | | | | | |
 
 ## Sign-off
 
