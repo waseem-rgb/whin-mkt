@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 129
+**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 129
 
 ## Modules
 
@@ -297,7 +297,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | Fixing | `fix/M25-01-ai-chip-with-confidence-on-how-the-quest` | 2026-12-10 |
+| M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | Built | `fix/M25-01-ai-chip-with-confidence-on-how-the-quest` | 2026-12-10 |
 | M25-02 | Semantic layer: trusted metric definitions | Must | M | Done | `story/M25-02-semantic-layer-trusted-metric-definition` | 2026-12-10 |
 | M25-03 | Safe text-to-SQL with show working | Must | L | Done | `fix/M25-03-checker-refuses-unknown-relations-qualif` | 2026-12-10 |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | Done | `story/M25-04-answers-as-text-chart-and-table-dashboar` | 2026-12-10 |
