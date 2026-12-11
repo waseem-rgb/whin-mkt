@@ -2,6 +2,7 @@
 // id and India's DLT entity / header ids; WhatsApp display number), a primary provider and an
 // optional failover provider (mock, Meta Cloud API, Twilio-style SMS), each with sealed keys (only
 // the last 4 characters shown), a connection test and its rates per country and category.
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
@@ -68,6 +69,7 @@ export class MessagingChannelsService {
     @Inject(APP_CONFIG) readonly config: AppConfig,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
   }
@@ -341,7 +343,7 @@ export class MessagingChannelsService {
     await this.database.inTenant(company.tenantId, async (client) => {
       await client.query(`UPDATE messaging.provider_configs SET status = $2, status_reason = $3, last_tested_at = now(), updated_by = $4, updated_at = now() WHERE id = $1`, [
         row.id,
-        ok ? 'connected' : reason === 'live_test_off' ? 'not_connected' : 'failed',
+        ok ? 'connected' : reason === 'live_test_off' || reason === LIVE_SENDING_OFF ? 'not_connected' : 'failed',
         ok ? null : reason,
         company.userId,
       ]);
@@ -352,6 +354,8 @@ export class MessagingChannelsService {
 
   private async runTest(row: ConfigRow): Promise<string> {
     if (row.mode === 'mock') return 'connected_mock';
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (!(await this.live.allowed(row.tenant_id))) return LIVE_SENDING_OFF;
     if (!this.delivery.liveAllowed()) return 'live_test_off';
     let credentials: ProviderCredentials;
     try {

@@ -28,7 +28,7 @@ import { formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors } from '@/lib/api-client';
 
-export type ProviderKind = 'mock' | 'ses' | 'sendgrid' | 'brevo' | 'mailgun' | 'smtp';
+export type ProviderKind = 'mock' | 'ses' | 'sendgrid' | 'brevo' | 'mailgun' | 'smtp' | 'resend';
 export type ProviderSettings = Partial<{
   region: string;
   configurationSet: string;
@@ -92,7 +92,7 @@ type ProviderEvent = { eventId: string; type: string; bounce: string | null; ema
 type GateReason = { code: string; message?: string };
 type GateDecision = { allowed: boolean; reasons: GateReason[]; recipients: { email: string; allowed: boolean; reasons: GateReason[] }[] };
 
-const PROVIDERS: ProviderKind[] = ['mock', 'ses', 'sendgrid', 'brevo', 'mailgun', 'smtp'];
+const PROVIDERS: ProviderKind[] = ['mock', 'resend', 'ses', 'sendgrid', 'brevo', 'mailgun', 'smtp'];
 const SIMULATIONS = ['delivered', 'bounce_hard', 'bounce_soft', 'complaint', 'open', 'click', 'unsubscribe'] as const;
 const camel = (text: string) => text.replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase());
 
@@ -104,6 +104,8 @@ const FIELDS: Record<ProviderKind, { settings: (keyof ProviderSettings)[]; secre
   brevo: { settings: [], secrets: ['apiKey'] },
   mailgun: { settings: ['apiRegion', 'mailgunDomain'], secrets: ['apiKey', 'webhookSigningKey'] },
   smtp: { settings: ['host', 'port', 'secure', 'spfInclude', 'dkimSelector'], secrets: ['username', 'password'] },
+  // M20-01: Resend (region of the sending domain; the API key and the webhook signing secret).
+  resend: { settings: ['region'], secrets: ['apiKey', 'webhookSigningKey'] },
 };
 
 const STATUS_TONES: Record<ChannelConfig['status'], Tone> = { connected: 'success', not_connected: 'neutral', failed: 'error' };

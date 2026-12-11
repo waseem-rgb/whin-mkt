@@ -133,9 +133,9 @@ describe('email providers and sending domains (M06-06, M06-01)', () => {
     expect(JSON.stringify(entries)).not.toContain('NeverShown');
     // Changing the mode does not carry the saved key: it must be typed again.
     await owner.put(`/v1/email/channels/${kids}`).send({ ...base, provider: 'sendgrid', mode: 'live', settings, secrets: undefined }).expect(200);
-    // The live credential test makes no call here (switched off locally and in tests).
+    // The live credential test makes no call here (M20-01: the company's Live sending switch is off; and live tests are off locally and in tests).
     const tested = await owner.post(`/v1/email/channels/${kids}/test`).expect(200);
-    expect(tested.body).toMatchObject({ ok: false, reason: 'live_test_off' });
+    expect(tested.body).toMatchObject({ ok: false, reason: 'live_sending_off' });
     expect(tested.body.channel.config.status).toBe('not_connected');
     // A generic SMTP server has no dedicated IP to offer.
     const smtp = await owner.put(`/v1/email/channels/${kids}`).send({ provider: 'smtp', mode: 'mock', perSecond: 1, perDay: 100, ipMode: 'dedicated', settings: { host: 'smtp.example.com', port: 587 } }).expect(422);

@@ -1,0 +1,19 @@
+// M20: the error messages of the real channels and the Send Governor (kept in their own file so
+// parallel modules do not edit the same lines; spread into MESSAGES in messages.ts).
+export const CHANNEL_MESSAGES = {
+  sending_live_pilot: {
+    en: 'This is a test site: live sending cannot be switched on here. Every message stays in the shared test mailbox.',
+    ar: 'هذا موقع تجريبي: لا يمكن تشغيل الإرسال الفعلي هنا. تبقى كل الرسائل في صندوق البريد التجريبي المشترك.',
+    hi: 'यह एक टेस्ट साइट है: यहाँ लाइव भेजना चालू नहीं किया जा सकता। हर संदेश साझा टेस्ट मेलबॉक्स में ही रहता है।',
+  },
+  sending_live_confirm_mismatch: {
+    en: 'Type the company name exactly as shown to switch live sending on.',
+    ar: 'اكتب اسم الشركة كما هو معروض تمامًا لتشغيل الإرسال الفعلي.',
+    hi: 'लाइव भेजना चालू करने के लिए कंपनी का नाम ठीक वैसे ही लिखें जैसा दिखाया गया है।',
+  },
+  live_sending_off: {
+    en: 'Live sending is switched off for this company, so no real provider was called. An Owner can switch it on in Settings › Sending.',
+    ar: 'الإرسال الفعلي متوقف لهذه الشركة، لذلك لم يُستدعَ أي مزوّد حقيقي. يمكن للمالك تشغيله من الإعدادات › الإرسال.',
+    hi: 'इस कंपनी के लिए लाइव भेजना बंद है, इसलिए किसी असली प्रदाता को नहीं बुलाया गया। कोई Owner इसे सेटिंग्स › भेजना में चालू कर सकता है।',
+  },
+} as const;

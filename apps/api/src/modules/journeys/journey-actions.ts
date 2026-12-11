@@ -8,6 +8,7 @@
 // contacts, lists and leads run inside the engine's transaction, with an audit entry each (the
 // system, naming the journey). "Test with a contact" (JourneysService.test) uses the same set-up and
 // checks as the sends below (previewSend, waitEnd), so the two cannot drift apart (MF-2).
+import { LiveSendingService } from '../channels/live-sending.service.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
@@ -146,6 +147,7 @@ export class JourneyActions {
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(PushSettingsService) private readonly pushSettings: PushSettingsService,
     @Inject(PUSH_DELIVERY) private readonly pushDelivery: PushDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
     @Inject(PipelineService) private readonly pipeline: PipelineService,
     @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
     @Inject(ScoringService) private readonly scoring: ScoringService,
@@ -672,6 +674,7 @@ export class JourneyActions {
     for (const subscription of setup.subscriptions) {
       const target = { platform: subscription.platform, endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth };
       if (!setup.settings || setup.settings.mode !== 'live') outcome = await this.pushDelivery.mock(target, message);
+      else if (!(await this.live.allowed(ctx.tenantId))) outcome = { ok: false, failure: 'live_sending_off' };
       else if (subscription.platform !== 'web') outcome = { ok: false, failure: 'platform_not_built' };
       else if (!this.pushDelivery.liveAllowed()) outcome = { ok: false, failure: 'live_calls_off' };
       else {

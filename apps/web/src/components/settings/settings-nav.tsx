@@ -27,6 +27,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     // M22-10: connectors and partner apps.
     { id: 'marketplace', label: t('hub.market.nav'), href: '/settings/marketplace', permission: 'integrations:view' },
     { id: 'channels', label: t('channels.nav'), href: '/settings/channels', permission: 'channels:view' },
+    // M20: live sending, the Send Governor's rules, fallback and deliverability.
+    { id: 'sending', label: t('sending.nav'), href: '/settings/sending', permission: 'channels:view' },
     // M00 system test (R3 #7): the country packs and "Check a message".
     { id: 'country-packs', label: t('countryPacks.nav'), href: '/settings/country-packs', permission: 'country-packs:view' },
     // M01-01, M01-04: the company's contact fields and privacy notices.

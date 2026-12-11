@@ -3,6 +3,7 @@ import { brevoAdapter } from './brevo.js';
 import { mailgunAdapter } from './mailgun.js';
 import { sendgridAdapter } from './sendgrid.js';
 import { sesAdapter } from './ses.js';
+import { resendAdapter } from './resend.js';
 import { mockAdapter, smtpAdapter } from './smtp.js';
 import type { EmailProviderAdapter, ProviderKind } from './types.js';
 
@@ -13,6 +14,7 @@ export const ADAPTERS: Record<ProviderKind, EmailProviderAdapter> = {
   brevo: brevoAdapter,
   mailgun: mailgunAdapter,
   smtp: smtpAdapter,
+  resend: resendAdapter,
 };
 
 export function adapterFor(kind: ProviderKind): EmailProviderAdapter {
@@ -28,4 +30,6 @@ export const DEFAULT_LIMITS: Record<ProviderKind, { perSecond: number; perDay: n
   brevo: { perSecond: 10, perDay: 100_000 },
   mailgun: { perSecond: 10, perDay: 100_000 },
   smtp: { perSecond: 2, perDay: 2_000 },
+  // M20-01: a new Resend account's sending is limited (2 per second on the API).
+  resend: { perSecond: 2, perDay: 3_000 },
 };

@@ -71,8 +71,17 @@ describe('Real-time segments (M21-06)', () => {
         JSON.stringify(summary),
       ]),
     );
+  // M20 builder: other test files deliver the same subscriber at the same time (the cursor is taken
+  // with SKIP LOCKED), so an empty round may only mean "busy elsewhere": try a few more times.
   const deliver = async () => {
-    for (let round = 0; round < 500; round += 1) if (!(await app.get(EventLogService).deliver(['segments.realtime'])).delivered) return;
+    let empty = 0;
+    for (let round = 0; round < 500 && empty < 10; round += 1) {
+      if ((await app.get(EventLogService).deliver(['segments.realtime'])).delivered) empty = 0;
+      else {
+        empty += 1;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
   };
   const timeline = (id: string, segmentId: string) =>
     asAdmin(async (admin) => (await admin.query(`SELECT type FROM contacts.events WHERE contact_id = $1 AND summary->>'segmentId' = $2 ORDER BY seq`, [id, segmentId])).rows.map((row) => row.type));

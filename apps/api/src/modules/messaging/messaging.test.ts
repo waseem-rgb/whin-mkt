@@ -114,7 +114,7 @@ describe('WhatsApp and SMS providers (M07-09)', () => {
     expect(stored.secrets_encrypted).not.toContain('kids-app-secret');
     const before = delivery.captured.length;
     const test = (await owner.post(`/v1/messaging/channels/${kids}/whatsapp/providers/primary/test`).expect(200)).body;
-    expect(test).toMatchObject({ ok: false, reason: 'live_test_off' });
+    expect(test).toMatchObject({ ok: false, reason: 'live_sending_off' });
     expect(delivery.captured.length).toBe(before);
     const entries = await audits('messaging_provider', view.id);
     expect(entries.map((entry) => entry.action)).toEqual(['create', 'test']);

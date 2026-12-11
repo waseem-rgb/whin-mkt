@@ -9,6 +9,7 @@
 //    every channel calls — country pack rules: consent for email, unsubscribe link on promotional
 //    email…). Its answer comes back per recipient (`compliance`) to be stored with the message.
 // It also gives the limits sending must keep (configured, with the warm-up ceiling).
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
@@ -74,7 +75,7 @@ const SIMULATIONS: Record<string, { type: EventType; bounce?: 'hard' | 'soft'; u
 };
 export const SIMULATION_TYPES = Object.keys(SIMULATIONS);
 
-const PROVIDER_NAMES: Record<string, string> = { mock: 'Mock provider', ses: 'Amazon SES', sendgrid: 'SendGrid', brevo: 'Brevo', mailgun: 'Mailgun', smtp: 'SMTP' };
+const PROVIDER_NAMES: Record<string, string> = { mock: 'Mock provider', ses: 'Amazon SES', sendgrid: 'SendGrid', brevo: 'Brevo', mailgun: 'Mailgun', smtp: 'SMTP', resend: 'Resend' };
 
 @Injectable()
 export class SendingGateService {
@@ -86,6 +87,7 @@ export class SendingGateService {
     @Inject(ChannelsService) private readonly channels: ChannelsService,
     @Inject(EmailEventsService) private readonly events: EmailEventsService,
     @Inject(EMAIL_DELIVERY) private readonly delivery: EmailDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   /** The gate. Reads only; the caller records the send (and its audit entry). */
@@ -222,6 +224,7 @@ export class SendingGateService {
       };
       try {
         if (config.mode === 'mock') messageId = (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId;
+        else if (!(await this.live.allowed(company.tenantId))) failure = LIVE_SENDING_OFF;
         else {
           const adapter = adapterFor(config.provider);
           const credentials = this.channels.credentialsOf(config);
