@@ -185,6 +185,16 @@ export class MessagingChannelsService {
       if (entity && before.localEntity && entity.entityName === before.localEntity.entityName && entity.tradeLicence === before.localEntity.tradeLicence) {
         sender = { ...sender, localEntity: before.localEntity };
       }
+      // M20-03: a sender name kept with the same type keeps its registration; a new or retyped one starts unregistered.
+      if (sender.headers) {
+        sender = {
+          ...sender,
+          headers: sender.headers.map((header) => {
+            const old = before.headers?.find((item) => item.name.toUpperCase() === header.name.toUpperCase() && item.type === header.type);
+            return old?.registration ? { ...header, registration: old.registration } : header;
+          }),
+        };
+      }
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO messaging.channel_settings (brand_id, channel, sender, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)
          ON CONFLICT (tenant_id, brand_id, channel) DO UPDATE SET sender = EXCLUDED.sender, updated_by = EXCLUDED.updated_by, updated_at = now() RETURNING id`,
@@ -216,6 +226,36 @@ export class MessagingChannelsService {
         record: { type: 'messaging_sender', id: rows[0]!.id, label: `${brand.name} · sms` },
         before: { localEntity: sender.localEntity.status },
         after: { localEntity: status, tradeLicence: sender.localEntity.tradeLicence, entityName: sender.localEntity.entityName, register: 'mock' },
+      });
+    });
+    return this.get(company, brandId);
+  }
+
+  /**
+   * M20-03: a sender ID's registration. "register" files it (pending); "approved" / "rejected" record
+   * the answer — on this computer the practice register gives it (any name), live it is what the
+   * provider / TRA answered, recorded by a person (WD-305). Audited (sender_id).
+   */
+  async senderRegistration(company: CompanyContext, brandId: string, body: unknown, practice: boolean, now = new Date()): Promise<BrandMessagingView> {
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    const action = input.action;
+    if (action !== 'register' && action !== 'approved' && action !== 'rejected') throw ApiError.invalidFields([{ field: 'action', code: action === undefined ? 'field_required' : 'invalid_choice' }]);
+    const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim().slice(0, 300) : null;
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const brand = await this.brand(client, company, brandId);
+      const sender = await this.sender(client, brandId, 'sms');
+      const header = sender.headers?.find((item) => item.name.toUpperCase() === name.toUpperCase());
+      if (!header) throw ApiError.invalidFields([{ field: 'name', code: name ? 'invalid_choice' : 'field_required' }]);
+      if (action !== 'register' && header.registration?.status !== 'pending') throw new ApiError(409, 'sms_sender_not_pending');
+      const registration = { status: action === 'register' ? 'pending' : action, changedAt: now.toISOString(), reason: action === 'rejected' ? (reason ?? 'rejected') : null, source: practice ? 'practice' : 'manual' } as const;
+      const next = { ...sender, headers: sender.headers!.map((item) => (item === header ? { ...item, registration } : item)) };
+      const { rows } = await client.query<{ id: string }>(`UPDATE messaging.channel_settings SET sender = $3, updated_by = $4, updated_at = now() WHERE brand_id = $1 AND channel = $2 RETURNING id`, [brandId, 'sms', JSON.stringify(next), company.userId]);
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'sender_id', id: rows[0]!.id, label: `${brand.name} · ${header.name}` },
+        before: { registration: header.registration?.status ?? 'not_registered' },
+        after: { registration: registration.status, reason: registration.reason, source: registration.source },
       });
     });
     return this.get(company, brandId);
@@ -394,7 +434,7 @@ function senderAudit(sender: ChannelSender): Record<string, string | null> {
   const { headers, localEntity, ...rest } = sender;
   return {
     ...Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value ?? null])),
-    ...(headers ? { headers: headers.map((header) => `${header.name}:${header.type}${header.dltHeaderId ? `:${header.dltHeaderId}` : ''}`).join(', ') } : {}),
+    ...(headers ? { headers: headers.map((header) => `${header.name}:${header.type}${header.dltHeaderId ? `:${header.dltHeaderId}` : ''}${header.registration ? `:${header.registration.status}` : ''}`).join(', ') } : {}),
     ...(localEntity ? { localEntity: `${localEntity.entityName} · ${localEntity.tradeLicence} · ${localEntity.status}` } : {}),
   };
 }

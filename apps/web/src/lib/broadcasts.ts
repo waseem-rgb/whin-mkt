@@ -15,7 +15,7 @@ export const recipientStatusKey = (status: string) => `broadcasts.recipient.${st
 export const deliveryKey = (status: string) => `broadcasts.delivery.${status}` as MessageKey;
 export const reasonCodeKey = (code: string) => `broadcasts.reason.${code.replace(/_/g, '-')}` as MessageKey;
 
-export type SmsHeader = { name: string; type: 'promotional' | 'transactional' | 'service'; dltHeaderId?: string };
+export type SmsHeader = { name: string; type: 'promotional' | 'transactional' | 'service'; dltHeaderId?: string; /** M20-03 */ registration?: { status: 'pending' | 'approved' | 'rejected'; changedAt: string; reason?: string | null; source: 'practice' | 'manual' } };
 export type LocalEntityView = { status: 'not_verified' | 'verified' | 'failed'; entityName: string };
 
 export type BroadcastOptions = {

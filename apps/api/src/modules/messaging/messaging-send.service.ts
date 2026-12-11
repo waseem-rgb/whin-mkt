@@ -9,6 +9,7 @@
 //    provider id and the cost are stored with the message (messaging.messages), and audited.
 // Today the only caller is "Send a test" in Settings › Channels; broadcasts (M07-03) and journeys
 // call `send` the same way.
+import { isMarketing } from '../channels/governor-rules.js';
 import { GovernorService } from '../channels/governor.service.js';
 import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomUUID } from 'node:crypto';
@@ -183,6 +184,18 @@ export class MessagingSendService {
       compliance.decision = 'block';
       // M20-11: refused after the Governor admitted it: it does not count.
       if (compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
+    }
+    // M20-03 (WD-305): a UAE promotional SMS goes only from a sender ID whose registration is approved.
+    if (request.channel === 'sms' && compliance.pack === 'AE' && isMarketing(request.category)) {
+      const name = sender.senderId ?? '';
+      const header = stored.headers?.find((item) => item.name.toUpperCase() === name.toUpperCase());
+      if (header?.registration?.status !== 'approved') {
+        const params = { sender: name || '–', status: header?.registration?.status ?? 'not_registered' };
+        const text = guardTexts('sms_sender_not_approved', params);
+        compliance.reasons.push({ code: 'sms_sender_not_approved', rule: 'guard.sender_registration', outcome: 'block', params, text, message: text[language] });
+        compliance.decision = 'block';
+        if (compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
+      }
     }
     return { compliance, sender, configs, company, request };
   }

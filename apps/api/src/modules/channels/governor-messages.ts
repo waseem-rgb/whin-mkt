@@ -22,6 +22,12 @@ export const GOVERNOR_MESSAGES = {
     ar: 'إنها ساعات الهدوء لهذا الشخص ({start}–{end} بتوقيت {timeZone}). تنتظر الرسالة حتى {nextAllowedLocal} بتوقيته.',
     hi: 'इस व्यक्ति के लिए शांत समय है ({start}–{end}, {timeZone})। संदेश उनके समय {nextAllowedLocal} तक रुकेगा।',
   },
+  // M20-03: not the Governor's, but a channel rule kept with the M20 reasons.
+  sms_sender_not_approved: {
+    en: 'The sender ID {sender} is not approved for promotional SMS in the UAE (registration: {status}). Register it and wait for approval.',
+    ar: 'معرّف المرسل {sender} غير معتمد للرسائل القصيرة الترويجية في الإمارات (التسجيل: {status}). سجّله وانتظر الاعتماد.',
+    hi: 'सेंडर आईडी {sender} UAE में प्रमोशनल SMS के लिए स्वीकृत नहीं है (पंजीकरण: {status})। इसे पंजीकृत करें और स्वीकृति का इंतज़ार करें।',
+  },
   governor_duplicate: {
     en: 'The same message already went to this person in the last {hours} hours. It is not sent twice.',
     ar: 'أُرسلت الرسالة نفسها إلى هذا الشخص خلال آخر {hours} ساعة. لا تُرسل مرتين.',

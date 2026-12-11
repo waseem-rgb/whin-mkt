@@ -92,5 +92,16 @@
   "messaging.field.sourceNumber": "ऐप का WhatsApp नंबर",
   "messaging.field.integratedNumber": "जुड़ा हुआ WhatsApp नंबर",
   "messaging.field.apiKey": "API कुंजी (या SMS पासवर्ड)",
-  "messaging.field.authKey": "प्रमाणीकरण कुंजी"
+  "messaging.field.authKey": "प्रमाणीकरण कुंजी",
+  "sending.senderId.registration": "पंजीकरण",
+  "sending.senderId.status.notRegistered": "पंजीकृत नहीं",
+  "sending.senderId.status.pending": "स्वीकृति की प्रतीक्षा",
+  "sending.senderId.status.approved": "स्वीकृत",
+  "sending.senderId.status.rejected": "अस्वीकृत",
+  "sending.senderId.register": "पंजीकृत करें",
+  "sending.senderId.approve": "स्वीकृति दर्ज करें",
+  "sending.senderId.reject": "अस्वीकृति दर्ज करें",
+  "sending.senderId.done.register": "सेंडर आईडी पंजीकरण के लिए भेजी गई।",
+  "sending.senderId.done.approved": "स्वीकृति दर्ज हुई।",
+  "sending.senderId.done.rejected": "अस्वीकृति दर्ज हुई।"
 }

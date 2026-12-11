@@ -11,6 +11,11 @@ export const CHANNEL_MESSAGES = {
     ar: 'اكتب اسم الشركة كما هو معروض تمامًا لتشغيل الإرسال الفعلي.',
     hi: 'लाइव भेजना चालू करने के लिए कंपनी का नाम ठीक वैसे ही लिखें जैसा दिखाया गया है।',
   },
+  sms_sender_not_pending: {
+    en: 'Only a sender ID waiting for approval can be approved or rejected. Register it first.',
+    ar: 'لا يمكن اعتماد أو رفض معرّف المرسل إلا إذا كان بانتظار الاعتماد. سجّله أولًا.',
+    hi: 'सिर्फ़ स्वीकृति की प्रतीक्षा वाली सेंडर आईडी ही स्वीकृत या अस्वीकृत की जा सकती है। पहले इसे पंजीकृत करें।',
+  },
   live_sending_off: {
     en: 'Live sending is switched off for this company, so no real provider was called. An Owner can switch it on in Settings › Sending.',
     ar: 'الإرسال الفعلي متوقف لهذه الشركة، لذلك لم يُستدعَ أي مزوّد حقيقي. يمكن للمالك تشغيله من الإعدادات › الإرسال.',
