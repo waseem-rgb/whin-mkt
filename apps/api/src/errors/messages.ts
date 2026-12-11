@@ -601,6 +601,16 @@ const MESSAGES = {
     ar: 'مصدر البيانات هذا مُلغى بالفعل.',
     hi: 'यह डेटा स्रोत पहले ही रद्द हो चुका है।',
   },
+  unmerge_done: {
+    en: 'This merge was already undone.',
+    ar: 'تم التراجع عن هذا الدمج بالفعل.',
+    hi: 'यह मर्ज पहले ही पलटा जा चुका है।',
+  },
+  unmerge_later_merge: {
+    en: 'This merge cannot be undone: a later merge involving the same people must be undone first.',
+    ar: 'لا يمكن التراجع عن هذا الدمج: يجب أولًا التراجع عن دمج لاحق يشمل الأشخاص أنفسهم.',
+    hi: 'यह मर्ज पलटा नहीं जा सकता: पहले उन्हीं लोगों वाला बाद का मर्ज पलटें।',
+  },
   identity_match_closed: {
     en: 'This possible match was already decided or no longer applies.',
     ar: 'تم البت في هذا التطابق المحتمل بالفعل أو لم يعد ينطبق.',

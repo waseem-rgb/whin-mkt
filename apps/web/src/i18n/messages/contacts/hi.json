@@ -146,6 +146,8 @@
   "contacts.event.note": "नोट",
   "contacts.event.crm-synced": "CRM से सिंक हुआ",
   "contacts.event.merged": "दूसरे संपर्क से मिलाया गया",
+  "contacts.event.merged-into": "दूसरे संपर्क में मर्ज किया गया",
+  "contacts.event.unmerged": "मर्ज पलटा गया",
   "contacts.event.created": "संपर्क बनाया गया",
   "contacts.event.other": "गतिविधि",
   "contacts.crm.notLinkedTitle": "कोई CRM जुड़ा नहीं",

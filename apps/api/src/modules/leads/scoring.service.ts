@@ -110,6 +110,10 @@ export class ScoringService implements OnModuleInit {
       },
     });
     this.intake.onActivity((client, tenantId, contactId, now) => this.scoreContact(client, tenantId, contactId, now, 'activity'));
+    // M21-04: after a merge or unmerge, both people are scored again (their actions moved).
+    this.contacts.onMergeChange(async (client, tenantId, contactIds) => {
+      for (const contactId of contactIds) await this.scoreContact(client, tenantId, contactId, new Date(), 'recompute');
+    });
   }
 
   // ------------------------------------------------------------------ models (Settings › Lead scoring)

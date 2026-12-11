@@ -72,6 +72,22 @@ Result: Pending
 
 ---
 
+## M21-04 · Merge and unmerge, reversible and audited
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | Add Sara (`sara.test@example.in`, WhatsApp `9700011122`, no phone, Pune, tag `vip`) and Sarah (`sarah.test@example.in`, phone `9700011122`, Delhi, tag `webinar`). On Sarah: add a note on the timeline, record email consent **given**, and add her to a static list. | Saved. | | |
+| 4.2 | **Audience → Possible duplicates**: the pair is listed (same phone). Click **Keep Sara** and confirm. | Sara has Sarah's phone, both tags, Sarah's note and the list; Sara's email consent shows **given** (copied). Sarah is archived ("Merged into…"). | | |
+| 4.3 | Open Sara → **Merge history**. | One entry: "Merged into this profile: Sarah", Merged, how and when, by you, "Moved: … timeline events, … identifiers, 1 lists; 1 consent records copied", and **Undo merge**. Sarah's own page shows "This profile was merged into Sara" with no Undo. Sarah's timeline shows "Merged into another contact". | | |
+| 4.4 | Change Sara's city to Mumbai. Record WhatsApp consent **withdrawn** on Sara. | Saved. | | |
+| 4.5 | Sign in as the viewer and try to open Sara. | No access (no contacts:view). | | |
+| 4.6 | As the owner, Sara → **Undo merge**, read the confirmation, confirm. | "Sarah is a separate contact again." and "Changed since the merge and kept: City". Sara: Mumbai, no phone, tag `vip` only, email consent **withdrawn** (the copied "given" was Sarah's; Sara had no earlier choice). Sarah: active again, Delhi, her phone, tag `webinar`, her note and the list back, email **given**, WhatsApp **withdrawn** (the withdrawal after the merge counts for both). Both timelines show "Merge undone". | | |
+| 4.7 | **Settings → Audit log**. | A merge entry for Sara, and unmerge entries for Sara and Sarah. The copied consent records are still in Sara's consent history. | | |
+| 4.8 | Add Anil, Bina and Chet. Merge Anil into Bina, then Chet into Bina. In Bina's Merge history try to undo the Anil merge. | No Undo button on it: "Undo the later merge with Chet first." Undo Chet's merge, then Anil's: both work. | | |
+| 4.9 | Merge a pair from **Possible matches** (M21-03 step 3.8) and undo it from the survivor's Merge history. | The history says "From possible matches"; after the undo the pair is not suggested again. | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -79,6 +95,7 @@ Result: Pending
 | Settings → Data sources | | | | | | | | |
 | Audience → Possible matches | | | | | | | | |
 | Contact → Identity card | | | | | | | | |
+| Contact → Merge history | | | | | | | | |
 
 ## Sign-off
 
