@@ -1,17 +1,19 @@
 // M24 (`pnpm --filter @whin-mkt/api predict:sample`): sample customers for hand-testing the
 // predictions on localhost. Adds 300 customers to Lotus Retail (India, INR) with two years of
 // simulated purchases and profiling consent (the last 10 without it), so lifetime value and the other
-// models have enough data. Then sign in as the Lotus Owner and press Recompute now on Predictions.
+// models have enough data. Purchases name a product (kurtas go with dupattas, sarees with blouses…)
+// and every third customer mostly buys with a coupon. Then sign in as the Lotus Owner and press Recompute now on Predictions.
 // Development database only (refused in production); running it again adds nothing.
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { simulateCustomers } from '../src/modules/predictive/simulate.ts';
+import { random, simulateCustomers } from '../src/modules/predictive/simulate.ts';
 import { databaseUrls, loadLocalEnv, refuseInProduction } from './db-config.ts';
 import { LOTUS_ID } from './seed.ts';
 
 const DAY = 86_400_000;
 const COUNT = 300;
 const TAG = 'Sample M24';
+const PAIRS = [['Cotton Kurta', 'Dupatta'], ['Silk Saree', 'Blouse'], ['Bedsheet', 'Pillow Covers'], ['Table Lamp', 'Bulb Pack']];
 
 async function main(): Promise<void> {
   loadLocalEnv();
@@ -30,6 +32,7 @@ async function main(): Promise<void> {
     const endDay = Math.floor(Date.now() / DAY) - 1;
     const histories = simulateCustomers({ customers: COUNT, seed: 2024, endDay, spanDays: 730, r: 0.8, alpha: 10, a: 0.9, b: 3, p: 5, q: 4, v: 3000 });
     let purchases = 0;
+    const dice = random(2025);
     for (const [index, history] of histories.entries()) {
       const id = randomUUID();
       const created = new Date(history[0]!.day * DAY - 20 * DAY);
@@ -39,8 +42,12 @@ async function main(): Promise<void> {
       );
       await client.query(`INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at) VALUES ($1, 'email', 'given', 'import', $2)`, [id, created]);
       if (index < COUNT - 10) await client.query(`INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at) VALUES ($1, 'profiling', 'given', 'import', $2)`, [id, created]);
-      for (const purchase of history) {
-        await client.query(`INSERT INTO contacts.events (contact_id, type, occurred_at, source, amount, currency) VALUES ($1, 'purchase', $2, 'store', $3::numeric, 'INR')`, [id, new Date(purchase.day * DAY + 11 * 3_600_000), purchase.amount.toFixed(2)]);
+      const pair = PAIRS[index % PAIRS.length]!;
+      for (const [n, purchase] of history.entries()) {
+        const product = n % 3 === 2 ? PAIRS[(index + 1) % PAIRS.length]![0]! : pair[n % 2]!;
+        const coupon = dice() < (index % 3 === 0 ? 0.8 : 0.1) ? 'FESTIVE10' : null;
+        const summary = coupon ? { item: product, coupon } : { item: product };
+        await client.query(`INSERT INTO contacts.events (contact_id, type, occurred_at, source, amount, currency, summary) VALUES ($1, 'purchase', $2, 'store', $3::numeric, 'INR', $4)`, [id, new Date(purchase.day * DAY + 11 * 3_600_000), purchase.amount.toFixed(2), summary]);
         purchases += 1;
       }
     }

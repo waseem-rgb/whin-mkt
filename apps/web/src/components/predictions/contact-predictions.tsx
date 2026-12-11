@@ -2,10 +2,10 @@
 
 import { Amount, Card, FactList, StatusChip } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
-import { formatDateTime } from '@/i18n/dates';
+import { formatDate, formatDateTime } from '@/i18n/dates';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
-import { CLV_BAND_TONE, type ContactPredictions, percent } from '@/lib/predictions';
+import { CLV_BAND_TONE, type ContactPredictions, DISCOUNT_TONE, NEXT_TONE, percent } from '@/lib/predictions';
 
 /** M24 on the profile: the person's predicted values (profiling consent only), or why there are none. */
 export function ContactPredictionsCard(props: { predictions: ContactPredictions | null; timeZone: string; grouping: Grouping }) {
@@ -33,6 +33,58 @@ export function ContactPredictionsCard(props: { predictions: ContactPredictions 
             ]}
           />
         </>
+      )}
+      {value.profilingConsent && (value.nextPurchase || value.affinity || value.discount) && (
+        <FactList
+          facts={[
+            ...(value.nextPurchase
+              ? [
+                  {
+                    id: 'next',
+                    label: t('predict.contact.next'),
+                    value: (
+                      <span className="predict-inline">
+                        {t('predict.contact.nextText', { on: formatDate(t, value.nextPurchase.on, 'UTC'), from: formatDate(t, value.nextPurchase.from, 'UTC'), to: formatDate(t, value.nextPurchase.to, 'UTC') })}
+                        <StatusChip tone={NEXT_TONE[value.nextPurchase.status]}>{t(`predict.next.status.${value.nextPurchase.status}` as MessageKey)}</StatusChip>
+                      </span>
+                    ),
+                  },
+                  { id: 'gap', label: t('predict.contact.gap'), value: t('predict.next.days', { days: value.nextPurchase.gapDays }) },
+                ]
+              : []),
+            ...(value.affinity?.favourite ? [{ id: 'favourite', label: t('predict.contact.favourite'), value: <bdi>{value.affinity.favourite}</bdi> }] : []),
+            ...(value.affinity && value.affinity.suggestions.length
+              ? [
+                  {
+                    id: 'likely',
+                    label: t('predict.contact.likely'),
+                    value: (
+                      <ul className="predict-list">
+                        {value.affinity.suggestions.map((one) => (
+                          <li key={one.product}>
+                            <bdi>{t('predict.contact.because', { product: one.product, because: one.because.join(', ') })}</bdi>
+                          </li>
+                        ))}
+                      </ul>
+                    ),
+                  },
+                ]
+              : []),
+            ...(value.discount
+              ? [
+                  {
+                    id: 'discount',
+                    label: t('predict.contact.discount'),
+                    value: (
+                      <StatusChip tone={DISCOUNT_TONE[value.discount.band]}>
+                        {t('predict.contact.discountText', { band: t(`predict.discount.band.${value.discount.band}` as MessageKey), discounted: value.discount.discounted, purchases: value.discount.purchases })}
+                      </StatusChip>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
       )}
     </Card>
   );

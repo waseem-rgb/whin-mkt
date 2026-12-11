@@ -30,16 +30,33 @@ export type ValueModel<M = Record<string, unknown>> = {
   refusal: Refusal | null;
 };
 export type ClvBand = 'top' | 'middle' | 'low';
+export type NextMetrics = { people: number; typicalGapDays: number; holdout: { cutoff: string; days: number; judged: number; hitRate: number; baselineHitRate: number; meanErrorDays: number | null } };
+export type AffinityMetrics = { customers: number; products: number; holdout: { judged: number; hitRate: number; baselineHitRate: number } };
+export type DiscountMetrics = { purchases: number; discounted: number; companyShare: number; holdout: { cutoff: string; days: number; judged: number; auc: number | null } };
+export type DiscountBand = 'high' | 'medium' | 'low';
+export type NextStatus = 'upcoming' | 'overdue';
 export type PredictionsOverview = {
   currency: string;
-  models: { clv: ValueModel<ClvMetrics> | null };
+  models: { clv: ValueModel<ClvMetrics> | null; next_purchase: ValueModel<NextMetrics> | null; affinity: ValueModel<AffinityMetrics> | null; discount: ValueModel<DiscountMetrics> | null };
   clv: { bands: Record<ClvBand, number>; total12m: string; top: { id: string; name: string | null; spend12m: string; pAlive: number; purchases12m: number; band: ClvBand }[] | null };
+  nextPurchase: { due30: number; overdue: number; soon: { id: string; name: string | null; on: string; from: string; to: string; status: NextStatus }[] | null };
+  affinity: { pairs: { a: string; b: string; customers: number; lift: number }[] };
+  discount: { bands: Record<DiscountBand, number> };
   can: { recompute: boolean; seeContacts: boolean };
 };
 export type ContactClv = { currency: string; pAlive: number; purchases12m: number; valuePerPurchase: string; spend12m: string; band: ClvBand; inputs: { x: number; recencyWeeks: number; ageWeeks: number; avgValue: number | null }; computedAt: string };
-export type ContactPredictions = { profilingConsent: boolean; models: Record<string, 'fitted' | 'refused' | null>; clv: ContactClv | null };
+export type ContactPredictions = {
+  profilingConsent: boolean;
+  models: Record<string, 'fitted' | 'refused' | null>;
+  clv: ContactClv | null;
+  nextPurchase?: { on: string; from: string; to: string; status: NextStatus; gapDays: number } | null;
+  affinity?: { favourite: string | null; suggestions: { product: string; score: number; lift: number; because: string[] }[] } | null;
+  discount?: { share: number; band: DiscountBand; purchases: number; discounted: number } | null;
+};
 
 export const CLV_BAND_TONE: Record<ClvBand, Tone> = { top: 'success', middle: 'info', low: 'neutral' };
+export const NEXT_TONE: Record<NextStatus, Tone> = { upcoming: 'info', overdue: 'warning' };
+export const DISCOUNT_TONE: Record<DiscountBand, Tone> = { high: 'warning', medium: 'info', low: 'neutral' };
 export const OUTCOME_TONE: Record<'fitted' | 'refused', Tone> = { fitted: 'success', refused: 'warning' };
 
 /** A share 0–1 as a whole percentage. */

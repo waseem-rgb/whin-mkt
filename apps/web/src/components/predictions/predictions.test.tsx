@@ -39,7 +39,13 @@ const fitted: PredictionsOverview = {
         holdout: { cutoff: '2026-06-14', days: 180, customers: 200, predictedPurchases: 310.4, actualPurchases: 298, purchasesErrorPct: 4.2, mae: 0.81, baselineMae: 1.02, predictedSpend: '930000.00', actualSpend: '901000.00', spendErrorPct: 3.2 },
       },
     },
+    next_purchase: { ...base, outcome: 'fitted', refusal: null, metrics: { people: 150, typicalGapDays: 42, holdout: { cutoff: '2026-06-14', days: 180, judged: 60, hitRate: 0.62, baselineHitRate: 0.41, meanErrorDays: 9.5 } } },
+    affinity: { ...base, outcome: 'fitted', refusal: null, metrics: { customers: 200, products: 12, holdout: { judged: 40, hitRate: 0.55, baselineHitRate: 0.3 } } },
+    discount: { ...base, outcome: 'refused', metrics: null, refusal: { code: 'too_few_discounted_purchases', have: 3, need: 10 } },
   },
+  nextPurchase: { due30: 21, overdue: 9, soon: [{ id: 'c2', name: 'Ravi Kumar', on: '2026-12-20', from: '2026-12-10', to: '2026-12-30', status: 'upcoming' }] },
+  affinity: { pairs: [{ a: 'Blue Kurta', b: 'Dupatta', customers: 14, lift: 3.2 }] },
+  discount: { bands: { high: 0, medium: 0, low: 0 } },
   clv: { bands: { top: 48, middle: 120, low: 72 }, total12m: '2450000.00', top: [{ id: 'c1', name: 'Meera Rao', spend12m: '84000.00', pAlive: 0.93, purchases12m: 7.2, band: 'top' }] },
   can: { recompute: true, seeContacts: true },
 };
@@ -60,7 +66,7 @@ describe('Predictions (M24-01)', () => {
   });
 
   it('a refused model says what is missing, in Arabic too; recompute updates the page', async () => {
-    const overview = { ...fitted, models: { clv: refused as PredictionsOverview['models']['clv'] }, clv: { bands: { top: 0, middle: 0, low: 0 }, total12m: '0.00', top: [] } };
+    const overview = { ...fitted, models: { ...fitted.models, clv: refused as PredictionsOverview['models']['clv'] }, clv: { bands: { top: 0, middle: 0, low: 0 }, total12m: '0.00', top: [] } };
     const fetchMock = vi.fn(async () => answer(200, fitted));
     vi.stubGlobal('fetch', fetchMock);
     renderIn('ar', <PredictionsHome overview={overview} timeZone="Asia/Dubai" grouping="international" />);
@@ -71,6 +77,16 @@ describe('Predictions (M24-01)', () => {
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/v1/predictions/recompute'), expect.objectContaining({ method: 'POST' }));
   });
 
+  it('next purchase and products tabs: holdout against the baseline, who is due, pairs, a refused discount model', () => {
+    renderIn('en', <PredictionsHome overview={fitted} timeZone="Asia/Kolkata" grouping="lakh" initialTab="next" />);
+    expect(screen.getByText('62% (using only the company\'s usual gap: 41%)')).toBeTruthy();
+    expect(screen.getAllByText('Ravi Kumar').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Products and discounts' }));
+    expect(screen.getAllByText('Dupatta').length).toBeGreaterThan(0);
+    expect(screen.getByText(/it was in their top 3 for 55% \(suggesting the best sellers: 30%\)/)).toBeTruthy();
+    expect(screen.getByText(/Needs at least 10 purchases that recorded a discount or coupon; there are 3\./)).toBeTruthy();
+  });
+
   it('the profile card: the value with its group, or why there is none', () => {
     const value: ContactPredictions = { profilingConsent: true, models: { clv: 'fitted' }, clv: { currency: 'INR', pAlive: 0.87, purchases12m: 4.25, valuePerPurchase: '3100.00', spend12m: '13175.00', band: 'top', inputs: { x: 5, recencyWeeks: 2, ageWeeks: 40, avgValue: 3000 }, computedAt: '2026-12-10T10:00:00Z' } };
     const { unmount } = renderIn('en', <ContactPredictionsCard predictions={value} timeZone="Asia/Kolkata" grouping="lakh" />);
@@ -78,6 +94,17 @@ describe('Predictions (M24-01)', () => {
     expect(screen.getByText('87%')).toBeTruthy();
     expect(screen.getByText('Top 20%')).toBeTruthy();
     unmount();
+    const more: ContactPredictions = {
+      ...value,
+      nextPurchase: { on: '2026-12-20', from: '2026-12-10', to: '2026-12-30', status: 'overdue', gapDays: 40 },
+      affinity: { favourite: 'Blue Kurta', suggestions: [{ product: 'Dupatta', score: 0.8, lift: 3.1, because: ['Blue Kurta'] }] },
+      discount: { share: 0.7, band: 'high', purchases: 5, discounted: 4 },
+    };
+    const second = renderIn('en', <ContactPredictionsCard predictions={more} timeZone="Asia/Kolkata" grouping="lakh" />);
+    expect(screen.getByText('Dupatta (bought with Blue Kurta)')).toBeTruthy();
+    expect(screen.getByText('Buys mostly on discount: 4 of 5 purchases')).toBeTruthy();
+    expect(screen.getByText('Overdue')).toBeTruthy();
+    second.unmount();
     renderIn('hi', <ContactPredictionsCard predictions={{ profilingConsent: false, models: { clv: 'fitted' }, clv: null }} timeZone="Asia/Kolkata" grouping="lakh" />);
     expect(screen.getByText('कोई पूर्वानुमान नहीं: इस व्यक्ति ने प्रोफ़ाइलिंग की सहमति नहीं दी है।')).toBeTruthy();
   });
