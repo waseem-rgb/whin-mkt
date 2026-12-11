@@ -28,6 +28,8 @@ export function SettingsNav(props: { permissions: readonly string[] }) {
     { id: 'privacy-notices', label: t('notices.nav'), href: '/settings/privacy-notices', permission: 'contacts:view' },
     // M01-05: data-subject rights requests.
     { id: 'privacy-requests', label: t('privacy.nav'), href: '/settings/privacy-requests', permission: 'privacy:manage' },
+    // M21-01: the Events API's sources and write keys.
+    { id: 'data-sources', label: t('cdp.sources.nav'), href: '/settings/data-sources', permission: 'integrations:view' },
     // M02-05: AI & agents (everyone reads; Owners change).
     { id: 'ai', label: t('ai.nav'), href: '/settings/ai' },
     // M17-04: a person's assistant tokens (MCP).

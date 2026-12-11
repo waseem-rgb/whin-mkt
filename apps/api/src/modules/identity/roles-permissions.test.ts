@@ -205,6 +205,11 @@ describe('roles and permissions (M00-05)', () => {
         // M17-04: the MCP endpoint (a person's assistant token is the key; GET only says 405).
         'GET /v1/mcp',
         'POST /v1/mcp',
+        // M21-01: the Events API (a source's write key is the key; OPTIONS answers browsers' CORS).
+        'OPTIONS /v1/public/cdp/events',
+        'OPTIONS /v1/public/cdp/batch',
+        'POST /v1/public/cdp/events',
+        'POST /v1/public/cdp/batch',
       ].sort());
     });
 

@@ -148,5 +148,12 @@
   "audit.type.eventOrder": "टिकट ऑर्डर",
   "audit.type.eventRefund": "टिकट रिफ़ंड",
   "audit.type.eventPaymentSettings": "भुगतान और रसीद की सेटिंग",
-  "audit.type.dataRegion": "डेटा क्षेत्र"
+  "audit.type.dataRegion": "डेटा क्षेत्र",
+  "audit.action.unmerge": "मर्ज वापस लिया",
+  "audit.action.revoke": "रद्द किया",
+  "audit.type.cdpSource": "डेटा स्रोत",
+  "audit.type.identityMatch": "संभावित मिलान",
+  "audit.type.identitySettings": "मिलान सेटिंग्स",
+  "audit.type.account": "अकाउंट",
+  "audit.type.accountMember": "अकाउंट सदस्य"
 }
