@@ -4112,7 +4112,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M23-01-version-required-on-save",
    "startedAt": "2026-12-11",
