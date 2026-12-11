@@ -3285,6 +3285,56 @@ const MESSAGES = {
     ar: 'لا يمكن إعادة تعيين كلمة مرور هذا الحساب إلا على الخادم (أمر المدير).',
     hi: 'इस खाते का पासवर्ड सिर्फ़ सर्वर पर (एडमिन कमांड से) रीसेट हो सकता है।',
   },
+  hub_connector_not_ready: {
+    en: "This connector is coming soon: it cannot be connected yet.",
+    ar: "هذا الموصل قادم قريبًا: لا يمكن ربطه بعد.",
+    hi: "यह कनेक्टर जल्द आ रहा है: इसे अभी जोड़ा नहीं जा सकता।",
+  },
+  hub_wrong_auth: {
+    en: "This connector signs in another way. Use the button shown on its page.",
+    ar: "يسجّل هذا الموصل الدخول بطريقة أخرى. استخدم الزر الظاهر في صفحته.",
+    hi: "यह कनेक्टर दूसरे तरीके से साइन इन करता है। उसके पेज पर दिखाया गया बटन इस्तेमाल करें।",
+  },
+  hub_live_app_missing: {
+    en: "Live sign-in for this connector is not set up on this server yet. Use the practice (mock) mode, or ask the site team to add the provider app.",
+    ar: "تسجيل الدخول المباشر لهذا الموصل غير مُعدّ على هذا الخادم بعد. استخدم وضع التدريب (المحاكاة)، أو اطلب من فريق الموقع إضافة تطبيق المزود.",
+    hi: "इस कनेक्टर का लाइव साइन-इन इस सर्वर पर अभी सेट नहीं है। अभ्यास (मॉक) मोड इस्तेमाल करें, या साइट टीम से प्रोवाइडर ऐप जोड़ने को कहें।",
+  },
+  hub_oauth_state_invalid: {
+    en: "This sign-in link has expired or was already used. Start connecting again.",
+    ar: "انتهت صلاحية رابط تسجيل الدخول هذا أو استُخدم من قبل. ابدأ الربط من جديد.",
+    hi: "यह साइन-इन लिंक समाप्त हो गया है या पहले ही इस्तेमाल हो चुका है। फिर से जोड़ना शुरू करें।",
+  },
+  hub_oauth_code_invalid: {
+    en: "The provider did not confirm the sign-in. Start connecting again.",
+    ar: "لم يؤكد المزود تسجيل الدخول. ابدأ الربط من جديد.",
+    hi: "प्रोवाइडर ने साइन-इन की पुष्टि नहीं की। फिर से जोड़ना शुरू करें।",
+  },
+  hub_not_connected: {
+    en: "Connect this connector first.",
+    ar: "اربط هذا الموصل أولًا.",
+    hi: "पहले यह कनेक्टर जोड़ें।",
+  },
+  hub_no_webhooks: {
+    en: "This connector does not send webhooks.",
+    ar: "هذا الموصل لا يرسل إشعارات ويب.",
+    hi: "यह कनेक्टर वेबहुक नहीं भेजता।",
+  },
+  hub_mapping_duplicate: {
+    en: "Each WHIN-MKT field can be filled by one field only.",
+    ar: "يمكن ملء كل حقل في WHIN-MKT من حقل واحد فقط.",
+    hi: "WHIN-MKT का हर फ़ील्ड सिर्फ़ एक फ़ील्ड से भरा जा सकता है।",
+  },
+  hub_mapping_needs_identifier: {
+    en: "Map an email or a phone field, so people can be matched.",
+    ar: "اربط حقل بريد إلكتروني أو هاتف حتى تتم مطابقة الأشخاص.",
+    hi: "ईमेल या फ़ोन फ़ील्ड मैप करें, ताकि लोगों का मिलान हो सके।",
+  },
+  hub_region_not_allowed: {
+    en: "This provider handles data outside your company's data region. Allow providers outside the region in Settings → Data region, or use the practice (mock) mode.",
+    ar: "يعالج هذا المزود البيانات خارج منطقة بيانات شركتك. اسمح بالمزودين خارج المنطقة من الإعدادات ← منطقة البيانات، أو استخدم وضع التدريب (المحاكاة).",
+    hi: "यह प्रोवाइडर आपकी कंपनी के डेटा क्षेत्र से बाहर डेटा संभालता है। सेटिंग्स → डेटा क्षेत्र में क्षेत्र से बाहर के प्रोवाइडर की अनुमति दें, या अभ्यास (मॉक) मोड इस्तेमाल करें।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

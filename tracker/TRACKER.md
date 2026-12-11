@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 138 of 148 stories done (93%) · To do: 10 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 138
+**Progress:** 138 of 148 stories done (93%) · To do: 9 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 138
 
 ## Modules
 
@@ -30,7 +30,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
-| M22 | Integrations hub | P5 | Not started | 0/10 | ░░░░░░░░░░ 0% | — | — |
+| M22 | Integrations hub | P5 | Building | 0/10 | ░░░░░░░░░░ 0% | — | [guide](../docs/testing/M22-integrations-hub.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -324,13 +324,13 @@ One profile per customer from every source: a public Events API with per-company
 | M21-07 | AI profile summary | Must | M | Done | `story/M21-07-ai-profile-summary` | 2026-12-11 |
 | M21-08 | Speed tests: lookup, real-time refresh, batch | Must | M | Done | `story/M21-08-speed-tests-lookup-real-time-refresh-bat` | 2026-12-11 |
 
-## M22 · Integrations hub — Not started
+## M22 · Integrations hub — Building
 
 One connector framework (OAuth or keys stored encrypted, sync jobs with retries, a field-mapping screen, signed provider webhooks) and the first connectors on it: Salesforce, HubSpot, Zoho and WHIN-CRM live; Shopify, WooCommerce, Magento; Razorpay, Stripe; Zendesk, Freshdesk, Intercom; GA4, Segment; Snowflake, BigQuery, Databricks with reverse ETL and warehouse audiences; Slack and Teams alerts and approvals; a versioned public REST API with scoped keys and a read-only GraphQL; an app marketplace and a partner connector SDK. Every connector has a local mock; live adapters wait for the owner's sandbox accounts.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | To do |  |  |
+| M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | Built | `story/M22-01-connector-framework-connect-sync-with-re` |  |
 | M22-02 | CRM connectors: Salesforce, HubSpot, Zoho; WHIN-CRM live | Must | L | To do |  |  |
 | M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | To do |  |  |
 | M22-04 | Payment connectors: Razorpay and Stripe | Must | L | To do |  |  |
