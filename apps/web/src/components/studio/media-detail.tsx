@@ -1,15 +1,15 @@
 'use client';
 
-import { Breadcrumbs, Button, Card, DataGrid, FactList, PageHeader, SelectField, SideSheet, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
+import { Breadcrumbs, Button, Card, DataGrid, FactList, PageHeader, SelectField, SideSheet, StatusChip, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ContentNav } from '@/components/content/content-nav';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
-import { aspectKey, formatKey, logoPositionKey, type MediaDetail, type MediaSetup, positionKey, rotateKey } from '@/lib/studio';
+import { aspectKey, formatKey, logoPositionKey, type MediaDetail, type MediaSetup, MEDIA_STATUS_TONE, mediaStatusKey, positionKey, rotateKey } from '@/lib/studio';
 import { AiMediaLabel, MediaCheckChip, MediaCheckList } from './media-bits';
 
 /**
@@ -27,6 +27,16 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [edit, setEdit] = useState({ aspect: '', rotate: '0', brightness: '1', contrast: '1', background: '', overlay: String((media.spec.overlay as { text?: string } | null)?.text ?? ''), position: String((media.spec.overlay as { position?: string } | null)?.position ?? 'bottom'), logo: String(media.spec.logo ?? 'none'), instruction: '' });
   const errors = fieldErrors(problem);
+  // A video being rendered: the page follows it.
+  const pending = media.status === 'queued' || media.status === 'rendering';
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => {
+      void api<MediaDetail>(`/v1/studio/media/${media.id}`).then((result) => result.ok && setMedia(result.data));
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [pending, media.id]);
+  const original = media.files.find((file) => file.variant === 'original');
 
   async function act(key: string, path: string, body: unknown, done: string) {
     setBusy(key);
@@ -73,14 +83,34 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
       <PageHeader title={media.name} subtitle={media.brandName} />
       <div className="studio-chips">
         <AiMediaLabel ai={media.ai} withText />
+        {media.status !== 'ready' && <StatusChip tone={MEDIA_STATUS_TONE[media.status]}>{t(mediaStatusKey(media.status))}</StatusChip>}
         <MediaCheckChip checks={media.checks} />
       </div>
       <div className="studio-detail">
         <Card title={t('studio.col.preview')} titleAs="h2">
           {props.player ??
-            (media.previewUrl && (
+            (pending ? (
+              <p className="studio-muted" role="status">{t('studio.videos.rendering')}</p>
+            ) : media.status === 'failed' ? (
+              <p className="studio-error" role="alert">{t('studio.videos.failed')}</p>
+            ) : media.kind === 'voice' && original ? (
+              <figure className="studio-audio">
+                <audio controls preload="none" src={`/api${original.url}&inline=1`} />
+                <figcaption>
+                  <strong>{t('studio.voices.transcript')}</strong>
+                  <p lang={String(media.spec.language ?? '')} dir="auto">{String(media.spec.transcript ?? '')}</p>
+                </figcaption>
+              </figure>
+            ) : media.kind === 'video' && original?.contentType === 'video/mp4' ? (
+              <video className="studio-preview" controls preload="none" poster={`/api/v1/studio/media/${media.id}/file?variant=poster&inline=1`} src={`/api${original.url}&inline=1`} />
+            ) : media.kind === 'video' && original ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="studio-preview" src={`/api${media.previewUrl}`} alt={t('studio.media.alt', { name: media.name })} />
+              <img className="studio-preview" src={`/api${original.url}&inline=1`} alt={t('studio.media.alt', { name: media.name })} />
+            ) : (
+              media.previewUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="studio-preview" src={`/api${media.previewUrl}`} alt={t('studio.media.alt', { name: media.name })} />
+              )
             ))}
           <div className="studio-actions">
             {media.can.edit && (
@@ -127,6 +157,17 @@ export function MediaDetailView(props: { media: MediaDetail; setup: MediaSetup; 
           </Card>
         </div>
       </div>
+      {media.kind === 'video' && Array.isArray(media.spec.scenes) && (
+        <Card title={t('studio.videos.captions')} titleAs="h2">
+          <ol className="studio-list">
+            {(media.spec.scenes as { onScreenText: string; voiceover: string; seconds: number }[]).map((scene, index) => (
+              <li key={index}>
+                <bdi>{scene.voiceover || scene.onScreenText}</bdi> <span className="studio-muted">{t('studio.videos.seconds', { n: scene.seconds })}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
       <Card title={t('studio.media.files')} titleAs="h2">
         <DataGrid
           label={t('studio.media.files')}

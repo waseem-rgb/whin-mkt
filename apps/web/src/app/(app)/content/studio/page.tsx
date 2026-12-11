@@ -3,6 +3,7 @@ import './studio.css';
 import { ErrorState } from '@whinora/whin-ui';
 import { NoAccess } from '@/components/no-access';
 import { ImagesTab } from '@/components/studio/images-tab';
+import { VideosTab } from '@/components/studio/videos-tab';
 import { PiecesTab } from '@/components/studio/pieces-tab';
 import { ProductsTab } from '@/components/studio/products-tab';
 import { StudioHome } from '@/components/studio/studio-home';
@@ -27,6 +28,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
     serverGet<MediaSetup>('/v1/studio/media/setup'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=image'),
   ]);
+  const [videos, scripts] = await Promise.all([serverGet<{ items: Media[] }>('/v1/studio/media?kind=video'), serverGet<{ items: Piece[] }>('/v1/studio/pieces?kind=video_script')]);
   if (!overview || !setup) return <ErrorState title={t('studio.loadFailed')} />;
   const timeZone = session.company?.timeZone ?? 'UTC';
   return (
@@ -36,6 +38,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
         { id: 'pieces', content: <PiecesTab overview={overview} pieces={pieces?.items ?? []} query={query} timeZone={timeZone} /> },
         { id: 'products', content: <ProductsTab overview={overview} grouping={session.company?.numberFormat ?? 'international'} /> },
         { id: 'images', content: <ImagesTab overview={overview} setup={setup} items={images?.items ?? []} timeZone={timeZone} /> },
+        { id: 'videos', content: <VideosTab overview={overview} setup={setup} items={videos?.items ?? []} scripts={scripts?.items ?? []} images={images?.items ?? []} timeZone={timeZone} /> },
       ]}
     />
   );

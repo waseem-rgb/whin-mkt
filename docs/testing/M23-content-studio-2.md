@@ -81,3 +81,23 @@ Before: as the owner open **Settings → Brand kit**, Lotus Home, and set a logo
 | 3.13 | Sign in as the viewer. | Images are listed and open; there is no **Generate image**, **Edit** or **Save to library**. | | |
 | 3.14 | Sign in as the Desert Bloom owner and open an image link of Lotus. | Not found. | | |
 | 3.15 | Arabic, phone width, dark mode. | The page reads right to left; previews fit the screen; nothing overlaps. | | |
+
+## M23-04 · Short videos: reels, UGC-style ads and animated banners
+
+Before: Lotus Home has a brand kit with a logo (as in M23-03). The server uses practice videos (`MEDIA_VIDEO_PROVIDER=practice`, the default on this computer). The background jobs must be running (`pnpm start:all` runs them). In **Pieces**, write one **Video script** for Lotus (any topic) and mark it ready.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | As the marketer open **Content → Studio → Videos**. | A note says "Practice videos: drawn on this server as short animations, no account and no real AI." "No videos yet" (or the list). | | |
+| 4.2 | Press **Make video**: format **Reel 9:16**, start from **A video script piece**, choose your script, keep **Show the logo** ticked, press **Make video**. | "Video queued…" and the video page opens with **Queued** or **In progress** and "The video is being made. This page updates by itself." | | |
+| 4.3 | Wait (up to about a minute). | Without reloading, the page shows a moving picture in the brand colours: each scene's text, the spoken line as a caption at the bottom, the logo on the first and last scene and the **AI-generated** mark on every frame. **Scenes and captions** lists each scene with its seconds. Chips **AI-generated** and a brand check. | | |
+| 4.4 | Back on **Videos**. | The video is listed as **Ready** with its format, length in seconds and **AI-generated**. | | |
+| 4.5 | **Make video** with format **Animated banner 300 × 250**, start from **A few lines**: "Diwali sale" / "Shop now", 3 seconds per scene. | A small 300 × 250 animation (no sound) with both lines. | | |
+| 4.6 | Make a banner with 6 lines and 5 seconds per scene. | Refused: the video is too long for the format (30 s, at most 15 s). Nothing is charged. | | |
+| 4.7 | **Make video** with format **UGC-style ad 9:16**, a few lines, and leave **Photo** empty (or have no studio images). | "Photo for a UGC-style ad" is marked as required. Choose an image made in M23-03: the video uses that picture behind the text. | | |
+| 4.8 | Make a video with the line "The best cushion, guaranteed". | The video is made but the brand check says **Blocked** with "makes a claim the brand has not proven"; there is no **Save to library**. | | |
+| 4.9 | On a ready, passing video press **Save to library**. | Saved, tagged ai-generated; it appears in **Content → Assets**. | | |
+| 4.10 | As the owner open **Settings → AI & agents** usage. | Each video is one media charge at its practice price; nothing for a refused one. | | |
+| 4.11 | As the owner switch the Content agent off; as the marketer press **Make video**. | Refused with the agent-off message. Switch it back on. | | |
+| 4.12 | Sign in as the viewer. | Videos are listed and play; there is no **Make video**. | | |
+| 4.13 | Arabic and Hindi, phone width, dark mode. | Labels translated; the list becomes cards; the video fits the screen. | | |
