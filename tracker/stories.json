@@ -334,7 +334,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One studio for every format: ad copy, blogs, landing pages and video scripts; product descriptions from the catalogue and the connected stores; images generated, edited and resized to every ad format; short videos (reels, UGC-style ads, animated banners) rendered through the job queue; voice-overs in many languages; channel variants from one master message; Tamil, Telugu, Bengali, Marathi and more for generated content with cultural adaptation; drafts inspired by the company's own best-performing content (in-house retrieval); a predicted performance score trained on the company's own sends with an honest holdout; automatic accessibility checks and fixes; and a one-click multi-channel campaign kit in under 60 seconds. Every image, video and voice provider is an adapter behind configuration, off by default, with a local practice provider; generated media are labelled AI, pass the brand checker and count against the company's AI budget.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M23-review.md",
    "handTest": "docs/testing/M23-content-studio-2.md",
    "closedAt": null
