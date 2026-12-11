@@ -50,7 +50,7 @@ export async function seedBuyers(
       purchases.forEach((purchase, n) => {
         const product = options.products?.length ? options.products[(index + n * 3) % options.products.length]! : null;
         const coupon = options.coupons && dice() < (index % 3 === 0 ? 0.8 : 0.1) ? 'SAVE10' : null;
-        events.push({ id, at: new Date(purchase.day * DAY + 11 * 3_600_000), amount: purchase.amount.toFixed(2), product, coupon });
+        events.push({ id, at: new Date(Math.min(purchase.day * DAY + 11 * 3_600_000, now.getTime() - 60_000)), amount: purchase.amount.toFixed(2), product, coupon });
       });
     });
     // updated_at is now (the row is new): exports ordered by change time see them last.

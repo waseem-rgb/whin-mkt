@@ -97,6 +97,7 @@ The sample customers have no messages; to see a fitted model run `pnpm --filter 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 6.1 | On **Predictions** press **Recompute now** (models fitted before this story need it once). Open a sample customer with a top lifetime value and press **Why?** in the **Predictions** card. | "Next 12 months ₹… (the typical customer: ₹…). What made the difference:" followed by four lines such as "+₹12,400 Repeat purchases: 9 (typical 2)" and "−₹3,100 Weeks since the last purchase: 30 (typical 12)". The amounts add up to the difference. | | |
+| 6.1a | Open a lapsed customer with a low lifetime value (bottom of the **Low** band) and press **Why?**. | Value below the typical customer; lines that pull it down show a minus ("−₹…"), and all lines still add up to the (negative) difference. | | |
 | 6.2 | Read the next purchase part. | "Next purchase in about N days (the typical repeat buyer: M)" (or "… overdue"), with three lines in days (usual gap, gaps it is based on, days since the last purchase). | | |
 | 6.3 | Make sure churn scores exist (Autopilot scores, retrain the churn model), then press **Why?** again. | "Risk of leaving N (the average person: M). What moved it:" with lines such as "+14.2 points Days since the last purchase". | | |
 | 6.4 | Switch to Arabic, then Hindi. | The panel is in that language and lays out right to left in Arabic. | | |

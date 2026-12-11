@@ -12,7 +12,7 @@ import type { CompanyContext } from '../identity/session-context.js';
 import { type ClvParams, dayOf } from './clv-rules.js';
 import { type ClvReference, explainClv, explainNext, explainScore, nextInputsOf, type NextReference } from './explain-rules.js';
 import type { NextPurchaseParams } from './next-purchase-rules.js';
-import { money } from './numeric.js';
+import { money, signedMoney } from './numeric.js';
 import { PROFILING_GIVEN } from './predictive.service.js';
 
 @Injectable()
@@ -55,7 +55,7 @@ export class ExplainService {
         const inputs = row.clv_inputs;
         const person: ClvReference = { x: inputs.x, tx: Math.max(0, inputs.ageWeeks - inputs.recencyWeeks), T: inputs.ageWeeks, m: inputs.avgValue };
         const why = explainClv(clvModel.params as unknown as ClvParams, person, typicalCustomer);
-        clv = { currency: row.currency, result: money(why.result), reference: money(why.reference), shares: why.shares.map((share) => ({ ...share, amount: money(share.amount) })) };
+        clv = { currency: row.currency, result: money(why.result), reference: money(why.reference), shares: why.shares.map((share) => ({ ...share, amount: signedMoney(share.amount) })) };
       }
 
       let nextPurchase = null;
