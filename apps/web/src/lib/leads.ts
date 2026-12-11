@@ -7,7 +7,7 @@ export const ACTIONS = ['hand_off', 'accept', 'reject', 'won', 'lost', 'mark_mql
 export type Action = (typeof ACTIONS)[number];
 export const CONTACT_KINDS = ['call', 'email', 'whatsapp', 'sms', 'meeting', 'other'] as const;
 /** Sources wired now; the others are registered seams (shown in filters and rules, marked "coming"). */
-export const WIRED_SOURCES = ['form', 'webhook', 'zapier', 'make', 'csv', 'whatsapp', 'conversation', 'score', 'manual', /* M08-06, M08-08 */ 'ad_meta', 'ad_google', 'ad_linkedin', 'click_to_whatsapp', 'missed_call', /* M18-02 */ 'business_finder', /* M08-07 */ 'site_indiamart', 'site_justdial', 'site_sulekha', 'site_ninetynineacres', 'site_magicbricks', 'site_housing', 'site_bayut', 'site_propertyfinder', 'site_dubizzle', 'directory', /* M12-03 */ 'social'] as const;
+export const WIRED_SOURCES = ['form', 'webhook', 'zapier', 'make', 'csv', 'whatsapp', 'conversation', 'score', 'manual', /* M08-06, M08-08 */ 'ad_meta', 'ad_google', 'ad_linkedin', 'click_to_whatsapp', 'missed_call', /* M18-02 */ 'business_finder', /* M08-07 */ 'site_indiamart', 'site_justdial', 'site_sulekha', 'site_ninetynineacres', 'site_magicbricks', 'site_housing', 'site_bayut', 'site_propertyfinder', 'site_dubizzle', 'directory', /* M12-03 */ 'social', /* M20-09 */ 'voice_ivr'] as const;
 export const SLA_STATES = ['running', 'due_soon', 'breached', 'met', 'none'] as const;
 export type SlaState = (typeof SLA_STATES)[number];
 export const BASES = ['consent', 'consent_pending', 'service_reply_only'] as const;

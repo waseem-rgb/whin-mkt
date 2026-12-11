@@ -5,6 +5,7 @@ import { type CompanyContext, CurrentAuth, CurrentCompany, Public, type RequestA
 import { ChannelMessagesService } from './channel-messages.service.js';
 import { ChannelProvidersService, channelOf } from './channel-providers.service.js';
 import { RcsService } from './rcs.service.js';
+import { VoiceService } from './voice.service.js';
 
 /**
  * M20-05 (and M20-09, M20-10): the channels kept in channels.* — RCS, voice, direct mail.
@@ -18,6 +19,7 @@ export class ChannelsController {
     @Inject(ChannelProvidersService) private readonly providers: ChannelProvidersService,
     @Inject(ChannelMessagesService) private readonly messages: ChannelMessagesService,
     @Inject(RcsService) private readonly rcs: RcsService,
+    @Inject(VoiceService) private readonly voice: VoiceService,
   ) {}
 
   @Get(':channel/setup')
@@ -49,6 +51,13 @@ export class ChannelsController {
   @RequirePermission('sends:send')
   sendRcs(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
     return this.rcs.sendTest(company, body, auth.user.language);
+  }
+
+  /** M20-09: a test call to one contact (spoken text or a recording, then the menu). */
+  @Post('voice/test-call')
+  @RequirePermission('sends:send')
+  testCall(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.voice.testCall(company, body, auth.user.language);
   }
 
   /** This computer and the test site only: what the provider would report (delivered, read, a reply…). */

@@ -118,6 +118,24 @@ Practice mode only, as the Owner of Desert Bloom (UAE), between 09:00 and 18:00 
 
 ---
 
+## M20-09 · Voice calls with an IVR menu
+
+Sign in as the Owner of Desert Bloom (UAE). Use a time between 09:00 and 18:00 Dubai time for promotional calls.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 9.1 | Open **Settings → Channels → Voice**. For a brand choose provider **Twilio**, leave the fields empty and save. | Account SID and Caller ID are marked as needed. | | |
+| 9.2 | Choose **Practice provider**, caller ID `+97145550101`, save, then **Test connection**. | Status **Connected**. The audit log (type **Channel provider**) has a create and a test entry. | | |
+| 9.3 | **Make a test call** to a contact with a UAE mobile and no calls consent; Arabic, a short text. | The call is **Blocked**: consent for calls is missing. | | |
+| 9.4 | Give the contact calls consent (contact page → Consent). Call again. | The call shows **Ringing**. | | |
+| 9.5 | In the call's row click **Answered**, then **Pressed 1**, then **Pressed 1** again. | One new lead in **Leads** with source "Voice call (key 1)"; the second press makes no second lead. | | |
+| 9.6 | Click **Pressed 2**. | The contact's calls consent is now **Withdrawn** (source: stop). A new test call is blocked. | | |
+| 9.7 | Click **Call ended**. Open the contact's **Timeline**. | One "call completed" entry with its length. | | |
+| 9.8 | Make a promotional test call after 18:00 Dubai time (or to a number on the DNCR list in practice: `+971501079190`). | Blocked: outside calling hours / on the do-not-call registry. | | |
+| 9.9 | Switch the language to Hindi and give an https MP3 link instead of text. | The call is accepted; the row shows the recording link. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.
