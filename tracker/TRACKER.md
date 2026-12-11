@@ -29,7 +29,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
-| M21 | Customer data platform | P5 | Building | 8/8 | ██████████ 100% | — | [guide](../docs/testing/M21-customer-data-platform.md) |
+| M21 | Customer data platform | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -308,7 +308,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | M25-08 | Benchmark question set over 90% right | Must | M | Done | `story/M25-08-benchmark-question-set-over-90-right` | 2026-12-10 |
 | M25-09 | "Why did this happen?" on any chart | Must | M | Done | `story/M25-09-why-did-this-happen-on-any-chart` | 2026-12-10 |
 
-## M21 · Customer data platform — Building
+## M21 · Customer data platform — In review
 
 One profile per customer from every source: a public Events API with per-company write keys and SDKs (JavaScript, iOS, Android, Flutter, React Native), an explainable identity graph with probabilistic matching, reversible and audited merge and unmerge, B2B accounts with buying committees and an account score, real-time segments, an AI profile summary and speed tests against the blueprint's numbers.
 

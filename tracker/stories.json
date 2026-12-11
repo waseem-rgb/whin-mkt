@@ -290,7 +290,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One profile per customer from every source: a public Events API with per-company write keys and SDKs (JavaScript, iOS, Android, Flutter, React Native), an explainable identity graph with probabilistic matching, reversible and audited merge and unmerge, B2B accounts with buying committees and an account score, real-time segments, an AI profile summary and speed tests against the blueprint's numbers.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M21-review.md",
    "handTest": "docs/testing/M21-customer-data-platform.md",
    "closedAt": null
