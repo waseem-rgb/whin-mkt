@@ -66,8 +66,35 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M21-01/03 | Major | Public key + known userId reaches an existing person (ingest.service.ts:160-199): events land on the victim's timeline, the attacker's anonymous id is linked to them, and the caller's own consent flags count; real-time segments and journeys can fire | | Open |
+| 2 | M21-04 | Major | Erasure leaves both people's personal data in contacts.merges (survivor_before, merged_before, survivor_after); breaks DPDP/PDPL erasure | | Open |
+| 3 | M21-01 | Major | Public key can exhaust the company's Events API quota: limits count requests not events (100 per batch), no per-IP limit, no limit before key lookup; the server key gets 429 too | | Open |
+| 4 | M21-07 | Minor | Profile summary number check has its own asciiDigits; misses Persian digits and the Arabic separators; reuse westernDigits | | Open |
+| 5 | M21-06 | Minor | Real-time join handlers fire on setImmediate before commit, also on rollback, and twice on retry | | Open |
+| 6 | M21-06 | Minor | Real-time segment joins lost after a delivery backlog over 10 minutes (REALTIME_REPLAY_MS) | | Open |
+| 7 | M21-03 | Minor | Merge from Possible matches runs in 3 transactions; a failure leaves the contacts merged, the suggestion open and no audit entry | | Open |
+| 8 | M21-07 | Minor | Profile summary can be cached stale: a change between reading the facts and the upsert is overwritten | | Open |
+| 9 | M21-01 | Minor | Erasure leaves waiting cdp.events keyed by the person's user_id, and anonymous identifiers with that user_hint | | Open |
+| 10 | M21-01 | Minor | Data source brand not checked against a brand-limited user's brands | | Open |
+| 11 | M21-01 | Nit | onKept is unused; allowed_origins is browser-only (say so in WD-246) | | Open |
 
 ## Decision
 
 Change the line at the top to `Result: Passed` only when no Blocker or Major issue is open and the hand test has passed.
+
+## Fresh review, 11 Dec 2026 (reviewer who did not build M21)
+
+Verdict: changes needed. M21 is well built, and the targeted tests pass (cdp, unmerge, realtime: 13 of 13). There are 3 major issues: a public key with a known user id reaches an existing person; erasure leaves personal data in merge records; and a public key can use up the whole company's quota.
+
+Checked and found fine:
+- Write keys: 32 random bytes, SHA-256 only, looked up through a SECURITY DEFINER function. One tenant per key; revoking takes effect at once; key changes are audited.
+- Public identify by email or phone never matches or creates a contact.
+- Body, batch and event size limits. Strict patterns, prototype keys refused, personal-data masking, page path only, all queries parameterised.
+- The same-origin exemption covers only the two public CDP routes; signed-in app routes are unchanged.
+- Consent rule: withdrawn or objected always wins; Global Privacy Control and Do-Not-Track are respected.
+- RLS and minimal grants on every new table. SECURITY DEFINER functions are pinned and revoked from PUBLIC.
+- eventlog.from_contact_event is unchanged apart from the two segment events; the down migration restores it.
+- Subscribers and loops use the registry and leases.
+- Merge and unmerge: rows recorded and moved back, locked, refused after a later merge or erasure; consent never more permissive; audited.
+- Profile summary: permissions, brand scope, masking, profiling consent, gateway (region and budget), cache cleared by triggers.
+- EN/AR/HI complete; tokens valid; back-nav entries added; every migration has a down step.
