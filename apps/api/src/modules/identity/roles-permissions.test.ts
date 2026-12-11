@@ -210,6 +210,11 @@ describe('roles and permissions (M00-05)', () => {
         'OPTIONS /v1/public/cdp/batch',
         'POST /v1/public/cdp/events',
         'POST /v1/public/cdp/batch',
+        // M20-04: the SDK's app push token and opened report (write key).
+        'OPTIONS /v1/public/cdp/push-token',
+        'OPTIONS /v1/public/cdp/push-opened',
+        'POST /v1/public/cdp/push-token',
+        'POST /v1/public/cdp/push-opened',
         // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
         'POST /v1/public/connector-webhooks/:connectionId',
         // M22-09: the public API v1: an API key in the Authorization header, checked per call.
