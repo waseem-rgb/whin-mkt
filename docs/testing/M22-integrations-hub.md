@@ -38,6 +38,8 @@ Result: Pending
 | 1.14 | Pick **Live** and press **Sign in with HubSpot**. | An error says live sign-in is not set up on this server (no provider app); nothing changes. | | |
 | 1.15 | Sign in as the Lotus **viewer** and open Settings → Connectors → HubSpot. | Everything is readable; no Connect, Sync, mapping save, practice or disconnect buttons. No key or token appears anywhere. | | |
 | 1.16 | As the owner press **Disconnect** and confirm. | Status **Not connected**; key ending, schedule and webhook secret are gone; people already brought in stay. The audit log has a **delete** entry for the connector. | | |
+| 1.17 | (Fix round 1) Connect **WooCommerce** with practice keys (store `https://shop.lotus.example`, keys `ck_mock_11111111` / `cs_mock_11111111`). Then connect again with store `https://other.lotus.example` and secret `cs_wrong_22222222`. Then once more with store `https://other.lotus.example` and good keys. | The second try is refused: "The new details were refused, so the connection keeps working with its current details." — still **Connected** with the first store and key ending. The third try saves the new store and key ending; nothing else on the connection changes (on Slack, the alert channel and boxes stay after connecting again). | | |
+| 1.18 | (Fix round 1) A person erased in **Privacy** had email `x@…`; a connector record later names a known person (matched by phone) with that same email. Sync. | The known person's other empty fields may be filled, but the erased email is **not** put on them. (Covered by the API test `a connector never fills in an erased email`.) | | |
 
 ## M22-02 · CRM connectors: Salesforce, HubSpot, Zoho CRM two-way; WHIN-CRM live
 

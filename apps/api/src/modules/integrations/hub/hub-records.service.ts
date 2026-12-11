@@ -255,9 +255,17 @@ export class HubRecordsService {
     }
   }
 
-  /** WHIN-MKT's values win: only empty fields are filled (a clash on email / phone leaves it empty). */
+  /**
+   * WHIN-MKT's values win: only empty fields are filled (a clash on email / phone leaves it empty).
+   * An email or phone that belonged to an erased person (tombstone) is never filled in (WD-260).
+   */
   private async fillBlanks(context: ApplyContext, contactId: string, values: PersonValues, email: string | null, phone: string | null): Promise<void> {
     const { client } = context;
+    if (email || phone) {
+      const erased = await erasedValues(client, [...(email ? [{ kind: 'email' as const, value: email }] : []), ...(phone ? [{ kind: 'phone' as const, value: phone }] : [])]);
+      if (email && erased.has(`email:${email}`)) email = null;
+      if (phone && erased.has(`phone:${phone}`)) phone = null;
+    }
     await client.query('SAVEPOINT hub_fill');
     try {
       await client.query(
