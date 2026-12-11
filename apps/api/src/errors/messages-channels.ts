@@ -21,6 +21,11 @@ export const CHANNEL_MESSAGES = {
     ar: 'مصدر البيانات هذا بلا علامة تجارية، لذلك لا يمكن حفظ رمز إشعارات التطبيق. اختر العلامة التجارية للمصدر من الإعدادات › مصادر البيانات.',
     hi: 'इस डेटा स्रोत का कोई ब्रांड नहीं है, इसलिए ऐप पुश टोकन नहीं रखा जा सकता। सेटिंग्स › डेटा स्रोत में स्रोत का ब्रांड चुनें।',
   },
+  mail_address_undeliverable: {
+    en: 'A piece sent to this address came back. Correct the address on the person’s profile before sending again.',
+    ar: 'عادت قطعة بريدية أُرسلت إلى هذا العنوان. صحّح العنوان في ملف الشخص قبل الإرسال مرة أخرى.',
+    hi: 'इस पते पर भेजा गया डाक वापस आ गया। दोबारा भेजने से पहले व्यक्ति की प्रोफ़ाइल में पता ठीक करें।',
+  },
   channel_not_set_up: {
     en: 'This channel is not set up for the brand yet. Choose a provider in Settings › Channels first.',
     ar: 'هذه القناة غير مُعدّة لهذه العلامة التجارية بعد. اختر مزوّدًا من الإعدادات › القنوات أولًا.',

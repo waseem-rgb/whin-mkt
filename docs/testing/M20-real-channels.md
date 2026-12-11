@@ -136,6 +136,24 @@ Sign in as the Owner of Desert Bloom (UAE). Use a time between 09:00 and 18:00 D
 
 ---
 
+## M20-10 · Direct mail through a print API
+
+Sign in as the Owner of Lotus Retail.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 10.1 | Open **Settings → Channels → Direct mail**. For Lotus Home choose **Practice partner**, return name `Lotus Home`, address `12 MG Road`, city `Pune`, postal code `411001`, country `IN`, price `45`, currency `INR`. Save, then **Test connection**. | Status **Connected**; audit log has the set-up. | | |
+| 10.2 | Open a contact (**Audience → a person**). In **Postal address** click **Add postal address**; leave line 1 empty and save. | "Address line 1" is marked as needed. | | |
+| 10.3 | Fill line 1 `Flat 4, Lotus Towers`, city `Pune`, postal code `41100` (5 digits), country `IN`. Save. | The address shows on the profile. | | |
+| 10.4 | Back in Direct mail, **Send a test piece**: that contact, Postcard, front `Namaste {{firstName}}!`, back `Visit {{brand}}`. Click **Show preview**. | The preview shows the person's first name and the brand name. | | |
+| 10.5 | Click **Send a test piece**. | **Blocked**: the partner cannot deliver to this address (the PIN code is 5 digits). | | |
+| 10.6 | Correct the postal code to `411001`, send again. | Blocked: consent missing (postal mail). Give the person postal consent (Consent → Postal mail) and send again: **Sent**. | | |
+| 10.7 | In the piece's row click **Posted**, then **Delivered**. Open the person's **Timeline**. | "Sent" and "Delivered" entries on the Direct mail channel. | | |
+| 10.8 | Send another piece and click **Returned**. Open the profile. | The postal address shows **Undeliverable**; a new piece is refused until the address is changed. | | |
+| 10.9 | Pick a contact without any postal address and send a piece. | Refused: "This person has no complete postal address." | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.
