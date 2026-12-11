@@ -7,6 +7,7 @@ import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioMediaService } from './studio-media.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
+import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
 
 /**
@@ -17,7 +18,7 @@ import { StudioWriterService } from './studio-writer.service.js';
 @Module({
   imports: [AiModule, AuditModule, ContentModule],
   controllers: [StudioController],
-  providers: [StudioPiecesService, StudioWriterService, StudioProductsService, StudioMediaService, StudioVideoService],
+  providers: [StudioPiecesService, StudioWriterService, StudioProductsService, StudioMediaService, StudioVideoService, StudioVoiceService],
   exports: [StudioPiecesService, StudioWriterService, StudioMediaService],
 })
 export class StudioModule {}

@@ -34,3 +34,6 @@
 .studio-preview { display: block; max-inline-size: 100%; max-block-size: 520px; margin-inline: auto; border-radius: var(--radius-input); border: 1px solid var(--line); background: var(--surface-2); }
 .studio-ai-label { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .studio-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block-end: var(--sp-3); }
+.studio-audio { display: grid; gap: var(--sp-3); margin: 0; }
+.studio-audio audio { inline-size: 100%; }
+.studio-audio figcaption p { white-space: pre-line; margin-block: var(--sp-2) 0; }

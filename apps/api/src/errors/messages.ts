@@ -3492,6 +3492,11 @@ const MESSAGES = {
     ar: 'النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات غير مثبتة). أصلحه أولًا.',
     hi: 'टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या बिना सबूत के दावे)। पहले ठीक करें।',
   },
+  studio_voice_not_in_library: {
+    en: 'Voice-overs stay in the studio; the asset library does not keep audio. Download it instead.',
+    ar: 'تبقى التعليقات الصوتية في الاستوديو؛ لا تحفظ مكتبة الأصول الملفات الصوتية. نزّلها بدلًا من ذلك.',
+    hi: 'वॉइस-ओवर स्टूडियो में ही रहते हैं; एसेट लाइब्रेरी ऑडियो नहीं रखती। इसके बजाय डाउनलोड करें।',
+  },
   // M23-01 the Content Studio's pieces
   studio_piece_archived: {
     en: "This piece is archived. Restore it before changing it.",

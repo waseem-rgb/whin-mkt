@@ -181,7 +181,7 @@ export class StudioMediaService {
       can: {
         edit: can(company, 'content:edit') && row.kind === 'image' && row.status === 'ready',
         aiEdit: can(company, 'content:edit') && can(company, 'agents:use') && row.kind === 'image' && row.status === 'ready',
-        library: can(company, 'content:edit') && row.status === 'ready' && !row.asset_id && !blocked,
+        library: can(company, 'content:edit') && row.kind !== 'voice' && row.status === 'ready' && !row.asset_id && !blocked,
         archive: can(company, 'content:edit') && row.status !== 'archived' && row.status !== 'queued' && row.status !== 'rendering',
       },
     };
@@ -519,6 +519,8 @@ export class StudioMediaService {
     if (row.status !== 'ready') throw new ApiError(409, 'studio_media_archived');
     if ((row.checks as MediaChecks).status === 'block') throw new ApiError(409, 'studio_media_blocked');
     if (row.asset_id) throw new ApiError(409, 'studio_media_in_library');
+    // The asset library holds pictures, PDFs and videos, not audio.
+    if (row.kind === 'voice') throw new ApiError(409, 'studio_voice_not_in_library');
     const file = await this.file(company, row.id, 'original');
     const asset = await this.assets.upload(company, {
       fileName: file.fileName,

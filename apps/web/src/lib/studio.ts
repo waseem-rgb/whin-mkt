@@ -131,10 +131,12 @@ export type Media = {
 export type MediaFile = { variant: string; contentType: string; width: number | null; height: number | null; size: number; url: string };
 export type MediaDetail = Media & { files: MediaFile[] };
 export type ProviderState = { provider: string; ready: boolean; location: string | null; allowed: boolean; practice: boolean };
+export type VoiceOffer = { languages: string[]; voices: { id: string; gender: 'female' | 'male'; label: string }[]; speeds: string[]; maxCharacters: number };
 export type MediaSetup = {
   image: ProviderState;
   video?: ProviderState;
-  voice?: ProviderState & { languages?: string[]; voices?: { id: string; gender: string }[] };
+  voice?: ProviderState;
+  voiceOffer?: VoiceOffer;
   formats: { key: string; width: number; height: number }[];
   videoFormats?: { key: string; width: number; height: number; maxSeconds: number }[];
   aspects: { key: string; width: number; height: number }[];
@@ -158,3 +160,8 @@ export const mediaReasonKey = (key: string) => `studio.media.reason.${camel(key)
 export const MEDIA_STATUS_TONE: Record<Media['status'], Tone> = { queued: 'neutral', rendering: 'info', ready: 'success', failed: 'error', archived: 'neutral' };
 export const mediaStatusKey = (key: string) => `studio.mediaStatus.${camel(key)}` as MessageKey;
 export const videoFormatKey = (key: string) => `studio.videoFormat.${camel(key)}` as MessageKey;
+
+// ------------------------------------------------------------ M23-05 voice
+
+export const speedKey = (key: string) => `studio.speed.${camel(key)}` as MessageKey;
+export const genderKey = (key: string) => `studio.voiceGender.${camel(key)}` as MessageKey;
