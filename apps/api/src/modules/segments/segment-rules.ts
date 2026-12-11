@@ -649,6 +649,13 @@ export function isRealtime(rules: RuleDocument | null): boolean {
   return rules ? walk(rules.root) : false;
 }
 
+/** M21-06 fix round 1: the longest minute window of a real-time segment (0 when it has none). */
+export function realtimeWindowMinutes(rules: RuleDocument | null): number {
+  const walk = (group: RuleGroup): number =>
+    Math.max(0, ...group.rules.map((rule) => ('op' in rule ? walk(rule) : rule.type === 'event' && rule.lastMinutes !== undefined ? rule.lastMinutes : 0)));
+  return rules ? walk(rules.root) : 0;
+}
+
 /**
  * M21-06: whether people can JOIN a real-time segment just because time passes ("did not view
  * /pricing in the last 10 minutes"): then the expiry check rebuilds the whole segment, otherwise

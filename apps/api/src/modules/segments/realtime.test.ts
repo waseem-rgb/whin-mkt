@@ -8,7 +8,7 @@ import { DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } fro
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { EventLogService } from '../../eventlog/eventlog.service.js';
 import { ContactsService } from '../contacts/contacts.service.js';
-import { checkRules, isRealtime, joinsByTime, type RuleDocument, type RulesContext } from './segment-rules.js';
+import { checkRules, isRealtime, joinsByTime, realtimeWindowMinutes, type RuleDocument, type RulesContext } from './segment-rules.js';
 import { describeRules } from './segment-rules-describe.js';
 import { SegmentsService } from './segments.service.js';
 
@@ -26,6 +26,8 @@ describe('Real-time segment rules (M21-06)', () => {
     expect(isRealtime(doc({ type: 'event', event: 'purchase', did: true, lastDays: 3 }))).toBe(false);
     expect(joinsByTime(doc(pricing))).toBe(false);
     expect(joinsByTime(doc({ ...pricing, did: false }))).toBe(true);
+    expect(realtimeWindowMinutes(doc(pricing, { op: 'or', rules: [trial] }))).toBe(60);
+    expect(realtimeWindowMinutes(doc({ type: 'event', event: 'purchase', did: true, lastDays: 3 }))).toBe(0);
     for (const bad of [
       { ...pricing, lastMinutes: 0 },
       { ...pricing, lastMinutes: 1441 },
@@ -160,6 +162,52 @@ describe('Real-time segments (M21-06)', () => {
     await segments.expireRealtime();
     expect(await segments.members(LOTUS_ID, quiet.id)).toEqual([]);
   });
+
+  it('fix round 1: a delivery backlog within the segment\'s own window still joins; join handlers run once, after commit', async () => {
+    const seen: { contactIds: string[]; committed: boolean }[] = [];
+    let segmentId = '';
+    segments.onJoin(async (event) => {
+      if (event.segmentId !== segmentId) return;
+      // The membership is already visible to everyone else: the delivery has committed.
+      const visible = (await asAdmin((admin) => admin.query('SELECT 1 FROM segments.memberships WHERE segment_id = $1 AND contact_id = ANY($2::uuid[])', [segmentId, event.contactIds]))).rowCount;
+      seen.push({ contactIds: event.contactIds, committed: visible === event.contactIds.length });
+    });
+    const rules = doc({ type: 'field', field: 'city', operator: 'equals', value: city }, { type: 'event', event: 'page_view', did: true, lastMinutes: 30, pathStartsWith: '/demo' });
+    segmentId = (await marketer.post('/v1/segments').send({ name: `Demo backlog ${unique()}`, rules, marketableFor: ['email'] }).expect(201)).body.id;
+    await deliver();
+    await activity(people.ravi!, 'page_view', { page: '/demo' });
+    // Delivery fell 15 minutes behind (more than the old fixed 10 minutes, less than this segment's 30).
+    await asAdmin(async (admin) => {
+      // (The event log is append-only: the test steps around its guard trigger to age the event.)
+      await admin.query(`SET session_replication_role = replica`);
+      await admin.query(`UPDATE eventlog.events SET recorded_at = now() - interval '15 minutes' WHERE contact_id = $1 AND recorded_at > now() - interval '1 minute'`, [people.ravi]);
+    });
+    await deliver();
+    expect(await segments.members(LOTUS_ID, segmentId)).toEqual([people.ravi]);
+    expect(seen).toEqual([{ contactIds: [people.ravi], committed: true }]);
+
+    // A delivery that is rolled back queues its join work but never runs it.
+    await asAdmin((admin) => admin.query('DELETE FROM segments.memberships WHERE segment_id = $1', [segmentId]));
+    const queued: (() => void | Promise<void>)[] = [];
+    await asAdmin(async (admin) => {
+      await admin.query('BEGIN');
+      await admin.query(`SELECT set_config('app.tenant_id', $1, true)`, [LOTUS_ID]);
+      await segments.onLoggedEvent({ tenantId: LOTUS_ID, contactId: people.ravi!, name: 'contact.page_view', recordedAt: new Date() }, admin as never, { afterCommit: (work) => void queued.push(work) });
+      await admin.query('ROLLBACK');
+    });
+    await wait(50);
+    expect(queued).toHaveLength(1);
+    expect(seen).toHaveLength(1);
+    // An event older than every real-time window is history: nothing is checked.
+    await asAdmin(async (admin) => {
+      await admin.query('BEGIN');
+      await admin.query(`SELECT set_config('app.tenant_id', $1, true)`, [LOTUS_ID]);
+      await segments.onLoggedEvent({ tenantId: LOTUS_ID, contactId: people.ravi!, name: 'contact.page_view', recordedAt: new Date(Date.now() - 25 * 60 * 60_000) }, admin as never, { afterCommit: (work) => void queued.push(work) });
+      await admin.query('ROLLBACK');
+    });
+    expect(queued).toHaveLength(1);
+    await segments.recompute(LOTUS_ID, segmentId, { events: false });
+  }, 30_000);
 
   it('checks the window values and needs segments:edit to save', async () => {
     const rules = doc({ type: 'event', event: 'page_view', did: true, lastMinutes: 2000 });
