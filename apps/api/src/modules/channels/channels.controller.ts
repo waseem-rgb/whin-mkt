@@ -6,6 +6,7 @@ import { ChannelMessagesService } from './channel-messages.service.js';
 import { ChannelProvidersService, channelOf } from './channel-providers.service.js';
 import { RcsService } from './rcs.service.js';
 import { VoiceService } from './voice.service.js';
+import { MailService } from './mail.service.js';
 
 /**
  * M20-05 (and M20-09, M20-10): the channels kept in channels.* — RCS, voice, direct mail.
@@ -20,6 +21,7 @@ export class ChannelsController {
     @Inject(ChannelMessagesService) private readonly messages: ChannelMessagesService,
     @Inject(RcsService) private readonly rcs: RcsService,
     @Inject(VoiceService) private readonly voice: VoiceService,
+    @Inject(MailService) private readonly mail: MailService,
   ) {}
 
   @Get(':channel/setup')
@@ -58,6 +60,21 @@ export class ChannelsController {
   @RequirePermission('sends:send')
   testCall(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
     return this.voice.testCall(company, body, auth.user.language);
+  }
+
+  /** M20-10: a mail piece with this person's merge fields filled in. */
+  @Post('mail/preview')
+  @HttpCode(200)
+  @RequirePermission('sends:send')
+  previewMail(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.mail.preview(company, body);
+  }
+
+  /** M20-10: a test piece to one contact (address check, guard, Governor, the partner). */
+  @Post('mail/send-test')
+  @RequirePermission('sends:send')
+  sendMail(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.mail.sendTest(company, body, auth.user.language);
   }
 
   /** This computer and the test site only: what the provider would report (delivered, read, a reply…). */

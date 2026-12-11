@@ -19,6 +19,17 @@ const isServiceAccount = (value: string) => {
   }
 };
 
+const MAIL_SETTINGS: SettingSpec[] = [
+  { name: 'fromName', required: true, pattern: /^[^\n<>]{2,40}$/, max: 40 },
+  { name: 'fromLine1', required: true, pattern: /^[^\n<>]{2,200}$/, max: 200 },
+  { name: 'fromCity', required: true, pattern: /^[^\n<>]{2,100}$/, max: 100 },
+  { name: 'fromRegion', required: false, pattern: /^[^\n<>]{1,100}$/, max: 100 },
+  { name: 'fromPostalCode', required: false, pattern: /^[A-Za-z0-9 -]{2,12}$/, max: 12 },
+  { name: 'fromCountry', required: true, pattern: /^[A-Z]{2}$/, max: 2 },
+  { name: 'pricePerPiece', required: false, pattern: /^\d{1,4}(\.\d{1,2})?$/, max: 7 },
+  { name: 'currency', required: false, pattern: /^[A-Z]{3}$/, max: 3 },
+];
+
 export const PROVIDER_SPECS: ProviderSpec[] = [
   { id: 'practice', channel: 'rcs', practice: true, settings: [{ name: 'agentName', required: false, pattern: /^[^\n<>]{2,60}$/, max: 60 }], key: null },
   {
@@ -56,6 +67,14 @@ export const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     key: { kind: 'pair', check: (value) => /^[A-Za-z0-9]{8,100}:[A-Za-z0-9]{8,100}$/.test(value) },
   },
+  // M20-10: direct mail. The return address and the price per piece are the set-up's settings.
+  ...(['practice', 'lob', 'postgrid'] as const).map((id) => ({
+    id,
+    channel: 'mail' as const,
+    practice: id === 'practice',
+    settings: MAIL_SETTINGS,
+    key: id === 'practice' ? null : ({ kind: 'token', check: (value: string) => /^[A-Za-z0-9_-]{16,120}$/.test(value) } as KeySpec),
+  })),
 ];
 
 export function specOf(channel: OtherChannel, provider: string): ProviderSpec | null {

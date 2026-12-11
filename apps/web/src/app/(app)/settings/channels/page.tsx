@@ -6,6 +6,7 @@ import { PushSettingsPanel } from '@/components/push/push-settings';
 import type { ChannelSetupList } from '@/components/sending/channel-setup';
 import { RcsPanel } from '@/components/sending/rcs-test-form';
 import { VoicePanel } from '@/components/sending/voice-test-form';
+import { MailPanel } from '@/components/sending/mail-test-form';
 import { type Channel, ChannelsSettings } from '@/components/settings/channels-settings';
 import type { MessagingBrand } from '@/components/settings/messaging-settings';
 import { getI18n } from '@/i18n/server';
@@ -30,15 +31,16 @@ export default async function ChannelsSettingsPage(props: { searchParams: Promis
   if (result.status !== 'signed-in') return <ErrorState title={t('settings.error.loadFailed')} />;
   const session = result.session;
   if (!can(session, 'channels:view')) return <NoAccess session={session} titleAs="h2" />;
-  const [answer, messaging, push, rcs, voice, query] = await Promise.all([
+  const [answer, messaging, push, rcs, voice, mail, query] = await Promise.all([
     serverGet<{ items: Channel[] }>('/v1/email/channels'),
     serverGet<{ items: MessagingBrand[] }>('/v1/messaging/channels'),
     serverGet<{ items: PushSettings[] }>('/v1/push/settings'),
     serverGet<ChannelSetupList>('/v1/channels/rcs/setup'),
     serverGet<ChannelSetupList>('/v1/channels/voice/setup'),
+    serverGet<ChannelSetupList>('/v1/channels/mail/setup'),
     props.searchParams,
   ]);
-  if (!answer || !messaging || !push || !rcs || !voice) return <ErrorState title={t('settings.error.loadFailed')} />;
+  if (!answer || !messaging || !push || !rcs || !voice || !mail) return <ErrorState title={t('settings.error.loadFailed')} />;
   const tab = (CHANNEL_TABS as readonly string[]).includes(query.tab ?? '') ? (query.tab as ChannelTab) : 'email';
   const devTools = mocksAllowed();
   const email = (
@@ -59,6 +61,7 @@ export default async function ChannelsSettingsPage(props: { searchParams: Promis
       others={{
         rcs: <RcsPanel data={rcs} canSend={can(session, 'sends:send')} devTools={devTools} timeZone={session.company?.timeZone ?? 'UTC'} />,
         voice: <VoicePanel data={voice} canSend={can(session, 'sends:send')} devTools={devTools} timeZone={session.company?.timeZone ?? 'UTC'} />,
+        mail: <MailPanel data={mail} canSend={can(session, 'sends:send')} devTools={devTools} timeZone={session.company?.timeZone ?? 'UTC'} />,
       }}
       messaging={messaging.items}
       canManage={can(session, 'integrations:manage')}

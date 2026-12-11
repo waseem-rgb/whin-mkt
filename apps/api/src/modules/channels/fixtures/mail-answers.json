@@ -1,0 +1,13 @@
+{
+  "lobVerifyDeliverable": { "status": 200, "body": "{\"id\":\"us_ver_c7cb63d68f8d6\",\"deliverability\":\"deliverable\",\"primary_line\":\"210 KING ST\",\"components\":{\"city\":\"SAN FRANCISCO\",\"state\":\"CA\",\"zip_code\":\"94107\"}}" },
+  "lobVerifyUndeliverable": { "status": 200, "body": "{\"id\":\"us_ver_1\",\"deliverability\":\"undeliverable\"}" },
+  "lobPostcard": { "status": 200, "body": "{\"id\":\"psc_5c002b86ce47537a\",\"object\":\"postcard\",\"expected_delivery_date\":\"2027-03-15\"}" },
+  "lobUnauthorized": { "status": 401, "body": "{\"error\":{\"message\":\"Your API key is not valid.\",\"status_code\":401}}" },
+  "lobInvalid": { "status": 422, "body": "{\"error\":{\"message\":\"to.address_zip is required\",\"status_code\":422}}" },
+  "lobEventMailed": "{\"id\":\"evt_9e84094c9368cfb4\",\"event_type\":{\"id\":\"postcard.mailed\",\"resource\":\"postcards\"},\"body\":{\"id\":\"psc_5c002b86ce47537a\",\"object\":\"postcard\"},\"date_created\":\"2027-03-11T10:00:00.000Z\"}",
+  "lobEventReturned": "{\"id\":\"evt_returned_1\",\"event_type\":{\"id\":\"letter.returned_to_sender\"},\"body\":{\"id\":\"ltr_4868c3b754655f90\"}}",
+  "postgridVerified": { "status": 200, "body": "{\"status\":\"success\",\"message\":\"Address verified successfully\",\"data\":{\"line1\":\"20 BAY ST\",\"city\":\"TORONTO\",\"status\":\"verified\"}}" },
+  "postgridFailed": { "status": 200, "body": "{\"status\":\"success\",\"data\":{\"status\":\"failed\"}}" },
+  "postgridPostcard": { "status": 200, "body": "{\"id\":\"postcard_9ZTqA5bzP2fXQr\",\"object\":\"postcard\",\"status\":\"ready\"}" },
+  "postgridEventCompleted": "{\"id\":\"event_1\",\"type\":\"postcard.updated\",\"data\":{\"id\":\"postcard_9ZTqA5bzP2fXQr\",\"status\":\"completed\"}}"
+}
