@@ -5,6 +5,7 @@ import { NoAccess } from '@/components/no-access';
 import { ImagesTab } from '@/components/studio/images-tab';
 import { VideosTab } from '@/components/studio/videos-tab';
 import { BestContentTab } from '@/components/studio/best-content-tab';
+import { ScoresTab } from '@/components/studio/scores-tab';
 import { VariantsTab } from '@/components/studio/variants-tab';
 import { VoicesTab } from '@/components/studio/voices-tab';
 import { PiecesTab } from '@/components/studio/pieces-tab';
@@ -13,7 +14,7 @@ import { StudioHome } from '@/components/studio/studio-home';
 import { getI18n } from '@/i18n/server';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
-import { type Media, type MediaSetup, type Piece, queryString, type MemoryView, type StudioOverview, type VariantSetSummary } from '@/lib/studio';
+import { type Media, type MediaSetup, type Piece, queryString, type MemoryView, type ScoreModels, type StudioOverview, type VariantSetSummary } from '@/lib/studio';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,13 +32,14 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
     serverGet<MediaSetup>('/v1/studio/media/setup'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=image'),
   ]);
-  const [videos, voices, scripts, variants, readyPieces, memory] = await Promise.all([
+  const [videos, voices, scripts, variants, readyPieces, memory, scores] = await Promise.all([
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=video'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=voice'),
     serverGet<{ items: Piece[] }>('/v1/studio/pieces?kind=video_script'),
     serverGet<{ items: VariantSetSummary[] }>('/v1/studio/variants'),
     serverGet<{ items: Piece[] }>('/v1/studio/pieces?status=ready'),
     serverGet<MemoryView>('/v1/studio/memory'),
+    serverGet<ScoreModels>('/v1/studio/scores'),
   ]);
   if (!overview || !setup) return <ErrorState title={t('studio.loadFailed')} />;
   const timeZone = session.company?.timeZone ?? 'UTC';
@@ -49,6 +51,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
         { id: 'products', content: <ProductsTab overview={overview} grouping={session.company?.numberFormat ?? 'international'} /> },
         { id: 'variants', content: <VariantsTab overview={overview} items={variants?.items ?? []} pieces={readyPieces?.items ?? []} timeZone={timeZone} /> },
         { id: 'memory', content: <BestContentTab view={memory} timeZone={timeZone} /> },
+        { id: 'scores', content: <ScoresTab models={scores} timeZone={timeZone} /> },
         { id: 'images', content: <ImagesTab overview={overview} setup={setup} items={images?.items ?? []} timeZone={timeZone} /> },
         { id: 'videos', content: <VideosTab overview={overview} setup={setup} items={videos?.items ?? []} scripts={scripts?.items ?? []} images={images?.items ?? []} timeZone={timeZone} /> },
         { id: 'voices', content: <VoicesTab overview={overview} setup={setup} items={voices?.items ?? []} scripts={scripts?.items ?? []} timeZone={timeZone} /> },

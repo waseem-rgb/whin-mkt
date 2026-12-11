@@ -163,3 +163,16 @@ Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the de
 | 8.7 | As the owner open **Settings → Audit log**. | A "studio memory" entry for each leave-out / bring-back. | | |
 | 8.8 | Sign in as the viewer. | **Best content** is visible; there is no **Refresh now** or **Leave out**. | | |
 | 8.9 | Arabic, phone width, dark mode. | The tab reads right to left; the table scrolls or stacks to fit. | | |
+
+## M23-09 · Predicted performance score before sending
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 9.1 | As the owner open **Content → Studio → Predicted clicks**. | One card each for Email, WhatsApp and SMS. A channel with too few sends says e.g. "Not enough sends to predict: 4 sends to 50 or more people; 30 are needed." | | |
+| 9.2 | Press **Retrain**. | "The models were refitted." Each card's **Version** goes up by one. A ready model shows **Sends learned from**, **Newest sends used to check**, the average error of the model and of a plain guess, and **Better than a plain guess** or **No better than a plain guess**. | | |
+| 9.3 | Under **Score a message before sending** choose Email, paste "Ready for the new season? Shop the range." and press **Predict clicks**. | A predicted click rate with "(likely between … and …)", "Better than N% of your past sends on this channel", and lists of **What raises it** / **What lowers it** in plain words. Where the model is weak a warning says to treat it as a rough hint. | | |
+| 9.4 | Open an approved email template (**Content → Templates**) and press **Predict clicks** on the **Predicted clicks** card. | The saved template is scored. Change the text without saving: a note says the score uses the saved version. | | |
+| 9.5 | Open a studio piece, choose **SMS** on its **Predicted clicks** card and predict. | If SMS has too few sends it says what is missing instead of a score. | | |
+| 9.6 | As the owner open **Settings → Audit log**. | One "studio score model" entry per channel per fit, with its version and figures or the reason it refused. | | |
+| 9.7 | Sign in as the marketer. | Scores can be predicted, but there is no **Retrain** button. | | |
+| 9.8 | Arabic, phone width, dark mode. | The tab and cards read right to left; percentages show correctly; the channel cards stack. | | |

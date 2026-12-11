@@ -190,3 +190,28 @@ export type MemoryItem = { id: string; brandId: string; brandName: string; sourc
 export type MemoryView = { refreshedAt: string | null; refreshedBy: 'job' | 'person' | null; sends: number; minRecipients: number; best: MemoryItem[]; items: MemoryItem[]; can: { edit: boolean } };
 /** Email, WhatsApp, SMS (templates' channel words) or a piece's kind. */
 export const memoryChannelKey = (channel: string) => (['email', 'whatsapp', 'sms'].includes(channel) ? (`templates.channel.${channel}` as MessageKey) : kindKey(channel));
+
+// ------------------------------------------------------------ M23-09 predicted performance
+
+export const SCORE_CHANNELS = ['email', 'whatsapp', 'sms'] as const;
+export type ScoreChannel = (typeof SCORE_CHANNELS)[number];
+export type ScoreModel = {
+  channel: ScoreChannel;
+  status: 'none' | 'ready' | 'refused';
+  version?: number;
+  trainedAt?: string;
+  trainedBy?: string | null;
+  sends?: number;
+  reason?: 'too_few_sends' | 'too_few_holdout' | null;
+  have?: number | null;
+  need?: number | null;
+  holdout?: number;
+  maeModel?: number;
+  maeNaive?: number;
+  beatsNaive?: boolean | null;
+};
+export type ScoreModels = { items: ScoreModel[]; can: { train: boolean } };
+export type ScorePart = { feature: string; present: boolean; effect: number };
+export type ScoreResult =
+  | { channel: ScoreChannel; available: false; model: ScoreModel }
+  | { channel: ScoreChannel; available: true; model: ScoreModel; rate: number; low: number; high: number; percentile: number; raises: ScorePart[]; lowers: ScorePart[]; beatsNaive: boolean };

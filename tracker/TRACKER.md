@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 163 of 166 stories done (98%) · To do: 3 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 163
+**Progress:** 163 of 166 stories done (98%) · To do: 2 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 163
 
 ## Modules
 
@@ -371,6 +371,6 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-06 | Channel variants from one master message | Must | M | Done | `story/M23-06-channel-variants-from-one-master-message` | 2026-12-11 |
 | M23-07 | More Indian languages with cultural adaptation | Must | M | Done | `story/M23-07-more-indian-languages-with-cultural-adap` | 2026-12-11 |
 | M23-08 | Drafts inspired by our best-performing content (retrieval) | Must | M | Done | `story/M23-08-drafts-inspired-by-our-best-performing-c` | 2026-12-11 |
-| M23-09 | Predicted performance score before sending | Must | L | To do |  |  |
+| M23-09 | Predicted performance score before sending | Must | L | Built | `story/M23-09-predicted-performance-score-before-sendi` |  |
 | M23-10 | Auto-accessibility: alt text, contrast, readability | Must | M | To do |  |  |
 | M23-11 | One-click multi-channel campaign kit in under 60 seconds | Must | L | To do |  |  |

@@ -9,6 +9,7 @@ import { ContentNav } from '@/components/content/content-nav';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
+import { ScoreCard } from './score-card';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
 import { adaptedOf, kindKey, LANGUAGE_NATIVE, memoryChannelKey, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview, type WriteResult } from '@/lib/studio';
 import { PieceChecksList } from './piece-checks';
@@ -146,6 +147,7 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
               ]}
             />
           </Card>
+          <ScoreCard pieceId={piece.id} dirty={dirty} />
           {ai?.inspiredBy && ai.inspiredBy.length > 0 && (
             <Card title={t('studio.memory.inspiredBy')} titleAs="h2" icon="ai">
               <ul className="studio-list">
