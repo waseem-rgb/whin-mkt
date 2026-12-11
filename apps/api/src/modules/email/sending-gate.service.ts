@@ -167,6 +167,16 @@ export class SendingGateService {
     });
   }
 
+  /**
+   * M20 fix round 1: a message the gate admitted (governorRef) that did not go out after all — a
+   * provider failure, live sending off, an error while building it: its place under the Send
+   * Governor's cap is given back. Never throws (the sender's own outcome stands).
+   */
+  async release(tenantId: string, ref: string | null | undefined): Promise<void> {
+    if (!ref) return;
+    await this.governor.release(tenantId, [ref]).catch(() => undefined);
+  }
+
   private async teamAddresses(client: pg.PoolClient): Promise<Set<string>> {
     const { rows } = await client.query<{ email: string }>('SELECT lower(u.email) AS email FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id');
     return new Set(rows.map((row) => row.email));

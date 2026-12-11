@@ -460,6 +460,22 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
           `INSERT INTO forms.submissions (tenant_id, form_id, version, brand_id, status, answers, link_status, held_intake, ip, user_agent) VALUES ($1, $2, $3, $4, 'received', $5::jsonb, 'not_linked', $6::jsonb, '203.0.113.9', 'QA browser')`,
           [LOTUS_ID, form.id, form.version, form.brand_id, JSON.stringify({ ...answers, email: undefined }), JSON.stringify({ person: { email: null, phone: a!.phone, whatsapp: null, name: 'Typed Name' } })],
         );
+        // M20 fix round 1: an RCS reply and a voice call of theirs, and their own time zone.
+        await client.query(`UPDATE contacts.contacts SET time_zone = 'Asia/Dubai' WHERE id = $1`, [contact.id]);
+        await client.query(
+          `INSERT INTO channels.messages (tenant_id, brand_id, channel, provider, contact_id, kind, category, status, content, details)
+           VALUES ($1, $2, 'rcs', 'practice', $3, 'campaign', 'promotional', 'replied', $4::jsonb, $5::jsonb),
+                  ($1, $2, 'voice', 'practice', $3, 'campaign', 'promotional', 'completed', $6::jsonb, $7::jsonb)`,
+          [
+            LOTUS_ID,
+            brand,
+            contact.id,
+            JSON.stringify({ text: `Hello ${a!.email}`, country: 'IN' }),
+            JSON.stringify({ reply: `Call me on ${a!.phone}` }),
+            JSON.stringify({ script: `Script for ${a!.phone}`, language: 'en' }),
+            JSON.stringify({ keys: '1', country: 'IN', to: a!.phone }),
+          ],
+        );
         return { fields: form.fields };
       });
       const request = (await owner.post('/v1/privacy/requests').send({ contactId: contact.id, type: 'erasure', receivedVia: 'email' }).expect(201)).body;
@@ -471,6 +487,13 @@ describe('Imports, preference centre and rights requests (M01-02, M01-08, M01-05
         expect(await sql('SELECT 1 FROM contacts.contacts WHERE email = $1', [email])).toHaveLength(0);
       }
       expect(await sql('SELECT 1 FROM leads.missed_calls WHERE from_phone = $1', [a!.phone])).toHaveLength(0);
+      // M20 fix round 1: RCS and voice rows keep only status, times and country; the time zone goes.
+      const channelRows = await sql<{ channel: string; status: string; content: Record<string, unknown>; details: Record<string, unknown> }>('SELECT channel, status, content, details FROM channels.messages WHERE contact_id = $1 ORDER BY channel', [contact.id]);
+      expect(channelRows).toEqual([
+        { channel: 'rcs', status: 'replied', content: { country: 'IN', erased: true }, details: { erased: true } },
+        { channel: 'voice', status: 'completed', content: { erased: true }, details: { country: 'IN', erased: true } },
+      ]);
+      expect(await sql('SELECT time_zone FROM contacts.contacts WHERE id = $1', [contact.id])).toEqual([{ time_zone: null }]);
       const [run] = await sql<{ phone: string | null; answers: unknown; state: string }>('SELECT phone, answers, state FROM leads.qualifying_runs WHERE contact_id = $1', [contact.id]);
       expect(run).toMatchObject({ phone: null, answers: {}, state: 'expired' });
       const [submission] = await sql<{ answers: Record<string, unknown>; ip: string | null; user_agent: string | null }>('SELECT answers, ip, user_agent FROM forms.submissions WHERE contact_id = $1', [contact.id]);

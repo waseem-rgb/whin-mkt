@@ -218,18 +218,26 @@ export class SurveyPublicService {
         await mark('blocked');
         return link;
       }
-      const headers = await this.preferences.headersFor(survey.tenant_id, contactId, survey.brand_id);
-      const email = composeReferral(language, { brand: survey.brand_name, link, unsubscribeUrl: headers['List-Unsubscribe'].replace(/^<|>$/g, '') });
-      const answer = await this.sends.deliver(setup.config, {
-        headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] },
-        from: { email: from, name: survey.brand_name },
-        to: { email: member.email },
-        subject: email.subject,
-        html: email.html,
-        text: email.text,
-        metadata: { whin_survey: survey.id },
-      });
-      await mark(answer.failure ? 'failed' : 'sent');
+      // M20 fix round 1: the Send Governor's place is released unless the email went out.
+      const admitted = decision.recipients[0]?.governorRef ?? null;
+      let sent = false;
+      try {
+        const headers = await this.preferences.headersFor(survey.tenant_id, contactId, survey.brand_id);
+        const email = composeReferral(language, { brand: survey.brand_name, link, unsubscribeUrl: headers['List-Unsubscribe'].replace(/^<|>$/g, '') });
+        const answer = await this.sends.deliver(setup.config, {
+          headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] },
+          from: { email: from, name: survey.brand_name },
+          to: { email: member.email },
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          metadata: { whin_survey: survey.id },
+        });
+        sent = !answer.failure;
+        await mark(answer.failure ? 'failed' : 'sent');
+      } finally {
+        if (!sent) await this.gate.release(survey.tenant_id, admitted);
+      }
       return link;
     } catch (error) {
       this.logger.warn(`Promoter referral failed: ${(error as Error).message.split('\n')[0]}`);

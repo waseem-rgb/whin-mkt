@@ -107,7 +107,7 @@ describe('M20-04 app push (FCM and APNs)', () => {
     const deliveries = (await asAdmin((admin) => admin.query(`SELECT id, status, compliance FROM push.deliveries WHERE send_id = $1`, [draft.id]))).rows;
     expect(deliveries.every((row) => row.status === 'sent' && row.compliance?.decision === 'allow')).toBe(true);
     // One person, two devices: one touch for the Send Governor.
-    expect((await asAdmin((admin) => admin.query(`SELECT count(*)::int AS n FROM channels.governor_ledger WHERE ref = ANY($1::text[]) AND decision = 'allow'`, [deliveries.map((row) => `push:${row.id}`)]))).rows[0].n).toBe(1);
+    expect((await asAdmin((admin) => admin.query(`SELECT count(*)::int AS n FROM channels.governor_ledger WHERE ref = $1 AND decision = 'allow'`, [`push:${draft.id}:${contactId}`]))).rows[0].n).toBe(1);
     const target = deliveries[0].id as string;
     expect((await pub('push-opened', { deliveryId: target }).expect(200)).body).toEqual({ opened: true });
     expect((await pub('push-opened', { deliveryId: target }).expect(200)).body).toEqual({ opened: false });
@@ -122,5 +122,28 @@ describe('M20-04 app push (FCM and APNs)', () => {
       if (logged < 2) await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect(logged).toBe(2);
+  });
+
+  it('fix round 1: a person’s devices claimed in two batches of the same push both get it, as one touch (no governor_duplicate)', async () => {
+    const list = (await owner.post('/v1/lists').send({ name: `App push batches ${unique()}`, brandId: brand }).expect(201)).body.id as string;
+    await owner.post(`/v1/lists/${list}/members`).send({ contactIds: [contactId] }).expect(200);
+    const draft = (await owner.post('/v1/push/sends').send({ brandId: brand, name: `Batches ${unique()}`, title: 'Order update', body: 'Your order is on its way', segmentId: list, category: 'transactional' }).expect(201)).body;
+    const later = new Date(NOON.getTime() + 2 * 86_400_000);
+    await app.get(PushSendsService).schedule(company(), draft.id, { when: 'now', timeZone: 'Asia/Dubai' }, 'en', later);
+    const dispatcher = app.get(PushDispatcher);
+    // The deliveries are listed (the dispatcher's first step); one device is then held back so it is claimed in a later batch.
+    const row = (await asAdmin((admin) => admin.query(`SELECT * FROM push.sends WHERE id = $1`, [draft.id]))).rows[0];
+    await (dispatcher as unknown as { start: (tenantId: string, row: unknown, now: Date) => Promise<void> }).start(DESERT_BLOOM_ID, row, later);
+    const listed = (await asAdmin((admin) => admin.query(`SELECT d.id FROM push.deliveries d JOIN push.subscriptions s ON s.id = d.subscription_id WHERE d.send_id = $1 ORDER BY s.platform`, [draft.id]))).rows;
+    expect(listed).toHaveLength(2);
+    await asAdmin((admin) => admin.query(`UPDATE push.deliveries SET due_at = $2 WHERE id = $1`, [listed[1].id, new Date(later.getTime() + 60_000)]));
+    expect(await dispatcher.runCompany(DESERT_BLOOM_ID, { now: new Date(later.getTime() + 1000), only: [draft.id] })).toBe(1);
+    expect(await dispatcher.runCompany(DESERT_BLOOM_ID, { now: new Date(later.getTime() + 120_000), only: [draft.id] })).toBe(1);
+    const statuses = (await asAdmin((admin) => admin.query(`SELECT status, reason FROM push.deliveries WHERE send_id = $1`, [draft.id]))).rows;
+    expect(statuses).toEqual([
+      { status: 'sent', reason: null },
+      { status: 'sent', reason: null },
+    ]);
+    expect((await asAdmin((admin) => admin.query(`SELECT count(*)::int AS n FROM channels.governor_ledger WHERE ref = $1 AND decision = 'allow'`, [`push:${draft.id}:${contactId}`]))).rows[0].n).toBe(1);
   });
 });

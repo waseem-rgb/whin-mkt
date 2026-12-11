@@ -681,7 +681,7 @@ export class RightsRequestsService implements OnModuleInit {
   private async eraseRecords(client: pg.PoolClient, person: ErasedPerson, userId: string): Promise<{ blanked: number; replies: number; conversations: number; visits: number }> {
     await client.query(
       `UPDATE contacts.contacts SET first_name = NULL, last_name = NULL, display_name = 'erased', email = NULL, phone = NULL, whatsapp = NULL,
-         city = NULL, company_name = NULL, custom = '{}', tags = '{}', crm_id = NULL, owner_id = NULL, status = 'archived',
+         city = NULL, company_name = NULL, custom = '{}', tags = '{}', crm_id = NULL, owner_id = NULL, time_zone = NULL, status = 'archived',
          archived_at = coalesce(archived_at, now()), erased_at = coalesce(erased_at, now()), updated_by = $2, updated_at = now() WHERE id = $1`,
       [person.id, userId],
     );
@@ -721,7 +721,14 @@ export class RightsRequestsService implements OnModuleInit {
     await client.query('UPDATE sales.orders SET email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)', [person.id, person.email ?? null]);
     // M20-10: their postal address goes; the mail pieces keep only the country.
     await client.query('DELETE FROM contacts.postal_addresses WHERE contact_id = $1', [person.id]);
-    await client.query(`UPDATE channels.messages SET content = jsonb_build_object('format', content->>'format', 'country', content->>'country', 'erased', true) WHERE contact_id = $1 AND channel = 'mail'`, [person.id]);
+    // M20 fix round 1: every message of theirs on the M20 channels (RCS text and replies, voice
+    // scripts and key presses, mail pieces) keeps only its status, times and country.
+    await client.query(
+      `UPDATE channels.messages SET content = jsonb_strip_nulls(jsonb_build_object('format', content->>'format', 'country', content->>'country', 'erased', true)),
+              details = jsonb_strip_nulls(jsonb_build_object('country', details->>'country', 'erased', true)), updated_at = now()
+        WHERE contact_id = $1 AND NOT (content ? 'erased' AND details ? 'erased')`,
+      [person.id],
+    );
     // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
     // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
     // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).

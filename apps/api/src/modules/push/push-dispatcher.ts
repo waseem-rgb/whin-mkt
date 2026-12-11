@@ -31,6 +31,9 @@ const BATCH = 500;
 
 export type PushDispatchOptions = { now?: Date; only?: string[] };
 
+/** M20 fix round 1: the Send Governor's reference of one push to one person (all their devices, every batch). */
+export const pushGovernorRef = (sendId: string, contactId: string): string => `push:${sendId}:${contactId}`;
+
 type DeliveryRow = { id: string; send_id: string; subscription_id: string; contact_id: string; platform: 'web' | 'android' | 'ios'; endpoint: string; p256dh: string | null; auth: string | null };
 
 @Injectable()
@@ -124,10 +127,12 @@ export class PushDispatcher implements OnModuleInit {
     const settings = await this.database.inTenant(tenantId, (client) => this.settings.row(client, row.brand_id));
     // M20-04: one push to a person is one touch, however many devices (browser, Android, iOS) they
     // have: the guard and the Send Governor are asked once per person, and the answer is shared.
+    // M20 fix round 1: the Governor's reference is per send and person (not per device), so a device
+    // of theirs claimed in a later batch is the same admitted message, never a duplicate.
     const firstOf = new Map<string, number>();
     const people: DeliveryRow[] = [];
     for (const item of claimed) if (!firstOf.has(item.contact_id)) { firstOf.set(item.contact_id, people.length); people.push(item); }
-    const checked = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), people.map((item) => ({ contactId: item.contact_id, governorRef: `push:${item.id}`, dedupKey: `push-send:${row.id}` })), 'en', now);
+    const checked = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), people.map((item) => ({ contactId: item.contact_id, governorRef: pushGovernorRef(row.id, item.contact_id), dedupKey: `push-send:${row.id}` })), 'en', now);
     const reached = new Set<string>();
     const released = new Set<string>();
     let sent = 0;
@@ -148,19 +153,24 @@ export class PushDispatcher implements OnModuleInit {
         if (outcome.ok) {
           await client.query(`UPDATE push.deliveries SET status = 'sent', sent_at = $2, provider = $3, provider_message_id = $4, compliance = $5, updated_at = now() WHERE id = $1`, [item.id, now, settings?.mode === 'live' ? ({ web: 'web_push', android: 'fcm', ios: 'apns' } as const)[item.platform] : 'mock', outcome.id, JSON.stringify(storedResult(result))]);
         } else {
-          // M20-11: not delivered: the Send Governor does not count it (unless another of the person's devices got it).
-          const others = claimed.some((other) => other !== item && other.contact_id === item.contact_id);
-          if (result.governor?.ref && !others) await client.query(`DELETE FROM channels.governor_ledger WHERE decision = 'allow' AND ref = $1`, [result.governor.ref]);
-          else if (result.governor?.ref) released.add(item.contact_id);
+          // M20-11: not delivered: the Send Governor does not count it (unless another of the person's devices got it; checked below).
+          if (result.governor?.ref) released.add(item.contact_id);
           await client.query(`UPDATE push.deliveries SET status = 'failed', reason = $2, compliance = $3, updated_at = now() WHERE id = $1`, [item.id, outcome.failure, JSON.stringify(storedResult(result))]);
           if (outcome.failure === 'subscription_gone') await client.query(`UPDATE push.subscriptions SET status = 'expired', unsubscribed_at = now() WHERE id = $1 AND status = 'active'`, [item.subscription_id]);
         }
       });
       if (outcome.ok) { sent += 1; reached.add(item.contact_id); }
     }
-    // A person none of whose devices got it is not counted by the Send Governor.
-    const notReached = [...released].filter((contact) => !reached.has(contact)).map((contact) => checked[firstOf.get(contact)!]!.governor?.ref).filter((ref): ref is string => Boolean(ref));
-    if (notReached.length) await this.database.inTenant(tenantId, (client) => client.query(`DELETE FROM channels.governor_ledger WHERE decision = 'allow' AND ref = ANY($1::text[])`, [notReached]));
+    // A person none of whose devices got it — in this batch or an earlier one of the same send — is not
+    // counted by the Send Governor (a device still queued for a later batch is admitted again then).
+    const notReached = [...released].filter((contact) => !reached.has(contact));
+    if (notReached.length) {
+      await this.database.inTenant(tenantId, async (client) => {
+        const earlier = new Set((await client.query<{ contact_id: string }>(`SELECT DISTINCT contact_id FROM push.deliveries WHERE send_id = $1 AND contact_id = ANY($2::uuid[]) AND status = 'sent'`, [row.id, notReached])).rows.map((item) => item.contact_id));
+        const refs = notReached.filter((contact) => !earlier.has(contact)).map((contact) => checked[firstOf.get(contact)!]!.governor?.ref).filter((ref): ref is string => Boolean(ref));
+        if (refs.length) await client.query(`DELETE FROM channels.governor_ledger WHERE decision = 'allow' AND ref = ANY($1::text[])`, [refs]);
+      });
+    }
     return sent;
   }
 

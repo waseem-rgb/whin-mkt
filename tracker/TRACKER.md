@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M20 | Real channels and Send Governor | P5 | In review | 14/14 | ██████████ 100% | [review](../docs/reviews/M20-review.md) | [guide](../docs/testing/M20-real-channels.md) |
+| M20 | Real channels and Send Governor | P5 | Fixing | 14/14 | ██████████ 100% | [review](../docs/reviews/M20-review.md) | [guide](../docs/testing/M20-real-channels.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
@@ -295,24 +295,24 @@ Blueprint Phase 1 foundation: background work outside the API, durable jobs, an 
 | M19-06 | Load-test kit for the blueprint numbers | Must | M | Done | `story/M19-06-load-test-kit-for-the-blueprint-numbers` | 2026-12-10 |
 | M19-07 | Data region per company | Must | M | Done | `fix/M19-07-data-region-test-send-ads-push` | 2026-12-10 |
 
-## M20 · Real channels and Send Governor — In review
+## M20 · Real channels and Send Governor — Fixing
 
 Real provider adapters behind config for every channel: email (Resend, Amazon SES, SendGrid), WhatsApp (Meta Cloud API, Gupshup, MSG91) with template approval sync, India SMS with DLT (MSG91, Gupshup) and UAE sender IDs, app push (FCM, APNs) beside web push, RCS, in-app messages through the M21 SDKs, social publishing and paid ads (Meta, Google Ads, LinkedIn, TikTok, YouTube), voice/IVR (Exotel, Twilio) and direct mail (print API). One Send Governor in front of the Compliance guard for every send (one frequency cap across all channels, quiet hours in the customer's own time zone, consent, dedup), channel fallback (WhatsApp to SMS), deliverability (dedicated IP, warm-up, reputation), delivery webhooks to the profile and event log, and a 1M-messages-an-hour load test. Live sending is an Owner switch per company, off by default; pilot sites keep every message in the test mailbox; every story runs against local practice providers.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | Done | `story/M20-01-live-email-resend-ses-and-sendgrid-behin` | 2026-12-11 |
+| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | Done | `fix/M20-01-email-live-switch-and-pilot-check` | 2026-12-11 |
 | M20-02 | WhatsApp live: Meta Cloud API, Gupshup and MSG91, with template approval sync | Must | L | Done | `story/M20-02-whatsapp-live-meta-cloud-api-gupshup-and` | 2026-12-11 |
 | M20-03 | India SMS with DLT (MSG91, Gupshup) and UAE sender IDs | Must | L | Done | `story/M20-03-india-sms-with-dlt-msg91-gupshup-and-uae` | 2026-12-11 |
-| M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | Done | `story/M20-04-app-push-fcm-and-apns-beside-web-push-to` | 2026-12-11 |
-| M20-05 | RCS business messages | Must | L | Done | `story/M20-05-rcs-business-messages` | 2026-12-11 |
+| M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | Done | `fix/M20-04-push-dedup-across-batches` | 2026-12-11 |
+| M20-05 | RCS business messages | Must | L | Done | `fix/M20-05-erasure-of-channel-messages` | 2026-12-11 |
 | M20-06 | In-app messages through the SDKs | Must | L | Done | `story/M20-06-in-app-messages-through-the-sdks` | 2026-12-11 |
 | M20-07 | Social publishing: live adapters for Meta, LinkedIn, TikTok and YouTube | Must | L | Done | `story/M20-07-social-publishing-live-adapters-for-meta` | 2026-12-11 |
 | M20-08 | Paid ads: live adapters for Meta, Google Ads (with YouTube), LinkedIn and TikTok | Must | L | Done | `story/M20-08-paid-ads-live-adapters-for-meta-google-a` | 2026-12-11 |
 | M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | Done | `story/M20-09-voice-calls-and-ivr-exotel-twilio` | 2026-12-11 |
 | M20-10 | Direct mail through a print API | Must | L | Done | `story/M20-10-direct-mail-through-a-print-api` | 2026-12-11 |
-| M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `story/M20-11-send-governor-one-frequency-cap-across-a` | 2026-12-11 |
-| M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | Done | `story/M20-12-channel-fallback-whatsapp-sms-and-more` | 2026-12-11 |
+| M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `fix/M20-11-governor-check-stage-and-refs` | 2026-12-11 |
+| M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | Done | `fix/M20-12-fallback-cap-category-template` | 2026-12-11 |
 | M20-13 | Throughput: 1 million messages an hour through the Governor | Must | M | Done | `story/M20-13-throughput-1-million-messages-an-hour-th` | 2026-12-11 |
 | M20-14 | Deliverability: dedicated IP, warm-up plan, reputation monitoring | Must | L | Done | `story/M20-14-deliverability-dedicated-ip-warm-up-plan` | 2026-12-11 |
 

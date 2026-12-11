@@ -3,7 +3,7 @@
 // Also: email bounces and complaints reach the person's timeline and the event log.
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_MANAGER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { APP_CONFIG } from '../../config.module.js';
@@ -75,6 +75,23 @@ describe('M20-01 the Live sending switch', () => {
     const config = { id: '00000000-0000-4000-8000-0000000000e1', tenant_id: LOTUS_ID, brand_id: '00000000-0000-4000-8000-0000000000b1', provider: 'resend', mode: 'live', settings: {}, secrets_encrypted: null } as unknown as ConfigRow;
     const answer = await app.get(SendsService).deliver(config, { from: { email: 'hello@mail.lotus-home.example' }, to: { email: 'priya@example.com' }, subject: 's', text: 't', html: 'h' });
     expect(answer).toEqual({ messageId: null, failure: 'live_sending_off' });
+  });
+
+  it('fix round 1: with the company switch on, a live email provider still needs EMAIL_PROVIDER_LIVE=on on the server (never under tests)', async () => {
+    const config = { id: '00000000-0000-4000-8000-0000000000e1', tenant_id: LOTUS_ID, brand_id: '00000000-0000-4000-8000-0000000000b1', provider: 'resend', mode: 'live', settings: {}, secrets_encrypted: null } as unknown as ConfigRow;
+    const allowed = vi.spyOn(app.get(LiveSendingService), 'allowed').mockResolvedValue(true);
+    const before = process.env.EMAIL_PROVIDER_LIVE;
+    process.env.EMAIL_PROVIDER_LIVE = 'on';
+    try {
+      const answer = await app.get(SendsService).deliver(config, { from: { email: 'hello@mail.lotus-home.example' }, to: { email: 'priya@example.com' }, subject: 's', text: 't', html: 'h' });
+      expect(answer).toEqual({ messageId: null, failure: 'email_live_calls_off' });
+    } finally {
+      allowed.mockRestore();
+      if (before === undefined) delete process.env.EMAIL_PROVIDER_LIVE;
+      else process.env.EMAIL_PROVIDER_LIVE = before;
+    }
+    const { emailLiveCallsAllowed } = await import('../email/delivery.js');
+    expect(emailLiveCallsAllowed()).toBe(false);
   });
 
   it('while off, a live WhatsApp / SMS provider is never called (and it may fail over to a practice one)', async () => {

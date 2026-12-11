@@ -108,20 +108,28 @@ export class LoyaltyMailService {
       await this.log(tenantId, memberId, kind, key, 'blocked', reasons, null);
       return 'blocked' as const;
     }
-    const headers = marketing ? await this.preferences.headersFor(tenantId, row.contact_id, row.brand_id) : null;
-    const email = compose(kind, row.language, { name: row.first_name || row.display_name.split(' ')[0] || '', programme: textIn(row.name, row.language), brand: row.brand_name, balance: row.balance }, facts, headers ? headers['List-Unsubscribe'].replace(/^<|>$/g, '') : null);
-    const answer = await this.sends.deliver(config, {
-      ...(headers ? { headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] } } : {}),
-      from: { email: from, name: row.brand_name },
-      to: { email: row.email!, name: row.display_name },
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      metadata: { whin_loyalty_member: memberId },
-    });
-    const status = answer.failure ? ('failed' as const) : ('sent' as const);
-    await this.log(tenantId, memberId, kind, key, status, answer.failure ? [{ code: answer.failure }] : [], answer.messageId);
-    return status;
+    // M20 fix round 1: the Send Governor's place is released unless the email went out.
+    const admitted = verdict.governorRef ?? null;
+    let sent = false;
+    try {
+      const headers = marketing ? await this.preferences.headersFor(tenantId, row.contact_id, row.brand_id) : null;
+      const email = compose(kind, row.language, { name: row.first_name || row.display_name.split(' ')[0] || '', programme: textIn(row.name, row.language), brand: row.brand_name, balance: row.balance }, facts, headers ? headers['List-Unsubscribe'].replace(/^<|>$/g, '') : null);
+      const answer = await this.sends.deliver(config, {
+        ...(headers ? { headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] } } : {}),
+        from: { email: from, name: row.brand_name },
+        to: { email: row.email!, name: row.display_name },
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+        metadata: { whin_loyalty_member: memberId },
+      });
+      sent = !answer.failure;
+      const status = answer.failure ? ('failed' as const) : ('sent' as const);
+      await this.log(tenantId, memberId, kind, key, status, answer.failure ? [{ code: answer.failure }] : [], answer.messageId);
+      return status;
+    } finally {
+      if (!sent) await this.gate.release(tenantId, admitted);
+    }
   }
 
   /** Claims the key (a "pending" row); false when it was claimed before. */

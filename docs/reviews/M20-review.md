@@ -72,15 +72,15 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | M20-12/11 | Major | Fallback gets round the cap: every fallback is sent as the same touch (not counted) even when the first message failed at once (its place released) or was never admitted. Probe: at a cap of 1, a WhatsApp failed and the SMS fallback went out, so the person got 2 marketing messages. (fallback.service.ts:154) | | Open |
-| 2 | M20-12/03 | Major | An SMS fallback keeps the WhatsApp category (marketing/utility), so India's NCPR DND scrub and the 10:00–21:00 promotional window never match. Probe: dnd null. (fallback.service.ts:143) | | Open |
-| 3 | M20-11 | Major | Journey 'Test with a contact' asks the guard at stage send for push and email, so the Governor counts a message that is never sent (WD-303 says check). (journey-actions.ts:599-645, sending-gate.service.ts:147) | | Open |
-| 4 | M20-11 | Minor | Senders admitted without a ref never release the place on failure, live_sending_off or a stop; journey push retries are counted twice. (journey-actions.ts sendPush/sendEmail; lead auto-reply, loyalty, survey, event mail) | | Open |
-| 5 | M20-05/09 | Major | Erasure misses RCS and voice rows in channels.messages (reply text, content, script, key presses) and the new contacts.time_zone. (privacy/requests.service.ts:723-724) | | Open |
-| 6 | M20-01 | Minor | Live email has no server-wide switch, unlike the other channels; this breaks the 'all four conditions' rule. (email/sends.service.ts:600-608) | | Open |
-| 7 | M20-01 | Nit | The pilot start-up check does not refuse CHANNELS_/SOCIAL_/ADS_PROVIDER_LIVE (defence in depth). (config.ts:148) | | Open |
-| 8 | M20-12 | Minor | RCS → SMS fallback is always blocked for India: no DLT template, because RCS rows have no template_name. (fallback.service.ts:135-141) | | Open |
-| 9 | M20-04 | Nit | Push dedup can drop a device when one person's devices land in two claimed batches (governor_duplicate). (push-dispatcher.ts:126-130) | | Open |
+| 1 | M20-12/11 | Major | Fallback gets round the cap: every fallback is sent as the same touch (not counted) even when the first message failed at once (its place released) or was never admitted. Probe: at a cap of 1, a WhatsApp failed and the SMS fallback went out, so the person got 2 marketing messages. (fallback.service.ts:154) | 2bf179d (fix round 1) | Fixed |
+| 2 | M20-12/03 | Major | An SMS fallback keeps the WhatsApp category (marketing/utility), so India's NCPR DND scrub and the 10:00–21:00 promotional window never match. Probe: dnd null. (fallback.service.ts:143) | 2bf179d (fix round 1) | Fixed |
+| 3 | M20-11 | Major | Journey 'Test with a contact' asks the guard at stage send for push and email, so the Governor counts a message that is never sent (WD-303 says check). (journey-actions.ts:599-645, sending-gate.service.ts:147) | b5392a8 (fix round 1) | Fixed |
+| 4 | M20-11 | Minor | Senders admitted without a ref never release the place on failure, live_sending_off or a stop; journey push retries are counted twice. (journey-actions.ts sendPush/sendEmail; lead auto-reply, loyalty, survey, event mail) | b5392a8 (fix round 1) | Fixed |
+| 5 | M20-05/09 | Major | Erasure misses RCS and voice rows in channels.messages (reply text, content, script, key presses) and the new contacts.time_zone. (privacy/requests.service.ts:723-724) | f1b1951 (fix round 1) | Fixed |
+| 6 | M20-01 | Minor | Live email has no server-wide switch, unlike the other channels; this breaks the 'all four conditions' rule. (email/sends.service.ts:600-608) | bf1f065 (fix round 1) | Fixed |
+| 7 | M20-01 | Nit | The pilot start-up check does not refuse CHANNELS_/SOCIAL_/ADS_PROVIDER_LIVE (defence in depth). (config.ts:148) | bf1f065 (fix round 1) | Fixed |
+| 8 | M20-12 | Minor | RCS → SMS fallback is always blocked for India: no DLT template, because RCS rows have no template_name. (fallback.service.ts:135-141) | 2bf179d (fix round 1) | Fixed |
+| 9 | M20-04 | Nit | Push dedup can drop a device when one person's devices land in two claimed batches (governor_duplicate). (push-dispatcher.ts:126-130) | 6247ddb (fix round 1) | Fixed |
 
 ## Decision
 
