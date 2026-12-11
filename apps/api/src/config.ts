@@ -145,7 +145,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push('PILOT_MODE must be true or false');
   }
   if (pilotMode) {
-    for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE'] as const) {
+    // M20 fix round 1: every server-wide live switch (the identity sign-in email, IDENTITY_EMAIL_PROVIDER, is separate and allowed).
+    for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE', 'CHANNELS_PROVIDER_LIVE', 'SOCIAL_PROVIDER_LIVE', 'ADS_PROVIDER_LIVE'] as const) {
       if (on(env[name])) problems.push(`${name} must be off in pilot mode (PILOT_MODE=true): nothing may reach real people`);
     }
     if (nodeEnv === 'production') {

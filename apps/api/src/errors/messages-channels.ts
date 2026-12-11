@@ -51,6 +51,11 @@ export const CHANNEL_MESSAGES = {
     ar: 'الإرسال الفعلي متوقف لهذه الشركة، لذلك لم يُستدعَ أي مزوّد حقيقي. يمكن للمالك تشغيله من الإعدادات › الإرسال.',
     hi: 'इस कंपनी के लिए लाइव भेजना बंद है, इसलिए किसी असली प्रदाता को नहीं बुलाया गया। कोई Owner इसे सेटिंग्स › भेजना में चालू कर सकता है।',
   },
+  email_live_calls_off: {
+    en: 'Live email sending is switched off on this server, so no real email provider was called. Your WHIN-MKT administrator can switch it on.',
+    ar: 'إرسال البريد الإلكتروني الفعلي متوقف على هذا الخادم، لذلك لم يُستدعَ أي مزوّد بريد حقيقي. يمكن لمسؤول WHIN-MKT تشغيله.',
+    hi: 'इस सर्वर पर लाइव ईमेल भेजना बंद है, इसलिए किसी असली ईमेल प्रदाता को नहीं बुलाया गया। आपका WHIN-MKT व्यवस्थापक इसे चालू कर सकता है।',
+  },
   social_live_pilot: {
     en: 'This is a test site: live social accounts cannot be connected here. Practice accounts work as before.',
     ar: 'هذا موقع تجريبي: لا يمكن ربط حسابات تواصل اجتماعي فعلية هنا. تعمل الحسابات التجريبية كما كانت.',
