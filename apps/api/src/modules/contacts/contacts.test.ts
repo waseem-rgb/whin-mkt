@@ -193,6 +193,14 @@ describe('Contacts, consent and notices (M01-01, M01-03, M01-04)', () => {
   });
 
   it('finds possible duplicates and merges them: timeline moved, consent copied, originals untouched', async () => {
+    // Its own pairs (another file may merge the sample duplicates while this one runs).
+    const twinName = `Twin${unique().replace(/[^a-z]/gi, 'q')}`;
+    await create(owner, { firstName: twinName, lastName: 'Pair', city: 'Pune' }).expect(201);
+    await create(owner, { firstName: twinName, lastName: 'Pair', city: 'Pune' }).expect(201);
+    const phoned = (await create(owner, {}).expect(201)).body;
+    await asAdmin((admin) =>
+      admin.query(`INSERT INTO contacts.contacts (tenant_id, first_name, display_name, whatsapp, source, brand_ids) SELECT tenant_id, 'Shared', 'Shared number', phone, source, brand_ids FROM contacts.contacts WHERE id = $1`, [phoned.id]),
+    );
     const duplicates = (await owner.get('/v1/contacts/duplicates').expect(200)).body.items;
     expect(duplicates.some((pair: { reason: string }) => pair.reason === 'name_city')).toBe(true);
     expect(duplicates.some((pair: { reason: string }) => pair.reason === 'phone')).toBe(true);
