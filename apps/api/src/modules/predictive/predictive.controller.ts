@@ -33,35 +33,35 @@ export class PredictionsController {
     return this.predictive.ofContact(company, id);
   }
 
-  // M24-03 lookalike audiences: segments:edit here, scores:view in the service.
+  // M24-03 lookalike audiences: scores:view here, segments:edit in the service (every role with scores:view has it).
   @Get('lookalikes')
-  @RequirePermission('segments:edit')
+  @RequirePermission('scores:view')
   listLookalikes(@CurrentCompany() company: CompanyContext) {
     return this.lookalikes.list(company);
   }
 
   @Post('lookalikes')
-  @RequirePermission('segments:edit')
+  @RequirePermission('scores:view')
   createLookalike(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.lookalikes.create(company, body);
   }
 
   @Get('lookalikes/:id')
-  @RequirePermission('segments:edit')
+  @RequirePermission('scores:view')
   getLookalike(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.lookalikes.get(company, id);
   }
 
   @Post('lookalikes/:id/refresh')
   @HttpCode(200)
-  @RequirePermission('segments:edit')
+  @RequirePermission('scores:view')
   refreshLookalike(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.lookalikes.refresh(company, id);
   }
 
   @Delete('lookalikes/:id')
   @HttpCode(204)
-  @RequirePermission('segments:edit')
+  @RequirePermission('scores:view')
   removeLookalike(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.lookalikes.remove(company, id);
   }

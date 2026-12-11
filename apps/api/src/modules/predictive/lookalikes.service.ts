@@ -42,7 +42,7 @@ export class LookalikesService {
     return { id: row.id, listId: row.list_id, name: row.name, seed, size: row.size, members: row.members, metrics: row.metrics, refreshedAt: row.refreshed_at.toISOString(), createdAt: row.created_at.toISOString() };
   }
 
-  /** Both permissions are needed for anything here: segments:edit (the controller) and scores:view. */
+  /** Both permissions are needed for anything here: scores:view (the controller) and segments:edit. */
   private allowed(company: CompanyContext): void {
     if (!can(company, 'scores:view') || !can(company, 'segments:edit')) throw ApiError.forbidden();
   }
