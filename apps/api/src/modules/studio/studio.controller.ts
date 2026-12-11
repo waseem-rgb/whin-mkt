@@ -7,6 +7,7 @@ import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
 import { StudioMemoryService } from './studio-memory.service.js';
+import { StudioScoresService } from './studio-scores.service.js';
 import { StudioVariantsService } from './studio-variants.service.js';
 import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
@@ -26,6 +27,7 @@ export class StudioController {
     @Inject(StudioVoiceService) private readonly voice: StudioVoiceService,
     @Inject(StudioVariantsService) private readonly variants: StudioVariantsService,
     @Inject(StudioMemoryService) private readonly memory: StudioMemoryService,
+    @Inject(StudioScoresService) private readonly scores: StudioScoresService,
   ) {}
 
   @Get()
@@ -133,6 +135,28 @@ export class StudioController {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return csv;
+  }
+
+  // ------------------------------------------------------------ M23-09 predicted performance
+
+  @Get('scores')
+  @RequirePermission('content:view')
+  scoreModels(@CurrentCompany() company: CompanyContext) {
+    return this.scores.models(company);
+  }
+
+  @Post('scores/train')
+  @HttpCode(200)
+  @RequirePermission('scores:train')
+  scoresTrain(@CurrentCompany() company: CompanyContext) {
+    return this.scores.retrain(company);
+  }
+
+  @Post('scores/score')
+  @HttpCode(200)
+  @RequirePermission('content:view')
+  scoreOne(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.scores.score(company, body);
   }
 
   // ------------------------------------------------------------ M23-08 content memory

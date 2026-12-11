@@ -37,3 +37,6 @@
 .studio-audio { display: grid; gap: var(--sp-3); margin: 0; }
 .studio-audio audio { inline-size: 100%; }
 .studio-audio figcaption p { white-space: pre-line; margin-block: var(--sp-2) 0; }
+.studio-score { display: grid; gap: var(--sp-2); margin-block-start: var(--sp-3); }
+.studio-score p { margin: 0; }
+.studio-score-head { margin: var(--sp-2) 0 0; font-size: var(--fs-body); font-weight: 600; }

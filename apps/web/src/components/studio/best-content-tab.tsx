@@ -9,11 +9,6 @@ import { LANGUAGE_NATIVE, memoryChannelKey, type MemoryItem, type MemoryView } f
 
 const percent = (value: number | null) => (value === null ? '' : `${(value * 100).toFixed(1)}%`);
 
-/**
- * M23-08: the content memory — the company's best performers (top quarter by click rate per
- * channel, sent to 50+ people) with their figures, every item with Leave out / Bring back, and
- * Refresh now. The writer learns from the best ones most similar to each brief.
- */
 /** The item's state chip: left out, best, too few people, or none. */
 function stateOf(row: MemoryItem): 'left' | 'best' | 'small' | null {
   if (row.excluded) return 'left';
@@ -21,6 +16,11 @@ function stateOf(row: MemoryItem): 'left' | 'best' | 'small' | null {
   return row.small ? 'small' : null;
 }
 
+/**
+ * M23-08: the content memory — the company's best performers (top quarter by click rate per
+ * channel, sent to 50+ people) with their figures, every item with Leave out / Bring back, and
+ * Refresh now. The writer learns from the best ones most similar to each brief.
+ */
 export function BestContentTab(props: { view: MemoryView | null; timeZone: string }) {
   const { t } = useI18n();
   const toast = useToast();

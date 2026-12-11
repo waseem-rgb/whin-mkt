@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ContentNav } from '@/components/content/content-nav';
+import { ScoreCard } from '@/components/studio/score-card';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -452,6 +453,7 @@ export function TemplateEditor(props: { template: TemplateDetail | null; target?
           <Card title={t('templates.check.title')} icon="security">
             {preview ? <TemplateChecks channel={channel} preview={preview} /> : null}
           </Card>
+          {template && (channel === 'email' || channel === 'whatsapp' || channel === 'sms') && <ScoreCard templateId={template.id} channel={channel} dirty={dirty} />}
           {template && channel === 'whatsapp' && <WhatsAppMetaCard templateId={template.id} timeZone={props.timeZone} dirty={dirty} />}
           {template && (
             <Card title={t('templates.details')} icon="info">
