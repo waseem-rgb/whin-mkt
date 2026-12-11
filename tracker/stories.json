@@ -3560,7 +3560,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M22-09-public-api-source-always-api",
    "startedAt": "2026-12-11",
