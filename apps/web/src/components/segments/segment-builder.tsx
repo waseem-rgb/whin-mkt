@@ -27,6 +27,9 @@ import {
   newCondition,
   OPERATORS_OF,
   operatorKey,
+  PAGE_EVENTS,
+  type RealtimeStats,
+  REALTIME_MAX_MINUTES,
   type Preview,
   listOf,
   RULE_CHANNELS,
@@ -112,7 +115,16 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
           value={condition.event}
           disabled={disabled}
           options={RULE_EVENTS.map((event) => ({ value: event, label: t(eventTypeKey(event)) }))}
-          onChange={(e) => props.onChange({ ...condition, event: e.target.value, amountAtLeast: e.target.value === 'purchase' ? condition.amountAtLeast : undefined })}
+          onChange={(e) =>
+            props.onChange({
+              ...condition,
+              event: e.target.value,
+              amountAtLeast: e.target.value === 'purchase' ? condition.amountAtLeast : undefined,
+              pathStartsWith: PAGE_EVENTS.includes(e.target.value) ? condition.pathStartsWith : undefined,
+              name: e.target.value === 'site_event' ? condition.name : undefined,
+              property: e.target.value === 'site_event' || PAGE_EVENTS.includes(e.target.value) ? condition.property : undefined,
+            })
+          }
         />
         <FilterSelect
           label={t('segments.channel')}
@@ -140,9 +152,63 @@ function ConditionRow(props: { condition: Condition; context: BuilderContext; on
           inputMode="numeric"
           placeholder={t('segments.ever')}
           value={condition.lastDays ?? ''}
-          disabled={disabled}
+          disabled={disabled || condition.lastMinutes !== undefined}
           onChange={(e) => props.onChange({ ...condition, lastDays: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
         />
+        <TextField
+          className="rule-number"
+          label={t('segments.inLastMinutes')}
+          help={t('segments.inLastMinutesHint')}
+          type="number"
+          min={1}
+          max={REALTIME_MAX_MINUTES}
+          inputMode="numeric"
+          value={condition.lastMinutes ?? ''}
+          disabled={disabled}
+          onChange={(e) => {
+            const minutes = Math.min(REALTIME_MAX_MINUTES, Math.floor(Number(e.target.value)));
+            props.onChange({ ...condition, lastMinutes: minutes > 0 ? minutes : undefined, ...(minutes > 0 ? { lastDays: undefined, from: undefined, to: undefined } : {}) });
+          }}
+        />
+        {PAGE_EVENTS.includes(condition.event) && (
+          <TextField
+            label={t('segments.pathStartsWith')}
+            placeholder={t('segments.pathPlaceholder')}
+            dir="ltr"
+            value={condition.pathStartsWith ?? ''}
+            disabled={disabled}
+            onChange={(e) => {
+              const path = e.target.value.trim();
+              props.onChange({ ...condition, pathStartsWith: path ? (path.startsWith('/') ? path : `/${path}`) : undefined });
+            }}
+          />
+        )}
+        {condition.event === 'site_event' && (
+          <TextField label={t('segments.eventName')} dir="ltr" value={condition.name ?? ''} disabled={disabled} onChange={(e) => props.onChange({ ...condition, name: e.target.value.trim() || undefined })} />
+        )}
+        {(condition.event === 'site_event' || PAGE_EVENTS.includes(condition.event)) && (
+          <>
+            <TextField
+              label={t('segments.propertyKey')}
+              dir="ltr"
+              value={condition.property?.key ?? ''}
+              disabled={disabled}
+              onChange={(e) => {
+                const key = e.target.value.trim();
+                props.onChange({ ...condition, property: key ? { key, value: condition.property?.value ?? '' } : undefined });
+              }}
+            />
+            {condition.property && (
+              <TextField
+                label={t('segments.propertyValue')}
+                dir="ltr"
+                value={String(condition.property.value)}
+                disabled={disabled}
+                onChange={(e) => props.onChange({ ...condition, property: { key: condition.property!.key, value: e.target.value } })}
+              />
+            )}
+          </>
+        )}
         {condition.event === 'purchase' && (
           <TextField
             className="rule-number"
@@ -444,6 +510,51 @@ function GroupEditor(props: { group: RuleGroup; depth: number; context: BuilderC
  * The segment builder (M01-06): readable rule rows, AND / OR groups, the live count with the
  * "left out" line and a sample, the consent filter, save / rename / duplicate / archive.
  */
+/** M21-06: members now, joins and leaves in the last hour, and the time from event to membership. */
+function RealtimeCard(props: { segmentId: string; initial: RealtimeStats | null; grouping: Grouping }) {
+  const { t } = useI18n();
+  const [stats, setStats] = useState<RealtimeStats | null>(props.initial);
+  useEffect(() => {
+    const timer = window.setInterval(async () => {
+      const result = await api<RealtimeStats>(`/v1/segments/${props.segmentId}/realtime`);
+      if (result.ok) setStats(result.data);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [props.segmentId]);
+  const seconds = (ms: number | null) => (ms === null ? '–' : t('segments.rt.seconds', { value: (ms / 1000).toFixed(1) }));
+  return (
+    <Card title={t('segments.rt.title')} aria-live="polite">
+      <p className="muted small">{t('segments.rt.hint')}</p>
+      {stats ? (
+        <dl className="segment-rt">
+          <div>
+            <dt>{t('segments.rt.members')}</dt>
+            <dd>{formatNumber(stats.members, props.grouping)}</dd>
+          </div>
+          <div>
+            <dt>{t('segments.rt.joined')}</dt>
+            <dd>{formatNumber(stats.joinedLastHour, props.grouping)}</dd>
+          </div>
+          <div>
+            <dt>{t('segments.rt.left')}</dt>
+            <dd>{formatNumber(stats.leftLastHour, props.grouping)}</dd>
+          </div>
+          <div>
+            <dt>{t('segments.rt.p50')}</dt>
+            <dd>{seconds(stats.latency.p50)}</dd>
+          </div>
+          <div>
+            <dt>{t('segments.rt.p95')}</dt>
+            <dd>{seconds(stats.latency.p95)}</dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="muted">{t('segments.rt.none')}</p>
+      )}
+    </Card>
+  );
+}
+
 export function SegmentBuilder(props: {
   segment: Segment | null;
   context: BuilderContext;
@@ -457,6 +568,8 @@ export function SegmentBuilder(props: {
   prefill?: { rules?: RuleDocument; name?: string; describe?: string };
   /** M01-07: may ask the Audience agent for a draft (agents:use). */
   canDraft?: boolean;
+  /** M21-06: a real-time segment's figures (refreshed every 15 seconds on the page). */
+  realtime?: RealtimeStats | null;
 }) {
   const { t, locale } = useI18n();
   const count = (value: number) => formatNumber(value, props.grouping);
@@ -540,7 +653,15 @@ export function SegmentBuilder(props: {
         linkAs={Link}
         breadcrumbs={[{ label: t('segments.tab.segments'), href: '/audience/segments' }]}
         title={existing ? existing.name : t('segments.newTitle')}
-        subtitle={existing?.status === 'archived' ? <StatusChip tone="neutral">{t('segments.archived')}</StatusChip> : t('segments.builderSubtitle')}
+        subtitle={
+          existing?.status === 'archived' ? (
+            <StatusChip tone="neutral">{t('segments.archived')}</StatusChip>
+          ) : existing?.realtime ? (
+            <StatusChip tone="info">{t('segments.realtime')}</StatusChip>
+          ) : (
+            t('segments.builderSubtitle')
+          )
+        }
         actions={
           <>
             {existing && props.canViewContacts && (
@@ -631,6 +752,7 @@ export function SegmentBuilder(props: {
           </Card>
         </div>
         <aside className="segment-side">
+          {existing?.realtime && existing.status === 'active' && <RealtimeCard segmentId={existing.id} initial={props.realtime ?? null} grouping={props.grouping} />}
           <Card title={t('segments.preview')} aria-live="polite">
             {previewState === 'incomplete' ? (
               <p className="muted">{t('segments.previewIncomplete')}</p>

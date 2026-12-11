@@ -71,3 +71,27 @@
 .segment-ai-draft-count {
   margin: 0 0 var(--sp-2);
 }
+
+/* M21-06: the Real-time card on a segment (above the preview). */
+.segment-side {
+  display: grid;
+  gap: var(--sp-4);
+  align-content: start;
+}
+.segment-rt {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.segment-rt > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  border-block-end: 1px solid var(--line);
+  padding-block-end: var(--sp-2);
+}
+.segment-rt dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

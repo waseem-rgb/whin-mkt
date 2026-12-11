@@ -16,6 +16,8 @@ type Words = {
   didNot: string;
   times: string;
   lastDays: string;
+  /** M21-06: minute window, page path, event name and property. */
+  realtime: { lastMinutes: string; path: string; name: string; property: string };
   between: string;
   ever: string;
   amount: string;
@@ -32,7 +34,7 @@ type Words = {
 const WORDS: Record<Language, Words> = {
   en: {
     fields: { name: 'Name', email_domain: 'Email domain', city: 'City', company: 'Company', source: 'Source', country: 'Country', phone_country: 'Phone country', language: 'Language', owner: 'Owner', brand: 'Brand', tags: 'Tags', created_at: 'Added', updated_at: 'Last updated' },
-    events: { purchase: 'bought', message_opened: 'opened a message', message_clicked: 'clicked a message', message_sent: 'was sent a message', message_delivered: 'got a message', page_visit: 'visited a page', form_submitted: 'sent a form' },
+    events: { purchase: 'bought', message_opened: 'opened a message', message_clicked: 'clicked a message', message_sent: 'was sent a message', message_delivered: 'got a message', page_visit: 'visited a page', page_view: 'viewed a page', site_event: 'did a website or app event', form_submitted: 'sent a form' },
     purposes: { email: 'Email', whatsapp: 'WhatsApp', sms: 'SMS', calls: 'Calls', profiling: 'Profiling' },
     statuses: { given: 'given', withdrawn: 'withdrawn', objected: 'objected', none: 'never asked' },
     ops: {
@@ -40,7 +42,7 @@ const WORDS: Record<Language, Words> = {
       is_empty: 'is empty', is_not_empty: 'is filled in', has_any: 'has any of', has_all: 'has all of', has_none: 'has none of', before: 'before', after: 'after', between: 'between',
       within_last_days: 'in the last {n} days', more_than_days_ago: 'more than {n} days ago', eq: '=', neq: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤',
     },
-    and: ' and ', or: ' or ', did: '{event} at least {n} times', didNot: 'not {event}', times: '', lastDays: ' in the last {n} days', between: ' between {from} and {to}', ever: '', amount: ', spending at least {amount}', channel: ' by {channel}',
+    and: ' and ', or: ' or ', did: '{event} at least {n} times', didNot: 'not {event}', times: '', lastDays: ' in the last {n} days', realtime: { lastMinutes: ' in the last {n} minutes', path: ' (page starting “{path}”)', name: ' named “{name}”', property: ' with {key} = “{value}”' }, between: ' between {from} and {to}', ever: '', amount: ', spending at least {amount}', channel: ' by {channel}',
     consent: '{purpose} consent {status}', inList: 'in “{name}”', notInList: 'not in “{name}”', empty: 'everyone',
     survey: { did: 'answered a survey', didNot: 'did not answer a survey', category: 'latest survey answer is {category}', notCategory: 'latest survey answer is not {category}', answer: 'answered {answer} to {question}', categories: { promoter: 'promoter', passive: 'passive', detractor: 'detractor' } },
     score: { band: '{model} score is {band}', atLeast: '{model} score at least {n}', atMost: '{model} score at most {n}', models: { conversion: 'Conversion', churn: 'Churn' }, bands: { high: 'high', medium: 'medium', low: 'low' } },
@@ -58,7 +60,7 @@ const WORDS: Record<Language, Words> = {
   },
   ar: {
     fields: { name: 'الاسم', email_domain: 'نطاق البريد', city: 'المدينة', company: 'الشركة', source: 'المصدر', country: 'الدولة', phone_country: 'دولة الهاتف', language: 'اللغة', owner: 'المسؤول', brand: 'العلامة التجارية', tags: 'الوسوم', created_at: 'تاريخ الإضافة', updated_at: 'آخر تحديث' },
-    events: { purchase: 'اشترى', message_opened: 'فتح رسالة', message_clicked: 'نقر على رسالة', message_sent: 'أُرسلت إليه رسالة', message_delivered: 'وصلته رسالة', page_visit: 'زار صفحة', form_submitted: 'أرسل نموذجًا' },
+    events: { purchase: 'اشترى', message_opened: 'فتح رسالة', message_clicked: 'نقر على رسالة', message_sent: 'أُرسلت إليه رسالة', message_delivered: 'وصلته رسالة', page_visit: 'زار صفحة', page_view: 'شاهد صفحة', site_event: 'قام بحدث في الموقع أو التطبيق', form_submitted: 'أرسل نموذجًا' },
     purposes: { email: 'البريد الإلكتروني', whatsapp: 'واتساب', sms: 'الرسائل النصية', calls: 'المكالمات', profiling: 'التحليل' },
     statuses: { given: 'ممنوحة', withdrawn: 'مسحوبة', objected: 'مرفوضة', none: 'لم تُطلب' },
     ops: {
@@ -66,7 +68,7 @@ const WORDS: Record<Language, Words> = {
       is_empty: 'فارغة', is_not_empty: 'معبأة', has_any: 'تتضمن أيًا من', has_all: 'تتضمن كل', has_none: 'لا تتضمن أيًا من', before: 'قبل', after: 'بعد', between: 'بين',
       within_last_days: 'خلال آخر {n} يومًا', more_than_days_ago: 'قبل أكثر من {n} يومًا', eq: '=', neq: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤',
     },
-    and: ' و', or: ' أو ', did: '{event} {n} مرات على الأقل', didNot: 'لم {event}', times: '', lastDays: ' خلال آخر {n} يومًا', between: ' بين {from} و{to}', ever: '', amount: '، بإنفاق {amount} على الأقل', channel: ' عبر {channel}',
+    and: ' و', or: ' أو ', did: '{event} {n} مرات على الأقل', didNot: 'لم {event}', times: '', lastDays: ' خلال آخر {n} يومًا', realtime: { lastMinutes: ' خلال آخر {n} دقيقة', path: ' (صفحة تبدأ بـ «{path}»)', name: ' باسم «{name}»', property: ' حيث {key} = «{value}»' }, between: ' بين {from} و{to}', ever: '', amount: '، بإنفاق {amount} على الأقل', channel: ' عبر {channel}',
     consent: 'موافقة {purpose} {status}', inList: 'ضمن «{name}»', notInList: 'ليس ضمن «{name}»', empty: 'الجميع',
     survey: { did: 'أجاب عن استبيان', didNot: 'لم يُجب عن استبيان', category: 'آخر إجابة استبيان: {category}', notCategory: 'آخر إجابة استبيان ليست {category}', answer: 'أجاب {answer} على {question}', categories: { promoter: 'مروّج', passive: 'محايد', detractor: 'منتقد' } },
     score: { band: 'درجة {model} {band}', atLeast: 'درجة {model} {n} على الأقل', atMost: 'درجة {model} {n} على الأكثر', models: { conversion: 'الشراء', churn: 'المغادرة' }, bands: { high: 'مرتفعة', medium: 'متوسطة', low: 'منخفضة' } },
@@ -84,7 +86,7 @@ const WORDS: Record<Language, Words> = {
   },
   hi: {
     fields: { name: 'नाम', email_domain: 'ईमेल डोमेन', city: 'शहर', company: 'कंपनी', source: 'स्रोत', country: 'देश', phone_country: 'फ़ोन का देश', language: 'भाषा', owner: 'ज़िम्मेदार व्यक्ति', brand: 'ब्रांड', tags: 'टैग', created_at: 'जोड़ने की तारीख़', updated_at: 'आख़िरी बदलाव' },
-    events: { purchase: 'ख़रीदारी की', message_opened: 'संदेश खोला', message_clicked: 'संदेश पर क्लिक किया', message_sent: 'संदेश भेजा गया', message_delivered: 'संदेश मिला', page_visit: 'पेज देखा', form_submitted: 'फ़ॉर्म भेजा' },
+    events: { purchase: 'ख़रीदारी की', message_opened: 'संदेश खोला', message_clicked: 'संदेश पर क्लिक किया', message_sent: 'संदेश भेजा गया', message_delivered: 'संदेश मिला', page_visit: 'पेज देखा', page_view: 'पेज देखा', site_event: 'वेबसाइट या ऐप पर कोई इवेंट किया', form_submitted: 'फ़ॉर्म भेजा' },
     purposes: { email: 'ईमेल', whatsapp: 'WhatsApp', sms: 'SMS', calls: 'कॉल', profiling: 'प्रोफ़ाइलिंग' },
     statuses: { given: 'दी गई', withdrawn: 'वापस ली गई', objected: 'आपत्ति', none: 'कभी नहीं पूछी गई' },
     ops: {
@@ -92,7 +94,7 @@ const WORDS: Record<Language, Words> = {
       is_empty: 'ख़ाली है', is_not_empty: 'भरा है', has_any: 'में से कोई है', has_all: 'सभी हैं', has_none: 'में से कोई नहीं है', before: 'से पहले', after: 'के बाद', between: 'के बीच',
       within_last_days: 'पिछले {n} दिनों में', more_than_days_ago: '{n} दिन से ज़्यादा पहले', eq: '=', neq: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤',
     },
-    and: ' और ', or: ' या ', did: 'कम से कम {n} बार {event}', didNot: '{event} नहीं', times: '', lastDays: ' पिछले {n} दिनों में', between: ' {from} और {to} के बीच', ever: '', amount: ', कम से कम {amount} ख़र्च', channel: ' {channel} पर',
+    and: ' और ', or: ' या ', did: 'कम से कम {n} बार {event}', didNot: '{event} नहीं', times: '', lastDays: ' पिछले {n} दिनों में', realtime: { lastMinutes: ' पिछले {n} मिनट में', path: ' (“{path}” से शुरू होने वाला पेज)', name: ' जिसका नाम “{name}” है', property: ' जहाँ {key} = “{value}”' }, between: ' {from} और {to} के बीच', ever: '', amount: ', कम से कम {amount} ख़र्च', channel: ' {channel} पर',
     consent: '{purpose} सहमति {status}', inList: '“{name}” में', notInList: '“{name}” में नहीं', empty: 'सभी',
     survey: { did: 'सर्वे का जवाब दिया', didNot: 'सर्वे का जवाब नहीं दिया', category: 'आख़िरी सर्वे जवाब: {category}', notCategory: 'आख़िरी सर्वे जवाब {category} नहीं है', answer: '{question} का जवाब {answer} दिया', categories: { promoter: 'प्रमोटर', passive: 'पैसिव', detractor: 'डिट्रैक्टर' } },
     score: { band: '{model} स्कोर {band} है', atLeast: '{model} स्कोर कम से कम {n}', atMost: '{model} स्कोर ज़्यादा से ज़्यादा {n}', models: { conversion: 'ख़रीद', churn: 'छोड़ने का जोखिम' }, bands: { high: 'ऊँचा', medium: 'मध्यम', low: 'कम' } },
@@ -132,7 +134,11 @@ function condition(rule: Condition, words: Words, names: Map<string, string>, cu
       const event = words.events[rule.event] ?? rule.event;
       let text = rule.did ? fill(words.did, { event, n: rule.atLeast ?? 1 }) : fill(words.didNot, { event });
       if (rule.channel) text += fill(words.channel, { channel: words.purposes[rule.channel] ?? rule.channel });
-      if (rule.lastDays) text += fill(words.lastDays, { n: rule.lastDays });
+      if (rule.name) text += fill(words.realtime.name, { name: rule.name });
+      if (rule.pathStartsWith) text += fill(words.realtime.path, { path: rule.pathStartsWith });
+      if (rule.property) text += fill(words.realtime.property, { key: rule.property.key, value: String(rule.property.value) });
+      if (rule.lastMinutes) text += fill(words.realtime.lastMinutes, { n: rule.lastMinutes });
+      else if (rule.lastDays) text += fill(words.lastDays, { n: rule.lastDays });
       else if (rule.from || rule.to) text += fill(words.between, { from: rule.from ?? '…', to: rule.to ?? '…' });
       if (rule.amountAtLeast) text += fill(words.amount, { amount: rule.amountAtLeast });
       return text;

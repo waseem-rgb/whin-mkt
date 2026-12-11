@@ -70,6 +70,7 @@ export function SegmentsList(props: {
             <bdi>{row.name}</bdi>
           </Link>
           {row.sample && <Chip>{t('contacts.sample')}</Chip>}
+          {row.realtime && <Chip>{t('segments.realtime')}</Chip>}
         </span>
       ),
       mobile: 'title',
