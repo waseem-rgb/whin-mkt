@@ -46,6 +46,14 @@ describe('Profile summary text (M21-07)', () => {
     expect(checkSentences({ sentences: good }, facts)).not.toBeNull();
     // Arabic-Indic digits count as the same numbers.
     expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'نقاط ٧٢.', sources: ['scores'] }] }, facts)).not.toBeNull();
+    // Fix round 1: Persian digits and the Arabic separators are read too (the briefing's westernDigits).
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'امتیاز ۷۲.', sources: ['scores'] }] }, facts)).not.toBeNull();
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'नक़द ٧٢٫٠ अंक।', sources: ['scores'] }] }, facts)).not.toBeNull();
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'أنفق ۹۸۰۰۰ هذا العام.', sources: ['service'] }] }, facts)).toBeNull();
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'أنفق ٩٨٬٠٠٠ هذا العام.', sources: ['service'] }] }, facts)).toBeNull();
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'نقاط ٧٢٫٥.', sources: ['scores'] }] }, facts)).toBeNull();
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'اتصل ب +۹۱ ۹۸۷۶۵ ۴۳۲۱۰.', sources: ['who'] }] }, facts)).toBeNull();
+    expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'कॉल करें +९१ ९८७६५ ४३२१०।', sources: ['who'] }] }, facts)).toBeNull();
     expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'Spent 98000 last year.', sources: ['service'] }] }, facts)).toBeNull();
     expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'Write to a@b.in.', sources: ['who'] }] }, facts)).toBeNull();
     expect(checkSentences({ sentences: [...good.slice(0, 2), { text: 'Call +91 98765 43210.', sources: ['who'] }] }, facts)).toBeNull();
@@ -162,6 +170,36 @@ describe('AI profile summary (M21-07)', () => {
     expect((await marketer.post(`/v1/contacts/${people.ravi}/ai-summary`).send({ language: 'en', refresh: true }).expect(200)).body.madeBy).toBe('code');
     fake.script('not json at all', 'still not json', 'nope');
     expect((await marketer.post(`/v1/contacts/${people.ravi}/ai-summary`).send({ language: 'en', refresh: true }).expect(200)).body.madeBy).toBe('code');
+  });
+
+  it('fix round 1: a summary is never stored or shown when the facts changed while it was made, or since', async () => {
+    const id = await contact('Meenaz');
+    await consent(id, 'profiling');
+    // New activity arrives while the model is answering.
+    const complete = fake.complete.bind(fake);
+    fake.complete = async (request) => {
+      await activity(id, 'page_view', { page: '/checkout' }, 0);
+      return complete(request);
+    };
+    const made = (await marketer.post(`/v1/contacts/${id}/ai-summary`).send({ language: 'en' }).expect(200)).body;
+    expect(made).toMatchObject({ madeBy: 'code', cached: false });
+    expect(made.sentences.map((sentence: { text: string }) => sentence.text).join(' ')).toContain('/checkout');
+    expect((await asAdmin((db) => db.query('SELECT 1 FROM cdp.profile_summaries WHERE contact_id = $1', [id]))).rowCount).toBe(0);
+    fake.complete = complete;
+    // Made and stored from the facts as they are.
+    const stored = (await marketer.post(`/v1/contacts/${id}/ai-summary`).send({ language: 'en' }).expect(200)).body;
+    expect(stored).toMatchObject({ madeBy: 'ai', cached: false });
+    expect((await marketer.get(`/v1/contacts/${id}/ai-summary?language=en`).expect(200)).body.summary).toMatchObject({ cached: true });
+    // A change the cache-clearing trigger missed (here: written with triggers off): the old summary is not served.
+    await asAdmin(async (db) => {
+      await db.query('SET session_replication_role = replica');
+      await db.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, channel, summary, source) VALUES ($1, $2, 'page_view', now(), 'web', '{"page":"/careers"}', 'site_script')`, [LOTUS_ID, id]);
+    });
+    expect((await asAdmin((db) => db.query('SELECT 1 FROM cdp.profile_summaries WHERE contact_id = $1', [id]))).rowCount).toBe(1);
+    expect((await marketer.get(`/v1/contacts/${id}/ai-summary?language=en`).expect(200)).body).toEqual({ summary: null });
+    const remade = (await marketer.post(`/v1/contacts/${id}/ai-summary`).send({ language: 'en' }).expect(200)).body;
+    expect(remade.cached).toBe(false);
+    expect(remade.sentences.map((sentence: { text: string }) => sentence.text).join(' ')).toContain('/careers');
   });
 
   it('per-person rate limit; contacts:view and agents:use; another company is "not found"', async () => {
