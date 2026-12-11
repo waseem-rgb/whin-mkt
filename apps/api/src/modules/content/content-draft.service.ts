@@ -174,7 +174,7 @@ export class ContentDraftService implements OnModuleInit {
    * audience?, offer?, keyPoints?, tone? }, name? } → one result per language: a saved Draft
    * template (with its AI chip) or the reasons it could not be drafted.
    */
-  async draft(company: CompanyContext, uiLanguage: Language, bodyIn: unknown): Promise<{ results: DraftResult[] }> {
+  async draft(company: CompanyContext, uiLanguage: Language, bodyIn: unknown, extra: { context?: { label: string; text: string }[] } = {}): Promise<{ results: DraftResult[] }> {
     if (!can(company, 'content:edit') || !can(company, 'agents:use')) throw ApiError.forbidden();
     const input = objectWithOnly(bodyIn, ['brandId', 'channel', 'languages', 'category', 'brief', 'name']);
     const problems: FieldProblem[] = [];
@@ -208,7 +208,7 @@ export class ContentDraftService implements OnModuleInit {
     for (const language of languages as Language[]) {
       const target: Target = { brandId, channel: input.channel as TemplateChannel, language, category: category as TemplateCategory };
       try {
-        results.push(await this.draftOne(company, uiLanguage, { target, country, brief, storedBrief, brandName: brand.name, voiceLabel: voiceScope.label, voice, catalogue, givenName, multi: languages.length > 1 }));
+        results.push(await this.draftOne(company, uiLanguage, { target, country, brief, storedBrief, brandName: brand.name, voiceLabel: voiceScope.label, voice, catalogue, givenName, multi: languages.length > 1, context: extra.context ?? [] }));
       } catch (error) {
         // Nothing saved yet: the refusal (budget, residency, provider, cap) is the answer.
         if (!(error instanceof ApiError) || !results.some((result) => result.status === 'created')) throw error;
@@ -232,7 +232,7 @@ export class ContentDraftService implements OnModuleInit {
   private async draftOne(
     company: CompanyContext,
     uiLanguage: Language,
-    job: { target: Target; country: string; brief: Brief; storedBrief: Brief; brandName: string; voiceLabel: string; voice: EffectiveVoice; catalogue: Parameters<typeof voicePrompt>[3]; givenName: string | null; multi: boolean },
+    job: { target: Target; country: string; brief: Brief; storedBrief: Brief; brandName: string; voiceLabel: string; voice: EffectiveVoice; catalogue: Parameters<typeof voicePrompt>[3]; givenName: string | null; multi: boolean; context?: { label: string; text: string }[] },
   ): Promise<DraftResult> {
     const { target } = job;
     const hinglish = target.language === 'hi' && job.voice.tone.hi.script === 'hinglish';
@@ -252,7 +252,7 @@ export class ContentDraftService implements OnModuleInit {
           tools: CONTENT_DRAFT_TOOLS,
           instructions,
           // CW-5: the voice and the product list are staff-typed text: data, framed and redacted.
-          context: [{ label: 'brand_voice', text: voicePrompt(job.voiceLabel, job.voice, target.language, job.catalogue) }],
+          context: [{ label: 'brand_voice', text: voicePrompt(job.voiceLabel, job.voice, target.language, job.catalogue) }, ...(job.context ?? [])],
         }),
       );
     };

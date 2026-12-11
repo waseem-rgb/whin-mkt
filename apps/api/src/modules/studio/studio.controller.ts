@@ -6,6 +6,7 @@ import { StudioMediaService } from './studio-media.service.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
+import { StudioMemoryService } from './studio-memory.service.js';
 import { StudioVariantsService } from './studio-variants.service.js';
 import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
@@ -24,6 +25,7 @@ export class StudioController {
     @Inject(StudioVideoService) private readonly video: StudioVideoService,
     @Inject(StudioVoiceService) private readonly voice: StudioVoiceService,
     @Inject(StudioVariantsService) private readonly variants: StudioVariantsService,
+    @Inject(StudioMemoryService) private readonly memory: StudioMemoryService,
   ) {}
 
   @Get()
@@ -131,6 +133,28 @@ export class StudioController {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return csv;
+  }
+
+  // ------------------------------------------------------------ M23-08 content memory
+
+  @Get('memory')
+  @RequirePermission('content:view')
+  memoryView(@CurrentCompany() company: CompanyContext) {
+    return this.memory.view(company);
+  }
+
+  @Post('memory/refresh')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  memoryRefresh(@CurrentCompany() company: CompanyContext) {
+    return this.memory.refreshNow(company);
+  }
+
+  @Post('memory/:id/exclude')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  memoryExclude(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.memory.exclude(company, id, body);
   }
 
   // ------------------------------------------------------------ M23-06 channel variants

@@ -129,6 +129,7 @@ export class StudioProductsService {
           extraChecks: (body) => factChecks(textsOf('product_description', body), product),
           upsertKey: product.key,
           batch,
+          memoryQuery: `${product.name}\n${product.category}\n${product.description}`,
         });
         items.push({ key: product.key, name: product.name, source: product.source, store: product.store, ...result });
       }

@@ -149,3 +149,17 @@ Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the de
 | 7.7 | **Products**: write descriptions in ગુજરાતી. **Voice-overs**: make one in ಕನ್ನಡ with Kannada text. | Both work in those languages (the voice is practice tones). | | |
 | 7.8 | With a screen reader (VoiceOver), read a Tamil piece's fields. | The fields are read in Tamil (each field carries the piece's language and direction). | | |
 | 7.9 | Arabic app language, phone width. | The page is right to left; the Tamil piece's fields stay left to right. | | |
+
+## M23-08 · Drafts inspired by our best-performing content
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | On a new company with no sends, as the marketer open **Content → Studio → Best content**. | "No sends yet" with a short explanation; writing a piece still works and shows no **Inspired by**. | | |
+| 8.2 | On the sample company open **Best content** and press **Refresh now**. | "The content memory is up to date." The list shows each sent email and broadcast with **Sent to**, **Click rate**, and **Best** on the top ones; sends to fewer than 50 people say **Too few people**. Ready pieces are listed without figures. | | |
+| 8.3 | Read through the items listed. | Each shows the message's name, brand, channel and figures — never a customer's name, email or phone number (the memory keeps template text only). | | |
+| 8.4 | **Pieces → Write with AI**, with key points matching one of the best emails (same words). | The new draft shows an **Inspired by** card naming that email, its channel, recipients and click rate (at most 3 examples). | | |
+| 8.5 | On **Best content**, press **Leave out** on that email, then write the same brief again. | The item shows **Left out** and is no longer an example; **Refresh now** keeps it left out. Press **Bring back** to restore it. | | |
+| 8.6 | **Channel variants** from a master message like a best email. | Each channel's draft shows its own **Inspired by** when that channel has a similar best performer. | | |
+| 8.7 | As the owner open **Settings → Audit log**. | A "studio memory" entry for each leave-out / bring-back. | | |
+| 8.8 | Sign in as the viewer. | **Best content** is visible; there is no **Refresh now** or **Leave out**. | | |
+| 8.9 | Arabic, phone width, dark mode. | The tab reads right to left; the table scrolls or stacks to fit. | | |

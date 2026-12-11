@@ -24,6 +24,7 @@ import { checkPiece, describeProblems, type PieceChecks, type StudioViolation } 
 import { adaptationNotes, culturePrompt } from './studio-culture.js';
 import { BRIEF_KINDS, formatGuide, type PieceBody, type PieceKind, textsOf } from './studio-kinds.js';
 import { CONTENT_LANGUAGE_NAMES, type ContentLanguage, isContentLanguage } from './studio-languages.js';
+import { StudioMemoryService } from './studio-memory.service.js';
 import { type AiMarker, StudioPiecesService } from './studio-pieces.service.js';
 
 export const STUDIO_CHECK_TOOL = 'studio.check';
@@ -61,6 +62,8 @@ export type WriteJob = {
   /** M23-02: a batch is ONE write action, reserved on the first save and settled by the caller. */
   batch?: BatchAction;
   inspiredBy?: unknown[];
+  /** M23-08: the text to find the best-performing examples for (none: no examples). */
+  memoryQuery?: string;
 };
 
 export type BatchAction = { runId: string | null; seq: number | null; started: number; pieceIds: string[] };
@@ -79,6 +82,7 @@ export class StudioWriterService implements OnModuleInit {
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     @Inject(BrandVoiceService) private readonly voices: BrandVoiceService,
     @Inject(StudioPiecesService) private readonly pieces: StudioPiecesService,
+    @Inject(StudioMemoryService) private readonly memory: StudioMemoryService,
   ) {}
 
   onModuleInit(): void {
@@ -125,7 +129,8 @@ export class StudioWriterService implements OnModuleInit {
     await this.agents.ensureDailyRoom(company, 'content', 1);
     await this.agents.ensureFeature(company, 'content', 'studio.write');
     const storedBrief = await this.agents.maskForStorage(company, brief);
-    return this.writeOne(company, uiLanguage, { brandId: brand.id, brandName: brand.name, kind, language, request: this.describe(brief, kind, language, brand.name), storedBrief, name });
+    const memoryQuery = [brief.goal, brief.audience, brief.offer, brief.keyPoints].filter(Boolean).join('\n');
+    return this.writeOne(company, uiLanguage, { brandId: brand.id, brandName: brand.name, kind, language, request: this.describe(brief, kind, language, brand.name), storedBrief, name, memoryQuery });
   }
 
   /**
@@ -190,7 +195,10 @@ export class StudioWriterService implements OnModuleInit {
   }
 
   /** One piece: the run, the checks, one corrective retry, the save (one write action). */
-  async writeOne(company: CompanyContext, uiLanguage: Language, job: WriteJob): Promise<WriteResult> {
+  async writeOne(company: CompanyContext, uiLanguage: Language, jobIn: WriteJob): Promise<WriteResult> {
+    // M23-08: up to 3 of the company's best performers most like the brief, as data.
+    const found = jobIn.memoryQuery ? await this.memory.examples(company, jobIn.memoryQuery, jobIn.language, null) : null;
+    const job: WriteJob = found?.inspiredBy.length ? { ...jobIn, context: [...(jobIn.context ?? []), ...found.context], inspiredBy: found.inspiredBy } : jobIn;
     const options = await this.pieces.checkOptions(company, job.brandId, job.language);
     const { voice, catalogue, scope: voiceScope } = await this.voices.effective(company, job.brandId);
     // The voice block is per app language; the extra languages use the English tone notes.
