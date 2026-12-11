@@ -115,13 +115,16 @@ export class JobsService implements OnModuleInit {
       [at ?? null, ABANDONED],
     );
     const { rows } = await pool.query<JobRow>(
-      `UPDATE platform.jobs SET status = 'running', attempts = attempts + 1, locked_by = $1, locked_until = coalesce($2::timestamptz, now()) + make_interval(secs => $3::double precision / 1000),
+      // M22 fix: the batch is picked once in a CTE. As "WHERE id IN (SELECT … LIMIT … SKIP LOCKED)"
+      // the planner may run the sub-select more than once and claim more than the limit.
+      `WITH picked AS (SELECT id FROM platform.jobs
+                        WHERE (status = 'waiting' AND run_at <= coalesce($2::timestamptz, now()))
+                           OR (status = 'running' AND locked_until < coalesce($2::timestamptz, now()) AND attempts < max_attempts)
+                        ORDER BY run_at LIMIT $4 FOR UPDATE SKIP LOCKED)
+       UPDATE platform.jobs j SET status = 'running', attempts = j.attempts + 1, locked_by = $1, locked_until = coalesce($2::timestamptz, now()) + make_interval(secs => $3::double precision / 1000),
               started_at = coalesce($2::timestamptz, now()), updated_at = now()
-        WHERE id IN (SELECT id FROM platform.jobs
-                      WHERE (status = 'waiting' AND run_at <= coalesce($2::timestamptz, now()))
-                         OR (status = 'running' AND locked_until < coalesce($2::timestamptz, now()) AND attempts < max_attempts)
-                      ORDER BY run_at LIMIT $4 FOR UPDATE SKIP LOCKED)
-        RETURNING *`,
+         FROM picked WHERE j.id = picked.id
+        RETURNING j.*`,
       [this.owner, at ?? null, LOCK_MS, limit],
     );
     if (!rows.length) return 0;

@@ -161,6 +161,57 @@ function storeActivity(provider: string): ActivityBuilder {
   };
 }
 
+/** Payment mocks: two paid (the second for store order #1002 / 1002 / 100000102), one failed, one pending, a part refund. */
+function paymentSeed({ provider, people, seed, now, currency }: SeedInput): MockRecord[] {
+  const tag = seed % 10000;
+  const lower = currency.toLowerCase();
+  const plan: { who: number; price: string; status: 'paid' | 'failed' | 'pending'; order: string | null }[] = [
+    { who: 0, price: '1499.00', status: 'paid', order: null },
+    { who: 1, price: PRICES[1]!, status: 'paid', order: provider === 'razorpay' ? '#1002' : '1002' },
+    { who: 0, price: '799.00', status: 'failed', order: null },
+    { who: 3, price: '320.00', status: 'pending', order: null },
+  ];
+  const records: MockRecord[] = plan.map((one, index) => {
+    const person = people[one.who]!;
+    const amount = toMinor(one.price);
+    if (provider === 'razorpay') {
+      return {
+        object: 'payments',
+        id: `pay_${tag}${index + 1}`,
+        data: { entity: 'payment', amount, currency, status: one.status === 'paid' ? 'captured' : one.status === 'failed' ? 'failed' : 'authorized', email: person.email, contact: person.phone, method: 'upi', notes: one.order ? { store_order_id: one.order } : {}, created_at: unixOf(now, 5 - index), ...(one.status === 'failed' && { error_code: 'BAD_REQUEST_ERROR', error_reason: 'payment_declined' }) },
+      };
+    }
+    return {
+      object: 'payments',
+      id: `pi_${tag}${index + 1}`,
+      data: { object: 'payment_intent', amount, amount_received: one.status === 'paid' ? amount : 0, currency: lower, status: one.status === 'paid' ? 'succeeded' : one.status === 'failed' ? 'requires_payment_method' : 'processing', receipt_email: person.email, customer: `cus_${tag}${one.who + 1}`, metadata: one.order ? { store_order_id: one.order } : {}, payment_method_types: ['card'], created: unixOf(now, 5 - index), ...(one.status === 'failed' && { last_payment_error: { code: 'card_declined', decline_code: 'insufficient_funds' } }) },
+    };
+  });
+  records.push(
+    provider === 'razorpay'
+      ? { object: 'refunds', id: `rfnd_${tag}1`, data: { entity: 'refund', payment_id: `pay_${tag}1`, amount: 50000, currency, created_at: unixOf(now, 1) } }
+      : { object: 'refunds', id: `re_${tag}1`, data: { object: 'refund', payment_intent: `pi_${tag}1`, amount: 50000, currency: lower, created: unixOf(now, 1) } },
+  );
+  return records;
+}
+
+/** A new successful payment by a new person, and the provider's webhook for it. */
+function paymentActivity(provider: string): ActivityBuilder {
+  return ({ seed, now, currency, count }) => {
+    const person = mockPeople(seed + 3000 + count * 19, 1)[0]!;
+    const tag = seed % 10000;
+    const amount = toMinor(PRICES[count % PRICES.length]!);
+    if (provider === 'razorpay') {
+      const id = `pay_new${tag}${count}`;
+      const entity = { id, entity: 'payment', amount, currency, status: 'captured', email: person.email, contact: person.phone, method: 'card', notes: {}, created_at: Math.floor(now.getTime() / 1000) };
+      return { records: [{ object: 'payments', id, data: entity }] as MockRecord[], webhook: { topic: 'payment.captured', body: { entity: 'event', event: 'payment.captured', payload: { payment: { entity } }, created_at: entity.created_at }, headers: { 'x-razorpay-event-id': `evt_rp_${tag}_${count}_${now.getTime()}` } } as MockWebhook };
+    }
+    const id = `pi_new${tag}${count}`;
+    const object = { id, object: 'payment_intent', amount, amount_received: amount, currency: currency.toLowerCase(), status: 'succeeded', receipt_email: person.email, customer: null, metadata: {}, payment_method_types: ['card'], created: Math.floor(now.getTime() / 1000) };
+    return { records: [{ object: 'payments', id, data: object }] as MockRecord[], webhook: { topic: 'payment_intent.succeeded', body: { id: `evt_${tag}_${count}_${now.getTime()}`, object: 'event', type: 'payment_intent.succeeded', data: { object } }, headers: {} } as MockWebhook };
+  };
+}
+
 export const SEEDERS: Record<string, Seeder> = {
   hubspot: crmSeed,
   salesforce: crmSeed,
@@ -168,6 +219,8 @@ export const SEEDERS: Record<string, Seeder> = {
   shopify: storeSeed,
   woocommerce: storeSeed,
   magento: storeSeed,
+  razorpay: paymentSeed,
+  stripe: paymentSeed,
 };
 
 /**
@@ -196,6 +249,8 @@ export const ACTIVITY: Record<string, ActivityBuilder> = {
   shopify: (input) => storeActivity('shopify')(input),
   woocommerce: (input) => storeActivity('woocommerce')(input),
   magento: (input) => storeActivity('magento')(input),
+  razorpay: (input) => paymentActivity('razorpay')(input),
+  stripe: (input) => paymentActivity('stripe')(input),
   hubspot: ({ seed, now, count }) => {
     const person = mockPeople(seed + 1000 + count * 13, 1)[0]!;
     const id = `hsc_new_${seed % 10000}_${count}`;

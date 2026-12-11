@@ -90,4 +90,43 @@ describe('M22-03 online stores', () => {
     const event = (await desert.get('/v1/connectors/magento').expect(200)).body.webhookEvents[0];
     expect(event).toMatchObject({ status: 'processed', counts: { orders: { recorded: 1 } } });
   });
+
+  it('M22-04 Razorpay: paid, paid for a store order, failed, pending, and a part refund (paise to rupees)', async () => {
+    const connected = (await owner.post('/v1/connectors/razorpay/keys').send({ mode: 'mock', values: { keyId: 'rzp_test_mock01', keySecret: 'rzp_secret_mock_0001' } }).expect(200)).body;
+    expect(connected).toMatchObject({ status: 'connected', credentialLast4: '0001' });
+    const run = await runOpenSync(app, LOTUS_ID, 'razorpay');
+    expect(run.error).toBeNull();
+    expect(run.counts!.payments).toMatchObject({ received: 4, recorded: 3, skipped: 1 });
+    expect(run.counts!.refunds).toMatchObject({ received: 1, recorded: 1 });
+    const purchases = await events(LOTUS_ID, 'razorpay', 'purchase');
+    expect(purchases).toEqual([expect.objectContaining({ amount: '1499.00', currency: 'INR' })]);
+    // The second payment was for Shopify order #1002, already a purchase: no second one.
+    const received = await events(LOTUS_ID, 'razorpay', 'payment_received');
+    expect(received).toEqual([expect.objectContaining({ amount: null, summary: expect.objectContaining({ orderNumber: '#1002', value: '1850.00' }) })]);
+    const failed = await events(LOTUS_ID, 'razorpay', 'payment_failed');
+    expect(failed).toEqual([expect.objectContaining({ summary: expect.objectContaining({ reason: 'payment_declined', method: 'upi' }) })]);
+    expect(await events(LOTUS_ID, 'razorpay', 'purchase_refunded')).toEqual([expect.objectContaining({ amount: '500.00' })]);
+    // No card or bank details are kept anywhere.
+    const kept = JSON.stringify((await asAdmin((db) => db.query(`SELECT state FROM integrations.hub_records r JOIN integrations.hub_connections c ON c.id = r.connection_id WHERE c.tenant_id = $1 AND c.provider = 'razorpay'`, [LOTUS_ID]))).rows);
+    expect(kept).not.toMatch(/card|vpa|bank|contact/i);
+    // A webhook for a new payment: recorded once, and again by sync is no second purchase.
+    expect((await owner.post('/v1/connectors/razorpay/mock/activity').expect(200)).body.webhook.duplicate).toBe(false);
+    expect((await owner.get('/v1/connectors/razorpay').expect(200)).body.webhookEvents[0]).toMatchObject({ topic: 'payment.captured', status: 'processed', counts: { payments: { recorded: 1 } } });
+    await owner.post('/v1/connectors/razorpay/sync').expect(200);
+    expect((await runOpenSync(app, LOTUS_ID, 'razorpay')).counts!.payments).toMatchObject({ received: 1, duplicates: 1 });
+  });
+
+  it('M22-04 Stripe: cents and the company currency; a failed payment is a short code only', async () => {
+    expect((await desert.post('/v1/connectors/stripe/keys').send({ mode: 'mock', values: { secretKey: 'sk_test_mock_000042' } }).expect(200)).body.status).toBe('connected');
+    const run = await runOpenSync(app, DESERT_BLOOM_ID, 'stripe');
+    expect(run.counts!.payments).toMatchObject({ received: 4, recorded: 3, skipped: 1 });
+    const currency = (await asAdmin((db) => db.query(`SELECT currency FROM tenant.companies WHERE id = $1`, [DESERT_BLOOM_ID]))).rows[0].currency;
+    expect((await events(DESERT_BLOOM_ID, 'stripe', 'purchase'))[0]).toMatchObject({ amount: '1499.00', currency });
+    // The second payment names WooCommerce order 1002 of this company.
+    expect(await events(DESERT_BLOOM_ID, 'stripe', 'payment_received')).toHaveLength(1);
+    expect((await events(DESERT_BLOOM_ID, 'stripe', 'payment_failed'))[0]!.summary).toMatchObject({ reason: 'insufficient_funds' });
+    const activity = (await desert.post('/v1/connectors/stripe/mock/activity').expect(200)).body;
+    expect(activity.webhook.duplicate).toBe(false);
+    expect((await desert.get('/v1/connectors/stripe').expect(200)).body.webhookEvents[0]).toMatchObject({ topic: 'payment_intent.succeeded', status: 'processed' });
+  });
 });

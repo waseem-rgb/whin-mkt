@@ -175,7 +175,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     ],
     webhook: 'razorpay',
     location: 'india',
-    ready: false,
+    ready: true,
   },
   {
     id: 'stripe',
@@ -189,7 +189,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     ],
     webhook: 'stripe',
     location: 'us',
-    ready: false,
+    ready: true,
   },
   // ------------------------------------------------------------------ Support (M22-05)
   {
