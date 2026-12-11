@@ -259,6 +259,8 @@ Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (f
 | 11.8 | Start the same SMS broadcast twice to the same list within a few minutes (or re-run it). | The second time each person is refused: "The same message already went to this person in the last 24 hours. It is not sent twice." | | |
 | 11.9 | Back on Settings → Sending. | **Decisions in the last 7 days** counts allowed, waiting and blocked messages, with one line per reason (Over the 24-hour cap, Quiet hours, Duplicate). | | |
 | 11.10 | Sign in as the Viewer. Open Settings → Sending. | The rules are shown read-only ("Only people who may change company settings can change these rules"). | | |
+| 11.10a | (Fix round 1) With the rules on, open a journey with an email and a push step and use **Test with a contact** for a person. Then open the person's **Messages to this person** card. | The test shows what would happen; the card's counts do not change (a test only looks). | | |
+| 11.10b | (Fix round 1) In **Practice tools**, make the push service fail, then let a journey push step run for a person. | The step shows **Failed** and the person's count does not go up; when the step is tried again and goes, it counts once. | | |
 | 11.11 | As Owner, untick **Use the caps and quiet hours** and save (leave the rules off after the test). | Status **Off**. | | |
 
 ---

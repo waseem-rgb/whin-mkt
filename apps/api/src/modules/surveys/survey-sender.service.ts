@@ -175,26 +175,34 @@ export class SurveySenderService {
       const reasons = [...decision.reasons, ...(verdict?.reasons ?? [])].map((reason) => ({ code: reason.code, ...(reason.message ? { message: reason.message } : {}) }));
       return { status: 'blocked' as const, reasons, messageId: null };
     }
-    const headers = await this.preferences.headersFor(survey.tenant_id, contact.id, survey.brand_id);
-    const email = composeInvite(language, {
-      brand: survey.brand_name,
-      name: contact.first_name || contact.display_name.split(' ')[0] || '',
-      title: survey.title,
-      intro: survey.intro,
-      first: survey.questions[0],
-      link,
-      unsubscribeUrl: headers['List-Unsubscribe'].replace(/^<|>$/g, ''),
-    });
-    const answer = await this.sends.deliver(setup.config, {
-      headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] },
-      from: { email: from, name: survey.brand_name },
-      to: { email: contact.email!, name: contact.display_name },
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      metadata: { whin_survey: survey.id },
-    });
-    return answer.failure ? { status: 'failed' as const, reasons: [{ code: answer.failure }], messageId: null } : { status: 'sent' as const, reasons: [], messageId: answer.messageId };
+    // M20 fix round 1: the Send Governor's place is released unless the email went out.
+    const admitted = verdict.governorRef ?? null;
+    let sent = false;
+    try {
+      const headers = await this.preferences.headersFor(survey.tenant_id, contact.id, survey.brand_id);
+      const email = composeInvite(language, {
+        brand: survey.brand_name,
+        name: contact.first_name || contact.display_name.split(' ')[0] || '',
+        title: survey.title,
+        intro: survey.intro,
+        first: survey.questions[0],
+        link,
+        unsubscribeUrl: headers['List-Unsubscribe'].replace(/^<|>$/g, ''),
+      });
+      const answer = await this.sends.deliver(setup.config, {
+        headers: { 'List-Unsubscribe': headers['List-Unsubscribe'], 'List-Unsubscribe-Post': headers['List-Unsubscribe-Post'] },
+        from: { email: from, name: survey.brand_name },
+        to: { email: contact.email!, name: contact.display_name },
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+        metadata: { whin_survey: survey.id },
+      });
+      sent = !answer.failure;
+      return answer.failure ? { status: 'failed' as const, reasons: [{ code: answer.failure }], messageId: null } : { status: 'sent' as const, reasons: [], messageId: answer.messageId };
+    } finally {
+      if (!sent) await this.gate.release(survey.tenant_id, admitted);
+    }
   }
 
   /**
