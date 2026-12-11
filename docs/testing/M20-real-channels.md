@@ -76,8 +76,11 @@ Sign in as the Owner of Lotus Retail. Practice providers on Lotus Home (WhatsApp
 | 12.2 | Send a WhatsApp test with the `order_update` template to a contact with WhatsApp and SMS consent. In **Practice tools** simulate **Failed** for that message. | Within a few seconds (the job queue) an **SMS** with the mapped wording is sent to the same person. The SMS in Recent messages shows it stands in for the WhatsApp message. | | |
 | 12.3 | Open the contact's **Timeline**. | WhatsApp **Failed**, then SMS **Sent**. | | |
 | 12.4 | Simulate **Failed** again for the same WhatsApp message. | No second SMS (one fallback per message). | | |
-| 12.5 | Look at the person's **Messages to this person** card. | The SMS did not add a marketing message to the count (same touch). | | |
+| 12.5 | Look at the person's **Messages to this person** card. | The SMS did not add a marketing message to the count (same touch, because the WhatsApp message still holds its place: it failed by a delivery report, not at once). | | |
 | 12.6 | Withdraw the contact's SMS consent; send another WhatsApp test and simulate Failed. | No SMS goes: the fallback met the Compliance guard (consent). | | |
+| 12.6a | (Fix round 1) Set **Settings → Sending → Send rules** to 1 marketing message a day. Send the contact one marketing email, then a **marketing** WhatsApp that the practice provider fails at once. | No fallback SMS goes: the first message's place was released, so the SMS is a new touch and the Governor refuses it (cap of 1). Put the send rules back afterwards. | | |
+| 12.6b | (Fix round 1) A marketing WhatsApp whose fallback SMS goes to an Indian number. | The SMS is **promotional**: it is scrubbed against NCPR and waits for 10:00–21:00 India time. | | |
+| 12.6c | (Fix round 1) Add an **RCS → SMS** rule with a **Default wording** and **Default DLT template id**; fail an RCS message to an Indian contact. | The SMS goes with the default wording and DLT template id (RCS has no template name). | | |
 | 12.7 | Remove the rule. | Gone from the list; audit log has a delete entry. | | |
 
 ---
