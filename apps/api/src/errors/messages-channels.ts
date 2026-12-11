@@ -26,6 +26,16 @@ export const CHANNEL_MESSAGES = {
     ar: 'عادت قطعة بريدية أُرسلت إلى هذا العنوان. صحّح العنوان في ملف الشخص قبل الإرسال مرة أخرى.',
     hi: 'इस पते पर भेजा गया डाक वापस आ गया। दोबारा भेजने से पहले व्यक्ति की प्रोफ़ाइल में पता ठीक करें।',
   },
+  inapp_message_ended: {
+    en: 'This in-app message has ended and is kept as it was. Make a new message instead.',
+    ar: 'انتهت رسالة التطبيق هذه وتُحفظ كما كانت. أنشئ رسالة جديدة بدلًا منها.',
+    hi: 'यह इन-ऐप संदेश समाप्त हो चुका है और जैसा था वैसा रखा गया है। इसकी जगह नया संदेश बनाएँ।',
+  },
+  inapp_status_not_allowed: {
+    en: 'This in-app message cannot move to that status from where it is now.',
+    ar: 'لا يمكن نقل رسالة التطبيق هذه إلى تلك الحالة من حالتها الحالية.',
+    hi: 'यह इन-ऐप संदेश अपनी मौजूदा स्थिति से उस स्थिति में नहीं जा सकता।',
+  },
   channel_not_set_up: {
     en: 'This channel is not set up for the brand yet. Choose a provider in Settings › Channels first.',
     ar: 'هذه القناة غير مُعدّة لهذه العلامة التجارية بعد. اختر مزوّدًا من الإعدادات › القنوات أولًا.',

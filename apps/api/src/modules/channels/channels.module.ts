@@ -8,6 +8,8 @@ import { RcsService } from './rcs.service.js';
 import { VoiceService } from './voice.service.js';
 import { MailService } from './mail.service.js';
 import { PostalAddressController } from './postal.controller.js';
+import { InAppController, PublicInAppController } from './inapp.controller.js';
+import { InAppService } from './inapp.service.js';
 
 /**
  * M20-05 onwards: the channels beyond email, WhatsApp, SMS and push — one set-up table, one message
@@ -16,8 +18,8 @@ import { PostalAddressController } from './postal.controller.js';
  */
 @Module({
   imports: [ComplianceModule, ContactsModule],
-  controllers: [ChannelsController, ChannelWebhooksController, /* M20-10 */ PostalAddressController],
-  providers: [ChannelProvidersService, ChannelMessagesService, RcsService, /* M20-09 */ VoiceService, /* M20-10 */ MailService],
+  controllers: [ChannelsController, ChannelWebhooksController, /* M20-10 */ PostalAddressController, /* M20-06 */ InAppController, PublicInAppController],
+  providers: [ChannelProvidersService, ChannelMessagesService, RcsService, /* M20-09 */ VoiceService, /* M20-10 */ MailService, /* M20-06 */ InAppService],
   exports: [ChannelProvidersService, ChannelMessagesService],
 })
 export class ChannelsModule {}

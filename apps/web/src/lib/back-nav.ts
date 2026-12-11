@@ -8,7 +8,7 @@ export const PAGE_ROUTES: readonly string[] = [
   '/analytics', '/analytics/attribution', '/analytics/dashboards', '/analytics/funnel', '/analytics/reports', '/analytics/reports/[id]',
   '/audience', '/audience/[id]', '/audience/duplicates', '/audience/matches', '/audience/accounts', '/audience/accounts/[id]', '/audience/import', '/audience/lists', '/audience/lists/[id]', '/audience/segments',
   '/audience/segments/[id]', '/audience/segments/new', '/budget', '/campaigns', '/campaigns/[id]', '/campaigns/[id]/edit',
-  '/campaigns/broadcasts', '/campaigns/broadcasts/[id]', '/campaigns/broadcasts/new', '/campaigns/calendar', '/campaigns/new',
+  '/campaigns/broadcasts', '/campaigns/broadcasts/[id]', '/campaigns/broadcasts/new', '/campaigns/calendar', /* M20-06 */ '/campaigns/in-app', '/campaigns/new',
   '/campaigns/push', '/campaigns/push/[id]', '/campaigns/push/new', '/campaigns/sends', '/campaigns/sends/[id]', '/campaigns/sends/[id]/report',
   '/campaigns/sends/new', '/campaigns/sends/reports', '/content', '/content/assets/[id]', '/content/brand-kit', '/content/brand-kit/[brandId]',
   '/content/templates', '/content/templates/[id]', '/content/templates/[id]/builder', '/content/templates/builder', '/content/templates/draft',

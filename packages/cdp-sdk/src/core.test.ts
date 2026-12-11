@@ -230,3 +230,37 @@ describe('M20-04 SDK core: app push tokens', () => {
     expect(JSON.parse(sent[0]!.body).writeKey).toBeUndefined();
   });
 });
+
+describe('M20-06 SDK core: in-app messages', () => {
+  it('a browser asks only after analytics consent; the messages come back in the person\'s language; events are reported', async () => {
+    const message = { deliveryId: 'd-1', placement: 'modal', language: 'ar', dir: 'rtl', title: 'عرض', text: 'خصم', button: null, buttonUrl: null, imageUrl: null };
+    const sent: TransportRequest[] = [];
+    const client = new CdpClient({
+      writeKey: KEY,
+      endpoint: 'http://api.test/v1/public/cdp/batch',
+      storage: memoryStorage(),
+      setTimer: () => 0,
+      clearTimer: () => {},
+      transport: async (request) => {
+        sent.push(request);
+        return request.url.endsWith('/in-app') ? { status: 200, body: JSON.stringify({ messages: [message] }) } : { status: 200 };
+      },
+    });
+    expect(await client.inAppMessages()).toEqual([]);
+    expect(sent).toHaveLength(0);
+    await client.consent({ analytics: true, marketing: false });
+    expect(await client.inAppMessages({ language: 'ar' })).toEqual([message]);
+    const asked = sent.find((item) => item.url.endsWith('/in-app'))!;
+    expect(asked.url).toBe('http://api.test/v1/public/cdp/in-app');
+    expect(JSON.parse(asked.body)).toMatchObject({ writeKey: KEY, language: 'ar', anonymousId: expect.any(String) });
+    expect(await client.inAppEvent('d-1', 'shown')).toBe(true);
+    expect(sent.at(-1)!.url).toBe('http://api.test/v1/public/cdp/in-app-event');
+    expect(JSON.parse(sent.at(-1)!.body)).toMatchObject({ deliveryId: 'd-1', event: 'shown' });
+    expect(await client.inAppEvent('d-1', 'opened' as never)).toBe(false);
+  });
+
+  it('a server passes the user id with the key in the header; a bad answer gives no messages', async () => {
+    const client = new CdpClient({ writeKey: KEY, endpoint: 'http://api.test/v1/public/cdp/batch', platform: 'server', storage: memoryStorage(), setTimer: () => 0, clearTimer: () => {}, transport: async () => ({ status: 200, body: 'not json' }) });
+    expect(await client.inAppMessages({ userId: 'u-1' })).toEqual([]);
+  });
+});

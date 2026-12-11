@@ -25,8 +25,11 @@ export interface KeyValueStorage {
 }
 
 export type TransportRequest = { url: string; body: string; headers: Record<string, string> };
-export type TransportResponse = { status: number };
+/** M20-06: `body` is read for the calls that answer with data (in-app messages). */
+export type TransportResponse = { status: number; body?: string };
 export type Transport = (request: TransportRequest) => Promise<TransportResponse>;
+/** M20-06: one in-app message for the person (text already in their language). */
+export type InAppMessage = { deliveryId: string; placement: 'banner' | 'modal'; language: 'en' | 'ar' | 'hi'; dir: 'ltr' | 'rtl'; title: string; text: string; button: string | null; buttonUrl: string | null; imageUrl: string | null };
 
 export type SdkError =
   | { type: 'dropped'; reason: 'queue_full' | 'too_large' | 'rejected' | 'retries_exhausted' | 'privacy_signal'; count: number; status?: number }
@@ -81,7 +84,7 @@ function defaultRandomId(): string {
 
 const defaultTransport: Transport = async (request) => {
   const response = await fetch(request.url, { method: 'POST', body: request.body, headers: request.headers, keepalive: request.body.length < 60_000 });
-  return { status: response.status };
+  return { status: response.status, body: request.url.endsWith('/in-app') ? await response.text() : undefined };
 };
 
 /** A memory store (nothing kept between runs). */
@@ -368,15 +371,53 @@ export class CdpClient {
   }
 
   private async call(name: string, payload: Record<string, unknown>): Promise<number | null> {
+    return (await this.request(name, payload))?.status ?? null;
+  }
+
+  private async request(name: string, payload: Record<string, unknown>): Promise<TransportResponse | null> {
     const keyInHeader = this.options.keyInHeader ?? this.isServer;
     const body = JSON.stringify(keyInHeader ? payload : { writeKey: this.options.writeKey, ...payload });
     const headers: Record<string, string> = keyInHeader ? { 'Content-Type': 'application/json', Authorization: `Bearer ${this.options.writeKey}` } : { 'Content-Type': 'text/plain;charset=UTF-8' };
     try {
-      return (await (this.options.transport ?? defaultTransport)({ url: this.callUrl(name), body, headers })).status;
+      return await (this.options.transport ?? defaultTransport)({ url: this.callUrl(name), body, headers });
     } catch (error) {
       this.report({ type: 'network', message: (error as Error)?.message ?? String(error), attempt: 1 });
       return null;
     }
+  }
+
+  /**
+   * M20-06: the identified person's in-app messages to show now (banner or modal; `dir` is "rtl"
+   * for Arabic). Each is given once; report what happened with inAppEvent. A browser asks only
+   * after analytics consent (its visitor id is how WHIN-MKT knows the person); a server passes the
+   * user id.
+   */
+  async inAppMessages(options: { language?: 'en' | 'ar' | 'hi'; userId?: string } = {}): Promise<InAppMessage[]> {
+    await this.ready;
+    if (this.options.privacySignal?.()) return [];
+    if (!this.isServer && !this.consentState.analytics) return [];
+    const userId = this.isServer ? (options.userId ?? null) : this.userId;
+    const answer = await this.request('in-app', {
+      ...(userId ? { userId } : {}),
+      ...(this.anonymousId ? { anonymousId: this.anonymousId } : {}),
+      ...(this.options.deviceId ? { deviceId: this.options.deviceId } : {}),
+      ...(options.language ? { language: options.language } : {}),
+    });
+    if (!answer || answer.status < 200 || answer.status >= 300 || !answer.body) return [];
+    try {
+      const parsed = JSON.parse(answer.body) as { messages?: InAppMessage[] };
+      return Array.isArray(parsed.messages) ? parsed.messages : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** M20-06: an in-app message was shown, clicked or dismissed (each counted once). */
+  async inAppEvent(deliveryId: string, event: 'shown' | 'clicked' | 'dismissed'): Promise<boolean> {
+    await this.ready;
+    if (!deliveryId || !['shown', 'clicked', 'dismissed'].includes(event)) return false;
+    const status = await this.call('in-app-event', { deliveryId, event });
+    return status !== null && status >= 200 && status < 300;
   }
 
   /**
