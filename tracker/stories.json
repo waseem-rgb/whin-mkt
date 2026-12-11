@@ -3638,7 +3638,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M24-02-affinity-params-bounded-each-model-refit",
    "startedAt": "2026-12-11",
