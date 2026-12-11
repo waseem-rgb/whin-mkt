@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 152 of 162 stories done (94%) · To do: 10 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 152
+**Progress:** 152 of 162 stories done (94%) · To do: 9 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 152
 
 ## Modules
 
@@ -311,7 +311,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 | M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | To do |  |  |
 | M20-10 | Direct mail through a print API | Must | L | To do |  |  |
 | M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `story/M20-11-send-governor-one-frequency-cap-across-a` | 2026-12-11 |
-| M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | To do |  |  |
+| M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | Built | `story/M20-12-channel-fallback-whatsapp-sms-and-more` |  |
 | M20-13 | Throughput: 1 million messages an hour through the Governor | Must | M | To do |  |  |
 | M20-14 | Deliverability: dedicated IP, warm-up plan, reputation monitoring | Must | L | To do |  |  |
 

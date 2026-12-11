@@ -22,6 +22,8 @@ export type Admission = {
   /** The person's time zone (contact's own, else their country's, else the company's). */
   timeZone: string;
   dedupKey?: string | null;
+  /** M20-12: a fallback of a message already admitted: the caps are not asked again and it does not count. */
+  sameTouch?: boolean;
 };
 
 export type RulesView = { rules: SendRules; saved: boolean; changedBy: string | null; changedAt: string | null; recommended: SendRules; canChange: boolean };
@@ -90,21 +92,22 @@ export class GovernorService implements OnModuleInit {
 
       const marketing = isMarketing(category);
       const verdicts: Verdict[] = [];
-      const rows: Array<[string, string, string, string | null, string, string | null, Date | null]> = [];
+      const rows: Array<[string, string, string, string | null, string, string | null, Date | null, boolean]> = [];
       for (const item of items) {
         if (item.ref && admitted.has(item.ref)) {
           verdicts.push({ decision: 'allow', code: null, nextAt: null, params: {} });
           continue;
         }
         const entry = historyOf(item.contactId);
-        const verdict = decide({ category, channel, timeZone: item.timeZone, at: now }, rules, { ...entry, duplicate: Boolean(item.dedupKey) && dupes.has(`${item.contactId}|${item.dedupKey}`) });
+        const duplicate = Boolean(item.dedupKey) && dupes.has(`${item.contactId}|${item.dedupKey}`);
+        const verdict = decide({ category, channel, timeZone: item.timeZone, at: now }, rules, item.sameTouch ? { day: 0, week: 0, channelDay: {}, duplicate } : { ...entry, duplicate });
         verdicts.push(verdict);
         if (!item.ref) continue;
-        rows.push([item.ref, item.contactId, channel, item.dedupKey ?? null, verdict.decision, verdict.code, verdict.nextAt]);
+        rows.push([item.ref, item.contactId, channel, item.dedupKey ?? null, verdict.decision, verdict.code, verdict.nextAt, marketing && !item.sameTouch]);
         if (verdict.decision === 'allow') {
           // The next message to the same person in this batch sees this one.
           admitted.add(item.ref);
-          if (marketing) {
+          if (marketing && !item.sameTouch) {
             entry.day += 1;
             entry.week += 1;
             entry.channelDay[channel] = (entry.channelDay[channel] ?? 0) + 1;
@@ -115,9 +118,9 @@ export class GovernorService implements OnModuleInit {
       if (rows.length) {
         await client.query(
           `INSERT INTO channels.governor_ledger (ref, contact_id, channel, category, marketing, dedup_key, decision, code, next_at, decided_at)
-           SELECT u.ref, u.contact_id, u.channel, $8, $9, u.dedup_key, u.decision, u.code, u.next_at, $10
-             FROM unnest($1::text[], $2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::timestamptz[]) AS u(ref, contact_id, channel, dedup_key, decision, code, next_at)`,
-          [rows.map((row) => row[0]), rows.map((row) => row[1]), rows.map((row) => row[2]), rows.map((row) => row[3]), rows.map((row) => row[4]), rows.map((row) => row[5]), rows.map((row) => row[6]), category, marketing, now],
+           SELECT u.ref, u.contact_id, u.channel, $8, u.marketing, u.dedup_key, u.decision, u.code, u.next_at, $9
+             FROM unnest($1::text[], $2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::timestamptz[], $10::boolean[]) AS u(ref, contact_id, channel, dedup_key, decision, code, next_at, marketing)`,
+          [rows.map((row) => row[0]), rows.map((row) => row[1]), rows.map((row) => row[2]), rows.map((row) => row[3]), rows.map((row) => row[4]), rows.map((row) => row[5]), rows.map((row) => row[6]), category, now, rows.map((row) => row[7])],
         );
       }
       return verdicts;

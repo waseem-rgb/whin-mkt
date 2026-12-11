@@ -70,6 +70,8 @@ type MessageRow = {
   reasons: { code: string; outcome: string }[];
   provider: string | null;
   failover: boolean;
+  /** M20-12: the channel of the message this one stands in for. */
+  fallbackFrom?: string | null;
   failure: string | null;
   cost: { amount: string; currency: string } | null;
   createdAt: string;
@@ -807,7 +809,8 @@ function MessagesCard(props: Props & { brand: MessagingBrand }) {
       value: (row) => {
         if (!row.provider) return t('messaging.notSet');
         const name = textOr(t, `messaging.provider.${camel(row.provider)}`, 'messaging.notSet');
-        return row.failover ? t('messaging.messages.backup', { provider: name }) : name;
+        const shown = row.failover ? t('messaging.messages.backup', { provider: name }) : name;
+        return row.fallbackFrom ? t('sending.fallback.standsIn', { provider: shown, channel: textOr(t, `sending.fallback.channel.${row.fallbackFrom}`, 'messaging.notSet') }) : shown;
       },
     },
     { id: 'cost', header: t('messaging.messages.cost'), mobile: true, value: (row) => (row.cost ? `${row.cost.amount} ${row.cost.currency}` : '—'), render: (row) => <span className="ltr">{row.cost ? `${row.cost.amount} ${row.cost.currency}` : '—'}</span> },

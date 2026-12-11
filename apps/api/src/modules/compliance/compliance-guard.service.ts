@@ -70,6 +70,8 @@ export type GuardRecipient = {
   governorRef?: string | null;
   /** M20-11: the same key to the same person within the dedup window goes once. */
   dedupKey?: string | null;
+  /** M20-12: a fallback of a message already admitted (the same touch: not counted again). */
+  governorSameTouch?: boolean;
 };
 
 export type GuardReason = {
@@ -274,6 +276,7 @@ export class ComplianceGuardService {
       ref: context.stage === 'send' ? (recipient.governorRef ?? `auto:${randomUUID()}`) : null,
       timeZone: contact!.timeZone ?? recipient.timeZone ?? pack.timeZone ?? companyZone,
       dedupKey: recipient.dedupKey ?? null,
+      sameTouch: recipient.governorSameTouch === true,
     }));
     const verdicts = await this.governor.admit(tenantId, context.channel, context.category, items, at.getTime() > now.getTime() ? at : now);
     for (const [position, { index }] of asked.entries()) {

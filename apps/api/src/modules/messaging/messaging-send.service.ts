@@ -9,6 +9,8 @@
 //    provider id and the cost are stored with the message (messaging.messages), and audited.
 // Today the only caller is "Send a test" in Settings › Channels; broadcasts (M07-03) and journeys
 // call `send` the same way.
+import { JobsService } from '../../background/jobs.service.js';
+import { requestFallback } from './fallback-request.js';
 import { isMarketing } from '../channels/governor-rules.js';
 import { GovernorService } from '../channels/governor.service.js';
 import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
@@ -61,6 +63,9 @@ export type SendRequest = {
   /** M20-11: the Send Governor's message reference and duplicate key (default: a new reference, no key). */
   governorRef?: string;
   dedupKey?: string | null;
+  /** M20-12: a fallback message: the same touch for the Governor, and the message it stands in for. */
+  sameTouch?: boolean;
+  fallbackOf?: { messageId: string; ruleId: string };
 };
 
 export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' | 'live_sending_off' };
@@ -93,6 +98,7 @@ export class MessagingSendService {
     @Inject(RateCardService) private readonly rateCard: RateCardService,
     @Inject(LiveSendingService) private readonly live: LiveSendingService,
     @Inject(GovernorService) private readonly governor: GovernorService,
+    @Inject(JobsService) private readonly jobs: JobsService,
   ) {}
 
   /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
@@ -172,7 +178,7 @@ export class MessagingSendService {
         // M07-06: the set-up's local-entity check (UAE promotional SMS need a verified one).
         ...(request.channel === 'sms' && sender.localEntity ? { company: { hasLocalEntity: sender.localEntity.status === 'verified' } } : {}),
       },
-      { contactId: request.contactId, phone: request.phone, governorRef: request.governorRef ?? `msg:${randomUUID()}`, dedupKey: request.dedupKey ?? null },
+      { contactId: request.contactId, phone: request.phone, governorRef: request.governorRef ?? `msg:${randomUUID()}`, dedupKey: request.dedupKey ?? null, governorSameTouch: request.sameTouch === true },
       language,
       now,
     );
@@ -263,8 +269,8 @@ export class MessagingSendService {
       const rate = cost ? { price: cost.amount, currency: cost.currency } : null;
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO messaging.messages (brand_id, channel, kind, category, contact_id, to_phone, campaign_id, status, compliance, config_id, provider, failover, attempts,
-                                         provider_message_id, failure, cost, currency, created_by, broadcast_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18, $19) RETURNING id`,
+                                         provider_message_id, failure, cost, currency, created_by, broadcast_id, template_name, fallback_of, fallback_rule_id, body)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18, $19, $20, $21, $22, $23) RETURNING id`,
         [
           request.brandId,
           request.channel,
@@ -285,9 +291,19 @@ export class MessagingSendService {
           rate?.currency ?? null,
           actorId,
           request.broadcastId ?? null,
+          request.template?.name ?? null,
+          request.fallbackOf?.messageId ?? null,
+          request.fallbackOf?.ruleId ?? null,
+          // M20-12: the words of a text message (a fallback reuses them).
+          !request.template?.name && request.text && request.kind !== 'reply' ? request.text.slice(0, 4096) : null,
         ],
       );
       const id = rows[0]!.id;
+      // M20-12: failed at once, or no address on this channel: the brand's fallback rule may send on another one.
+      const onlyAddressMissing = status === 'blocked' && compliance.reasons.length > 0 && compliance.reasons.every((reason) => reason.code === 'recipient_address_missing');
+      if (!request.fallbackOf && request.contactId && request.kind !== 'test' && (status === 'failed' || onlyAddressMissing)) {
+        await requestFallback(client, this.jobs, tenantId, { id, brandId: request.brandId, channel: request.channel }, status === 'failed' ? 'failed' : 'unreachable');
+      }
       if (status === 'sent' && request.contactId) {
         await this.events.record(client, { contactId: request.contactId, type: 'message_sent', channel: request.channel, summary: { kind: request.kind, ...(request.template?.name ? { template: request.template.name } : {}) }, source: request.channel });
       }
@@ -389,9 +405,11 @@ export class MessagingSendService {
         campaign_id: string | null;
         created_at: Date;
         updated_at: Date;
+        fallback_from: string | null;
       }>(
-        `SELECT id, kind, category, to_phone, status, compliance, provider, failover, failure, cost::text AS cost, currency, campaign_id, created_at, updated_at
-           FROM messaging.messages WHERE brand_id = $1 AND channel = $2 ORDER BY created_at DESC LIMIT 20`,
+        `SELECT id, kind, category, to_phone, status, compliance, provider, failover, failure, cost::text AS cost, currency, campaign_id, created_at, updated_at,
+                (SELECT f.channel FROM messaging.messages f WHERE f.id = m.fallback_of) AS fallback_from
+           FROM messaging.messages m WHERE brand_id = $1 AND channel = $2 ORDER BY created_at DESC LIMIT 20`,
         [brandId, channel],
       );
       return rows.map((row) => ({
@@ -404,6 +422,8 @@ export class MessagingSendService {
         reasons: row.compliance.reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome })),
         provider: row.provider,
         failover: row.failover,
+        // M20-12: this message stands in for one on another channel (WhatsApp failed → this SMS).
+        fallbackFrom: row.fallback_from,
         failure: row.failure,
         cost: row.cost ? { amount: row.cost, currency: row.currency } : null,
         campaignId: row.campaign_id,

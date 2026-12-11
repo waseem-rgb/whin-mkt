@@ -7,6 +7,8 @@
 // - Inbound messages go to the STOP / START keyword check (M01-08, InboundKeywordsService): STOP
 //   withdraws that channel's consent at once. Replies are kept (M07-01) and open their conversation
 //   in the shared inbox (M07-04).
+import { JobsService } from '../../background/jobs.service.js';
+import { requestFallback } from './fallback-request.js';
 import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -53,6 +55,7 @@ export class MessagingEventsService {
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
     @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
+    @Inject(JobsService) private readonly jobs: JobsService,
   ) {}
 
   private async configRow(configId: string): Promise<ConfigRow | null> {
@@ -140,10 +143,10 @@ export class MessagingEventsService {
         );
         const id = rows[0]?.id ?? null;
         if (id && event.type !== 'inbound' && event.messageId) {
-          const updated = await client.query<{ id: string; contact_id: string | null }>(
+          const updated = await client.query<{ id: string; contact_id: string | null; brand_id: string; fallback_of: string | null }>(
             `UPDATE messaging.messages SET status = $2, failure = CASE WHEN $2 = 'failed' THEN coalesce(failure, 'provider_reported_failure') ELSE failure END, updated_at = now()
               WHERE provider_message_id = $1 AND config_id = $3 AND (CASE status WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END) < $4
-              RETURNING id, contact_id`,
+              RETURNING id, contact_id, brand_id, fallback_of`,
             [event.messageId, event.type, config.id, RANK[event.type]],
           );
           // M20-02 / M20-03: delivered, read and failed reach the person's timeline (and the event log as whatsapp.delivered, sms.failed…).
@@ -151,6 +154,8 @@ export class MessagingEventsService {
           if (message?.contact_id && (event.type === 'delivered' || event.type === 'read' || event.type === 'failed')) {
             await this.contactEvents.record(client, { contactId: message.contact_id, type: `message_${event.type}`, channel: config.channel, summary: { message: message.id, ...(event.error ? { error: event.error.slice(0, 120) } : {}) }, source: config.channel });
           }
+          // M20-12: a failed message may go again on the brand's fallback channel (once).
+          if (message?.contact_id && event.type === 'failed' && !message.fallback_of) await requestFallback(client, this.jobs, config.tenant_id, { id: message.id, brandId: message.brand_id, channel: config.channel }, 'failed');
         }
         return id;
       });
