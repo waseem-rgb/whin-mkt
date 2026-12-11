@@ -3538,7 +3538,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M22-08-chat-acts-only-as-the-caller-s-own-link-",
    "startedAt": "2026-12-11",
