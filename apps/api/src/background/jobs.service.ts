@@ -104,8 +104,9 @@ export class JobsService implements OnModuleInit {
    * many ran. M19 fix round 1: a job whose process stopped during its last try is Failed instead of
    * claimed again; each job's lock is set again just before it runs, and the batch's locks are
    * renewed while it runs, so another worker never takes over a job this one still holds.
+   * `onlyTypes` (tests): claim only jobs of these types, so a test never runs another test's jobs.
    */
-  async runDue(at?: Date, limit = CLAIM): Promise<number> {
+  async runDue(at?: Date, limit = CLAIM, onlyTypes?: string[]): Promise<number> {
     if (this.stopping) return 0;
     const pool = this.database.pool;
     // Without a clock from the caller (tests give one), the database's clock decides what is due.
@@ -118,14 +119,15 @@ export class JobsService implements OnModuleInit {
       // M22 fix: the batch is picked once in a CTE. As "WHERE id IN (SELECT … LIMIT … SKIP LOCKED)"
       // the planner may run the sub-select more than once and claim more than the limit.
       `WITH picked AS (SELECT id FROM platform.jobs
-                        WHERE (status = 'waiting' AND run_at <= coalesce($2::timestamptz, now()))
-                           OR (status = 'running' AND locked_until < coalesce($2::timestamptz, now()) AND attempts < max_attempts)
+                        WHERE ((status = 'waiting' AND run_at <= coalesce($2::timestamptz, now()))
+                           OR (status = 'running' AND locked_until < coalesce($2::timestamptz, now()) AND attempts < max_attempts))
+                          AND ($5::text[] IS NULL OR type = ANY($5::text[]))
                         ORDER BY run_at LIMIT $4 FOR UPDATE SKIP LOCKED)
        UPDATE platform.jobs j SET status = 'running', attempts = j.attempts + 1, locked_by = $1, locked_until = coalesce($2::timestamptz, now()) + make_interval(secs => $3::double precision / 1000),
               started_at = coalesce($2::timestamptz, now()), updated_at = now()
          FROM picked WHERE j.id = picked.id
         RETURNING j.*`,
-      [this.owner, at ?? null, LOCK_MS, limit],
+      [this.owner, at ?? null, LOCK_MS, limit, onlyTypes ?? null],
     );
     if (!rows.length) return 0;
     // RETURNING keeps no order: the earliest due runs first.

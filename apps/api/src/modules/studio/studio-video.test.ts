@@ -23,7 +23,7 @@ describe('M23-04 studio video through the API', () => {
     const jobs = w.app.get(JobsService);
     for (let i = 0; i < 6; i++) {
       await asAdmin((client) => client.query(`UPDATE platform.jobs SET run_at = now() - interval '1 second' WHERE type = 'studio.render' AND status IN ('waiting', 'retrying')`));
-      await jobs.runDue();
+      await jobs.runDue(undefined, undefined, ['studio.render']);
     }
   };
   const call = (id: string) => asAdmin(async (client) => (await client.query(`SELECT c.outcome, c.cost::text AS cost FROM ai.calls c WHERE c.tenant_id = $1 AND c.purpose = 'media.video.render' ORDER BY c.created_at DESC LIMIT 1`, [LOTUS_ID])).rows[0] as { outcome: string; cost: string } | undefined);
