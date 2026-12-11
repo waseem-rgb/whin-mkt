@@ -57,7 +57,7 @@ export type ConsentSummary = Record<Purpose, ConsentState | null>;
 export const emptySummary = (): ConsentSummary => ({ email: null, whatsapp: null, sms: null, calls: null, profiling: null });
 
 /** Which consent purpose a send on a channel needs (the packs' rules call it "marketing"). */
-export const PURPOSE_OF_CHANNEL: Partial<Record<Channel | 'voice', LedgerPurpose>> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', voice: 'calls', push: 'push' };
+export const PURPOSE_OF_CHANNEL: Partial<Record<Channel | 'voice', LedgerPurpose>> = { email: 'email', whatsapp: 'whatsapp', sms: 'sms', voice: 'calls', push: 'push', /* M20 */ rcs: 'rcs', inapp: 'inapp', mail: 'postal' };
 
 type RecordRow = {
   id: string;

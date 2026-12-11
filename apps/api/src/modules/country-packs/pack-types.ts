@@ -1,7 +1,8 @@
 // M00-07: the shape of a country pack (data, one JSON file per country in ./packs) and of one
 // intended send that the rules engine checks. See docs/integrations/country-packs.md.
 
-export const CHANNELS = ['email', 'sms', 'whatsapp', 'push'] as const;
+// M20: RCS, voice calls, direct (postal) mail and in-app messages beside the first four.
+export const CHANNELS = ['email', 'sms', 'whatsapp', 'push', 'rcs', 'voice', 'mail', 'inapp'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /**
@@ -14,6 +15,10 @@ export const CATEGORIES_BY_CHANNEL: Record<Channel, readonly Category[]> = {
   sms: ['promotional', 'transactional', 'service'],
   push: ['promotional', 'transactional', 'service'],
   whatsapp: ['marketing', 'utility', 'authentication', 'service'],
+  rcs: ['promotional', 'transactional', 'service'],
+  voice: ['promotional', 'transactional', 'service'],
+  mail: ['promotional', 'transactional', 'service'],
+  inapp: ['promotional', 'transactional', 'service'],
 };
 export const CATEGORIES = [
   'promotional',

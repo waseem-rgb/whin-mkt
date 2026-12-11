@@ -408,7 +408,7 @@ export class MessagingSendService {
         fallback_from: string | null;
       }>(
         `SELECT id, kind, category, to_phone, status, compliance, provider, failover, failure, cost::text AS cost, currency, campaign_id, created_at, updated_at,
-                (SELECT f.channel FROM messaging.messages f WHERE f.id = m.fallback_of) AS fallback_from
+                coalesce((SELECT f.channel FROM messaging.messages f WHERE f.id = m.fallback_of), (SELECT c.channel FROM channels.messages c WHERE c.id = m.fallback_of)) AS fallback_from
            FROM messaging.messages m WHERE brand_id = $1 AND channel = $2 ORDER BY created_at DESC LIMIT 20`,
         [brandId, channel],
       );

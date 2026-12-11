@@ -97,7 +97,7 @@ describe('country pack data (M00-07)', () => {
         expect.stringMatching(/^rules\[0\]\.type: unknown rule type "no-such-rule"; known: consent-required, /),
         expect.stringMatching(/^rules\[1\]\.law: must be one of pdpl, /),
         'rules[3].params: link @channels.sms.nothing points to nothing in the pack',
-        expect.stringMatching(/^rules\[13\]\.id: must match/),
+        expect.stringMatching(/^rules\[15\]\.id: must match/),
         'rules[4].law: give exactly one of law (a law id) or policy (product-policy, meta-whatsapp-policy)',
         "quietHours.promotional.channels: remove it: a window's channels are set only by the rules that link to it",
       ]),

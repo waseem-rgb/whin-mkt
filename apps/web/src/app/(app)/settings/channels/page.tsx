@@ -3,6 +3,8 @@ import { NoAccess } from '@/components/no-access';
 import { CHANNEL_TABS, type ChannelTab } from '@/components/settings/channel-tab-list';
 import { ChannelTabs } from '@/components/settings/channel-tabs';
 import { PushSettingsPanel } from '@/components/push/push-settings';
+import type { ChannelSetupList } from '@/components/sending/channel-setup';
+import { RcsPanel } from '@/components/sending/rcs-test-form';
 import { type Channel, ChannelsSettings } from '@/components/settings/channels-settings';
 import type { MessagingBrand } from '@/components/settings/messaging-settings';
 import { getI18n } from '@/i18n/server';
@@ -12,6 +14,7 @@ import { loadSession, serverGet } from '@/lib/request-context';
 import '../channels.css';
 import '../../campaigns/sends/sends.css';
 import '../../campaigns/push/push.css';
+import '../../journeys/journeys.css';
 import { mocksAllowed } from '@/lib/pilot';
 
 export const dynamic = 'force-dynamic';
@@ -26,13 +29,14 @@ export default async function ChannelsSettingsPage(props: { searchParams: Promis
   if (result.status !== 'signed-in') return <ErrorState title={t('settings.error.loadFailed')} />;
   const session = result.session;
   if (!can(session, 'channels:view')) return <NoAccess session={session} titleAs="h2" />;
-  const [answer, messaging, push, query] = await Promise.all([
+  const [answer, messaging, push, rcs, query] = await Promise.all([
     serverGet<{ items: Channel[] }>('/v1/email/channels'),
     serverGet<{ items: MessagingBrand[] }>('/v1/messaging/channels'),
     serverGet<{ items: PushSettings[] }>('/v1/push/settings'),
+    serverGet<ChannelSetupList>('/v1/channels/rcs/setup'),
     props.searchParams,
   ]);
-  if (!answer || !messaging || !push) return <ErrorState title={t('settings.error.loadFailed')} />;
+  if (!answer || !messaging || !push || !rcs) return <ErrorState title={t('settings.error.loadFailed')} />;
   const tab = (CHANNEL_TABS as readonly string[]).includes(query.tab ?? '') ? (query.tab as ChannelTab) : 'email';
   const devTools = mocksAllowed();
   const email = (
@@ -50,6 +54,7 @@ export default async function ChannelsSettingsPage(props: { searchParams: Promis
       initial={tab}
       email={email}
       push={<PushSettingsPanel items={push.items} canManage={can(session, 'integrations:manage')} timeZone={session.company?.timeZone ?? 'UTC'} />}
+      others={{ rcs: <RcsPanel data={rcs} canSend={can(session, 'sends:send')} devTools={devTools} timeZone={session.company?.timeZone ?? 'UTC'} /> }}
       messaging={messaging.items}
       canManage={can(session, 'integrations:manage')}
       canSend={can(session, 'sends:send')}

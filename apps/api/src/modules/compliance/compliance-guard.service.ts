@@ -307,7 +307,9 @@ export class ComplianceGuardService {
 
   private addressOf(channel: Channel, recipient: GuardRecipient, contact: ContactFacts | undefined): string | null {
     if (channel === 'email') return contact?.email ?? recipient.email?.toLowerCase() ?? null;
-    if (channel === 'push') return contact?.id ?? null;
+    if (channel === 'push' || channel === 'inapp') return contact?.id ?? null;
+    // M20-10: postal mail goes to the contact's address (checked complete by the mail service).
+    if (channel === 'mail') return contact?.id ?? null;
     if (channel === 'whatsapp') return contact ? (contact.whatsapp ?? contact.phone) : (recipient.phone ?? null);
     return contact ? contact.phone : (recipient.phone ?? null);
   }

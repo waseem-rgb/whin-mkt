@@ -11,6 +11,8 @@ export function ChannelTabs(props: {
   initial: ChannelTab;
   email: ReactNode;
   push: ReactNode;
+  /** M20: the channels kept in channels.* (RCS, voice, direct mail). */
+  others?: Partial<Record<ChannelTab, ReactNode>>;
   messaging: MessagingBrand[];
   canManage: boolean;
   canSend: boolean;
@@ -36,6 +38,8 @@ export function ChannelTabs(props: {
             props.email
           ) : id === 'push' ? (
             props.push
+          ) : id !== 'whatsapp' && id !== 'sms' ? (
+            (props.others?.[id] ?? null)
           ) : (
             <MessagingSettings
               brands={props.messaging}

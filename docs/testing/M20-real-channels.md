@@ -100,6 +100,24 @@ Practice mode only, as the Owner of Desert Bloom. You need a Firebase service-ac
 
 ---
 
+## M20-05 · RCS business messages
+
+Practice mode only, as the Owner of Desert Bloom (UAE), between 09:00 and 18:00 Dubai time.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | **Settings → Channels → RCS**. On a brand, choose **Practice provider (this computer)**, agent name "Desert practice agent", **Save set-up**, then **Test connection**. | Status **Connected**. The facts show the provider, Practice mode and a webhook address ending in `/v1/channels/webhooks/<id>`. | | |
+| 5.2 | Choose **Google RCS Business Messaging**, mode **Live**, agent id `desert_agent`, no key. Save. | Refused: the key is required. With a (practice) service-account JSON it saves and shows only "ends with ····". **Test connection** → **Test failed** "Live sending is off for this company". Switch back to the practice provider. | | |
+| 5.3 | Make (or pick) a contact with a UAE mobile ending in **3** and no RCS consent. **Send a test**: Rich card, Promotional, title, text, image link, one "Open a link" and one "Suggested reply" button. | **Blocked** — "No consent for this channel". | | |
+| 5.4 | Give the contact RCS consent (developer helper or consent record) and send again. | **Sent**; the message shows in **Last messages**; the contact timeline shows **Sent · RCS**. | | |
+| 5.5 | In **Last messages** click **Delivered**, **Read**, then **Reply**. | The status moves to Delivered, Read, Replied; the timeline shows each once, the event log has `rcs.delivered`, `rcs.read`, `rcs.replied`. | | |
+| 5.6 | Click **Reply STOP**. | The contact's RCS consent is **withdrawn** (consent history: STOP keyword). A new promotional RCS to them is blocked. | | |
+| 5.7 | **Settings → Sending → Fallback**: add RCS → SMS (on failed and unreachable). Send an RCS test to a contact whose number ends in **9**. | **Failed — This number cannot receive RCS**; a fallback SMS is queued for the contact (Settings → Channels → SMS → Recent messages shows it marked as fallback for RCS, or it is blocked there by the SMS rules). | | |
+| 5.8 | After 18:00 Dubai time, send a promotional RCS to the consented contact. | **Blocked** — outside the promotional hours. | | |
+| 5.9 | Arabic, dark mode, 390 px. | The RCS tab, the card form and Last messages read right to left and stay usable on a phone. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.
