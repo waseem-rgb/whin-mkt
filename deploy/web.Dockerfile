@@ -31,6 +31,8 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+# Standalone output leaves out public/: it holds the website SDK served at /sdk/whin-cdp.js (M21-02).
+COPY --from=build --chown=node:node /repo/apps/web/public ./apps/web/public
 USER node
 EXPOSE 3200
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
