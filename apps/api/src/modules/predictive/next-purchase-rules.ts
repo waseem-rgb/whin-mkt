@@ -34,7 +34,7 @@ export function typicalGap(histories: History[], endDay: number): { gap: number 
   for (const history of histories) {
     const gaps = gapsOf(purchaseDays(history, endDay));
     if (gaps.length) people += 1;
-    all.push(...gaps);
+    for (const gap of gaps) all.push(gap);
   }
   return { gap: all.length ? median(all) : null, people };
 }
