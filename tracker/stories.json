@@ -3108,7 +3108,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M20-05-erasure-of-channel-messages",
    "startedAt": "2026-12-11",
