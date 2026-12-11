@@ -212,6 +212,15 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/cdp/batch',
         // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
         'POST /v1/public/connector-webhooks/:connectionId',
+        // M22-09: the public API v1: an API key in the Authorization header, checked per call.
+        'GET /v1/open/contacts',
+        'PUT /v1/open/contacts',
+        'GET /v1/open/contacts/:id',
+        'POST /v1/open/contacts/:id/events',
+        'GET /v1/open/segments',
+        'GET /v1/open/campaigns',
+        'POST /v1/open/graphql',
+        'GET /v1/open/graphql/schema',
       ].sort());
     });
 

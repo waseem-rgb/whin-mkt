@@ -244,3 +244,30 @@ export type ChatSettings = { channel: string | null; approvals: boolean; syncFai
 export type ChatLink = { id: string; userName: string; chatUserId: string; linkedAt: string; mine: boolean };
 export type ChatMessage = { id: string; kind: 'approval' | 'sync_failed' | 'reply'; channel: string | null; to: string | null; text: string; at: string; actions: { decision: 'approve' | 'reject'; token: string }[] };
 export type ChatView = { settings: ChatSettings; links: ChatLink[]; linked: boolean; messages: ChatMessage[] };
+
+// ------------------------------------------------------------------ M22-09: public API keys
+
+export type ApiScope = 'contacts:read' | 'contacts:write' | 'events:write' | 'segments:read' | 'campaigns:read';
+export const API_SCOPE_KEYS: Record<ApiScope, MessageKey> = {
+  'contacts:read': 'hub.api.scope.contactsRead',
+  'contacts:write': 'hub.api.scope.contactsWrite',
+  'events:write': 'hub.api.scope.eventsWrite',
+  'segments:read': 'hub.api.scope.segmentsRead',
+  'campaigns:read': 'hub.api.scope.campaignsRead',
+};
+export type ApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: ApiScope[];
+  perMinute: number;
+  owner: { id: string; name: string };
+  status: 'active' | 'expired' | 'revoked';
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  calls: number;
+  revokedAt: string | null;
+  revokedBy: string | null;
+};
+export type ApiKeysAnswer = { items: ApiKey[]; scopes: ApiScope[] };
