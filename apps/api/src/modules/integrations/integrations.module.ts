@@ -3,6 +3,7 @@ import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { HubController, HubWebhookController } from './hub/hub.controller.js';
 import { HubRecordsService } from './hub/hub-records.service.js';
 import { HubSyncService } from './hub/hub-sync.service.js';
+import { HubCommerceService } from './hub/hub-commerce.service.js';
 import { HubCrmService } from './hub/hub-crm.service.js';
 import { HubService } from './hub/hub.service.js';
 import { IntegrationsController } from './integrations.controller.js';
@@ -17,7 +18,7 @@ import { IntegrationsService } from './integrations.service.js';
 @Module({
   imports: [CountryPacksModule],
   controllers: [IntegrationsController, HubController, HubWebhookController],
-  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService, HubCrmService],
+  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService, HubCrmService, HubCommerceService],
   exports: [IntegrationsService, HubService, HubRecordsService, HubSyncService],
 })
 export class IntegrationsModule {}

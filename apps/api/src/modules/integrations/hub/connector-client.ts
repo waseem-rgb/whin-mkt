@@ -161,8 +161,33 @@ function envelope(objects: Record<string, string>): WebhookParser {
   };
 }
 
+const STORE_TOPICS: Record<string, string> = { orders: 'orders', order: 'orders', refunds: 'refunds', refund: 'refunds', checkouts: 'checkouts', customers: 'customers', customer: 'customers' };
+
+/** Shopify and WooCommerce: the record itself, its topic in a header ("orders/create", "order.created"). */
+function storeTopic(topicHeader: string, split: RegExp): WebhookParser {
+  return (body, header) => {
+    const topic = header(topicHeader);
+    if (!isObject(body) || !topic || !/^[a-z_]{1,40}[./][a-z_]{1,40}$/.test(topic)) return null;
+    const id = idText(body.id);
+    if (!id) return null;
+    const object = STORE_TOPICS[topic.split(split)[0]!];
+    return { eventId: null, topic, items: object ? [{ object, id, data: body }] : [] };
+  };
+}
+
 /** Each provider's webhook reader. Later stories add theirs. */
 export const WEBHOOK_PARSERS: Record<string, WebhookParser> = {
+  shopify: storeTopic('x-shopify-topic', /\//),
+  woocommerce: storeTopic('x-wc-webhook-topic', /\./),
+  // Magento (Adobe Commerce webhooks): `{ event: "observer.<name>", data: { entity_id, … } }`.
+  magento: (body) => {
+    if (!isObject(body) || typeof body.event !== 'string' || body.event.length > 120 || !isObject(body.data)) return null;
+    const id = idText(body.data.entity_id);
+    if (!id) return null;
+    const name = body.event;
+    const object = /sales_order_place/.test(name) ? 'orders' : /creditmemo/.test(name) ? 'refunds' : /quote/.test(name) ? 'checkouts' : /customer/.test(name) ? 'customers' : null;
+    return { eventId: null, topic: name.slice(0, 80), items: object ? [{ object, id, data: body.data }] : [] };
+  },
   salesforce: envelope({ contact: 'contacts', account: 'accounts', deal: 'opportunity_stages' }),
   zoho_crm: envelope({ contact: 'contacts', account: 'accounts', deal: 'deal_stages' }),
   // HubSpot: a list of up to 100 events naming objects (contact.creation, contact.propertyChange…).

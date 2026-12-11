@@ -54,6 +54,19 @@ Result: Pending
 | 2.9 | Open **Settings → Integrations → WHIN-CRM**, pick **Live**, enter a WHIN-CRM address and key you were given for testing, **Save**, **Test**, then **Sync now**. *(Only if a WHIN-CRM test system is available; otherwise skip and note "no test system".)* | Test says **Connected**; Sync now counts contacts, companies and deal stage changes read from WHIN-CRM. With a wrong key: "The key was refused" and nothing is read. | | |
 | 2.10 | As the Lotus **viewer** open Salesforce. | Readable, no buttons that change anything. | | |
 
+## M22-03 · Store connectors: Shopify, WooCommerce, Magento
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | Open **Settings → Connectors → Shopify**. Type a shop address (e.g. `lotus-retail.myshopify.com`), keep **Practice (mock)**, sign in and **Allow**. | **Connected**. | | |
+| 3.2 | After a few seconds press **Refresh**. | The first run is **Done**: customers 6 received; orders "5 received · 4 recorded · 1 skipped" (one was cancelled); refunds "1 recorded"; checkouts "2 recorded · 1 skipped" (one was finished). | | |
+| 3.3 | Open the person who bought order **#1001** (Audience, filter source Shopify or open an existing contact whose email was reused). | The timeline shows **Purchase** #1001 "Linen shirt" with ₹2,499.00, and **Purchase refunded** #1001 with ₹500.00. | | |
+| 3.4 | Open one of the two people with a left checkout. | The timeline shows **Left a checkout unfinished** via Shopify (no amount counted as revenue). | | |
+| 3.5 | If a loyalty programme is on (Loyalty), check the #1001 buyer's points. | Points were earned for the purchase and partly taken back for the refund. | | |
+| 3.6 | On Shopify press **Add sample activity**, then **Sync now** and **Refresh**. | Webhooks shows `orders/create` **Applied** "1 recorded". The new run shows orders "1 received · 1 already had" — the order is one purchase, not two. | | |
+| 3.7 | Sign in as Desert Bloom's owner. Open **WooCommerce**, enter a store address, consumer key and consumer secret (any practice values of 8+ characters), **Connect**. | **Connected**; only the last 4 characters of the key are shown. The first run brings orders, a refund and left checkouts in the company's currency. | | |
+| 3.8 | Open **Magento**, enter a store address and an access token, **Connect**; then **Add sample activity**. | Connected; its runs and webhook look like WooCommerce's. | | |
+
 ---
 
 ## Matrix checks (UI stories)
