@@ -20,7 +20,7 @@ describe('M23-06 channel variants', () => {
 describe('M23-06 channel variants through the API', () => {
   let w: StudioWorld;
   let home: string;
-  const master = 'zz7-keep-facts Our new linen range is here: 20% off with code LINEN20 this week only.';
+  const master = 'zz7facts Our new linen range is here: 35% off with code ZQXK35 this week only.';
   const make = (extra: Record<string, unknown> = {}, agent = w.marketer) => agent.post('/v1/studio/variants').send({ brandId: home, master, language: 'en', channels: ['email', 'whatsapp', 'sms', 'push', 'social', 'landing_page'], ...extra });
 
   beforeAll(async () => {
@@ -36,8 +36,8 @@ describe('M23-06 channel variants through the API', () => {
 
   it('one Draft template per channel with the compliance text added; facts kept or warned; audited', async () => {
     const set = ok(await make({ name: 'Linen week' }));
-    expect(set).toMatchObject({ name: 'Linen week', language: 'en', facts: ['20', 'LINEN20'], truncated: false });
-    expect(set.items.map((item: { channel: string; status: string }) => [item.channel, item.status])).toEqual([
+    expect(set).toMatchObject({ name: 'Linen week', language: 'en', facts: ['35', 'ZQXK35'], truncated: false });
+    expect(set.items.map((item: { channel: string; status: string }) => [item.channel, item.status]), JSON.stringify(set.items)).toEqual([
       ['email', 'created'],
       ['whatsapp', 'created'],
       ['sms', 'created'],
@@ -49,7 +49,7 @@ describe('M23-06 channel variants through the API', () => {
     const by = (channel: string) => set.items.find((item: { channel: string }) => item.channel === channel);
     // The fake keeps the facts in long channels and drops them in short ones.
     expect(by('email').warnings).toEqual([]);
-    expect(by('sms').warnings).toEqual([{ code: 'fact_dropped', fact: '20' }, { code: 'fact_dropped', fact: 'LINEN20' }]);
+    expect(by('sms').warnings).toEqual([{ code: 'fact_dropped', fact: '35' }, { code: 'fact_dropped', fact: 'ZQXK35' }]);
     const wa = ok(await w.marketer.get(`/v1/templates/${by('whatsapp').templateId}`));
     expect(JSON.stringify(wa.latest.body.buttons)).toContain('Stop offers');
     // Nothing approved or submitted.

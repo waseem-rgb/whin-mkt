@@ -90,11 +90,15 @@ export function draftTargetOf(system: string): Target {
   }
 }
 
-/** M23-06: with "zz7-keep-facts" the long channels (email, social, landing page) carry the brief's "Keep exactly: …" facts; the short ones drop them. */
+/**
+ * M23-06: with "zz7facts" in the brief the long channels (email, social, landing page) carry the
+ * master's percentages and codes (found in the brief itself: words around them may be masked as
+ * contact names); the short ones drop them.
+ */
 function withFacts(draft: { name: string; body: Record<string, unknown> }, target: Target, brief: string) {
-  const facts = /Keep exactly: ([^\n]+)/.exec(brief)?.[1];
-  if (!facts || !/zz7-keep-facts/.test(brief) || !['email', 'social', 'landing_page'].includes(target.channel)) return draft;
-  return { ...draft, body: { ...draft.body, body: `${String(draft.body.body)}\n${facts.split(', ').join(' · ')}` } };
+  if (!/zz7facts/i.test(brief) || !['email', 'social', 'landing_page'].includes(target.channel)) return draft;
+  const facts = [...new Set((brief.match(/\d+%|\b[A-Z]{2,}\d+\b/g) ?? []).map((fact) => fact.replace('%', '')))];
+  return facts.length ? { ...draft, body: { ...draft.body, body: `${String(draft.body.body)}\n${facts.join(' · ')}` } } : draft;
 }
 
 export function fakeContentDraftStep(request: ProviderRequest): Record<string, unknown> {
