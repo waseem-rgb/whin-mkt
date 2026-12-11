@@ -41,6 +41,9 @@ describe('M22-03 online stores', () => {
     const purchases = await events(LOTUS_ID, 'shopify', 'purchase');
     expect(purchases).toHaveLength(4);
     expect(purchases[0]).toMatchObject({ amount: '2499.00', currency: 'INR', summary: { orderNumber: '#1001', item: 'Linen shirt', via: 'Shopify' } });
+    // M24-02: a discount and coupon on the order are kept for discount sensitivity; none when there was none.
+    expect(purchases[0]!.summary).not.toHaveProperty('discount');
+    expect(purchases.find((one) => (one.summary as { orderNumber?: string }).orderNumber === '#1002')?.summary).toMatchObject({ discount: '100.00', coupon: 'WELCOME10' });
     const refunds = await events(LOTUS_ID, 'shopify', 'purchase_refunded');
     expect(refunds).toEqual([expect.objectContaining({ amount: '500.00', summary: expect.objectContaining({ orderNumber: '#1001' }) })]);
     expect(refunds[0]!.contact_id).toBe(purchases[0]!.contact_id);

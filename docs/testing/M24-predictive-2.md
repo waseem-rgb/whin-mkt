@@ -35,6 +35,21 @@ Result: Pending
 | 1.10 | Sign in as the Lotus **marketer** (`marketer@lotusretail.test`). | Predictions is readable; there is no **Recompute now** button. | | |
 | 1.11 | Sign in as the Lotus **viewer**. | Predictions is not in the Menu; opening `/predictions` shows "no access". | | |
 
+## M24-02 · Next purchase date, product affinity, discount sensitivity
+
+The sample customers' purchases name a product (kurtas go with dupattas, sarees with blouses, bedsheets with pillow covers, lamps with bulbs) and every third customer mostly buys with a coupon. If you loaded the samples before this story, run `pnpm db:reset` and `pnpm --filter @whin-mkt/api predict:sample` again.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | On **Predictions** press **Recompute now**, open the **Next purchase** tab. | The model is **Ready**: "N repeat buyers; usual gap X days". **How accurate it is** says how many people were judged and what share bought inside their window, next to "using only the company's usual gap", and the average miss in days. | | |
+| 2.2 | Look at the KPI row and **Expected to buy soon**. | How many people are expected in the next 30 days and how many are **Overdue**; up to 10 people with the expected date, the window and **Coming up**. | | |
+| 2.3 | Open the **Products and discounts** tab. | **Products bought together** is **Ready** with customers and products learnt from and the holdout sentence ("…in their top 3 for N% (suggesting the best sellers: M%)"). **Strongest pairs** lists pairs such as Cotton Kurta → Dupatta with how much more likely (e.g. "3.1×"). | | |
+| 2.4 | Read **Discount sensitivity**. | **Ready**: the company share ("N% (X of Y purchases used a discount)") and the AUC sentence. KPI cards: people who buy mostly / sometimes / rarely on discount. | | |
+| 2.5 | Open a sample customer with several purchases (e.g. from **Expected to buy soon**). | The **Predictions** card adds: Next purchase "Around <date> (<from> – <to>)" with **Coming up** or **Overdue**, usual gap in days, the product they buy most, **Likely to want** with up to 3 products and what they were bought with, and Discounts e.g. "Buys mostly on discount: 4 of 5 purchases". | | |
+| 2.6 | Open a sample customer with only one purchase. | No next purchase and no discount line (both need two purchases); a product suggestion may show. | | |
+| 2.7 | As the Desert Bloom owner press **Recompute now** and open both new tabs. | Each model says **Not enough data** with its own reason (for discounts: "Needs at least 10 purchases that recorded a discount or coupon; there are 0. …"). | | |
+| 2.8 | Settings → Connectors → **Shopify** (practice), connect and **Sync now**; open a person who got order #1002. | Their purchase on the timeline carries the discount and coupon `WELCOME10`; order #1001 has none. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -43,6 +58,7 @@ Result: Pending
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Predictions page | | | | | | | | |
 | Profile › Predictions card | | | | | | | | |
+| Predictions › Next purchase, Products and discounts tabs | | | | | | | | |
 
 ## Sign-off
 

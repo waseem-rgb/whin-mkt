@@ -6,9 +6,12 @@ import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { PredictionsOverview } from '@/lib/predictions';
+import { NextTab } from './next-tab';
+import { ProductsTab } from './products-tab';
 import { ValueTab } from './value-tab';
 
-type Tab = 'value';
+type Tab = 'value' | 'next' | 'products';
+const TABS: readonly Tab[] = ['value', 'next', 'products'];
 
 /**
  * M24: the Predictions page — every model made in-house from the company's own data, with its
@@ -18,7 +21,7 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
   const { t } = useI18n();
   const toast = useToast();
   const [overview, setOverview] = useState(props.overview);
-  const [tab, setTab] = useState<Tab>('value');
+  const [tab, setTab] = useState<Tab>(TABS.includes(props.initialTab as Tab) ? (props.initialTab as Tab) : 'value');
   const [busy, setBusy] = useState(false);
 
   async function recompute() {
@@ -30,7 +33,11 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
     toast.show({ tone: 'success', message: t('predict.recomputed') });
   }
 
-  const tabs = [{ id: 'value', label: t('predict.tab.value') }];
+  const tabs = [
+    { id: 'value', label: t('predict.tab.value') },
+    { id: 'next', label: t('predict.tab.next') },
+    { id: 'products', label: t('predict.tab.products') },
+  ];
   return (
     <div className="predict-page">
       <PageHeader title={t('predict.title')} subtitle={t('predict.subtitle')} />
@@ -50,6 +57,12 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
       <Tabs id="predictions" label={t('predict.tab.label')} items={tabs} selected={tab} onSelect={(id) => setTab(id as Tab)} />
       <TabPanel tabsId="predictions" id="value" selected={tab === 'value'}>
         <ValueTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />
+      </TabPanel>
+      <TabPanel tabsId="predictions" id="next" selected={tab === 'next'}>
+        <NextTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />
+      </TabPanel>
+      <TabPanel tabsId="predictions" id="products" selected={tab === 'products'}>
+        <ProductsTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />
       </TabPanel>
     </div>
   );

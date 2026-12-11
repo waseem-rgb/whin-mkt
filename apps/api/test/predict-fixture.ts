@@ -3,7 +3,7 @@
 // own data would be.
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { simulateCustomers } from '../src/modules/predictive/simulate.js';
+import { random, simulateCustomers } from '../src/modules/predictive/simulate.js';
 import { asAdmin } from './test-app.js';
 
 const DAY = 86_400_000;
@@ -29,7 +29,7 @@ export async function seedBuyers(
   tenantId: string,
   brandId: string,
   tag: string,
-  options: { count: number; seed: number; spanDays?: number; currency: string; withoutConsent?: number; products?: string[]; now?: Date },
+  options: { count: number; seed: number; spanDays?: number; currency: string; withoutConsent?: number; products?: string[]; coupons?: boolean; now?: Date },
 ): Promise<PredictPeople> {
   const now = options.now ?? new Date();
   const endDay = Math.floor(now.getTime() / DAY);
@@ -38,7 +38,9 @@ export async function seedBuyers(
   const noConsent: string[] = [];
   await inCompany(tenantId, async (client) => {
     const contactRows: unknown[][] = [];
-    const events: { id: string; at: Date; amount: string; product: string | null }[] = [];
+    const events: { id: string; at: Date; amount: string; product: string | null; coupon: string | null }[] = [];
+    // Every third customer hunts deals (a coupon on 80% of purchases), the others rarely (10%).
+    const dice = random(options.seed + 1);
     histories.forEach((purchases, index) => {
       const id = randomUUID();
       const consent = index < options.count - (options.withoutConsent ?? 0);
@@ -47,7 +49,8 @@ export async function seedBuyers(
       contactRows.push([id, `Buyer${index}`, tag, `Buyer${index} ${tag}`, `buyer${index}.${tag}@example.in`, first, consent]);
       purchases.forEach((purchase, n) => {
         const product = options.products?.length ? options.products[(index + n * 3) % options.products.length]! : null;
-        events.push({ id, at: new Date(purchase.day * DAY + 11 * 3_600_000), amount: purchase.amount.toFixed(2), product });
+        const coupon = options.coupons && dice() < (index % 3 === 0 ? 0.8 : 0.1) ? 'SAVE10' : null;
+        events.push({ id, at: new Date(purchase.day * DAY + 11 * 3_600_000), amount: purchase.amount.toFixed(2), product, coupon });
       });
     });
     for (const [id, first, last, display, email, created, consent] of contactRows as [string, string, string, string, string, Date, boolean][]) {
@@ -60,10 +63,11 @@ export async function seedBuyers(
     }
     await client.query(
       `INSERT INTO contacts.events (contact_id, type, occurred_at, source, amount, currency, summary)
-       SELECT u.id, 'purchase', u.at, 'store', u.amount::numeric, $5, CASE WHEN u.product IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('item', u.product) END
-         FROM unnest($1::uuid[], $2::timestamptz[], $3::text[], $4::text[]) AS u(id, at, amount, product)
+       SELECT u.id, 'purchase', u.at, 'store', u.amount::numeric, $5,
+              jsonb_strip_nulls(jsonb_build_object('item', u.product, 'coupon', u.coupon))
+         FROM unnest($1::uuid[], $2::timestamptz[], $3::text[], $4::text[], $6::text[]) AS u(id, at, amount, product, coupon)
         WHERE u.at <= now()`,
-      [events.map((e) => e.id), events.map((e) => e.at), events.map((e) => e.amount), events.map((e) => e.product), options.currency],
+      [events.map((e) => e.id), events.map((e) => e.at), events.map((e) => e.amount), events.map((e) => e.product), options.currency, events.map((e) => e.coupon)],
     );
   });
   return { ids, noConsent };

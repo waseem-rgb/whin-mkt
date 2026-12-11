@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 149 of 155 stories done (96%) · To do: 6 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 149
+**Progress:** 149 of 155 stories done (96%) · To do: 5 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 149
 
 ## Modules
 
@@ -349,7 +349,7 @@ Predictions computed in-house on the company's own data, each explainable and ho
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M24-01 | Customer lifetime value (BG/NBD + Gamma-Gamma) | Must | L | Done | `story/M24-01-customer-lifetime-value-bg-nbd-gamma-gam` | 2026-12-11 |
-| M24-02 | Next purchase date, product affinity, discount sensitivity | Must | L | To do |  |  |
+| M24-02 | Next purchase date, product affinity, discount sensitivity | Must | L | Built | `story/M24-02-next-purchase-date-product-affinity-disc` |  |
 | M24-03 | Lookalike audiences from top customers | Must | M | To do |  |  |
 | M24-04 | Revenue forecast for campaigns and quarters | Must | M | To do |  |  |
 | M24-05 | Best channel per person | Must | M | To do |  |  |
