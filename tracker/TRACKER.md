@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 149 of 162 stories done (92%) · To do: 12 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 149
+**Progress:** 150 of 162 stories done (93%) · To do: 12 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 150
 
 ## Modules
 
@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M20 | Real channels and Send Governor | P5 | Building | 1/14 | █░░░░░░░░░ 7% | — | [guide](../docs/testing/M20-real-channels.md) |
+| M20 | Real channels and Send Governor | P5 | Building | 2/14 | █░░░░░░░░░ 14% | — | [guide](../docs/testing/M20-real-channels.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
@@ -310,7 +310,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 | M20-08 | Paid ads: live adapters for Meta, Google Ads (with YouTube), LinkedIn and TikTok | Must | L | To do |  |  |
 | M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | To do |  |  |
 | M20-10 | Direct mail through a print API | Must | L | To do |  |  |
-| M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Built | `story/M20-11-send-governor-one-frequency-cap-across-a` |  |
+| M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `story/M20-11-send-governor-one-frequency-cap-across-a` | 2026-12-11 |
 | M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | To do |  |  |
 | M20-13 | Throughput: 1 million messages an hour through the Governor | Must | M | To do |  |  |
 | M20-14 | Deliverability: dedicated IP, warm-up plan, reputation monitoring | Must | L | To do |  |  |
