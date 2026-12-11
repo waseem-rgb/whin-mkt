@@ -1,6 +1,6 @@
 -- Up Migration
 
--- M25-03 (WD-237): the database side of safe Ask your data queries.
+-- M25-03 (WD-239): the database side of safe Ask your data queries.
 --  - whinmkt_insights: the role every query runs as. The API switches to it for the query's own
 --    read-only transaction (SET LOCAL ROLE), so even a query the checker let through can read
 --    only the insights views: no table, no other schema, no write right.
