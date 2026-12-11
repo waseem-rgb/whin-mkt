@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { ExplainService } from './explain.service.js';
 import { ForecastService } from './forecast.service.js';
 import { LookalikesService } from './lookalikes.service.js';
 import { PredictiveService } from './predictive.service.js';
@@ -14,6 +15,7 @@ export class PredictionsController {
     @Inject(PredictiveService) private readonly predictive: PredictiveService,
     @Inject(LookalikesService) private readonly lookalikes: LookalikesService,
     @Inject(ForecastService) private readonly forecasts: ForecastService,
+    @Inject(ExplainService) private readonly explain: ExplainService,
   ) {}
 
   @Get()
@@ -48,6 +50,13 @@ export class PredictionsController {
   @RequirePermission('scores:view')
   ofContact(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.predictive.ofContact(company, id);
+  }
+
+  /** M24-06: why the person's scores, lifetime value and next purchase are what they are. */
+  @Get('contacts/:id/why')
+  @RequirePermission('scores:view')
+  why(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.explain.why(company, id);
   }
 
   // M24-03 lookalike audiences: scores:view here, segments:edit in the service (every role with scores:view has it).

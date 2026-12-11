@@ -95,3 +95,14 @@ type CampaignBase = { currency: string; channel: string; audience: number; segme
 export type CampaignForecast =
   | (CampaignBase & { outcome: 'refused'; refusal: Refusal; revenue: null; low: null; high: null; basis: null })
   | (CampaignBase & { outcome: 'fitted'; refusal: null; revenue: string; low: string; high: string; basis: { sends: number; recipients: number; perRecipient: number; checked: number; mape: number | null } });
+
+/** M24-06 explanations: shares add up to result − reference. */
+export type Share = { input: string; value: number | null; reference: number | null; amount: number };
+export type Explanation = { result: number; reference: number; shares: Share[] };
+export type Explanations = {
+  profilingConsent: boolean;
+  conversion: (Explanation & { method: string }) | null;
+  churn: (Explanation & { method: string }) | null;
+  clv: { currency: string; result: string; reference: string; shares: (Omit<Share, 'amount'> & { amount: string })[] } | null;
+  nextPurchase: Explanation | null;
+};

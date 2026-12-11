@@ -5,10 +5,11 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDate, formatDateTime } from '@/i18n/dates';
 import { amountDigits, formatNumber, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
+import { WhyPanel } from './why-panel';
 import { CLV_BAND_TONE, type ContactPredictions, DISCOUNT_TONE, NEXT_TONE, percent } from '@/lib/predictions';
 
 /** M24 on the profile: the person's predicted values (profiling consent only), or why there are none. */
-export function ContactPredictionsCard(props: { predictions: ContactPredictions | null; timeZone: string; grouping: Grouping }) {
+export function ContactPredictionsCard(props: { contactId?: string; predictions: ContactPredictions | null; timeZone: string; grouping: Grouping }) {
   const { t } = useI18n();
   const value = props.predictions;
   if (!value) return null;
@@ -107,6 +108,8 @@ export function ContactPredictionsCard(props: { predictions: ContactPredictions 
           ]}
         />
       )}
+      {/* M24-06: why these values (shown when there is something to explain). */}
+      {props.contactId && value.profilingConsent && <WhyPanel contactId={props.contactId} grouping={props.grouping} />}
     </Card>
   );
 }
