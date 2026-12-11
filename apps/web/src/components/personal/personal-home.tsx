@@ -3,12 +3,13 @@
 import { Card, PageHeader, TabPanel, Tabs } from '@whinora/whin-ui';
 import { useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
-import type { Block, PersonalOptions } from '@/lib/personal';
+import type { Block, Offer, OfferSlot, PersonalOptions } from '@/lib/personal';
 import { BlocksTab } from './blocks-tab';
+import { OffersTab } from './offers-tab';
 
-export type PersonalData = { options: PersonalOptions; blocks: Block[] };
-type Tab = 'blocks';
-const TABS: readonly Tab[] = ['blocks'];
+export type PersonalData = { options: PersonalOptions; blocks: Block[]; offers: { items: Offer[]; slots: OfferSlot[] } };
+type Tab = 'blocks' | 'offers';
+const TABS: readonly Tab[] = ['blocks', 'offers'];
 
 /**
  * M26: the Personalise page — what each person sees, decided in-house per person, always measured
@@ -27,6 +28,9 @@ export function PersonalHome(props: { data: PersonalData; initialTab?: string })
       <Tabs id="personal" label={t('personal.tab.label')} items={items} selected={tab} onSelect={(id) => setTab(id as Tab)} />
       <TabPanel tabsId="personal" id="blocks" selected={tab === 'blocks'}>
         <BlocksTab items={props.data.blocks} options={props.data.options} />
+      </TabPanel>
+      <TabPanel tabsId="personal" id="offers" selected={tab === 'offers'}>
+        <OffersTab items={props.data.offers.items} slots={props.data.offers.slots} options={props.data.options} />
       </TabPanel>
     </div>
   );

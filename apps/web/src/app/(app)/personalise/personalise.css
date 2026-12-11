@@ -36,3 +36,9 @@
   gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
+.personal-list {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-1);
+}

@@ -36,3 +36,19 @@ Result: Pending
 | 1.10 | SDK (open time): `curl -s -X POST http://localhost:4200/v1/public/cdp/block -H "Authorization: Bearer <server key>" -H 'Content-Type: application/json' -d '{"key":"hero","userId":"<a known user id>","language":"ar"}'` | `{"block":{…"dir":"rtl"…}}` with the version for that person (Arabic when written, else English) and a `decisionId`; nothing else about the person. | | |
 | 1.11 | The same with a **JavaScript** (public) key and the same `userId`. | The default ("New this week"): a public key finds people only from their own visitor id and can never ask for someone else. A wrong key gives 401. | | |
 | 1.12 | **Settings → Audit log**, filter *personal_block*. | Create, change and each status change, with who and when. | | |
+
+---
+
+## M26-02 · Next-best-offer with a contextual bandit
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | **Personalise → Offers**. Press **New offer**: brand **Lotus Home**, slot `checkout`, name "10% off", kind **Discount**, cost 10, code `SAVE10`, English title "10% off today". Save. Make a second offer in the same slot: "Free delivery", kind **Free delivery**, cost 4, title "Free delivery today". | Both show under **Slot: checkout** with `{{offer_checkout}}` and "10% see the default" (here: no offer); status **Draft**. | | |
+| 2.2 | Try slot `code` or a cost of 150 or a code with spaces. | Refused, with the field marked. | | |
+| 2.3 | **Go live** on both. Press **Try for a person** and type a top customer's email (profiling consent). | One of the two offers, **Personalised**, and their context (e.g. "Top 20% · Buys mostly on discount"); or **Control group** with "No offer" for about 1 in 10. The same person gets the same answer on the same day. | | |
+| 2.4 | Try one of the last 10 sample customers (no profiling consent). | The slot's first offer (lowest **Order**), **Not personalised**, no context. | | |
+| 2.5 | Press **What it has learnt**. | Before any results: "No measured results yet…"; each offer "0 people measured" with **Still learning** (fewer than 30). After outcomes exist (7 days after decisions; the API tests fake this), each context lists shown, bought, rate and how often each offer is now chosen; the better offer is chosen more. | | |
+| 2.6 | Change the slot's control group to 20%. | "Saved."; the slot says "20% see the default". | | |
+| 2.7 | Email: a Lotus Home template with `{{offer_checkout|No offer today}}`, approved and sent to a list. | Personalised people get their offer's title, text and "Code: SAVE10" (when the 10% offer was chosen); the control group gets "No offer today". | | |
+| 2.8 | SDK: `curl -s -X POST http://localhost:4200/v1/public/cdp/offer -H "Authorization: Bearer <server key>" -H 'Content-Type: application/json' -d '{"slot":"checkout","userId":"<a known user id>"}'` | `{"offer":{…}}` with a `decisionId`, the kind, code and text; with a **JavaScript** key and a `userId` the visitor is not found, so no personal offer. | | |
+| 2.9 | **Settings → Audit log**, filter *personal_offer*. | Create, change, status and slot control-group changes. | | |

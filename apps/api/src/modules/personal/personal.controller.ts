@@ -3,11 +3,15 @@ import type { Request, Response } from 'express';
 import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { BlocksService } from './blocks.service.js';
+import { OffersService } from './offers.service.js';
 
 /** M26 Personalise (campaigns:view reads; content:edit changes, audited; previews need contacts:view too). */
 @Controller('personal')
 export class PersonalController {
-  constructor(@Inject(BlocksService) private readonly blocks: BlocksService) {}
+  constructor(
+    @Inject(BlocksService) private readonly blocks: BlocksService,
+    @Inject(OffersService) private readonly offers: OffersService,
+  ) {}
 
   @Get('options')
   @RequirePermission('campaigns:view')
@@ -53,12 +57,59 @@ export class PersonalController {
   previewBlock(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('contact') contact?: string) {
     return this.blocks.preview(company, id, contact);
   }
+
+  // M26-02 offers and their slots.
+  @Get('offers')
+  @RequirePermission('campaigns:view')
+  listOffers(@CurrentCompany() company: CompanyContext, @Query('brandId') brandId?: string) {
+    return this.offers.list(company, brandId);
+  }
+
+  @Post('offers')
+  @RequirePermission('content:edit')
+  createOffer(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.offers.create(company, body);
+  }
+
+  @Put('offers/:id')
+  @RequirePermission('content:edit')
+  updateOffer(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.offers.update(company, id, body);
+  }
+
+  @Post('offers/:id/status')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  offerStatus(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.offers.setStatus(company, id, body);
+  }
+
+  @Put('slots/:id')
+  @RequirePermission('content:edit')
+  updateSlot(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.offers.updateSlot(company, id, body);
+  }
+
+  @Get('slots/:id/learning')
+  @RequirePermission('campaigns:view')
+  slotLearning(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.offers.learning(company, id);
+  }
+
+  @Get('slots/:id/try')
+  @RequirePermission('contacts:view')
+  trySlot(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('contact') contact?: string) {
+    return this.offers.tryFor(company, id, contact);
+  }
 }
 
 /** M26: the SDK's personalisation endpoints (brand write key; any site or app may call them). */
 @Controller('public/cdp')
 export class PublicPersonalController {
-  constructor(@Inject(BlocksService) private readonly blocks: BlocksService) {}
+  constructor(
+    @Inject(BlocksService) private readonly blocks: BlocksService,
+    @Inject(OffersService) private readonly offers: OffersService,
+  ) {}
 
   static cors(response: Response): void {
     response.setHeader('Access-Control-Allow-Origin', '*');
@@ -74,7 +125,7 @@ export class PublicPersonalController {
     return { authorization: typeof auth === 'string' ? auth : undefined, clientIp: typeof ip === 'string' ? ip : null, userAgent: typeof agent === 'string' ? agent : null };
   }
 
-  @Options(['block'])
+  @Options(['block', 'offer'])
   @Public()
   preflight(@Res() response: Response) {
     PublicPersonalController.cors(response);
@@ -87,5 +138,13 @@ export class PublicPersonalController {
   block(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
     PublicPersonalController.cors(response);
     return this.blocks.fetch(body, PublicPersonalController.meta(request));
+  }
+
+  @Post('offer')
+  @Public()
+  @HttpCode(200)
+  offer(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    PublicPersonalController.cors(response);
+    return this.offers.fetch(body, PublicPersonalController.meta(request));
   }
 }

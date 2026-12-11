@@ -3,7 +3,7 @@ import { ErrorState } from '@whinora/whin-ui';
 import { NoAccess } from '@/components/no-access';
 import { PersonalHome } from '@/components/personal/personal-home';
 import { getI18n } from '@/i18n/server';
-import type { Block, PersonalOptions } from '@/lib/personal';
+import type { Block, Offer, OfferSlot, PersonalOptions } from '@/lib/personal';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
 
@@ -15,7 +15,11 @@ export default async function PersonalisePage(props: { searchParams: Promise<{ t
   if (result.status !== 'signed-in') return <ErrorState title={t('personal.loadFailed')} />;
   const session = result.session;
   if (!can(session, 'campaigns:view')) return <NoAccess session={session} />;
-  const [options, blocks] = await Promise.all([serverGet<PersonalOptions>('/v1/personal/options'), serverGet<{ items: Block[] }>('/v1/personal/blocks')]);
-  if (!options || !blocks) return <ErrorState title={t('personal.loadFailed')} />;
-  return <PersonalHome data={{ options, blocks: blocks.items }} initialTab={query.tab} />;
+  const [options, blocks, offers] = await Promise.all([
+    serverGet<PersonalOptions>('/v1/personal/options'),
+    serverGet<{ items: Block[] }>('/v1/personal/blocks'),
+    serverGet<{ items: Offer[]; slots: OfferSlot[] }>('/v1/personal/offers'),
+  ]);
+  if (!options || !blocks || !offers) return <ErrorState title={t('personal.loadFailed')} />;
+  return <PersonalHome data={{ options, blocks: blocks.items, offers }} initialTab={query.tab} />;
 }
