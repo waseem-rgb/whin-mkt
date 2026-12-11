@@ -63,12 +63,13 @@ describe('M23-02 product descriptions through the API', () => {
     await asAdmin(async (client) => {
       await client.query(`DELETE FROM studio.piece_versions WHERE piece_id IN (SELECT id FROM studio.pieces WHERE tenant_id = $1 AND kind = 'product_description')`, [TENANT]);
       await client.query(`DELETE FROM studio.pieces WHERE tenant_id = $1 AND kind = 'product_description'`, [TENANT]);
-      await client.query(`DELETE FROM integrations.hub_connections WHERE tenant_id = $1 AND provider IN ('shopify', 'woocommerce', 'magento')`, [TENANT]);
+      // Connections may have sync runs: they are switched off, never deleted.
+      await client.query(`UPDATE integrations.hub_connections SET status = 'not_connected' WHERE tenant_id = $1 AND provider IN ('shopify', 'woocommerce', 'magento')`, [TENANT]);
     });
   });
   afterAll(async () => {
     await asAdmin(async (client) => {
-      await client.query(`DELETE FROM integrations.hub_connections WHERE tenant_id = $1 AND provider = 'shopify'`, [TENANT]);
+      await client.query(`UPDATE integrations.hub_connections SET status = 'not_connected' WHERE tenant_id = $1 AND provider = 'shopify'`, [TENANT]);
       await client.query(`DELETE FROM ai.catalogue_items WHERE tenant_id = $1`, [TENANT]);
     });
     await w.app.close();
@@ -86,7 +87,7 @@ describe('M23-02 product descriptions through the API', () => {
     expect(before.catalogue[0]).toMatchObject({ source: 'catalogue', price: '1299.00', currency: 'INR', category: 'Cushions' });
 
     await asAdmin(async (client) => {
-      await client.query(`INSERT INTO integrations.hub_connections (tenant_id, provider, status) VALUES ($1, 'shopify', 'connected')`, [TENANT]);
+      await client.query(`INSERT INTO integrations.hub_connections (tenant_id, provider, status) VALUES ($1, 'shopify', 'connected') ON CONFLICT (tenant_id, provider) DO UPDATE SET status = 'connected'`, [TENANT]);
       const contact = (await client.query(`SELECT id FROM contacts.contacts WHERE tenant_id = $1 AND erased_at IS NULL LIMIT 1`, [TENANT])).rows[0].id;
       for (let i = 0; i < 2; i++)
         await client.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, source, amount, currency, summary) VALUES ($1, $2, 'purchase', now(), 'shopify', 800, 'INR', $3)`, [TENANT, contact, JSON.stringify({ via: 'Shopify', item: MAT })]);
