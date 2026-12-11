@@ -163,6 +163,7 @@ You need a terminal with `curl` for 9.4 to 9.9 (or any HTTP tool). `API` below i
 | 10.7 | On Loyalty Lens press **Uninstall** and confirm. | The card is **Available** again; on **API keys** its key is **Revoked**; **Settings → Audit log** shows the install, the key made, the key revoked and the uninstall. | | |
 | 10.8 | Sign in as the **marketer** and open **Settings → Marketplace**. | The marketer can browse but sees no Install or Uninstall buttons. | | |
 | 10.9 | (Developer) Read `docs/integrations/connector-sdk.md` and run `pnpm --filter @whin-mkt/connector-sdk test`. | The guide walks through defineConnector, pull, webhooks and the harness; the tests pass, including the example "Formbird" connector. | | |
+| 10.10 | (Fix round 1) In **Settings → Data region** turn off providers outside the region, then install **Review Relay** (data in the EU). Turn it back on and install again. | First: refused, "This app handles data outside your company's data region …". Second: installed (then uninstall it). | | |
 
 ---
 

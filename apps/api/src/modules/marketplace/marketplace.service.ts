@@ -10,6 +10,7 @@ import type { CompanyContext } from '../identity/session-context.js';
 import { providerOf } from '../integrations/hub/catalogue.js';
 import { HubService } from '../integrations/hub/hub.service.js';
 import { type ApiKeyView, type ApiScope, ApiKeysService, scopesFor } from '../open-api/api-keys.service.js';
+import { processingAllowed, regionSettings } from '../tenant/data-region.js';
 import { type PartnerApp, PARTNER_APPS, partnerApp } from './partner-apps.js';
 
 export type MarketplaceStatus = 'installed' | 'available' | 'coming_soon';
@@ -96,6 +97,8 @@ export class MarketplaceService {
     const made = await this.database.inTenant(company.tenantId, async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtext('marketplace:' || $1))`, [app.id]);
       if ((await client.query('SELECT 1 FROM integrations.marketplace_installs WHERE app_id = $1 AND uninstalled_at IS NULL', [app.id])).rowCount) throw new ApiError(409, 'marketplace_app_installed');
+      // The app processes the company's data where its publisher runs it: the data region rule (M19-07) applies.
+      if (!processingAllowed(app.location, await regionSettings(client, company.tenantId))) throw new ApiError(409, 'marketplace_region_not_allowed');
       const key = await this.keys.insert(client, company, { name: `${app.name} (app)`.slice(0, 80), scopes: [...app.scopes], days: 365, perMinute: 120 });
       const install = (await client.query<{ id: string }>(
         `INSERT INTO integrations.marketplace_installs (app_id, api_key_id, scopes, installed_by, installed_by_name) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
