@@ -67,14 +67,14 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | M25-05/06/07 | Major | Reports, briefing and anomaly schedulers use bare setInterval (reports.service.ts:134, briefing.service.ts:58, anomalies.service.ts:81), not M19 registerLoop: ignore PROCESS_ROLE and leases, so api + worker both send every report and briefing twice | | Open |
-| 2 | M25-03 | Major | sql-guard function allow-list bypassed by field-style calls: `select b.row_to_json from brands b` passes the checker and runs (database wall still holds) | | Open |
-| 3 | M25-06/09 | Minor | Number check (briefing-text.ts numbersAreKnown, used by Why?) misses Arabic-Indic and Devanagari digits, so invented figures in AR/HI pass | | Open |
-| 4 | M25-03 | Minor | Checker passes unqualified names (metric_words, questions, benchmark_runs), unknown schemas (jobs.queue) and CAST(... AS xml); only the database role refuses them | | Open |
-| 5 | M25-01 | Minor | Ask answer shows the AI's reading of the question and its explanation without an AiChip or confidence | | Open |
-| 6 | M25-05/07 | Minor | Inbox notices go to approvers (approvals:decide), not to report recipients or people allowed to see the alert | | Open |
-| 7 | M25-03 | Minor | Migration 1772400000200 comment cites WD-237; should be WD-239 | | Open |
-| 8 | M25-03 | Minor | No temp_file_limit/work_mem on whinmkt_insights and no byte cap on the response (string_agg can be large) | | Open |
+| 1 | M25-05/06/07 | Major | Reports, briefing and anomaly schedulers use bare setInterval (reports.service.ts:134, briefing.service.ts:58, anomalies.service.ts:81), not M19 registerLoop: ignore PROCESS_ROLE and leases, so api + worker both send every report and briefing twice | 6fc75e3 | Fixed |
+| 2 | M25-03 | Major | sql-guard function allow-list bypassed by field-style calls: `select b.row_to_json from brands b` passes the checker and runs (database wall still holds) | 1baf9b4 | Fixed |
+| 3 | M25-06/09 | Minor | Number check (briefing-text.ts numbersAreKnown, used by Why?) misses Arabic-Indic and Devanagari digits, so invented figures in AR/HI pass | 69d9b7b | Fixed |
+| 4 | M25-03 | Minor | Checker passes unqualified names (metric_words, questions, benchmark_runs), unknown schemas (jobs.queue) and CAST(... AS xml); only the database role refuses them | 1baf9b4 | Fixed |
+| 5 | M25-01 | Minor | Ask answer shows the AI's reading of the question and its explanation without an AiChip or confidence | 1ff04d6 | Fixed |
+| 6 | M25-05/07 | Minor | Inbox notices go to approvers (approvals:decide), not to report recipients or people allowed to see the alert | 41171fc | Fixed |
+| 7 | M25-03 | Minor | Migration 1772400000200 comment cites WD-237; should be WD-239 | 3b8e9e4 | Fixed |
+| 8 | M25-03 | Minor | No temp_file_limit/work_mem on whinmkt_insights and no byte cap on the response (string_agg can be large) | da0e096 | Fixed |
 
 ## Decision
 
@@ -94,3 +94,14 @@ Checked and fine:
 - EN/AR/HI catalogues complete and translated; whin-ui tokens valid; back-nav has all /insights pages.
 - benchmark_runs without RLS is acceptable (WD-244).
 - Migration down steps sound.
+
+## Fix round 1, 11 Dec 2026
+
+All eight issues fixed on `main` (one fix branch per story, merged with `--no-ff`):
+1. Reports, briefings and anomaly checks are M19 loops (`insights.reports`, `insights.briefings`, `insights.anomalies`); each run claims its day with a conditional UPDATE before sending. Tests tick twice at once and see one send.
+2. and 4. The checker tracks CTEs and aliases: after FROM / JOIN / a FROM-list comma only insights views, CTEs and sub-queries; before "." only insights, a view, a CTE or an alias; after it only a view column (`INSIGHTS_VIEW_COLUMNS`, tested against the database) or a CTE / sub-query output; `(row).x` is refused; `CAST(… AS type)` uses `ALLOWED_TYPES`.
+3. `numbersAreKnown` normalises Arabic-Indic, Persian and Devanagari digits and ٫ ٬.
+5. "How I read your question" (plan in words from the API, or the SQL explanation) is in the AiChip with the confidence and why; EN/AR/HI.
+6. The Inbox has recipient-addressed notices (`recipient_id`, migration 1772440000000): reports notify each recipient, alerts each person allowed to see them; only that person sees and acknowledges the notice (no `approvals:decide` needed).
+7. Comment fixed (node-pg-migrate keeps no checksum).
+8. `SET LOCAL ROLE` does not apply role settings, so the runner sets `work_mem` 16 MB and `temp_file_limit` 100 MB per transaction (migration 1772450000000 grants SET on `temp_file_limit` to `whinmkt_app` and also sets them on the role); answers over 1 MB are measured in the database and refused (`insights_answer_too_large`).
