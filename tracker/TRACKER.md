@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 146 of 148 stories done (99%) · To do: 2 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 146
+**Progress:** 146 of 148 stories done (99%) · To do: 1 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 146
 
 ## Modules
 
@@ -338,5 +338,5 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | M22-06 | Analytics connectors: GA4 and Segment | Must | M | Done | `story/M22-06-analytics-connectors-ga4-and-segment` | 2026-12-11 |
 | M22-07 | Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences | Must | L | Done | `story/M22-07-warehouse-snowflake-bigquery-databricks-` | 2026-12-11 |
 | M22-08 | Slack and Teams: bot, alerts and approvals | Must | L | Done | `story/M22-08-slack-and-teams-bot-alerts-and-approvals` | 2026-12-11 |
-| M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | To do |  |  |
+| M22-09 | Public REST API v1 with scoped keys; read-only GraphQL | Must | L | In progress | `story/M22-09-public-rest-api-v1-with-scoped-keys-read` |  |
 | M22-10 | App marketplace and partner connector SDK | Must | M | To do |  |  |
