@@ -2158,6 +2158,11 @@ const MESSAGES = {
     ar: 'هذا السؤال سيقرأ بيانات كثيرة جدًا دفعة واحدة. اطلب فترة أقصر أو مجموعات أقل.',
     hi: 'यह सवाल एक साथ बहुत ज़्यादा डेटा पढ़ेगा। छोटी अवधि या कम समूह पूछें।',
   },
+  insights_answer_too_large: {
+    en: 'The answer is too large to show (over 1 MB). Ask for fewer rows, fewer columns or a shorter period.',
+    ar: 'الإجابة أكبر من أن تُعرض (أكثر من 1 ميغابايت). اطلب صفوفًا أو أعمدة أقل أو فترة أقصر.',
+    hi: 'जवाब दिखाने के लिए बहुत बड़ा है (1 MB से ज़्यादा)। कम पंक्तियाँ, कम कॉलम या छोटी अवधि पूछें।',
+  },
   insights_query_timeout: {
     en: 'The question took too long to answer. Ask for a shorter period.',
     ar: 'استغرقت الإجابة وقتًا طويلًا جدًا. اطلب فترة أقصر.',

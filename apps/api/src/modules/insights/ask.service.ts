@@ -20,7 +20,7 @@ import { type CompanyContext, mayUseBrand } from '../identity/session-context.js
 import { type AnswerBody, answerOf, freeTable, freeText, planReading, unknownText } from './answer.js';
 import type { InsightsAnswer } from './fake-insights.js';
 import { languageOfQuestion } from './fake-insights.js';
-import { InsightsQueryRunner, QUERY_LIMITS, INSIGHTS_ROLE } from './insights-query.js';
+import { InsightsQueryRunner, INSIGHTS_ROLE, SHOWN_LIMITS } from './insights-query.js';
 import { checkedPlan, InsightsService, mayAsk, mayUseMoney } from './insights.service.js';
 import { DIMENSIONS, FILTER_KEYS, type Lang, METRICS, type MetricDef, metricOf, PERIOD_CODES, type Plan } from './semantic-layer.js';
 
@@ -238,7 +238,7 @@ export class AskService implements OnModuleInit {
     }
 
     // AI-written SQL: only for people who see every brand and money figures (WD-240).
-    const base = { kind: 'sql', sql: answer.sql, explanation: String(answer.explanation ?? '').slice(0, 300), confidence: answer.confidence, role: INSIGHTS_ROLE, ...QUERY_LIMITS };
+    const base = { kind: 'sql', sql: answer.sql, explanation: String(answer.explanation ?? '').slice(0, 300), confidence: answer.confidence, role: INSIGHTS_ROLE, ...SHOWN_LIMITS() };
     if (company.brandIds !== null || !mayUseMoney(company)) return refused('insights_free_sql_not_allowed', 'sql', null, base);
     const started = performance.now();
     try {
