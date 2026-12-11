@@ -30,8 +30,10 @@ webhook signature scheme, live processing location and whether it is `ready`.
 ## Webhooks
 
 `POST /v1/public/connector-webhooks/:connectionId` (raw body, 256 KB, same-origin exempt). The connection's
-sealed secret and the provider's scheme prove the sender; the event id (header or body, else the body's SHA-256)
-is accepted once; the items are applied like a sync page. In mock mode "Add sample activity" signs a provider-
+sealed secret and the provider's scheme prove the sender; the event id comes from the **signed body only** (the
+body's own event id, else the body's SHA-256; delivery-id headers are not signed, so they are not used) and is
+accepted once; a record's purchase, payment success or failure, and left checkout are each claimed once and stay
+claimed whatever the record says later (review fix round 1); the items are applied like a sync page. In mock mode "Add sample activity" signs a provider-
 shaped event with the connection's secret and sends it through the same path.
 
 ## Adding a connector

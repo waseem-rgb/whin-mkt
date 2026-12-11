@@ -1,10 +1,12 @@
 // M22-03 / M22-04: online stores and payment providers on their local mocks.
 import type { INestApplication } from '@nestjs/common';
-import type request from 'supertest';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESERT_BLOOM_ID, DESERT_OWNER, LOTUS_ID, LOTUS_OWNER } from '../../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../../test/test-app.js';
 import { connectOAuth, runOpenSync } from '../../../../test/hub-helpers.js';
+import { HubService } from './hub.service.js';
+import { signatureHeaders } from './signatures.js';
 
 const events = async (tenantId: string, source: string, type: string) =>
   (await asAdmin((db) => db.query<{ summary: Record<string, unknown>; amount: string | null; currency: string | null; contact_id: string }>(`SELECT summary, amount::numeric(16,2)::text AS amount, currency, contact_id FROM contacts.events WHERE tenant_id = $1 AND source = $2 AND type = $3 ORDER BY seq`, [tenantId, source, type]))).rows;
@@ -128,5 +130,55 @@ describe('M22-03 online stores', () => {
     const activity = (await desert.post('/v1/connectors/stripe/mock/activity').expect(200)).body;
     expect(activity.webhook.duplicate).toBe(false);
     expect((await desert.get('/v1/connectors/stripe').expect(200)).body.webhookEvents[0]).toMatchObject({ topic: 'payment_intent.succeeded', status: 'processed' });
+  });
+  /** Changes a practice provider's record (and moves it to the end, so the next sync reads it). */
+  const change = (tenantId: string, provider: string, object: string, externalId: string, patch: Record<string, unknown>) =>
+    asAdmin((db) => db.query(`UPDATE integrations.hub_mock_objects SET data = data || $5::jsonb, seq = nextval('integrations.hub_mock_objects_seq_seq') WHERE tenant_id = $1 AND provider = $2 AND object = $3 AND external_id = $4`, [tenantId, provider, object, externalId, JSON.stringify(patch)]));
+  const sync = async (agent: request.Agent, tenantId: string, provider: string) => {
+    await agent.post(`/v1/connectors/${provider}/sync`).expect(200);
+    const run = await runOpenSync(app, tenantId, provider);
+    expect(run.error).toBeNull();
+    return run.counts!;
+  };
+
+  it('an order cancelled and back again is still one purchase (review issue 2)', async () => {
+    const before = (await events(LOTUS_ID, 'shopify', 'purchase')).length;
+    const order = (await asAdmin((db) => db.query(`SELECT external_id FROM integrations.hub_mock_objects WHERE tenant_id = $1 AND provider = 'shopify' AND object = 'orders' AND data->>'name' = '#1001'`, [LOTUS_ID]))).rows[0].external_id as string;
+    await change(LOTUS_ID, 'shopify', 'orders', order, { cancelled_at: '2026-12-01T10:00:00Z' });
+    expect((await sync(owner, LOTUS_ID, 'shopify')).orders).toMatchObject({ received: 1, skipped: 1, recorded: 0 });
+    await change(LOTUS_ID, 'shopify', 'orders', order, { cancelled_at: null });
+    expect((await sync(owner, LOTUS_ID, 'shopify')).orders).toMatchObject({ received: 1, duplicates: 1, recorded: 0 });
+    expect(await events(LOTUS_ID, 'shopify', 'purchase')).toHaveLength(before);
+  });
+
+  it('a payment captured, failed and captured again is one purchase and no failure (review issue 2)', async () => {
+    const purchases = (await events(LOTUS_ID, 'razorpay', 'purchase')).length;
+    const failures = (await events(LOTUS_ID, 'razorpay', 'payment_failed')).length;
+    const payment = (await asAdmin((db) => db.query(`SELECT external_id FROM integrations.hub_mock_objects WHERE tenant_id = $1 AND provider = 'razorpay' AND object = 'payments' AND data->>'status' = 'captured' AND data->'notes' = '{}'::jsonb ORDER BY seq LIMIT 1`, [LOTUS_ID]))).rows[0].external_id as string;
+    await change(LOTUS_ID, 'razorpay', 'payments', payment, { status: 'failed', error_reason: 'payment_declined' });
+    expect((await sync(owner, LOTUS_ID, 'razorpay')).payments).toMatchObject({ received: 1, duplicates: 1, recorded: 0 });
+    await change(LOTUS_ID, 'razorpay', 'payments', payment, { status: 'captured' });
+    expect((await sync(owner, LOTUS_ID, 'razorpay')).payments).toMatchObject({ received: 1, duplicates: 1, recorded: 0 });
+    expect(await events(LOTUS_ID, 'razorpay', 'purchase')).toHaveLength(purchases);
+    expect(await events(LOTUS_ID, 'razorpay', 'payment_failed')).toHaveLength(failures);
+  });
+
+  it('a signed webhook replayed with a new event-id header is a duplicate (the id comes from the signed body)', async () => {
+    const row = (await asAdmin((db) => db.query(`SELECT id, webhook_secret_encrypted FROM integrations.hub_connections WHERE tenant_id = $1 AND provider = 'razorpay'`, [LOTUS_ID]))).rows[0];
+    const secret = app.get(HubService).box.open(row.webhook_secret_encrypted, `${LOTUS_ID}/hub:razorpay/webhook`);
+    const email = (await asAdmin((db) => db.query(`SELECT email FROM contacts.contacts WHERE tenant_id = $1 AND status = 'active' AND email IS NOT NULL AND erased_at IS NULL ORDER BY seq LIMIT 1`, [LOTUS_ID]))).rows[0].email;
+    const entity = { id: 'pay_replay_0001', entity: 'payment', amount: 99900, currency: 'INR', status: 'captured', email, method: 'card', notes: {}, created_at: Math.floor(Date.now() / 1000) };
+    const body = JSON.stringify({ entity: 'event', event: 'payment.captured', payload: { payment: { entity } }, created_at: entity.created_at });
+    const path = `/v1/public/connector-webhooks/${row.id}`;
+    const apiUrl = (app.get(HubService) as unknown as { config: { apiPublicUrl: string } }).config.apiPublicUrl;
+    const send = (eventId: string) => {
+      const call = request(app.getHttpServer()).post(path).set('content-type', 'application/json').set('x-razorpay-event-id', eventId);
+      for (const [name, value] of Object.entries(signatureHeaders('razorpay', secret, body, { method: 'POST', url: `${apiUrl}${path}` }))) call.set(name, value);
+      return call.send(body);
+    };
+    const purchases = (await events(LOTUS_ID, 'razorpay', 'purchase')).length;
+    expect((await send('evt_first').expect(200)).body).toEqual({ received: true, duplicate: false });
+    expect((await send('evt_second_made_up').expect(200)).body).toEqual({ received: true, duplicate: true });
+    expect(await events(LOTUS_ID, 'razorpay', 'purchase')).toHaveLength(purchases + 1);
   });
 });

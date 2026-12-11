@@ -27,6 +27,8 @@ import { type ConnectionRow, hubContext, HubService, SYNC_JOB } from './hub.serv
 import { ACTIVITY, seedOf } from './mock-data.js';
 import { type HeaderReader, signatureHeaders, verifySignature } from './signatures.js';
 
+/** Providers whose webhook body is the record itself, with no event id of its own. */
+const RECORD_BODIES = new Set(['shopify', 'woocommerce', 'magento', 'razorpay']);
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TRIES = 5;
@@ -229,7 +231,7 @@ export class HubSyncService implements OnModuleInit {
     const custom = this.webhookHandlers.get(provider.id);
     const parsed: ParsedWebhook | null = custom ? { eventId: null, topic: provider.id, items: [] } : (WEBHOOK_PARSERS[provider.id]?.(body, header) ?? null);
     if (!parsed) throw new ApiError(400, 'webhook_body_invalid');
-    const eventId = (parsed.eventId ?? eventIdFrom(provider.id, header, body) ?? `sha256:${createHash('sha256').update(raw).digest('hex')}`).slice(0, 200);
+    const eventId = webhookEventId(provider.id, parsed, header, body, raw);
 
     return this.database.inTenant(target.tenant_id, async (client) => {
       const inserted = await client.query(`INSERT INTO integrations.hub_webhook_events (connection_id, event_id, topic, status) VALUES ($1, $2, $3, 'processed') ON CONFLICT (connection_id, event_id) DO NOTHING`, [target.id, eventId, parsed.topic.slice(0, 80)]);
@@ -305,16 +307,20 @@ export class HubSyncService implements OnModuleInit {
       const headers: Record<string, string> = { ...prepared.made.webhook.headers, ...signatureHeaders(provider.webhook, prepared.secret, body, { method: 'POST', url: `${this.config.apiPublicUrl}${path}` }, now) };
       const reader: HeaderReader = (name) => headers[name.toLowerCase()];
       const result = await this.receiveWebhook(prepared.row.id, Buffer.from(body), reader, { method: 'POST', path, contentType: 'application/json', clientIp: null }, now);
-      webhook = { eventId: eventIdFrom(provider.id, reader, prepared.made.webhook.body) ?? '', duplicate: result.duplicate };
+      webhook = { eventId: eventIdFrom(provider.id, reader, prepared.made.webhook.body) ?? `sha256:${createHash('sha256').update(body).digest('hex')}`, duplicate: result.duplicate };
     }
     return { records: prepared.made.records.length, webhook };
   }
 }
 
-/** The provider's event id, from its header or body. */
-function eventIdFrom(provider: string, header: HeaderReader, body: unknown): string | null {
-  const fromHeader = header('x-shopify-webhook-id') ?? header('x-wc-webhook-delivery-id') ?? header('x-razorpay-event-id') ?? header('x-magento-event-id') ?? header('x-zendesk-webhook-id');
-  if (fromHeader && /^[A-Za-z0-9_.:-]{1,200}$/.test(fromHeader)) return fromHeader;
+/**
+ * The provider's event id, from the signed body only. Delivery-id headers (Shopify, WooCommerce,
+ * Razorpay, Magento, Zendesk) are not covered by the signature, so a replay could change them;
+ * without an id in the body the event is known by the SHA-256 of the signed body itself.
+ */
+function eventIdFrom(provider: string, _header: HeaderReader, body: unknown): string | null {
+  // Store and payment webhooks carry the record itself (its id is the order's, not the event's).
+  if (RECORD_BODIES.has(provider)) return null;
   if (Array.isArray(body) && body[0] && typeof body[0] === 'object') {
     const id = (body[0] as Record<string, unknown>).eventId;
     if (typeof id === 'number' || typeof id === 'string') return `${provider}:${id}`;
@@ -324,6 +330,11 @@ function eventIdFrom(provider: string, header: HeaderReader, body: unknown): str
     if (typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,200}$/.test(id)) return id;
   }
   return null;
+}
+
+/** The id a webhook is kept once under: the body's own event id, else the hash of the signed body. */
+export function webhookEventId(provider: string, parsed: Pick<ParsedWebhook, 'eventId'>, header: HeaderReader, body: unknown, raw: Buffer): string {
+  return (parsed.eventId ?? eventIdFrom(provider, header, body) ?? `sha256:${createHash('sha256').update(raw).digest('hex')}`).slice(0, 200);
 }
 
 /** { contacts: { created: 2 } } → { "contacts.created": 2 } (the audit log keeps flat values). */

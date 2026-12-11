@@ -286,11 +286,29 @@ export class HubRecordsService {
     const { rows } = await context.client.query<{ before: Record<string, unknown> | null; created: boolean }>(
       `WITH old AS (SELECT state FROM integrations.hub_records WHERE connection_id = $1 AND object = $2 AND external_id = $3)
        INSERT INTO integrations.hub_records (connection_id, object, external_id, contact_id, state, updated_at) VALUES ($1, $2, $3, $4, $5, now())
-       ON CONFLICT (connection_id, object, external_id) DO UPDATE SET contact_id = coalesce(EXCLUDED.contact_id, integrations.hub_records.contact_id), state = EXCLUDED.state, updated_at = now()
+       ON CONFLICT (connection_id, object, external_id) DO UPDATE SET contact_id = coalesce(EXCLUDED.contact_id, integrations.hub_records.contact_id),
+         -- What was claimed (recorded once) stays claimed, whatever the record says later.
+         state = EXCLUDED.state || CASE WHEN integrations.hub_records.state ? 'claimed' THEN jsonb_build_object('claimed', integrations.hub_records.state->'claimed') ELSE '{}'::jsonb END,
+         updated_at = now()
        RETURNING (SELECT state FROM old) AS before, (xmax = 0) AS created`,
       [context.connectionId, object, externalId.slice(0, 200), contactId, JSON.stringify(state)],
     );
     return { created: rows[0]!.created, before: rows[0]!.before };
+  }
+
+  /**
+   * Claims a happening of a kept record once (e.g. "purchase"): true only the first time, ever, even
+   * when the record later goes cancelled and back, or two webhooks race (the row lock decides).
+   * With `unlessClaimed`, nothing is claimed when that other happening already was.
+   */
+  async claim(context: ApplyContext, object: string, externalId: string, what: string, unlessClaimed: string | null = null): Promise<boolean> {
+    const { rowCount } = await context.client.query(
+      `UPDATE integrations.hub_records SET state = jsonb_set(state, '{claimed}', coalesce(state->'claimed', '{}'::jsonb) || jsonb_build_object($4::text, true))
+        WHERE connection_id = $1 AND object = $2 AND external_id = $3 AND NOT coalesce((state->'claimed'->>$4)::boolean, false)
+          AND ($5::text IS NULL OR NOT coalesce((state->'claimed'->>$5)::boolean, false))`,
+      [context.connectionId, object, externalId.slice(0, 200), what, unlessClaimed],
+    );
+    return rowCount === 1;
   }
 
   /** A timeline entry (with an amount for purchases and refunds); the event log trigger publishes it. */

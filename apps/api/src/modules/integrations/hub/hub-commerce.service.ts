@@ -2,7 +2,8 @@
 // WooCommerce, Magento) and payments and refunds from payment providers (Razorpay, Stripe).
 // Each provider's record is read into one shape here; then the shared rules apply:
 // - an order or payment is counted once per provider id (a webhook and a sync of the same order
-//   are one purchase), and goes on the person's timeline as `purchase` with its amount, so
+//   are one purchase; an order that is cancelled and comes back, or a payment captured, failed and
+//   captured again, is still one: the record's claim is sticky), and goes on the person's timeline as `purchase` with its amount, so
 //   segments, scoring, loyalty points, goals and journeys see it;
 // - a payment for a store order already brought in is `payment_received` (no second purchase);
 //   any other successful payment is the purchase; a failed one is `payment_failed` (a short code);
@@ -213,17 +214,17 @@ export class HubCommerceService implements OnModuleInit {
         continue;
       }
       const person = await this.buyer(context, order.buyer, true);
-      const kept = await this.records.keep(context, 'orders', order.id, person.contactId, { number: order.number, total: order.total, currency: order.currency, cancelled: order.cancelled, counted: Boolean(countsAsPurchase(person.contactId, order)) });
+      await this.records.keep(context, 'orders', order.id, person.contactId, { number: order.number, total: order.total, currency: order.currency, cancelled: order.cancelled });
       if (!person.contactId) {
         counts.unmatched! += 1;
         continue;
       }
-      if (!kept.created && kept.before?.counted) {
-        counts.duplicates! += 1;
-        continue;
-      }
       if (!countsAsPurchase(person.contactId, order)) {
         counts.skipped! += 1;
+        continue;
+      }
+      if (!(await this.records.claim(context, 'orders', order.id, 'purchase'))) {
+        counts.duplicates! += 1;
         continue;
       }
       await this.records.timeline(context, person.contactId, 'purchase', { orderNumber: order.number.slice(0, 60), item: short(order.item), items: order.items }, order.at, { amount: order.total!, currency: order.currency });
@@ -276,7 +277,7 @@ export class HubCommerceService implements OnModuleInit {
       }
       // An unfinished checkout never makes a person: only someone already known gets the entry.
       const person = await this.buyer(context, checkout.buyer, false);
-      const kept = await this.records.keep(context, 'checkouts', checkout.id, person.contactId, { completed: checkout.completed, total: checkout.total, recorded: Boolean(isAbandoned(person.contactId, checkout)) || undefined });
+      await this.records.keep(context, 'checkouts', checkout.id, person.contactId, { completed: checkout.completed, total: checkout.total });
       if (checkout.completed) {
         counts.skipped! += 1;
         continue;
@@ -285,7 +286,7 @@ export class HubCommerceService implements OnModuleInit {
         counts.unmatched! += 1;
         continue;
       }
-      if (kept.before?.recorded) {
+      if (!(await this.records.claim(context, 'checkouts', checkout.id, 'abandoned'))) {
         counts.duplicates! += 1;
         continue;
       }
@@ -317,12 +318,14 @@ export class HubCommerceService implements OnModuleInit {
           ).rows[0]
         : undefined;
       const type = payment.status === 'failed' ? 'payment_failed' : order ? 'payment_received' : 'purchase';
-      const kept = await this.records.keep(context, 'payments', payment.id, person.contactId, { status: payment.status, type, number: order?.number ?? payment.orderRef ?? payment.id, amount: payment.amount, currency: payment.currency });
+      await this.records.keep(context, 'payments', payment.id, person.contactId, { status: payment.status, type, number: order?.number ?? payment.orderRef ?? payment.id, amount: payment.amount, currency: payment.currency });
       if (!person.contactId) {
         counts.unmatched! += 1;
         continue;
       }
-      if (kept.before && kept.before.status === payment.status) {
+      // Once each: the success (purchase or payment received) and the failure, whatever comes after;
+      // a failure reported after the payment succeeded is not recorded.
+      if (!(await this.records.claim(context, 'payments', payment.id, payment.status, payment.status === 'failed' ? 'succeeded' : null))) {
         counts.duplicates! += 1;
         continue;
       }
@@ -342,8 +345,4 @@ export class HubCommerceService implements OnModuleInit {
 /** An order counts as a purchase when it has a person, a total and is not cancelled. */
 function countsAsPurchase(contactId: string | null, order: Order): boolean {
   return contactId !== null && order.total !== null && !order.cancelled;
-}
-
-function isAbandoned(contactId: string | null, checkout: Checkout): boolean {
-  return contactId !== null && !checkout.completed;
 }
