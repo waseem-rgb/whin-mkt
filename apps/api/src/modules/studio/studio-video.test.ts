@@ -111,6 +111,50 @@ describe('M23-04 studio video through the API', () => {
     expect(await call(failed.id)).toMatchObject({ outcome: 'failed', cost: '0.000000' });
   });
 
+  it('a script with blocking checks is refused before any cost; a failure after the reservation releases it (review fix)', async () => {
+    const piece = ok(await w.marketer.post('/v1/studio/pieces/write').send({ brandId: home, kind: 'video_script', language: 'en', brief: brief() }));
+    const current = ok(await w.marketer.get(`/v1/studio/pieces/${piece.pieceId}`));
+    const blocked = ok(await w.marketer.put(`/v1/studio/pieces/${piece.pieceId}`).send({ version: current.version, body: { ...current.body, scenes: [{ visual: '', voiceover: 'The best linen, guaranteed.', onScreenText: '', seconds: 3 }] } }));
+    expect(blocked.checks.blocking).toBeGreaterThan(0);
+    const reserved = () => asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.video.render' AND outcome = 'reserved'`, [LOTUS_ID])).rows[0].n as number);
+    const before = await reserved();
+    const callsBefore = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.video.render'`, [LOTUS_ID])).rows[0].n as number);
+    expect((await make({ pieceId: piece.pieceId, brief: undefined }).expect(409)).body.error.code).toBe('studio_video_script_blocked');
+    expect(await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.video.render'`, [LOTUS_ID])).rows[0].n as number)).toBe(callsBefore);
+
+    // A failure after the budget was reserved (here: queueing the render) leaves no reserved row.
+    const jobs = w.app.get(JobsService);
+    const enqueue = jobs.enqueue.bind(jobs);
+    jobs.enqueue = async () => { throw new Error('queue down'); };
+    try {
+      await make().expect(500);
+    } finally {
+      jobs.enqueue = enqueue;
+    }
+    expect(await reserved()).toBe(before);
+    expect(await call('')).toMatchObject({ outcome: 'failed', cost: '0.000000' });
+  });
+
+  it('a render whose process died on its last try is Failed by the sweeper and its reservation released (review fix)', async () => {
+    const queued = ok(await make());
+    expect((await call(queued.id))?.outcome).toBe('reserved');
+    // The process claimed the last try, set the media rendering, then died (its lock ran out).
+    await asAdmin(async (client) => {
+      await client.query(`UPDATE studio.media SET status = 'rendering' WHERE id = $1`, [queued.id]);
+      await client.query(`UPDATE platform.jobs SET status = 'running', attempts = max_attempts, locked_by = 'dead', locked_until = now() - interval '1 minute' WHERE idempotency_key = $1`, [`studio.render:${queued.id}`]);
+    });
+    await w.app.get(JobsService).runDue(undefined, undefined, ['studio.render']);
+    expect(await asAdmin(async (client) => (await client.query(`SELECT status FROM platform.jobs WHERE idempotency_key = $1`, [`studio.render:${queued.id}`])).rows[0].status)).toBe('failed');
+    expect(ok(await w.marketer.get(`/v1/studio/media/${queued.id}`)).status).toBe('rendering');
+    expect(await video.sweepFailedRenders()).toBeGreaterThanOrEqual(1);
+    expect(ok(await w.marketer.get(`/v1/studio/media/${queued.id}`))).toMatchObject({ status: 'failed', error: 'render_failed' });
+    expect(await call(queued.id)).toMatchObject({ outcome: 'failed', cost: '0.000000' });
+    // Sweeping again changes nothing; a ready render is never touched.
+    expect(await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM audit.entries WHERE record_type = 'studio_media' AND record_id = $1 AND after->>'status' = 'failed'`, [queued.id])).rows[0].n)).toBe(1);
+    await video.sweepFailedRenders();
+    expect(await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM audit.entries WHERE record_type = 'studio_media' AND record_id = $1 AND after->>'status' = 'failed'`, [queued.id])).rows[0].n)).toBe(1);
+  });
+
   it('refusals before any cost: provider without its key, budget, agent off; input; who may; isolation', async () => {
     video.useVideoProvider(new ShotstackVideoProvider(undefined));
     expect((await make().expect(503)).body.error.code).toBe('studio_media_not_ready');

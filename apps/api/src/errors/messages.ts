@@ -3476,6 +3476,11 @@ const MESSAGES = {
     ar: 'اختر قطعة من نوع نص فيديو.',
     hi: 'वीडियो स्क्रिप्ट वाला पीस चुनें।',
   },
+  studio_video_script_blocked: {
+    en: 'This video script still has problems that must be fixed (see its checks). Fix and save it, then make the video.',
+    ar: 'ما زالت في نص الفيديو هذا مشكلات يجب إصلاحها (راجع فحوصه). أصلحه واحفظه ثم أنشئ الفيديو.',
+    hi: 'इस वीडियो स्क्रिप्ट में अभी भी ऐसी समस्याएँ हैं जिन्हें ठीक करना ज़रूरी है (इसकी जाँच देखें)। इसे ठीक करके सेव करें, फिर वीडियो बनाएँ।',
+  },
   studio_video_too_long: {
     en: 'The video is longer than this format allows (reels up to 90 seconds, banners up to 15).',
     ar: 'الفيديو أطول مما تسمح به هذه الصيغة (الريلز حتى 90 ثانية واللافتات حتى 15).',

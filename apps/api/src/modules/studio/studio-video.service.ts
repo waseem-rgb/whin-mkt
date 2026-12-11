@@ -13,6 +13,7 @@ import { altFor } from './studio-a11y.js';
 import sharp from 'sharp';
 import { JobsService } from '../../background/jobs.service.js';
 import { registerJobHandler } from '../../background/jobs.js';
+import { registerLoop } from '../../background/loops.js';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AiGateway } from '../ai/ai-gateway.js';
@@ -20,7 +21,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { processingAllowed, regionSettings } from '../tenant/data-region.js';
-import { brandColourShare, compose, judge, type MediaReason } from './image-compose.js';
+import { brandColourShare, compose, judge, type MediaReason, SHARP_INPUT } from './image-compose.js';
 import { PracticeImageProvider } from './image-providers.js';
 import { StudioMediaService } from './studio-media.service.js';
 import type { VideoScript } from './studio-kinds.js';
@@ -63,6 +64,7 @@ export class StudioVideoService implements OnModuleInit {
 
   onModuleInit(): void {
     registerJobHandler({ type: RENDER_JOB, maxAttempts: 3, run: (payload, context) => this.render(String(payload.mediaId), context.tenantId!, context.attempt) });
+    registerLoop({ name: 'studio.render-sweep', everyMs: 60_000, firstAfterMs: 90_000, run: () => this.sweepFailedRenders() });
   }
 
   /** Tests only: another video provider (null = off). */
@@ -97,15 +99,17 @@ export class StudioVideoService implements OnModuleInit {
     let pieceId: string | null = null;
     if (input.pieceId !== undefined) {
       if (typeof input.pieceId !== 'string' || !isUuid(input.pieceId)) throw ApiError.invalidFields([{ field: 'pieceId', code: 'field_invalid' }]);
-      const piece = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ id: string; brand_id: string; kind: string; language: string; name: string; body: VideoScript; status: string }>('SELECT id, brand_id, kind, language, name, body, status FROM studio.pieces WHERE id = $1', [input.pieceId])).rows[0]);
+      const piece = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ id: string; brand_id: string; kind: string; language: string; name: string; body: VideoScript; status: string; checks: { blocking?: number } | null }>('SELECT id, brand_id, kind, language, name, body, status, checks FROM studio.pieces WHERE id = $1', [input.pieceId])).rows[0]);
       if (!piece || !mayUseBrand(company, piece.brand_id)) throw ApiError.notFound();
       if (piece.kind !== 'video_script') throw new ApiError(409, 'studio_video_needs_script');
       if (piece.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
+      // A script with blocking problems (its fields may not even be complete) is refused before any cost.
+      if ((piece.checks?.blocking ?? 0) > 0 || !Array.isArray(piece.body?.scenes) || !piece.body.scenes.length) throw new ApiError(409, 'studio_video_script_blocked');
       pieceId = piece.id;
       brandId = piece.brand_id;
       language = (CONTENT_LANGUAGES as readonly string[]).includes(piece.language) ? (piece.language as ContentLanguage) : 'en';
       title = piece.name;
-      scenes = piece.body.scenes.map((scene) => ({ visual: scene.visual, onScreenText: scene.onScreenText, voiceover: scene.voiceover, seconds: scene.seconds }));
+      scenes = piece.body.scenes.map((scene) => ({ visual: String(scene.visual ?? ''), onScreenText: String(scene.onScreenText ?? ''), voiceover: String(scene.voiceover ?? ''), seconds: Number.isInteger(scene.seconds) && scene.seconds > 0 ? scene.seconds : 3 }));
     } else {
       const brief = objectWithOnly(input.brief ?? {}, ['lines', 'secondsPerLine', 'title']);
       const lines = Array.isArray(brief.lines) ? brief.lines.map((line) => text(line, 80)).filter(Boolean) : [];
@@ -145,7 +149,24 @@ export class StudioVideoService implements OnModuleInit {
     const reservation = await this.media.gate(company, provider, 'studio.video', 'media.video.render', price);
     const spec: VideoSpec = { format, language, scenes, imageId: imageId as string | null, logo, reservation, price, title, textReasons: textReasons.slice(0, 20) };
     const { width, height } = VIDEO_FORMATS[format];
-    const id = await this.database.inTenant(company.tenantId, async (client) => {
+    // Anything failing after the reservation gives it back (never a reserved row left behind).
+    let id: string;
+    try {
+      id = await this.queue(company, { brandId: brand.id, name, provider: provider!, spec, pieceId, width, height, total, price, title, scenes, language, format });
+    } catch (error) {
+      await this.gateway.settleSpend(company.tenantId, reservation, { ok: false, cost: '0', latencyMs: 0 });
+      throw error;
+    }
+    return this.media.get(company, id);
+  }
+
+  private async queue(
+    company: CompanyContext,
+    input: { brandId: string; name: string; provider: VideoProvider; spec: VideoSpec; pieceId: string | null; width: number; height: number; total: number; price: string; title: string; scenes: VideoScene[]; language: ContentLanguage; format: VideoFormat },
+  ): Promise<string> {
+    const { brandId, name, provider, spec, pieceId, width, height, total, price, title, scenes, language, format } = input;
+    const brand = { id: brandId };
+    return this.database.inTenant(company.tenantId, async (client) => {
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO studio.media (brand_id, kind, name, status, provider, model, ai, spec, piece_id, width, height, duration_ms, cost, created_by, created_by_name, updated_by, updated_by_name, alt, alt_state)
          VALUES ($1, 'video', $2, 'queued', $3, $4, true, $5, $6, $7, $8, $9, $10, $11, $12, $11, $12, $13, 'suggested') RETURNING id`,
@@ -157,7 +178,42 @@ export class StudioVideoService implements OnModuleInit {
       await this.audit.record(client, { action: 'create', record: { type: 'studio_media', id: mediaId, label: name }, after: { kind: 'video', format, seconds: total, scenes: scenes.length, provider: provider!.id, fromScript: pieceId, reserved: price } });
       return mediaId;
     });
-    return this.media.get(company, id);
+  }
+
+  /**
+   * The render sweeper (review fix): a render whose job the queue Failed without the handler's
+   * last-failure path (the process died on its last try) or that was cancelled is marked Failed and
+   * its reservation released. Only rows still queued or rendering, whose job is failed or cancelled.
+   */
+  async sweepFailedRenders(): Promise<number> {
+    const { rows } = await this.database.pool.query<{ tenant_id: string; media_id: string }>(
+      `SELECT tenant_id, payload->>'mediaId' AS media_id FROM platform.jobs
+        WHERE type = $1 AND status IN ('failed', 'cancelled') AND tenant_id IS NOT NULL AND finished_at > now() - interval '2 days'`,
+      [RENDER_JOB],
+    );
+    let swept = 0;
+    for (const row of rows) {
+      if (!isUuid(row.media_id)) continue;
+      try {
+        swept += await this.database.inTenant(row.tenant_id, async (client) => {
+          const { rows: failed } = await client.query<{ name: string; status: string; reservation: string | null }>(
+            `UPDATE studio.media m SET status = 'failed', error = 'render_failed', updated_at = now()
+              WHERE m.id = $1 AND m.kind = 'video' AND m.status IN ('queued', 'rendering')
+                AND EXISTS (SELECT 1 FROM platform.jobs j WHERE j.type = $2 AND j.tenant_id = m.tenant_id AND j.idempotency_key = 'studio.render:' || m.id::text AND j.status IN ('failed', 'cancelled'))
+              RETURNING m.name, m.spec->>'reservation' AS reservation, 'failed' AS status`,
+            [row.media_id, RENDER_JOB],
+          );
+          const media = failed[0];
+          if (!media) return 0;
+          if (media.reservation && isUuid(media.reservation)) await client.query(`UPDATE ai.calls SET outcome = 'failed', cost = 0, attempts = 1 WHERE id = $1 AND outcome = 'reserved'`, [media.reservation]);
+          await this.audit.record(client, { action: 'update', record: { type: 'studio_media', id: row.media_id, label: media.name }, after: { status: 'failed', reason: 'render job stopped' } });
+          return 1;
+        });
+      } catch (error) {
+        this.logger.warn(`Sweeping render ${row.media_id} failed: ${(error as Error).message.split('\n')[0]}`);
+      }
+    }
+    return swept;
   }
 
   /** The render job: draw the frames, render, check, store. Retried by the queue; the last failure settles the reservation. */
@@ -210,7 +266,7 @@ export class StudioVideoService implements OnModuleInit {
     const frames: Frame[] = [];
     let worst: number | null = null;
     for (const [index, scene] of spec.scenes.entries()) {
-      const base = background ? await sharp(background).resize(size.width, size.height, { fit: 'cover' }).png().toBuffer() : await painter.generate({ prompt: scene.visual, width: size.width, height: size.height, style: 'flat', colours: kit.colours });
+      const base = background ? await sharp(background, SHARP_INPUT).resize(size.width, size.height, { fit: 'cover' }).png().toBuffer() : await painter.generate({ prompt: scene.visual, width: size.width, height: size.height, style: 'flat', colours: kit.colours });
       const edge = index === 0 || index === spec.scenes.length - 1;
       const first = await compose(base, { overlay: scene.onScreenText ? { text: scene.onScreenText, position: scene.voiceover ? 'top' : 'center', colour: null } : null, logo: logo && edge ? { data: logo, position: 'top_end' } : null, aiMark: !scene.voiceover, direction });
       let png = first.data;
