@@ -6,6 +6,7 @@ import { StudioMediaService } from './studio-media.service.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
 import { StudioProductsService } from './studio-products.service.js';
 import { StudioVideoService } from './studio-video.service.js';
+import { StudioVariantsService } from './studio-variants.service.js';
 import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
 
@@ -22,6 +23,7 @@ export class StudioController {
     @Inject(StudioMediaService) private readonly media: StudioMediaService,
     @Inject(StudioVideoService) private readonly video: StudioVideoService,
     @Inject(StudioVoiceService) private readonly voice: StudioVoiceService,
+    @Inject(StudioVariantsService) private readonly variants: StudioVariantsService,
   ) {}
 
   @Get()
@@ -122,6 +124,27 @@ export class StudioController {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return csv;
+  }
+
+  // ------------------------------------------------------------ M23-06 channel variants
+
+  @Get('variants')
+  @RequirePermission('content:view')
+  variantList(@CurrentCompany() company: CompanyContext) {
+    return this.variants.list(company);
+  }
+
+  @Post('variants')
+  @HttpCode(200)
+  @RequirePermission('agents:use')
+  makeVariants(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.variants.create(company, auth.user.language, body);
+  }
+
+  @Get('variants/:id')
+  @RequirePermission('content:view')
+  variantSet(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.variants.get(company, id);
   }
 
   // ------------------------------------------------------------ M23-03 media (images)

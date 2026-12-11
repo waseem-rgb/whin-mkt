@@ -165,3 +165,11 @@ export const videoFormatKey = (key: string) => `studio.videoFormat.${camel(key)}
 
 export const speedKey = (key: string) => `studio.speed.${camel(key)}` as MessageKey;
 export const genderKey = (key: string) => `studio.voiceGender.${camel(key)}` as MessageKey;
+
+// ------------------------------------------------------------ M23-06 channel variants
+
+export type VariantSetSummary = { id: string; brandId: string; brandName: string; name: string; language: string; pieceId: string | null; channels: { channel: string; status: 'created' | 'failed'; warnings: number }[]; createdBy: string; createdAt: string };
+export type VariantItem =
+  | { channel: string; status: 'created'; templateId: string; runId: string; warnings: { code: 'fact_dropped'; fact: string }[]; fixes: string[]; template: { id: string; name: string; status: string; version: number; archived: boolean } | null }
+  | { channel: string; status: 'failed'; runId: string | null; reasons: { code: string; message?: string }[] };
+export type VariantSet = VariantSetSummary & { master: string; truncated: boolean; facts: string[]; items: VariantItem[] };
