@@ -316,6 +316,17 @@
    "review": "docs/reviews/M24-review.md",
    "handTest": "docs/testing/M24-predictive-2.md",
    "closedAt": null
+  },
+  {
+   "id": "M23",
+   "name": "AI Content Studio 2",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "One studio for every format: ad copy, blogs, landing pages and video scripts; product descriptions from the catalogue and the connected stores; images generated, edited and resized to every ad format; short videos (reels, UGC-style ads, animated banners) rendered through the job queue; voice-overs in many languages; channel variants from one master message; Tamil, Telugu, Bengali, Marathi and more for generated content with cultural adaptation; drafts inspired by the company's own best-performing content (in-house retrieval); a predicted performance score trained on the company's own sends with an honest holdout; automatic accessibility checks and fixes; and a one-click multi-channel campaign kit in under 60 seconds. Every image, video and voice provider is an adapter behind configuration, off by default, with a local practice provider; generated media are labelled AI, pass the brand checker and count against the company's AI budget.",
+   "status": "Not started",
+   "review": "docs/reviews/M23-review.md",
+   "handTest": "docs/testing/M23-content-studio-2.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -3756,6 +3767,249 @@
    "doneAt": "2026-12-11",
    "commit": "053d696",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M24-predictive-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22 closed (--force). | Fix 2026-12-11: journey prediction conditions need scores view"
+  },
+  {
+   "id": "M23-01",
+   "module": "M23",
+   "title": "Ad copy, blogs, landing pages and video scripts",
+   "story": "As a marketer, I want the AI to write ad copy, blog posts, landing pages and video scripts in our brand voice from one brief, so that I get an on-brand first draft for every format in minutes.",
+   "acceptance": [
+    "A Studio page (Content → Studio) lists the company's studio pieces (content:view, checked in the API) and writes a new one (content:edit and agents:use) from a brief (goal, audience, offer, key points, tone) for a brand, a language and a kind: ad copy (3–5 headlines of at most 40 characters, primary text up to 125, description up to 90, a call to action from a fixed list), blog post (title up to 90, meta description up to 160, 3–8 sections with a heading and text, at most 1,500 words), landing page (headline, sub-headline, 2–5 sections, call to action, SEO title and description) or video script (6–90 seconds, 2–12 scenes each with visual, voice-over and on-screen text, scene seconds adding up to the length)",
+    "Writing goes through the AI gateway (AI on, monthly budget, data region, personal data redaction, brief framed as data, metering) with the brand voice and only the brand's product list; the Content agent must be on, its daily action cap has room and the person is within the per-person limit",
+    "The answer is never taken on trust: code checks every field and limit, the language's script and the brand's banned words and claim rules; a draft with blocking problems gets one corrective retry with the problems, then nothing is saved and the person sees the reasons in EN/AR/HI",
+    "A passing draft is saved as a Draft piece with an AI draft marker (the AI chip: Accept keeps it, Dismiss archives it) and its check results; each edit is a new version with the checks run again; Mark ready is refused while a blocking problem remains; archive and restore; every create, update and status change is audited",
+    "Pieces belong to one company (tenant isolation) and one brand: Agency members see and write only their brands' pieces",
+    "EN/AR/HI, RTL, light/dark and 1440/834/390 on every new Studio screen; hand-test guide docs/testing/M23-content-studio-2.md"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-02",
+   "module": "M23",
+   "title": "Product descriptions from the catalogue",
+   "story": "As an e-commerce marketer, I want product descriptions written for many products at once from our product list and our connected store, so that every product page and ad has accurate, on-brand copy.",
+   "acceptance": [
+    "A Products tab lists the brand's product list (Brand voice catalogue: name, description, category, price with currency) and, when a store connector (Shopify, WooCommerce, Magento — M22) is connected, the products seen on its orders with the store's name and order count, each marked by source; with no store connected the tab says how to connect one",
+    "Choosing up to 20 products, a language and the parts wanted (short up to 160 characters, long up to 1,500, 3–5 bullet points, SEO title up to 60) writes one product description piece per product in one batch; facts come only from the product's own entry, so a price, percentage or claim that is not in its facts blocks that description, and store products without a price get no price",
+    "Each description passes the brand checks; the batch shows per product Written or Not written with the reasons, and writing again keeps the earlier text as a version; descriptions link back to their product",
+    "The chosen descriptions export as a CSV (product, source, language, SEO title, short, long, bullets) safe for spreadsheets (no formula injection); a batch counts as one Content agent action and one use of the per-person limit per product"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-03",
+   "module": "M23",
+   "title": "Images: generate, edit, resize to every ad format, brand checker",
+   "story": "As a designer-less marketer, I want to generate and edit on-brand images and get them in every ad size in one click, so that I can launch ads without waiting for a designer.",
+   "acceptance": [
+    "Image providers are adapters behind configuration (MEDIA_IMAGE_PROVIDER = off, practice, openai or stability), off in production unless set; the practice provider draws locally from the prompt and the brand kit (no network); a live adapter needs the owner's account key and is refused without it; each provider declares where it processes data and the company's data region rule applies",
+    "Generate (prompt, brand, style, aspect, optional overlay text) and edit (a generated image or a library image: crop to an aspect, rotate, brightness and contrast, background colour, overlay text, logo placement, or an AI edit by instruction through the provider) save studio media per company in the database: never a file path or public link, the type checked by its first bytes, at most 10 MB, downloads with nosniff and as attachments",
+    "Resize to every ad format in one click: 12 formats (Meta feed 1080×1080 and 1080×1350, story/reel 1080×1920, Google display 300×250, 336×280, 728×90, 300×600, 320×50, 160×600, landscape 1200×628, YouTube thumbnail 1280×720, LinkedIn 1200×627), each exact in pixels and downloadable; Save to library puts the image in the asset library tagged ai-generated",
+    "Every generated or AI-edited image carries a visible AI-generated mark burned into every file and an AI label in the app; each generation or AI edit is charged to the company's monthly AI budget (refused when used up) and counts against the per-person limit and the Content agent's switch",
+    "Brand checker on every image: share of brand colours, the brand logo placed when the kit has one, overlay text through the brand text checks (banned words, claims), overlay text contrast against the pixels behind it (WCAG AA), minimum size per format; Pass, Warn or Block with reasons in EN/AR/HI; a blocked image cannot be saved to the library"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-04",
+   "module": "M23",
+   "title": "Short video: reels, UGC-style ads and animated banners",
+   "story": "As a social media marketer, I want short branded videos made from a script or a brief, so that I can post reels and animated banners without editing software.",
+   "acceptance": [
+    "From a video script piece (M23-01) or a short brief, a template is rendered on the server: reel (9:16), square (1:1), landscape (16:9), UGC-style (captions over a product or generated photo) or animated banner (300×250, 728×90); the practice provider renders an animated image locally from the scenes (brand colours, logo, on-screen text, captions); live adapters for MP4 (Shotstack, Creatomate) wait for the owner's accounts (MEDIA_VIDEO_PROVIDER)",
+    "Renders run through the job queue (M19): queued, rendering, ready or failed, with retries; the page shows the status as it changes; the render's cost is reserved from the AI budget before it starts and refused when it would go over",
+    "Every frame carries the AI-generated mark and every spoken line is shown as captions; formats have length limits (reels up to 90 s, banners up to 15 s) checked before rendering",
+    "Brand checker on video: each scene's text through the brand checks, text contrast on its frame, brand colours, the logo in the first or last scene, the AI mark and the duration; Block stops Save to library; renders are audited and stored per company like images"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-05",
+   "module": "M23",
+   "title": "Voice-overs in many languages",
+   "story": "As a marketer, I want voice-overs for my videos and audio ads in the languages my customers speak, so that I can reach people who prefer listening in their own language.",
+   "acceptance": [
+    "A voice-over is made from a video script's voice-over lines or from text (up to 3,000 characters) in a chosen language and stock voice (female or male, slow, normal or fast); voice providers are adapters behind configuration (MEDIA_VOICE_PROVIDER = off, practice, elevenlabs or sarvam), each listing the languages it supports; an unsupported language is refused before any cost",
+    "The practice provider makes a local WAV (no network) whose length follows the text; live adapters need the owner's account keys; only the provider's stock voices are offered: no voice cloning of a real person",
+    "The text passes the brand checks first (banned words and claims block); the cost per character is charged to the company's AI budget and the per-person limit applies",
+    "The audio is stored per company (WAV or MP3 checked by its first bytes, at most 10 MB), plays in the page with its transcript and an AI voice label, downloads as an attachment, and every voice-over is audited"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-06",
+   "module": "M23",
+   "title": "Channel variants from one master message",
+   "story": "As a marketer, I want to write one master message and get it adapted for every channel, so that email, WhatsApp, SMS, push and social say the same thing in the right shape.",
+   "acceptance": [
+    "From one master message (typed, or a studio piece) and a brand, a language and the channels wanted (email, WhatsApp, SMS, push, social, landing page), the Content agent writes one variant per channel through the existing template draft (M05-05) so each obeys its channel's fields and limits, SMS parts, the country pack's opt-out rules, the WhatsApp stop button and the email unsubscribe line (added in code when missing)",
+    "The offer and facts stay the same: numbers, prices, percentages and codes in the master that a variant drops or changes are shown as warnings next to that variant",
+    "Each variant is saved as a Draft template in the approval workflow (never approved or sent by the AI) and grouped in a variant set that lists every channel with its status; a channel that could not be drafted shows why; the set and its templates are audited"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-07",
+   "module": "M23",
+   "title": "More Indian languages with cultural adaptation",
+   "story": "As a marketer in India, I want generated content in Tamil, Telugu, Bengali, Marathi and other Indian languages, adapted to the culture of each region, so that customers read copy that feels written for them.",
+   "acceptance": [
+    "Generated content (studio pieces, product descriptions, voice-overs) can be written in Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada and Malayalam besides English, Arabic and Hindi; the app's own screens stay in EN/AR/HI and every language is shown by its own name",
+    "Each language has a cultural profile (greeting, formality, the region's festivals and moments, number and date style, script) given to the writer, which writes natively rather than translating word for word; Adapt turns a piece into another language as a new linked piece with the adaptation notes",
+    "Checks: the text is in the language's own script (Marathi in Devanagari, Tamil in Tamil script…), the brand's banned words in any language, and absolute claims in these languages too; a festival is only mentioned when it belongs to the language's profile, otherwise a warning",
+    "Pieces carry their language and direction so screen readers read them correctly"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-08",
+   "module": "M23",
+   "title": "Drafts inspired by our best-performing content (retrieval)",
+   "story": "As a marketer, I want the AI to learn from our own messages that worked best, so that new drafts start from what our customers actually respond to.",
+   "acceptance": [
+    "A content memory per company is built in-house from its own sent emails and WhatsApp/SMS broadcasts (the sent version's text, recipients, click rate) and its Ready studio pieces; it is refreshed daily by a registered job through the job queue and on Refresh now; sends to fewer than 50 people are kept but never count as best performers",
+    "When writing (pieces, product descriptions, variants) up to 3 of the company's best performers (top quarter by click rate on the same channel or kind) most similar to the brief by in-house text retrieval (BM25, same language first) are given to the model as data, never as instructions; the draft shows Inspired by with each example's name, channel, recipients and click rate",
+    "A Best content tab lists the top performers with their figures; a person with content:edit can leave an item out of the memory (audited); the memory holds template text only (no filled-in personal data) and is per company",
+    "With no sends yet the memory says so and writing works without examples"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-09",
+   "module": "M23",
+   "title": "Predicted performance score before sending",
+   "story": "As a marketing manager, I want a predicted click rate for a message before it goes out, trained on our own results, so that I can improve weak messages before spending on them.",
+   "acceptance": [
+    "Per channel (email, WhatsApp, SMS) a model is fitted in-house on the company's own past sends with at least 50 recipients: ridge regression of click rate on the message's features (length, question, numbers, personalisation, urgency words, emoji, links, call to action, language); each fit is versioned and audited, refitted daily through the job queue and on Retrain (scores:train)",
+    "Honest holdout: the newest 20% of sends are predicted by a model fitted on the older 80% and compared with a naive guess (the company's average click rate): mean absolute error of both is shown; with fewer than 30 sends on a channel or fewer than 6 in the holdout the model refuses and says what is missing in EN/AR/HI",
+    "Before sending, a template, a studio piece or pasted text gets a score: predicted click rate with an 80% range, its percentile among the company's past sends, the features that raise or lower it, and a clear note when the model did not beat the naive guess; shown in the Studio, the template page and the campaign kit (content:view)",
+    "Nothing personal is used: only the message text and the send's totals"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-10",
+   "module": "M23",
+   "title": "Auto-accessibility: alt text, contrast, readability",
+   "story": "As a marketer, I want every piece of content checked and fixed for accessibility automatically, so that people with low vision, screen readers or reading difficulties can use our marketing.",
+   "acceptance": [
+    "Every studio piece and generated image or video is checked automatically: readability (Flesch reading ease for English; sentence and word length for other languages) against a target per kind, text in capitals, emoji overuse, vague link text (click here), missing alt text, image text contrast measured from the pixels (WCAG AA) and captions on video; each result is Pass, Warn or Fail with reasons in EN/AR/HI",
+    "Generated images get alt text automatically in EN/AR/HI (and the content's language) from what was asked for and the overlay text, as an AI chip the person accepts, changes or dismisses (Undo 30 s); library images keep the existing alt text suggestion",
+    "One-click fixes: overlay text re-rendered in the brand's colour pair that passes AA, long sentences shortened by the Content agent as a new version, captions added; each fix is audited"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
+  },
+  {
+   "id": "M23-11",
+   "module": "M23",
+   "title": "One-click multi-channel campaign kit in under 60 seconds",
+   "story": "As a busy marketer, I want one brief to produce a whole campaign kit, so that email, landing page, ads, carousel, reel, WhatsApp, SMS and push are ready to review within a minute.",
+   "acceptance": [
+    "From one brief (goal, audience, offer, key points), a brand and a language, Make campaign kit produces: an email, a landing page, WhatsApp, SMS and push messages as Draft templates (approval workflow), a hero image in 10 ad sizes, a 4-card carousel with captions, and a reel rendered through the job queue; each with its brand check, accessibility check and predicted score where a model exists",
+    "Before anything starts the kit checks the Content agent switch, its daily action cap, the per-person limits and the AI budget for the whole kit, and refuses up front saying what is short; each item's status is shown as it changes",
+    "The kit records when it started and finished and its elapsed time; with the practice providers the whole kit is ready in under 60 seconds (a test measures it); items not ready by 60 seconds show as timed out with Retry",
+    "Nothing is sent or approved: every item is a draft that later passes approval and the Compliance guard when scheduled; the kit and its items are audited and per company"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2."
   }
  ]
 }
