@@ -3,10 +3,11 @@
 // contacts merge); who may read and decide; Agency scoping and masking; the Identity card.
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AGENCY, LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { EventLogService } from '../../eventlog/eventlog.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 const mobile = () => `+9198${String(Math.floor(10_000_000 + Math.random() * 89_999_999))}`;
@@ -140,6 +141,33 @@ describe('M21-03 identity graph', () => {
     expect(card.linked).toEqual([expect.objectContaining({ id: ids.imran2, relation: 'merged_into_this', masked: false })]);
     // A CRM link left connected by an earlier test file may add a crm_id in the background: not what this checks.
     expect(card.identifiers.map((item: { kind: string }) => item.kind).filter((kind: string) => kind !== 'crm_id')).toEqual(['email', 'phone']); // the WhatsApp number taken over is the same as the phone
+  });
+
+  it('fix round 1: merging a suggestion is one transaction — a failure leaves both contacts, the open suggestion and no audit entry', async () => {
+    const phone = mobile();
+    await create('ola', { firstName: 'Ola', lastName: `Nair${tag}`, email: `ola.n${tag}@gmail.com`, phone, city: 'Kochi', brandIds: [home] });
+    await create('ola2', { firstName: 'Ola', lastName: `Nayar${tag}`, email: `olan${tag}@gmail.com`, whatsapp: phone, city: 'Kochi', brandIds: [home] });
+    const [a, b] = [ids.ola!, ids.ola2!].sort();
+    const suggestion = (await asAdmin((db) => db.query<{ id: string }>(`INSERT INTO cdp.match_suggestions (tenant_id, contact_a, contact_b, score, signals, found_by) VALUES ($1, $2, $3, 95, '[{"code":"same_phone","points":60}]', 'scan') RETURNING id`, [LOTUS_ID, a, b]))).rows[0]!.id;
+    const audit = app.get(AuditService);
+    const original = audit.record.bind(audit);
+    const spy = vi.spyOn(audit, 'record').mockImplementation(async (client, entry) => {
+      if (entry.record.type === 'identity_match') throw new Error('audit store down');
+      return original(client, entry);
+    });
+    try {
+      await owner.post(`/v1/identity/matches/${suggestion}/merge`).send({ survivorId: ids.ola }).expect(500);
+    } finally {
+      spy.mockRestore();
+    }
+    const people = (await asAdmin((db) => db.query('SELECT status, merged_into FROM contacts.contacts WHERE id = ANY($1::uuid[])', [[ids.ola, ids.ola2]]))).rows;
+    expect(people).toEqual([{ status: 'active', merged_into: null }, { status: 'active', merged_into: null }]);
+    expect((await asAdmin((db) => db.query('SELECT status FROM cdp.match_suggestions WHERE id = $1', [suggestion]))).rows[0].status).toBe('open');
+    expect((await asAdmin((db) => db.query('SELECT 1 FROM contacts.merges WHERE suggestion_id = $1', [suggestion]))).rowCount).toBe(0);
+    expect((await asAdmin((db) => db.query(`SELECT 1 FROM audit.entries WHERE record_type = 'identity_match' AND record_id = $1`, [suggestion]))).rowCount).toBe(0);
+    // It works once the audit log answers again.
+    await owner.post(`/v1/identity/matches/${suggestion}/merge`).send({ survivorId: ids.ola }).expect(200);
+    expect((await asAdmin((db) => db.query('SELECT status FROM cdp.match_suggestions WHERE id = $1', [suggestion]))).rows[0].status).toBe('merged');
   });
 
   it('identifiers from the Events API: user id and device (hashed) with where and when first seen', async () => {

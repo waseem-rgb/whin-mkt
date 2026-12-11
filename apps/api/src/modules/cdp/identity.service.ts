@@ -294,17 +294,18 @@ export class IdentityService implements OnModuleInit {
     return { ok: true };
   }
 
-  /** Merges the pair (the chosen profile survives) through the contacts merge; the suggestion is closed. */
+  /**
+   * Merges the pair (the chosen profile survives) through the contacts merge; the suggestion is
+   * closed. Fix round 1: one transaction — the suggestion's lock, the merge, the status and the
+   * audit entry commit together or not at all.
+   */
   async merge(company: CompanyContext, id: string, body: unknown): Promise<{ survivorId: string }> {
     const survivorId = body && typeof body === 'object' ? (body as { survivorId?: unknown }).survivorId : undefined;
-    const pair = await this.database.inTenant(company.tenantId, async (client) => {
-      const row = await this.openSuggestion(client, company, id);
-      return row;
-    });
-    if (survivorId !== pair.contact_a && survivorId !== pair.contact_b) throw ApiError.invalidFields([{ field: 'survivorId', code: 'invalid_choice' }]);
-    const mergedId = survivorId === pair.contact_a ? pair.contact_b : pair.contact_a;
-    await this.contacts.merge(company, { survivorId, mergedId }, { origin: 'match_suggestion', suggestionId: id });
-    await this.database.inTenant(company.tenantId, async (client) => {
+    const result = await this.database.inTenant(company.tenantId, async (client) => {
+      const pair = await this.openSuggestion(client, company, id);
+      if (survivorId !== pair.contact_a && survivorId !== pair.contact_b) throw ApiError.invalidFields([{ field: 'survivorId', code: 'invalid_choice' }]);
+      const mergedId = survivorId === pair.contact_a ? pair.contact_b : pair.contact_a;
+      await this.contacts.mergeIn(client, company, { survivorId, mergedId }, { origin: 'match_suggestion', suggestionId: id });
       await client.query(
         `UPDATE cdp.match_suggestions SET status = 'merged', decided_by = $2, decided_by_name = $3, decided_at = now(), updated_at = now() WHERE id = $1 AND status = 'open'`,
         [id, company.userId, company.userName],
@@ -318,8 +319,10 @@ export class IdentityService implements OnModuleInit {
       // The survivor may now match others; the merged profile's other suggestions are gone.
       await this.matchContact(client, mergedId, 'event');
       await this.matchContact(client, survivorId, 'event');
+      return { survivorId: survivorId as string };
     });
-    return { survivorId };
+    this.contacts.afterMerge(company.tenantId, result.survivorId);
+    return result;
   }
 
   async settings(company: CompanyContext): Promise<{ threshold: number; canEdit: boolean }> {
