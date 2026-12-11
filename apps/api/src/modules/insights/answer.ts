@@ -3,7 +3,7 @@
 // by code from the numbers, never by the model (WD-240), so the words always match the figures.
 import type { Row } from './insights-query.js';
 import type { PlanResult } from './insights.service.js';
-import { DIMENSION_WORDS, type Lang, type MetricDef, type Period, TIME_DIMENSIONS } from './semantic-layer.js';
+import { DIMENSION_WORDS, FILTER_KEYS, type Lang, type MetricDef, metricOf, type Period, type Plan, TIME_DIMENSIONS } from './semantic-layer.js';
 
 export type ChartPoint = { level: string; valueText: string };
 export type AnswerChart = {
@@ -91,6 +91,30 @@ export function periodWords(period: Period, range: { from: string; to: string },
   const template = PERIOD_WORDS[language][period.code]!;
   const words = template.replace('{n}', period.code === 'last_n_days' ? String(period.days) : '').replace('{from}', ltr(range.from, language)).replace('{to}', ltr(range.to, language));
   return period.code === 'range' ? words : `${words} (${ltr(range.from, language)} – ${ltr(range.to, language)})`;
+}
+
+const READING: Record<Lang, { by: (dim: string) => string; top: (n: number) => string; filter: (key: string, value: string) => string; compare: string; sep: string; end: string }> = {
+  en: { by: (dim) => `by ${dim}`, top: (n) => `the top ${n}`, filter: (key, value) => `${key}: ${value}`, compare: 'compared with the period before', sep: ', ', end: '.' },
+  ar: { by: (dim) => `حسب ${dim}`, top: (n) => `أعلى ${n}`, filter: (key, value) => `${key}: ${value}`, compare: 'مقارنةً بالفترة السابقة', sep: '، ', end: '.' },
+  hi: { by: (dim) => `${dim} के हिसाब से`, top: (n) => `सबसे ऊपर के ${n}`, filter: (key, value) => `${key}: ${value}`, compare: 'पिछली अवधि से तुलना के साथ', sep: ', ', end: '।' },
+};
+
+/**
+ * M25-01 (fix round 1): the plan the AI read the question into, in words, in the question's
+ * language ("Leads in the last 30 days (…), by brand, compared with the period before."). Written
+ * by code from the checked plan; shown in the AI chip "How I read your question".
+ */
+export function planReading(plan: Plan, range: { from: string; to: string }, language: Lang): string {
+  const words = READING[language];
+  const parts = [`${metricOf(plan.metric)?.name[language] ?? plan.metric} ${periodWords(plan.period, range, language)}`];
+  if (plan.groupBy) parts.push(words.by(DIMENSION_WORDS[plan.groupBy][language]));
+  if (plan.top) parts.push(words.top(plan.top));
+  for (const key of FILTER_KEYS) {
+    const value = plan.filters[key];
+    if (value) parts.push(words.filter(DIMENSION_WORDS[key][language], ltr(value, language)));
+  }
+  if (plan.compare) parts.push(words.compare);
+  return parts.join(words.sep) + words.end;
 }
 
 const WORDS = {

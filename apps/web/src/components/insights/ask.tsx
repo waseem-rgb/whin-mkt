@@ -1,6 +1,7 @@
 'use client';
 
 import { BarChart, Button, Card, IconButton, LineChart, PageHeader, SelectField, StatusChip, TextField, type Tone, useToast } from '@whinora/whin-ui';
+import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
@@ -144,6 +145,7 @@ export function AnswerCard(props: { item: Question; canPin: boolean }) {
       </p>
       <StatusChip tone={status.tone}>{t(status.label)}</StatusChip>
       <AnswerView answer={item.answer} language={item.language} />
+      {item.working ? <ReadingChip working={item.working} language={item.language} /> : null}
       {item.status === 'answered' ? <p className="muted insights-ai-note">{t('insights.ask.aiNote')}</p> : null}
       {item.working ? <WorkingView working={item.working} /> : null}
       {item.status === 'answered' && item.kind === 'plan' && item.plan ? <WhyButton plan={item.plan} /> : null}
@@ -265,6 +267,32 @@ export function AnswerView(props: { answer: AnswerBody; language: string }) {
   );
 }
 
+/**
+ * Fix round 1: how the AI read the question (the plan in words, or for AI-written SQL its own
+ * explanation) is an AI suggestion, so it carries the AI chip with the AI's confidence and why.
+ */
+export function ReadingChip(props: { working: Working; language: string }) {
+  const { t } = useI18n();
+  const { working } = props;
+  const text = working.kind === 'sql' ? working.explanation : working.reading;
+  if (!text) return null;
+  const confidence = typeof working.confidence === 'number' && working.confidence >= 0 && working.confidence <= 1 ? working.confidence : null;
+  const reasons = [t(working.kind === 'sql' ? 'insights.ask.reading.sqlReason' : 'insights.ask.reading.planReason')];
+  return (
+    <AiChip
+      className="insights-reading"
+      title={t('insights.ask.reading.title')}
+      confidence={confidence}
+      reasons={reasons}
+      labels={{ level: { high: t('copilot.chip.level.high'), medium: t('copilot.chip.level.medium'), low: t('copilot.chip.level.low') }, why: t('copilot.chip.why') }}
+    >
+      <p lang={props.language} dir={props.language === 'ar' ? 'rtl' : 'ltr'}>
+        {text}
+      </p>
+    </AiChip>
+  );
+}
+
 /** Show working: the plan, the SQL that ran, what it read, and the safety limits. */
 export function WorkingView(props: { working: Working }) {
   const { t } = useI18n();
@@ -287,12 +315,6 @@ export function WorkingView(props: { working: Working }) {
             <dd>
               <code dir="ltr">{JSON.stringify(working.plan)}</code>
             </dd>
-          </>
-        ) : null}
-        {working.explanation ? (
-          <>
-            <dt>{t('insights.ask.working.note')}</dt>
-            <dd>{working.explanation}</dd>
           </>
         ) : null}
         {working.reason ? (

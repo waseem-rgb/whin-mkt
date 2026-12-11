@@ -51,6 +51,10 @@ export type Working = {
   explanation?: string;
   reason?: string | null;
   plan?: Record<string, unknown>;
+  /** The plan in words, in the question's language (fix round 1). */
+  reading?: string;
+  /** How sure the AI was of its reading, 0 to 1. */
+  confidence?: number | null;
 };
 export type Question = {
   id: string;

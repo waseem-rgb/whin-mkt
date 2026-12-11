@@ -161,6 +161,8 @@ What changed in the steps above, and what to check again:
 
 - **6.8 and 9.x in Arabic / Hindi (issue 3).** The check that the Analyst's words hold only real figures now also reads Arabic-Indic (٠-٩), Persian (۰-۹) and Devanagari (०-९) digits. Nothing to click differently; with a live model, a briefing or "Why?" text in Arabic or Hindi that invents a number falls back to the code's text (no AI chip).
 
+- **1.2, 1.6, 1.7, 3.2 (issue 5).** Under each answer there is now an AI chip **How I read your question**: the plan in words in the question's language (e.g. "Leads this year (… – …), compared with the period before.") or, for an answer from AI-written SQL (3.2), the AI's own explanation, with the confidence (High / Medium / Low and %) and **Why?** that says how the reading is used. Check it in English, Hindi and Arabic (right to left). The AI note no longer appears inside **Show working**.
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |

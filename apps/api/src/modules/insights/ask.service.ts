@@ -17,7 +17,7 @@ import { INSIGHT_WIDGET, MAX_WIDGETS, mayEditDashboards } from '../analytics/das
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { type CompanyContext, mayUseBrand } from '../identity/session-context.js';
-import { type AnswerBody, answerOf, freeTable, freeText, unknownText } from './answer.js';
+import { type AnswerBody, answerOf, freeTable, freeText, planReading, unknownText } from './answer.js';
 import type { InsightsAnswer } from './fake-insights.js';
 import { languageOfQuestion } from './fake-insights.js';
 import { InsightsQueryRunner, QUERY_LIMITS, INSIGHTS_ROLE } from './insights-query.js';
@@ -232,7 +232,7 @@ export class AskService implements OnModuleInit {
         kind: 'plan',
         plan,
         answer: answerOf(result, language),
-        working: { kind: 'plan', plan, range: result.range, previousRange: result.previousRange, confidence: answer.confidence, ...result.working },
+        working: { kind: 'plan', plan, reading: planReading(plan, result.range, language), range: result.range, previousRange: result.previousRange, confidence: answer.confidence, ...result.working },
         errorCode: null,
       };
     }
