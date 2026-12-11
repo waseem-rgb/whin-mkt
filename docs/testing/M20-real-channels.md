@@ -66,6 +66,22 @@ Practice mode only. India steps as the Owner of Lotus Retail, UAE steps as the O
 
 ---
 
+## M20-12 · Channel fallback (WhatsApp → SMS and more)
+
+Sign in as the Owner of Lotus Retail. Practice providers on Lotus Home (WhatsApp and SMS).
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 12.1 | Open **Settings → Sending → Fallback** and click **Add fallback rule**: brand Lotus Home, first channel **WhatsApp**, then **SMS**, Failed ticked, Cannot be reached ticked, minutes empty; WhatsApp template name `order_update`, the DLT template id of an approved DLT template and its exact wording. Save. | The rule is listed: "WhatsApp → SMS · Failed · Cannot be reached on this channel". Audit log (type **Fallback rule**) has a create entry. | | |
+| 12.2 | Send a WhatsApp test with the `order_update` template to a contact with WhatsApp and SMS consent. In **Practice tools** simulate **Failed** for that message. | Within a few seconds (the job queue) an **SMS** with the mapped wording is sent to the same person. The SMS in Recent messages shows it stands in for the WhatsApp message. | | |
+| 12.3 | Open the contact's **Timeline**. | WhatsApp **Failed**, then SMS **Sent**. | | |
+| 12.4 | Simulate **Failed** again for the same WhatsApp message. | No second SMS (one fallback per message). | | |
+| 12.5 | Look at the person's **Messages to this person** card. | The SMS did not add a marketing message to the count (same touch). | | |
+| 12.6 | Withdraw the contact's SMS consent; send another WhatsApp test and simulate Failed. | No SMS goes: the fallback met the Compliance guard (consent). | | |
+| 12.7 | Remove the rule. | Gone from the list; audit log has a delete entry. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.
