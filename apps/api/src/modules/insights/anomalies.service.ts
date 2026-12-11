@@ -2,8 +2,8 @@
 // against the 28 days before it for leads, spend (per currency), cost per lead, email open rate and
 // WhatsApp read rate, with the robust rule in anomaly-rules.ts and minimum volumes. Each metric,
 // currency and day is flagged at most once (like the ads pacing alerts) and raises an Inbox notice
-// for the people who may see it (money only with budget:view). The figures are company-wide, so
-// Agency members (brand-scoped) do not see anomaly alerts (WD-242). Settings (on/off, sensitivity)
+// addressed to each person who may see it (money only with budget:view; fix round 1). The figures
+// are company-wide, so Agency members (brand-scoped) do not see anomaly alerts (WD-242). Settings (on/off, sensitivity)
 // need company:edit; settings and dismissals are audited.
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
@@ -21,6 +21,7 @@ import { onlyActive } from '../platform/site-settings.js';
 import { showValue } from './answer.js';
 import { check, SENSITIVITIES, type Sensitivity } from './anomaly-rules.js';
 import { InsightsService, mayAsk, mayUseMoney } from './insights.service.js';
+import { companyMembers } from './members.js';
 import { type Lang, metricOf, type MetricKey, type Plan, shiftDate } from './semantic-layer.js';
 
 const TICK_MS = 30 * 60_000;
@@ -251,6 +252,8 @@ export class AnomaliesService implements OnModuleInit {
 
     if (!found.length) return [];
     return this.database.inTenant(tenantId, async (client) => {
+      // Each alert's notice goes to each person allowed to see it (every brand; money with budget:view).
+      const readers = (await companyMembers(client, tenantId)).filter((member) => mayReadAnomalies(member.context));
       const ids: string[] = [];
       for (const item of found) {
         const decimals = metricOf(item.metric)!.unit === 'percent' ? 1 : 2;
@@ -263,16 +266,23 @@ export class AnomaliesService implements OnModuleInit {
         const row = inserted.rows[0];
         if (!row) continue;
         const money = metricOf(item.metric)!.money;
-        const requestId = await this.inbox.raise(client, {
-          type: money ? ANOMALY_MONEY_TYPE : ANOMALY_TYPE,
-          title: `Unusual ${names(item.metric).en.toLowerCase()}${item.currency ? ` (${item.currency})` : ''} on ${day}`,
-          record: { type: 'anomaly', id: row.id, label: `${names(item.metric).en} ${day}` },
-          requestedBy: { type: 'agent', agentName: AGENTS.analyst.name, onBehalfOf: { id: owner.userId, name: owner.userName } },
-          after: { day, value: values.value, expected: `${values.low} – ${values.high}` },
-          reasons: [{ code: 'insights_anomaly', params: { en: this.text(row, 'en'), ar: this.text(row, 'ar'), hi: this.text(row, 'hi') } }, { code: 'insights_anomaly_why' }],
-          risk: 'low',
-        });
-        await client.query('UPDATE insights.anomalies SET inbox_request_id = $2 WHERE id = $1', [row.id, requestId]);
+        let first: string | null = null;
+        for (const reader of readers) {
+          if (money && !mayUseMoney(reader.context)) continue;
+          const requestId = await this.inbox.raise(client, {
+            type: money ? ANOMALY_MONEY_TYPE : ANOMALY_TYPE,
+            title: `Unusual ${names(item.metric).en.toLowerCase()}${item.currency ? ` (${item.currency})` : ''} on ${day}`,
+            record: { type: 'anomaly', id: row.id, label: `${names(item.metric).en} ${day}` },
+            requestedBy: { type: 'agent', agentName: AGENTS.analyst.name, onBehalfOf: { id: owner.userId, name: owner.userName } },
+            after: { day, value: values.value, expected: `${values.low} – ${values.high}` },
+            reasons: [{ code: 'insights_anomaly', params: { en: this.text(row, 'en'), ar: this.text(row, 'ar'), hi: this.text(row, 'hi') } }, { code: 'insights_anomaly_why' }],
+            risk: 'low',
+            recipientId: reader.id,
+          });
+          first ??= requestId;
+        }
+        // The first notice, for reference (each reader has their own).
+        if (first) await client.query('UPDATE insights.anomalies SET inbox_request_id = $2 WHERE id = $1', [row.id, first]);
         ids.push(row.id);
       }
       return ids;

@@ -213,7 +213,8 @@ describe('Inbox and approvals (M00-08)', () => {
       expect((await marketer.get(`/v1/inbox/${id}`).expect(200)).body.can.approve).toBe(false);
       await marketer.post(`/v1/inbox/${id}/approve`).send({}).expect(403);
       await viewer.post(`/v1/inbox/${id}/reject`).send({}).expect(403);
-      expect(await count(marketer)).toBe(0);
+      // Nothing to decide; only notices addressed to him may wait (M25 fix round 1).
+      expect(((await marketer.get('/v1/inbox').expect(200)).body.items as { notice: boolean }[]).every((item) => item.notice)).toBe(true);
     });
   });
 
@@ -277,7 +278,8 @@ describe('Inbox and approvals (M00-08)', () => {
       expect(raised.items.map((item: { id: string }) => item.id)).toContain(id);
       expect(raised.items.every((item: { requestedBy: { id: string } }) => item.requestedBy.id === arjun.id)).toBe(true);
       const all = (await marketer.get('/v1/inbox?view=all').expect(200)).body;
-      expect(all.items.every((item: { requestedBy: { id: string } }) => item.requestedBy.id === arjun.id)).toBe(true);
+      // Besides his own requests, only notices addressed to him (M25 fix round 1: e.g. anomaly alerts).
+      expect(all.items.every((item: { requestedBy: { id: string }; notice: boolean }) => item.requestedBy.id === arjun.id || item.notice)).toBe(true);
       const oldest = (await owner.get(`/v1/inbox?view=all&type=${SAMPLE_AGENT_PROPOSAL}&sort=oldest&limit=1`).expect(200)).body;
       expect(oldest.items[0].sample).toBe(true);
       expect(oldest.types).toContainEqual({ code: SAMPLE_AGENT_PROPOSAL, name: 'Sample request' });

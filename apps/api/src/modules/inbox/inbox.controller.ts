@@ -9,7 +9,7 @@ const VIEWS: InboxView[] = ['waiting', 'raised', 'all'];
 /**
  * The Inbox (M00-08). Any member opens it and sees what waits for them and what they raised;
  * deciding needs `approvals:decide` (and, in the service, the type's permission, limits and
- * "not your own request"). Withdraw and Resubmit are checked against the requester.
+ * "not your own request"); a notice addressed to one person is acknowledged by that person. Withdraw and Resubmit are checked against the requester.
  */
 @Controller('inbox')
 export class InboxController {
@@ -50,10 +50,10 @@ export class InboxController {
     return this.inbox.get(company, auth.user.language, id);
   }
 
-  /** { comment? } */
+  /** { comment? } Needs approvals:decide, except a notice addressed to the reader (checked in the service). */
   @Post(':id/approve')
   @HttpCode(200)
-  @RequirePermission('approvals:decide')
+  @SignedInOnly()
   approve(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown): Promise<InboxDetail> {
     return this.inbox.approve(company, auth.user.language, id, comment(body));
   }

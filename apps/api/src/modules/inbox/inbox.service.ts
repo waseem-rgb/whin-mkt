@@ -107,11 +107,12 @@ type Row = {
   decided_at: Date | null;
   applied_at: Date | null;
   sample: boolean;
+  recipient_id: string | null;
 };
 
 const COLUMNS = `id, type, title, record_type, record_id, record_label, requester_type, requester_id, requester_name,
   agent_name, confidence::text AS confidence, requested_at, audience_size, spend::text AS spend, currency, before, after,
-  reasons, risk, status, decided_by, decided_by_name, decided_at, applied_at, sample`;
+  reasons, risk, status, decided_by, decided_by_name, decided_at, applied_at, sample, recipient_id`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASON_CODE = /^[a-z][a-z0-9_]{0,59}$/;
@@ -148,7 +149,17 @@ function ruleRequest(row: Row): RuleRequest {
     requesterId: row.requester_id,
     audienceSize: row.audience_size,
     spend: row.spend === null ? null : normaliseAmount(row.spend),
+    recipientId: row.recipient_id,
   };
+}
+
+/**
+ * Who may see a request: a notice addressed to one person only that person; any other request
+ * its requester and the people who may decide requests.
+ */
+function mayView(company: CompanyContext, row: Pick<Row, 'requester_id' | 'recipient_id'>): boolean {
+  if (row.recipient_id) return row.recipient_id === company.userId;
+  return mayDecideAny(company) || row.requester_id === company.userId;
 }
 
 function forType(row: Row): RequestForType {
@@ -217,6 +228,8 @@ export class InboxService {
     if (confidence !== null && (input.requestedBy.type !== 'agent' || !CONFIDENCE.test(confidence))) {
       throw new Error('Confidence is "0" to "1", for agent proposals only');
     }
+    const recipient = input.recipientId ?? null;
+    if (recipient !== null && (!type.notice || !UUID.test(recipient) || audience !== null || spend !== null)) throw new Error('recipientId: a notice type, a user id, no audience or spend');
     const reasons = input.reasons ?? [];
     if (reasons.length > 10) throw new Error('At most 10 reasons');
     for (const reason of reasons) checkReason(reason);
@@ -228,8 +241,8 @@ export class InboxService {
     const after = input.after ? hideSecrets(input.after, input.sensitive) : null;
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO inbox.requests (type, title, record_type, record_id, record_label, requester_type, requester_id,
-         requester_name, agent_name, confidence, audience_size, spend, currency, before, after, reasons, risk, sample)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
+         requester_name, agent_name, confidence, audience_size, spend, currency, before, after, reasons, risk, sample, recipient_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING id`,
       [
         input.type,
         title,
@@ -249,6 +262,7 @@ export class InboxService {
         JSON.stringify(reasons),
         risk,
         input.sample ?? false,
+        recipient,
       ],
     );
     const id = rows[0]!.id;
@@ -336,12 +350,12 @@ export class InboxService {
   async lastDecision(company: CompanyContext, recordType: unknown, recordId: unknown): Promise<{ requestId: string; status: string; event: string | null; by: string | null; at: string | null; comment: string | null } | null> {
     if (typeof recordType !== 'string' || !/^[a-z_]{1,64}$/.test(recordType) || typeof recordId !== 'string' || !UUID.test(recordId)) throw ApiError.notFound();
     return this.database.inTenant(company.tenantId, async (client) => {
-      const { rows } = await client.query<{ id: string; status: string; requester_id: string }>(
-        'SELECT id, status, requester_id FROM inbox.requests WHERE record_type = $1 AND record_id = $2 ORDER BY requested_at DESC LIMIT 1',
-        [recordType, recordId],
+      const { rows } = await client.query<{ id: string; status: string; requester_id: string; recipient_id: string | null }>(
+        'SELECT id, status, requester_id, recipient_id FROM inbox.requests WHERE record_type = $1 AND record_id = $2 AND (recipient_id IS NULL OR recipient_id = $3) ORDER BY requested_at DESC LIMIT 1',
+        [recordType, recordId, company.userId],
       );
       const row = rows[0];
-      if (!row || !(mayDecideAny(company) || row.requester_id === company.userId)) return null;
+      if (!row || !mayView(company, row)) return null;
       const last = (
         await client.query<{ event: string; actor_name: string | null; comment: string | null; occurred_at: Date }>(
           `SELECT event, actor_name, comment, occurred_at FROM inbox.request_history WHERE request_id = $1 AND event IN ('approved', 'sent_back', 'rejected', 'withdrawn') ORDER BY seq DESC LIMIT 1`,
@@ -352,8 +366,15 @@ export class InboxService {
     });
   }
 
-  approve(company: CompanyContext, language: Language, id: string, comment: unknown): Promise<InboxDetail> {
+  async approve(company: CompanyContext, language: Language, id: string, comment: unknown): Promise<InboxDetail> {
+    // approvals:decide, unless it is a notice addressed to this person (M25 fix round 1).
+    if (!mayDecideAny(company) && !(await this.addressedTo(company, id))) throw ApiError.forbidden();
     return this.decide(company, language, id, 'approve', commentOf(comment, false));
+  }
+
+  private async addressedTo(company: CompanyContext, id: string): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+    return this.database.inTenant(company.tenantId, async (client) => (await client.query('SELECT 1 FROM inbox.requests WHERE id = $1 AND recipient_id = $2', [id, company.userId])).rowCount === 1);
   }
 
   /** Send back: the requester changes it and submits it again. A comment says what to change. */
@@ -455,7 +476,7 @@ export class InboxService {
     if (!UUID.test(id)) throw ApiError.notFound();
     const { rows } = await client.query<Row>(`SELECT ${COLUMNS} FROM inbox.requests WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id]);
     const row = rows[0];
-    if (!row || !(mayDecideAny(company) || row.requester_id === company.userId)) throw ApiError.notFound();
+    if (!row || !mayView(company, row)) throw ApiError.notFound();
     return row;
   }
 
@@ -464,14 +485,17 @@ export class InboxService {
    * awaiting approval, not my own request, a type I may decide, within my own limits.
    */
   private scope(company: CompanyContext, limit: ApprovalLimit, view: InboxView): { sql: string; params: unknown[] } {
-    if (view === 'raised') return { sql: 'requester_id = $1', params: [company.userId] };
-    if (view === 'all') return mayDecideAny(company) ? { sql: 'true', params: [] } : { sql: 'requester_id = $1', params: [company.userId] };
+    // A notice addressed to one person is only ever in that person's lists (see mayView).
+    if (view === 'raised') return { sql: '(requester_id = $1 AND (recipient_id IS NULL OR recipient_id = $1))', params: [company.userId] };
+    if (view === 'all') return mayDecideAny(company) ? { sql: '(recipient_id IS NULL OR recipient_id = $1)', params: [company.userId] } : { sql: '((requester_id = $1 AND recipient_id IS NULL) OR recipient_id = $1)', params: [company.userId] };
     const types = mayDecideAny(company) ? [...this.types.entries()].filter(([, type]) => company.permissions.includes(type.permission)).map(([code]) => code) : [];
+    const notices = [...this.types.entries()].filter(([, type]) => type.notice && company.permissions.includes(type.permission)).map(([code]) => code);
     return {
-      sql: `status = 'awaiting_approval' AND NOT (requester_type = 'user' AND requester_id = $1) AND type = ANY($2::text[])
+      sql: `status = 'awaiting_approval' AND ((recipient_id IS NULL AND NOT (requester_type = 'user' AND requester_id = $1) AND type = ANY($2::text[])
         AND ($3::int IS NULL OR audience_size IS NULL OR audience_size <= $3)
-        AND ($4::numeric IS NULL OR spend IS NULL OR spend <= $4)`,
-      params: [company.userId, types, limit.maxAudience, limit.maxSpend],
+        AND ($4::numeric IS NULL OR spend IS NULL OR spend <= $4))
+        OR (recipient_id = $1 AND type = ANY($5::text[])))`,
+      params: [company.userId, types, limit.maxAudience, limit.maxSpend, notices],
     };
   }
 
@@ -483,7 +507,7 @@ export class InboxService {
 
   private async countRaisedOpen(client: pg.PoolClient, company: CompanyContext): Promise<number> {
     const { rows } = await client.query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM inbox.requests WHERE requester_id = $1 AND status IN ('awaiting_approval', 'sent_back')`,
+      `SELECT count(*)::int AS count FROM inbox.requests WHERE requester_id = $1 AND (recipient_id IS NULL OR recipient_id = $1) AND status IN ('awaiting_approval', 'sent_back')`,
       [company.userId],
     );
     return rows[0]!.count;
