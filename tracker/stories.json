@@ -3449,7 +3449,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M22-04-a-payment-recorded-once-whatever-its-lat",
    "startedAt": "2026-12-11",
