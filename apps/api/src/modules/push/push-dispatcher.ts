@@ -121,7 +121,7 @@ export class PushDispatcher implements OnModuleInit {
     });
     if (!claimed.length) return 0;
     const settings = await this.database.inTenant(tenantId, (client) => this.settings.row(client, row.brand_id));
-    const results = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), claimed.map((item) => ({ contactId: item.contact_id })), 'en', now);
+    const results = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), claimed.map((item) => ({ contactId: item.contact_id, governorRef: `push:${item.id}`, dedupKey: `push-send:${row.id}` })), 'en', now);
     let sent = 0;
     for (const [index, item] of claimed.entries()) {
       const result = results[index]!;
@@ -140,6 +140,8 @@ export class PushDispatcher implements OnModuleInit {
         if (outcome.ok) {
           await client.query(`UPDATE push.deliveries SET status = 'sent', sent_at = $2, provider = $3, provider_message_id = $4, compliance = $5, updated_at = now() WHERE id = $1`, [item.id, now, settings?.mode === 'live' ? 'web_push' : 'mock', outcome.id, JSON.stringify(storedResult(result))]);
         } else {
+          // M20-11: not delivered: the Send Governor does not count it.
+          if (result.governor?.ref) await client.query(`DELETE FROM channels.governor_ledger WHERE decision = 'allow' AND ref = $1`, [result.governor.ref]);
           await client.query(`UPDATE push.deliveries SET status = 'failed', reason = $2, compliance = $3, updated_at = now() WHERE id = $1`, [item.id, outcome.failure, JSON.stringify(storedResult(result))]);
           if (outcome.failure === 'subscription_gone') await client.query(`UPDATE push.subscriptions SET status = 'expired', unsubscribed_at = now() WHERE id = $1 AND status = 'active'`, [item.subscription_id]);
         }

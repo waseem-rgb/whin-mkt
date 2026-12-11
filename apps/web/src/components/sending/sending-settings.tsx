@@ -2,17 +2,19 @@
 
 import { useI18n } from '@/i18n/i18n-provider';
 import { type LiveSendingAnswer, LiveSendingCard } from './live-sending-card';
+import { SendRulesCard, type SendRulesAnswer } from './send-rules-card';
 
 /**
  * Settings › Sending (M20): how the company's messages go out on every channel — the Live sending
- * switch (M20-01).
+ * switch (M20-01) and the Send Governor's rules (M20-11).
  */
-export function SendingSettings(props: { live: LiveSendingAnswer; companyName: string; timeZone: string }) {
+export function SendingSettings(props: { live: LiveSendingAnswer; rules: SendRulesAnswer | null; companyName: string; timeZone: string }) {
   const { t } = useI18n();
   return (
     <div className="settings-stack">
       <p className="muted settings-note">{t('sending.intro')}</p>
       <LiveSendingCard initial={props.live} companyName={props.companyName} timeZone={props.timeZone} />
+      {props.rules && <SendRulesCard initial={props.rules} timeZone={props.timeZone} />}
     </div>
   );
 }

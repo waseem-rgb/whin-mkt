@@ -9,6 +9,7 @@
 //    provider id and the cost are stored with the message (messaging.messages), and audited.
 // Today the only caller is "Send a test" in Settings › Channels; broadcasts (M07-03) and journeys
 // call `send` the same way.
+import { GovernorService } from '../channels/governor.service.js';
 import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
@@ -56,6 +57,9 @@ export type SendRequest = {
   deferOutsideWindow?: boolean;
   /** M07-05 / M07-06: the SMS sender name (DLT header) a broadcast picked; default: the set-up's. */
   smsSender?: { senderId: string; dltHeaderId?: string };
+  /** M20-11: the Send Governor's message reference and duplicate key (default: a new reference, no key). */
+  governorRef?: string;
+  dedupKey?: string | null;
 };
 
 export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' | 'live_sending_off' };
@@ -87,6 +91,7 @@ export class MessagingSendService {
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(RateCardService) private readonly rateCard: RateCardService,
     @Inject(LiveSendingService) private readonly live: LiveSendingService,
+    @Inject(GovernorService) private readonly governor: GovernorService,
   ) {}
 
   /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
@@ -127,13 +132,13 @@ export class MessagingSendService {
    * gives the answer the real send would get. `deferUntil`: only the promotional window blocks it.
    */
   async check(tenantId: string, request: SendRequest, language: Language = 'en', now = new Date()): Promise<{ compliance: GuardResult; deferUntil: Date | null }> {
-    const { compliance } = await this.prepare(tenantId, request, language, now);
+    const { compliance } = await this.prepare(tenantId, request, language, now, 'check');
     const move = compliance.decision === 'block' ? windowMove(compliance) : null;
     return { compliance, deferUntil: move?.next && !move.blocked ? move.next : null };
   }
 
   /** The guard's answer for a message, with the set-up it was checked against (one path for check and send). */
-  private async prepare(tenantId: string, request: SendRequest, language: Language, now: Date) {
+  private async prepare(tenantId: string, request: SendRequest, language: Language, now: Date, stage: 'send' | 'check' = 'send') {
     const { sender: stored, configs, company, template } = await this.database.inTenant(tenantId, async (client) => ({
       sender: await this.channels.sender(client, request.brandId, request.channel),
       configs: await this.channels.configs(client, request.brandId, request.channel),
@@ -159,14 +164,14 @@ export class MessagingSendService {
       {
         channel: request.channel,
         category: request.category,
-        stage: 'send',
+        stage,
         sender: guardSender,
         template: request.template,
         content: { ...(request.text ? { text: request.text } : {}), ...(request.language ? { language: request.language } : {}) },
         // M07-06: the set-up's local-entity check (UAE promotional SMS need a verified one).
         ...(request.channel === 'sms' && sender.localEntity ? { company: { hasLocalEntity: sender.localEntity.status === 'verified' } } : {}),
       },
-      { contactId: request.contactId, phone: request.phone },
+      { contactId: request.contactId, phone: request.phone, governorRef: request.governorRef ?? `msg:${randomUUID()}`, dedupKey: request.dedupKey ?? null },
       language,
       now,
     );
@@ -176,6 +181,8 @@ export class MessagingSendService {
       const text = guardTexts('whatsapp_window_closed', {});
       compliance.reasons.push({ code: 'whatsapp_window_closed', rule: 'guard.whatsapp_window', outcome: 'block', params: {}, text, message: text[language] });
       compliance.decision = 'block';
+      // M20-11: refused after the Governor admitted it: it does not count.
+      if (compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
     }
     return { compliance, sender, configs, company, request };
   }
@@ -230,6 +237,9 @@ export class MessagingSendService {
         if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE && result.failure !== REGION_REFUSED && result.failure !== LIVE_SENDING_OFF) break;
       }
     }
+
+    // M20-11: not sent after all (no provider took it): the Send Governor does not count it.
+    if (status !== 'sent' && compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
 
     // 3. The cost (only for a message the provider took) and the record.
     const recipientCountry = (to && parsePhoneNumberFromString(to)?.country) || company.country;
