@@ -4179,7 +4179,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M23-04-script-checks-reservation-release-render",
    "startedAt": "2026-12-11",

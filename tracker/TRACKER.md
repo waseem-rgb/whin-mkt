@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 179 of 180 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 179
+**Progress:** 179 of 180 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 179
 
 ## Modules
 
@@ -388,7 +388,7 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-01 | Ad copy, blogs, landing pages and video scripts | Must | L | Done | `story/M23-01-ad-copy-blogs-landing-pages-and-video-sc` | 2026-12-11 |
 | M23-02 | Product descriptions from the catalogue | Must | M | Done | `fix/M23-02-facts-rule-on-adapt-and-shorten` | 2026-12-11 |
 | M23-03 | Images: generate, edit, resize to every ad format, brand checker | Must | L | Done | `fix/M23-03-ai-mark-kept-pixel-cap-gate-order` | 2026-12-11 |
-| M23-04 | Short video: reels, UGC-style ads and animated banners | Must | L | Fixing | `fix/M23-04-script-checks-reservation-release-render` | 2026-12-11 |
+| M23-04 | Short video: reels, UGC-style ads and animated banners | Must | L | Built | `fix/M23-04-script-checks-reservation-release-render` | 2026-12-11 |
 | M23-05 | Voice-overs in many languages | Must | M | Done | `story/M23-05-voice-overs-in-many-languages` | 2026-12-11 |
 | M23-06 | Channel variants from one master message | Must | M | Done | `story/M23-06-channel-variants-from-one-master-message` | 2026-12-11 |
 | M23-07 | More Indian languages with cultural adaptation | Must | M | Done | `story/M23-07-more-indian-languages-with-cultural-adap` | 2026-12-11 |
