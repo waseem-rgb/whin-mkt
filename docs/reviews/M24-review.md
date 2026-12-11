@@ -65,8 +65,32 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M24-06 | Major | Lifetime-value 'Why?' shares pass through money() = max(0, v): negative shares show as 0.00, so shares no longer add up to the difference (probe: shares sum 97.59, difference −1928.60). Hand-test 6.1 cannot pass. (explain.service.ts:58, numeric.ts:117, why-panel.tsx:82) | | Open |
+| 2 | M24-03 | Major | Lookalike members are never re-checked for profiling consent: after withdrawal and recompute the person stays at rank 1 and in the saved list. Breaks WD-270. (lookalikes.service.ts:149-153; predictive.service.ts runCompany) | | Open |
+| 3 | M24-07 | Major | Journey prediction conditions are not gated by scores:view (Agency and ai_agent have journeys:edit only); segments refuse the same; the journey editor does not disable the option. (journey-definition.ts:362-374, journeys.service.ts, journey-editor.tsx:265) | | Open |
+| 4 | M24-01 | Major | Math.min(...all purchases) overflows the call stack at about 300k purchases; runCompany runs all models in one transaction, so a mid-size store gets no predictions at all. (clv-rules.ts:200) | | Open |
+| 5 | M24-02 | Major | Affinity saves every product pair in params; 300 products and 2,000 customers give 739k characters against a 200k CHECK, so the insert fails and every model rolls back. (affinity-rules.ts:31-43; migration 1772700000000) | | Open |
+| 6 | M24-01/02/05 | Minor | companyData loads all purchases unbounded; per-person lists are copied on each row (quadratic); fitting runs inside the transaction holding the advisory lock. (predictive.service.ts:140-192) | | Open |
+| 7 | M24-04 | Minor | The campaign forecast runs a LATERAL purchase lookup for every recipient of every send in 13 months on each GET, with no cache. (forecast.service.ts:116-138) | | Open |
 
 ## Decision
 
 Change the line at the top to `Result: Passed` only when no Blocker or Major issue is open and the hand test has passed.
+
+## Review summary (fresh reviewer, 11 Dec 2026, main 55102e2)
+
+4 major, 3 minor. Issues 1–3 were reproduced through the API; issues 4 and 5 by probes on the model code.
+
+Checked and passed:
+- BG/NBD and Gamma-Gamma maths match Fader, Hardie & Lee, with no NaN or Infinity and huge amounts fitting.
+- Holdouts fit only on data before the cut-off, with fair baselines.
+- Next purchase, discount AUC, affinity, best channel and Holt/Holt-Winters are correct.
+- Exact Shapley values add up exactly and are capped at 12 inputs.
+- RLS, tenant_id and minimal grants are on all 4 new tables; erasure deletes the prediction rows.
+- Profiling consent is applied everywhere except issues 2 and 3.
+- Permissions, brand scope and audit are in place.
+- EN/AR/HI text is complete.
+
+Tests: API predictive, journey-definition and hub-commerce 69 passed; web 21 passed; type-check clean.
+
+Residual: the screens were not hand-tested in a browser (RTL, 390/834 widths).
