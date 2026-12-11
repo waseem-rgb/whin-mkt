@@ -49,6 +49,23 @@ Sign in as the Owner of Lotus Retail. Practice mode only: no account and no real
 
 ---
 
+## M20-03 · India SMS with DLT (MSG91, Gupshup) and UAE sender IDs
+
+Practice mode only. India steps as the Owner of Lotus Retail, UAE steps as the Owner of Desert Bloom.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | Lotus Retail: **Settings → Channels → SMS**, brand Lotus Kids. Choose **MSG91**, mode **Practice**, save; then set the failover to **Gupshup** (Practice). | Both saved. Switching MSG91 to **Live** with an auth key shows only the last 4 characters and a webhook address ending in `?token=…`. Put it back to Practice. | | |
+| 3.2 | On the SMS channel, **Send a test** to `+91 98200 31676`, category **Promotional**, text "Diwali offer", without a DLT template id. | **Blocked** before any provider: the reasons name the missing DLT template id (and the registered wording). Nothing appears in the practice provider's log. | | |
+| 3.3 | Send the same test with a registered DLT template (Content → DLT templates) and its exact wording. | Sent through the practice provider. | | |
+| 3.4 | Desert Bloom: **Settings → Channels → SMS**. Edit the sender: add a name `AD-NEWSALE`, type Promotional. Save. | The sender names table has a **Registration** column: `AD-NEWSALE` **Not registered**, `AD-DESERT` **Approved**. | | |
+| 3.5 | Send a promotional SMS test from `AD-NEWSALE` to a UAE number (`+971 50 123 4567`) during 07:00–21:00 Dubai time. | **Blocked**: "The sender ID AD-NEWSALE is not approved for promotional SMS in the UAE (registration: not registered)…". | | |
+| 3.6 | Click **Register** on `AD-NEWSALE`, then **Record approval**. | Status **Waiting for approval**, then **Approved**. Audit log (type **Sender ID**) has both changes. | | |
+| 3.7 | Send the promotional test again. | The sender-ID reason is gone (other UAE rules still apply: AD- prefix, local entity verified, window). | | |
+| 3.8 | In **Practice tools**, simulate **Delivered** for one sent SMS and **Failed** for another. | The messages show Delivered / Failed; the contacts' timelines show **Delivered** / **Failed** on SMS, once each. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.

@@ -374,7 +374,7 @@ export async function seedBroadcastSamples(client: pg.Client, country: 'IN' | 'A
     if (!desert) return;
     await client.query(
       `UPDATE messaging.channel_settings SET sender = sender || $2::jsonb WHERE brand_id = $1 AND channel = 'sms' AND NOT (sender ? 'headers')`,
-      [desert, JSON.stringify({ headers: [{ name: 'AD-DESERT', type: 'promotional' }, { name: 'DESERTBLOOM', type: 'transactional' }], localEntity: { entityName: 'Desert Bloom Trading LLC', tradeLicence: 'DED-1234567', status: 'verified', checkedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() } })],
+      [desert, JSON.stringify({ headers: [{ name: 'AD-DESERT', type: 'promotional', /* M20-03 */ registration: { status: 'approved', changedAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), reason: null, source: 'practice' } }, { name: 'DESERTBLOOM', type: 'transactional' }], localEntity: { entityName: 'Desert Bloom Trading LLC', tradeLicence: 'DED-1234567', status: 'verified', checkedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() } })],
     );
     await smsTemplate({ id: SEED_BROADCASTS.desertSmsTemplate, brand: 'Desert Bloom', name: 'Weekend offer SMS (EN)', body: 'Weekend offer at Desert Bloom: 15% off home decor with code {{offer_code}} until {{offer_end_date}}.', dlt: null });
     // Asked for tomorrow 19:30 Dubai time: after 18:00 (WD-15), so it starts at 09:00 the day after.

@@ -24,7 +24,10 @@ export function parseRole(value: string): ProviderRole {
 /** M07-05 / M07-06: an SMS sender name (India: a DLT header) and the messages it may carry. */
 export const HEADER_TYPES = ['promotional', 'transactional', 'service'] as const;
 export type HeaderType = (typeof HEADER_TYPES)[number];
-export type SmsHeader = { name: string; type: HeaderType; dltHeaderId?: string };
+/** M20-03: a sender ID's registration (UAE: with the TRA through the provider; practice: the mock register). */
+export const REGISTRATION_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type SenderRegistration = { status: (typeof REGISTRATION_STATUSES)[number]; changedAt: string; reason?: string | null; source: 'practice' | 'manual' };
+export type SmsHeader = { name: string; type: HeaderType; dltHeaderId?: string; registration?: SenderRegistration };
 /** M07-06 (UAE): the locally licensed company promotional SMS go out for, and its (mock) check. */
 export type LocalEntity = { entityName: string; tradeLicence: string; status: 'not_verified' | 'verified' | 'failed'; checkedAt?: string };
 export type SmsSender = { senderId?: string; dltEntityId?: string; dltHeaderId?: string; headers?: SmsHeader[]; localEntity?: LocalEntity };

@@ -92,5 +92,16 @@
   "messaging.field.sourceNumber": "رقم واتساب الخاص بالتطبيق",
   "messaging.field.integratedNumber": "رقم واتساب المرتبط",
   "messaging.field.apiKey": "مفتاح API (أو كلمة مرور الرسائل القصيرة)",
-  "messaging.field.authKey": "مفتاح المصادقة"
+  "messaging.field.authKey": "مفتاح المصادقة",
+  "sending.senderId.registration": "التسجيل",
+  "sending.senderId.status.notRegistered": "غير مسجّل",
+  "sending.senderId.status.pending": "بانتظار الاعتماد",
+  "sending.senderId.status.approved": "معتمد",
+  "sending.senderId.status.rejected": "مرفوض",
+  "sending.senderId.register": "تسجيل",
+  "sending.senderId.approve": "تسجيل الاعتماد",
+  "sending.senderId.reject": "تسجيل الرفض",
+  "sending.senderId.done.register": "أُرسل معرّف المرسل للتسجيل.",
+  "sending.senderId.done.approved": "تم تسجيل الاعتماد.",
+  "sending.senderId.done.rejected": "تم تسجيل الرفض."
 }

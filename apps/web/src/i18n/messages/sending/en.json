@@ -92,5 +92,16 @@
   "messaging.field.sourceNumber": "The app's WhatsApp number",
   "messaging.field.integratedNumber": "Integrated WhatsApp number",
   "messaging.field.apiKey": "API key (or SMS password)",
-  "messaging.field.authKey": "Auth key"
+  "messaging.field.authKey": "Auth key",
+  "sending.senderId.registration": "Registration",
+  "sending.senderId.status.notRegistered": "Not registered",
+  "sending.senderId.status.pending": "Waiting for approval",
+  "sending.senderId.status.approved": "Approved",
+  "sending.senderId.status.rejected": "Rejected",
+  "sending.senderId.register": "Register",
+  "sending.senderId.approve": "Record approval",
+  "sending.senderId.reject": "Record rejection",
+  "sending.senderId.done.register": "Sender ID sent for registration.",
+  "sending.senderId.done.approved": "Approval recorded.",
+  "sending.senderId.done.rejected": "Rejection recorded."
 }
