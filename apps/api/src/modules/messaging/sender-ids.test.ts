@@ -24,6 +24,8 @@ describe('M20-03 SMS sender IDs and DLT', () => {
   }, 60_000);
 
   afterAll(async () => {
+    // Archived like the other suites' brands (screens that list the company's brands stay as seeded).
+    await asAdmin((admin) => admin.query(`UPDATE tenant.brands SET status = 'archived' WHERE id = $1`, [brand]));
     await app?.close();
   });
 
