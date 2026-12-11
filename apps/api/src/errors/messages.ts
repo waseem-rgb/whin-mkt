@@ -335,6 +335,11 @@ const MESSAGES = {
     hi: 'CRM जुड़ा नहीं है। इसे सेटिंग्स → इंटीग्रेशन में जोड़ें।',
   },
   // M01-06: lists and segments
+  journey_prediction_forbidden: {
+    en: 'Only people who may see scores can use a prediction condition in a journey. Nothing was saved.',
+    ar: 'لا يستخدم شرط التوقع في الرحلة إلا من يُسمح له برؤية الدرجات. لم يُحفَظ شيء.',
+    hi: 'यात्रा में अनुमान वाली शर्त सिर्फ़ वही लोग इस्तेमाल कर सकते हैं जो स्कोर देख सकते हैं। कुछ भी सहेजा नहीं गया।',
+  },
   segment_score_forbidden: {
     en: 'Only people who may see scores can use a score rule, or a segment built on scores. Nothing was done.',
     ar: 'لا يستخدم قاعدة الدرجات، أو شريحة مبنية على الدرجات، إلا من يُسمح له برؤية الدرجات. لم يُنفَّذ شيء.',

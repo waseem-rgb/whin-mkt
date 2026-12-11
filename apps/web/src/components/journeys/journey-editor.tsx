@@ -268,7 +268,7 @@ export function ConditionEditor(props: { condition: Condition; options: JourneyO
   };
   return (
     <div className="journey-grid">
-      <SelectField label={t('journeys.editor.condition')} value={c.kind} options={CONDITION_KINDS.map((kind) => ({ value: kind, label: t(k(`journeys.editor.cond.${kind}`)) }))} onChange={(event) => switchKind(event.target.value as Condition['kind'])} />
+      <SelectField label={t('journeys.editor.condition')} value={c.kind} options={CONDITION_KINDS.map((kind) => ({ value: kind, label: t(k(`journeys.editor.cond.${kind}`)), disabled: kind === 'prediction' && props.options.predictions === false }))} onChange={(event) => switchKind(event.target.value as Condition['kind'])} />
       {c.kind === 'event' && (
         <>
           <SelectField label={t('journeys.editor.event')} value={c.event} error={err('event')} options={EVENT_KINDS.map((event) => ({ value: event, label: t(k(`journeys.event.${camel(event)}`)) }))} onChange={(event) => props.onChange({ ...c, event: event.target.value })} />

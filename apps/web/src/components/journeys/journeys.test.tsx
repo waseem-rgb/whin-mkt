@@ -10,6 +10,7 @@ import type { Locale } from '@/i18n/locale-basics';
 import { type JourneyDetail as Detail, type JourneyOptions, type JourneySummary, layout } from '@/lib/journeys';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { JourneyDetail } from './journey-detail';
+import { ConditionEditor } from './journey-editor';
 import { JourneysList } from './journeys-list';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => '/journeys' }));
@@ -187,6 +188,16 @@ describe('Journeys screens (M09)', () => {
       ['offer', { x: -240, y: 420 }],
       ['reminder', { x: 240, y: 420 }],
     ]);
+  });
+
+  it('a prediction condition is greyed out without scores:view, as in the segment builder (M24 review issue 3)', () => {
+    const condition = { kind: 'tag', tag: 'vip', has: true } as const;
+    const { unmount } = renderIn('en', <ConditionEditor condition={condition} options={{ ...options, predictions: false }} errors={{}} path="c" onChange={() => undefined} />);
+    expect((screen.getByRole('option', { name: 'Prediction' }) as HTMLOptionElement).disabled).toBe(true);
+    expect((screen.getByRole('option', { name: 'Tag' }) as HTMLOptionElement).disabled).toBe(false);
+    unmount();
+    renderIn('en', <ConditionEditor condition={condition} options={{ ...options, predictions: true }} errors={{}} path="c" onChange={() => undefined} />);
+    expect((screen.getByRole('option', { name: 'Prediction' }) as HTMLOptionElement).disabled).toBe(false);
   });
 
   it('Arabic: right to left words from the catalogue', () => {
