@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { ContentModule } from '../content/content.module.js';
+import { StudioController } from './studio.controller.js';
+import { StudioPiecesService } from './studio-pieces.service.js';
+import { StudioWriterService } from './studio-writer.service.js';
+
+/**
+ * M23 AI Content Studio 2: studio pieces written by the Content agent (M23-01) and, in the later
+ * stories, product descriptions, images, video, voice-overs, channel variants, more languages, the
+ * content memory, predicted scores, accessibility and the campaign kit.
+ */
+@Module({
+  imports: [AiModule, AuditModule, ContentModule],
+  controllers: [StudioController],
+  providers: [StudioPiecesService, StudioWriterService],
+  exports: [StudioPiecesService, StudioWriterService],
+})
+export class StudioModule {}

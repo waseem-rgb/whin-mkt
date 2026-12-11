@@ -1,0 +1,82 @@
+// M23 AI Content Studio 2: what the Studio screens read from /v1/studio. The API decides who may
+// do what; the screens only hide what the person cannot do.
+import type { Tone } from '@whinora/whin-ui';
+import type { MessageKey } from '@/i18n/catalogue';
+
+export type PieceKind = 'ad_copy' | 'blog_post' | 'landing_page' | 'video_script' | 'product_description';
+export type PieceStatus = 'draft' | 'ready' | 'archived';
+export type Section = { heading: string; text: string };
+export type Scene = { visual: string; voiceover: string; onScreenText: string; seconds: number };
+export type PieceBody = Record<string, unknown>;
+
+export type Violation = { code: string; severity: 'block' | 'warn'; term: string };
+export type BodyProblem = { path: string; code: string; expected: string };
+export type PieceChecks = { problems: BodyProblem[]; violations: Violation[]; languageOk: boolean; blocking: number; warnings: number };
+export type InspiredBy = { id: string; name: string; channel: string; recipients: number; clickRate: string };
+export type AiMarker = { agent: string; runId: string | null; confidence: string; reasons: string[]; review: 'proposed' | 'accepted' | 'dismissed'; inspiredBy?: InspiredBy[] };
+
+export type Piece = {
+  id: string;
+  brandId: string;
+  brandName: string;
+  kind: PieceKind;
+  language: string;
+  direction: 'ltr' | 'rtl';
+  name: string;
+  status: PieceStatus;
+  version: number;
+  body: PieceBody;
+  checks: PieceChecks;
+  ai: AiMarker | null;
+  source: Record<string, unknown> | null;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+  can: { edit: boolean; ready: boolean; archive: boolean; restore: boolean; decideAi: boolean };
+};
+export type PieceDetail = Piece & { versions: { version: number; madeBy: 'ai' | 'person'; by: string; at: string; blocking: number }[] };
+
+export type StudioOverview = {
+  brands: { id: string; name: string; defaultLanguage: string }[];
+  kinds: PieceKind[];
+  languages: string[];
+  callsToAction: string[];
+  limits: Record<string, Record<string, number | number[]>>;
+  can: { view: boolean; write: boolean; edit: boolean };
+};
+
+export type WriteResult =
+  | { status: 'created'; pieceId: string; runId: string; name: string; confidence: string; checks: PieceChecks }
+  | { status: 'failed'; runId: string | null; reasons: { code: string; field?: string; term?: string; message?: string }[] };
+
+export const STATUS_TONE: Record<PieceStatus, Tone> = { draft: 'neutral', ready: 'success', archived: 'neutral' };
+
+/** Message keys have no underscores: "ad_copy" → "adCopy". */
+export const camel = (code: string) => code.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+export const kindKey = (kind: string) => `studio.kind.${camel(kind)}` as MessageKey;
+export const statusKey = (status: string) => `studio.status.${camel(status)}` as MessageKey;
+export const ctaKey = (cta: string) => `studio.cta.${camel(cta)}` as MessageKey;
+export const problemCodeKey = (code: string) => `studio.problem.${camel(code)}` as MessageKey;
+export const violationKey = (code: string) => `studio.violation.${camel(code)}` as MessageKey;
+
+/** The name of a content language in its own script (never translated: the person reads it as written). */
+export const LANGUAGE_NATIVE: Record<string, string> = {
+  en: 'English',
+  ar: 'العربية',
+  hi: 'हिन्दी',
+  ta: 'தமிழ்',
+  te: 'తెలుగు',
+  bn: 'বাংলা',
+  mr: 'मराठी',
+  gu: 'ગુજરાતી',
+  kn: 'ಕನ್ನಡ',
+  ml: 'മലയാളം',
+};
+
+export function queryString(query: Record<string, string | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}

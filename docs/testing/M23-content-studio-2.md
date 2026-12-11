@@ -1,0 +1,43 @@
+# M23 · AI Content Studio 2 — hand-testing guide
+
+Result: Pending
+
+| | |
+| --- | --- |
+| Tester | |
+| Date | |
+| Commit | `git rev-parse --short HEAD` |
+| Browser / device | |
+| Companies used | India (Lotus Retail), UAE (Desert Bloom) |
+
+## Before you start
+
+1. `pnpm start:all` and open http://localhost:3200 (web) — the API is on http://localhost:4200.
+2. Sign in as the Lotus Retail marketer (`marketer@lotusretail.test`, password from `SEED_USER_PASSWORD` in `.env`, code from the test mailbox http://localhost:8026).
+3. Local AI is the **fake provider** (`AI_PROVIDER=fake`): its drafts are fixed sample texts, so the words do not follow your brief — the checks, saving and permissions are what you test. Images, video and voice use the **practice** providers (made on this computer; nothing is sent anywhere, nothing is paid).
+4. The Content Studio is under **Content → Studio** (the tab strip at the top of Content).
+
+_Sections for M23-01 … M23-11 are added as each story is built._
+
+---
+
+## M23-01 · Ad copy, blogs, landing pages and video scripts
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1.1 | Open **Content → Studio**. | The page explains that every draft is checked and nothing is sent or approved by the AI. The **Pieces** tab shows "No pieces yet" (or the list). | | |
+| 1.2 | Press **Write with AI**. Choose brand Lotus Home, kind **Ad copy**, language English, goal "Bring back customers for the new season", then **Write draft**. | After a moment the new piece opens: status **Draft**, an **AI draft** chip, the language, "Version 1". The chip "Written by the Content agent" shows its confidence and **Why?** reasons. Fields: 3 headlines, primary text, description, call to action **Shop now**. **Checks** says **Passed**. | | |
+| 1.3 | Repeat 1.2 with **Blog post**, **Landing page** and **Video script**. | Blog: title, meta description, 4 sections. Landing page: headline, sub-headline, 3 sections, button text, SEO title and description. Video: title, length 15 s and 3 scenes (what we see, voice-over, on-screen text, 5 s each). | | |
+| 1.4 | Repeat 1.2 with language **العربية** and then **हिन्दी**. | The texts are in Arabic (fields right to left) and Hindi. The rest of the screen stays in your own app language. | | |
+| 1.5 | In an English ad copy change the description to "The best linen, guaranteed" and press **Save**. | "Saved as a new version." Version 2. **Checks** says **Needs fixing**: "Makes a claim the brand has not proven: best" and "…guaranteed". | | |
+| 1.6 | Press **Mark ready**. | Refused: "This piece still has problems that must be fixed…". | | |
+| 1.7 | Put the description back to something plain, **Save**, then **Mark ready**. | Version 3, status **Ready**. **Versions** lists 3 (version 1 by the Content agent). | | |
+| 1.8 | Press **Keep draft** on the AI chip. | "Draft kept." The chip disappears; the **AI draft** marker stays. | | |
+| 1.9 | Write another ad copy and press **Dismiss** on its chip. | "Draft dismissed and archived." Status **Archived**; **Restore** brings it back as a Draft. | | |
+| 1.10 | Write with goal "zz7-always-bad season". | Nothing is saved; the sheet says "No draft was saved…" and lists "Makes a claim the brand has not proven: guaranteed". | | |
+| 1.11 | As the owner open **Settings → AI & agents** and switch the Content agent off; as the marketer try **Write draft**. | Refused with the agent-off message. Switch it back on. | | |
+| 1.12 | Open **Settings → Audit log** (as the owner). | Entries for the studio pieces: created (by the Content agent for the marketer), updated, accepted, archived, restored. | | |
+| 1.13 | Sign in as the Lotus **viewer**. | The Studio list is readable; there is no **Write with AI** button; a piece's fields are read only. | | |
+| 1.14 | Sign in as the agency user (`agency@example.test`, choose Lotus Retail). | Only the Lotus Home brand can be chosen and only Lotus Home pieces are listed. | | |
+| 1.15 | Sign in as the Desert Bloom owner. | None of Lotus's pieces is listed. | | |
+| 1.16 | Switch the app to Arabic and to a phone width (390 px), light and dark. | The Studio reads right to left; the list becomes cards; nothing overlaps. | | |

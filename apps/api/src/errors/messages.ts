@@ -3420,6 +3420,37 @@ const MESSAGES = {
     ar: "في مساحة التدريب يمكنك الكتابة فقط باسم مستخدم الدردشة المرتبط بك، أو باسم مستخدم لم يربطه أحد.",
     hi: "अभ्यास वर्कस्पेस में आप केवल अपने जुड़े चैट यूज़र के रूप में, या ऐसे यूज़र के रूप में लिख सकते हैं जिसे किसी ने नहीं जोड़ा है।",
   },
+  // M23-01 the Content Studio's pieces
+  studio_piece_archived: {
+    en: "This piece is archived. Restore it before changing it.",
+    ar: "هذه القطعة مؤرشفة. استعدها قبل تغييرها.",
+    hi: "यह पीस आर्काइव है। बदलने से पहले इसे वापस लाएँ।",
+  },
+  studio_piece_not_archived: {
+    en: "This piece is not archived.",
+    ar: "هذه القطعة ليست مؤرشفة.",
+    hi: "यह पीस आर्काइव नहीं है।",
+  },
+  studio_piece_not_draft: {
+    en: "Only a draft can be marked ready.",
+    ar: "يمكن وضع علامة جاهز على المسودة فقط.",
+    hi: "केवल ड्राफ़्ट को तैयार चिह्नित किया जा सकता है।",
+  },
+  studio_piece_not_ready: {
+    en: "This piece is not marked ready.",
+    ar: "هذه القطعة غير محددة كجاهزة.",
+    hi: "यह पीस तैयार चिह्नित नहीं है।",
+  },
+  studio_piece_blocked: {
+    en: "This piece still has problems that must be fixed (see the checks). Fix them, save, then mark it ready.",
+    ar: "ما زالت في هذه القطعة مشكلات يجب إصلاحها (راجع الفحوص). أصلحها واحفظ ثم حددها كجاهزة.",
+    hi: "इस पीस में अभी भी ऐसी समस्याएँ हैं जिन्हें ठीक करना ज़रूरी है (जाँच देखें)। उन्हें ठीक करें, सेव करें, फिर तैयार चिह्नित करें।",
+  },
+  studio_piece_changed: {
+    en: "Someone else saved this piece meanwhile. Reload it to see their changes, then save again.",
+    ar: "حفظ شخص آخر هذه القطعة في الأثناء. أعد تحميلها لترى تغييراته ثم احفظ مرة أخرى.",
+    hi: "इस बीच किसी और ने यह पीस सेव कर दिया। उनके बदलाव देखने के लिए इसे दोबारा लोड करें, फिर से सेव करें।",
+  },
   // M24-03 lookalike audiences
   lookalike_seed_too_small: {
     en: "The seed has fewer than 20 people with profiling consent. Choose a bigger seed.",
