@@ -8,7 +8,7 @@ import { JobsService } from '../../background/jobs.service.js';
 import { LOTUS_ID } from '../../../test/sample-data.js';
 import { ok, type StudioWorld, studioWorld } from '../../../test/studio-fixture.js';
 import { asAdmin } from '../../../test/test-app.js';
-import { PracticeImageProvider } from './image-providers.js';
+import { type ImageRequest, PracticeImageProvider } from './image-providers.js';
 import { captionsOf, KIT_DEADLINE_MS, KIT_SIZES, StudioKitsService } from './studio-kits.service.js';
 import { StudioMediaService } from './studio-media.service.js';
 import { StudioVideoService } from './studio-video.service.js';
@@ -127,5 +127,45 @@ describe('M23-11 campaign kit through the API', () => {
       // The hero was made before the provider broke; the carousel failed instead.
       expect(done.items.find((item: { key: string }) => item.key === 'carousel').status).toBe('failed');
     }
+  });
+  it('Retry of a timed-out item while its lane still runs never makes or charges it twice (review fix)', { timeout: 120_000 }, async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    class SlowImages extends PracticeImageProvider {
+      override async generate(request: ImageRequest): Promise<Buffer> {
+        await gate;
+        return super.generate(request);
+      }
+    }
+    w.app.get(StudioMediaService).useImageProvider(new SlowImages());
+    const name = `Slow kit ${Date.now().toString(36)}`;
+    const kit = (await make({ name }).expect(201)).body;
+    const heroStatus = () => asAdmin(async (client) => (await client.query(`SELECT status FROM studio.kit_items WHERE kit_id = $1 AND key = 'hero'`, [kit.id])).rows[0].status as string);
+    for (let i = 0; i < 100 && (await heroStatus()) !== 'running'; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    // The minute is up while the hero is still being made: it shows as timed out with Retry.
+    await asAdmin((client) => client.query(`UPDATE studio.kits SET started_at = now() - interval '61 seconds' WHERE id = $1`, [kit.id]));
+    expect(ok(await w.marketer.get(`/v1/studio/kits/${kit.id}`)).items.find((item: { key: string }) => item.key === 'hero').status).toBe('timed_out');
+    const spentBefore = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.image.generate'`, [LOTUS_ID])).rows[0].n as number);
+    ok(await w.marketer.post(`/v1/studio/kits/${kit.id}/items/hero/retry`));
+    release();
+    await until(kit.id, (k) => Boolean(k.finishedAt) && k.items.find((item) => item.key === 'hero')!.status === 'ready');
+    await kits.settled(kit.id);
+    // Media names are stored masked: the hero is found by its name's ending, made since this kit started.
+    const heroes = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM studio.media WHERE tenant_id = $1 AND name LIKE '% · hero' AND created_at >= $2`, [LOTUS_ID, kit.startedAt])).rows[0].n);
+    expect(heroes).toBe(1);
+    // One hero and four cards were charged, never a second hero.
+    const spentAfter = await asAdmin(async (client) => (await client.query(`SELECT count(*)::int AS n FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.image.generate'`, [LOTUS_ID])).rows[0].n as number);
+    expect(spentAfter - spentBefore).toBeLessThanOrEqual(5);
+  });
+
+  it('the kit brief and name are stored masked (review fix)', { timeout: 120_000 }, async () => {
+    const email = `buyer.${Date.now().toString(36)}@example.in`;
+    const kit = (await make({ name: `Kit for ${email}`, brief: { ...brief, goal: `Win back ${email} and +971501234567` } }).expect(201)).body;
+    const stored = await asAdmin(async (client) => (await client.query(`SELECT name, brief::text AS brief FROM studio.kits WHERE id = $1`, [kit.id])).rows[0]);
+    expect(`${stored.name} ${stored.brief} ${JSON.stringify(kit.brief)}`).not.toContain(email);
+    expect(stored.brief).not.toContain('501234567');
+    expect(stored.brief).toContain('Win back');
+    await until(kit.id);
+    await kits.settled(kit.id);
   });
 });
