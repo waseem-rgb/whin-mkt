@@ -69,14 +69,25 @@ export const PUSH_CATEGORIES = ['promotional', 'transactional', 'service'] as co
 export const CONDITION_HELP =
   '{"kind":"event","event":"<event>","happened":true} (since the contact entered), {"kind":"score","op":"gte"|"lt","value":0-1000}, ' +
   '{"kind":"consent","purpose":"email"|"whatsapp"|"sms"|"calls"|"profiling","given":true}, {"kind":"tag","tag":"<tag>","has":true}, ' +
-  '{"kind":"field","field":"city"|"country"|"language"|"company_name"|"source","op":"equals"|"not_equals"|"contains"|"is_set"|"is_not_set","value":"<text>"}.';
+  '{"kind":"field","field":"city"|"country"|"language"|"company_name"|"source","op":"equals"|"not_equals"|"contains"|"is_set"|"is_not_set","value":"<text>"}, ' +
+  '{"kind":"prediction","measure":"clv_band"|"discount_band"|"best_channel"|"next_purchase","value":"top|middle|low"|"high|medium|low"|"email|whatsapp|sms|push"|"due_7|due_30|overdue"}.';
+
+/** M24-07: what a prediction condition may test, and the values of each (WD-279). */
+export const PREDICTION_VALUES = {
+  clv_band: ['top', 'middle', 'low'],
+  discount_band: ['high', 'medium', 'low'],
+  best_channel: ['email', 'whatsapp', 'sms', 'push'],
+  next_purchase: ['due_7', 'due_30', 'overdue'],
+} as const;
+export type PredictionMeasure = keyof typeof PREDICTION_VALUES;
 
 export type Condition =
   | { kind: 'field'; field: string; op: 'equals' | 'not_equals' | 'contains' | 'is_set' | 'is_not_set'; value?: string }
   | { kind: 'consent'; purpose: (typeof CONSENT_PURPOSES)[number]; given: boolean }
   | { kind: 'score'; op: 'gte' | 'lt'; value: number }
   | { kind: 'event'; event: EventKind; happened: boolean }
-  | { kind: 'tag'; tag: string; has: boolean };
+  | { kind: 'tag'; tag: string; has: boolean }
+  | { kind: 'prediction'; measure: PredictionMeasure; value: string };
 
 export type Trigger = {
   kind: TriggerKind;
@@ -348,6 +359,19 @@ export function parseCondition(raw: unknown, bad: (path: string) => void): Condi
       if (value === null) bad('.value');
       return op && value !== null ? { kind: 'score', op, value } : null;
     }
+    case 'prediction': {
+      const measure = Object.keys(PREDICTION_VALUES).includes(raw.measure as string) ? (raw.measure as PredictionMeasure) : null;
+      if (!measure) {
+        bad('.measure');
+        return null;
+      }
+      const value = (PREDICTION_VALUES[measure] as readonly unknown[]).includes(raw.value) ? (raw.value as string) : null;
+      if (!value) {
+        bad('.value');
+        return null;
+      }
+      return { kind: 'prediction', measure, value };
+    }
     case 'event': {
       const event = (EVENT_KINDS as readonly unknown[]).includes(raw.event) ? (raw.event as EventKind) : null;
       if (!event) {
@@ -618,6 +642,8 @@ export type ContactFacts = {
   score: number;
   /** Event kinds seen since the contact entered the journey. */
   events: Set<string>;
+  /** M24-07: the person's M24 predictions (null without profiling consent or values). */
+  predictions?: { clvBand: string | null; discountBand: string | null; bestChannel: string | null; nextStatus: string | null; nextInDays: number | null } | null;
 };
 
 export function evaluate(condition: Condition, facts: ContactFacts): boolean {
@@ -647,6 +673,22 @@ export function evaluate(condition: Condition, facts: ContactFacts): boolean {
       return facts.events.has(condition.event) === condition.happened;
     case 'tag':
       return facts.tags.some((tag) => tag.toLowerCase() === condition.tag.toLowerCase()) === condition.has;
+    case 'prediction': {
+      const p = facts.predictions;
+      if (!p) return false;
+      switch (condition.measure) {
+        case 'clv_band':
+          return p.clvBand === condition.value;
+        case 'discount_band':
+          return p.discountBand === condition.value;
+        case 'best_channel':
+          return p.bestChannel === condition.value;
+        case 'next_purchase':
+          if (condition.value === 'overdue') return p.nextStatus === 'overdue';
+          return p.nextStatus === 'upcoming' && p.nextInDays !== null && p.nextInDays <= (condition.value === 'due_7' ? 7 : 30);
+      }
+      return false;
+    }
   }
 }
 

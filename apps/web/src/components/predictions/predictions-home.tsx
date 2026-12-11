@@ -6,6 +6,7 @@ import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { PredictionsOverview } from '@/lib/predictions';
+import { AccuracyTab } from './accuracy-tab';
 import { ChannelTab } from './channel-tab';
 import { ForecastTab } from './forecast-tab';
 import { LookalikesTab } from './lookalikes-tab';
@@ -13,8 +14,8 @@ import { NextTab } from './next-tab';
 import { ProductsTab } from './products-tab';
 import { ValueTab } from './value-tab';
 
-type Tab = 'value' | 'next' | 'products' | 'channel' | 'forecast' | 'lookalikes';
-const TABS: readonly Tab[] = ['value', 'next', 'products', 'channel', 'forecast', 'lookalikes'];
+type Tab = 'value' | 'next' | 'products' | 'channel' | 'forecast' | 'lookalikes' | 'accuracy';
+const TABS: readonly Tab[] = ['value', 'next', 'products', 'channel', 'forecast', 'lookalikes', 'accuracy'];
 
 /**
  * M24: the Predictions page — every model made in-house from the company's own data, with its
@@ -27,6 +28,8 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
   const shown = TABS.filter((one) => one !== 'lookalikes' || props.overview.can.lookalikes);
   const [tab, setTab] = useState<Tab>(shown.includes(props.initialTab as Tab) ? (props.initialTab as Tab) : 'value');
   const [busy, setBusy] = useState(false);
+  // A recompute refits every model: the Accuracy tab reloads.
+  const [fits, setFits] = useState(0);
 
   async function recompute() {
     setBusy(true);
@@ -34,6 +37,7 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
     setBusy(false);
     if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
     setOverview(result.data);
+    setFits((n) => n + 1);
     toast.show({ tone: 'success', message: t('predict.recomputed') });
   }
 
@@ -44,6 +48,7 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
     { id: 'channel', label: t('predict.tab.channel') },
     { id: 'forecast', label: t('predict.tab.forecast') },
     ...(overview.can.lookalikes ? [{ id: 'lookalikes', label: t('predict.tab.lookalikes') }] : []),
+    { id: 'accuracy', label: t('predict.tab.accuracy') },
   ];
   return (
     <div className="predict-page">
@@ -82,6 +87,9 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
           {tab === 'lookalikes' && <LookalikesTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />}
         </TabPanel>
       )}
+      <TabPanel tabsId="predictions" id="accuracy" selected={tab === 'accuracy'}>
+        {tab === 'accuracy' && <AccuracyTab key={fits} timeZone={props.timeZone} grouping={props.grouping} />}
+      </TabPanel>
     </div>
   );
 }

@@ -28,6 +28,8 @@ type Words = {
   empty: string;
   survey: { did: string; didNot: string; category: string; notCategory: string; answer: string; categories: Record<string, string> };
   score: { band: string; atLeast: string; atMost: string; models: Record<string, string>; bands: Record<string, string> };
+  /** M24-07 */
+  prediction: { clvBand: string; clvAtLeast: string; clvAtMost: string; aliveAtLeast: string; aliveAtMost: string; within: string; overdue: string; discount: string; channel: string; affinity: string; bands: Record<string, string>; channels: Record<string, string> };
   account: { inAccount: string; notInAccount: string; scoreAtLeast: string; scoreAtMost: string; industry: string; size: string; role: string; sizes: Record<string, string>; roles: Record<string, string> };
 };
 
@@ -45,6 +47,7 @@ const WORDS: Record<Language, Words> = {
     and: ' and ', or: ' or ', did: '{event} at least {n} times', didNot: 'not {event}', times: '', lastDays: ' in the last {n} days', realtime: { lastMinutes: ' in the last {n} minutes', path: ' (page starting “{path}”)', name: ' named “{name}”', property: ' with {key} = “{value}”' }, between: ' between {from} and {to}', ever: '', amount: ', spending at least {amount}', channel: ' by {channel}',
     consent: '{purpose} consent {status}', inList: 'in “{name}”', notInList: 'not in “{name}”', empty: 'everyone',
     survey: { did: 'answered a survey', didNot: 'did not answer a survey', category: 'latest survey answer is {category}', notCategory: 'latest survey answer is not {category}', answer: 'answered {answer} to {question}', categories: { promoter: 'promoter', passive: 'passive', detractor: 'detractor' } },
+    prediction: { clvBand: 'lifetime value is {band}', clvAtLeast: '12-month value at least {n}', clvAtMost: '12-month value at most {n}', aliveAtLeast: 'chance still active at least {n}%', aliveAtMost: 'chance still active at most {n}%', within: 'next purchase due within {n} days', overdue: 'next purchase overdue', discount: 'buys {band} on discount', channel: 'best channel is {list}', affinity: 'likely to want “{product}”', bands: { top: 'top', middle: 'middle', low: 'low', high: 'mostly', medium: 'sometimes' }, channels: { email: 'Email', whatsapp: 'WhatsApp', sms: 'SMS', push: 'Push' } },
     score: { band: '{model} score is {band}', atLeast: '{model} score at least {n}', atMost: '{model} score at most {n}', models: { conversion: 'Conversion', churn: 'Churn' }, bands: { high: 'high', medium: 'medium', low: 'low' } },
     account: {
       inAccount: 'is in a B2B account',
@@ -71,6 +74,7 @@ const WORDS: Record<Language, Words> = {
     and: ' و', or: ' أو ', did: '{event} {n} مرات على الأقل', didNot: 'لم {event}', times: '', lastDays: ' خلال آخر {n} يومًا', realtime: { lastMinutes: ' خلال آخر {n} دقيقة', path: ' (صفحة تبدأ بـ «{path}»)', name: ' باسم «{name}»', property: ' حيث {key} = «{value}»' }, between: ' بين {from} و{to}', ever: '', amount: '، بإنفاق {amount} على الأقل', channel: ' عبر {channel}',
     consent: 'موافقة {purpose} {status}', inList: 'ضمن «{name}»', notInList: 'ليس ضمن «{name}»', empty: 'الجميع',
     survey: { did: 'أجاب عن استبيان', didNot: 'لم يُجب عن استبيان', category: 'آخر إجابة استبيان: {category}', notCategory: 'آخر إجابة استبيان ليست {category}', answer: 'أجاب {answer} على {question}', categories: { promoter: 'مروّج', passive: 'محايد', detractor: 'منتقد' } },
+    prediction: { clvBand: 'القيمة الدائمة {band}', clvAtLeast: 'قيمة 12 شهرًا {n} على الأقل', clvAtMost: 'قيمة 12 شهرًا {n} على الأكثر', aliveAtLeast: 'فرصة بقائه نشطًا {n}٪ على الأقل', aliveAtMost: 'فرصة بقائه نشطًا {n}٪ على الأكثر', within: 'الشراء التالي مستحق خلال {n} يومًا', overdue: 'الشراء التالي متأخر', discount: 'يشتري بخصم {band}', channel: 'أفضل قناة هي {list}', affinity: 'يرجح أن يريد «{product}»', bands: { top: 'الأعلى', middle: 'المتوسطة', low: 'المنخفضة', high: 'غالبًا', medium: 'أحيانًا' }, channels: { email: 'البريد الإلكتروني', whatsapp: 'واتساب', sms: 'رسائل SMS', push: 'الإشعارات' } },
     score: { band: 'درجة {model} {band}', atLeast: 'درجة {model} {n} على الأقل', atMost: 'درجة {model} {n} على الأكثر', models: { conversion: 'الشراء', churn: 'المغادرة' }, bands: { high: 'مرتفعة', medium: 'متوسطة', low: 'منخفضة' } },
     account: {
       inAccount: 'ضمن حساب شركة',
@@ -97,6 +101,7 @@ const WORDS: Record<Language, Words> = {
     and: ' और ', or: ' या ', did: 'कम से कम {n} बार {event}', didNot: '{event} नहीं', times: '', lastDays: ' पिछले {n} दिनों में', realtime: { lastMinutes: ' पिछले {n} मिनट में', path: ' (“{path}” से शुरू होने वाला पेज)', name: ' जिसका नाम “{name}” है', property: ' जहाँ {key} = “{value}”' }, between: ' {from} और {to} के बीच', ever: '', amount: ', कम से कम {amount} ख़र्च', channel: ' {channel} पर',
     consent: '{purpose} सहमति {status}', inList: '“{name}” में', notInList: '“{name}” में नहीं', empty: 'सभी',
     survey: { did: 'सर्वे का जवाब दिया', didNot: 'सर्वे का जवाब नहीं दिया', category: 'आख़िरी सर्वे जवाब: {category}', notCategory: 'आख़िरी सर्वे जवाब {category} नहीं है', answer: '{question} का जवाब {answer} दिया', categories: { promoter: 'प्रमोटर', passive: 'पैसिव', detractor: 'डिट्रैक्टर' } },
+    prediction: { clvBand: 'लाइफ़टाइम वैल्यू {band} है', clvAtLeast: '12 महीने का मूल्य कम से कम {n}', clvAtMost: '12 महीने का मूल्य ज़्यादा से ज़्यादा {n}', aliveAtLeast: 'सक्रिय रहने की संभावना कम से कम {n} प्रतिशत', aliveAtMost: 'सक्रिय रहने की संभावना ज़्यादा से ज़्यादा {n} प्रतिशत', within: 'अगली ख़रीद {n} दिनों के भीतर', overdue: 'अगली ख़रीद में देर', discount: '{band} छूट पर ख़रीदता है', channel: 'सबसे अच्छा चैनल {list} है', affinity: '“{product}” चाहने की संभावना', bands: { top: 'ऊँची', middle: 'मध्यम', low: 'कम', high: 'ज़्यादातर', medium: 'कभी-कभी' }, channels: { email: 'ईमेल', whatsapp: 'व्हाट्सऐप', sms: 'एसएमएस', push: 'पुश' } },
     score: { band: '{model} स्कोर {band} है', atLeast: '{model} स्कोर कम से कम {n}', atMost: '{model} स्कोर ज़्यादा से ज़्यादा {n}', models: { conversion: 'ख़रीद', churn: 'छोड़ने का जोखिम' }, bands: { high: 'ऊँचा', medium: 'मध्यम', low: 'कम' } },
     account: {
       inAccount: 'किसी B2B अकाउंट में है',
@@ -164,6 +169,23 @@ function condition(rule: Condition, words: Words, names: Map<string, string>, cu
       if (rule.industry) parts.push(fill(words.account.industry, { list: rule.industry.map(quoted).join(words.or) }));
       if (rule.size) parts.push(fill(words.account.size, { list: list(rule.size, words.account.sizes) }));
       if (rule.role) parts.push(fill(words.account.role, { list: list(rule.role, words.account.roles) }));
+      return parts.join(words.and);
+    }
+    case 'prediction': {
+      const w = words.prediction;
+      const bands = (rule.band ?? []).map((one) => w.bands[one] ?? one).join(words.or);
+      const parts: string[] = [];
+      if (rule.measure === 'clv') {
+        if (rule.band) parts.push(fill(w.clvBand, { band: bands }));
+        if (rule.atLeast !== undefined) parts.push(fill(w.clvAtLeast, { n: rule.atLeast }));
+        if (rule.atMost !== undefined) parts.push(fill(w.clvAtMost, { n: rule.atMost }));
+      } else if (rule.measure === 'p_alive') {
+        if (rule.atLeast !== undefined) parts.push(fill(w.aliveAtLeast, { n: rule.atLeast }));
+        if (rule.atMost !== undefined) parts.push(fill(w.aliveAtMost, { n: rule.atMost }));
+      } else if (rule.measure === 'next_purchase') parts.push(rule.overdue ? w.overdue : fill(w.within, { n: rule.withinDays ?? 0 }));
+      else if (rule.measure === 'discount') parts.push(fill(w.discount, { band: bands }));
+      else if (rule.measure === 'best_channel') parts.push(fill(w.channel, { list: (rule.channel ?? []).map((one) => w.channels[one] ?? one).join(words.or) }));
+      else parts.push(fill(w.affinity, { product: rule.product ?? '' }));
       return parts.join(words.and);
     }
     case 'score': {

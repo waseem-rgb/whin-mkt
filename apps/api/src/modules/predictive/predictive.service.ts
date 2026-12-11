@@ -15,6 +15,7 @@ import { ApiError } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
+import { SegmentsService } from '../segments/segments.service.js';
 import { bestChannelOf, CHANNELS, type Channel, type ChannelHistory, type ChannelParams, fitBestChannel, HOLDOUT_DAYS as CHANNEL_HOLDOUT_DAYS, type Touch, WINDOW_DAYS as CHANNEL_WINDOW_DAYS } from './best-channel-rules.js';
 import { type AffinityParams, favouriteOf, fitAffinity, productKey, type ProductHistory, suggestionsFor } from './affinity-rules.js';
 import { bandsOf, type ClvFit, type ClvParams, clvOf, dateOfDay, dayOf, fitClv, type History, type Purchase, summarise, type Summary, typicalSummary } from './clv-rules.js';
@@ -98,6 +99,7 @@ export class PredictiveService implements OnModuleInit {
     @Inject(Database) private readonly database: Database,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(JobsService) private readonly jobs: JobsService,
+    @Inject(SegmentsService) private readonly segments: SegmentsService,
   ) {}
 
   onModuleInit(): void {
@@ -315,6 +317,9 @@ export class PredictiveService implements OnModuleInit {
         );
       }
     });
+    // M24-07: segments built on predictions follow the new values.
+    const segmentIds = await this.database.inTenant(tenantId, async (client) => (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND rules::text LIKE '%"type": "prediction"%'`)).rows.map((row) => row.id));
+    for (const id of segmentIds) await this.segments.recompute(tenantId, id, { events: true }).catch((error: Error) => this.logger.warn(`Prediction segment recompute failed: ${error.message.split('\n')[0]}`));
   }
 
   /** Everyone's values with the fitted models. */
