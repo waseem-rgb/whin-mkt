@@ -34,7 +34,7 @@ export function ContactPredictionsCard(props: { predictions: ContactPredictions 
           />
         </>
       )}
-      {value.profilingConsent && (value.nextPurchase || value.affinity || value.discount) && (
+      {value.profilingConsent && (value.nextPurchase || value.affinity || value.discount || value.bestChannel) && (
         <FactList
           facts={[
             ...(value.nextPurchase
@@ -79,6 +79,27 @@ export function ContactPredictionsCard(props: { predictions: ContactPredictions 
                       <StatusChip tone={DISCOUNT_TONE[value.discount.band]}>
                         {t('predict.contact.discountText', { band: t(`predict.discount.band.${value.discount.band}` as MessageKey), discounted: value.discount.discounted, purchases: value.discount.purchases })}
                       </StatusChip>
+                    ),
+                  },
+                ]
+              : []),
+            ...(value.bestChannel
+              ? [
+                  {
+                    id: 'channel',
+                    label: t('predict.channel.best'),
+                    value: (
+                      <span className="predict-stack">
+                        <span className="predict-inline">
+                          <strong>{t(`predict.channel.${value.bestChannel.channel}` as MessageKey)}</strong>
+                          <span className="muted">{t(`predict.channel.basis.${value.bestChannel.basis}` as MessageKey)}</span>
+                        </span>
+                        {Object.entries(value.bestChannel.rates).map(([channel, one]) => (
+                          <span key={channel} className="muted">
+                            {t('predict.channel.reason', { channel: t(`predict.channel.${channel}` as MessageKey), responses: one!.responses, sent: one!.sent })}
+                          </span>
+                        ))}
+                      </span>
                     ),
                   },
                 ]

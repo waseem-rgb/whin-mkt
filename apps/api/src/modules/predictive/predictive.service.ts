@@ -15,13 +15,14 @@ import { ApiError } from '../../errors/api-error.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
+import { bestChannelOf, CHANNELS, type Channel, type ChannelHistory, type ChannelParams, fitBestChannel, HOLDOUT_DAYS as CHANNEL_HOLDOUT_DAYS, type Touch, WINDOW_DAYS as CHANNEL_WINDOW_DAYS } from './best-channel-rules.js';
 import { type AffinityParams, favouriteOf, fitAffinity, productKey, type ProductHistory, suggestionsFor } from './affinity-rules.js';
 import { bandsOf, type ClvFit, type ClvParams, clvOf, dateOfDay, dayOf, fitClv, type History, type Purchase } from './clv-rules.js';
 import { type DealHistory, type DiscountParams, fitDiscount, sensitivityOf, usedDiscount } from './discount-rules.js';
 import { fitNextPurchase, nextPurchaseOf, type NextPurchaseParams } from './next-purchase-rules.js';
 import { money } from './numeric.js';
 
-export const VALUE_KINDS = ['clv', 'next_purchase', 'affinity', 'discount'] as const;
+export const VALUE_KINDS = ['clv', 'next_purchase', 'affinity', 'discount', 'best_channel'] as const;
 export type ValueKind = (typeof VALUE_KINDS)[number];
 export const VALUES_JOB = 'predict.values';
 export const REFIT_DAYS = 30;
@@ -79,10 +80,14 @@ type ValueRow = {
   discount_band: string | null;
   discount_counts: unknown;
   discount_model_id: string | null;
+  best_channel: string | null;
+  best_channel_basis: string | null;
+  channel_rates: unknown;
+  best_channel_model_id: string | null;
 };
 
 /** The data a run reads once and every model uses. */
-export type CompanyData = { currency: string; now: Date; endDay: number; histories: History[]; products: ProductHistory[]; deals: DealHistory[]; leftOutOtherCurrency: number };
+export type CompanyData = { currency: string; now: Date; endDay: number; histories: History[]; products: ProductHistory[]; deals: DealHistory[]; leftOutOtherCurrency: number; channels: ChannelHistory[] };
 
 @Injectable()
 export class PredictiveService implements OnModuleInit {
@@ -162,7 +167,38 @@ export class PredictiveService implements OnModuleInit {
       products: [...products.entries()].map(([id, purchases]) => ({ id, purchases })),
       deals: [...deals.entries()].map(([id, purchases]) => ({ id, purchases })),
       leftOutOtherCurrency: left.rows[0]!.n,
+      channels: await this.channelData(client, now),
     };
+  }
+
+  /** M24-05: messages and responses per channel of the last 210 days, and where each person can be reached. */
+  async channelData(client: pg.PoolClient, now: Date): Promise<ChannelHistory[]> {
+    const since = new Date(now.getTime() - (CHANNEL_WINDOW_DAYS + CHANNEL_HOLDOUT_DAYS) * DAY_MS);
+    const { rows } = await client.query<{ contact_id: string; at: Date; channel: Channel; kind: 'sent' | 'response' }>(
+      `SELECT t.contact_id, t.at, t.channel, t.kind FROM (
+          SELECT e.contact_id, e.occurred_at AS at, e.channel, CASE WHEN e.type = 'message_sent' THEN 'sent' ELSE 'response' END AS kind
+            FROM contacts.events e WHERE e.type IN ('message_sent', 'message_clicked') AND e.channel IN ('email', 'whatsapp', 'sms', 'push') AND e.occurred_at > $1 AND e.occurred_at <= $2
+          UNION ALL
+          SELECT i.contact_id, i.received_at, i.channel, 'response' FROM messaging.inbound_messages i
+           WHERE i.contact_id IS NOT NULL AND i.received_at > $1 AND i.received_at <= $2
+        ) t JOIN contacts.contacts c ON c.id = t.contact_id
+       WHERE ${USABLE}`,
+      [since, now],
+    );
+    const touches = new Map<string, Touch[]>();
+    for (const row of rows) touches.set(row.contact_id, [...(touches.get(row.contact_id) ?? []), { day: dayOf(row.at), channel: row.channel, kind: row.kind }]);
+    if (!touches.size) return [];
+    const consent = (purpose: string) => `coalesce((SELECT r.status FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = '${purpose}' ORDER BY r.occurred_at DESC, r.seq DESC LIMIT 1) = 'given', false)`;
+    const reach = await client.query<{ id: string; email: boolean; whatsapp: boolean; sms: boolean; push: boolean }>(
+      `SELECT c.id,
+              c.email IS NOT NULL AND ${consent('email')} AS email,
+              coalesce(c.whatsapp, c.phone) IS NOT NULL AND ${consent('whatsapp')} AS whatsapp,
+              c.phone IS NOT NULL AND ${consent('sms')} AS sms,
+              EXISTS (SELECT 1 FROM push.subscriptions s WHERE s.contact_id = c.id AND s.status = 'active') AS push
+         FROM contacts.contacts c WHERE c.id = ANY($1::uuid[])`,
+      [[...touches.keys()]],
+    );
+    return reach.rows.map((row) => ({ id: row.id, touches: touches.get(row.id)!, reachable: CHANNELS.filter((channel) => row[channel]) }));
   }
 
   async activeModels(client: pg.PoolClient): Promise<Map<ValueKind, ValueModelRow>> {
@@ -190,6 +226,10 @@ export class PredictiveService implements OnModuleInit {
       }
       case 'discount': {
         const result = fitDiscount(data.deals, data.endDay);
+        return result.outcome === 'fitted' ? { outcome: 'fitted', params: result.params, metrics: { ...result.metrics, holdout: { ...result.metrics.holdout, cutoff: dateOfDay(result.metrics.holdout.cutoff) } } } : { outcome: 'refused', refusal: result.refusal };
+      }
+      case 'best_channel': {
+        const result = fitBestChannel(data.channels, data.endDay);
         return result.outcome === 'fitted' ? { outcome: 'fitted', params: result.params, metrics: { ...result.metrics, holdout: { ...result.metrics.holdout, cutoff: dateOfDay(result.metrics.holdout.cutoff) } } } : { outcome: 'refused', refusal: result.refusal };
       }
     }
@@ -258,13 +298,16 @@ export class PredictiveService implements OnModuleInit {
         await client.query(
           `INSERT INTO predict.customer_values (contact_id, currency, p_alive, purchases_12m, value_per_purchase, spend_12m, clv_band, clv_inputs, clv_model_id,
              next_purchase_on, next_purchase_from, next_purchase_to, next_purchase_status, purchase_gap_days, next_purchase_model_id,
-             affinity, favourite_product, affinity_model_id, discount_share, discount_band, discount_counts, discount_model_id, computed_at)
+             affinity, favourite_product, affinity_model_id, discount_share, discount_band, discount_counts, discount_model_id,
+             best_channel, best_channel_basis, channel_rates, best_channel_model_id, computed_at)
            SELECT r.contact_id, $2, r.p_alive, r.purchases_12m, r.value_per_purchase, r.spend_12m, r.clv_band, r.clv_inputs, r.clv_model_id,
                   r.next_purchase_on, r.next_purchase_from, r.next_purchase_to, r.next_purchase_status, r.purchase_gap_days, r.next_purchase_model_id,
-                  r.affinity, r.favourite_product, r.affinity_model_id, r.discount_share, r.discount_band, r.discount_counts, r.discount_model_id, $3
+                  r.affinity, r.favourite_product, r.affinity_model_id, r.discount_share, r.discount_band, r.discount_counts, r.discount_model_id,
+                  r.best_channel, r.best_channel_basis, r.channel_rates, r.best_channel_model_id, $3
              FROM jsonb_to_recordset($1::jsonb) AS r(contact_id uuid, p_alive numeric, purchases_12m numeric, value_per_purchase numeric, spend_12m numeric, clv_band text, clv_inputs jsonb, clv_model_id uuid,
                   next_purchase_on date, next_purchase_from date, next_purchase_to date, next_purchase_status text, purchase_gap_days integer, next_purchase_model_id uuid,
-                  affinity jsonb, favourite_product text, affinity_model_id uuid, discount_share numeric, discount_band text, discount_counts jsonb, discount_model_id uuid)`,
+                  affinity jsonb, favourite_product text, affinity_model_id uuid, discount_share numeric, discount_band text, discount_counts jsonb, discount_model_id uuid,
+                  best_channel text, best_channel_basis text, channel_rates jsonb, best_channel_model_id uuid)`,
           [JSON.stringify(rows.slice(index, index + WRITE_BATCH)), data.currency, now],
         );
       }
@@ -299,6 +342,10 @@ export class PredictiveService implements OnModuleInit {
           discount_band: null,
           discount_counts: null,
           discount_model_id: null,
+          best_channel: null,
+          best_channel_basis: null,
+          channel_rates: null,
+          best_channel_model_id: null,
         };
         out.set(id, one);
       }
@@ -351,6 +398,14 @@ export class PredictiveService implements OnModuleInit {
         const value = sensitivityOf(discount.params as DiscountParams, history, data.endDay);
         if (!value) continue;
         Object.assign(row(history.id), { discount_share: value.share.toFixed(3), discount_band: value.band, discount_counts: { purchases: value.purchases, discounted: value.discounted }, discount_model_id: discount.id });
+      }
+    }
+    const channel = models.get('best_channel');
+    if (channel?.outcome === 'fitted') {
+      for (const history of data.channels) {
+        const value = bestChannelOf(channel.params as ChannelParams, history, data.endDay - CHANNEL_WINDOW_DAYS, data.endDay);
+        if (!value) continue;
+        Object.assign(row(history.id), { best_channel: value.channel, best_channel_basis: value.basis, channel_rates: value.rates, best_channel_model_id: channel.id });
       }
     }
     return [...out.values()];
@@ -412,6 +467,8 @@ export class PredictiveService implements OnModuleInit {
         : null;
       const discountBands = (await client.query<{ band: string; n: number }>(`SELECT discount_band AS band, count(*)::int AS n FROM predict.customer_values WHERE discount_band IS NOT NULL GROUP BY discount_band`)).rows;
       const affinityModel = models.get('affinity');
+      // M24-05: how many people each channel is best for (and how many from their own answers).
+      const channelPeople = (await client.query<{ channel: string; n: number; own: number }>(`SELECT best_channel AS channel, count(*)::int AS n, count(*) FILTER (WHERE best_channel_basis = 'person')::int AS own FROM predict.customer_values WHERE best_channel IS NOT NULL GROUP BY best_channel`)).rows;
       return {
         currency,
         models: Object.fromEntries(VALUE_KINDS.map((kind) => [kind, this.modelView(models.get(kind))])),
@@ -423,6 +480,7 @@ export class PredictiveService implements OnModuleInit {
         nextPurchase: { due30: due.due30, overdue: due.overdue, soon },
         affinity: { pairs: affinityModel?.outcome === 'fitted' ? strongestPairs(affinityModel.params as AffinityParams) : [] },
         discount: { bands: { high: 0, medium: 0, low: 0, ...Object.fromEntries(discountBands.map((one) => [one.band, one.n])) } },
+        bestChannel: { people: Object.fromEntries(CHANNELS.map((one) => [one, { people: channelPeople.find((row) => row.channel === one)?.n ?? 0, own: channelPeople.find((row) => row.channel === one)?.own ?? 0 }])) },
         can: { recompute: can(company, 'scores:train'), seeContacts, lookalikes: can(company, 'segments:edit'), campaignForecast: can(company, 'campaigns:view') },
       };
     });
@@ -442,16 +500,17 @@ export class PredictiveService implements OnModuleInit {
       if (!contact || (company.brandIds !== null && !contact.brand_ids.some((id) => company.brandIds!.includes(id)))) throw ApiError.notFound();
       const models = await this.activeModels(client);
       const status = Object.fromEntries(VALUE_KINDS.map((kind) => [kind, models.get(kind)?.outcome ?? null]));
-      if (!contact.profiling) return { profilingConsent: false, models: status, clv: null, nextPurchase: null, affinity: null, discount: null };
+      if (!contact.profiling) return { profilingConsent: false, models: status, clv: null, nextPurchase: null, affinity: null, discount: null, bestChannel: null };
       const row = (
         await client.query<{
           currency: string; p_alive: string | null; purchases_12m: string | null; value_per_purchase: string | null; spend_12m: string | null; clv_band: string | null; clv_inputs: unknown; computed_at: Date;
           next_on: string | null; next_from: string | null; next_to: string | null; next_purchase_status: string | null; purchase_gap_days: number | null;
           affinity: unknown; favourite_product: string | null; affinity_model_id: string | null; discount_share: string | null; discount_band: string | null; discount_counts: { purchases: number; discounted: number } | null;
+          best_channel: Channel | null; best_channel_basis: 'person' | 'company' | null; channel_rates: unknown;
         }>(
           `SELECT currency, p_alive::text, purchases_12m::text, value_per_purchase::text, spend_12m::text, clv_band, clv_inputs, computed_at,
                   next_purchase_on::text AS next_on, next_purchase_from::text AS next_from, next_purchase_to::text AS next_to, next_purchase_status, purchase_gap_days,
-                  affinity, favourite_product, affinity_model_id, discount_share::text, discount_band, discount_counts
+                  affinity, favourite_product, affinity_model_id, discount_share::text, discount_band, discount_counts, best_channel, best_channel_basis, channel_rates
              FROM predict.customer_values WHERE contact_id = $1`,
           [contactId],
         )
@@ -466,6 +525,7 @@ export class PredictiveService implements OnModuleInit {
         nextPurchase: row?.next_on ? { on: row.next_on, from: row.next_from, to: row.next_to, status: row.next_purchase_status, gapDays: row.purchase_gap_days } : null,
         affinity: row?.affinity_model_id ? { favourite: row.favourite_product, suggestions: row.affinity } : null,
         discount: row?.discount_band ? { share: Number(row.discount_share), band: row.discount_band, ...row.discount_counts } : null,
+        bestChannel: row?.best_channel ? { channel: row.best_channel, basis: row.best_channel_basis, rates: row.channel_rates } : null,
       };
     });
   }

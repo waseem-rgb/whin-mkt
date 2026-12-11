@@ -187,3 +187,31 @@ describe('Forecast (M24-04)', () => {
     expect(screen.queryByText('यह तिमाही (2026-Q4)')).toBeNull();
   });
 });
+
+describe('Best channel (M24-05)', () => {
+  it('the tab shows each channel’s rate, the holdout and people per channel; the profile says why', () => {
+    const overview: PredictionsOverview = {
+      ...fitted,
+      models: {
+        ...fitted.models,
+        best_channel: {
+          ...base,
+          outcome: 'fitted',
+          refusal: null,
+          metrics: { people: 300, channels: { email: { sent: 2500, responses: 300, rate: 0.12 }, sms: { sent: 20, responses: 1, rate: 0.05 } }, holdout: { cutoff: '2026-11-11', days: 30, judged: 120, rate: 0.31, baselineRate: 0.12, baseline: 'email' } },
+        },
+      },
+      bestChannel: { people: { email: { people: 180, own: 150 }, whatsapp: { people: 120, own: 110 } } },
+    };
+    renderIn('en', <PredictionsHome overview={overview} timeZone="Asia/Kolkata" grouping="lakh" initialTab="channel" />);
+    expect(screen.getByText('12% (300 of 2,500 messages)')).toBeTruthy();
+    expect(screen.getAllByText('Not rated (fewer than 50 messages)').length).toBe(3);
+    expect(screen.getByText(/were answered 31% of the time for 120 people; always using Email was answered 12%/)).toBeTruthy();
+    expect(screen.getByText('150 from their own answers')).toBeTruthy();
+    const predictions: ContactPredictions = { profilingConsent: true, models: { clv: 'refused' }, clv: null, bestChannel: { channel: 'whatsapp', basis: 'person', rates: { whatsapp: { sent: 6, responses: 4, rate: 0.6 }, email: { sent: 6, responses: 0, rate: 0.06 } } } };
+    renderIn('ar', <ContactPredictionsCard predictions={predictions} timeZone="Asia/Dubai" grouping="international" />);
+    expect(screen.getByText('واتساب')).toBeTruthy();
+    expect(screen.getByText('من تجاوبهم الخاص')).toBeTruthy();
+    expect(screen.getByText('واتساب: تجاوب مع 4 من 6')).toBeTruthy();
+  });
+});

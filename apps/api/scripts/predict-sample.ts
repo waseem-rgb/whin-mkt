@@ -2,8 +2,10 @@
 // predictions on localhost. Adds 300 customers to Lotus Retail (India, INR) with two years of
 // simulated purchases and profiling consent (the last 10 without it), so lifetime value and the other
 // models have enough data. Purchases name a product (kurtas go with dupattas, sarees with blouses…)
-// and every third customer mostly buys with a coupon. Then sign in as the Lotus Owner and press Recompute now on Predictions.
-// Development database only (refused in production); running it again adds nothing.
+// and every third customer mostly buys with a coupon. M24-05: they also get a phone, WhatsApp and SMS
+// consent and 210 days of email / WhatsApp / SMS messages, each answering one channel far more than
+// the others. Then sign in as the Lotus Owner and press Recompute now on Predictions.
+// Development database only (refused in production); running it again adds only what is missing.
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { random, simulateCustomers } from '../src/modules/predictive/simulate.ts';
@@ -24,8 +26,9 @@ async function main(): Promise<void> {
     await client.query('BEGIN');
     await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [LOTUS_ID]);
     if ((await client.query(`SELECT 1 FROM contacts.contacts WHERE last_name = $1 LIMIT 1`, [TAG])).rowCount) {
-      console.log('The prediction samples are already there.');
-      await client.query('ROLLBACK');
+      const added = await addMessages(client);
+      await client.query('COMMIT');
+      console.log(added ? `The prediction samples were there; added ${added} messages and answers.` : 'The prediction samples are already there.');
       return;
     }
     const brand = (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE name = 'Lotus Home'`)).rows[0]!.id;
@@ -51,11 +54,41 @@ async function main(): Promise<void> {
         purchases += 1;
       }
     }
+    const messages = await addMessages(client);
     await client.query('COMMIT');
-    console.log(`Added ${COUNT} sample customers with ${purchases} purchases to Lotus Retail.`);
+    console.log(`Added ${COUNT} sample customers with ${purchases} purchases and ${messages} messages and answers to Lotus Retail.`);
   } finally {
     await client.end();
   }
+}
+
+/** M24-05: phones, WhatsApp / SMS consent and 210 days of messages with answers (once). */
+async function addMessages(client: pg.Client): Promise<number> {
+  if ((await client.query(`SELECT 1 FROM contacts.events WHERE source = 'sample_m24' LIMIT 1`)).rowCount) return 0;
+  const { rows } = await client.query<{ id: string; created_at: Date }>(`SELECT id, created_at FROM contacts.contacts WHERE last_name = $1 ORDER BY first_name`, [TAG]);
+  const channels = ['email', 'whatsapp', 'sms'] as const;
+  const dice = random(2026);
+  const today = Math.floor(Date.now() / DAY);
+  let added = 0;
+  for (const [index, row] of rows.entries()) {
+    await client.query(`UPDATE contacts.contacts SET phone = $2 WHERE id = $1 AND phone IS NULL`, [row.id, `+9198${String(index + 1).padStart(8, '0')}`]);
+    for (const purpose of ['whatsapp', 'sms']) await client.query(`INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at) VALUES ($1, $2, 'given', 'import', $3)`, [row.id, purpose, row.created_at]);
+    // One customer in three each prefers email, WhatsApp or SMS; every tenth has only two messages.
+    const favourite = channels[index % 3]!;
+    for (const channel of channels) {
+      const count = index % 10 === 9 ? (channel === 'email' ? 2 : 0) : channel === 'sms' ? 4 : 6;
+      for (let n = 0; n < count; n += 1) {
+        const at = new Date((today - 1 - Math.floor(dice() * 209)) * DAY + 10 * 3_600_000);
+        await client.query(`INSERT INTO contacts.events (contact_id, type, channel, occurred_at, source, summary) VALUES ($1, 'message_sent', $2, $3, 'sample_m24', '{}')`, [row.id, channel, at]);
+        added += 1;
+        if (dice() < (channel === favourite ? 0.55 : 0.06)) {
+          await client.query(`INSERT INTO contacts.events (contact_id, type, channel, occurred_at, source, summary) VALUES ($1, 'message_clicked', $2, $3, 'sample_m24', '{}')`, [row.id, channel, new Date(at.getTime() + 2 * 3_600_000)]);
+          added += 1;
+        }
+      }
+    }
+  }
+  return added;
 }
 
 await main();
