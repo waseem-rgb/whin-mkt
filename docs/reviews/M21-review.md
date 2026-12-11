@@ -66,17 +66,17 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | M21-01/03 | Major | Public key + known userId reaches an existing person (ingest.service.ts:160-199): events land on the victim's timeline, the attacker's anonymous id is linked to them, and the caller's own consent flags count; real-time segments and journeys can fire | | Open |
-| 2 | M21-04 | Major | Erasure leaves both people's personal data in contacts.merges (survivor_before, merged_before, survivor_after); breaks DPDP/PDPL erasure | | Open |
-| 3 | M21-01 | Major | Public key can exhaust the company's Events API quota: limits count requests not events (100 per batch), no per-IP limit, no limit before key lookup; the server key gets 429 too | | Open |
-| 4 | M21-07 | Minor | Profile summary number check has its own asciiDigits; misses Persian digits and the Arabic separators; reuse westernDigits | | Open |
-| 5 | M21-06 | Minor | Real-time join handlers fire on setImmediate before commit, also on rollback, and twice on retry | | Open |
-| 6 | M21-06 | Minor | Real-time segment joins lost after a delivery backlog over 10 minutes (REALTIME_REPLAY_MS) | | Open |
-| 7 | M21-03 | Minor | Merge from Possible matches runs in 3 transactions; a failure leaves the contacts merged, the suggestion open and no audit entry | | Open |
-| 8 | M21-07 | Minor | Profile summary can be cached stale: a change between reading the facts and the upsert is overwritten | | Open |
-| 9 | M21-01 | Minor | Erasure leaves waiting cdp.events keyed by the person's user_id, and anonymous identifiers with that user_hint | | Open |
-| 10 | M21-01 | Minor | Data source brand not checked against a brand-limited user's brands | | Open |
-| 11 | M21-01 | Nit | onKept is unused; allowed_origins is browser-only (say so in WD-246) | | Open |
+| 1 | M21-01/03 | Major | Public key + known userId reaches an existing person (ingest.service.ts:160-199): events land on the victim's timeline, the attacker's anonymous id is linked to them, and the caller's own consent flags count; real-time segments and journeys can fire | 97bd371 (fix round 1) | Fixed |
+| 2 | M21-04 | Major | Erasure leaves both people's personal data in contacts.merges (survivor_before, merged_before, survivor_after); breaks DPDP/PDPL erasure | a381ed8 (fix round 1) | Fixed |
+| 3 | M21-01 | Major | Public key can exhaust the company's Events API quota: limits count requests not events (100 per batch), no per-IP limit, no limit before key lookup; the server key gets 429 too | 97bd371 (fix round 1) | Fixed |
+| 4 | M21-07 | Minor | Profile summary number check has its own asciiDigits; misses Persian digits and the Arabic separators; reuse westernDigits | dc47436 (fix round 1) | Fixed |
+| 5 | M21-06 | Minor | Real-time join handlers fire on setImmediate before commit, also on rollback, and twice on retry | d87689f (fix round 1) | Fixed |
+| 6 | M21-06 | Minor | Real-time segment joins lost after a delivery backlog over 10 minutes (REALTIME_REPLAY_MS) | d87689f (fix round 1) | Fixed |
+| 7 | M21-03 | Minor | Merge from Possible matches runs in 3 transactions; a failure leaves the contacts merged, the suggestion open and no audit entry | e1bd602 (fix round 1) | Fixed |
+| 8 | M21-07 | Minor | Profile summary can be cached stale: a change between reading the facts and the upsert is overwritten | dc47436 (fix round 1) | Fixed |
+| 9 | M21-01 | Minor | Erasure leaves waiting cdp.events keyed by the person's user_id, and anonymous identifiers with that user_hint | 97bd371 (fix round 1) | Fixed |
+| 10 | M21-01 | Minor | Data source brand not checked against a brand-limited user's brands | 97bd371 (fix round 1) | Fixed |
+| 11 | M21-01 | Nit | onKept is unused; allowed_origins is browser-only (say so in WD-246) | 97bd371 (fix round 1) | Fixed |
 
 ## Decision
 
