@@ -79,6 +79,19 @@ Sign in as the Lotus owner (or a marketer: both have "edit lists" and "see score
 | 4.6 | As the Desert Bloom owner open **Forecast**. | **Not enough data**: "Needs at least 6 complete months of revenue; there are N." No numbers are shown. | | |
 | 4.7 | Record a purchase on a person today, then press **Recompute now** and reopen **Forecast**. | "This quarter so far" includes the new purchase (the forecast is kept for an hour otherwise). | | |
 
+## M24-05 · Best channel per person
+
+The sample customers have no messages; to see a fitted model run `pnpm --filter @whin-mkt/api predict:sample` again after this story (it adds 180 days of email, WhatsApp and SMS messages and answers to them).
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | On **Predictions** press **Recompute now** and open **Best channel**. | **Ready**: the company response rate per channel ("12% (300 of 2,500 messages)"; a channel with fewer than 50 messages says **Not rated**), and the holdout sentence ("In the last 30 days, the channels picked … were answered X% … always using Email was answered Y%"). | | |
+| 5.2 | Read **People by best channel**. | One KPI per channel with how many people it is best for and how many of them come from their own messages. | | |
+| 5.3 | Open a sample customer who answers WhatsApp. | The **Predictions** card shows Best channel "WhatsApp — From their own answers" and, per channel, "answered N of M". | | |
+| 5.4 | Withdraw that person's WhatsApp consent, press **Recompute now**, reopen them. | WhatsApp is no longer their best channel (they cannot be reached on it). | | |
+| 5.5 | Open a person with one or two messages. | Best channel marked "Company's best (too few messages of their own)". | | |
+| 5.6 | As Desert Bloom press **Recompute now** and open **Best channel**. | **Not enough data**: "Needs at least 50 messages on one channel in the last 180 days; the most on any channel is N." | | |
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -88,6 +101,7 @@ Sign in as the Lotus owner (or a marketer: both have "edit lists" and "see score
 | Predictions › Next purchase, Products and discounts tabs | | | | | | | | |
 | Predictions › Lookalikes tab and New lookalike dialog | | | | | | | | |
 | Predictions › Forecast tab (revenue and campaign) | | | | | | | | |
+| Predictions › Best channel tab; Profile › best channel line | | | | | | | | |
 
 ## Sign-off
 

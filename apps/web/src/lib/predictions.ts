@@ -34,14 +34,19 @@ export type NextMetrics = { people: number; typicalGapDays: number; holdout: { c
 export type AffinityMetrics = { customers: number; products: number; holdout: { judged: number; hitRate: number; baselineHitRate: number } };
 export type DiscountMetrics = { purchases: number; discounted: number; companyShare: number; holdout: { cutoff: string; days: number; judged: number; auc: number | null } };
 export type DiscountBand = 'high' | 'medium' | 'low';
+/** M24-05 best channel. */
+export const CHANNELS = ['email', 'whatsapp', 'sms', 'push'] as const;
+export type Channel = (typeof CHANNELS)[number];
+export type ChannelMetrics = { people: number; channels: Partial<Record<Channel, { sent: number; responses: number; rate: number }>>; holdout: { cutoff: string; days: number; judged: number; rate: number; baselineRate: number; baseline: Channel } };
 export type NextStatus = 'upcoming' | 'overdue';
 export type PredictionsOverview = {
   currency: string;
-  models: { clv: ValueModel<ClvMetrics> | null; next_purchase: ValueModel<NextMetrics> | null; affinity: ValueModel<AffinityMetrics> | null; discount: ValueModel<DiscountMetrics> | null };
+  models: { clv: ValueModel<ClvMetrics> | null; next_purchase: ValueModel<NextMetrics> | null; affinity: ValueModel<AffinityMetrics> | null; discount: ValueModel<DiscountMetrics> | null; best_channel?: ValueModel<ChannelMetrics> | null };
   clv: { bands: Record<ClvBand, number>; total12m: string; top: { id: string; name: string | null; spend12m: string; pAlive: number; purchases12m: number; band: ClvBand }[] | null };
   nextPurchase: { due30: number; overdue: number; soon: { id: string; name: string | null; on: string; from: string; to: string; status: NextStatus }[] | null };
   affinity: { pairs: { a: string; b: string; customers: number; lift: number }[] };
   discount: { bands: Record<DiscountBand, number> };
+  bestChannel?: { people: Partial<Record<Channel, { people: number; own: number }>> };
   can: { recompute: boolean; seeContacts: boolean; lookalikes?: boolean; campaignForecast?: boolean };
 };
 export type ContactClv = { currency: string; pAlive: number; purchases12m: number; valuePerPurchase: string; spend12m: string; band: ClvBand; inputs: { x: number; recencyWeeks: number; ageWeeks: number; avgValue: number | null }; computedAt: string };
@@ -52,6 +57,7 @@ export type ContactPredictions = {
   nextPurchase?: { on: string; from: string; to: string; status: NextStatus; gapDays: number } | null;
   affinity?: { favourite: string | null; suggestions: { product: string; score: number; lift: number; because: string[] }[] } | null;
   discount?: { share: number; band: DiscountBand; purchases: number; discounted: number } | null;
+  bestChannel?: { channel: Channel; basis: 'person' | 'company'; rates: Partial<Record<Channel, { sent: number; responses: number; rate: number }>> } | null;
 };
 
 export const CLV_BAND_TONE: Record<ClvBand, Tone> = { top: 'success', middle: 'info', low: 'neutral' };

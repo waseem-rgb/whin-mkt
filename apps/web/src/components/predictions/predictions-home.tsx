@@ -6,14 +6,15 @@ import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { PredictionsOverview } from '@/lib/predictions';
+import { ChannelTab } from './channel-tab';
 import { ForecastTab } from './forecast-tab';
 import { LookalikesTab } from './lookalikes-tab';
 import { NextTab } from './next-tab';
 import { ProductsTab } from './products-tab';
 import { ValueTab } from './value-tab';
 
-type Tab = 'value' | 'next' | 'products' | 'forecast' | 'lookalikes';
-const TABS: readonly Tab[] = ['value', 'next', 'products', 'forecast', 'lookalikes'];
+type Tab = 'value' | 'next' | 'products' | 'channel' | 'forecast' | 'lookalikes';
+const TABS: readonly Tab[] = ['value', 'next', 'products', 'channel', 'forecast', 'lookalikes'];
 
 /**
  * M24: the Predictions page — every model made in-house from the company's own data, with its
@@ -40,6 +41,7 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
     { id: 'value', label: t('predict.tab.value') },
     { id: 'next', label: t('predict.tab.next') },
     { id: 'products', label: t('predict.tab.products') },
+    { id: 'channel', label: t('predict.tab.channel') },
     { id: 'forecast', label: t('predict.tab.forecast') },
     ...(overview.can.lookalikes ? [{ id: 'lookalikes', label: t('predict.tab.lookalikes') }] : []),
   ];
@@ -68,6 +70,9 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
       </TabPanel>
       <TabPanel tabsId="predictions" id="products" selected={tab === 'products'}>
         <ProductsTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />
+      </TabPanel>
+      <TabPanel tabsId="predictions" id="channel" selected={tab === 'channel'}>
+        <ChannelTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />
       </TabPanel>
       <TabPanel tabsId="predictions" id="forecast" selected={tab === 'forecast'}>
         {tab === 'forecast' && <ForecastTab grouping={props.grouping} canCampaign={overview.can.campaignForecast ?? false} />}
