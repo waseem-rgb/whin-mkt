@@ -3427,7 +3427,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M22-03-an-order-counted-once-whatever-its-later",
    "startedAt": "2026-12-11",
