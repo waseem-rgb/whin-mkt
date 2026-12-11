@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 179 of 180 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 179
+**Progress:** 180 of 180 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 180
 
 ## Modules
 
@@ -33,7 +33,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
-| M23 | AI Content Studio 2 | P5 | Fixing | 10/11 | █████████░ 91% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
+| M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -395,4 +395,4 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-08 | Drafts inspired by our best-performing content (retrieval) | Must | M | Done | `story/M23-08-drafts-inspired-by-our-best-performing-c` | 2026-12-11 |
 | M23-09 | Predicted performance score before sending | Must | L | Done | `story/M23-09-predicted-performance-score-before-sendi` | 2026-12-11 |
 | M23-10 | Auto-accessibility: alt text, contrast, readability | Must | M | Done | `story/M23-10-auto-accessibility-alt-text-contrast-rea` | 2026-12-11 |
-| M23-11 | One-click multi-channel campaign kit in under 60 seconds | Must | L | Built | `fix/M23-11-kit-retry-once-masked-briefs-erasure` | 2026-12-11 |
+| M23-11 | One-click multi-channel campaign kit in under 60 seconds | Must | L | Done | `fix/M23-11-kit-retry-once-masked-briefs-erasure` | 2026-12-11 |
