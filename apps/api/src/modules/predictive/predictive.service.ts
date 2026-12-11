@@ -287,7 +287,7 @@ export class PredictiveService implements OnModuleInit {
    * profiling consent, were erased or merged drop out here).
    */
   async runCompany(tenantId: string, now = new Date(), trigger: 'schedule' | 'manual' = 'schedule', by: CompanyContext | null = null): Promise<void> {
-    await this.database.inTenant(tenantId, async (client) => {
+    const pruned = await this.database.inTenant(tenantId, async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':predict:values'))`);
       const data = await this.companyData(client, now);
       const models = await this.activeModels(client);
@@ -316,10 +316,40 @@ export class PredictiveService implements OnModuleInit {
           [JSON.stringify(rows.slice(index, index + WRITE_BATCH)), data.currency, now],
         );
       }
+      return this.pruneLookalikes(client);
     });
+    if (pruned) this.segments.kick();
     // M24-07: segments built on predictions follow the new values.
     const segmentIds = await this.database.inTenant(tenantId, async (client) => (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND rules::text LIKE '%"type": "prediction"%'`)).rows.map((row) => row.id));
     for (const id of segmentIds) await this.segments.recompute(tenantId, id, { events: true }).catch((error: Error) => this.logger.warn(`Prediction segment recompute failed: ${error.message.split('\n')[0]}`));
+  }
+
+  /**
+   * M24-03 (review issue 2): people who are no longer usable (profiling consent withdrawn, erased,
+   * merged or not active) leave every lookalike and its saved list; each lookalike that lost people is audited.
+   */
+  async pruneLookalikes(client: pg.PoolClient): Promise<number> {
+    const { rows } = await client.query<{ lookalike_id: string; list_id: string; name: string; ids: string[] }>(
+      `WITH gone AS (
+         DELETE FROM predict.lookalike_members m
+          WHERE NOT EXISTS (SELECT 1 FROM contacts.contacts c WHERE c.id = m.contact_id AND ${USABLE})
+          RETURNING m.lookalike_id, m.contact_id)
+       SELECT g.lookalike_id, l.list_id, s.name, array_agg(g.contact_id) AS ids
+         FROM gone g JOIN predict.lookalikes l ON l.id = g.lookalike_id JOIN segments.segments s ON s.id = l.list_id
+        GROUP BY g.lookalike_id, l.list_id, s.name`,
+    );
+    let removed = 0;
+    for (const row of rows) {
+      await client.query('DELETE FROM segments.list_members WHERE list_id = $1 AND contact_id = ANY($2::uuid[])', [row.list_id, row.ids]);
+      await this.audit.record(client, {
+        action: 'update',
+        actor: SYSTEM,
+        record: { type: 'contact_list', id: row.list_id, label: row.name },
+        after: { lookalike: 'no_longer_usable_removed', removed: row.ids.length },
+      });
+      removed += row.ids.length;
+    }
+    return removed;
   }
 
   /** Everyone's values with the fitted models. */
