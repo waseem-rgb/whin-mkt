@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 147 of 148 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 147
+**Progress:** 147 of 148 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 147
 
 ## Modules
 
@@ -330,7 +330,7 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | Fixing | `fix/M22-01-reconnect-changes-nothing-until-it-succe` | 2026-12-11 |
+| M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | Built | `fix/M22-01-reconnect-changes-nothing-until-it-succe` | 2026-12-11 |
 | M22-02 | CRM connectors: Salesforce, HubSpot, Zoho; WHIN-CRM live | Must | L | Done | `story/M22-02-crm-connectors-salesforce-hubspot-zoho-w` | 2026-12-11 |
 | M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | Done | `fix/M22-03-an-order-counted-once-whatever-its-later` | 2026-12-11 |
 | M22-04 | Payment connectors: Razorpay and Stripe | Must | L | Done | `fix/M22-04-a-payment-recorded-once-whatever-its-lat` | 2026-12-11 |

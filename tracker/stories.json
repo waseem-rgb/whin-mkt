@@ -3382,7 +3382,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M22-01-reconnect-changes-nothing-until-it-succe",
    "startedAt": "2026-12-11",
