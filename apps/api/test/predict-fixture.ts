@@ -53,9 +53,10 @@ export async function seedBuyers(
         events.push({ id, at: new Date(purchase.day * DAY + 11 * 3_600_000), amount: purchase.amount.toFixed(2), product, coupon });
       });
     });
+    // updated_at is now (the row is new): exports ordered by change time see them last.
     for (const [id, first, last, display, email, created, consent] of contactRows as [string, string, string, string, string, Date, boolean][]) {
       await client.query(
-        `INSERT INTO contacts.contacts (id, first_name, last_name, display_name, email, country, source, brand_ids, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, 'IN', 'manual', $6, $7, $7)`,
+        `INSERT INTO contacts.contacts (id, first_name, last_name, display_name, email, country, source, brand_ids, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, 'IN', 'manual', $6, $7, now())`,
         [id, first, last, display, email, [brandId], created],
       );
       await client.query(`INSERT INTO contacts.consent_records (contact_id, purpose, status, source, occurred_at) VALUES ($1, 'email', 'given', 'manual', $2)`, [id, created]);
