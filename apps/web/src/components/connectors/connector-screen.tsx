@@ -4,6 +4,7 @@ import { Card } from '@whinora/whin-ui';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { ConnectorDetail } from '@/lib/connectors';
 import { Ga4DailyPanel, SegmentGuide } from './analytics-panels';
+import { ChatPanel } from './chat-panel';
 import { ConnectorDetailView } from './connector-detail';
 import { WarehousePanel } from './warehouse-panel';
 
@@ -16,7 +17,7 @@ export function ConnectorScreen(props: { initial: ConnectorDetail; timeZone: str
     <ConnectorDetailView
       initial={props.initial}
       timeZone={props.timeZone}
-      extra={(detail) => (detail.category === 'crm' ? <CrmRules /> : detail.provider === 'ga4' ? <Ga4DailyPanel /> : detail.provider === 'segment' ? <SegmentGuide /> : detail.category === 'warehouse' && detail.status === 'connected' ? <WarehousePanel provider={detail.provider} manage={props.manage} lists={props.lists} timeZone={props.timeZone} /> : null)}
+      extra={(detail) => (detail.category === 'crm' ? <CrmRules /> : detail.provider === 'ga4' ? <Ga4DailyPanel /> : detail.provider === 'segment' ? <SegmentGuide /> : (detail.provider === 'slack' || detail.provider === 'teams') && detail.status === 'connected' ? <ChatPanel provider={detail.provider} providerName={detail.name} mock={detail.mode === 'mock'} manage={props.manage} timeZone={props.timeZone} /> : detail.category === 'warehouse' && detail.status === 'connected' ? <WarehousePanel provider={detail.provider} manage={props.manage} lists={props.lists} timeZone={props.timeZone} /> : null)}
     />
   );
 }

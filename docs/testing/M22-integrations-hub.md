@@ -114,6 +114,21 @@ Result: Pending
 | 7.6 | Sign in as the Lotus **marketer** and open Snowflake. | Readable; no Add, Run now or Delete buttons. | | |
 | 7.7 | As the owner connect **BigQuery** (project id and a service account JSON such as `{"type":"service_account"}`) and **Databricks** (host `https://…` and a token). A non-JSON service account is refused. | Both connected with their own warehouse tables. | | |
 
+## M22-08 · Slack and Teams: alerts, linking, approvals from chat
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | As the Lotus owner open **Settings → Connectors → Slack**, keep **Practice (mock)**, **Connect** and approve the practice consent. | **Connected**. Below the connector details: **Alerts to a channel**, **Your chat account**, **Linked people** and **Practice workspace**. | | |
+| 8.2 | Under **Alerts to a channel** type `#marketing approvals!` and **Save**. Then type `#marketing-approvals`, keep both boxes ticked, **Save**. | The first is refused under the field; the second saves with a toast. | | |
+| 8.3 | Under **Your chat account** press **Make a link code**. | A line such as "In Slack, type `/whin link ABCD2345` · works once, until …" (10 minutes). | | |
+| 8.4 | In **Practice workspace** keep chat user `U0PRACTICE`, type `/whin link` and the code, **Send as this chat user**. | A toast: "Linked. You are … in Lotus Retail." **Linked people** shows you with `U0PRACTICE`. Sending the same code again says the code is wrong or has expired. | | |
+| 8.5 | Make something wait for approval (for example submit a campaign for approval as the marketer), then as the owner press **Send alerts now**. | "1 alerts sent." The practice workspace shows an **Approval** message "Waiting for approval: … (asked by …)" with **Approve** and **Reject**. Pressing **Send alerts now** again sends 0. | | |
+| 8.6 | Change chat user to `U0NOBODY` and press **Approve** on that message. | "Link your account first …". The request is still waiting in the **Inbox**. | | |
+| 8.7 | Sign in as the **marketer** in another browser, open Slack, **Make a link code**; as the owner link it in the practice workspace as `U0MARKETER`; then press **Approve** as `U0MARKETER`. | "Not done: …" (the marketer cannot approve this in the app either). The request is still waiting. | | |
+| 8.8 | Back as `U0PRACTICE` (the owner) press **Approve**. | "Approved: …". In the **Inbox** the request is approved by the owner, with the comment "From Slack"; **Settings → Audit log** shows the approval by the owner and the chat links. | | |
+| 8.9 | Connect **Microsoft Teams** the same way, set channel `Marketing`, link with `link <code>` as `29:practice`, then repeat 8.5 and press **Reject**. | "Rejected: …"; the request is rejected by the owner. | | |
+| 8.10 | In **Linked people** press **Unlink** on your own link; as the viewer open Slack. | The link is gone (audited). The viewer sees the page but no Save, Send alerts now, practice workspace or Unlink on others' links. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -126,4 +141,5 @@ Result: Pending
 | Contact page: Open support tickets | | | | | | | | |
 | GA4 page (daily table) and Segment guide | | | | | | | | |
 | Warehouse page (tables, models, audiences, add form) | | | | | | | | |
+| Slack / Teams panels (alerts, link code, linked people, practice workspace) | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

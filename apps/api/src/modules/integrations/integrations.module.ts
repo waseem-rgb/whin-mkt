@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
+import { InboxModule } from '../inbox/inbox.module.js';
+import { HubChatController } from './hub/hub-chat.controller.js';
+import { HubChatService } from './hub/hub-chat.service.js';
 import { HubController, HubWebhookController } from './hub/hub.controller.js';
 import { HubRecordsService } from './hub/hub-records.service.js';
 import { HubSyncService } from './hub/hub-sync.service.js';
@@ -22,9 +25,9 @@ import { IntegrationsService } from './integrations.service.js';
  * object handlers to HubRecordsService and HubSyncService.
  */
 @Module({
-  imports: [CountryPacksModule],
-  controllers: [IntegrationsController, HubController, HubWebhookController, HubTicketsController, HubAnalyticsController, HubWarehouseController],
-  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService, HubCrmService, HubCommerceService, HubSupportService, HubAnalyticsService, HubWarehouseService],
+  imports: [CountryPacksModule, InboxModule],
+  controllers: [IntegrationsController, HubController, HubWebhookController, HubTicketsController, HubAnalyticsController, HubWarehouseController, HubChatController],
+  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService, HubCrmService, HubCommerceService, HubSupportService, HubAnalyticsService, HubWarehouseService, HubChatService],
   exports: [IntegrationsService, HubService, HubRecordsService, HubSyncService],
 })
 export class IntegrationsModule {}

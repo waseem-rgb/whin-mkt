@@ -53,6 +53,11 @@ describe('M22-02 CRM connectors', () => {
 
   afterAll(async () => {
     await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'hub.%'`));
+    // The WHIN-CRM link made here goes, so the M00-10 tests start with no link whatever the order.
+    await asAdmin(async (db) => {
+      await db.query(`DELETE FROM integrations.inbox_events WHERE connection_id IN (SELECT id FROM integrations.connections WHERE tenant_id = $1 AND system = 'crm')`, [LOTUS_ID]);
+      await db.query(`DELETE FROM integrations.connections WHERE tenant_id = $1 AND system = 'crm'`, [LOTUS_ID]);
+    });
     await app?.close();
     await new Promise((resolve) => fake.close(resolve));
   });

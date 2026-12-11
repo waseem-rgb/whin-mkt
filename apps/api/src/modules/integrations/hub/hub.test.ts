@@ -213,7 +213,7 @@ describe('M22-01 connector framework', () => {
     expect((await owner.post('/v1/connectors/hubspot/oauth/start').send({ mode: 'live' }).expect(409)).body.error.code).toBe('hub_region_not_allowed');
     await asAdmin((db) => db.query('UPDATE tenant.companies SET providers_outside_region = true WHERE id = $1', [LOTUS_ID]));
     expect((await owner.post('/v1/connectors/hubspot/oauth/start').send({ mode: 'live' }).expect(409)).body.error.code).toBe('hub_live_app_missing');
-    expect((await owner.post('/v1/connectors/slack/oauth/start').send({ mode: 'mock' }).expect(409)).body.error.code).toBe('hub_connector_not_ready');
+    await owner.post('/v1/connectors/no_such_app/oauth/start').send({ mode: 'mock' }).expect(404);
   });
 
   it('disconnect erases the credentials and the webhook secret; audited', async () => {

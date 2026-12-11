@@ -167,6 +167,11 @@ export const COUNT_KEYS: Record<string, MessageKey> = {
   unchanged: 'hub.count.unchanged',
   added: 'hub.count.added',
   removed: 'hub.count.removed',
+  ignored: 'hub.count.ignored',
+  refused: 'hub.count.refused',
+  linked: 'hub.count.linked',
+  approved: 'hub.count.approved',
+  rejected: 'hub.count.rejected',
 };
 
 export const LOCATION_KEYS: Record<string, MessageKey> = {
@@ -232,3 +237,10 @@ export const MATCH_KEYS: Record<MatchOn, MessageKey> = {
   phone: 'hub.warehouse.match.phone',
   user_id: 'hub.warehouse.match.userId',
 };
+
+// ------------------------------------------------------------------ M22-08: Slack and Teams
+
+export type ChatSettings = { channel: string | null; approvals: boolean; syncFailures: boolean };
+export type ChatLink = { id: string; userName: string; chatUserId: string; linkedAt: string; mine: boolean };
+export type ChatMessage = { id: string; kind: 'approval' | 'sync_failed' | 'reply'; channel: string | null; to: string | null; text: string; at: string; actions: { decision: 'approve' | 'reject'; token: string }[] };
+export type ChatView = { settings: ChatSettings; links: ChatLink[]; linked: boolean; messages: ChatMessage[] };

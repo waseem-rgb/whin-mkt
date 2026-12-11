@@ -514,6 +514,9 @@ export class HubService {
         [row.id, company.userId],
       );
       await client.query(`UPDATE integrations.hub_sync_runs SET status = 'failed', error_code = 'not_configured', finished_at = now() WHERE connection_id = $1 AND status IN ('waiting', 'retrying')`, [row.id]);
+      // M22-08: chat links and unused link codes go with the connection.
+      await client.query('DELETE FROM integrations.chat_links WHERE connection_id = $1', [row.id]);
+      await client.query('DELETE FROM integrations.chat_link_codes WHERE connection_id = $1', [row.id]);
       await this.audit.record(client, { action: 'delete', record: { type: 'connector', id: row.id, label: provider.name }, before: { status: row.status, mode: row.mode, keyEnding: row.credential_last4 }, after: { status: 'not_connected', credentials: 'erased' } });
     });
     return this.detail(company, provider.id);
