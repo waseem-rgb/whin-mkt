@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 159 of 166 stories done (96%) · To do: 6 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 159
+**Progress:** 160 of 166 stories done (96%) · To do: 6 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 160
 
 ## Modules
 
@@ -32,7 +32,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
-| M23 | AI Content Studio 2 | P5 | Building | 4/11 | ████░░░░░░ 36% | — | [guide](../docs/testing/M23-content-studio-2.md) |
+| M23 | AI Content Studio 2 | P5 | Building | 5/11 | █████░░░░░ 45% | — | [guide](../docs/testing/M23-content-studio-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -367,7 +367,7 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-02 | Product descriptions from the catalogue | Must | M | Done | `story/M23-02-product-descriptions-from-the-catalogue` | 2026-12-11 |
 | M23-03 | Images: generate, edit, resize to every ad format, brand checker | Must | L | Done | `story/M23-03-images-generate-edit-resize-to-every-ad-` | 2026-12-11 |
 | M23-04 | Short video: reels, UGC-style ads and animated banners | Must | L | Done | `story/M23-04-short-video-reels-ugc-style-ads-and-anim` | 2026-12-11 |
-| M23-05 | Voice-overs in many languages | Must | M | Built | `story/M23-05-voice-overs-in-many-languages` |  |
+| M23-05 | Voice-overs in many languages | Must | M | Done | `story/M23-05-voice-overs-in-many-languages` | 2026-12-11 |
 | M23-06 | Channel variants from one master message | Must | M | To do |  |  |
 | M23-07 | More Indian languages with cultural adaptation | Must | M | To do |  |  |
 | M23-08 | Drafts inspired by our best-performing content (retrieval) | Must | M | To do |  |  |
