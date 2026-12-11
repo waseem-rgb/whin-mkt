@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 130 of 130 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 130
+**Progress:** 129 of 130 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 129
 
 ## Modules
 
@@ -28,7 +28,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M17 | Autopilot and advanced AI [16] | P3 | In review | 4/4 | ██████████ 100% | [review](../docs/reviews/M17-review.md) | [guide](../docs/testing/M17-autopilot-and-advanced-ai.md) |
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
-| M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
+| M25 | Ask your data and insights | P5 | Fixing | 8/9 | █████████░ 89% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -299,7 +299,7 @@ Ask any marketing question in English, Hindi or Arabic and get a trusted answer 
 | --- | --- | --- | --- | --- | --- | --- |
 | M25-01 | Ask your data in plain English, Hindi or Arabic | Must | M | Done | `fix/M25-01-ai-chip-with-confidence-on-how-the-quest` | 2026-12-11 |
 | M25-02 | Semantic layer: trusted metric definitions | Must | M | Done | `story/M25-02-semantic-layer-trusted-metric-definition` | 2026-12-10 |
-| M25-03 | Safe text-to-SQL with show working | Must | L | Done | `fix/M25-03-checker-refuses-unknown-relations-qualif` | 2026-12-10 |
+| M25-03 | Safe text-to-SQL with show working | Must | L | Fixing | `fix/M25-03-query-memory-temp-file-and-answer-size-l` | 2026-12-10 |
 | M25-04 | Answers as text, chart and table; dashboards; follow-ups | Must | M | Done | `story/M25-04-answers-as-text-chart-and-table-dashboar` | 2026-12-10 |
 | M25-05 | Scheduled AI reports to Inbox, email, Slack and WhatsApp | Must | M | Done | `fix/M25-05-schedulers-use-registerloop-and-claim-ea` | 2026-12-10 |
 | M25-06 | Daily AI briefing (text and listen) | Must | M | Done | `fix/M25-06-number-check-reads-arabic-indic-persian-` | 2026-12-10 |
