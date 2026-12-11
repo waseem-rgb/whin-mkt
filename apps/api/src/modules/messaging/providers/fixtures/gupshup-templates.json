@@ -1,0 +1,4 @@
+{"status":"success","templates":[
+ {"id":"6b1ce3a2-31a4-4a7c-9d57-1c5b6b2f4d10","elementName":"diwali_offer_2026","languageCode":"en","category":"MARKETING","status":"APPROVED","templateType":"TEXT"},
+ {"id":"9f0e2c11-8b7d-4c1e-a2b3-0c7d5e6f7a81","elementName":"order_update","languageCode":"hi","category":"UTILITY","status":"PENDING","templateType":"TEXT"},
+ {"id":"1a2b3c4d-0000-4000-8000-00000000abcd","elementName":"old_promo","languageCode":"en","category":"MARKETING","status":"REJECTED","templateType":"TEXT"}]}

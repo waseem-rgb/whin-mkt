@@ -127,7 +127,7 @@ export type ProviderInput = {
   secrets: ProviderSecrets | undefined;
 };
 
-const SECRET_KEYS: (keyof ProviderSecrets)[] = ['accessToken', 'appSecret', 'verifyToken', 'authToken'];
+const SECRET_KEYS: (keyof ProviderSecrets)[] = ['accessToken', 'appSecret', 'verifyToken', 'authToken', 'apiKey', 'authKey'];
 
 export function parseProvider(channel: MessagingChannel, body: unknown): ProviderInput {
   const input = asObject(body);
@@ -141,7 +141,7 @@ export function parseProvider(channel: MessagingChannel, body: unknown): Provide
 
   const raw = asObject(input.settings);
   const settings: ProviderSettings = {};
-  const text = (key: 'phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid', pattern: RegExp) => {
+  const text = (key: 'phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid' | 'appName' | 'appId' | 'sourceNumber' | 'integratedNumber', pattern: RegExp) => {
     const value = raw[key];
     if (value === undefined || value === null || value === '') return;
     if (typeof value !== 'string' || !pattern.test(value.trim())) problems.push({ field: `settings.${key}`, code: 'field_invalid' });
@@ -156,6 +156,13 @@ export function parseProvider(channel: MessagingChannel, body: unknown): Provide
     text('accountSid', /^AC[0-9a-fA-F]{32}$/);
     text('messagingServiceSid', /^MG[0-9a-fA-F]{32}$/);
   }
+  // M20-02 / M20-03: Gupshup (app name and id, the app's WhatsApp number) and MSG91 (the integrated number).
+  if (provider === 'gupshup') {
+    text('appName', /^[A-Za-z0-9_.-]{2,60}$/);
+    text('appId', /^[A-Za-z0-9-]{2,60}$/);
+    text('sourceNumber', /^\+?[1-9][0-9]{6,14}$/);
+  }
+  if (provider === 'msg91') text('integratedNumber', /^\+?[1-9][0-9]{6,14}$/);
   if (provider === 'mock' && raw.simulateFailure !== undefined) {
     if (typeof raw.simulateFailure !== 'boolean') problems.push({ field: 'settings.simulateFailure', code: 'field_invalid' });
     else if (raw.simulateFailure) settings.simulateFailure = true;

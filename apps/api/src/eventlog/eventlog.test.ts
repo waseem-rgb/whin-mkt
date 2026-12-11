@@ -112,6 +112,11 @@ describe('event log and subscribers (M19-03)', () => {
       for (let n = 1; n <= 3; n++) await log.publish(client, LOTUS_ID, { name: 'test.flaky', properties: { n }, source: 'test' });
     });
     failing = 1;
+    // Parallel test files keep transactions open: wait until the three events are deliverable (M20 fix: no flake).
+    for (let round = 0; round < 100 && received.filter((item) => item.sub === 'test.good' && item.event.name === 'test.flaky').length < 3; round += 1) {
+      await log.deliver(['test.good']);
+      if (received.filter((item) => item.sub === 'test.good' && item.event.name === 'test.flaky').length < 3) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     const now = new Date();
     await log.deliver(['test.good', 'test.flaky'], now);
     expect(received.filter((item) => item.sub === 'test.good' && item.event.name === 'test.flaky')).toHaveLength(3);

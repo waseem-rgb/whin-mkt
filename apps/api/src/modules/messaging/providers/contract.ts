@@ -61,7 +61,8 @@ export function adapterContract(name: string, adapter: MessagingAdapter, fixture
       const f = fixtures();
       const now = new Date();
       expect(adapter.verifyWebhook(f.statusWebhook, f.keys, now)).toEqual({ ok: true });
-      expect(adapter.verifyWebhook({ ...f.statusWebhook, rawBody: `${f.statusWebhook.rawBody} ` }, f.keys, now).ok).toBe(false);
+      // M20-02: providers that do not sign bodies prove themselves with our token in the address (WD-304).
+      if (adapter.webhookAuth !== 'token') expect(adapter.verifyWebhook({ ...f.statusWebhook, rawBody: `${f.statusWebhook.rawBody} ` }, f.keys, now).ok).toBe(false);
       expect(adapter.verifyWebhook({ ...f.statusWebhook, headers: { 'content-type': 'application/json' } }, f.keys, now).ok).toBe(false);
       expect(adapter.verifyWebhook(f.statusWebhook, { sharedSecret: 'another-secret-xyz', appSecret: 'another-secret-xyz', authToken: 'another-secret-xyz' }, now).ok).toBe(false);
     });

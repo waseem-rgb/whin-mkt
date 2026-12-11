@@ -29,7 +29,7 @@ import { DltTemplatesCard, RateCardCard, SmsSenderCard } from './sms-registratio
 import { WhatsAppNumbersCard, WhatsAppRepliesCard } from './whatsapp-numbers';
 
 export type MessagingChannel = 'whatsapp' | 'sms';
-export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio';
+export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio' | 'gupshup' | 'msg91';
 export type ProviderRole = 'primary' | 'failover';
 export type MessagingRate = { country: string; category: string; price: string; currency: string };
 export type MessagingProviderView = {
@@ -37,7 +37,7 @@ export type MessagingProviderView = {
   role: ProviderRole;
   provider: MessagingProvider;
   mode: 'mock' | 'live';
-  settings: Partial<{ phoneNumberId: string; wabaId: string; apiVersion: string; accountSid: string; messagingServiceSid: string; simulateFailure: boolean }>;
+  settings: Partial<{ phoneNumberId: string; wabaId: string; apiVersion: string; accountSid: string; messagingServiceSid: string; appName: string; appId: string; sourceNumber: string; integratedNumber: string; simulateFailure: boolean }>;
   secretLast4: string | null;
   webhookUrl: string;
   status: 'not_connected' | 'connected' | 'failed';
@@ -75,11 +75,14 @@ type MessageRow = {
   createdAt: string;
 };
 
-const PROVIDERS: Record<MessagingChannel, MessagingProvider[]> = { whatsapp: ['mock', 'meta_cloud'], sms: ['mock', 'twilio'] };
-const FIELDS: Record<MessagingProvider, { settings: ('phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid')[]; secrets: string[] }> = {
+// M20-02 / M20-03: Gupshup and MSG91 for India.
+const PROVIDERS: Record<MessagingChannel, MessagingProvider[]> = { whatsapp: ['mock', 'meta_cloud', 'gupshup', 'msg91'], sms: ['mock', 'twilio', 'msg91', 'gupshup'] };
+const FIELDS: Record<MessagingProvider, { settings: ('phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid' | 'appName' | 'appId' | 'sourceNumber' | 'integratedNumber')[]; secrets: string[] }> = {
   mock: { settings: [], secrets: [] },
   meta_cloud: { settings: ['phoneNumberId', 'wabaId', 'apiVersion'], secrets: ['accessToken', 'appSecret', 'verifyToken'] },
   twilio: { settings: ['accountSid', 'messagingServiceSid'], secrets: ['authToken'] },
+  gupshup: { settings: ['appName', 'appId', 'sourceNumber'], secrets: ['apiKey'] },
+  msg91: { settings: ['integratedNumber'], secrets: ['authKey'] },
 };
 const CATEGORIES: Record<MessagingChannel, string[]> = {
   whatsapp: ['marketing', 'utility', 'authentication', 'service'],

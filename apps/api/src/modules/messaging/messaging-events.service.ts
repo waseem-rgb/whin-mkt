@@ -7,6 +7,7 @@
 // - Inbound messages go to the STOP / START keyword check (M01-08, InboundKeywordsService): STOP
 //   withdraws that channel's consent at once. Replies are kept (M07-01) and open their conversation
 //   in the shared inbox (M07-04).
+import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
@@ -51,6 +52,7 @@ export class MessagingEventsService {
     @Inject(WhatsAppNumbersService) private readonly numbers: WhatsAppNumbersService,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(ConversationsService) private readonly conversations: ConversationsService,
+    @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
   ) {}
 
   private async configRow(configId: string): Promise<ConfigRow | null> {
@@ -138,11 +140,17 @@ export class MessagingEventsService {
         );
         const id = rows[0]?.id ?? null;
         if (id && event.type !== 'inbound' && event.messageId) {
-          await client.query(
+          const updated = await client.query<{ id: string; contact_id: string | null }>(
             `UPDATE messaging.messages SET status = $2, failure = CASE WHEN $2 = 'failed' THEN coalesce(failure, 'provider_reported_failure') ELSE failure END, updated_at = now()
-              WHERE provider_message_id = $1 AND config_id = $3 AND (CASE status WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END) < $4`,
+              WHERE provider_message_id = $1 AND config_id = $3 AND (CASE status WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END) < $4
+              RETURNING id, contact_id`,
             [event.messageId, event.type, config.id, RANK[event.type]],
           );
+          // M20-02 / M20-03: delivered, read and failed reach the person's timeline (and the event log as whatsapp.delivered, sms.failed…).
+          const message = updated.rows[0];
+          if (message?.contact_id && (event.type === 'delivered' || event.type === 'read' || event.type === 'failed')) {
+            await this.contactEvents.record(client, { contactId: message.contact_id, type: `message_${event.type}`, channel: config.channel, summary: { message: message.id, ...(event.error ? { error: event.error.slice(0, 120) } : {}) }, source: config.channel });
+          }
         }
         return id;
       });

@@ -82,5 +82,15 @@
   "sending.person.zoneHelp": "For example Asia/Dubai or Asia/Kolkata. Leave empty to use their country's.",
   "sending.person.zoneInvalid": "This is not a time zone name. Use one like Asia/Dubai.",
   "sending.person.saveZone": "Save time zone",
-  "sending.person.saved": "Time zone saved."
+  "sending.person.saved": "Time zone saved.",
+  "messaging.provider.gupshup": "Gupshup",
+  "messaging.provider.msg91": "MSG91",
+  "settings.dataRegion.provider.gupshup": "Gupshup",
+  "settings.dataRegion.provider.msg91": "MSG91",
+  "messaging.field.appName": "App name (Gupshup user id for SMS)",
+  "messaging.field.appId": "App id",
+  "messaging.field.sourceNumber": "The app's WhatsApp number",
+  "messaging.field.integratedNumber": "Integrated WhatsApp number",
+  "messaging.field.apiKey": "API key (or SMS password)",
+  "messaging.field.authKey": "Auth key"
 }

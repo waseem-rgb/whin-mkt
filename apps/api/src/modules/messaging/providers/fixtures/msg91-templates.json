@@ -1,0 +1,3 @@
+{"status":"success","data":[
+ {"name":"diwali_offer_2026","languages":[{"id":"1009876543210001","language":"en","status":"APPROVED","category":"MARKETING"},{"id":"1009876543210002","language":"hi","status":"PENDING","category":"MARKETING"}]},
+ {"name":"order_update","languages":[{"id":"1009876543210003","language":"en","status":"APPROVED","category":"UTILITY"}]}]}
