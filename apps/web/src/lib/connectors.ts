@@ -185,3 +185,27 @@ export function countsText(t: (key: MessageKey, values?: Record<string, string |
     })
     .join(' — ');
 }
+
+// ------------------------------------------------------------------ M22-05: support tickets
+
+export type TicketStatus = 'open' | 'pending' | 'solved' | 'closed';
+export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type ContactTickets = {
+  connected: boolean;
+  items: { provider: string; providerName: string; id: string; subject: string; status: TicketStatus; priority: TicketPriority | null; openedAt: string; updatedAt: string }[];
+  solvedLast90Days: number;
+};
+
+export const TICKET_STATUS_KEYS: Record<TicketStatus, MessageKey> = {
+  open: 'hub.tickets.status.open',
+  pending: 'hub.tickets.status.pending',
+  solved: 'hub.tickets.status.solved',
+  closed: 'hub.tickets.status.closed',
+};
+export const TICKET_TONES: Record<TicketStatus, 'neutral' | 'info' | 'success' | 'warning'> = { open: 'info', pending: 'warning', solved: 'success', closed: 'neutral' };
+export const PRIORITY_KEYS: Record<TicketPriority, MessageKey> = {
+  low: 'hub.tickets.priority.low',
+  normal: 'hub.tickets.priority.normal',
+  high: 'hub.tickets.priority.high',
+  urgent: 'hub.tickets.priority.urgent',
+};

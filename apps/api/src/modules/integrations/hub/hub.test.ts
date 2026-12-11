@@ -95,8 +95,9 @@ describe('M22-01 connector framework', () => {
     expect(second.counts!.contacts!.created ?? 0).toBe(0);
     expect(second.counts!.deal_stages).toEqual({ received: 0 });
     const audit = (await asAdmin((db) => db.query(`SELECT actor_type, after FROM audit.entries WHERE tenant_id = $1 AND record_type = 'connector' AND action = 'sync' ORDER BY occurred_at`, [LOTUS_ID]))).rows;
-    expect(audit[0].after).toMatchObject({ result: 'done', 'contacts.created': 4 });
-    expect(audit[1].actor_type).toBe('user');
+    // Both runs can share a timestamp, so look the entries up by content rather than by order.
+    expect(audit.map((entry) => entry.after)).toContainEqual(expect.objectContaining({ result: 'done', 'contacts.created': 4 }));
+    expect(audit.map((entry) => entry.actor_type)).toContain('user');
   });
 
   it('retries a temporary failure with the job queue; a refused credential stops at once', async () => {
@@ -212,7 +213,7 @@ describe('M22-01 connector framework', () => {
     expect((await owner.post('/v1/connectors/hubspot/oauth/start').send({ mode: 'live' }).expect(409)).body.error.code).toBe('hub_region_not_allowed');
     await asAdmin((db) => db.query('UPDATE tenant.companies SET providers_outside_region = true WHERE id = $1', [LOTUS_ID]));
     expect((await owner.post('/v1/connectors/hubspot/oauth/start').send({ mode: 'live' }).expect(409)).body.error.code).toBe('hub_live_app_missing');
-    expect((await owner.post('/v1/connectors/zendesk/oauth/start').send({ mode: 'mock', values: { subdomain: 'lotus' } }).expect(409)).body.error.code).toBe('hub_connector_not_ready');
+    expect((await owner.post('/v1/connectors/slack/oauth/start').send({ mode: 'mock' }).expect(409)).body.error.code).toBe('hub_connector_not_ready');
   });
 
   it('disconnect erases the credentials and the webhook secret; audited', async () => {

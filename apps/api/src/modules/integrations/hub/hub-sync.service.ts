@@ -285,7 +285,8 @@ export class HubSyncService implements OnModuleInit {
       if (row.mode !== 'mock') throw new ApiError(409, 'integration_mock_only');
       const count = Number((await client.query<{ n: string }>('SELECT count(*) AS n FROM integrations.hub_mock_objects WHERE provider = $1', [provider.id])).rows[0]!.n);
       const currency = (await client.query<{ currency: string }>('SELECT currency FROM tenant.companies WHERE id = $1', [company.tenantId])).rows[0]?.currency ?? 'INR';
-      const made = builder({ provider: provider.id, seed: seedOf(company.tenantId, provider.id), now, currency, count });
+      const reuseEmails = (await client.query<{ email: string }>(`SELECT email FROM contacts.contacts WHERE status = 'active' AND email IS NOT NULL AND erased_at IS NULL ORDER BY seq LIMIT 2`)).rows.map((one) => one.email);
+      const made = builder({ provider: provider.id, seed: seedOf(company.tenantId, provider.id), now, currency, count, reuseEmails });
       for (const record of made.records) {
         await client.query(
           `INSERT INTO integrations.hub_mock_objects (provider, object, external_id, data) VALUES ($1, $2, $3, $4)

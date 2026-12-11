@@ -179,6 +179,21 @@ function storeTopic(topicHeader: string, split: RegExp): WebhookParser {
 export const WEBHOOK_PARSERS: Record<string, WebhookParser> = {
   shopify: storeTopic('x-shopify-topic', /\//),
   woocommerce: storeTopic('x-wc-webhook-topic', /\./),
+  freshdesk: envelope({ ticket: 'tickets' }),
+  // Zendesk event webhooks: `{ type: "zen:event-type:ticket.<what>", id, detail: { id, … } }`.
+  zendesk: (body) => {
+    if (!isObject(body) || typeof body.type !== 'string' || !isObject(body.detail)) return null;
+    const id = idText(body.detail.id);
+    if (!id) return null;
+    return { eventId: idText(body.id), topic: body.type.slice(0, 80), items: body.type.includes(':ticket.') ? [{ object: 'tickets', id }] : [] };
+  },
+  // Intercom: `{ type: "notification_event", topic: "ticket.created", id, data: { item: { type, id } } }`.
+  intercom: (body) => {
+    if (!isObject(body) || typeof body.topic !== 'string' || !isObject(body.data) || !isObject(body.data.item)) return null;
+    const id = idText(body.data.item.id);
+    if (!id) return null;
+    return { eventId: idText(body.id), topic: body.topic.slice(0, 80), items: body.topic.startsWith('ticket.') ? [{ object: 'tickets', id }] : [] };
+  },
   // Razorpay: `{ event: "payment.captured", payload: { payment: { entity } } }` (refund.* the same).
   razorpay: (body) => {
     if (!isObject(body) || typeof body.event !== 'string' || !isObject(body.payload)) return null;

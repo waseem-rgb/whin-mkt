@@ -202,7 +202,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: 'zendesk',
     location: 'us',
     oauth: { authorizeUrl: 'https://{subdomain}.zendesk.com/oauth/authorizations/new', tokenUrl: 'https://{subdomain}.zendesk.com/oauth/tokens', scopes: ['read'] },
-    ready: false,
+    ready: true,
   },
   {
     id: 'freshdesk',
@@ -216,7 +216,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     objects: [{ key: 'tickets', kind: 'ticket', direction: 'in' }],
     webhook: 'whinora',
     location: 'unknown',
-    ready: false,
+    ready: true,
   },
   {
     id: 'intercom',
@@ -228,7 +228,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: 'intercom',
     location: 'us',
     oauth: { authorizeUrl: 'https://app.intercom.com/oauth', tokenUrl: 'https://api.intercom.io/auth/eagle/token', scopes: [] },
-    ready: false,
+    ready: true,
   },
   // ------------------------------------------------------------------ Analytics (M22-06)
   {
