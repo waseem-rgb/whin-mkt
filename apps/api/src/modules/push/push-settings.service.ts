@@ -19,6 +19,9 @@ import { objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { lastFour, SecretBox } from '../integrations/secret-box.js';
 import { generateVapidKeys } from './push-crypto.js';
+import { type ApnsEnvironment, apnsProviderToken, fcmAssertion, parseServiceAccount, type ServiceAccount } from './app-push.js';
+import { LiveSendingService } from '../channels/live-sending.service.js';
+import { createPrivateKey } from 'node:crypto';
 import { PUSH_DELIVERY, type PushDelivery } from './push-delivery.js';
 
 export type SettingsRow = {
@@ -39,6 +42,8 @@ export type SettingsRow = {
   apns_bundle_id: string | null;
   apns_key_encrypted: string | null;
   apns_key_last4: string | null;
+  fcm_client_email: string | null;
+  apns_environment: ApnsEnvironment;
   prompt: Partial<Record<'en' | 'ar' | 'hi', { title?: string; text?: string }>>;
   updated_at: Date;
 };
@@ -50,8 +55,8 @@ export type PushSettingsView = {
   mode: 'mock' | 'live';
   liveAllowed: boolean;
   web: { publicKey: string | null; subject: string | null; createdAt: string | null };
-  fcm: { projectId: string | null; keyEnding: string | null };
-  apns: { keyId: string | null; teamId: string | null; bundleId: string | null; keyEnding: string | null };
+  fcm: { projectId: string | null; keyEnding: string | null; clientEmail: string | null };
+  apns: { keyId: string | null; teamId: string | null; bundleId: string | null; keyEnding: string | null; environment: ApnsEnvironment };
   prompt: SettingsRow['prompt'];
   subscribers: { active: number; unsubscribed: number };
   subscribeUrl: string | null;
@@ -68,6 +73,7 @@ export class PushSettingsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(PUSH_DELIVERY) private readonly delivery: PushDelivery,
+    @Inject(LiveSendingService) private readonly liveSending: LiveSendingService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
   }
@@ -80,6 +86,55 @@ export class PushSettingsService {
   vapidOf(row: SettingsRow): { publicKey: string; privateKey: string; subject: string } | null {
     if (!row.vapid_public_key || !row.vapid_private_encrypted) return null;
     return { publicKey: row.vapid_public_key, privateKey: this.box.open(row.vapid_private_encrypted, this.context(row, 'vapid')), subject: row.vapid_subject ?? `mailto:push@${new URL(this.config.webOrigin).hostname}` };
+  }
+
+  /** M20-04: the brand's FCM service account and APNs key, opened (the sender and the connection test only). */
+  appKeysOf(row: SettingsRow): { fcm: ServiceAccount | null; apns: { keyId: string; teamId: string; bundleId: string; key: string; environment: ApnsEnvironment } | null } {
+    const fcm = row.fcm_key_encrypted ? parseServiceAccount(this.box.open(row.fcm_key_encrypted, this.context(row, 'fcm'))) : null;
+    const apns =
+      row.apns_key_encrypted && row.apns_key_id && row.apns_team_id && row.apns_bundle_id
+        ? { keyId: row.apns_key_id, teamId: row.apns_team_id, bundleId: row.apns_bundle_id, key: this.box.open(row.apns_key_encrypted, this.context(row, 'apns')), environment: row.apns_environment }
+        : null;
+    return { fcm, apns };
+  }
+
+  /**
+   * POST …/:brandId/test { platform: android | ios } (M20-04). Practice: the saved key signs a token
+   * on this computer (proves the key is whole). Live (mode live, the company's Live sending on,
+   * PUSH_PROVIDER_LIVE=on): FCM exchanges the token with Google; APNs has no sign-in call, so the
+   * signed provider token is the test. Audited.
+   */
+  async testConnection(company: CompanyContext, brandId: string, body: unknown, now = new Date()): Promise<{ platform: 'android' | 'ios'; ok: boolean; mode: 'practice' | 'live'; code: string | null }> {
+    if (!can(company, 'integrations:manage')) throw ApiError.forbidden();
+    const { platform } = objectWithOnly(body ?? {}, ['platform']);
+    if (platform !== 'android' && platform !== 'ios') throw ApiError.invalidFields([{ field: 'platform', code: 'invalid_choice' }]);
+    const row = await this.database.inTenant(company.tenantId, async (client) => {
+      const brand = await this.brand(client, company, brandId);
+      return { brand, row: await this.row(client, brand.id) };
+    });
+    const keys = row.row ? this.appKeysOf(row.row) : { fcm: null, apns: null };
+    let code: string | null = null;
+    let mode: 'practice' | 'live' = 'practice';
+    if (platform === 'android' && !keys.fcm) code = 'push_keys_missing';
+    if (platform === 'ios' && !keys.apns) code = 'push_keys_missing';
+    if (!code) {
+      try {
+        if (platform === 'android') fcmAssertion(keys.fcm!, now);
+        else apnsProviderToken(keys.apns!.keyId, keys.apns!.teamId, keys.apns!.key, now);
+      } catch {
+        code = 'push_key_unusable';
+      }
+    }
+    if (!code && row.row?.mode === 'live') {
+      mode = 'live';
+      if (!(await this.liveSending.allowed(company.tenantId))) code = 'live_sending_off';
+      else if (!this.delivery.liveAllowed()) code = 'live_calls_off';
+      else if (platform === 'android' && !(await this.delivery.fcmAccessToken(keys.fcm!, now))) code = 'provider_rejected';
+    }
+    await this.database.inTenant(company.tenantId, (client) =>
+      this.audit.record(client, { action: 'test', record: { type: 'push_settings', id: row.row?.id ?? row.brand.id, label: row.brand.name }, after: { platform, mode, ok: !code, code } }),
+    );
+    return { platform, ok: !code, mode, code };
   }
 
   private async brand(client: pg.PoolClient, company: CompanyContext, brandId: string): Promise<{ id: string; name: string }> {
@@ -120,8 +175,8 @@ export class PushSettingsService {
       mode: row?.mode ?? 'mock',
       liveAllowed: this.delivery.liveAllowed(),
       web: { publicKey: row?.vapid_public_key ?? null, subject: row?.vapid_subject ?? null, createdAt: row?.vapid_created_at?.toISOString() ?? null },
-      fcm: { projectId: row?.fcm_project_id ?? null, keyEnding: row?.fcm_key_last4 ?? null },
-      apns: { keyId: row?.apns_key_id ?? null, teamId: row?.apns_team_id ?? null, bundleId: row?.apns_bundle_id ?? null, keyEnding: row?.apns_key_last4 ?? null },
+      fcm: { projectId: row?.fcm_project_id ?? null, keyEnding: row?.fcm_key_last4 ?? null, clientEmail: row?.fcm_client_email ?? null },
+      apns: { keyId: row?.apns_key_id ?? null, teamId: row?.apns_team_id ?? null, bundleId: row?.apns_bundle_id ?? null, keyEnding: row?.apns_key_last4 ?? null, environment: row?.apns_environment ?? 'production' },
       prompt: row?.prompt ?? {},
       subscribers: counts,
       subscribeUrl: row?.vapid_public_key ? `${this.config.webOrigin}/push-subscribe/${row.site_key}` : null,
@@ -160,7 +215,8 @@ export class PushSettingsService {
   }
 
   /**
-   * PUT …/:brandId { mode?, fcm?: { projectId, serverKey? }, apns?: { keyId, teamId, bundleId, key? }, prompt? }.
+   * PUT …/:brandId { mode?, fcm?: { projectId, serviceAccount? }, apns?: { keyId, teamId, bundleId, key?, environment? }, prompt? }.
+   * M20-04: FCM takes the Firebase service-account JSON (HTTP v1); the project id comes from it.
    * A key is replaced only when a new one is typed; the API never sends a key back.
    */
   async save(company: CompanyContext, brandId: string, body: unknown): Promise<PushSettingsView> {
@@ -168,12 +224,27 @@ export class PushSettingsService {
     const input = objectWithOnly(body, ['mode', 'fcm', 'apns', 'prompt']);
     const problems: FieldProblem[] = [];
     if (input.mode !== undefined && input.mode !== 'mock' && input.mode !== 'live') problems.push({ field: 'mode', code: 'invalid_choice' });
-    const fcm = input.fcm === undefined ? undefined : (objectWithOnly(input.fcm, ['projectId', 'serverKey']) as { projectId?: unknown; serverKey?: unknown });
+    const fcm = input.fcm === undefined ? undefined : (objectWithOnly(input.fcm, ['projectId', 'serviceAccount']) as { projectId?: unknown; serviceAccount?: unknown });
+    let account: ServiceAccount | null = null;
     if (fcm) {
+      if (fcm.serviceAccount !== undefined && fcm.serviceAccount !== '') {
+        account = typeof fcm.serviceAccount === 'string' && fcm.serviceAccount.length <= 8000 ? parseServiceAccount(fcm.serviceAccount) : null;
+        if (!account) problems.push({ field: 'fcm.serviceAccount', code: 'field_invalid' });
+        else if (fcm.projectId === undefined || fcm.projectId === null || fcm.projectId === '') fcm.projectId = account.projectId;
+      }
+      if (fcm.projectId === '' || fcm.projectId === undefined) fcm.projectId = null;
       if (fcm.projectId !== null && (typeof fcm.projectId !== 'string' || !/^[a-z][a-z0-9-]{4,40}$/.test(fcm.projectId))) problems.push({ field: 'fcm.projectId', code: 'field_invalid' });
-      if (fcm.serverKey !== undefined && fcm.serverKey !== '' && (typeof fcm.serverKey !== 'string' || fcm.serverKey.length < 20 || fcm.serverKey.length > 4000)) problems.push({ field: 'fcm.serverKey', code: 'field_invalid' });
+      else if (account && fcm.projectId !== account.projectId) problems.push({ field: 'fcm.projectId', code: 'field_invalid' });
     }
-    const apns = input.apns === undefined ? undefined : (objectWithOnly(input.apns, ['keyId', 'teamId', 'bundleId', 'key']) as { keyId?: unknown; teamId?: unknown; bundleId?: unknown; key?: unknown });
+    const apns = input.apns === undefined ? undefined : (objectWithOnly(input.apns, ['keyId', 'teamId', 'bundleId', 'key', 'environment']) as { keyId?: unknown; teamId?: unknown; bundleId?: unknown; key?: unknown; environment?: unknown });
+    if (apns && apns.environment !== undefined && apns.environment !== 'sandbox' && apns.environment !== 'production') problems.push({ field: 'apns.environment', code: 'invalid_choice' });
+    if (apns && typeof apns.key === 'string' && apns.key) {
+      try {
+        if (createPrivateKey(apns.key).asymmetricKeyType !== 'ec') problems.push({ field: 'apns.key', code: 'field_invalid' });
+      } catch {
+        problems.push({ field: 'apns.key', code: 'field_invalid' });
+      }
+    }
     if (apns) {
       if (apns.keyId !== null && (typeof apns.keyId !== 'string' || !/^[A-Z0-9]{10}$/.test(apns.keyId))) problems.push({ field: 'apns.keyId', code: 'field_invalid' });
       if (apns.teamId !== null && (typeof apns.teamId !== 'string' || !/^[A-Z0-9]{10}$/.test(apns.teamId))) problems.push({ field: 'apns.teamId', code: 'field_invalid' });
@@ -211,10 +282,13 @@ export class PushSettingsService {
       if (fcm) {
         set('fcm_project_id', fcm.projectId);
         changed.fcmProjectId = (fcm.projectId as string | null) ?? null;
-        if (typeof fcm.serverKey === 'string' && fcm.serverKey) {
-          set('fcm_key_encrypted', this.box.seal(fcm.serverKey, this.context(row, 'fcm')));
-          set('fcm_key_last4', lastFour(fcm.serverKey));
-          changed.fcmKeyEnding = lastFour(fcm.serverKey);
+        if (account && typeof fcm.serviceAccount === 'string') {
+          set('fcm_key_encrypted', this.box.seal(fcm.serviceAccount, this.context(row, 'fcm')));
+          const ending = lastFour(account.privateKey.replace(/-----END PRIVATE KEY-----\s*$/, '').replace(/\s+/g, ''));
+          set('fcm_key_last4', ending);
+          set('fcm_client_email', account.clientEmail);
+          changed.fcmKeyEnding = ending;
+          changed.fcmClientEmail = account.clientEmail;
         }
       }
       if (apns) {
@@ -222,6 +296,10 @@ export class PushSettingsService {
         set('apns_team_id', apns.teamId);
         set('apns_bundle_id', apns.bundleId);
         changed.apnsKeyId = (apns.keyId as string | null) ?? null;
+        if (apns.environment !== undefined) {
+          set('apns_environment', apns.environment);
+          changed.apnsEnvironment = apns.environment as string;
+        }
         if (typeof apns.key === 'string' && apns.key) {
           set('apns_key_encrypted', this.box.seal(apns.key, this.context(row, 'apns')));
           const ending = lastFour(apns.key.replace(/-----END PRIVATE KEY-----\s*$/, '').trim());

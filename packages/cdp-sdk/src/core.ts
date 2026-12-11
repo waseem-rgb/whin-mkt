@@ -362,6 +362,54 @@ export class CdpClient {
     }
   }
 
+  /** M20-04: the address of another public SDK call beside the batch address (…/push-token). */
+  private callUrl(name: string): string {
+    return this.options.endpoint.replace(/\/(batch|events)\/?$/, '') + `/${name}`;
+  }
+
+  private async call(name: string, payload: Record<string, unknown>): Promise<number | null> {
+    const keyInHeader = this.options.keyInHeader ?? this.isServer;
+    const body = JSON.stringify(keyInHeader ? payload : { writeKey: this.options.writeKey, ...payload });
+    const headers: Record<string, string> = keyInHeader ? { 'Content-Type': 'application/json', Authorization: `Bearer ${this.options.writeKey}` } : { 'Content-Type': 'text/plain;charset=UTF-8' };
+    try {
+      return (await (this.options.transport ?? defaultTransport)({ url: this.callUrl(name), body, headers })).status;
+    } catch (error) {
+      this.report({ type: 'network', message: (error as Error)?.message ?? String(error), attempt: 1 });
+      return null;
+    }
+  }
+
+  /**
+   * M20-04: the app's push token (FCM on Android, APNs on iOS), sent after the person allowed
+   * notifications. WHIN-MKT keeps it only for a person it already knows, with push consent.
+   * Nothing is sent without marketing consent in an app (a server passes the user id).
+   */
+  async registerPushToken(token: string, platform: 'android' | 'ios', options: { language?: 'en' | 'ar' | 'hi'; userId?: string } = {}): Promise<boolean> {
+    await this.ready;
+    if (!token || (platform !== 'android' && platform !== 'ios')) return false;
+    if (this.options.privacySignal?.()) return false;
+    const userId = this.isServer ? (options.userId ?? null) : this.consentState.marketing ? this.userId : null;
+    if (!this.isServer && !this.consentState.marketing) return false;
+    const status = await this.call('push-token', {
+      token,
+      platform,
+      consent: { push: true },
+      ...(userId ? { userId } : {}),
+      ...(this.anonymousId ? { anonymousId: this.anonymousId } : {}),
+      ...(this.options.deviceId ? { deviceId: this.options.deviceId } : {}),
+      ...(options.language ? { language: options.language } : {}),
+    });
+    return status !== null && status >= 200 && status < 300;
+  }
+
+  /** M20-04: the app was opened from a push (the push's whin_delivery value). */
+  async pushOpened(deliveryId: string): Promise<boolean> {
+    await this.ready;
+    if (!deliveryId) return false;
+    const status = await this.call('push-opened', { deliveryId });
+    return status !== null && status >= 200 && status < 300;
+  }
+
   /** Sends what is waiting and stops (a server before it exits). */
   async shutdown(): Promise<void> {
     this.retryAt = 0;

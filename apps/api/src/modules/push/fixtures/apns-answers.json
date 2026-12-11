@@ -1,0 +1,7 @@
+{
+  "sent": { "status": 200, "apnsId": "EC1BF194-B3B2-424A-8F3E-6DB9D4CB6B21", "body": "" },
+  "unregistered": { "status": 410, "body": "{\"reason\":\"Unregistered\",\"timestamp\":1765432100000}" },
+  "badToken": { "status": 400, "body": "{\"reason\":\"BadDeviceToken\"}" },
+  "badTopic": { "status": 400, "body": "{\"reason\":\"BadTopic\"}" },
+  "busy": { "status": 503, "body": "{\"reason\":\"ServiceUnavailable\"}" }
+}
