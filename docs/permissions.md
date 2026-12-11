@@ -36,6 +36,7 @@ Generated from the code; a test (`permissions.test.ts`) fails when this table an
 | `integrations:view` | See the links to Finance, CRM and channel providers and their sync status (never the keys) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `integrations:manage` | Connect and configure Finance, CRM and channel providers | ✓ | ✓ | – | – | – | – |
 | `channels:view` | See each brand’s email provider, sending domains, DNS status and limits (never the keys) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `channels:live` | Switch live sending on or off for the company (while off, no real email, SMS, WhatsApp, push or other provider is called) | ✓ | – | – | – | – | – |
 | `contacts:view` | See contacts (and who is in each list and segment) | ✓ | ✓ | ✓ | – | ✓ | ✓ |
 | `contacts:edit` | Create and change contacts and consent records | ✓ | ✓ | ✓ | – | ✓ | ✓ |
 | `contacts:export` | Export contacts to a file | ✓ | ✓ | – | – | – | – |

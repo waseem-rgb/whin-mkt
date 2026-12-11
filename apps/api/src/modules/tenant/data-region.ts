@@ -61,6 +61,9 @@ export function emailProviderLocation(provider: string, mode: string, settings: 
       return 'us';
     case 'brevo':
       return 'eu';
+    // M20-01: Resend sends from the AWS region chosen for the domain (us-east-1 unless set).
+    case 'resend':
+      return awsLocation(typeof settings.region === 'string' && settings.region ? settings.region : 'us-east-1');
     default:
       return 'unknown';
   }

@@ -9,6 +9,7 @@
 //    provider id and the cost are stored with the message (messaging.messages), and audited.
 // Today the only caller is "Send a test" in Settings › Channels; broadcasts (M07-03) and journeys
 // call `send` the same way.
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
@@ -57,7 +58,7 @@ export type SendRequest = {
   smsSender?: { senderId: string; dltHeaderId?: string };
 };
 
-export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' };
+export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' | 'live_sending_off' };
 export type SendResult = {
   messageId: string;
   status: 'blocked' | 'sent' | 'failed' | 'deferred';
@@ -85,6 +86,7 @@ export class MessagingSendService {
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(RateCardService) private readonly rateCard: RateCardService,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
@@ -225,7 +227,7 @@ export class MessagingSendService {
         status = 'failed';
         failure = result.failure!;
         used = config;
-        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE && result.failure !== REGION_REFUSED) break;
+        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE && result.failure !== REGION_REFUSED && result.failure !== LIVE_SENDING_OFF) break;
       }
     }
 
@@ -321,7 +323,7 @@ export class MessagingSendService {
   }
 
   /** One provider try. Mock: answered in-process. Live: only with the live switch on. */
-  private async attempt(config: ConfigRow, outgoing: OutgoingMessage, fromPhoneNumberId: string | null): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | null }> {
+  private async attempt(config: ConfigRow, outgoing: OutgoingMessage, fromPhoneNumberId: string | null): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | typeof LIVE_SENDING_OFF | null }> {
     const adapter = this.channels.adapterOf(config);
     let credentials;
     try {
@@ -332,6 +334,8 @@ export class MessagingSendService {
     // M07-03: a broadcast picks its WhatsApp number (WD-46): Meta sends from that phone number id.
     if (fromPhoneNumberId && config.channel === 'whatsapp' && config.provider === 'meta_cloud') credentials = { ...credentials, settings: { ...credentials.settings, phoneNumberId: fromPhoneNumberId } };
     const spec = adapter.buildSend(outgoing, credentials);
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (config.mode === 'live' && !(await this.live.allowed(config.tenant_id))) return { id: null, failure: LIVE_SENDING_OFF };
     let answer;
     try {
       answer = config.mode === 'mock' ? await this.delivery.mock(spec) : await this.delivery.live(spec);

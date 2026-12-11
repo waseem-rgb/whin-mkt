@@ -9,6 +9,7 @@
 // Channels › WhatsApp) shows per number: token valid, last webhook, quality rating, messaging tier
 // and display name review, in plain status words. Webhook account updates (quality, display name)
 // change the number (MessagingEventsService → applyAccountUpdate).
+import { LiveSendingService } from '../channels/live-sending.service.js';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
@@ -99,6 +100,7 @@ export class WhatsAppNumbersService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   private tokenContext(tenantId: string, numberId: string) {
@@ -282,6 +284,8 @@ export class WhatsAppNumbersService {
     const appId = process.env.META_APP_ID ?? '';
     const appSecret = process.env.META_APP_SECRET ?? '';
     if (!this.delivery.liveAllowed() || !appId || !appSecret) throw new ApiError(409, 'messaging_live_off');
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (!(await this.live.allowed(company.tenantId))) throw new ApiError(409, 'live_sending_off');
     const problems: FieldProblem[] = [];
     for (const field of ['code', 'wabaId', 'phoneNumberId'] as const) if (typeof input[field] !== 'string' || !/^[A-Za-z0-9_#-]{1,600}$/.test(input[field] as string)) problems.push({ field, code: 'field_required' });
     if (typeof input.brandId !== 'string') problems.push({ field: 'brandId', code: 'field_required' });
@@ -396,7 +400,7 @@ export class WhatsAppNumbersService {
     let valid: boolean | null = token !== null;
     if (!token && !reason) reason = 'token_missing';
     let status = null;
-    if (token && row.mode === 'live') {
+    if (token && row.mode === 'live' && (await this.live.allowed(company.tenantId))) {
       const answer = await this.delivery.live(metaCloudAdapter.buildNumberStatus({ settings: { phoneNumberId: row.phone_number_id }, secrets: { accessToken: token } })).catch(() => ({ status: 0, body: '' }));
       if (answer === LIVE_OFF) {
         valid = null;

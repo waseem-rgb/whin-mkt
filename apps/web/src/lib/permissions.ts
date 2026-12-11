@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   'integrations:view',
   'integrations:manage',
   'channels:view',
+  'channels:live',
   'contacts:view',
   'contacts:edit',
   'contacts:export',

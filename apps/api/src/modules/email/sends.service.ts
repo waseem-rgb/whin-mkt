@@ -3,6 +3,7 @@
 // ([TEST] emails through the sending gate) and then sent now or scheduled in a chosen time zone,
 // optionally with send-time optimisation (WD-39). The dispatcher (send-dispatcher.ts) lists the
 // recipients when the time comes and sends them in batches within the provider's limits.
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -153,6 +154,7 @@ export class SendsService {
     @Inject(ComplianceGuardService) private readonly guard: ComplianceGuardService,
     @Inject(ApprovalLimitsService) private readonly limits: ApprovalLimitsService,
     @Inject(SendApprovals) private readonly approvals: SendApprovals,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   // ------------------------------------------------------------ reading
@@ -597,6 +599,8 @@ export class SendsService {
   async deliver(config: ConfigRow, email: OutgoingEmail): Promise<{ messageId: string | null; failure: string | null }> {
     try {
       if (config.mode === 'mock') return { messageId: (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId, failure: null };
+      // M20-01: no live provider is called while the company's Live sending switch is off.
+      if (!(await this.live.allowed(config.tenant_id))) return { messageId: null, failure: LIVE_SENDING_OFF };
       // M19-07: a provider outside the company's data region is refused unless the company allowed it.
       const region = await this.database.inTenant(config.tenant_id, (client) => regionSettings(client, config.tenant_id));
       if (!processingAllowed(emailProviderLocation(config.provider, config.mode, config.settings as Record<string, unknown>), region)) return { messageId: null, failure: REGION_REFUSED };

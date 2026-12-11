@@ -8,6 +8,7 @@
 //    service (the mock here; web push live only with PUSH_PROVIDER_LIVE=on). A subscription the
 //    push service says is gone (404 / 410) is marked expired;
 // 4. a push with nothing left to do is Sent.
+import { LiveSendingService } from '../channels/live-sending.service.js';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
@@ -42,6 +43,7 @@ export class PushDispatcher implements OnModuleInit {
     @Inject(PushSendsService) private readonly sends: PushSendsService,
     @Inject(PushSettingsService) private readonly settings: PushSettingsService,
     @Inject(PUSH_DELIVERY) private readonly delivery: PushDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   onModuleInit(): void {
@@ -152,6 +154,8 @@ export class PushDispatcher implements OnModuleInit {
     const message = { title: row.title, body: row.body, url, icon: row.icon, tag: row.id };
     const target = { platform: item.platform, endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth };
     if (!settings || settings.mode !== 'live') return this.delivery.mock(target, message);
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (!(await this.live.allowed(tenantId))) return { ok: false, failure: 'live_sending_off' };
     // M19 fix round 1: the push service must be allowed by the company's data region (WD-237).
     const region = await this.database.inTenant(tenantId, (client) => regionSettings(client, tenantId));
     if (!processingAllowed(pushProviderLocation(item.platform, settings.mode), region)) return { ok: false, failure: REGION_REFUSED };

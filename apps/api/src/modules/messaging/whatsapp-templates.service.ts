@@ -7,6 +7,7 @@
 // before they go (WD-43); every variable needs a sample value; media headers come from the brand's
 // asset library. The AI suggests the Meta category (an AI chip; the person accepts or ignores it).
 // Sends (MessagingSendService) take the template's status from here, never from the caller.
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -79,6 +80,7 @@ export class WhatsAppTemplatesService {
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
     @Inject(AiGateway) private readonly gateway: AiGateway,
     @Inject(AgentsService) private readonly agents: AgentsService,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   private view(row: SubmissionRow) {
@@ -229,8 +231,10 @@ export class WhatsAppTemplatesService {
     const spec = adapter.buildTemplateCreate({ name: row.meta_name, language: row.language, category: row.category, components }, { settings: { wabaId: number.waba_id, phoneNumberId: number.phone_number_id }, secrets: { accessToken: token ?? '' } });
     let outcome: { status: SubmissionRow['status']; id: string | null; reason: string | null; category: string | null };
     try {
-      const answer = number.mode === 'live' ? await this.delivery.live(spec) : await this.delivery.mock(spec);
-      if (answer === LIVE_OFF) outcome = { status: 'failed', id: null, reason: 'live_calls_off', category: null };
+      // M20-01: no live provider is called while the company's Live sending switch is off.
+      const answer = number.mode === 'live' ? ((await this.live.allowed(company.tenantId)) ? await this.delivery.live(spec) : null) : await this.delivery.mock(spec);
+      if (answer === null) outcome = { status: 'failed', id: null, reason: LIVE_SENDING_OFF, category: null };
+      else if (answer === LIVE_OFF) outcome = { status: 'failed', id: null, reason: 'live_calls_off', category: null };
       else {
         const created = adapter.parseTemplateCreate(answer);
         const metaError = (JSON.parse(answer.body || '{}') as { error?: { error_user_msg?: string; message?: string } }).error;
@@ -322,8 +326,9 @@ export class WhatsAppTemplatesService {
       const spec = adapter.buildTemplateList({ settings: { wabaId: account.wabaId }, secrets: { accessToken: account.token ?? '' } });
       let listed: ProviderTemplate[] = [];
       try {
-        const answer = account.mode === 'live' ? await this.delivery.live(spec) : await this.delivery.mock(spec);
-        if (answer === LIVE_OFF) reason = 'live_calls_off';
+        const answer = account.mode === 'live' ? ((await this.live.allowed(company.tenantId)) ? await this.delivery.live(spec) : null) : await this.delivery.mock(spec);
+        if (answer === null) reason = LIVE_SENDING_OFF;
+        else if (answer === LIVE_OFF) reason = 'live_calls_off';
         else listed = adapter.parseTemplateList(answer);
       } catch {
         reason = 'provider_unreachable';
