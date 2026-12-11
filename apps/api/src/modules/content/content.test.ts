@@ -312,7 +312,10 @@ describe('Brand kits and the asset library over the API (M05-01, M05-02)', () =>
     expect(saved.version).toBe(current.version + 1);
     await desert.get(`/v1/brand-kits/${home}`).expect(404);
     await desert.get(`/v1/brand-kits/${home}/render`).expect(404);
-    expect((await desert.get('/v1/brand-kits').expect(200)).body.items.map((item: { brandName: string }) => item.brandName)).toEqual(['Desert Bloom']);
+    // Another company sees only its own brands (other suites may add a Desert Bloom brand while this runs).
+    const desertKits = (await desert.get('/v1/brand-kits').expect(200)).body.items.map((item: { brandName: string }) => item.brandName);
+    expect(desertKits).toContain('Desert Bloom');
+    expect(desertKits.filter((name: string) => /Lotus/.test(name))).toEqual([]);
   });
 
   it('the contrast endpoint uses the same maths', async () => {

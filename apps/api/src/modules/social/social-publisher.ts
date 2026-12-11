@@ -26,6 +26,7 @@ import { SocialInboxService } from './social-inbox.service.js';
 import { SocialListeningService } from './social-listening.service.js';
 import { finalText } from './social-networks.js';
 import type { PublishResult } from './social-providers.js';
+import type { LivePublishStop } from './social-live.js';
 import { POST_SELECT, type PostRow, type TargetRow } from './social-posts.service.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
@@ -160,14 +161,16 @@ export class SocialPublisher implements OnModuleInit {
       const publisherName = allowed || !publisher ? '' : ((await client.query<{ name: string }>('SELECT name FROM identity.users WHERE id = $1', [publisher])).rows[0]?.name ?? '');
       return { post, account, media, allowed, publisherName };
     });
-    let result: PublishResult | { ok: false; code: 'no_access'; retry: false };
+    let result: PublishResult | { ok: false; code: 'no_access' | LivePublishStop; retry: false };
     if (account.status === 'disconnected') result = { ok: false, code: 'rejected', retry: false };
     else if (!allowed) result = { ok: false, code: 'no_access', retry: false };
     else if (account.status === 'needs_reconnect' || !account.token_expires_at || account.token_expires_at.getTime() <= now.getTime()) result = { ok: false, code: 'token_expired', retry: false };
     else {
       const text = finalText(target.text ?? post.base_text, post.link_url ? target.short_url : null);
       try {
-        result = this.accounts.providers[account.network].publish({ accessToken: this.accounts.accessToken(account) ?? '', account: { externalId: account.external_id, handle: account.handle, displayName: account.display_name }, text, title: target.title, media: media.map((item) => ({ name: item.name, contentType: item.content_type })) }, now);
+        // M20-07: a live account goes through its network (only with live calls and the company's switch on).
+        if (account.mode === 'live') result = await this.accounts.livePublish(account, { text, title: target.title, media: media.map((item) => ({ name: item.name, contentType: item.content_type })) });
+        else result = this.accounts.providers[account.network].publish({ accessToken: this.accounts.accessToken(account) ?? '', account: { externalId: account.external_id, handle: account.handle, displayName: account.display_name }, text, title: target.title, media: media.map((item) => ({ name: item.name, contentType: item.content_type })) }, now);
       } catch {
         result = { ok: false, code: 'temporary', retry: true };
       }

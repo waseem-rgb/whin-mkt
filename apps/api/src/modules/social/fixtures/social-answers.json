@@ -1,0 +1,38 @@
+{
+  "_note": "M20-07: answers recorded from each network's documentation examples (December 2026); identifiers and tokens are made up. Used by social-live.test.ts; no network is called.",
+  "token": {
+    "facebook": { "status": 200, "headers": {}, "body": "{\"access_token\":\"EAAGfixtureLongLivedToken\",\"token_type\":\"bearer\",\"expires_in\":5183944}" },
+    "linkedin": { "status": 200, "headers": {}, "body": "{\"access_token\":\"AQVfixture\",\"expires_in\":5184000,\"refresh_token\":\"AQXfixtureRefresh\",\"refresh_token_expires_in\":31536000,\"scope\":\"r_organization_social,rw_organization_admin,w_organization_social\"}" },
+    "tiktok": { "status": 200, "headers": {}, "body": "{\"access_token\":\"act.fixture\",\"expires_in\":86400,\"open_id\":\"-000fixtureOpenId\",\"refresh_expires_in\":31536000,\"refresh_token\":\"rft.fixture\",\"scope\":\"user.info.basic,video.publish,video.upload\",\"token_type\":\"Bearer\"}" },
+    "tiktokRefused": { "status": 200, "headers": {}, "body": "{\"error\":\"invalid_grant\",\"error_description\":\"Authorization code is expired.\",\"log_id\":\"20261211fixture\"}" },
+    "youtube": { "status": 200, "headers": {}, "body": "{\"access_token\":\"ya29.fixture\",\"expires_in\":3599,\"refresh_token\":\"1//fixtureRefresh\",\"scope\":\"https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly\",\"token_type\":\"Bearer\"}" },
+    "youtubeRefused": { "status": 400, "headers": {}, "body": "{\"error\":\"invalid_grant\",\"error_description\":\"Bad Request\"}" }
+  },
+  "accounts": {
+    "facebook": { "status": 200, "headers": {}, "body": "{\"data\":[{\"id\":\"104000000000001\",\"name\":\"Lotus Home\",\"username\":\"lotushome\",\"access_token\":\"EAAGpageToken\"}],\"paging\":{}}" },
+    "instagram": { "status": 200, "headers": {}, "body": "{\"data\":[{\"id\":\"104000000000001\",\"name\":\"Lotus Home\",\"access_token\":\"EAAGpageToken\",\"instagram_business_account\":{\"id\":\"17841400000000001\",\"username\":\"lotushome\",\"name\":\"Lotus Home\"}},{\"id\":\"104000000000002\",\"name\":\"No Instagram\",\"access_token\":\"EAAGother\"}]}" },
+    "linkedin": { "status": 200, "headers": {}, "body": "{\"elements\":[{\"organization~\":{\"id\":2414183,\"localizedName\":\"Lotus Home\",\"vanityName\":\"lotus-home\"},\"role\":\"ADMINISTRATOR\",\"state\":\"APPROVED\"}]}" },
+    "tiktok": { "status": 200, "headers": {}, "body": "{\"data\":{\"user\":{\"open_id\":\"-000fixtureOpenId\",\"display_name\":\"Lotus Home\",\"username\":\"lotushome\"}},\"error\":{\"code\":\"ok\",\"message\":\"\",\"log_id\":\"20261211fixture\"}}" },
+    "youtube": { "status": 200, "headers": {}, "body": "{\"kind\":\"youtube#channelListResponse\",\"items\":[{\"kind\":\"youtube#channel\",\"id\":\"UCfixtureChannel0000000\",\"snippet\":{\"title\":\"Lotus Home\",\"customUrl\":\"@lotushome\"}}]}" }
+  },
+  "publish": {
+    "facebookOk": { "status": 200, "headers": {}, "body": "{\"id\":\"104000000000001_900000000000001\"}" },
+    "facebookExpired": { "status": 400, "headers": {}, "body": "{\"error\":{\"message\":\"Error validating access token: Session has expired.\",\"type\":\"OAuthException\",\"code\":190,\"error_subcode\":463,\"fbtrace_id\":\"Afixture\"}}" },
+    "facebookRateLimited": { "status": 400, "headers": {}, "body": "{\"error\":{\"message\":\"(#32) Page request limit reached\",\"type\":\"OAuthException\",\"code\":32,\"fbtrace_id\":\"Afixture\"}}" },
+    "facebookTransient": { "status": 500, "headers": {}, "body": "{\"error\":{\"message\":\"An unexpected error has occurred. Please retry your request later.\",\"type\":\"OAuthException\",\"is_transient\":true,\"code\":2,\"fbtrace_id\":\"Afixture\"}}" },
+    "facebookRejected": { "status": 400, "headers": {}, "body": "{\"error\":{\"message\":\"(#200) The user hasn't authorized the application to perform this action\",\"type\":\"OAuthException\",\"code\":200,\"fbtrace_id\":\"Afixture\"}}" },
+    "instagramContainer": { "status": 200, "headers": {}, "body": "{\"id\":\"17889455560000001\"}" },
+    "linkedinOk": { "status": 201, "headers": { "x-restli-id": "urn:li:share:7100000000000000001" }, "body": "" },
+    "linkedinExpired": { "status": 401, "headers": {}, "body": "{\"status\":401,\"serviceErrorCode\":65601,\"code\":\"REVOKED_ACCESS_TOKEN\",\"message\":\"The token used in the request has been revoked by the user\"}" },
+    "linkedinThrottled": { "status": 429, "headers": {}, "body": "{\"status\":429,\"message\":\"Resource level throttle limit for calls to this resource is reached.\"}" },
+    "linkedinDuplicate": { "status": 422, "headers": {}, "body": "{\"status\":422,\"message\":\"Content is a duplicate of urn:li:share:7100000000000000001\"}" },
+    "tiktokOk": { "status": 200, "headers": {}, "body": "{\"data\":{\"publish_id\":\"v_pub_url~v2.123456789\"},\"error\":{\"code\":\"ok\",\"message\":\"\",\"log_id\":\"20261211fixture\"}}" },
+    "tiktokSpam": { "status": 403, "headers": {}, "body": "{\"data\":{},\"error\":{\"code\":\"spam_risk_too_many_posts\",\"message\":\"The daily post cap from the current user has been reached.\",\"log_id\":\"20261211fixture\"}}" },
+    "tiktokTokenGone": { "status": 401, "headers": {}, "body": "{\"data\":{},\"error\":{\"code\":\"access_token_invalid\",\"message\":\"The access token is invalid or not found in the request.\",\"log_id\":\"20261211fixture\"}}" },
+    "tiktokUnverifiedUrl": { "status": 403, "headers": {}, "body": "{\"data\":{},\"error\":{\"code\":\"url_ownership_unverified\",\"message\":\"Please review our URL ownership verification rules.\",\"log_id\":\"20261211fixture\"}}" },
+    "youtubeUploadOpened": { "status": 200, "headers": { "location": "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&upload_id=xa298fixture" }, "body": "" },
+    "youtubeQuota": { "status": 403, "headers": {}, "body": "{\"error\":{\"code\":403,\"message\":\"The request cannot be completed because you have exceeded your quota.\",\"errors\":[{\"message\":\"quota\",\"domain\":\"youtube.quota\",\"reason\":\"quotaExceeded\"}]}}" },
+    "youtubeOutage": { "status": 503, "headers": {}, "body": "{\"error\":{\"code\":503,\"message\":\"Backend Error\",\"errors\":[{\"reason\":\"backendError\"}]}}" },
+    "youtubeForbidden": { "status": 403, "headers": {}, "body": "{\"error\":{\"code\":403,\"message\":\"Forbidden\",\"errors\":[{\"reason\":\"forbidden\"}]}}" }
+  }
+}

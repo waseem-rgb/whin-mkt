@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { MockConsent as Consent } from '@/lib/social';
 
-const NETWORK = /^(facebook|instagram|linkedin|x|youtube)$/;
+const NETWORK = /^(facebook|instagram|linkedin|x|youtube|tiktok)$/;
 
 /**
  * M12-01: the mock network's consent page. Shows the app asking, the permissions (scopes) and the

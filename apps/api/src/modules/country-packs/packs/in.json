@@ -280,6 +280,25 @@
           ],
           "time": "18:00"
         }
+      ],
+      "tiktok": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "20:00"
+        },
+        {
+          "days": [
+            6,
+            7
+          ],
+          "time": "13:00"
+        }
       ]
     },
     "note": "Default posting times in India Standard Time, from common audience-activity patterns (weekday lunch and evening, weekend late morning). A brand's own published posts replace them once there are enough (WD-149). Public posts are not messages to a person: the promotional window does not apply (WD-150)."
