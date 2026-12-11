@@ -166,7 +166,11 @@ describe('Loyalty, rewards and referrals (M15)', () => {
     member = (await memberOf(marketer, person.id))!;
     expect(member.balance).toBe(25);
     const ledger = (await marketer.get(`/v1/loyalty/members/${member.id}`).expect(200)).body.ledger;
-    expect(ledger.map((entry: { kind: string; points: number }) => `${entry.kind}:${entry.points}`)).toEqual(['reverse:-10', 'reverse:-10', 'earn:20', 'earn:25']);
+    // Newest first: the two refunds, then the two earnings (one run may process the two orders in either order).
+    const lines = ledger.map((entry: { kind: string; points: number }) => `${entry.kind}:${entry.points}`);
+    expect(lines.slice(0, 2)).toEqual(['reverse:-10', 'reverse:-10']);
+    expect([...lines.slice(2)].sort()).toEqual(['earn:20', 'earn:25']);
+    expect(ledger[2].expiresAt).not.toBeNull();
     expect(ledger[3].expiresAt).not.toBeNull();
     // The API role cannot change or delete ledger rows.
     await expect(asAdmin(async (client) => {
