@@ -101,6 +101,19 @@ Result: Pending
 | 6.4 | Press **Add sample activity**. | Webhooks shows a **batch** call **Applied** with "2 received" and kept / counted numbers. **Settings → Data sources** lists "Segment connector" (server) with today's events. | | |
 | 6.5 | In a terminal send the Segment webhook with a wrong signature: `curl -i -X POST <webhook address> -H 'content-type: application/json' -H 'x-signature: 00' -d '{"type":"track","event":"x","messageId":"m1","anonymousId":"a"}'` | `401` "webhook signature invalid"; nothing is added. | | |
 
+## M22-07 · Warehouse connectors: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.0 | (Once) In **Settings → Contact fields** add number fields `lifetime_value` (Lifetime value) and `churn_risk` (Churn risk). | Saved. | | |
+| 7.1 | Open **Settings → Connectors → Snowflake**. Enter an account, a user and a private key (practice values), keep **Practice (mock)**, **Connect**. Refresh after a few seconds. | **Connected**; the first run shows "export: … sent" (people and timeline events). **Warehouse tables** lists `customer_traits` with 6 rows and its columns. | | |
+| 7.2 | Under **Computed traits** press **Add model**. Name "Customer traits", query `delete from customer_traits`, save. | An error says to use one read-only SELECT. | | |
+| 7.3 | Change the query to `select email, lifetime_value, churn_risk from customer_traits`, find people by **Email**, column `email`, columns to fields `lifetime_value = custom:lifetime_value` and `churn_risk = custom:churn_risk` (one per line), **Every day**, save; then **Run now**. | A toast: "2 updated · 4 not matched" (four rows are not this company's people and are never created). The company's first contact shows Lifetime value and Churn risk 0.82. | | |
+| 7.4 | Press **Run now** again. | "2 unchanged". **Settings → Audit log** shows the model's create and both runs. | | |
+| 7.5 | Under **Warehouse audiences** press **Add audience**: name "Likely to churn", query `select email from customer_traits where churn_risk > 0.5`, by **Email**, column `email`; save and **Run now**. | "1 matched · 2 not matched · 1 added". **Audience → Lists** has "Likely to churn" with 1 member. | | |
+| 7.6 | Sign in as the Lotus **marketer** and open Snowflake. | Readable; no Add, Run now or Delete buttons. | | |
+| 7.7 | As the owner connect **BigQuery** (project id and a service account JSON such as `{"type":"service_account"}`) and **Databricks** (host `https://…` and a token). A non-JSON service account is refused. | Both connected with their own warehouse tables. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -112,4 +125,5 @@ Result: Pending
 | CRM connector page (rules box) | | | | | | | | |
 | Contact page: Open support tickets | | | | | | | | |
 | GA4 page (daily table) and Segment guide | | | | | | | | |
+| Warehouse page (tables, models, audiences, add form) | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

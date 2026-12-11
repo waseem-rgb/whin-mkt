@@ -80,6 +80,8 @@ export const OBJECT_KEYS: Record<string, MessageKey> = {
   segment: 'hub.object.events',
   slack: 'hub.object.messages',
   teams: 'hub.object.messages',
+  models: 'hub.warehouse.models',
+  audiences: 'hub.warehouse.audiences',
 };
 
 export const REASON_KEYS: Record<string, MessageKey> = {
@@ -162,6 +164,9 @@ export const COUNT_KEYS: Record<string, MessageKey> = {
   duplicates: 'hub.count.duplicates',
   unmatched: 'hub.count.unmatched',
   kept: 'hub.count.kept',
+  unchanged: 'hub.count.unchanged',
+  added: 'hub.count.added',
+  removed: 'hub.count.removed',
 };
 
 export const LOCATION_KEYS: Record<string, MessageKey> = {
@@ -213,3 +218,17 @@ export const PRIORITY_KEYS: Record<TicketPriority, MessageKey> = {
 // ------------------------------------------------------------------ M22-06: GA4 daily numbers
 
 export type Ga4Day = { date: string; sessions: number; users: number; conversions: number; revenue: string | null };
+
+// ------------------------------------------------------------------ M22-07: warehouses
+
+export type MatchOn = 'email' | 'phone' | 'user_id';
+type WarehouseRunInfo = { id: string; name: string; query: string; matchOn: MatchOn; keyColumn: string; everyMinutes: number | null; status: 'active' | 'paused'; lastRunAt: string | null; lastCounts: Record<string, number>; lastError: string | null; createdByName: string | null };
+export type WarehouseModel = WarehouseRunInfo & { fieldMap: Record<string, string> };
+export type WarehouseAudience = WarehouseRunInfo & { listId: string | null; listName: string | null };
+export type WarehouseOverview = { tables: { name: string; columns: string[]; rows: number }[]; models: WarehouseModel[]; audiences: WarehouseAudience[] };
+
+export const MATCH_KEYS: Record<MatchOn, MessageKey> = {
+  email: 'hub.warehouse.match.email',
+  phone: 'hub.warehouse.match.phone',
+  user_id: 'hub.warehouse.match.userId',
+};
