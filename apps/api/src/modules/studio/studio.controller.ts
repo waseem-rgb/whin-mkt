@@ -65,6 +65,13 @@ export class StudioController {
     return this.pieces.save(company, id, body);
   }
 
+  @Post('pieces/:id/adapt')
+  @HttpCode(200)
+  @RequirePermission('agents:use')
+  adapt(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Body() body: unknown) {
+    return this.writer.adapt(company, auth.user.language, id, body);
+  }
+
   @Post('pieces/:id/ready')
   @HttpCode(200)
   @RequirePermission('content:edit')

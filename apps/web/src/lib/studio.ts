@@ -173,3 +173,13 @@ export type VariantItem =
   | { channel: string; status: 'created'; templateId: string; runId: string; warnings: { code: 'fact_dropped'; fact: string }[]; fixes: string[]; template: { id: string; name: string; status: string; version: number; archived: boolean } | null }
   | { channel: string; status: 'failed'; runId: string | null; reasons: { code: string; message?: string }[] };
 export type VariantSet = VariantSetSummary & { master: string; truncated: boolean; facts: string[]; items: VariantItem[] };
+
+// ------------------------------------------------------------ M23-07 languages
+
+/** The piece an adapted piece was made from (source.adaptedFrom) and the adaptation notes. */
+export function adaptedOf(piece: { source: Record<string, unknown> | null }): { id: string; name: string; language: string; notes: string[] } | null {
+  const from = piece.source?.adaptedFrom as { id?: unknown; name?: unknown; language?: unknown } | undefined;
+  if (!from || typeof from.id !== 'string' || typeof from.name !== 'string' || typeof from.language !== 'string') return null;
+  const notes = Array.isArray(piece.source?.notes) ? (piece.source!.notes as unknown[]).filter((note): note is string => typeof note === 'string') : [];
+  return { id: from.id, name: from.name, language: from.language, notes };
+}

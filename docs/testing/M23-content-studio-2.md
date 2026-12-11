@@ -135,3 +135,17 @@ Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the de
 | 6.8 | As the owner open **Settings → Audit log**. | One "studio variant set" entry per set listing the channels drafted and not drafted, plus each template's own entry. | | |
 | 6.9 | Sign in as the viewer. | The sets are listed and open; there is no **Make variants**. | | |
 | 6.10 | Arabic, phone width. | The tab reads right to left; the channel chips wrap; the set opens full width. | | |
+
+## M23-07 · More Indian languages with cultural adaptation
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | As the marketer open **Content → Studio → Pieces → Write with AI** and open the **Language** list. | English, العربية, हिन्दी, தமிழ், తెలుగు, বাংলা, मराठी, ગુજરાતી, ಕನ್ನಡ, മലയാളം — each in its own name. The app's menus stay in your app language. | | |
+| 7.2 | Write an **Ad copy** in **தமிழ்** (any brief). | A draft in Tamil script opens; the language chip says தமிழ்; **Checks** has no language problem. | | |
+| 7.3 | Repeat for മലയാളം and मराठी. | Malayalam script, and Marathi in Devanagari. | | |
+| 7.4 | In the Tamil piece replace a headline with English words ("Best price") and **Save**. | **Checks** says the text is not in the piece's language, and "Makes a claim the brand has not proven: best"; **Mark ready** is refused. Undo the change. | | |
+| 7.5 | In a Gujarati piece add "Onam offer" to a headline and **Save**. | A warning: "Mentions a festival that does not belong to this language's region: onam". It can still be marked ready. In a Malayalam piece the same word gives no warning. | | |
+| 7.6 | Open an English piece and press **Adapt to another language**, choose বাংলা. | A new Bengali piece opens: **Adapted from** links to the English one, and **Adaptation notes** list the greeting, festivals (Durga Puja, Poila Baisakh…), number and date style. The English piece is unchanged. | | |
+| 7.7 | **Products**: write descriptions in ગુજરાતી. **Voice-overs**: make one in ಕನ್ನಡ with Kannada text. | Both work in those languages (the voice is practice tones). | | |
+| 7.8 | With a screen reader (VoiceOver), read a Tamil piece's fields. | The fields are read in Tamil (each field carries the piece's language and direction). | | |
+| 7.9 | Arabic app language, phone width. | The page is right to left; the Tamil piece's fields stay left to right. | | |
