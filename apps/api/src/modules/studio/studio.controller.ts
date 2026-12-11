@@ -9,6 +9,7 @@ import { StudioVideoService } from './studio-video.service.js';
 import { StudioMemoryService } from './studio-memory.service.js';
 import { StudioScoresService } from './studio-scores.service.js';
 import { StudioA11yService } from './studio-a11y.service.js';
+import { StudioKitsService } from './studio-kits.service.js';
 import { StudioVariantsService } from './studio-variants.service.js';
 import { StudioVoiceService } from './studio-voice.service.js';
 import { StudioWriterService } from './studio-writer.service.js';
@@ -30,6 +31,7 @@ export class StudioController {
     @Inject(StudioMemoryService) private readonly memory: StudioMemoryService,
     @Inject(StudioScoresService) private readonly scores: StudioScoresService,
     @Inject(StudioA11yService) private readonly a11y: StudioA11yService,
+    @Inject(StudioKitsService) private readonly kits: StudioKitsService,
   ) {}
 
   @Get()
@@ -137,6 +139,34 @@ export class StudioController {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     return csv;
+  }
+
+  // ------------------------------------------------------------ M23-11 campaign kit
+
+  @Get('kits')
+  @RequirePermission('content:view')
+  kitList(@CurrentCompany() company: CompanyContext) {
+    return this.kits.list(company);
+  }
+
+  @Post('kits')
+  @HttpCode(201)
+  @RequirePermission('content:edit')
+  kitMake(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Body() body: unknown) {
+    return this.kits.make(company, auth.user.language, body);
+  }
+
+  @Get('kits/:id')
+  @RequirePermission('content:view')
+  kitGet(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.kits.get(company, id);
+  }
+
+  @Post('kits/:id/items/:key/retry')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  kitRetry(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string, @Param('key') key: string) {
+    return this.kits.retry(company, auth.user.language, id, key);
   }
 
   // ------------------------------------------------------------ M23-10 auto-accessibility
