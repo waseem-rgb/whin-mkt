@@ -4134,7 +4134,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M23-02-facts-rule-on-adapt-and-shorten",
    "startedAt": "2026-12-11",
