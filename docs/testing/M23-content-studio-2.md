@@ -120,3 +120,18 @@ Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the de
 | 5.10 | Sign in as the viewer. | Voice-overs are listed and play; there is no **Make voice-over**. | | |
 | 5.11 | Sign in as the Desert Bloom owner and open a Lotus voice-over link. | Not found. | | |
 | 5.12 | Arabic, phone width, dark mode. | The page reads right to left; the Arabic transcript reads right to left; the player fits the screen. | | |
+
+## M23-06 · Channel variants from one master message
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | As the marketer open **Content → Studio → Channel variants**. | "No variant sets yet" (or the list) and **Make variants**. | | |
+| 6.2 | **Make variants**: start from **A master message**, brand Lotus Home, text "Our new linen range is here: 20% off with code LINEN20 this week only.", language English, tick all six channels, name "Linen week", press **Make variants**. | A message says how many channels were drafted. The set opens: the master, "Facts to keep: 20, LINEN20", and one line per channel with **Draft** and **Open template**. | | |
+| 6.3 | Look at each channel line. | A channel whose draft lost the 20 % or the code shows ""LINEN20" from the master is missing or changed here. Check the offer." Channels that kept them show no warning. | | |
+| 6.4 | **Open template** on WhatsApp, then SMS. | WhatsApp has a **Stop offers** button; SMS has the country's opt-out line and its parts count; both are **Draft** with the AI chip. Nothing was submitted or approved. | | |
+| 6.5 | Submit the SMS template for approval (as in M05-04), then come back and open the set again. | SMS now shows **Awaiting approval**; the others stay **Draft**. | | |
+| 6.6 | **Make variants** from **A studio piece** (a ready ad copy), channels SMS and Push. | The master is the piece's text (cut at 600 characters with a note when longer); both are drafted. | | |
+| 6.7 | As the owner set the Content agent's daily actions to 1; as the marketer make variants for 3 channels. | Refused before anything is written: the daily action cap. Put it back. | | |
+| 6.8 | As the owner open **Settings → Audit log**. | One "studio variant set" entry per set listing the channels drafted and not drafted, plus each template's own entry. | | |
+| 6.9 | Sign in as the viewer. | The sets are listed and open; there is no **Make variants**. | | |
+| 6.10 | Arabic, phone width. | The tab reads right to left; the channel chips wrap; the set opens full width. | | |

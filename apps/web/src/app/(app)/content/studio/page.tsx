@@ -4,6 +4,7 @@ import { ErrorState } from '@whinora/whin-ui';
 import { NoAccess } from '@/components/no-access';
 import { ImagesTab } from '@/components/studio/images-tab';
 import { VideosTab } from '@/components/studio/videos-tab';
+import { VariantsTab } from '@/components/studio/variants-tab';
 import { VoicesTab } from '@/components/studio/voices-tab';
 import { PiecesTab } from '@/components/studio/pieces-tab';
 import { ProductsTab } from '@/components/studio/products-tab';
@@ -11,7 +12,7 @@ import { StudioHome } from '@/components/studio/studio-home';
 import { getI18n } from '@/i18n/server';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
-import { type Media, type MediaSetup, type Piece, queryString, type StudioOverview } from '@/lib/studio';
+import { type Media, type MediaSetup, type Piece, queryString, type StudioOverview, type VariantSetSummary } from '@/lib/studio';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,10 +30,12 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
     serverGet<MediaSetup>('/v1/studio/media/setup'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=image'),
   ]);
-  const [videos, voices, scripts] = await Promise.all([
+  const [videos, voices, scripts, variants, readyPieces] = await Promise.all([
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=video'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=voice'),
     serverGet<{ items: Piece[] }>('/v1/studio/pieces?kind=video_script'),
+    serverGet<{ items: VariantSetSummary[] }>('/v1/studio/variants'),
+    serverGet<{ items: Piece[] }>('/v1/studio/pieces?status=ready'),
   ]);
   if (!overview || !setup) return <ErrorState title={t('studio.loadFailed')} />;
   const timeZone = session.company?.timeZone ?? 'UTC';
@@ -42,6 +45,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
       tabs={[
         { id: 'pieces', content: <PiecesTab overview={overview} pieces={pieces?.items ?? []} query={query} timeZone={timeZone} /> },
         { id: 'products', content: <ProductsTab overview={overview} grouping={session.company?.numberFormat ?? 'international'} /> },
+        { id: 'variants', content: <VariantsTab overview={overview} items={variants?.items ?? []} pieces={readyPieces?.items ?? []} timeZone={timeZone} /> },
         { id: 'images', content: <ImagesTab overview={overview} setup={setup} items={images?.items ?? []} timeZone={timeZone} /> },
         { id: 'videos', content: <VideosTab overview={overview} setup={setup} items={videos?.items ?? []} scripts={scripts?.items ?? []} images={images?.items ?? []} timeZone={timeZone} /> },
         { id: 'voices', content: <VoicesTab overview={overview} setup={setup} items={voices?.items ?? []} scripts={scripts?.items ?? []} timeZone={timeZone} /> },
