@@ -79,6 +79,18 @@ Result: Pending
 | 4.6 | Press **Add sample activity**, then **Sync now**, **Refresh**. | Webhooks: `payment.captured` **Applied** "1 recorded". The run shows payments "1 received · 1 already had". | | |
 | 4.7 | As Desert Bloom's owner connect **Stripe** with a practice secret key. | Connected; the first run records amounts in the company's currency (cents turned into AED). A failed payment shows "insufficient_funds". | | |
 
+## M22-05 · Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | Open any Audience contact before connecting a help desk. | No "Open support tickets" card. | | |
+| 5.2 | Open **Settings → Connectors → Zendesk**, type a subdomain (e.g. `lotusretail`), keep **Practice (mock)**, sign in and **Allow**. Refresh after a few seconds. | **Connected**; the first run shows tickets "6 received · 3 recorded · 3 not matched": tickets of people this company does not know are never turned into contacts. | | |
+| 5.3 | Open the company's first contact (the oldest one with an email). | An **Open support tickets** card lists "Where is my order?" (Zendesk, **High**, **Open**) and "Tickets solved in the last 90 days: 1". The timeline shows **Opened a support ticket** and **Support ticket solved**. | | |
+| 5.4 | Open the second-oldest contact with an email. | Its card lists one **Waiting** ticket. | | |
+| 5.5 | On Zendesk press **Add sample activity**. | Webhooks: `zen:event-type:ticket.created` **Applied** "1 recorded"; the first contact's card now lists the new ticket. | | |
+| 5.6 | Connect **Freshdesk** (domain and API key, practice values) and **Intercom** (practice sign-in). | Both connected; their tickets appear on the same contacts' cards with their names. | | |
+| 5.7 | Sign in as the Lotus **viewer** and try the address /audience/<that contact id>. | The viewer cannot open people's records, so no tickets are shown to them. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -88,4 +100,5 @@ Result: Pending
 | Settings → Connectors | | | | | | | | |
 | A connector's page | | | | | | | | |
 | CRM connector page (rules box) | | | | | | | | |
+| Contact page: Open support tickets | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

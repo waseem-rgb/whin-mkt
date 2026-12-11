@@ -212,6 +212,68 @@ function paymentActivity(provider: string): ActivityBuilder {
   };
 }
 
+// ------------------------------------------------------------------ support (M22-05)
+
+const SUBJECTS = ['Where is my order?', 'Wrong size delivered', 'Refund not received yet', 'How do I change my address?', 'Invoice copy needed', 'Item arrived damaged'];
+type TicketPlan = { who: number; status: 'open' | 'pending' | 'solved' | 'closed'; subject: string; priority: 'low' | 'normal' | 'high' | 'urgent'; daysAgo: number };
+
+function ticketAs(provider: string, plan: TicketPlan, person: Person, now: Date): Record<string, unknown> {
+  const opened = new Date(now.getTime() - plan.daysAgo * 86_400_000);
+  const updated = new Date(now.getTime() - Math.max(plan.daysAgo - 1, 0) * 86_400_000);
+  switch (provider) {
+    case 'zendesk':
+      return { subject: plan.subject, status: plan.status === 'open' ? 'open' : plan.status, priority: plan.priority, requester_id: requesterId(person.email), requester: { email: person.email, name: `${person.first} ${person.last}` }, via: { channel: 'email' }, created_at: opened.toISOString(), updated_at: updated.toISOString() };
+    case 'freshdesk':
+      return { subject: plan.subject, requester_id: requesterId(person.email), status: { open: 2, pending: 3, solved: 4, closed: 5 }[plan.status], priority: PRIORITY_CODES[plan.priority], requester: { email: person.email, name: `${person.first} ${person.last}` }, created_at: opened.toISOString(), updated_at: updated.toISOString() };
+    default:
+      return { type: 'ticket', ticket_attributes: { _default_title_: plan.subject }, ticket_state: plan.status === 'open' ? 'submitted' : plan.status === 'pending' ? 'waiting_on_customer' : 'resolved', contacts: { type: 'contact.list', contacts: [{ type: 'contact', id: requesterId(person.email), email: person.email }] }, created_at: Math.floor(opened.getTime() / 1000), updated_at: Math.floor(updated.getTime() / 1000) };
+  }
+}
+
+/** A help desk's own stable id for a requester (the same person always gets the same id). */
+function requesterId(email: string): string {
+  let hash = 0;
+  for (const char of email) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return String(hash);
+}
+
+const PRIORITY_CODES = { low: 1, normal: 2, high: 3, urgent: 4 } as const;
+
+/** Support mocks: five tickets of four people (two open, one waiting, one solved, one closed) and one of a stranger. */
+function supportSeed({ provider, people, seed, now }: SeedInput): MockRecord[] {
+  const tag = seed % 10000;
+  const plans: TicketPlan[] = [
+    { who: 0, status: 'open', subject: SUBJECTS[0]!, priority: 'high', daysAgo: 2 },
+    { who: 0, status: 'solved', subject: SUBJECTS[2]!, priority: 'normal', daysAgo: 20 },
+    { who: 1, status: 'pending', subject: SUBJECTS[1]!, priority: 'normal', daysAgo: 4 },
+    { who: 2, status: 'closed', subject: SUBJECTS[3]!, priority: 'low', daysAgo: 40 },
+    { who: 3, status: 'open', subject: SUBJECTS[4]!, priority: 'urgent', daysAgo: 1 },
+  ];
+  const records = plans.map((plan, index) => ({ object: 'tickets', id: `${provider.slice(0, 2)}t_${tag}_${index + 1}`, data: ticketAs(provider, plan, people[plan.who]!, now) }));
+  // Someone this company does not know: never made into a person.
+  const stranger = mockPeople(seed + 777, 1)[0]!;
+  records.push({ object: 'tickets', id: `${provider.slice(0, 2)}t_${tag}_9`, data: ticketAs(provider, { who: 0, status: 'open', subject: SUBJECTS[5]!, priority: 'normal', daysAgo: 1 }, stranger, now) });
+  return records;
+}
+
+/** A new open ticket from the company's first known person, and the provider's webhook for it. */
+function supportActivity(provider: string): ActivityBuilder {
+  return ({ seed, now, count, reuseEmails }) => {
+    const person = mockPeople(seed, 1, reuseEmails)[0]!;
+    const tag = seed % 10000;
+    const id = `${provider.slice(0, 2)}t_new_${tag}_${count}`;
+    const data = ticketAs(provider, { who: 0, status: 'open', subject: SUBJECTS[(count + 5) % SUBJECTS.length]!, priority: 'normal', daysAgo: 0 }, person, now);
+    const eventId = `evt_${provider.slice(0, 2)}_${tag}_${count}_${now.getTime()}`;
+    const webhook: MockWebhook =
+      provider === 'zendesk'
+        ? { topic: 'zen:event-type:ticket.created', body: { type: 'zen:event-type:ticket.created', id: eventId, time: now.toISOString(), detail: { id } }, headers: {} }
+        : provider === 'freshdesk'
+          ? { topic: 'ticket.created', body: { id: eventId, type: 'ticket.created', createdAt: now.toISOString(), data: { id } }, headers: {} }
+          : { topic: 'ticket.created', body: { type: 'notification_event', id: eventId, topic: 'ticket.created', created_at: Math.floor(now.getTime() / 1000), data: { item: { type: 'ticket', id } } }, headers: {} };
+    return { records: [{ object: 'tickets', id, data }], webhook };
+  };
+}
+
 export const SEEDERS: Record<string, Seeder> = {
   hubspot: crmSeed,
   salesforce: crmSeed,
@@ -221,6 +283,9 @@ export const SEEDERS: Record<string, Seeder> = {
   magento: storeSeed,
   razorpay: paymentSeed,
   stripe: paymentSeed,
+  zendesk: supportSeed,
+  freshdesk: supportSeed,
+  intercom: supportSeed,
 };
 
 /**
@@ -240,7 +305,8 @@ function envelopeActivity(provider: string, prefix: string): ActivityBuilder {
 }
 
 /** "Add sample activity": one new record (a new person for CRMs) and the webhook the provider sends. */
-export type ActivityInput = { provider: string; seed: number; now: Date; currency: string; count: number };
+/** `reuseEmails`: the company's first two contacts' emails (as the seed uses them). */
+export type ActivityInput = { provider: string; seed: number; now: Date; currency: string; count: number; reuseEmails: string[] };
 type ActivityBuilder = (input: ActivityInput) => { records: MockRecord[]; webhook: MockWebhook | null };
 
 export const ACTIVITY: Record<string, ActivityBuilder> = {
@@ -251,6 +317,9 @@ export const ACTIVITY: Record<string, ActivityBuilder> = {
   magento: (input) => storeActivity('magento')(input),
   razorpay: (input) => paymentActivity('razorpay')(input),
   stripe: (input) => paymentActivity('stripe')(input),
+  zendesk: (input) => supportActivity('zendesk')(input),
+  freshdesk: (input) => supportActivity('freshdesk')(input),
+  intercom: (input) => supportActivity('intercom')(input),
   hubspot: ({ seed, now, count }) => {
     const person = mockPeople(seed + 1000 + count * 13, 1)[0]!;
     const id = `hsc_new_${seed % 10000}_${count}`;

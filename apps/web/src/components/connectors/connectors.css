@@ -94,3 +94,34 @@
   display: grid;
   gap: var(--sp-2);
 }
+
+/* M22-05: open support tickets on the contact page. */
+.hub-tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.hub-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  border-block-end: 1px solid var(--line);
+}
+.hub-ticket-subject {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.hub-ticket-meta {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.hub-ticket-chips {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
