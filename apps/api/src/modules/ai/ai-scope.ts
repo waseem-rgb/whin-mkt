@@ -55,6 +55,14 @@ export const AI_LIMITS = {
   'surveys.themes': 10,
   // M17-01: "Prepare now" of the weekly autopilot plan.
   'autopilot.plan': 3,
+  // M23: the Content Studio — a written piece (one use per piece or product), a generated or AI-edited
+  // image, a video render, a voice-over, a set of channel variants, an alt text or a shortening fix.
+  'studio.write': 20,
+  'studio.image': 20,
+  'studio.video': 5,
+  'studio.voice': 10,
+  'studio.variants': 5,
+  'studio.fix': 20,
   // M25-01: Ask your data (one use per question).
   'insights.ask': 20,
   // M25-06: the Analyst's daily briefing ("Make today's briefing now" and the scheduled one).
