@@ -65,7 +65,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: 'whinora',
     location: 'us',
     oauth: { authorizeUrl: 'https://login.salesforce.com/services/oauth2/authorize', tokenUrl: 'https://login.salesforce.com/services/oauth2/token', scopes: ['api', 'refresh_token'] },
-    ready: false,
+    ready: true,
   },
   {
     id: 'hubspot',
@@ -100,7 +100,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     // Zoho keeps an account in the data centre it was opened in (zoho.in, zoho.com, zoho.eu…): unknown until told.
     location: 'unknown',
     oauth: { authorizeUrl: 'https://accounts.zoho.in/oauth/v2/auth', tokenUrl: 'https://accounts.zoho.in/oauth/v2/token', scopes: ['ZohoCRM.modules.ALL'] },
-    ready: false,
+    ready: true,
   },
   // ------------------------------------------------------------------ Store (M22-03)
   {

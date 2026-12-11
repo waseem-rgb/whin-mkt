@@ -65,15 +65,17 @@ export class MockClient implements ConnectorClient {
     return rows[0] ? { id, data: rows[0].data, updatedAt: rows[0].updated_at.toISOString() } : null;
   }
 
+  /** Like a CRM update: the fields sent replace those fields; a record that would not change is left alone. */
   async push(object: string, records: RemoteRecord[]): Promise<number> {
     if (!records.length) return 0;
-    await this.client.query(
-      `INSERT INTO integrations.hub_mock_objects (provider, object, external_id, data, updated_at)
+    const result = await this.client.query(
+      `INSERT INTO integrations.hub_mock_objects AS o (provider, object, external_id, data, updated_at)
        SELECT $1, $2, x.id, x.data, now() FROM jsonb_to_recordset($3::jsonb) AS x(id text, data jsonb)
-       ON CONFLICT (tenant_id, provider, object, external_id) DO UPDATE SET data = EXCLUDED.data, seq = nextval('integrations.hub_mock_objects_seq_seq'), updated_at = now()`,
+       ON CONFLICT (tenant_id, provider, object, external_id) DO UPDATE SET data = o.data || EXCLUDED.data, seq = nextval('integrations.hub_mock_objects_seq_seq'), updated_at = now()
+       WHERE (o.data || EXCLUDED.data) IS DISTINCT FROM o.data`,
       [this.provider, object, JSON.stringify(records.map((record) => ({ id: record.id, data: record.data })))],
     );
-    return records.length;
+    return result.rowCount ?? 0;
   }
 }
 
@@ -143,8 +145,26 @@ export type WebhookParser = (body: unknown, header: HeaderReader) => ParsedWebho
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const idText = (value: unknown): string | null => (typeof value === 'string' && /^[A-Za-z0-9_.:@-]{1,200}$/.test(value) ? value : typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : null);
 
+/**
+ * The WHINORA envelope (Salesforce and Zoho CRM relays): `{ id, type: "<thing>.<what>", createdAt,
+ * data: { id } }`. The thing names the object (contact, account, deal); others are kept as ignored.
+ */
+function envelope(objects: Record<string, string>): WebhookParser {
+  return (body) => {
+    if (!isObject(body) || typeof body.type !== 'string' || !/^[a-z_]{1,40}\.[a-z_]{1,40}$/.test(body.type)) return null;
+    const eventId = idText(body.id);
+    if (!eventId || !isObject(body.data)) return null;
+    const id = idText(body.data.id);
+    if (!id) return null;
+    const object = objects[body.type.split('.')[0]!];
+    return { eventId, topic: body.type, items: object ? [{ object, id }] : [] };
+  };
+}
+
 /** Each provider's webhook reader. Later stories add theirs. */
 export const WEBHOOK_PARSERS: Record<string, WebhookParser> = {
+  salesforce: envelope({ contact: 'contacts', account: 'accounts', deal: 'opportunity_stages' }),
+  zoho_crm: envelope({ contact: 'contacts', account: 'accounts', deal: 'deal_stages' }),
   // HubSpot: a list of up to 100 events naming objects (contact.creation, contact.propertyChange…).
   hubspot: (body) => {
     if (!Array.isArray(body) || !body.length || body.length > 100) return null;
@@ -154,6 +174,8 @@ export const WEBHOOK_PARSERS: Record<string, WebhookParser> = {
       const id = idText(event.objectId);
       if (!id) return null;
       if (event.subscriptionType.startsWith('contact.')) items.push({ object: 'contacts', id });
+      else if (event.subscriptionType.startsWith('company.')) items.push({ object: 'companies', id });
+      else if (event.subscriptionType.startsWith('deal.')) items.push({ object: 'deal_stages', id });
     }
     const first = body[0] as Record<string, unknown>;
     return { eventId: idText(first.eventId), topic: String(first.subscriptionType).slice(0, 80), items };

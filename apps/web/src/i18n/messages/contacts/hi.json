@@ -242,5 +242,12 @@
   "contacts.event.loyalty-tier-changed": "लॉयल्टी टियर बदला",
   "contacts.event.referral-signed-up": "रेफ़रल से जुड़े",
   "contacts.event.order-delivered": "ऑर्डर पहुँचा",
-  "contacts.event.survey-answered": "सर्वे का जवाब दिया"
+  "contacts.event.survey-answered": "सर्वे का जवाब दिया",
+  "contacts.event.connector-linked": "एक कनेक्टेड ऐप से जोड़ा गया",
+  "contacts.event.deal-stage-changed": "डील एक नए चरण में गई",
+  "contacts.event.checkout-abandoned": "चेकआउट अधूरा छोड़ा",
+  "contacts.event.payment-received": "भुगतान प्राप्त हुआ",
+  "contacts.event.payment-failed": "भुगतान विफल हुआ",
+  "contacts.event.ticket-opened": "सहायता टिकट खोला",
+  "contacts.event.ticket-solved": "सहायता टिकट हल हुआ"
 }

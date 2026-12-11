@@ -39,6 +39,21 @@ Result: Pending
 | 1.15 | Sign in as the Lotus **viewer** and open Settings → Connectors → HubSpot. | Everything is readable; no Connect, Sync, mapping save, practice or disconnect buttons. No key or token appears anywhere. | | |
 | 1.16 | As the owner press **Disconnect** and confirm. | Status **Not connected**; key ending, schedule and webhook secret are gone; people already brought in stay. The audit log has a **delete** entry for the connector. | | |
 
+## M22-02 · CRM connectors: Salesforce, HubSpot, Zoho CRM two-way; WHIN-CRM live
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | Open **Settings → Connectors**. | Salesforce, HubSpot and Zoho CRM are all offered (no **Coming soon**). | | |
+| 2.2 | Open **Salesforce**, keep **Practice (mock)**, sign in and press **Allow**. | **Connected**. A box "How this CRM and WHIN-MKT share people" explains what comes in, what goes out and that consent never moves. | | |
+| 2.3 | After a few seconds press **Refresh**. | The first run is **Done**: contacts 6 received; companies received (new or matched); deal stages "3 recorded"; "Contacts sent to the CRM: … sent". | | |
+| 2.4 | Open **Audience → Accounts**. | The Salesforce companies with a work domain (e.g. `lotustraders.example.test`) are there, made by "Salesforce". Companies with no website are not made into accounts. | | |
+| 2.5 | Open one of the three people with a deal (e.g. the first new Salesforce person). | The timeline shows **Deal moved to a new stage** via Salesforce with the stage and amount. | | |
+| 2.6 | Edit any Audience contact (e.g. change the city), then on Salesforce press **Sync now** and refresh. | The new run shows "1 sent" for contacts sent to the CRM; deal stages and contacts show nothing new. A second **Sync now** sends nothing. | | |
+| 2.7 | On Salesforce press **Add sample activity**. | Under **Webhooks** a `contact.created` call shows **Applied** with "1 new". | | |
+| 2.8 | Open **Zoho CRM** and connect the same way. | Connected; its first run is **Done** like Salesforce's. | | |
+| 2.9 | Open **Settings → Integrations → WHIN-CRM**, pick **Live**, enter a WHIN-CRM address and key you were given for testing, **Save**, **Test**, then **Sync now**. *(Only if a WHIN-CRM test system is available; otherwise skip and note "no test system".)* | Test says **Connected**; Sync now counts contacts, companies and deal stage changes read from WHIN-CRM. With a wrong key: "The key was refused" and nothing is read. | | |
+| 2.10 | As the Lotus **viewer** open Salesforce. | Readable, no buttons that change anything. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -47,4 +62,5 @@ Result: Pending
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Settings → Connectors | | | | | | | | |
 | A connector's page | | | | | | | | |
+| CRM connector page (rules box) | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

@@ -86,3 +86,11 @@
     padding-block: var(--sp-2);
   }
 }
+
+/* M22-02: a connector's plain-words rules (CRM). */
+.hub-rules {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-2);
+}
