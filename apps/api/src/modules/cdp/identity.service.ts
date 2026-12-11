@@ -303,7 +303,7 @@ export class IdentityService implements OnModuleInit {
     });
     if (survivorId !== pair.contact_a && survivorId !== pair.contact_b) throw ApiError.invalidFields([{ field: 'survivorId', code: 'invalid_choice' }]);
     const mergedId = survivorId === pair.contact_a ? pair.contact_b : pair.contact_a;
-    await this.contacts.merge(company, { survivorId, mergedId });
+    await this.contacts.merge(company, { survivorId, mergedId }, { origin: 'match_suggestion', suggestionId: id });
     await this.database.inTenant(company.tenantId, async (client) => {
       await client.query(
         `UPDATE cdp.match_suggestions SET status = 'merged', decided_by = $2, decided_by_name = $3, decided_at = now(), updated_at = now() WHERE id = $1 AND status = 'open'`,

@@ -72,3 +72,11 @@ points are kept in `cdp.match_suggestions` (open, merged, dismissed, gone); the 
 new identifiers; the `cdp.identity.nightly` loop runs the batch. API: `GET /v1/identity/matches`,
 `POST /v1/identity/matches/{id}/merge|dismiss`, `POST /v1/identity/matches/scan`,
 `GET|PUT /v1/identity/settings`, `GET /v1/identity/contacts/{id}` (the Identity card).
+
+## Merge and unmerge (M21-04)
+
+`contacts.merges` keeps one record per merge (values before and after, the survivor's consent
+before, and the ids of every moved or copied row). `GET /v1/contacts/{id}/merges` lists a person's
+merges; `POST /v1/contacts/{id}/merges/{mergeId}/undo` undoes one (WD-253). `POST /v1/contacts/merge`
+accepts an optional `origin` (`manual`, `duplicates`). Modules that keep per-person state register
+`ContactsService.onMergeChange` (lead scoring does).

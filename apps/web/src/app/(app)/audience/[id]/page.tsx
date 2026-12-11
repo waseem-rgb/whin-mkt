@@ -8,7 +8,8 @@ import { notFound } from 'next/navigation';
 import { ContactTagSuggestion } from '@/components/ai/contact-tag-suggestion';
 import { ContactProfile } from '@/components/contacts/contact-profile';
 import { ContactIdentityCard } from '@/components/identity/identity-card';
-import type { IdentityCard } from '@/lib/identity';
+import { MergeHistoryCard } from '@/components/identity/merge-history';
+import type { IdentityCard, MergeView } from '@/lib/identity';
 import { ContactLoyaltyCard } from '@/components/loyalty/contact-loyalty';
 import type { ContactLoyalty } from '@/lib/loyalty';
 import { ContactSurveysCard } from '@/components/surveys/contact-surveys';
@@ -33,7 +34,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
   const session = result.session;
   if (!can(session, 'contacts:view')) return <NoAccess session={session} />;
   const path = `/v1/contacts/${encodeURIComponent(id)}`;
-  const [contact, consent, events, context, crm, score, loyalty, surveys, predicted, sendTimes, identity] = await Promise.all([
+  const [contact, consent, events, context, crm, score, loyalty, surveys, predicted, sendTimes, identity, merges] = await Promise.all([
     serverGet<Contact>(path),
     serverGet<{ current: ConsentSummary; items: ConsentRecord[] }>(`${path}/consent`),
     serverGet<{ items: ContactEvent[]; nextCursor: string | null }>(`${path}/events`),
@@ -50,6 +51,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     serverGet<ContactSendTimes>(`/v1/send-times/contacts/${encodeURIComponent(id)}`),
     // M21-03: identifiers and linked profiles.
     serverGet<IdentityCard>(`/v1/identity/contacts/${encodeURIComponent(id)}`),
+    // M21-04: the merges this person took part in (undo on the surviving profile).
+    serverGet<{ items: MergeView[] }>(`${path}/merges`),
   ]);
   if (!contact) notFound();
   // M01-06: the lists and segments the person is in.
@@ -73,6 +76,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     />
     {/* M21-03: the identity graph. */}
     {identity && <ContactIdentityCard card={identity} timeZone={company?.timeZone ?? 'UTC'} />}
+    {merges && <MergeHistoryCard contactId={contact.id} items={merges.items} canEdit={can(session, 'contacts:edit')} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M08-04: the lead score, MQL and the history of changes. */}
     {score && <ContactScoreCard items={score.items} history={score.history} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M17-02, M17-03: predicted scores and the best send times. */}

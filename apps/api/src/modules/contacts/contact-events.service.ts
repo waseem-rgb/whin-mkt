@@ -16,6 +16,9 @@ export const EVENT_TYPES = [
   'note',
   'crm_synced',
   'merged',
+  // M21-04: merged into another contact (on the other person's timeline); a merge undone (both).
+  'merged_into',
+  'unmerged',
   'created',
   // M01-02, M01-05: added or updated by an import; a rights request about the person.
   'imported',

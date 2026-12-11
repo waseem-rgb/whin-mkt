@@ -40,3 +40,46 @@ export const FOUND_BY_KEYS: Record<MatchSuggestion['foundBy'], MessageKey> = {
   nightly: 'identity.foundBy.nightly',
   scan: 'identity.foundBy.scan',
 };
+
+// M21-04: a contact's merges (as survivor or as the merged person) and undo.
+export type MergeOrigin = 'manual' | 'duplicates' | 'match_suggestion';
+export type MergeView = {
+  id: string;
+  role: 'survivor' | 'merged';
+  other: { id: string; name: string };
+  origin: MergeOrigin;
+  status: 'active' | 'undone';
+  mergedAt: string;
+  mergedBy: string | null;
+  undoneAt: string | null;
+  undoneBy: string | null;
+  moved: { events: number; visitors: number; identifiers: number; lists: number; consentCopied: number };
+  keptChanges: string[];
+  undoBlockedBy: string | null;
+  canUndo: boolean;
+};
+
+export const ORIGIN_KEYS: Record<MergeOrigin, MessageKey> = {
+  manual: 'identity.merges.origin.manual',
+  duplicates: 'identity.merges.origin.duplicates',
+  match_suggestion: 'identity.merges.origin.matchSuggestion',
+};
+
+/** The contact fields an unmerge may keep (changed since the merge). */
+export const FIELD_KEYS: Record<string, MessageKey> = {
+  firstName: 'identity.field.firstName',
+  lastName: 'identity.field.lastName',
+  displayName: 'identity.field.displayName',
+  email: 'identity.field.email',
+  phone: 'identity.field.phone',
+  whatsapp: 'identity.field.whatsapp',
+  language: 'identity.field.language',
+  city: 'identity.field.city',
+  country: 'identity.field.country',
+  companyName: 'identity.field.companyName',
+  source: 'identity.field.source',
+  ownerId: 'identity.field.owner',
+  tags: 'identity.field.tags',
+  brandIds: 'identity.field.brands',
+  custom: 'identity.field.custom',
+};
