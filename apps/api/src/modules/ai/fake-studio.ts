@@ -4,6 +4,7 @@
 // studio.check refuses it; "zz7-always-bad" never corrects it (the failure path). Product
 // descriptions use the product name given in the request ("Product: …"). Words per language live
 // in STUDIO_WORDS (M23-07 adds the Indian languages).
+import { INDIAN_STUDIO_WORDS } from './fake-studio-indian.js';
 import type { ProviderRequest } from './providers.js';
 
 export type StudioWords = {
@@ -96,6 +97,8 @@ export const STUDIO_WORDS: Record<string, StudioWords> = {
     reasons: ['ड्राफ़्ट ब्रीफ़ के लक्ष्य और ऑफ़र पर आधारित है।', 'ब्रांड की आवाज़ के अनुसार छोटे वाक्य।'],
   },
 };
+
+Object.assign(STUDIO_WORDS, INDIAN_STUDIO_WORDS);
 
 type Target = { kind: string; language: string };
 

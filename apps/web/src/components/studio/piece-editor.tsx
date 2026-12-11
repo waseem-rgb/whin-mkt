@@ -1,15 +1,16 @@
 'use client';
 
-import { Breadcrumbs, Button, Card, Chip, FactList, HistoryList, PageHeader, StatusChip, TextField, useToast } from '@whinora/whin-ui';
+import { Breadcrumbs, Button, Card, Chip, FactList, HistoryList, PageHeader, SelectField, SideSheet, StatusChip, TextField, useToast } from '@whinora/whin-ui';
 import { AiChip } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { ContentNav } from '@/components/content/content-nav';
 import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api, fieldErrors, type ApiProblem } from '@/lib/api-client';
-import { kindKey, LANGUAGE_NATIVE, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview } from '@/lib/studio';
+import { adaptedOf, kindKey, LANGUAGE_NATIVE, type PieceDetail, productOf, STATUS_TONE, statusKey, type StudioOverview, type WriteResult } from '@/lib/studio';
 import { PieceChecksList } from './piece-checks';
 import { PieceFields } from './piece-fields';
 
@@ -27,6 +28,23 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const dirty = JSON.stringify(body) !== JSON.stringify(piece.body) || name !== piece.name;
   const product = productOf(piece);
+  const adapted = adaptedOf(piece);
+  const router = useRouter();
+  const otherLanguages = props.overview.languages.filter((code) => code !== piece.language);
+  const [adaptOpen, setAdaptOpen] = useState(false);
+  const [adaptLanguage, setAdaptLanguage] = useState(otherLanguages[0] ?? '');
+  const [adaptReasons, setAdaptReasons] = useState<string[]>([]);
+
+  async function adapt() {
+    setBusy('adapt');
+    setAdaptReasons([]);
+    const result = await api<WriteResult>(`/v1/studio/pieces/${piece.id}/adapt`, { method: 'POST', body: { language: adaptLanguage } });
+    setBusy(null);
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
+    if (result.data.status === 'failed') return setAdaptReasons(result.data.reasons.map((reason) => reason.message ?? reason.code));
+    toast.show({ tone: 'success', message: t('studio.adapt.done') });
+    router.push(`/content/studio/pieces/${result.data.pieceId}`);
+  }
 
   async function act(key: string, path: string, method: 'POST' | 'PUT', payload: unknown, done: string) {
     setBusy(key);
@@ -93,6 +111,11 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
                 {t('studio.piece.backToDraft')}
               </Button>
             )}
+            {piece.can.edit && props.overview.can.write && (
+              <Button icon="ai" onClick={() => setAdaptOpen(true)}>
+                {t('studio.adapt.button')}
+              </Button>
+            )}
             {piece.can.archive && (
               <Button variant="tertiary" icon="delete" loading={busy === 'archive'} onClick={() => void act('archive', `/v1/studio/pieces/${piece.id}/archive`, 'POST', {}, 'studio.piece.archived')}>
                 {t('studio.piece.archive')}
@@ -115,11 +138,25 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
               facts={[
                 { id: 'brand', label: t('studio.col.brand'), value: piece.brandName },
                 { id: 'kind', label: t('studio.col.kind'), value: t(kindKey(piece.kind)) },
+                ...(adapted
+                  ? [{ id: 'adapted', label: t('studio.adapt.from'), value: <Link href={`/content/studio/pieces/${adapted.id}`}><bdi>{adapted.name}</bdi> (<bdi lang={adapted.language}>{LANGUAGE_NATIVE[adapted.language] ?? adapted.language}</bdi>)</Link> }]
+                  : []),
                 ...(product ? [{ id: 'product', label: t('studio.products.linked'), value: <bdi>{product.name}</bdi> }, { id: 'source', label: t('studio.col.source'), value: product.source === 'store' ? (product.store ?? '') : t('studio.products.fromCatalogue') }] : []),
                 { id: 'created', label: t('studio.piece.created'), value: formatDateTime(t, piece.createdAt, props.timeZone) },
               ]}
             />
           </Card>
+          {adapted && adapted.notes.length > 0 && (
+            <Card title={t('studio.adapt.notes')} titleAs="h2">
+              <ul className="studio-list">
+                {adapted.notes.map((note) => (
+                  <li key={note}>
+                    <bdi>{note}</bdi>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card title={t('studio.piece.versions')} titleAs="h2">
             <HistoryList
               entries={piece.versions.map((version) => ({
@@ -132,6 +169,30 @@ export function PieceEditor(props: { piece: PieceDetail; overview: StudioOvervie
           </Card>
         </div>
       </div>
+      <SideSheet
+        open={adaptOpen}
+        onClose={() => setAdaptOpen(false)}
+        title={t('studio.adapt.title')}
+        description={t('studio.adapt.text')}
+        icon="ai"
+        footer={
+          <>
+            <Button onClick={() => setAdaptOpen(false)}>{t('studio.cancel')}</Button>
+            <Button variant="primary" icon="ai" loading={busy === 'adapt'} disabled={!adaptLanguage} onClick={() => void adapt()}>
+              {t('studio.adapt.button')}
+            </Button>
+          </>
+        }
+      >
+        <div className="studio-form">
+          <SelectField label={t('studio.adapt.language')} value={adaptLanguage} onChange={(event) => setAdaptLanguage(event.target.value)} options={otherLanguages.map((code) => ({ value: code, label: LANGUAGE_NATIVE[code] ?? code }))} />
+          {adaptReasons.map((reason) => (
+            <p key={reason} className="studio-error" role="alert">
+              {reason}
+            </p>
+          ))}
+        </div>
+      </SideSheet>
     </div>
   );
 }

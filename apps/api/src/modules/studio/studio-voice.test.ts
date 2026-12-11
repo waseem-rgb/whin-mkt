@@ -14,7 +14,9 @@ describe('M23-05 studio voice-overs through the API', () => {
   let home: string;
   let voice: StudioVoiceService;
   const speak = (extra: Record<string, unknown> = {}, agent = w.marketer) => agent.post('/v1/studio/media/voices').send({ brandId: home, text: 'New season is here. Soft linen in warm colours.', language: 'en', voice: 'practice-female', ...extra });
-  const calls = () => asAdmin(async (client) => (await client.query(`SELECT outcome, cost::text AS cost FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.voice.speak' ORDER BY created_at`, [LOTUS_ID])).rows as { outcome: string; cost: string }[]);
+  let since = new Date();
+  // Only this test's calls (other files make voice-overs for the same company).
+  const calls = () => asAdmin(async (client) => (await client.query(`SELECT outcome, cost::text AS cost FROM ai.calls WHERE tenant_id = $1 AND purpose = 'media.voice.speak' AND created_at >= $2 ORDER BY created_at`, [LOTUS_ID, since])).rows as { outcome: string; cost: string }[]);
   const file = async (url: string) =>
     await w.marketer.get(url).buffer(true).parse((res, cb) => { const chunks: Buffer[] = []; res.on('data', (c: Buffer) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); }).expect(200);
 
@@ -29,6 +31,7 @@ describe('M23-05 studio voice-overs through the API', () => {
   });
   beforeEach(async () => {
     await w.reset();
+    since = new Date();
     voice.useVoiceProvider(new PracticeVoiceProvider());
   });
 
@@ -96,7 +99,7 @@ describe('M23-05 studio voice-overs through the API', () => {
     await w.desert.get(`/v1/studio/media/${mine.id}/file`).expect(404);
     const setup = ok(await w.marketer.get('/v1/studio/media/setup'));
     expect(setup.voice).toMatchObject({ provider: 'practice', ready: true, practice: true });
-    expect(setup.voiceOffer).toMatchObject({ languages: ['en', 'ar', 'hi'], speeds: ['slow', 'normal', 'fast'], maxCharacters: 3000 });
+    expect(setup.voiceOffer).toMatchObject({ languages: ['en', 'ar', 'hi', 'ta', 'te', 'bn', 'mr', 'gu', 'kn', 'ml'], speeds: ['slow', 'normal', 'fast'], maxCharacters: 3000 });
     expect(setup.voiceOffer.voices.map((v: { gender: string }) => v.gender)).toEqual(['female', 'male']);
   });
 });

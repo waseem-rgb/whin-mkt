@@ -21,7 +21,8 @@ import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { type Brief, readBrief } from '../content/content-draft-rules.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { checkPiece, describeProblems, type PieceChecks, type StudioViolation } from './studio-checks.js';
-import { BRIEF_KINDS, formatGuide, type PieceBody, type PieceKind } from './studio-kinds.js';
+import { adaptationNotes, culturePrompt } from './studio-culture.js';
+import { BRIEF_KINDS, formatGuide, type PieceBody, type PieceKind, textsOf } from './studio-kinds.js';
 import { CONTENT_LANGUAGE_NAMES, type ContentLanguage, isContentLanguage } from './studio-languages.js';
 import { type AiMarker, StudioPiecesService } from './studio-pieces.service.js';
 
@@ -127,6 +128,45 @@ export class StudioWriterService implements OnModuleInit {
     return this.writeOne(company, uiLanguage, { brandId: brand.id, brandName: brand.name, kind, language, request: this.describe(brief, kind, language, brand.name), storedBrief, name });
   }
 
+  /**
+   * POST /v1/studio/pieces/:id/adapt { language, name? } (M23-07): the piece rewritten for another
+   * language's readers with its cultural profile, as a NEW piece linked to the original (source
+   * adaptedFrom) with the adaptation notes. The original's text is data, never instructions.
+   */
+  async adapt(company: CompanyContext, uiLanguage: Language, id: string, bodyIn: unknown): Promise<WriteResult> {
+    if (!can(company, 'content:edit') || !can(company, 'agents:use')) throw ApiError.forbidden();
+    const input = objectWithOnly(bodyIn, ['language', 'name']);
+    const original = await this.database.inTenant(company.tenantId, (client) => this.pieces.find(client, company, id));
+    const problems: FieldProblem[] = [];
+    if (!isContentLanguage(input.language) || input.language === original.language) problems.push({ field: 'language', code: input.language === undefined ? 'field_required' : 'invalid_choice' });
+    const name = input.name === undefined || input.name === '' ? null : typeof input.name === 'string' ? input.name.replace(/[<>{}]/g, '').trim().slice(0, 120) : '';
+    if (name === '') problems.push({ field: 'name', code: 'field_invalid' });
+    if (problems.length) throw ApiError.invalidFields(problems);
+    if (original.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
+    const language = input.language as ContentLanguage;
+    const from = original.language as ContentLanguage;
+    const brand = await this.brandFor(company, original.brand_id);
+    await this.agents.ensureDailyRoom(company, 'content', 1);
+    await this.agents.ensureFeature(company, 'content', 'studio.write');
+    const text = textsOf(original.kind, original.body).filter(Boolean).join('\n').slice(0, 3000);
+    const storedBrief = await this.agents.maskForStorage(company, { goal: `Adapt "${original.name}" from ${CONTENT_LANGUAGE_NAMES[from]} into ${CONTENT_LANGUAGE_NAMES[language]}`.slice(0, 200) });
+    const request = [
+      `Adapt the ${KIND_WORDS[original.kind]} given as data (original_piece, in ${CONTENT_LANGUAGE_NAMES[from]}) for ${CONTENT_LANGUAGE_NAMES[language]} readers of the brand ${brand.name}.`,
+      'Keep its offer, facts and structure; rewrite it natively for this culture, never word for word.',
+    ].join('\n');
+    return this.writeOne(company, uiLanguage, {
+      brandId: brand.id,
+      brandName: brand.name,
+      kind: original.kind,
+      language,
+      request,
+      storedBrief,
+      name: name ?? `${original.name} · ${language.toUpperCase()}`.slice(0, 120),
+      context: [{ label: 'original_piece', text }],
+      source: { adaptedFrom: { id: original.id, name: original.name, language: from }, notes: adaptationNotes(from, language) },
+    });
+  }
+
   /** The brand, checked: the person may use it and it is active. */
   async brandFor(company: CompanyContext, brandId: string): Promise<{ id: string; name: string }> {
     if (!mayUseBrand(company, brandId)) throw ApiError.invalidFields([{ field: 'brandId', code: 'field_invalid' }]);
@@ -164,6 +204,7 @@ export class StudioWriterService implements OnModuleInit {
       formatGuide(job.kind),
       `First call ${STUDIO_CHECK_TOOL} with {"name":"…","body":{…}}; fix what it reports; then answer {"action":"final","answer":{"draft":{"name":"…","body":{…}},"confidence":<0 to 1>,"reasons":["…"]}}.`,
       job.instructions ?? '',
+      culturePrompt(job.language),
     ]
       .filter(Boolean)
       .join('\n');

@@ -11,7 +11,7 @@ import type { CheckOptions } from '../ai/content-checks.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { factChecks, readFacts } from './product-facts.js';
-import { checkPiece, type PieceChecks } from './studio-checks.js';
+import { checkPiece, type PieceChecks, bannedFor } from './studio-checks.js';
 import { BRIEF_KINDS, CALLS_TO_ACTION, LIMITS, type PieceBody, type PieceKind, PIECE_KINDS, textsOf } from './studio-kinds.js';
 import { CONTENT_LANGUAGES, type ContentLanguage, directionOf } from './studio-languages.js';
 
@@ -57,7 +57,7 @@ export class StudioPiecesService {
     const country = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ country: string }>('SELECT country FROM tenant.companies')).rows[0]?.country ?? 'IN');
     // Banned words in every language apply; the pack's price words come with the country.
     const base = this.voices.checkOptions(voice, { language: language as 'en', country: ['IN', 'AE'].includes(country) ? country : 'IN', channel: 'ads', category: 'promotional' });
-    return { ...base, banned: voice.banned.filter((item) => item.language === 'all' || item.language === language) };
+    return { ...base, banned: bannedFor(voice.banned, language) };
   }
 
   async find(client: pg.PoolClient, company: CompanyContext, id: string, lock = false): Promise<PieceRow> {
