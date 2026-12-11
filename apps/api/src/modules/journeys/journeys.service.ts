@@ -23,7 +23,7 @@ import { lastFour } from '../integrations/secret-box.js';
 import { verifyWebhookSignature } from '../integrations/webhook-signature.js';
 import { WhatsAppTemplatesService } from '../messaging/whatsapp-templates.service.js';
 import { JourneyActions, type PlanContext } from './journey-actions.js';
-import { type Condition, type Definition, emptyDefinition, evaluate, isUuid, nextNode, nodeOf, OFFER_KEYS, orderedNodes, parseDefinition, problemNodeId, SEND_TYPES } from './journey-definition.js';
+import { type Condition, type Definition, emptyDefinition, evaluate, isUuid, nextNode, nodeOf, OFFER_KEYS, orderedNodes, parseDefinition, predictionFields, problemNodeId, SEND_TYPES } from './journey-definition.js';
 import { buildStarter, type StarterContext, starterOf, startersFor, starterView } from './journey-starters.js';
 import { JourneyEngine, type JourneyRow } from './journey-engine.js';
 import { loadFacts } from './journey-facts.js';
@@ -255,6 +255,8 @@ export class JourneysService {
         dateFields: fields.rows.filter((field) => field.type === 'date').map((field) => ({ key: field.key, label: field.label_en })),
         customFields: fields.rows.map((field) => ({ key: field.key, label: field.label_en, type: field.type })),
         campaigns: campaigns.rows.filter((item) => !item.brand_id || ids.includes(item.brand_id)).map((item) => ({ id: item.id, name: item.name, brandId: item.brand_id })),
+        // M24-07 fix round 1: prediction conditions need scores:view (the editor offers them greyed out otherwise).
+        predictions: can(company, 'scores:view'),
       };
     });
   }
@@ -339,6 +341,13 @@ export class JourneysService {
 
   // ------------------------------------------------------------ changes
 
+  /** M24-07 fix round 1: a prediction condition needs scores:view to save (as a score rule in a segment, WD-222). */
+  private mayUsePredictions(company: CompanyContext, definition: Definition): void {
+    if (can(company, 'scores:view')) return;
+    const fields = predictionFields(definition);
+    if (fields.length) throw new ApiError(403, 'journey_prediction_forbidden', fields.map((field) => ({ field, code: 'journey_prediction_forbidden' as const })));
+  }
+
   /** POST /v1/journeys { brandId, name, description?, campaignId?, definition? }: a draft (version 1). */
   async create(company: CompanyContext, body: unknown, from: DraftOrigin | null = null) {
     const input = objectWithOnly(body, ['brandId', 'name', 'description', 'campaignId', 'definition']);
@@ -349,6 +358,7 @@ export class JourneysService {
     const description = typeof input.description === 'string' ? input.description.trim().slice(0, 500) : '';
     const parsed = input.definition === undefined ? { definition: emptyDefinition(), problems: [] } : parseDefinition(input.definition, false);
     problems.push(...parsed.problems);
+    this.mayUsePredictions(company, parsed.definition);
     const id = await this.database.inTenant(company.tenantId, async (client) => {
       if (input.brandId && isUuid(input.brandId) && !(await client.query(`SELECT 1 FROM tenant.brands WHERE id = $1 AND status = 'active'`, [input.brandId])).rowCount) problems.push({ field: 'brandId', code: 'invalid_choice' });
       if (input.campaignId !== undefined && input.campaignId !== null && (!isUuid(input.campaignId) || !(await client.query('SELECT 1 FROM campaigns.campaigns WHERE id = $1', [input.campaignId])).rowCount)) problems.push({ field: 'campaignId', code: 'invalid_choice' });
@@ -401,6 +411,7 @@ export class JourneysService {
         const parsed = parseDefinition(input.definition, live);
         problems.push(...parsed.problems);
         definition = parsed.definition;
+        this.mayUsePredictions(company, definition);
         if (!parsed.problems.length) problems.push(...(await this.references(client, row.brand_id, definition, await this.countryOf(client), live)));
       }
       if (problems.length) throw ApiError.invalidFields(problems);

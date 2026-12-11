@@ -4,10 +4,11 @@
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
+import { AGENCY, DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { inCompany, type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
-import { evaluate, parseCondition } from '../journeys/journey-definition.js';
+import { evaluate, parseCondition, parseDefinition, predictionFields } from '../journeys/journey-definition.js';
+import { roleHas } from '../identity/permissions.js';
 import { loadFacts } from '../journeys/journey-facts.js';
 import { describeRules } from '../segments/segment-rules-describe.js';
 import type { RuleDocument } from '../segments/segment-rules.js';
@@ -142,6 +143,41 @@ describe('Predictions as segment and journey conditions; accuracy (M24-07)', () 
       const due = rows.find((row) => row.next_purchase_status === 'overdue' && !people.noConsent.includes(row.contact_id));
       if (due) expect(evaluate(parseCondition({ kind: 'prediction', measure: 'next_purchase', value: 'overdue' }, () => undefined)!, await loadFacts(client, due.contact_id, new Date(0), brand))).toBe(true);
     });
+  });
+
+  it('journeys: only people with scores:view may save a prediction condition; the editor is told (review issue 3)', async () => {
+    const agency = await signedIn(app, mailer, AGENCY);
+    await agency.put('/v1/session/company').send({ companyId: LOTUS_ID }).expect(200);
+    // Agency and the AI agent role may edit journeys but not see scores.
+    expect(roleHas('agency', 'journeys:edit') && !roleHas('agency', 'scores:view')).toBe(true);
+    expect(roleHas('ai_agent', 'journeys:edit') && !roleHas('ai_agent', 'scores:view')).toBe(true);
+    const branch = (condition: Record<string, unknown>) => ({
+      trigger: { kind: 'manual' },
+      entry: { reEntry: 'never' },
+      goal: null,
+      start: 'check',
+      nodes: [
+        { id: 'check', type: 'branch', position: { x: 40, y: 10 }, config: { condition } },
+        { id: 'mark', type: 'tag', position: { x: 40, y: 190 }, config: { add: ['vip'] } },
+      ],
+      edges: [{ from: 'check', to: 'mark', branch: 'yes' }],
+    });
+    const prediction = { kind: 'prediction', measure: 'clv_band', value: 'top' };
+    expect(predictionFields(parseDefinition(branch(prediction), false).definition)).toEqual(['definition.nodes.0.config.condition']);
+    expect(predictionFields(parseDefinition({ ...branch({ kind: 'tag', tag: 'x', has: true }), goal: { condition: prediction } }, false).definition)).toEqual(['definition.goal.condition']);
+
+    const refused = (await agency.post('/v1/journeys').set('Accept-Language', 'ar').send({ brandId: brand, name: `Agency prediction ${tag}`, definition: branch(prediction) }).expect(403)).body;
+    expect(refused.error).toMatchObject({ code: 'journey_prediction_forbidden', fields: [{ field: 'definition.nodes.0.config.condition', code: 'journey_prediction_forbidden' }] });
+    await agency.post('/v1/journeys').send({ brandId: brand, name: `Agency goal ${tag}`, definition: { ...branch({ kind: 'tag', tag: 'x', has: true }), goal: { condition: prediction } } }).expect(403);
+    // Without a prediction it saves; adding one later is refused, and nothing changed.
+    const plain = (await agency.post('/v1/journeys').send({ brandId: brand, name: `Agency plain ${tag}`, definition: branch({ kind: 'tag', tag: 'x', has: true }) }).expect(201)).body;
+    await agency.put(`/v1/journeys/${plain.id}`).send({ definition: branch(prediction) }).expect(403);
+    const stored = await asAdmin(async (client) => (await client.query<{ definition: { nodes: { config: { condition: { kind: string } } }[] } }>('SELECT definition FROM journeys.versions WHERE journey_id = $1', [plain.id])).rows[0]!.definition);
+    expect(stored.nodes[0]!.config.condition.kind).toBe('tag');
+    // People with scores:view may; the editor's options say who may.
+    await marketer.post('/v1/journeys').send({ brandId: brand, name: `Marketer prediction ${tag}`, definition: branch(prediction) }).expect(201);
+    expect((await agency.get('/v1/journeys/options').expect(200)).body.predictions).toBe(false);
+    expect((await marketer.get('/v1/journeys/options').expect(200)).body.predictions).toBe(true);
   });
 
   it('the Accuracy tab: every model with its holdout figure next to its baseline, or why it refused', async () => {

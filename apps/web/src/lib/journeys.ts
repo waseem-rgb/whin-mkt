@@ -150,6 +150,8 @@ export type JourneyOptions = {
   campaigns: { id: string; name: string; brandId: string | null }[];
   /** M14-04: the brands' events, for the event triggers. */
   events?: { id: string; brandId: string; name: string }[];
+  /** M24-07: prediction conditions need scores:view (false: offered greyed out). */
+  predictions?: boolean;
 };
 export type JourneySettings = { capMessages: number; capDays: number; webhookHosts: string[]; webhookSecretLast4: string | null; updatedBy: string | null; updatedAt: string | null; canEdit: boolean };
 export type TestResult = {
