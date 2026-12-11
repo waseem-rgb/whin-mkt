@@ -45,6 +45,8 @@ export const APPS: readonly MktApp[] = [
   { id: 'surveys', group: 'automate', icon: 'mkt-surveys', hue: 'teal', href: '/surveys', delivered: true, permission: 'surveys:view' },
   { id: 'analytics', group: 'insights', icon: 'reports', hue: 'amber', href: '/analytics', delivered: true, permission: 'analytics:view' },
   { id: 'insights', group: 'insights', icon: 'ai', hue: 'violet', href: '/insights', delivered: true, permission: 'analytics:view' },
+  // M24: Predictive 2.
+  { id: 'predictions', group: 'insights', icon: 'reports', hue: 'indigo', href: '/predictions', delivered: true, permission: 'scores:view' },
   { id: 'country-packs', group: 'administration', icon: 'users-roles', hue: 'slate', href: '/settings/country-packs', delivered: true, permission: 'country-packs:view' },
   { id: 'settings', group: 'administration', icon: 'settings', hue: 'slate', href: '/settings', delivered: true },
 ];

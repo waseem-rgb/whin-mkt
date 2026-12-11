@@ -1,0 +1,23 @@
+/* M24: the Predictions page and the profile's predictions card. Tokens and logical properties only. */
+.predict-page,
+.predict-stack {
+  display: grid;
+  gap: var(--sp-4);
+}
+.predict-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.predict-grid {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+.predict-list {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-1);
+}

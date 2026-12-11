@@ -16,6 +16,7 @@
     "platform:create-admin": "node scripts/platform-create-admin.ts",
     "jobs:demo": "node scripts/jobs-demo.ts",
     "perf:segments": "node scripts/perf-segments.ts",
+    "predict:sample": "node scripts/predict-sample.ts",
     "eval:live": "node eval/live.mjs"
   },
   "dependencies": {
