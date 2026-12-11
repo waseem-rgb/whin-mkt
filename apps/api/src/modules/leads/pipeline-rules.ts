@@ -49,6 +49,8 @@ export const SOURCES = [
   'site_dubizzle',
   // M12-03: a comment, direct message or mention turned into a lead from the social inbox.
   'social',
+  // M20-09: key 1 on a voice call ("call me back").
+  'voice_ivr',
 ] as const;
 export type LeadSource = (typeof SOURCES)[number];
 

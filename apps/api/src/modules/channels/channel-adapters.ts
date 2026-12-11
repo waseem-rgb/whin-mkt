@@ -31,6 +31,31 @@ export const PROVIDER_SPECS: ProviderSpec[] = [
     ],
     key: { kind: 'service_account', check: isServiceAccount },
   },
+  // M20-09: voice calls with an IVR menu. The caller ID is the number people see (Twilio: a
+  // number bought in the account; Exotel: an ExoPhone, with the account's own call flow).
+  { id: 'practice', channel: 'voice', practice: true, settings: [{ name: 'callerId', required: false, pattern: /^\+[1-9]\d{6,14}$/, max: 16 }], key: null },
+  {
+    id: 'twilio',
+    channel: 'voice',
+    practice: false,
+    settings: [
+      { name: 'accountSid', required: true, pattern: /^AC[0-9a-f]{32}$/, max: 34 },
+      { name: 'callerId', required: true, pattern: /^\+[1-9]\d{6,14}$/, max: 16 },
+    ],
+    key: { kind: 'token', check: (value) => /^[0-9a-f]{32}$/.test(value) },
+  },
+  {
+    id: 'exotel',
+    channel: 'voice',
+    practice: false,
+    settings: [
+      { name: 'accountSid', required: true, pattern: /^[a-z0-9-]{3,60}$/, max: 60 },
+      { name: 'subdomain', required: true, pattern: /^api(\.in)?\.exotel\.com$/, max: 30 },
+      { name: 'callerId', required: true, pattern: /^\+?[0-9]{8,15}$/, max: 16 },
+      { name: 'flowUrl', required: true, pattern: /^https:\/\/my\.exotel\.com\/[A-Za-z0-9/_.-]{3,200}$/, max: 220 },
+    ],
+    key: { kind: 'pair', check: (value) => /^[A-Za-z0-9]{8,100}:[A-Za-z0-9]{8,100}$/.test(value) },
+  },
 ];
 
 export function specOf(channel: OtherChannel, provider: string): ProviderSpec | null {

@@ -5,6 +5,7 @@ import { ChannelMessagesService } from './channel-messages.service.js';
 import { ChannelProvidersService } from './channel-providers.service.js';
 import { ChannelsController, ChannelWebhooksController } from './channels.controller.js';
 import { RcsService } from './rcs.service.js';
+import { VoiceService } from './voice.service.js';
 
 /**
  * M20-05 onwards: the channels beyond email, WhatsApp, SMS and push — one set-up table, one message
@@ -14,7 +15,7 @@ import { RcsService } from './rcs.service.js';
 @Module({
   imports: [ComplianceModule, ContactsModule],
   controllers: [ChannelsController, ChannelWebhooksController],
-  providers: [ChannelProvidersService, ChannelMessagesService, RcsService],
+  providers: [ChannelProvidersService, ChannelMessagesService, RcsService, /* M20-09 */ VoiceService],
   exports: [ChannelProvidersService, ChannelMessagesService],
 })
 export class ChannelsModule {}
