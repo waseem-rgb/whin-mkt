@@ -19,6 +19,7 @@ import type { RequestTypeDefinition } from '../inbox/inbox-types.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { renderExportHtml } from './export-html.js';
 import { eraseCdpData } from '../cdp/ingest.service.js';
+import { eraseHubData } from '../integrations/hub/hub-records.service.js';
 import { PdfRenderer } from './pdf-renderer.js';
 import { b64ToUuid, uuidToB64 } from './preferences.service.js';
 import { onlyActive } from '../platform/site-settings.js';
@@ -791,6 +792,8 @@ export class RightsRequestsService implements OnModuleInit {
     await client.query('DELETE FROM tracking.visitors WHERE contact_id = $1', [person.id]);
     // M21-01: their Events API events and identifiers (and their browsers' / devices' events) go.
     await eraseCdpData(client, person.id);
+    // M22: what connectors brought in about the person.
+    await eraseHubData(client, person.id);
     return { blanked: blanked.rowCount ?? 0, replies: replies.rowCount ?? 0, conversations: conversations.rowCount ?? 0, visits: visits.rowCount ?? 0 };
   }
 }

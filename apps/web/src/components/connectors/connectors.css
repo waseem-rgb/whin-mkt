@@ -1,0 +1,173 @@
+/* M22: Settings › Connectors. Handbook tokens only; logical properties only. */
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+}
+
+.hub-tile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.hub-tile-text {
+  margin: 0;
+}
+
+.hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.hub-row {
+  max-inline-size: 20rem;
+  padding-block-start: var(--sp-4);
+}
+
+.hub-mapping + .hub-mapping {
+  padding-block-start: var(--sp-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.hub-mapping-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.hub-mapping-table th {
+  text-align: start;
+  padding-block: var(--sp-2);
+}
+
+.hub-mapping-table td {
+  padding-block: var(--sp-1);
+  padding-inline-end: var(--sp-3);
+  vertical-align: middle;
+}
+
+.hub-consent {
+  display: grid;
+  gap: var(--sp-4);
+  max-inline-size: 36rem;
+}
+
+.hub-consent-banner {
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--radius-input);
+  background: var(--warning-bg);
+}
+
+@media (max-width: 599px) {
+  .hub-mapping-table thead {
+    display: none;
+  }
+
+  .hub-mapping-table tr {
+    display: grid;
+    gap: var(--sp-1);
+    padding-block: var(--sp-2);
+  }
+}
+
+/* M22-02: a connector's plain-words rules (CRM). */
+.hub-rules {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-2);
+}
+
+/* M22-05: open support tickets on the contact page. */
+.hub-tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.hub-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  border-block-end: 1px solid var(--line);
+}
+.hub-ticket-subject {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.hub-ticket-meta {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+.hub-ticket-chips {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+/* M22-06: a short note above a connector panel. */
+.hub-note {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+}
+
+/* M22-07: the warehouse model and audience form. */
+.hub-form {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+/* M22-10: the marketplace. */
+.hub-market-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sp-3);
+}
+.hub-market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hub-market-item {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: start;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+}
+.hub-market-item p {
+  margin: 0;
+}
+.hub-market-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+}

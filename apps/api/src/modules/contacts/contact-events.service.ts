@@ -50,6 +50,14 @@ export const EVENT_TYPES = [
   // M16-01: an order reached the customer (the after-delivery survey trigger); a survey answered.
   'order_delivered',
   'survey_answered',
+  // M22: a connector linked an existing person; a CRM deal moved; a store checkout left; payments; support tickets.
+  'connector_linked',
+  'deal_stage_changed',
+  'checkout_abandoned',
+  'payment_received',
+  'payment_failed',
+  'ticket_opened',
+  'ticket_solved',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

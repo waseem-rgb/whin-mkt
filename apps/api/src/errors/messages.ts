@@ -3285,6 +3285,116 @@ const MESSAGES = {
     ar: 'لا يمكن إعادة تعيين كلمة مرور هذا الحساب إلا على الخادم (أمر المدير).',
     hi: 'इस खाते का पासवर्ड सिर्फ़ सर्वर पर (एडमिन कमांड से) रीसेट हो सकता है।',
   },
+  hub_connector_not_ready: {
+    en: "This connector is coming soon: it cannot be connected yet.",
+    ar: "هذا الموصل قادم قريبًا: لا يمكن ربطه بعد.",
+    hi: "यह कनेक्टर जल्द आ रहा है: इसे अभी जोड़ा नहीं जा सकता।",
+  },
+  hub_wrong_auth: {
+    en: "This connector signs in another way. Use the button shown on its page.",
+    ar: "يسجّل هذا الموصل الدخول بطريقة أخرى. استخدم الزر الظاهر في صفحته.",
+    hi: "यह कनेक्टर दूसरे तरीके से साइन इन करता है। उसके पेज पर दिखाया गया बटन इस्तेमाल करें।",
+  },
+  hub_live_app_missing: {
+    en: "Live sign-in for this connector is not set up on this server yet. Use the practice (mock) mode, or ask the site team to add the provider app.",
+    ar: "تسجيل الدخول المباشر لهذا الموصل غير مُعدّ على هذا الخادم بعد. استخدم وضع التدريب (المحاكاة)، أو اطلب من فريق الموقع إضافة تطبيق المزود.",
+    hi: "इस कनेक्टर का लाइव साइन-इन इस सर्वर पर अभी सेट नहीं है। अभ्यास (मॉक) मोड इस्तेमाल करें, या साइट टीम से प्रोवाइडर ऐप जोड़ने को कहें।",
+  },
+  hub_oauth_state_invalid: {
+    en: "This sign-in link has expired or was already used. Start connecting again.",
+    ar: "انتهت صلاحية رابط تسجيل الدخول هذا أو استُخدم من قبل. ابدأ الربط من جديد.",
+    hi: "यह साइन-इन लिंक समाप्त हो गया है या पहले ही इस्तेमाल हो चुका है। फिर से जोड़ना शुरू करें।",
+  },
+  hub_oauth_code_invalid: {
+    en: "The provider did not confirm the sign-in. Start connecting again.",
+    ar: "لم يؤكد المزود تسجيل الدخول. ابدأ الربط من جديد.",
+    hi: "प्रोवाइडर ने साइन-इन की पुष्टि नहीं की। फिर से जोड़ना शुरू करें।",
+  },
+  hub_not_connected: {
+    en: "Connect this connector first.",
+    ar: "اربط هذا الموصل أولًا.",
+    hi: "पहले यह कनेक्टर जोड़ें।",
+  },
+  hub_no_webhooks: {
+    en: "This connector does not send webhooks.",
+    ar: "هذا الموصل لا يرسل إشعارات ويب.",
+    hi: "यह कनेक्टर वेबहुक नहीं भेजता।",
+  },
+  hub_mapping_duplicate: {
+    en: "Each WHIN-MKT field can be filled by one field only.",
+    ar: "يمكن ملء كل حقل في WHIN-MKT من حقل واحد فقط.",
+    hi: "WHIN-MKT का हर फ़ील्ड सिर्फ़ एक फ़ील्ड से भरा जा सकता है।",
+  },
+  hub_mapping_needs_identifier: {
+    en: "Map an email or a phone field, so people can be matched.",
+    ar: "اربط حقل بريد إلكتروني أو هاتف حتى تتم مطابقة الأشخاص.",
+    hi: "ईमेल या फ़ोन फ़ील्ड मैप करें, ताकि लोगों का मिलान हो सके।",
+  },
+  hub_region_not_allowed: {
+    en: "This provider handles data outside your company's data region. Allow providers outside the region in Settings → Data region, or use the practice (mock) mode.",
+    ar: "يعالج هذا المزود البيانات خارج منطقة بيانات شركتك. اسمح بالمزودين خارج المنطقة من الإعدادات ← منطقة البيانات، أو استخدم وضع التدريب (المحاكاة).",
+    hi: "यह प्रोवाइडर आपकी कंपनी के डेटा क्षेत्र से बाहर डेटा संभालता है। सेटिंग्स → डेटा क्षेत्र में क्षेत्र से बाहर के प्रोवाइडर की अनुमति दें, या अभ्यास (मॉक) मोड इस्तेमाल करें।",
+  },
+  hub_warehouse_query_invalid: {
+    en: "Use one read-only query that starts with SELECT or WITH, without comments or a second statement.",
+    ar: "استخدم استعلامًا واحدًا للقراءة فقط يبدأ بـ SELECT أو WITH، بلا تعليقات أو عبارة ثانية.",
+    hi: "एक ही रीड-ओनली क्वेरी इस्तेमाल करें जो SELECT या WITH से शुरू हो, बिना टिप्पणी या दूसरे स्टेटमेंट के।",
+  },
+  hub_warehouse_query_unsupported: {
+    en: "The practice warehouse runs only SELECT columns FROM a table, with one simple WHERE and LIMIT.",
+    ar: "مستودع التدريب يشغّل فقط SELECT لأعمدة FROM جدول، مع WHERE بسيط واحد وLIMIT.",
+    hi: "प्रैक्टिस वेयरहाउस केवल किसी टेबल से कॉलम का SELECT चलाता है, एक सरल WHERE और LIMIT के साथ।",
+  },
+  hub_warehouse_name_taken: {
+    en: "This warehouse already has one with that name.",
+    ar: "يوجد بالفعل عنصر بهذا الاسم في هذا المستودع.",
+    hi: "इस वेयरहाउस में इस नाम का एक पहले से है।",
+  },
+  api_key_invalid: {
+    en: "Send a valid API key in the Authorization header (Bearer whapi_…). It may be wrong, expired or revoked.",
+    ar: "أرسل مفتاح API صالحًا في ترويسة Authorization ‏(Bearer whapi_…). قد يكون خاطئًا أو منتهيًا أو ملغى.",
+    hi: "Authorization हेडर में मान्य API कुंजी भेजें (Bearer whapi_…)। यह गलत, समाप्त या रद्द हो सकती है।",
+  },
+  api_scope_missing: {
+    en: "This API key is not allowed to do this. Its scopes, or its maker's role, do not include it.",
+    ar: "لا يُسمح لمفتاح API هذا بذلك. لا تشمله نطاقاته أو دور منشئه.",
+    hi: "इस API कुंजी को यह करने की अनुमति नहीं है। इसके दायरे या इसे बनाने वाले की भूमिका में यह शामिल नहीं है।",
+  },
+  api_scope_not_allowed: {
+    en: "You can only give a key scopes your own role has.",
+    ar: "يمكنك منح المفتاح فقط النطاقات التي يملكها دورك.",
+    hi: "आप कुंजी को केवल वही दायरे दे सकते हैं जो आपकी अपनी भूमिका में हैं।",
+  },
+  api_key_limit: {
+    en: "This company already has 25 active API keys. Revoke one you no longer use first.",
+    ar: "لدى هذه الشركة 25 مفتاح API نشطًا بالفعل. ألغِ أولًا مفتاحًا لم تعد تستخدمه.",
+    hi: "इस कंपनी के पास पहले से 25 सक्रिय API कुंजियाँ हैं। पहले कोई ऐसी कुंजी रद्द करें जिसका अब उपयोग नहीं होता।",
+  },
+  api_key_revoked: {
+    en: "This API key is already revoked.",
+    ar: "مفتاح API هذا ملغى بالفعل.",
+    hi: "यह API कुंजी पहले ही रद्द है।",
+  },
+  api_contact_not_visible: {
+    en: "A contact with this email exists in a brand this key's maker cannot see.",
+    ar: "توجد جهة اتصال بهذا البريد في علامة تجارية لا يراها منشئ هذا المفتاح.",
+    hi: "इस ईमेल वाला संपर्क ऐसे ब्रांड में है जिसे इस कुंजी का निर्माता नहीं देख सकता।",
+  },
+  marketplace_app_not_ready: {
+    en: "This app is coming soon and cannot be installed yet.",
+    ar: "هذا التطبيق قادم قريبًا ولا يمكن تثبيته بعد.",
+    hi: "यह ऐप जल्द आ रहा है और अभी इंस्टॉल नहीं किया जा सकता।",
+  },
+  marketplace_app_installed: {
+    en: "This app is already installed. Uninstall it first to install it again.",
+    ar: "هذا التطبيق مثبّت بالفعل. ألغِ تثبيته أولًا لتثبيته من جديد.",
+    hi: "यह ऐप पहले से इंस्टॉल है। दोबारा इंस्टॉल करने के लिए पहले इसे अनइंस्टॉल करें।",
+  },
+  marketplace_app_not_installed: {
+    en: "This app is not installed.",
+    ar: "هذا التطبيق غير مثبّت.",
+    hi: "यह ऐप इंस्टॉल नहीं है।",
+  },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type ErrorCode = keyof typeof MESSAGES;

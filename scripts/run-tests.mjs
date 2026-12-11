@@ -11,6 +11,7 @@ const steps = [
   ['workflow + workspace', 'node --disable-warning=ExperimentalWarning --test "scripts/*.test.mjs" "tools/workspace/*.test.mjs"'],
   ['whin-ui', 'pnpm --filter @whinora/whin-ui test'],
   ['cdp-sdk', 'pnpm --filter @whin-mkt/cdp-sdk test'],
+  ['connector-sdk', 'pnpm --filter @whin-mkt/connector-sdk test'],
   ['web', 'pnpm --filter @whin-mkt/web test'],
   ['api', 'pnpm --filter @whin-mkt/api test'],
 ];

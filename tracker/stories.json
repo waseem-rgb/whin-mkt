@@ -294,6 +294,17 @@
    "review": "docs/reviews/M21-review.md",
    "handTest": "docs/testing/M21-customer-data-platform.md",
    "closedAt": null
+  },
+  {
+   "id": "M22",
+   "name": "Integrations hub",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "One connector framework (OAuth or keys stored encrypted, sync jobs with retries, a field-mapping screen, signed provider webhooks) and the first connectors on it: Salesforce, HubSpot, Zoho and WHIN-CRM live; Shopify, WooCommerce, Magento; Razorpay, Stripe; Zendesk, Freshdesk, Intercom; GA4, Segment; Snowflake, BigQuery, Databricks with reverse ETL and warehouse audiences; Slack and Teams alerts and approvals; a versioned public REST API with scoped keys and a read-only GraphQL; an app marketplace and a partner connector SDK. Every connector has a local mock; live adapters wait for the owner's sandbox accounts.",
+   "status": "Building",
+   "review": "docs/reviews/M22-review.md",
+   "handTest": "docs/testing/M22-integrations-hub.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -3355,6 +3366,230 @@
    "doneAt": "2026-12-11",
    "commit": "5578de2",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+  },
+  {
+   "id": "M22-01",
+   "module": "M22",
+   "title": "Connector framework: connect, sync with retries, field mapping",
+   "story": "As a marketing admin, I want one place to connect outside systems, see their syncs and choose which of their fields fill which WHIN-MKT fields, so that every connector works the same way and failures fix themselves or tell me why.",
+   "acceptance": [
+    "Settings › Connectors lists every connector from one catalogue (name, category, what it brings in and sends out, how it signs in: OAuth or key) with each one's status: Not connected, Connected, Failed, with the reason in EN/AR/HI; integrations:view reads, integrations:manage changes (checked in the API)",
+    "OAuth connectors start with a state kept only as a hash (15 minutes, one use) and return through a callback; on this machine a local mock consent screen stands in for the provider; key connectors take an API key; credentials and tokens are sealed with the integrations key (AES-256-GCM bound to the company, connector and purpose), never returned by the API (only the last 4 characters) and never written to the audit log; tokens are refreshed before they run out",
+    "Sync now and the schedule (every 15, 60 or 360 minutes) run each sync as a job in the job queue (M19-02) with an idempotency key, so a double click or two workers never run the same sync twice; a temporary failure is tried again with back-off up to 5 times, a refused credential stops at once and marks the connector Failed; each run keeps its counts, tries and error code, listed newest first",
+    "A mapping screen per connector and object shows the provider's fields and the WHIN-MKT field each fills (defaults from the catalogue), only allowed target fields, each target at most once; saving is checked in the API and audited with before and after",
+    "Provider webhooks arrive at one signed address per connection: the provider's own scheme is checked in constant time (HMAC-SHA256 hex or base64, with a timestamp window of 5 minutes where the scheme has one), each event id is accepted once, bodies over 256 KB get 413, per-connection and per-address rate limits answer 429; a bad signature stores nothing",
+    "Connect, disconnect (credentials erased), mapping change, schedule change and every sync run (who or the system, result, counts) are in the audit log; a connector whose provider processes data outside the company's data region is refused in live mode unless allowed (M19-07 processingAllowed); pilot sites refuse live mode"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-01-connector-framework-connect-sync-with-re",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "d9467c4",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-02",
+   "module": "M22",
+   "title": "CRM connectors: Salesforce, HubSpot, Zoho; WHIN-CRM live",
+   "story": "As a marketer whose sales team works in a CRM, I want contacts, companies and deal stages to come in from Salesforce, HubSpot, Zoho or WHIN-CRM and our contacts to go back, so that both systems know the same people.",
+   "acceptance": [
+    "Salesforce, HubSpot and Zoho CRM connect with OAuth (local mock consent screen) and pull contacts, companies and deal stage changes since their cursor through the framework; contacts are matched on email, then phone; a new person is created in the company's first brand with the provider as source; an erased person is never brought back (counted as skipped)",
+    "Each imported person gets an identity-graph identifier (<provider>:<id>) so the profile's Identity card shows where they came from, and a crm_synced timeline entry; deal stage changes become timeline entries (deal_stage_changed) on the person",
+    "Two-way: contacts created or changed in WHIN-MKT since the last run are sent to the CRM (the mock keeps them), using the mapping of the contacts object in the other direction; consent is never copied from a CRM (WD)",
+    "WHIN-CRM in live mode: Sync now runs against the live WHIN-CRM address (URL policy checked before each call) instead of refusing; tested against a local HTTP stand-in; the real WHIN-CRM waits for its sandbox",
+    "The hand-test guide covers connect, sync, mapping change, two-way push and an erased person skipped"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-02-crm-connectors-salesforce-hubspot-zoho-w",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "c2f552e",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-03",
+   "module": "M22",
+   "title": "Store connectors: Shopify, WooCommerce, Magento",
+   "story": "As an e-commerce marketer, I want my store's customers, orders, refunds and abandoned checkouts in WHIN-MKT, so that journeys, segments and ROI use real purchases.",
+   "acceptance": [
+    "Shopify (OAuth), WooCommerce (key and secret) and Magento (access token) pull customers, orders, refunds and abandoned checkouts through the framework; each order becomes a purchase on the person's timeline with its amount and currency as a decimal string, a refund becomes purchase_refunded, an abandoned checkout a checkout_abandoned entry with its value and items count",
+    "Orders, refunds and checkouts also arrive by the provider's signed webhooks (Shopify X-Shopify-Hmac-Sha256 base64, WooCommerce X-WC-Webhook-Signature base64, Magento a signed header); the same order from a webhook and a sync is recorded once",
+    "Store events flow into the CDP: each is a kept event of the connector's server source in cdp.events, the person is found through the identity graph (<provider>:<customer id>, then email, then phone) or created, and the event log carries them (purchase.made…) so segments, scoring, loyalty and journeys react",
+    "No consent is taken from the store's marketing opt-in flag (WD); a customer without email or phone is counted, not created"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-03-store-connectors-shopify-woocommerce-mag",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "3799f23",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-04",
+   "module": "M22",
+   "title": "Payment connectors: Razorpay and Stripe",
+   "story": "As a marketer, I want successful, failed and refunded payments from Razorpay or Stripe on the customer's profile, so that I can count revenue and react to failed payments.",
+   "acceptance": [
+    "Razorpay (key id and secret) and Stripe (secret key) pull payments and refunds through the framework and take their signed webhooks (Razorpay X-Razorpay-Signature hex HMAC; Stripe Stripe-Signature t=…,v1=… with a 5-minute window)",
+    "A captured payment not tied to a store order becomes a purchase on the timeline; one carrying a store order id becomes payment_received (so revenue is never counted twice); a failed payment becomes payment_failed; a refund purchase_refunded; amounts are decimal strings with the currency (paise / cents converted exactly)",
+    "Payments reach the CDP like store events (connector server source, identity graph, event log), and the person is matched on email, then phone",
+    "Card numbers and other payment details are never stored: only amount, currency, status, method type and the provider's ids"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-04-payment-connectors-razorpay-and-stripe",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "d150976",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-05",
+   "module": "M22",
+   "title": "Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile",
+   "story": "As a marketer, I want to see a customer's open support tickets and not send them a promotion in the middle of a complaint, so that marketing respects service.",
+   "acceptance": [
+    "Zendesk (OAuth), Freshdesk (API key) and Intercom (OAuth) pull tickets / conversations with their status, priority, subject and times through the framework and take signed webhooks (Zendesk base64 HMAC of timestamp and body with a 5-minute window; Freshdesk and Intercom HMAC headers)",
+    "Each ticket opened or solved becomes a timeline entry (ticket_opened, ticket_solved) and a CDP event; the latest state of every ticket is kept once per ticket",
+    "The contact page shows an Open tickets card (subject, provider, priority, opened, status) for contacts:view, with an empty state; GET /v1/contacts/:id/tickets checks the same permission and brand access as the contact",
+    "Ticket bodies and messages are never stored (subject only, cut to 200 characters)"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-05-support-connectors-zendesk-freshdesk-int",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "f807e1f",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-06",
+   "module": "M22",
+   "title": "Analytics connectors: GA4 and Segment",
+   "story": "As a marketer, I want Segment events to land in WHIN-MKT and our conversions to show in GA4, so that analytics and marketing agree.",
+   "acceptance": [
+    "Segment connects with a shared secret: its webhook destination sends track, identify, page and screen calls signed with X-Signature (HMAC-SHA1 hex of the body, constant-time); they go through the Events API rules of M21 (consent from the country pack, size limits, messageId once, identity graph, timeline, event log) under the connection's own server source",
+    "GA4 connects with OAuth (mock) plus a measurement id; each sync sends WHIN-MKT conversions since the cursor (form submitted, purchase, lead received) as Measurement Protocol events with no email, phone or name, only a per-company pseudonymous id, and only for people whose ledger shows site analytics consent given",
+    "GA4 daily sessions and conversions by channel come back and are shown on the connector's page (last 14 days)",
+    "GA4's processing location is declared (US) and live mode needs the company to allow providers outside its region"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-06-analytics-connectors-ga4-and-segment",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "61d0885",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-07",
+   "module": "M22",
+   "title": "Warehouse: Snowflake, BigQuery, Databricks; reverse ETL; warehouse audiences",
+   "story": "As a data team, I want our warehouse to receive WHIN-MKT data, to send traits back into profiles and to define audiences that stay in sync, so that the warehouse stays our source of truth.",
+   "acceptance": [
+    "Snowflake (key pair), BigQuery (service account JSON) and Databricks (token) connect through the framework; secrets are sealed like every credential and the service account is never shown again",
+    "Export: each sync writes WHIN-MKT contacts (ids, consent state, no erased people), timeline events and campaign results since the cursor into the warehouse's whin_mkt tables (the mock keeps the rows and counts)",
+    "Reverse ETL: a model picks a warehouse table, an optional filter (column, operator, value; values bound, never pasted into SQL) and maps columns to contact fields or traits; each run updates matching people only (matched on email, then phone), never creates erased people, and reports updated, unmatched and skipped counts",
+    "Warehouse audiences: a query (table plus filter) fills a WHIN-MKT list that is refreshed on the schedule; people who leave the query leave the list; the list shows its source and last refresh",
+    "Model and audience create, change and delete are audited; integrations:manage only"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-07-warehouse-snowflake-bigquery-databricks-",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "c1ca8dc",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-08",
+   "module": "M22",
+   "title": "Slack and Teams: bot, alerts and approvals",
+   "story": "As a manager, I want approval requests and important alerts in Slack or Teams and to approve from there, so that work does not wait for me to open WHIN-MKT.",
+   "acceptance": [
+    "Slack (OAuth, mock) and Microsoft Teams (OAuth, mock) connect with a channel for alerts; new Inbox approval requests and insight alerts are posted there by a background loop (registerLoop), once each",
+    "Each person links their own Slack or Teams user from their profile with a one-time code typed to the bot (/whin link <code>); only linked people can act from chat",
+    "Approve and Reject buttons carry a signed action (request id, decision, expiry; HMAC) and the click arrives signed by the provider (Slack v0 signature with a 5-minute window; Teams HMAC); the decision goes through the Inbox's own rules as the linked person, so nobody can approve from chat who could not approve in the app; the answer is posted back and the Inbox history shows it",
+    "The bot answers /whin help, /whin inbox (waiting approvals count) and /whin link; unknown or unlinked users get a polite refusal; M25 report deliveries to Slack go to the connected channel when one exists"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-08-slack-and-teams-bot-alerts-and-approvals",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "fccdd90",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-09",
+   "module": "M22",
+   "title": "Public REST API v1 with scoped keys; read-only GraphQL",
+   "story": "As a developer at the company, I want a documented, versioned API with keys limited to what they need, so that our systems can read and write marketing data safely.",
+   "acceptance": [
+    "Settings › API keys: make a key with a name, scopes (contacts:read, contacts:write, events:write, segments:read, campaigns:read) limited to what the maker's role allows, and an expiry; the key is shown once, only its SHA-256 is kept, it can be revoked; create and revoke are audited (integrations:manage)",
+    "/v1/open/… answers with the key in the Authorization header only (no cookie): list and read contacts (cursor pages), create or update a contact by email, add a purchase or event to a contact, list segments and campaigns; a missing scope is 403, an unknown, expired or revoked key 401, over the key's per-minute limit 429 with Retry-After",
+    "The key acts with its maker's role at the time of each call (a removed person's or demoted person's keys stop at once), inside the company's row-level security; each call is counted on the key and writes are audited",
+    "POST /v1/open/graphql answers read-only queries (contacts, contact, segments, campaigns) with a depth limit of 4, a cost limit, no mutations and the same scopes and tenant checks as REST; the schema is published at GET /v1/open/graphql/schema; the API reference page lists the endpoints and scopes"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-09-public-rest-api-v1-with-scoped-keys-read",
+   "startedAt": "2026-12-11",
+   "builtAt": "2026-12-11",
+   "doneAt": "2026-12-11",
+   "commit": "2db3c19",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
+  },
+  {
+   "id": "M22-10",
+   "module": "M22",
+   "title": "App marketplace and partner connector SDK",
+   "story": "As a company admin, I want to browse and install apps and connectors in one marketplace, and as a partner, I want an SDK to build a connector in under a week.",
+   "acceptance": [
+    "Settings › Marketplace shows every connector and partner app by category with search, what each reads and writes, its data location and its status (Installed, Available, Coming soon); installing a connector opens its connect flow",
+    "A partner app declares the API scopes it needs; installing shows them for consent and makes a scoped API key for the app (M22-09) delivered once; uninstalling revokes it; install and uninstall are audited",
+    "packages/connector-sdk gives partners defineConnector (catalogue entry, auth, objects, default mapping, pull, verifyWebhook), the signature helpers and a conformance test harness; the built-in connectors pass the same harness; an example partner connector and a guide (docs/integrations/connector-sdk.md) show the steps",
+    "The hand-test guide covers browsing, installing, consenting to scopes and uninstalling"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "Done",
+   "owner": "",
+   "branch": "story/M22-10-app-marketplace-and-partner-connector-sd",
+   "startedAt": "2026-12-11",
+   "builtAt": null,
+   "doneAt": "2026-12-11",
+   "commit": "7c7b96f",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M22-integrations-hub. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21 closed (--force)."
   }
  ]
 }

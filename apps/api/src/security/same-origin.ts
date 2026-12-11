@@ -36,6 +36,9 @@ export const JOURNEY_API_ROUTE = '/v1/public/journeys/:id/enrol';
 export const SOCIAL_WEBHOOK_ROUTE = '/v1/public/social-webhooks/:accountId';
 /** M14-02: the payment gateway's signed webhook (the local mock gateway): same exemption. */
 export const PAYMENT_WEBHOOK_ROUTE = '/v1/public/payment-webhooks/mock-gateway/:companyId';
+/** M22-01: connector webhooks (Shopify, Stripe, Slack…), signed with each provider's scheme over the raw body: same exemption. */
+export const CONNECTOR_WEBHOOK_ROUTE = '/v1/public/connector-webhooks/:connectionId';
+const CONNECTOR_WEBHOOK_PATH = /^\/v1\/public\/connector-webhooks\/[0-9a-f-]{36}$/;
 /** M21-01: the public Events API (a write key in the header or the body; never a cookie): same exemption, any body type. */
 export const CDP_EVENTS_ROUTE = '/v1/public/cdp/:kind';
 const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch)$/;
@@ -69,6 +72,11 @@ const PAYMENT_WEBHOOK_PATH = /^\/v1\/public\/payment-webhooks\/mock-gateway\/[0-
  * the web app itself (DNS-rebinding protection the MCP specification asks for).
  */
 export const MCP_PATH = /^\/v1\/mcp$/;
+/**
+ * M22-09: the public API v1 (an API key in the Authorization header; a cookie is never read there).
+ * Same rule as MCP: a browser page of another site is refused, and a body must be JSON.
+ */
+const OPEN_API_PATH = /^\/v1\/open\/(contacts|contacts\/[0-9a-f-]{36}\/events|graphql)$/;
 
 function refuse(request: Request, response: Response, status: number, code: ErrorCode): void {
   const requestId = requestIdOf(request, response);
@@ -88,12 +96,12 @@ function hasBody(request: Request): boolean {
 export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
-    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path) || SOCIAL_WEBHOOK_PATH.test(request.path) || PAYMENT_WEBHOOK_PATH.test(request.path))) return next();
+    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path) || SOCIAL_WEBHOOK_PATH.test(request.path) || PAYMENT_WEBHOOK_PATH.test(request.path) || CONNECTOR_WEBHOOK_PATH.test(request.path))) return next();
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();
     if (request.method === 'POST' && CDP_EVENTS_PATH.test(request.path)) return next();
-    if (request.method === 'POST' && MCP_PATH.test(request.path)) {
+    if ((request.method === 'POST' && MCP_PATH.test(request.path)) || ((request.method === 'POST' || request.method === 'PUT') && OPEN_API_PATH.test(request.path))) {
       if (request.headers.origin !== undefined && request.headers.origin !== webOrigin) return refuse(request, response, 403, 'forbidden');
       if (hasBody(request) && (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') return refuse(request, response, 415, 'unsupported_media_type');
       return next();

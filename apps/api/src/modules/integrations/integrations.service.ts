@@ -21,7 +21,7 @@ import {
 } from './link-types.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
-import { LiveCrmLink, LiveFinanceLink, type LiveSettings } from './live-links.js';
+import { LiveCrmLink, LiveFinanceLink, LiveListError, type LiveSettings } from './live-links.js';
 import { mockEvent } from './mock/mock-events.js';
 import { MockCrmLink, MockFinanceLink } from './mock/mock-links.js';
 import { reasonMessage } from './reason-messages.js';
@@ -338,13 +338,15 @@ export class IntegrationsService {
   async sync(tenantId: string, userId: string, system: System, language: Language): Promise<SyncResult> {
     const row = await this.row(tenantId, system);
     if (!row) throw new ApiError(409, 'integration_not_saved');
-    if (row.mode !== 'mock') throw new ApiError(501, 'integration_live_not_ready');
-    const outcome = await this.runTest(tenantId, row);
+    // M22-02: WHIN-CRM live reads its lists; WHIN-Finance live still waits for its story.
+    if (row.mode !== 'mock' && system !== 'crm') throw new ApiError(501, 'integration_live_not_ready');
+    let outcome = await this.runTest(tenantId, row);
     const counts: Record<string, number> = {};
     const skipped: Record<string, Record<string, number>> = {};
     const cursors = { ...row.sync_cursors };
     if (outcome.ok) {
       const link = await this.link(tenantId, system);
+      try {
       for (const type of SYNC_TYPES[system]) {
         counts[type] = 0;
         let more = true;
@@ -359,6 +361,11 @@ export class IntegrationsService {
           if (page.nextCursor) cursors[type] = page.nextCursor;
           more = page.hasMore;
         }
+      }
+      } catch (error) {
+        // A live list that did not work fails the sync with the same coarse reason as the test.
+        if (!(error instanceof LiveListError)) throw error;
+        outcome = { ok: false, reason: error.reason };
       }
     }
     await this.database.inTenant(tenantId, async (client) => {

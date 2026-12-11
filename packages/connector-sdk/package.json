@@ -1,0 +1,18 @@
+{
+  "name": "@whin-mkt/connector-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WHIN-MKT partner connector SDK (M22-10): defineConnector, signature helpers and the conformance harness",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "tsc --noEmit -p tsconfig.json && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

@@ -84,32 +84,44 @@ export class CdpIngestService implements OnModuleInit {
         : { key: `cdp:company:${found.tenant_id}:server`, max: CDP_LIMITS.companyServerEventsPerMinute, seconds: 60, cost: events },
       ...(publicKey && address !== null ? [{ key: `cdp:ip:${found.tenant_id}:${address}`, max: CDP_LIMITS.publicIpEventsPerMinute, seconds: 60, cost: events }] : []),
     ]);
-    return this.database.inTenant(found.tenant_id, async (client) => {
-      if (source.allowed_origins.length && meta.origin !== undefined && !source.allowed_origins.includes(meta.origin.toLowerCase())) throw new ApiError(403, 'cdp_origin_not_allowed');
-      const company = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!;
-      const pack = this.packs.get(company.country);
-      const rules = { required: pack.tracking?.analyticsConsentRequired ?? true, retentionDays: pack.tracking?.retentionDays ?? 180, country: company.country };
-      const result: IngestResult = { received: read.events.length, kept: 0, counted: 0, duplicates: 0, refused: [] };
-      for (const [index, raw] of read.events.entries()) {
-        const outcome = await this.one(client, source, rules, raw, meta, now);
-        if (outcome === 'kept') result.kept += 1;
-        else if (outcome === 'counted') result.counted += 1;
-        else if (outcome === 'duplicate') result.duplicates += 1;
-        else result.refused.push({ index, reason: outcome });
-      }
-      const refused: Record<string, number> = {};
-      for (const item of result.refused) refused[item.reason] = (refused[item.reason] ?? 0) + 1;
-      await client.query(
-        `INSERT INTO cdp.daily_stats (source_id, day, received, kept, counted, duplicates, refused) VALUES ($1, $2::date, $3, $4, $5, $6, $7::jsonb)
-         ON CONFLICT (source_id, day) DO UPDATE SET received = cdp.daily_stats.received + EXCLUDED.received, kept = cdp.daily_stats.kept + EXCLUDED.kept,
-           counted = cdp.daily_stats.counted + EXCLUDED.counted, duplicates = cdp.daily_stats.duplicates + EXCLUDED.duplicates,
-           refused = (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb) FROM (
-             SELECT k, sum(v::int) AS v FROM (SELECT * FROM jsonb_each_text(cdp.daily_stats.refused) UNION ALL SELECT * FROM jsonb_each_text(EXCLUDED.refused)) x(k, v) GROUP BY k) y)`,
-        [source.id, now.toISOString().slice(0, 10), result.received, result.kept, result.counted, result.duplicates, JSON.stringify(refused)],
-      );
-      if (result.kept) await client.query('UPDATE cdp.sources SET last_event_at = $2 WHERE id = $1 AND (last_event_at IS NULL OR last_event_at < $2)', [source.id, now]);
-      return result;
-    });
+    return this.database.inTenant(found.tenant_id, (client) => this.forSource(client, found.id, read.events, meta, now));
+  }
+
+  /**
+   * M22-06: events a connector forwards (Segment), under the connector's own server source, in the
+   * company's transaction: the same checks, consent rule, once-per-messageId and identity as the API.
+   */
+  ingestFromConnector(client: pg.PoolClient, sourceId: string, events: unknown[], now = new Date()): Promise<IngestResult> {
+    return this.forSource(client, sourceId, events, { privacySignal: false }, now);
+  }
+
+  private async forSource(client: pg.PoolClient, sourceId: string, events: unknown[], meta: IngestMeta, now: Date): Promise<IngestResult> {
+    const read = { events };
+    const source = (await client.query<Source>('SELECT id, tenant_id, name, platform, brand_id, allowed_origins FROM cdp.sources WHERE id = $1', [sourceId])).rows[0]!;
+    if (source.allowed_origins.length && meta.origin !== undefined && !source.allowed_origins.includes(meta.origin.toLowerCase())) throw new ApiError(403, 'cdp_origin_not_allowed');
+    const company = (await client.query<{ country: string }>(`SELECT country FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!;
+    const pack = this.packs.get(company.country);
+    const rules = { required: pack.tracking?.analyticsConsentRequired ?? true, retentionDays: pack.tracking?.retentionDays ?? 180, country: company.country };
+    const result: IngestResult = { received: read.events.length, kept: 0, counted: 0, duplicates: 0, refused: [] };
+    for (const [index, raw] of read.events.entries()) {
+      const outcome = await this.one(client, source, rules, raw, meta, now);
+      if (outcome === 'kept') result.kept += 1;
+      else if (outcome === 'counted') result.counted += 1;
+      else if (outcome === 'duplicate') result.duplicates += 1;
+      else result.refused.push({ index, reason: outcome });
+    }
+    const refused: Record<string, number> = {};
+    for (const item of result.refused) refused[item.reason] = (refused[item.reason] ?? 0) + 1;
+    await client.query(
+      `INSERT INTO cdp.daily_stats (source_id, day, received, kept, counted, duplicates, refused) VALUES ($1, $2::date, $3, $4, $5, $6, $7::jsonb)
+       ON CONFLICT (source_id, day) DO UPDATE SET received = cdp.daily_stats.received + EXCLUDED.received, kept = cdp.daily_stats.kept + EXCLUDED.kept,
+         counted = cdp.daily_stats.counted + EXCLUDED.counted, duplicates = cdp.daily_stats.duplicates + EXCLUDED.duplicates,
+         refused = (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb) FROM (
+           SELECT k, sum(v::int) AS v FROM (SELECT * FROM jsonb_each_text(cdp.daily_stats.refused) UNION ALL SELECT * FROM jsonb_each_text(EXCLUDED.refused)) x(k, v) GROUP BY k) y)`,
+      [source.id, now.toISOString().slice(0, 10), result.received, result.kept, result.counted, result.duplicates, JSON.stringify(refused)],
+    );
+    if (result.kept) await client.query('UPDATE cdp.sources SET last_event_at = $2 WHERE id = $1 AND (last_event_at IS NULL OR last_event_at < $2)', [source.id, now]);
+    return result;
   }
 
   private async ledger(client: pg.PoolClient, contactId: string): Promise<{ analytics: LedgerStatus; marketing: LedgerStatus }> {

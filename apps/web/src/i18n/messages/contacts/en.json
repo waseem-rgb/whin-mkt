@@ -242,5 +242,12 @@
   "contacts.event.loyalty-tier-changed": "Loyalty tier changed",
   "contacts.event.referral-signed-up": "Joined through a referral",
   "contacts.event.order-delivered": "Order delivered",
-  "contacts.event.survey-answered": "Answered a survey"
+  "contacts.event.survey-answered": "Answered a survey",
+  "contacts.event.connector-linked": "Linked to a connected app",
+  "contacts.event.deal-stage-changed": "Deal moved to a new stage",
+  "contacts.event.checkout-abandoned": "Left a checkout unfinished",
+  "contacts.event.payment-received": "Payment received",
+  "contacts.event.payment-failed": "Payment failed",
+  "contacts.event.ticket-opened": "Opened a support ticket",
+  "contacts.event.ticket-solved": "Support ticket solved"
 }
