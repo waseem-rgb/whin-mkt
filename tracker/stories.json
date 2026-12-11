@@ -3244,7 +3244,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M20-11-governor-check-stage-and-refs",
    "startedAt": "2026-12-11",
