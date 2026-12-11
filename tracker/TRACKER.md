@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 132 of 138 stories done (96%) · To do: 6 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 132
+**Progress:** 132 of 138 stories done (96%) · To do: 5 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 132
 
 ## Modules
 
@@ -316,7 +316,7 @@ One profile per customer from every source: a public Events API with per-company
 | --- | --- | --- | --- | --- | --- | --- |
 | M21-01 | Events API with write keys | Must | L | Done | `story/M21-01-events-api-with-write-keys` | 2026-12-11 |
 | M21-02 | SDKs: JavaScript, iOS, Android, Flutter, React Native | Must | L | Done | `story/M21-02-sdks-javascript-ios-android-flutter-reac` | 2026-12-11 |
-| M21-03 | Identity graph with explainable probabilistic matching | Must | L | To do |  |  |
+| M21-03 | Identity graph with explainable probabilistic matching | Must | L | In progress | `story/M21-03-identity-graph-with-explainable-probabil` |  |
 | M21-04 | Merge and unmerge, reversible and audited | Must | M | To do |  |  |
 | M21-05 | B2B accounts: companies, buying committee, account score | Must | M | To do |  |  |
 | M21-06 | Real-time segments | Must | M | To do |  |  |
