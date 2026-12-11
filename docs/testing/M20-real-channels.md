@@ -189,6 +189,23 @@ Sign in as the Owner of Lotus Retail. A short MP4 video is in the asset library 
 
 ---
 
+## M20-08 · Paid ads: TikTok Ads, YouTube through Google Ads, live connections
+
+Sign in as the Owner of Lotus Retail.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | Open **Ads → Accounts → Connect account**. Brand Lotus Home, platform **TikTok ads**, connection **Practice account**, Continue. | The stand-in consent page for TikTok ads. | | |
+| 8.2 | **Allow**, then pick the one advertiser account and add it. | The account shows **Connected** and the first sync ran: 2 campaigns. | | |
+| 8.3 | Open **Ads → Campaigns**. | "Spark ads · Festive reels" and "Lead generation · Instant form" with spend in INR. | | |
+| 8.4 | On the TikTok account click **Sync now**. | Last sync is now; the audit log has the sync. | | |
+| 8.5 | Connect a **Google Ads** practice account and pick the one ending in "· YouTube". | Its campaign "Video · Festive on YouTube" shows the account as **YouTube (Google Ads)**. | | |
+| 8.6 | Switch the language to Arabic, then Hindi. | The platform names and the connect window are translated; Arabic reads right to left. | | |
+| 8.7 | **Connect account** → TikTok ads → **Live account**. | The window warns that live sending is off (and, on this test site, that only practice accounts can be connected). Continue: refused with the reason; nothing opens at TikTok. | | |
+| 8.8 | Open **Settings → Audit log**, filter *Ad account*. | The refused live connection is there as *refuse* with its reason. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.

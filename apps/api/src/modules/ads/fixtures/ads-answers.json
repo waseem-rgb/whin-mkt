@@ -1,0 +1,30 @@
+{
+  "_note": "M20-08: answers shaped as in each platform's documentation (December 2026); ids, tokens and numbers are made up. Used by ads-live.test.ts; no network is called.",
+  "token": {
+    "meta": { "status": 200, "headers": {}, "body": "{\"access_token\":\"EAABfixture\",\"token_type\":\"bearer\",\"expires_in\":5183944}" },
+    "google": { "status": 200, "headers": {}, "body": "{\"access_token\":\"ya29.fixture\",\"expires_in\":3599,\"refresh_token\":\"1//fixture\",\"scope\":\"https://www.googleapis.com/auth/adwords\",\"token_type\":\"Bearer\"}" },
+    "tiktok": { "status": 200, "headers": {}, "body": "{\"code\":0,\"message\":\"OK\",\"request_id\":\"2026121110fixture\",\"data\":{\"access_token\":\"fixtureTikTokAdsToken\",\"advertiser_ids\":[\"7012345678901234567\"],\"scope\":[4,5,6]}}" },
+    "tiktokRefused": { "status": 200, "headers": {}, "body": "{\"code\":40001,\"message\":\"auth_code is invalid\",\"request_id\":\"2026121110fixture\",\"data\":{}}" }
+  },
+  "insights": {
+    "meta": { "status": 200, "headers": {}, "body": "{\"data\":[{\"campaign_id\":\"120200000000001\",\"campaign_name\":\"Lead ads · Festive offer\",\"objective\":\"OUTCOME_LEADS\",\"spend\":\"3120.55\",\"impressions\":\"41200\",\"clicks\":\"610\",\"actions\":[{\"action_type\":\"lead\",\"value\":\"22\"},{\"action_type\":\"link_click\",\"value\":\"610\"}],\"date_start\":\"2026-12-01\",\"date_stop\":\"2026-12-01\"},{\"campaign_id\":\"120200000000001\",\"campaign_name\":\"Lead ads · Festive offer\",\"objective\":\"OUTCOME_LEADS\",\"spend\":\"2980.10\",\"impressions\":\"39800\",\"clicks\":\"590\",\"actions\":[{\"action_type\":\"lead\",\"value\":\"19\"}],\"date_start\":\"2026-12-02\",\"date_stop\":\"2026-12-02\"}]}" },
+    "google": { "status": 200, "headers": {}, "body": "{\"results\":[{\"campaign\":{\"resourceName\":\"customers/1234567890/campaigns/111\",\"id\":\"111\",\"name\":\"Search · Brand\",\"status\":\"ENABLED\",\"advertisingChannelType\":\"SEARCH\"},\"campaignBudget\":{\"amountMicros\":\"3300000000\"},\"segments\":{\"date\":\"2026-12-01\"},\"metrics\":{\"costMicros\":\"2950120000\",\"impressions\":\"18000\",\"clicks\":\"720\",\"conversions\":31.0}},{\"campaign\":{\"resourceName\":\"customers/1234567890/campaigns/222\",\"id\":\"222\",\"name\":\"Video · Diwali on YouTube\",\"status\":\"ENABLED\",\"advertisingChannelType\":\"VIDEO\"},\"campaignBudget\":{\"amountMicros\":\"2000000000\"},\"segments\":{\"date\":\"2026-12-01\"},\"metrics\":{\"costMicros\":\"1800000000\",\"impressions\":\"52000\",\"clicks\":\"300\",\"conversions\":4.6}}]}" },
+    "linkedin": { "status": 200, "headers": {}, "body": "{\"elements\":[{\"costInLocalCurrency\":\"812.40\",\"impressions\":5200,\"clicks\":61,\"externalWebsiteConversions\":2,\"oneClickLeads\":5,\"dateRange\":{\"start\":{\"year\":2026,\"month\":12,\"day\":1},\"end\":{\"year\":2026,\"month\":12,\"day\":1}},\"pivotValues\":[\"urn:li:sponsoredCampaign:345678\"]}]}" },
+    "tiktok": { "status": 200, "headers": {}, "body": "{\"code\":0,\"message\":\"OK\",\"data\":{\"page_info\":{\"total_number\":1},\"list\":[{\"dimensions\":{\"campaign_id\":\"1780000000000001\",\"stat_time_day\":\"2026-12-01 00:00:00\"},\"metrics\":{\"campaign_name\":\"Spark ads · Festive reels\",\"spend\":\"1520.00\",\"impressions\":\"90100\",\"clicks\":\"1300\",\"conversion\":\"17\"}}]}}" },
+    "metaExpired": { "status": 400, "headers": {}, "body": "{\"error\":{\"message\":\"Error validating access token\",\"type\":\"OAuthException\",\"code\":190}}" },
+    "metaThrottled": { "status": 400, "headers": {}, "body": "{\"error\":{\"message\":\"User request limit reached\",\"type\":\"OAuthException\",\"code\":17}}" },
+    "googleQuota": { "status": 429, "headers": {}, "body": "{\"error\":{\"code\":429,\"message\":\"Resource has been exhausted\",\"status\":\"RESOURCE_EXHAUSTED\"}}" },
+    "googleUnauthenticated": { "status": 401, "headers": {}, "body": "{\"error\":{\"code\":401,\"status\":\"UNAUTHENTICATED\"}}" },
+    "linkedinOutage": { "status": 503, "headers": {}, "body": "{\"status\":503,\"message\":\"Service Unavailable\"}" },
+    "tiktokTokenGone": { "status": 200, "headers": {}, "body": "{\"code\":40105,\"message\":\"The access token is invalid or has been revoked.\",\"data\":{}}" },
+    "tiktokRateLimited": { "status": 200, "headers": {}, "body": "{\"code\":40100,\"message\":\"Requests made too frequently.\",\"data\":{}}" },
+    "tiktokBadParam": { "status": 200, "headers": {}, "body": "{\"code\":40002,\"message\":\"Invalid advertiser_id.\",\"data\":{}}" }
+  },
+  "ok": {
+    "meta": { "status": 200, "headers": {}, "body": "{\"success\":true}" },
+    "google": { "status": 200, "headers": {}, "body": "{\"results\":[{\"resourceName\":\"customers/1234567890/campaignBudgets/999\"}]}" },
+    "googlePartial": { "status": 200, "headers": {}, "body": "{\"partialFailureError\":{\"code\":3,\"message\":\"The click identifier is not valid.\"},\"results\":[{},{\"orderId\":\"e2\"}]}" },
+    "linkedin": { "status": 204, "headers": {}, "body": "" },
+    "tiktok": { "status": 200, "headers": {}, "body": "{\"code\":0,\"message\":\"OK\",\"data\":{}}" }
+  }
+}

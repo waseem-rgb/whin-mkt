@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ChannelsCoreModule } from '../channels/channels-core.module.js';
 import { AiModule } from '../ai/ai.module.js';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
@@ -23,7 +24,7 @@ import { AdsSyncService } from './ads-sync.service.js';
  * check of daily budgets against spend caps; suggestions, changes within limits, undo).
  */
 @Module({
-  imports: [CountryPacksModule, InboxModule, SegmentsModule, IntegrationsModule, SpendModule, AiModule],
+  imports: [/* M20-08 */ ChannelsCoreModule, CountryPacksModule, InboxModule, SegmentsModule, IntegrationsModule, SpendModule, AiModule],
   controllers: [AdsController],
   providers: [AdsAccountsService, AdsSyncService, AdsAudiencesService, AdsConversionsService, AdsPacingService, AdsJob],
   exports: [AdsAccountsService, AdsSyncService, AdsAudiencesService, AdsConversionsService, AdsPacingService, AdsJob],

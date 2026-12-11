@@ -50,8 +50,11 @@ export function mockAdAccounts(key: Buffer, platform: AdPlatform, hint: string, 
       { externalId: id(0), name: `${name} · Search`, currency },
       { externalId: id(1), name: `${name} · Display`, currency },
       { externalId: id(2), name: `${name} · Global (USD)`, currency: 'USD' },
+      // M20-08: YouTube runs through Google Ads as video campaigns.
+      { externalId: id(3), name: `${name} · YouTube`, currency },
     ];
   }
+  if (platform === 'tiktok') return [{ externalId: `7${digits(0, 18)}`, name: `${name} · TikTok`, currency }];
   if (platform === 'meta') return [{ externalId: `act_${digits(0, 12)}`, name, currency }, { externalId: `act_${digits(1, 12)}`, name: `${name} Offers`, currency }];
   return [
     { externalId: `urn:li:sponsoredAccount:5${digits(0, 8)}`, name: `${name} B2B`, currency },
@@ -72,15 +75,27 @@ const CAMPAIGNS: Record<AdPlatform, CampaignPlan[]> = {
     { name: 'Catalogue · Retargeting', objective: 'Sales', status: 'paused', resultType: 'conversions', scale: 0.6 },
   ],
   linkedin: [{ name: 'B2B designers · Sponsored content', objective: 'Lead generation', status: 'active', resultType: 'leads', scale: 0.8 }],
+  tiktok: [
+    { name: 'Spark ads · Festive reels', objective: 'Video views', status: 'active', resultType: 'clicks', scale: 0.6 },
+    { name: 'Lead generation · Instant form', objective: 'Lead generation', status: 'active', resultType: 'leads', scale: 0.5 },
+  ],
 };
+/** M20-08: a Google Ads account named for YouTube has video campaigns (shown as YouTube). */
+const YOUTUBE_CAMPAIGNS: CampaignPlan[] = [{ name: 'Video · Festive on YouTube', objective: 'Video', status: 'active', resultType: 'clicks', scale: 0.9 }];
+
+/** M20-08: Google's video campaigns run on YouTube. */
+export function channelOf(platform: string, objective: string): 'youtube' | null {
+  return platform === 'google' && objective === 'Video' ? 'youtube' : null;
+}
 
 /** Whole units a typical day costs per campaign, by account currency (mock numbers only). */
 const DAY_BASE: Record<string, number> = { INR: 3_000, AED: 450, USD: 120 };
 
 /** The mock platform's campaigns of an ad account with their days from..to (inclusive). */
-export function mockCampaigns(key: Buffer, platform: AdPlatform, account: { externalId: string; currency: string }, from: string, to: string): PlatformCampaign[] {
+export function mockCampaigns(key: Buffer, platform: AdPlatform, account: { externalId: string; currency: string; name?: string }, from: string, to: string): PlatformCampaign[] {
   const base = DAY_BASE[account.currency] ?? 100;
-  const campaigns = CAMPAIGNS[platform].map((plan, index) => {
+  const plans = platform === 'google' && account.name?.endsWith('· YouTube') ? YOUTUBE_CAMPAIGNS : CAMPAIGNS[platform];
+  const campaigns = plans.map((plan, index) => {
     const externalId = `${account.externalId.replace(/[^0-9]/g, '').slice(-8)}${String(index + 1).padStart(3, '0')}`;
     const days: CampaignDay[] = [];
     if (!plan.error) {

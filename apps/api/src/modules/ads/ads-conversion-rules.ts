@@ -19,23 +19,24 @@ export function isConversionEvent(value: unknown): value is ConversionEvent {
 }
 
 /** The click id each platform puts on its ad links. */
-export const CLICK_ID_OF: Record<AdPlatform, 'gclid' | 'fbclid' | 'li_fat_id'> = { google: 'gclid', meta: 'fbclid', linkedin: 'li_fat_id' };
+export const CLICK_ID_OF: Record<AdPlatform, 'gclid' | 'fbclid' | 'li_fat_id' | 'ttclid'> = { google: 'gclid', meta: 'fbclid', linkedin: 'li_fat_id', tiktok: 'ttclid' };
 
 /** UTM sources that name a platform (lower case, whole word). */
-const SOURCE_WORDS: Record<AdPlatform, readonly string[]> = { google: ['google', 'adwords', 'gads'], meta: ['facebook', 'instagram', 'meta', 'fb', 'ig'], linkedin: ['linkedin', 'li'] };
+const SOURCE_WORDS: Record<AdPlatform, readonly string[]> = { google: ['google', 'adwords', 'gads'], meta: ['facebook', 'instagram', 'meta', 'fb', 'ig'], linkedin: ['linkedin', 'li'], tiktok: ['tiktok', 'tt'] };
 
 /** WD-179: the days after which a platform no longer takes a conversion (mock values; checked when live). */
-export const CONVERSION_WINDOW_DAYS: Record<AdPlatform, number> = { google: 90, meta: 62, linkedin: 90 };
+export const CONVERSION_WINDOW_DAYS: Record<AdPlatform, number> = { google: 90, meta: 62, linkedin: 90, tiktok: 28 };
 
 /** Each platform's name for the four events (Google conversion actions, Meta events, LinkedIn conversion rules). */
 export const PLATFORM_EVENT_NAMES: Record<AdPlatform, Record<ConversionEvent, string>> = {
   google: { lead: 'whin_lead', qualified: 'whin_qualified_lead', won: 'whin_won_deal', paid: 'whin_paid_invoice' },
   meta: { lead: 'Lead', qualified: 'QualifiedLead', won: 'ConvertedLead', paid: 'Purchase' },
   linkedin: { lead: 'LEAD', qualified: 'QUALIFIED_LEAD', won: 'CLOSED_WON', paid: 'PURCHASE' },
+  tiktok: { lead: 'SubmitForm', qualified: 'Contact', won: 'PlaceAnOrder', paid: 'CompletePayment' },
 };
 
 /** The API each platform's conversions go through (shown on the screen and in the log). */
-export const CONVERSION_API: Record<AdPlatform, string> = { google: 'Google Data Manager API', meta: 'Meta Conversions API', linkedin: 'LinkedIn Conversions API' };
+export const CONVERSION_API: Record<AdPlatform, string> = { google: 'Google Data Manager API', meta: 'Meta Conversions API', linkedin: 'LinkedIn Conversions API', tiktok: 'TikTok Events API' };
 
 /** Minutes before the next try after a temporary failure (index = attempts so far − 1). */
 export const RETRY_MINUTES = [5, 30, 120, 720] as const;

@@ -3,7 +3,7 @@
 // and the ad audiences made from segments.
 import type { Tone } from '@whinora/whin-ui';
 
-export const AD_PLATFORMS = ['google', 'meta', 'linkedin'] as const;
+export const AD_PLATFORMS = ['google', 'meta', 'linkedin', 'tiktok'] as const;
 export type AdPlatform = (typeof AD_PLATFORMS)[number];
 
 /** Codes in message keys use dashes (needs_reconnect → needs-reconnect). */
@@ -47,6 +47,8 @@ export type AccountsAnswer = {
   items: AdAccount[];
   brands: { id: string; name: string }[];
   platforms: { platform: AdPlatform; scopes: string[]; refreshes: boolean; lookalike: string | null }[];
+  /** M20-08: what a live connection needs. */
+  live?: { pilot: boolean; liveSending: boolean; platforms: { platform: AdPlatform; keysPresent: boolean }[] };
   warningDays: number;
   canConnect: boolean;
   canSeeSpend: boolean;
@@ -70,6 +72,8 @@ export type AdCampaign = {
   externalId: string;
   name: string;
   objective: string;
+  /** M20-08: Google video campaigns run on YouTube. */
+  channel?: 'youtube' | null;
   platformStatus: 'active' | 'paused' | 'removed';
   resultType: 'leads' | 'conversions' | 'clicks';
   campaign: { id: string; name: string } | null;

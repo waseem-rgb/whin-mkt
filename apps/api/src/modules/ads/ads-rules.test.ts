@@ -101,7 +101,8 @@ describe('ads rules (M13-01, M13-02)', () => {
   });
 
   it('the ad platforms are the lead forms\' platforms', () => {
-    expect([...AD_PLATFORMS]).toEqual([...LEAD_PLATFORMS]);
+    // M20-08: TikTok Ads has no lead forms.
+    expect([...AD_PLATFORMS]).toEqual([...LEAD_PLATFORMS, 'tiktok']);
   });
 
   it('platform support for look-alikes is modelled per platform', () => {
@@ -136,7 +137,7 @@ describe('ads mock providers', () => {
 
   it('account picker: steady sample accounts per brand; one LinkedIn account fails with a billing problem', () => {
     const google = mockAdAccounts(adsMockKey(KEY), 'google', 'Lotus Home', 'INR');
-    expect(google.map((one) => one.currency)).toEqual(['INR', 'INR', 'USD']);
+    expect(google.map((one) => one.currency)).toEqual(['INR', 'INR', 'USD', 'INR']);
     expect(google[0]!.externalId).toMatch(/^\d{3}-\d{3}-\d{4}$/);
     expect(mockAdAccounts(adsMockKey(KEY), 'google', 'Lotus Home', 'INR')).toEqual(google);
     const linkedin = mockAdAccounts(adsMockKey(KEY), 'linkedin', 'Lotus Home', 'INR');
