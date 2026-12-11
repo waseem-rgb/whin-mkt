@@ -247,7 +247,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: null,
     location: 'us',
     oauth: { authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth', tokenUrl: 'https://oauth2.googleapis.com/token', scopes: ['https://www.googleapis.com/auth/analytics.readonly'] },
-    ready: false,
+    ready: true,
   },
   {
     id: 'segment',
@@ -258,7 +258,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     objects: [],
     webhook: 'segment',
     location: 'us',
-    ready: false,
+    ready: true,
   },
   // ------------------------------------------------------------------ Warehouse (M22-07)
   {

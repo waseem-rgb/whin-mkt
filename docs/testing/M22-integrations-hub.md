@@ -91,6 +91,16 @@ Result: Pending
 | 5.6 | Connect **Freshdesk** (domain and API key, practice values) and **Intercom** (practice sign-in). | Both connected; their tickets appear on the same contacts' cards with their names. | | |
 | 5.7 | Sign in as the Lotus **viewer** and try the address /audience/<that contact id>. | The viewer cannot open people's records, so no tickets are shown to them. | | |
 
+## M22-06 · Analytics connectors: GA4 and Segment
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | Open **Settings → Connectors → Google Analytics 4**. Type a measurement id (`G-LOTUS1234`) and a property id (`345678901`), keep **Practice (mock)**, sign in and **Allow**. Refresh after a few seconds. | **Connected**. The first run shows daily "14 kept" and conversions "nothing new" (history is never sent). A **Google Analytics 4: last days** table shows 14 days of sessions, users, conversions and revenue. | | |
+| 6.2 | Record a purchase for a contact who has **website analytics** consent given (Audience → contact → Timeline → add a purchase), and one for a contact without it. Then on GA4 press **Sync now** and refresh. | The run shows conversions "1 sent · 1 skipped". Nothing in the sent data is an email, phone or name (developers: `integrations.hub_mock_objects`, object `conversions`, holds a `client_id` like `1234567890.1234567890`). | | |
+| 6.3 | Open **Segment** and press **Connect** (no values needed in practice). | **Connected**, with a webhook address and a box "Send Segment events here" that explains the Webhooks destination. | | |
+| 6.4 | Press **Add sample activity**. | Webhooks shows a **batch** call **Applied** with "2 received" and kept / counted numbers. **Settings → Data sources** lists "Segment connector" (server) with today's events. | | |
+| 6.5 | In a terminal send the Segment webhook with a wrong signature: `curl -i -X POST <webhook address> -H 'content-type: application/json' -H 'x-signature: 00' -d '{"type":"track","event":"x","messageId":"m1","anonymousId":"a"}'` | `401` "webhook signature invalid"; nothing is added. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -101,4 +111,5 @@ Result: Pending
 | A connector's page | | | | | | | | |
 | CRM connector page (rules box) | | | | | | | | |
 | Contact page: Open support tickets | | | | | | | | |
+| GA4 page (daily table) and Segment guide | | | | | | | | |
 | Practice sign-in page | | | | | | | | |

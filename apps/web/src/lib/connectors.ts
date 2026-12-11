@@ -209,3 +209,7 @@ export const PRIORITY_KEYS: Record<TicketPriority, MessageKey> = {
   high: 'hub.tickets.priority.high',
   urgent: 'hub.tickets.priority.urgent',
 };
+
+// ------------------------------------------------------------------ M22-06: GA4 daily numbers
+
+export type Ga4Day = { date: string; sessions: number; users: number; conversions: number; revenue: string | null };

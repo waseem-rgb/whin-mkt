@@ -3,6 +3,7 @@
 import { Card } from '@whinora/whin-ui';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { ConnectorDetail } from '@/lib/connectors';
+import { Ga4DailyPanel, SegmentGuide } from './analytics-panels';
 import { ConnectorDetailView } from './connector-detail';
 
 /**
@@ -14,7 +15,7 @@ export function ConnectorScreen(props: { initial: ConnectorDetail; timeZone: str
     <ConnectorDetailView
       initial={props.initial}
       timeZone={props.timeZone}
-      extra={(detail) => (detail.category === 'crm' ? <CrmRules /> : null)}
+      extra={(detail) => (detail.category === 'crm' ? <CrmRules /> : detail.provider === 'ga4' ? <Ga4DailyPanel /> : detail.provider === 'segment' ? <SegmentGuide /> : null)}
     />
   );
 }
