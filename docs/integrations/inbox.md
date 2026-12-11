@@ -66,6 +66,7 @@ await this.database.inTenant(tenantId, async (client) => {
 | **Send back** (comment required) / **Reject** (comment optional; the screen asks first) | `approvals:decide` + the type's permission + not their own request |
 | **Submit again** (after Send back) / **Withdraw** (awaiting or sent back) | The requester: the person, or the person an agent proposed for |
 | **Approve selected** | Low-risk requests only, each checked as Approve; the others come back refused with the reason |
+| A **notice addressed to one person** (`recipientId` in `raise`, notice types only, no audience or spend; M25 fix round 1) | Only that person sees it (in Waiting, All and the count) and acknowledges it, with the type's permission; `approvals:decide` is not needed. Approvers and the requester do not see it. Used by scheduled AI reports (one per recipient) and anomaly alerts (one per person allowed to see the alert) |
 
 Every decision locks the request row, is refused when the request is no longer **Awaiting approval** (409 `request_not_awaiting`), and writes history and the audit log in the same transaction (`approve`, `send_back`, `reject`, `resubmit`, `withdraw`). The same person repeating the same decision (a double click) gets the result again and nothing is written twice.
 

@@ -9,6 +9,8 @@
 // - R-ROLE-2: Approve needs the decider's own limits to cover the request's audience and spend
 //   (the Owner has none). A decider whose limit is too low may still Send back or Reject: neither
 //   contacts anyone nor spends anything (working decision, same document).
+// - A notice addressed to one person (recipientId, M25 fix round 1) is seen and acknowledged by
+//   that person only, with the type's permission (approvals:decide is not needed).
 // - Withdraw and Resubmit (after Send back) are for the requester: the person, or the person an
 //   agent proposed for.
 import { ApiError } from '../../errors/api-error.js';
@@ -22,6 +24,8 @@ export type RuleRequest = {
   requesterId: string;
   audienceSize: number | null;
   spend: string | null;
+  /** A notice addressed to one person (M25 fix round 1): only they may acknowledge it. */
+  recipientId?: string | null;
 };
 
 export type RulePerson = { userId: string; permissions: readonly Permission[]; limit: ApprovalLimit };
@@ -50,6 +54,8 @@ export function withinLimit(request: RuleRequest, limit: ApprovalLimit): boolean
 /** Why `person` may not send back or reject (null: they may). */
 export function decideBlocker(request: RuleRequest, person: RulePerson, typePermission: Permission): Blocker | null {
   if (request.status !== 'awaiting_approval') return 'not_awaiting';
+  // A notice addressed to one person: that person acknowledges it, with the type's permission.
+  if (request.recipientId) return request.recipientId === person.userId && person.permissions.includes(typePermission) ? null : 'not_allowed';
   if (isOwnRequest(request, person.userId)) return 'own_request';
   if (!person.permissions.includes('approvals:decide') || !person.permissions.includes(typePermission)) return 'not_allowed';
   return null;

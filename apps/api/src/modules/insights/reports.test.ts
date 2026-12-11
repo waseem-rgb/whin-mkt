@@ -109,9 +109,22 @@ describe('M25-05 scheduled reports through the API (fixture: March 2023)', () =>
 
     // Delivery log, Inbox notice, audit.
     expect(mine.items.find((item: { id: string }) => item.id === made.id).deliveries).toHaveLength(8);
-    const notice = await asAdmin((client) => client.query(`SELECT title FROM inbox.requests WHERE tenant_id = $1 AND type = 'insights.report' AND record_id = $2`, [LOTUS_ID, made.id]));
-    expect(notice.rows).toHaveLength(1);
-    expect(notice.rows[0].title).not.toContain('INR');
+    const notice = await asAdmin((client) => client.query<{ id: string; title: string; recipient_id: string }>(`SELECT id, title, recipient_id FROM inbox.requests WHERE tenant_id = $1 AND type = 'insights.report' AND record_id = $2`, [LOTUS_ID, made.id]));
+    // Fix round 1: one notice per recipient, addressed to them (not to the approvers).
+    expect(notice.rows.map((row) => row.recipient_id).sort()).toEqual([ids[LOTUS_OWNER], ids[AGENCY]].sort());
+    for (const row of notice.rows) expect(row.title).not.toContain('INR');
+    const ownerNotice = notice.rows.find((row) => row.recipient_id === ids[LOTUS_OWNER])!.id;
+    const agencyNotice = notice.rows.find((row) => row.recipient_id === ids[AGENCY])!.id;
+    const waiting = async (agent: request.Agent) => ((await agent.get('/v1/inbox').expect(200)).body.items as { id: string }[]).map((item) => item.id);
+    expect(await waiting(agency)).toContain(agencyNotice);
+    expect(await waiting(owner)).toContain(ownerNotice);
+    expect(await waiting(owner)).not.toContain(agencyNotice);
+    expect(await waiting(marketer)).not.toContain(ownerNotice);
+    await owner.get(`/v1/inbox/${agencyNotice}`).expect(404);
+    await marketer.get(`/v1/inbox/${ownerNotice}`).expect(404);
+    await owner.post(`/v1/inbox/${agencyNotice}/approve`).send({}).expect(404);
+    // The recipient acknowledges their own notice (no approvals:decide needed).
+    expect((await agency.post(`/v1/inbox/${agencyNotice}/approve`).send({}).expect(200)).body).toMatchObject({ status: 'approved' });
     const audit = await asAdmin((client) => client.query(`SELECT action FROM audit.entries WHERE record_type = 'insights_report' AND record_id = $1 ORDER BY seq`, [made.id]));
     expect(audit.rows.map((row) => row.action)).toEqual(['create', 'send']);
 

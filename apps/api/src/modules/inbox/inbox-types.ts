@@ -51,6 +51,12 @@ export type RaiseInput = {
   confidence?: string | null;
   /** Sample data (seed only). */
   sample?: boolean;
+  /**
+   * M25 fix round 1: a notice for one person only (a notice type; no audience or spend). Only that
+   * person sees it and may acknowledge it (with the type's permission; approvals:decide is not
+   * needed). Without it a request goes to everyone who may decide its type.
+   */
+  recipientId?: string | null;
 };
 
 /** A request as a type's handlers see it. */

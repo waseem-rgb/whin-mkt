@@ -82,6 +82,15 @@ describe('M25-07 anomaly alerts through the API (June 2022)', () => {
     expect(row.rows[0]).toMatchObject({ metric: 'leads', value: '20.00', median: '3.00', direction: 'up' });
     const notice = await asAdmin((client) => client.query(`SELECT type FROM inbox.requests WHERE id = $1`, [row.rows[0].inbox_request_id]));
     expect(notice.rows[0].type).toBe('insights.anomaly');
+    // Fix round 1: a notice for each person allowed to see the alert (the marketer too, not the Agency).
+    const notices = await asAdmin((client) => client.query<{ id: string; email: string }>(`SELECT r.id, u.email FROM inbox.requests r JOIN identity.users u ON u.id = r.recipient_id WHERE r.record_type = 'anomaly' AND r.record_id = $1`, [ids[0]]));
+    const emails = notices.rows.map((each) => each.email);
+    expect(emails).toEqual(expect.arrayContaining([LOTUS_OWNER, LOTUS_MARKETER]));
+    expect(emails).not.toContain(AGENCY);
+    const marketerNotice = notices.rows.find((each) => each.email === LOTUS_MARKETER)!.id;
+    expect(((await marketer.get('/v1/inbox').expect(200)).body.items as { id: string }[]).map((item) => item.id)).toContain(marketerNotice);
+    expect((await marketer.post(`/v1/inbox/${marketerNotice}/approve`).send({}).expect(200)).body).toMatchObject({ status: 'approved' });
+    expect(((await agency.get('/v1/inbox?view=all').expect(200)).body.items as { id: string }[]).map((item) => item.id)).not.toContain(marketerNotice);
   });
 
   it('alerts list, dismiss (audited), money and Agency rules, settings (company:edit, audited)', async () => {

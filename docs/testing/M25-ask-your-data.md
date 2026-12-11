@@ -163,6 +163,8 @@ What changed in the steps above, and what to check again:
 
 - **1.2, 1.6, 1.7, 3.2 (issue 5).** Under each answer there is now an AI chip **How I read your question**: the plan in words in the question's language (e.g. "Leads this year (… – …), compared with the period before.") or, for an answer from AI-written SQL (3.2), the AI's own explanation, with the confidence (High / Medium / Low and %) and **Why?** that says how the reading is used. Check it in English, Hindi and Arabic (right to left). The AI note no longer appears inside **Show working**.
 
+- **5.7, 7.4, 7.7, 7.8 (issue 6).** Inbox notices now go to the people they are for. 5.7: after **Run now**, each recipient with an in-app copy has their own notice (the owner sees one; the agency user, signed in, sees theirs and can **Acknowledge** it; the marketer, not a recipient, sees none). 7.4 / 7.7: every person allowed to see the alert gets their own notice, including the marketer (who cannot approve requests but can acknowledge it); money alerts only reach people who may see budgets. 7.8: the agency user gets no anomaly notice.
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |

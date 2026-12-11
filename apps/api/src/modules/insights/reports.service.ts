@@ -2,7 +2,7 @@
 // read it into when the report was saved, so a run needs no AI: each plan is answered from the
 // database with each recipient's own rights (no money without budget:view; Agency only its
 // brands) and written by code in the report's language. Channels: the in-app copy (kept for the
-// recipient only, with one Inbox notice that holds no figures), email (the local test mailbox on
+// recipient only, with an Inbox notice addressed to that recipient that holds no figures), email (the local test mailbox on
 // localhost), Slack and WhatsApp through practice mocks that record the message and send nothing
 // (WD-241). Managing needs company:edit; create, change, pause, resume, delete and every run are
 // audited.
@@ -369,7 +369,9 @@ export class ReportsService implements OnModuleInit {
         );
       }
       await client.query(`UPDATE insights.reports SET last_run_at = $2, last_run_on = CASE WHEN $3 THEN $4::date ELSE last_run_on END WHERE id = $1`, [report.id, now, trigger === 'schedule', date]);
-      if (report.channels.includes('in_app') && deliveries.some((item) => item.channel === 'in_app' && item.status === 'sent')) {
+      // One notice for each recipient whose copy is in the app, addressed to them alone (fix round 1).
+      for (const item of deliveries) {
+        if (item.channel !== 'in_app' || item.status !== 'sent') continue;
         await this.inbox.raise(client, {
           type: REPORT_NOTICE_TYPE,
           title: words.notice(report.name).slice(0, 200),
@@ -378,6 +380,7 @@ export class ReportsService implements OnModuleInit {
           after: { name: report.name, recipients: report.recipients.length },
           reasons: [{ code: 'insights_report_ready' }],
           risk: 'low',
+          recipientId: item.recipient.id,
         });
       }
       await this.audit.record(client, {
