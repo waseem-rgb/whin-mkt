@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 155 of 162 stories done (96%) · To do: 7 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 155
+**Progress:** 155 of 162 stories done (96%) · To do: 6 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 155
 
 ## Modules
 
@@ -308,7 +308,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 | M20-06 | In-app messages through the SDKs | Must | L | To do |  |  |
 | M20-07 | Social publishing: live adapters for Meta, LinkedIn, TikTok and YouTube | Must | L | To do |  |  |
 | M20-08 | Paid ads: live adapters for Meta, Google Ads (with YouTube), LinkedIn and TikTok | Must | L | To do |  |  |
-| M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | To do |  |  |
+| M20-09 | Voice calls and IVR (Exotel, Twilio) | Must | L | In progress | `story/M20-09-voice-calls-and-ivr-exotel-twilio` |  |
 | M20-10 | Direct mail through a print API | Must | L | To do |  |  |
 | M20-11 | Send Governor: one frequency cap across all channels, the customer's time zone, consent and dedup | Must | L | Done | `story/M20-11-send-governor-one-frequency-cap-across-a` | 2026-12-11 |
 | M20-12 | Channel fallback (WhatsApp → SMS and more) | Must | L | Done | `story/M20-12-channel-fallback-whatsapp-sms-and-more` | 2026-12-11 |
