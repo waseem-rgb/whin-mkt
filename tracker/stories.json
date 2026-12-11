@@ -3255,14 +3255,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Done",
+   "status": "Fixing",
    "owner": "",
-   "branch": "story/M21-04-merge-and-unmerge-reversible-and-audited",
+   "branch": "fix/M21-04-erasure-clears-merge-records",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
    "commit": "14f5988",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force)."
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25 closed (--force). | Fix 2026-12-11: erasure clears merge records"
   },
   {
    "id": "M21-05",

@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 138 of 138 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 138
+**Progress:** 137 of 138 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 137
 
 ## Modules
 
@@ -29,7 +29,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M18 | Lead engine | P4 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M18-review.md) | [guide](../docs/testing/M18-lead-engine.md) |
 | M19 | Platform core | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M19-review.md) | [guide](../docs/testing/M19-platform-core.md) |
 | M25 | Ask your data and insights | P5 | Fixing | 9/9 | ██████████ 100% | [review](../docs/reviews/M25-review.md) | [guide](../docs/testing/M25-ask-your-data.md) |
-| M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
+| M21 | Customer data platform | P5 | Fixing | 7/8 | █████████░ 88% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -317,7 +317,7 @@ One profile per customer from every source: a public Events API with per-company
 | M21-01 | Events API with write keys | Must | L | Done | `fix/M21-01-public-key-user-ids-quotas-erasure-of-wa` | 2026-12-11 |
 | M21-02 | SDKs: JavaScript, iOS, Android, Flutter, React Native | Must | L | Done | `story/M21-02-sdks-javascript-ios-android-flutter-reac` | 2026-12-11 |
 | M21-03 | Identity graph with explainable probabilistic matching | Must | L | Done | `story/M21-03-identity-graph-with-explainable-probabil` | 2026-12-11 |
-| M21-04 | Merge and unmerge, reversible and audited | Must | M | Done | `story/M21-04-merge-and-unmerge-reversible-and-audited` | 2026-12-11 |
+| M21-04 | Merge and unmerge, reversible and audited | Must | M | Fixing | `fix/M21-04-erasure-clears-merge-records` | 2026-12-11 |
 | M21-05 | B2B accounts: companies, buying committee, account score | Must | M | Done | `story/M21-05-b2b-accounts-companies-buying-committee-` | 2026-12-11 |
 | M21-06 | Real-time segments | Must | M | Done | `story/M21-06-real-time-segments` | 2026-12-11 |
 | M21-07 | AI profile summary | Must | M | Done | `story/M21-07-ai-profile-summary` | 2026-12-11 |
