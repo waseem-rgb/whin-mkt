@@ -334,7 +334,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One decision engine, computed in-house, that picks what each person sees: 1:1 content blocks at send and open time, next-best-offer with a contextual bandit, recommendations (collaborative filtering, in-house item embeddings, margin and stock rules), website and app personalisation through the SDKs (banners, product sort, pop-ups), the smallest discount that still converts (uplift by discount-sensitivity band with a holdout), live email content rendered at open (countdown, stock, practice weather), decisions under 100 ms and uplift against an always-on control group shown honestly (no claim without enough data). Only people with profiling consent are personalised; everyone else gets the default. Every send still passes the Compliance guard and the Send Governor.",
-   "status": "Not started",
+   "status": "Building",
    "review": "docs/reviews/M26-review.md",
    "handTest": "docs/testing/M26-personalisation.md",
    "closedAt": null
@@ -4110,14 +4110,14 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M26-01-per-person-content-blocks-at-send-and-op",
+   "startedAt": "2026-12-11",
    "builtAt": null,
    "doneAt": null,
    "commit": null,
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation."
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24 closed (--force)."
   },
   {
    "id": "M26-02",

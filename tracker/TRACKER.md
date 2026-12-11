@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 169 of 176 stories done (96%) · To do: 7 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 169
+**Progress:** 169 of 176 stories done (96%) · To do: 6 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 169
 
 ## Modules
 
@@ -33,7 +33,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M21 | Customer data platform | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M21-review.md) | [guide](../docs/testing/M21-customer-data-platform.md) |
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
-| M26 | Personalisation engine | P5 | Not started | 0/7 | ░░░░░░░░░░ 0% | — | — |
+| M26 | Personalisation engine | P5 | Building | 0/7 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -379,13 +379,13 @@ Predictions computed in-house on the company's own data, each explainable and ho
 | M24-06 | Plain-language explanations (SHAP-style) | Must | M | Done | `fix/M24-06-lifetime-value-shares-keep-their-sign-so` | 2026-12-11 |
 | M24-07 | Predictions as segment filters and journey conditions; accuracy on holdout | Must | M | Done | `fix/M24-07-journey-prediction-conditions-need-score` | 2026-12-11 |
 
-## M26 · Personalisation engine — Not started
+## M26 · Personalisation engine — Building
 
 One decision engine, computed in-house, that picks what each person sees: 1:1 content blocks at send and open time, next-best-offer with a contextual bandit, recommendations (collaborative filtering, in-house item embeddings, margin and stock rules), website and app personalisation through the SDKs (banners, product sort, pop-ups), the smallest discount that still converts (uplift by discount-sensitivity band with a holdout), live email content rendered at open (countdown, stock, practice weather), decisions under 100 ms and uplift against an always-on control group shown honestly (no claim without enough data). Only people with profiling consent are personalised; everyone else gets the default. Every send still passes the Compliance guard and the Send Governor.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M26-01 | Per-person content blocks at send and open time | Must | L | To do |  |  |
+| M26-01 | Per-person content blocks at send and open time | Must | L | In progress | `story/M26-01-per-person-content-blocks-at-send-and-op` |  |
 | M26-02 | Next-best-offer with a contextual bandit | Must | L | To do |  |  |
 | M26-03 | Recommendations: collaborative filtering, item embeddings, margin and stock rules | Must | L | To do |  |  |
 | M26-04 | Website and app personalisation: banners, product sort, pop-ups | Must | L | To do |  |  |
