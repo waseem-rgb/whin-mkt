@@ -35,13 +35,14 @@ export interface SocialProvider {
   reply(input: ReplyInput, now: Date): ReplyResult;
 }
 
-const TOKEN_PREFIX: Record<Network, string> = { facebook: 'EAAG', instagram: 'IGQV', linkedin: 'AQV', x: 'xoxm', youtube: 'ya29.' };
+const TOKEN_PREFIX: Record<Network, string> = { facebook: 'EAAG', instagram: 'IGQV', linkedin: 'AQV', x: 'xoxm', youtube: 'ya29.', tiktok: 'act.' };
 const POST_URL: Record<Network, (handle: string, id: string) => string> = {
   facebook: (handle, id) => `https://facebook.mock.example/${handle}/posts/${id}`,
   instagram: (_handle, id) => `https://instagram.mock.example/p/${id}`,
   linkedin: (_handle, id) => `https://linkedin.mock.example/feed/update/${id}`,
   x: (handle, id) => `https://x.mock.example/${handle}/status/${id}`,
   youtube: (_handle, id) => `https://youtube.mock.example/watch?v=${id}`,
+  tiktok: (handle, id) => `https://tiktok.mock.example/@${handle}/video/${id}`,
 };
 
 /** Text that makes the mock network refuse a post for a while (hand tests: retry, then the Inbox alert). */
@@ -70,7 +71,7 @@ class MockProvider implements SocialProvider {
     const slug = slugOf(hint);
     const name = hint.trim().slice(0, 60) || 'Brand';
     const [first, second] = mockExternalIds(this.key, this.network, hint);
-    if (this.network === 'linkedin' || this.network === 'youtube') return [{ externalId: first, handle: this.network === 'youtube' ? `@${slug}` : slug, displayName: name }];
+    if (this.network === 'linkedin' || this.network === 'youtube' || this.network === 'tiktok') return [{ externalId: first, handle: this.network === 'linkedin' ? slug : `@${slug}`, displayName: name }];
     return [
       { externalId: first, handle: this.network === 'facebook' ? slug : `@${slug}`, displayName: name },
       { externalId: second, handle: this.network === 'facebook' ? `${slug}offers` : `@${slug}.offers`, displayName: `${name} Offers` },

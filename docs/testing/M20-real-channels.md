@@ -170,6 +170,25 @@ Sign in as the Owner of Lotus Retail. You need a **server** data source with a w
 
 ---
 
+## M20-07 · Social publishing: TikTok and live connections
+
+Sign in as the Owner of Lotus Retail. A short MP4 video is in the asset library for Lotus Home (Content → Assets → Upload).
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | Open **Social media → Accounts → Connect account**. Brand Lotus Home, network **TikTok**, connection **Practice account**. | The scopes shown are `user.info.basic`, `video.publish`, `video.upload`; the note says no real network is contacted. | | |
+| 7.2 | Click **Continue to the network**, pick the account, **Allow**. | Back on Accounts: a TikTok account `@lotushome…` (Connected, "renews by itself"); the audit log has the connection, without any token. | | |
+| 7.3 | **New post**: choose only the TikTok account, text `Diwali lights for every room #diwali`, no media. | The TikTok version shows "A video is required"; **Send for approval** is refused. | | |
+| 7.4 | Paste a caption of more than 2,200 characters. | "Too long" with 2,200 as the limit. Shorten it again. | | |
+| 7.5 | Add the MP4 video, schedule it for 5 minutes from now and **Send for approval**. Sign in as the Manager and approve it in the Inbox. | The post shows **Scheduled** on the marketing calendar with the TikTok mark. | | |
+| 7.6 | Wait for the time (the publisher runs every 15 seconds). | The post is **Published** with a link on `tiktok.mock.example`; the audit log has *publish*. | | |
+| 7.7 | Switch the language to Arabic, then Hindi, and open Accounts and the post. | TikTok is named in each language; Arabic pages read right to left. | | |
+| 7.8 | **Connect account** again: TikTok, connection **Live account**. | The window warns that live sending is off (and, on this test site, that only practice accounts can be connected). Click Continue: refused with that reason ("test site" on the pilot site, else "no developer app keys" or "Live sending is switched off"). Nothing opens at TikTok. | | |
+| 7.9 | Choose **X** with **Live account** and Continue. | Refused: X has no live connection yet. | | |
+| 7.10 | Open **Settings → Audit log**, filter *Social account*. | Each refused live connection is there as *refuse* with its reason. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.

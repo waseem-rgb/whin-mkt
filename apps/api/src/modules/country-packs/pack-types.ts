@@ -153,7 +153,7 @@ export type CountryPack = {
    */
   social?: {
     promotionalWindowApplies: boolean;
-    bestTimes: Record<'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube', Array<{ days: number[]; time: string }>>;
+    bestTimes: Record<'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube', Array<{ days: number[]; time: string }>> & { tiktok?: Array<{ days: number[]; time: string }> };
     note: string;
   };
   /**

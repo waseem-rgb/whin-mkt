@@ -369,5 +369,16 @@
   "social.listening.emptyFeed": "لا إشارات بعد",
   "social.listening.emptyFeedText": "تظهر هنا الإشارات إلى كلماتك.",
   "social.listening.network.web": "الويب والأخبار",
-  "social.listening.summaryTextFirst": "{total} إشارة (لا إشارات في الأسبوع السابق للمقارنة): {positive} إيجابية، {negative} سلبية."
+  "social.listening.summaryTextFirst": "{total} إشارة (لا إشارات في الأسبوع السابق للمقارنة): {positive} إيجابية، {negative} سلبية.",
+  "social.network.tiktok": "تيك توك",
+  "social.connect.mode": "نوع الربط",
+  "social.connect.mode.practice": "حساب تجريبي (بلا شبكة حقيقية)",
+  "social.connect.mode.live": "حساب فعلي (ينشر فعليًا)",
+  "social.connect.liveNote": "ينشر الحساب الفعلي فعليًا بعد اعتماد المنشور. يحتاج إلى مفاتيح تطبيق المطوّر لهذه الشبكة على هذا الخادم وإلى تشغيل الإرسال الفعلي لشركتك (الإعدادات › الإرسال). ستنتقل إلى صفحة تسجيل الدخول الخاصة بالشبكة.",
+  "social.connect.livePilot": "هذا موقع تجريبي: يمكن ربط الحسابات التجريبية فقط.",
+  "social.connect.liveOff": "الإرسال الفعلي متوقف لشركتك، لذلك سيُرفض الحساب الفعلي حتى يشغّله المالك.",
+  "social.connect.liveNoKeys": "لا توجد على هذا الخادم مفاتيح تطبيق المطوّر لهذه الشبكة بعد.",
+  "social.connect.liveNotBuilt": "لا يوجد ربط فعلي لمنصة X بعد؛ اربطها كحساب تجريبي.",
+  "social.error.live-off": "النشر الفعلي متوقف (مفتاح الإرسال الفعلي للشركة أو الاتصالات الفعلية لهذا الخادم)؛ لم يُرسَل شيء",
+  "social.error.media-not-built": "المنشورات الفعلية التي تحتوي على صور أو فيديو (وعلى إنستغرام وتيك توك ويوتيوب) غير مبنية بعد؛ لم يُرسَل شيء"
 }

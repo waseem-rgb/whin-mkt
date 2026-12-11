@@ -369,5 +369,16 @@
   "social.listening.emptyFeed": "No mentions yet",
   "social.listening.emptyFeedText": "Mentions of your keywords appear here.",
   "social.listening.network.web": "Web and news",
-  "social.listening.summaryTextFirst": "{total} mentions (no mentions the week before to compare): {positive} positive, {negative} negative."
+  "social.listening.summaryTextFirst": "{total} mentions (no mentions the week before to compare): {positive} positive, {negative} negative.",
+  "social.network.tiktok": "TikTok",
+  "social.connect.mode": "Connection",
+  "social.connect.mode.practice": "Practice account (no real network)",
+  "social.connect.mode.live": "Live account (posts for real)",
+  "social.connect.liveNote": "A live account posts for real once a post is approved. It needs this server’s developer app keys for the network and your company’s Live sending switch (Settings › Sending). You will go to the network’s own sign-in page.",
+  "social.connect.livePilot": "This is a test site: only practice accounts can be connected.",
+  "social.connect.liveOff": "Live sending is off for your company, so a live account will be refused until an Owner switches it on.",
+  "social.connect.liveNoKeys": "This server has no developer app keys for this network yet.",
+  "social.connect.liveNotBuilt": "X has no live connection yet; connect it as a practice account.",
+  "social.error.live-off": "Live posting is off (the company’s Live sending switch or this server’s live calls); nothing was sent",
+  "social.error.media-not-built": "Live posts with photos or videos (and on Instagram, TikTok and YouTube) are not built yet; nothing was sent"
 }

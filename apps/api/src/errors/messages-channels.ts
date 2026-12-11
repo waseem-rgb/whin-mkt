@@ -51,4 +51,34 @@ export const CHANNEL_MESSAGES = {
     ar: 'الإرسال الفعلي متوقف لهذه الشركة، لذلك لم يُستدعَ أي مزوّد حقيقي. يمكن للمالك تشغيله من الإعدادات › الإرسال.',
     hi: 'इस कंपनी के लिए लाइव भेजना बंद है, इसलिए किसी असली प्रदाता को नहीं बुलाया गया। कोई Owner इसे सेटिंग्स › भेजना में चालू कर सकता है।',
   },
+  social_live_pilot: {
+    en: 'This is a test site: live social accounts cannot be connected here. Practice accounts work as before.',
+    ar: 'هذا موقع تجريبي: لا يمكن ربط حسابات تواصل اجتماعي فعلية هنا. تعمل الحسابات التجريبية كما كانت.',
+    hi: 'यह एक टेस्ट साइट है: यहाँ असली सोशल खाते नहीं जोड़े जा सकते। अभ्यास खाते पहले की तरह काम करते हैं।',
+  },
+  social_live_network_not_built: {
+    en: 'X has no live connection yet. Connect a practice account, or choose Facebook, Instagram, LinkedIn, TikTok or YouTube.',
+    ar: 'لا يوجد ربط فعلي لمنصة X بعد. اربط حسابًا تجريبيًا، أو اختر فيسبوك أو إنستغرام أو لينكدإن أو تيك توك أو يوتيوب.',
+    hi: 'X के लिए अभी कोई लाइव कनेक्शन नहीं है। अभ्यास खाता जोड़ें, या Facebook, Instagram, LinkedIn, TikTok या YouTube चुनें।',
+  },
+  social_live_keys_missing: {
+    en: 'This server has no developer app keys for this network, so a live account cannot be connected. Ask your WHIN-MKT administrator to add them.',
+    ar: 'لا توجد على هذا الخادم مفاتيح تطبيق المطوّر لهذه الشبكة، لذلك لا يمكن ربط حساب فعلي. اطلب من مسؤول WHIN-MKT إضافتها.',
+    hi: 'इस सर्वर पर इस नेटवर्क की डेवलपर ऐप कुंजियाँ नहीं हैं, इसलिए लाइव खाता नहीं जोड़ा जा सकता। अपने WHIN-MKT व्यवस्थापक से इन्हें जोड़ने को कहें।',
+  },
+  social_live_calls_off: {
+    en: 'Live calls to the social networks are switched off on this server, so the connection could not be finished. Nothing was sent to the network.',
+    ar: 'الاتصالات الفعلية بشبكات التواصل الاجتماعي متوقفة على هذا الخادم، لذلك تعذّر إكمال الربط. لم يُرسَل شيء إلى الشبكة.',
+    hi: 'इस सर्वर पर सोशल नेटवर्क से लाइव कॉल बंद हैं, इसलिए कनेक्शन पूरा नहीं हो सका। नेटवर्क को कुछ नहीं भेजा गया।',
+  },
+  social_live_unreachable: {
+    en: 'The network did not answer, so the account was not connected. Try connecting again in a few minutes.',
+    ar: 'لم تستجب الشبكة، لذلك لم يُربط الحساب. حاول الربط مرة أخرى بعد بضع دقائق.',
+    hi: 'नेटवर्क ने जवाब नहीं दिया, इसलिए खाता नहीं जुड़ा। कुछ मिनट बाद फिर से जोड़कर देखें।',
+  },
+  social_live_no_account: {
+    en: 'The network found no page, business account or channel this sign-in may post to. Check the account’s role on the network, then connect again.',
+    ar: 'لم تجد الشبكة صفحة أو حساب أعمال أو قناة يُسمح لتسجيل الدخول هذا بالنشر عليها. تحقّق من دور الحساب على الشبكة ثم أعد الربط.',
+    hi: 'नेटवर्क को कोई पेज, बिज़नेस खाता या चैनल नहीं मिला जिस पर यह साइन-इन पोस्ट कर सके। नेटवर्क पर खाते की भूमिका जाँचें, फिर दोबारा जोड़ें।',
+  },
 } as const;

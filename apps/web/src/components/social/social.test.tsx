@@ -73,6 +73,7 @@ const RULES: ComposerOptions['rules'] = {
   linkedin: { maxText: 3000, linkWeight: null, maxHashtags: null, maxImages: 9, maxVideos: 1, needsMedia: false, needsVideo: false, imageTypes: ['image/jpeg'], titleMax: null, linksNotClickable: false },
   x: { maxText: 280, linkWeight: 23, maxHashtags: null, maxImages: 4, maxVideos: 1, needsMedia: false, needsVideo: false, imageTypes: ['image/jpeg'], titleMax: null, linksNotClickable: false },
   youtube: { maxText: 5000, linkWeight: null, maxHashtags: 15, maxImages: 0, maxVideos: 1, needsMedia: true, needsVideo: true, imageTypes: [], titleMax: 100, linksNotClickable: false },
+  tiktok: { maxText: 2200, linkWeight: null, maxHashtags: null, maxImages: 0, maxVideos: 1, needsMedia: true, needsVideo: true, imageTypes: [], titleMax: null, linksNotClickable: true },
 };
 
 const options = (change: Partial<ComposerOptions> = {}): ComposerOptions => ({

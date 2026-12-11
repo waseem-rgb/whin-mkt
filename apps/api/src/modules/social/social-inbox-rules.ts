@@ -20,7 +20,7 @@ export type Lang = 'en' | 'ar' | 'hi';
 /** Networks whose direct messages reach this inbox. */
 export const DM_NETWORKS: readonly Network[] = ['facebook', 'instagram', 'x'];
 /** Hours after the person's last message within which a free reply may go (null: no window). */
-export const DM_WINDOW_HOURS: Record<Network, number | null> = { facebook: 24, instagram: 24, x: null, linkedin: null, youtube: null };
+export const DM_WINDOW_HOURS: Record<Network, number | null> = { facebook: 24, instagram: 24, x: null, linkedin: null, youtube: null, tiktok: null };
 
 export type DmWindow = { applies: boolean; open: boolean; closesAt: string | null; minutesLeft: number };
 

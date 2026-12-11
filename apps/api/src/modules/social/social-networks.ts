@@ -6,9 +6,11 @@
 //  - LinkedIn post: 3,000 characters; up to 9 photos or 1 video.
 //  - X post: 280 characters, every link counts as 23 (t.co); up to 4 photos or 1 video, never both.
 //  - YouTube video: title up to 100 characters (required), description up to 5,000; exactly 1 video.
+//  - TikTok video (M20-07): caption up to 2,200 characters; exactly 1 MP4 video, no photos; links in
+//    captions are not clickable (warning).
 // Media come from the brand's asset library (content.assets); PDFs are not posted anywhere.
 
-export const NETWORKS = ['facebook', 'instagram', 'linkedin', 'x', 'youtube'] as const;
+export const NETWORKS = ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok'] as const;
 export type Network = (typeof NETWORKS)[number];
 
 export function isNetwork(value: unknown): value is Network {
@@ -49,6 +51,7 @@ export const NETWORK_RULES: Record<Network, NetworkRules> = {
   linkedin: { maxText: 3_000, linkWeight: null, maxHashtags: null, maxImages: 9, maxVideos: 1, needsMedia: false, needsVideo: false, noMixing: true, imageTypes: [...PHOTOS, 'image/gif'], titleMax: null, linksNotClickable: false, scopes: ['w_organization_social', 'r_organization_social', 'rw_organization_admin'], token: { refresh: false, days: 60 }, utmSource: 'linkedin' },
   x: { maxText: 280, linkWeight: 23, maxHashtags: null, maxImages: 4, maxVideos: 1, needsMedia: false, needsVideo: false, noMixing: true, imageTypes: [...PHOTOS, 'image/gif'], titleMax: null, linksNotClickable: false, scopes: ['tweet.read', 'tweet.write', 'users.read', 'offline.access'], token: { refresh: true, minutes: 120 }, utmSource: 'x' },
   youtube: { maxText: 5_000, linkWeight: null, maxHashtags: 15, maxImages: 0, maxVideos: 1, needsMedia: true, needsVideo: true, noMixing: true, imageTypes: [], titleMax: 100, linksNotClickable: false, scopes: ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'], token: { refresh: true, minutes: 60 }, utmSource: 'youtube' },
+  tiktok: { maxText: 2_200, linkWeight: null, maxHashtags: null, maxImages: 0, maxVideos: 1, needsMedia: true, needsVideo: true, noMixing: true, imageTypes: [], titleMax: null, linksNotClickable: true, scopes: ['user.info.basic', 'video.publish', 'video.upload'], token: { refresh: true, minutes: 1_440 }, utmSource: 'tiktok' },
 };
 
 /** Days before a token without refresh expires that the owner is told (Inbox) — WD-148. */
