@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { ForecastService } from './forecast.service.js';
 import { LookalikesService } from './lookalikes.service.js';
 import { PredictiveService } from './predictive.service.js';
 
@@ -12,6 +13,7 @@ export class PredictionsController {
   constructor(
     @Inject(PredictiveService) private readonly predictive: PredictiveService,
     @Inject(LookalikesService) private readonly lookalikes: LookalikesService,
+    @Inject(ForecastService) private readonly forecasts: ForecastService,
   ) {}
 
   @Get()
@@ -23,8 +25,23 @@ export class PredictionsController {
   @Post('recompute')
   @HttpCode(200)
   @RequirePermission('scores:train')
-  recompute(@CurrentCompany() company: CompanyContext) {
+  async recompute(@CurrentCompany() company: CompanyContext) {
+    // M24-04: a new fit clears the cached revenue forecast.
+    await this.forecasts.clear(company.tenantId);
     return this.predictive.recompute(company);
+  }
+
+  // M24-04 forecasts: the company's revenue (scores:view) and a campaign's (campaigns:view).
+  @Get('forecast')
+  @RequirePermission('scores:view')
+  forecast(@CurrentCompany() company: CompanyContext) {
+    return this.forecasts.revenue(company);
+  }
+
+  @Get('forecast/campaign')
+  @RequirePermission('campaigns:view')
+  campaignForecast(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.forecasts.campaign(company, query);
   }
 
   @Get('contacts/:id')

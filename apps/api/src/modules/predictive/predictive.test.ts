@@ -140,7 +140,7 @@ describe('Predictive 2 (M24)', () => {
     await viewer.get('/v1/predictions').expect(403);
     await marketer.post('/v1/predictions/recompute').expect(403);
     const overview = (await marketer.get('/v1/predictions').expect(200)).body;
-    expect(overview.can).toEqual({ recompute: false, seeContacts: true, lookalikes: true });
+    expect(overview.can).toEqual({ recompute: false, seeContacts: true, lookalikes: true, campaignForecast: true });
   });
 
   it('withdrawn profiling consent or erasure removes the person’s values; the daily job runs once a day', async () => {
