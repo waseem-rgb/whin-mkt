@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ComplianceModule } from '../compliance/compliance.module.js';
 import { BlocksService } from './blocks.service.js';
 import { DecisionsService } from './decisions.service.js';
+import { LaddersService } from './ladders.service.js';
 import { OffersService } from './offers.service.js';
 import { PageService } from './page.service.js';
 import { PersonalController, PublicPersonalController } from './personal.controller.js';
@@ -17,7 +18,7 @@ import { RecoService } from './reco.service.js';
 @Module({
   imports: [ComplianceModule],
   controllers: [PersonalController, PublicPersonalController],
-  providers: [DecisionsService, BlocksService, OffersService, RecoService, PageService, PersonalSendService],
+  providers: [DecisionsService, BlocksService, OffersService, RecoService, PageService, LaddersService, PersonalSendService],
   exports: [PersonalSendService],
 })
 export class PersonalModule {}

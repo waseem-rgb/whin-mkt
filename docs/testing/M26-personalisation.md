@@ -86,3 +86,18 @@ Result: Pending
 | 4.7 | With the **JavaScript** key and someone's `userId`. | Defaults only and no pop-up: a public key never names a person. | | |
 | 4.8 | Back on the screen. | Seen shows the people counted and how many were in the control group. **Settings → Audit log** (*personal_placement*) shows each change. | | |
 | 4.9 | Developers: `pnpm --filter @whin-mkt/cdp-sdk test`. | Passes, including `personalise()`; the README has the example. | | |
+
+---
+
+## M26-05 · Smallest discount that still converts (uplift and holdout)
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | **Personalise → Discounts → New discount ladder**: brand Lotus Home, slot `sale`, name "Winter sale", levels `0, 5, 10, 15`, code for 10% `SAVE10`, level without profiling consent **10%**. Keep explore 20, tolerance 90, holdout 10. Save, then **Go live**. | The ladder shows `{{discount_sale}}`, "0% · 5% · 10% · 15%" and "10% · 20% · 90%". | | |
+| 5.2 | Try levels `5, 10` (no 0%) or `0, 10, 5`, or tolerance 20. | Refused: levels must start with 0 and rise; tolerance 50–100. | | |
+| 5.3 | Press **Results**. | Each group (Buys mostly on discount, Sometimes, Rarely, Not known) says **Still learning** and "Still needed: 0%: 0 of 30 people; …". No invented figures. | | |
+| 5.4 | (After outcomes exist — 7 days after emails, or the API test data.) **Results** again. | Per level: people, bought and rate, and "against 0%: … points (95% interval … to …)"; a group with 30+ people on every level shows **Chosen: N%** (the smallest within 90% of the best level's rate) and the margin kept compared with always giving the highest level. | | |
+| 5.5 | **Try for a person** with a customer who has profiling consent; then one without. | With consent: a level and why (holdout always 0%, exploring, or their group's choice). Without: "They get 10%", **Not personalised**, "Code: SAVE10". | | |
+| 5.6 | Email: a Lotus Home template with `{{discount_sale|No discount this time}}`, approved and sent. | People get e.g. "10% off (Code: SAVE10)" (Arabic/Hindi in those languages); people at 0% (the holdout) get the fallback text. | | |
+| 5.7 | SDK: `curl -s -X POST http://localhost:4200/v1/public/cdp/discount -H "Authorization: Bearer <JavaScript key>" -H 'Content-Type: text/plain' -d '{"slot":"sale","anonymousId":"visitor-1"}'` | `{"discount":{"level":10,"code":"SAVE10","text":"10% off (Code: SAVE10)",…}}` — an unknown visitor gets the default level. | | |
+| 5.8 | **Settings → Audit log**, filter *discount_ladder*. | Create, change and status changes. | | |

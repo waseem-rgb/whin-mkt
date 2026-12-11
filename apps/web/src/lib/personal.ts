@@ -64,3 +64,18 @@ export type PersonReco = { arm: 'personal' | 'control' | 'default'; fitted: bool
 export type PlacementKind = 'banner' | 'popup' | 'product_sort';
 export const PLACEMENT_KINDS: PlacementKind[] = ['banner', 'popup', 'product_sort'];
 export type Placement = { id: string; brandId: string; name: string; kind: PlacementKind; page: string; blockId: string | null; category: 'promotional' | 'service'; everyDays: number; controlPct: number; status: Status; seen: { people: number; control: number } };
+
+// M26-05 discount ladders.
+export type Ladder = { id: string; brandId: string; slot: string; variable: string; name: string; levels: number[]; codes: Record<string, string>; defaultLevel: number; explorePct: number; tolerancePct: number; holdoutPct: number; status: Status };
+export type Band = 'high' | 'medium' | 'low' | 'none';
+export type Interval = { diff: number; low: number; high: number };
+export type BandResult = {
+  band: Band;
+  levels: { level: number; people: number; bought: number; rate: number | null; uplift: Interval | null }[];
+  status: 'chosen' | 'learning';
+  chosen: number | null;
+  missing: { level: number; have: number; need: number }[];
+  savedPoints: number | null;
+};
+export type LadderResults = { ladder: Ladder; minPerLevel: number; bands: BandResult[] };
+export type LadderTry = { level: number; arm: 'personal' | 'control' | 'default'; how: 'holdout' | 'explore' | 'chosen' | 'default'; band: Band; code: string | null };
