@@ -8,11 +8,13 @@
 // template (approved; India: the registered DLT template id; WhatsApp: an approved template of the
 // right category), opt-out text, and the DND / DNCR registry scrub. The country rules come only from
 // the country pack (rules engine); the guard adds the recipient and template checks and the scrub.
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import type { Language } from '../../errors/messages.js';
+import { GovernorService } from '../channels/governor.service.js';
 import { PURPOSE_OF_CHANNEL } from '../contacts/consent.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import type { Category, Channel, ConsentStatus, LoadedPack, Send } from '../country-packs/pack-types.js';
@@ -58,7 +60,17 @@ export type GuardContext = {
 };
 
 /** A contact (preferred: consent is read from the ledger), or a bare number / address. */
-export type GuardRecipient = { contactId?: string | null; phone?: string | null; email?: string | null; country?: string | null; timeZone?: string | null };
+export type GuardRecipient = {
+  contactId?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  country?: string | null;
+  timeZone?: string | null;
+  /** M20-11: the message's own reference for the Send Governor (stage "send"); missing: one is made. */
+  governorRef?: string | null;
+  /** M20-11: the same key to the same person within the dedup window goes once. */
+  dedupKey?: string | null;
+};
 
 export type GuardReason = {
   code: string;
@@ -82,10 +94,12 @@ export type GuardResult = {
   /** The number or address the message would go to. */
   address: string | null;
   dnd: { registry: string; status: 'registered' | 'not_registered' | 'not_checked' } | null;
+  /** M20-11: the Send Governor's verdict (stage send / check, contacts only); ref: admitted under it (release on failure). */
+  governor?: { decision: 'allow' | 'defer' | 'block'; code: string | null; ref: string | null };
 };
 
 /** What is stored with a send / a message (no sentences: they are rebuilt from the codes). */
-export type StoredGuardResult = Pick<GuardResult, 'decision' | 'pack' | 'stage' | 'at' | 'checkedAt' | 'dnd'> & {
+export type StoredGuardResult = Pick<GuardResult, 'decision' | 'pack' | 'stage' | 'at' | 'checkedAt' | 'dnd' | 'governor'> & {
   reasons: Array<Pick<GuardReason, 'code' | 'rule' | 'outcome' | 'params'>>;
 };
 
@@ -107,6 +121,7 @@ type ContactFacts = {
   email: string | null;
   phone: string | null;
   whatsapp: string | null;
+  timeZone: string | null;
   consents: { purpose: string; status: ConsentStatus }[];
 };
 
@@ -119,6 +134,7 @@ export class ComplianceGuardService {
     @Inject(Database) private readonly database: Database,
     @Inject(CountryPacksService) private readonly packs: CountryPacksService,
     @Inject(DND_REGISTRY) private readonly dnd: DndRegistry,
+    @Inject(GovernorService) private readonly governor: GovernorService,
   ) {}
 
   /** The guard for one recipient. */
@@ -130,7 +146,7 @@ export class ComplianceGuardService {
   async checkMany(tenantId: string, context: GuardContext, recipients: readonly GuardRecipient[], language: Language = 'en', now = new Date()): Promise<GuardResult[]> {
     const ids = [...new Set(recipients.map((recipient) => recipient.contactId).filter((id): id is string => typeof id === 'string'))];
     const { company, contacts } = await this.database.inTenant(tenantId, async (client) => ({
-      company: (await client.query<{ country: string; jurisdiction: string | null }>(`SELECT country, jurisdiction FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
+      company: (await client.query<{ country: string; jurisdiction: string | null; time_zone: string }>(`SELECT country, jurisdiction, time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
       contacts: await this.contactFacts(client, ids, context.channel),
     }));
 
@@ -161,7 +177,7 @@ export class ComplianceGuardService {
     }
 
     const checkedAt = now.toISOString();
-    return prepared.map(({ recipient, contact, address, country, pack }) => {
+    const results: GuardResult[] = prepared.map(({ recipient, contact, address, country, pack }) => {
       const reasons: GuardReason[] = [];
       const own = (code: GuardCode, rule: string, params: Record<string, string | number> = {}) => {
         const text = guardTexts(code, params);
@@ -204,7 +220,8 @@ export class ComplianceGuardService {
         ...(context.scheduledAt ? { scheduledAt: context.scheduledAt } : {}),
         recipient: {
           country,
-          ...(recipient.timeZone ? { timeZone: recipient.timeZone } : {}),
+          // M20-11: the person's own time zone first (on the contact), else the one the caller knows.
+          ...((contact?.timeZone ?? recipient.timeZone) ? { timeZone: (contact?.timeZone ?? recipient.timeZone)! } : {}),
           consents: contact?.consents ?? [],
           ...(dndRegistered !== undefined ? { dndRegistered } : {}),
         },
@@ -230,6 +247,44 @@ export class ComplianceGuardService {
         dnd: registry ? { registry, status: dndRegistered === true ? 'registered' : dndRegistered === false ? 'not_registered' : 'not_checked' } : null,
       };
     });
+    if (context.stage === 'send' || context.stage === 'check') await this.governed(tenantId, context, prepared, results, company.time_zone, language, now);
+    return results;
+  }
+
+  /**
+   * M20-11: the Send Governor for every active contact the guard did not block. At send time the
+   * message is admitted (counted under the caps; the caller releases it if the provider fails);
+   * at check time it is only looked at. Its refusals join the guard's reasons as blocks; quiet hours
+   * carry nextAllowedAt like the pack's promotional window, so senders that wait for the window wait.
+   */
+  private async governed(
+    tenantId: string,
+    context: GuardContext,
+    prepared: ReadonlyArray<{ recipient: GuardRecipient; contact: ContactFacts | undefined; pack: LoadedPack }>,
+    results: GuardResult[],
+    companyZone: string,
+    language: Language,
+    now: Date,
+  ): Promise<void> {
+    const asked = prepared.flatMap((item, index) => (item.contact?.active && results[index]!.decision !== 'block' ? [{ ...item, index }] : []));
+    if (!asked.length) return;
+    const at = context.scheduledAt ? new Date(context.scheduledAt) : now;
+    const items = asked.map(({ recipient, contact, pack }) => ({
+      contactId: contact!.id,
+      ref: context.stage === 'send' ? (recipient.governorRef ?? `auto:${randomUUID()}`) : null,
+      timeZone: contact!.timeZone ?? recipient.timeZone ?? pack.timeZone ?? companyZone,
+      dedupKey: recipient.dedupKey ?? null,
+    }));
+    const verdicts = await this.governor.admit(tenantId, context.channel, context.category, items, at.getTime() > now.getTime() ? at : now);
+    for (const [position, { index }] of asked.entries()) {
+      const verdict = verdicts[position]!;
+      const result = results[index]!;
+      result.governor = { decision: verdict.decision, code: verdict.code, ref: verdict.decision === 'allow' ? items[position]!.ref : null };
+      if (verdict.decision === 'allow' || !verdict.code) continue;
+      const text = guardTexts(verdict.code, verdict.params);
+      result.reasons.push({ code: verdict.code, rule: 'governor', outcome: 'block', params: verdict.params, text, message: text[language] });
+      result.decision = 'block';
+    }
   }
 
   /** At schedule time: the guard over the whole audience, summed up (the results come back too). */
@@ -258,12 +313,12 @@ export class ComplianceGuardService {
   private async contactFacts(client: pg.PoolClient, ids: string[], channel: Channel): Promise<Map<string, ContactFacts>> {
     const out = new Map<string, ContactFacts>();
     if (!ids.length) return out;
-    const { rows } = await client.query<{ id: string; status: string; erased_at: Date | null; merged_into: string | null; country: string | null; email: string | null; phone: string | null; whatsapp: string | null }>(
-      'SELECT id, status, erased_at, merged_into, country, email, phone, whatsapp FROM contacts.contacts WHERE id = ANY($1::uuid[])',
+    const { rows } = await client.query<{ id: string; status: string; erased_at: Date | null; merged_into: string | null; country: string | null; email: string | null; phone: string | null; whatsapp: string | null; time_zone: string | null }>(
+      'SELECT id, status, erased_at, merged_into, country, email, phone, whatsapp, time_zone FROM contacts.contacts WHERE id = ANY($1::uuid[])',
       [ids],
     );
     for (const row of rows) {
-      out.set(row.id, { id: row.id, active: row.status === 'active' && !row.erased_at && !row.merged_into, country: row.country, email: row.email, phone: row.phone, whatsapp: row.whatsapp, consents: [] });
+      out.set(row.id, { id: row.id, active: row.status === 'active' && !row.erased_at && !row.merged_into, country: row.country, email: row.email, phone: row.phone, whatsapp: row.whatsapp, timeZone: row.time_zone, consents: [] });
     }
     const consents = await client.query<{ contact_id: string; purpose: string; status: ConsentStatus }>(
       'SELECT contact_id, purpose, status FROM contacts.consent_current WHERE contact_id = ANY($1::uuid[]) ORDER BY contact_id, purpose',
@@ -317,6 +372,8 @@ export function storedResult(result: GuardResult): StoredGuardResult {
     at: result.at,
     checkedAt: result.checkedAt,
     dnd: result.dnd,
+    // M20-11: each message keeps the Send Governor's decision.
+    ...(result.governor ? { governor: result.governor } : {}),
     reasons: result.reasons.map(({ code, rule, outcome, params }) => ({ code, rule, outcome, params })),
   };
 }

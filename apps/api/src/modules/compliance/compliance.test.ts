@@ -188,7 +188,7 @@ describe('Compliance guard (M07-08)', () => {
     registry.lookup = async () => {
       throw new Error('registry down');
     };
-    const offline = new ComplianceGuardService((guard as unknown as { database: never }).database, (guard as unknown as { packs: never }).packs, registry);
+    const offline = new ComplianceGuardService((guard as unknown as { database: never }).database, (guard as unknown as { packs: never }).packs, registry, (guard as unknown as { governor: never }).governor);
     const tenant = LOTUS_ID;
     const result = await offline.check(tenant, { channel: 'sms', category: 'promotional', stage: 'send', scheduledAt: IN_DAY, sender: DLT }, { contactId: LOTUS_SMS_OK });
     expect(result.reasons.map((reason) => reason.code)).toEqual(['dnd_status_unknown']);

@@ -2,8 +2,11 @@
 // rules: the recipient, the template's approval and India's registered DLT template id). The pack
 // rules' sentences live in country-packs/reason-messages.ts.
 import type { Language } from '../../errors/messages.js';
+import { GOVERNOR_MESSAGES } from '../channels/governor-messages.js';
 
 const GUARD_MESSAGES = {
+  // M20-11: the Send Governor's reasons.
+  ...GOVERNOR_MESSAGES,
   recipient_inactive: {
     en: 'This person is no longer an active contact (archived, merged or erased).',
     ar: 'لم يعد هذا الشخص جهة اتصال نشطة (مؤرشف أو مدمج أو محذوف).',
@@ -54,6 +57,10 @@ const CHANNEL_WORDS: Record<string, Record<Language, string>> = {
   whatsapp: { en: 'WhatsApp', ar: 'واتساب', hi: 'WhatsApp' },
   email: { en: 'email', ar: 'البريد الإلكتروني', hi: 'ईमेल' },
   push: { en: 'push', ar: 'الإشعارات', hi: 'पुश' },
+  rcs: { en: 'RCS', ar: 'رسائل RCS', hi: 'RCS' },
+  inapp: { en: 'in-app', ar: 'داخل التطبيق', hi: 'इन-ऐप' },
+  voice: { en: 'voice calls', ar: 'المكالمات الصوتية', hi: 'वॉइस कॉल' },
+  mail: { en: 'post', ar: 'البريد الورقي', hi: 'डाक' },
 };
 
 const STATUS_WORDS: Record<string, Record<Language, string>> = {

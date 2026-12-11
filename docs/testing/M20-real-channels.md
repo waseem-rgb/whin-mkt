@@ -34,6 +34,24 @@ Result: Pending
 | 1.10 | Simulate **Complaint** for another contact's address, then the same complaint again. | One **Marked as spam** entry on that person's timeline; the address is suppressed (complaint) and the email consent shows **Objected**. The second simulation is a new event (simulations get new ids) but the address stays suppressed once. | | |
 | 1.11 | Open **Settings → Audit log**, filter type **Live sending**. | Empty while nobody switched it (or one entry per change, with who and when). | | |
 
+## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
+
+Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 11.1 | Open **Settings → Sending**. | Under **Live sending** there is a **Send rules** card, status **Off**, with the recommended rules (3 in 24 hours, 10 in 7 days, quiet hours 21:00–09:00, no duplicates within 24 hours) and "Decisions in the last 7 days". | | |
+| 11.2 | Tick **Use the caps and quiet hours**, set **Marketing messages per person in 24 hours** to `1`, untick **Quiet hours**, click **Save send rules**. | "Send rules saved"; status **On**. Settings → Audit log has a **Send rules** entry with before and after. | | |
+| 11.3 | Make a list with one contact (e.g. Priya). Send a promotional **email** to that list (Campaigns → Email → new send → Send now). | The email arrives in the test mailbox. Priya's profile → **Messages to this person** shows **1 of 10** this week and **1 of 1** in 24 hours. | | |
+| 11.4 | Now send a promotional **SMS broadcast** to the same list. | The broadcast finishes with Priya **skipped / blocked**: "This person already got 1 marketing messages in the last 24 hours, across all channels (the company's limit is 1)." | | |
+| 11.5 | Send a **transactional / service** message to Priya (e.g. an SMS test send with category Service). | It goes: service messages are not capped. | | |
+| 11.6 | Open another contact's profile. In **Messages to this person**, type `Asia/Dubai` in **Their time zone** and click **Save time zone**. Then type `Mars/Base` and save. | First: "Time zone saved", the time zone shows Asia/Dubai (audit log: contact change). Second: "This is not a time zone name". | | |
+| 11.7 | In Send rules, set the 24-hour cap back to `3`, tick **Quiet hours** and set them so that **now in Dubai** is inside them (e.g. Dubai time now 14:10 → quiet 14:00 to 15:00). Save. Send a promotional email to a list holding only the Dubai contact. | The email does **not** go now: the message waits (status queued, reason "governor_quiet_hours") and goes out after the quiet hours end in Dubai. A contact without a time zone (India) in the same send goes at once. | | |
+| 11.8 | Start the same SMS broadcast twice to the same list within a few minutes (or re-run it). | The second time each person is refused: "The same message already went to this person in the last 24 hours. It is not sent twice." | | |
+| 11.9 | Back on Settings → Sending. | **Decisions in the last 7 days** counts allowed, waiting and blocked messages, with one line per reason (Over the 24-hour cap, Quiet hours, Duplicate). | | |
+| 11.10 | Sign in as the Viewer. Open Settings → Sending. | The rules are shown read-only ("Only people who may change company settings can change these rules"). | | |
+| 11.11 | As Owner, untick **Use the caps and quiet hours** and save (leave the rules off after the test). | Status **Off**. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -41,3 +59,4 @@ Result: Pending
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Settings → Sending | | | | | | | | |
+| Contact profile → Messages to this person | | | | | | | | |
