@@ -3255,7 +3255,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M21-04-erasure-clears-merge-records",
    "startedAt": "2026-12-11",
