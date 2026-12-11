@@ -10,8 +10,9 @@ import { BrandVoiceService } from '../ai/brand-voice.service.js';
 import type { CheckOptions } from '../ai/content-checks.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
+import { factChecks, readFacts } from './product-facts.js';
 import { checkPiece, type PieceChecks } from './studio-checks.js';
-import { BRIEF_KINDS, CALLS_TO_ACTION, LIMITS, type PieceBody, type PieceKind, PIECE_KINDS } from './studio-kinds.js';
+import { BRIEF_KINDS, CALLS_TO_ACTION, LIMITS, type PieceBody, type PieceKind, PIECE_KINDS, textsOf } from './studio-kinds.js';
 import { CONTENT_LANGUAGES, type ContentLanguage, directionOf } from './studio-languages.js';
 
 export type PieceStatus = 'draft' | 'ready' | 'archived';
@@ -193,6 +194,41 @@ export class StudioPiecesService {
     return id;
   }
 
+  /**
+   * M23-02: the piece written for this source (a product) in this brand and language gets a new
+   * version (made by the AI, back to Draft with a fresh AI marker); with none, a new piece.
+   */
+  async insertOrVersion(
+    client: pg.PoolClient,
+    company: CompanyContext,
+    input: Parameters<StudioPiecesService['insert']>[2] & { ai: AiMarker },
+    sourceKey: string,
+  ): Promise<{ id: string; version: number }> {
+    const { rows } = await client.query<{ id: string; version: number; status: PieceStatus; name: string }>(
+      `SELECT id, version, status, name FROM studio.pieces
+        WHERE brand_id = $1 AND kind = $2 AND language = $3 AND source->'product'->>'key' = $4 AND status <> 'archived'
+        ORDER BY created_at LIMIT 1 FOR UPDATE`,
+      [input.brandId, input.kind, input.language, sourceKey],
+    );
+    const row = rows[0];
+    if (!row) return { id: await this.insert(client, company, input), version: 1 };
+    const version = row.version + 1;
+    await client.query(
+      `UPDATE studio.pieces SET body = $2, checks = $3, ai = $4, source = $5, version = $6, status = 'draft', updated_by = $7, updated_by_name = $8, updated_at = now() WHERE id = $1`,
+      [row.id, JSON.stringify(input.body), JSON.stringify(input.checks), JSON.stringify(input.ai), input.source ? JSON.stringify(input.source) : null, version, company.userId, company.userName],
+    );
+    await client.query(`INSERT INTO studio.piece_versions (piece_id, version, body, checks, made_by, created_by, created_by_name) VALUES ($1, $2, $3, $4, 'ai', $5, $6)`, [
+      row.id,
+      version,
+      JSON.stringify(input.body),
+      JSON.stringify(input.checks),
+      company.userId,
+      company.userName,
+    ]);
+    await this.audit.record(client, { action: 'update', record: { type: 'studio_piece', id: row.id, label: row.name }, before: { version: row.version, status: row.status }, after: { version, status: 'draft', madeBy: 'Content agent', blocking: input.checks.blocking } });
+    return { id: row.id, version };
+  }
+
   /** PUT /v1/studio/pieces/:id { name?, body }: a new version with the checks run again (back to Draft). */
   async save(company: CompanyContext, id: string, bodyIn: unknown) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
@@ -201,7 +237,10 @@ export class StudioPiecesService {
     if (current.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
     const name = input.name === undefined ? current.name : typeof input.name === 'string' ? input.name.replace(/[<>{}]/g, '').trim() : '';
     if (!name || name.length > 120) throw ApiError.invalidFields([{ field: 'name', code: name ? 'field_too_long' : 'field_required' }]);
-    const { body, checks } = checkPiece(current.kind, input.body, current.language, await this.checkOptions(company, current.brand_id, current.language));
+    // M23-02: a product description keeps its facts rule on every save.
+    const facts = current.kind === 'product_description' ? readFacts(current.source) : null;
+    const parsed = checkPiece(current.kind, input.body, current.language, await this.checkOptions(company, current.brand_id, current.language));
+    const { body, checks } = facts ? checkPiece(current.kind, input.body, current.language, await this.checkOptions(company, current.brand_id, current.language), factChecks(textsOf(current.kind, parsed.body), facts)) : parsed;
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.find(client, company, id, true);
       // Someone else saved meanwhile: the person reloads (never a silent overwrite).

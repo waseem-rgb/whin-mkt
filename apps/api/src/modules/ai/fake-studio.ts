@@ -119,7 +119,8 @@ export function fakeStudioBody(kind: string, language: string, productName = 'Th
     case 'video_script':
       return { name: w.scenes[0]![2], body: { title: w.title.slice(0, 90), durationSeconds: 15, scenes: w.scenes.map(([visual, voiceover, onScreenText]) => ({ visual, voiceover, onScreenText, seconds: 5 })) } };
     case 'product_description':
-      return { name: productName, body: { seoTitle: productName.slice(0, 60), short: w.product.short(productName).slice(0, 160), long: w.product.long(productName), bullets: [...w.product.bullets] } };
+      // "zz7-invent" in the product name: the copy states a price that is not in the facts (M23-02).
+      return { name: productName, body: { seoTitle: productName.slice(0, 60), short: `${w.product.short(productName)}${/zz7-invent/i.test(productName) ? ' 999' : ''}`.slice(0, 160), long: w.product.long(productName), bullets: [...w.product.bullets] } };
     default:
       return { name: w.headlines[0], body: { headlines: [...w.headlines], primaryText: w.primary.slice(0, 125), description: w.description, cta: 'shop_now' } };
   }
@@ -144,6 +145,8 @@ export function fakeStudioStep(request: ProviderRequest): Record<string, unknown
     if (request.messages.length === 1) return call(bad());
     return { action: 'final', answer: { draft: bad(), confidence: 0.5, reasons: [] } };
   }
+  // An invented fact is never corrected: after the refusal the fake answers with it anyway.
+  if (/zz7-invent/i.test(first) && request.messages.length > 1) return { action: 'final', answer: { draft: good, confidence: 0.5, reasons: [] } };
   if (request.messages.length === 1) return call(/zz7-recovery/i.test(first) && !/previous draft was refused/i.test(first) ? bad() : good);
   if (last.role === 'user' && last.content.startsWith('Result of studio.check: executed')) return { action: 'final', answer: { draft: good, confidence: 0.86, reasons: [...words.reasons] } };
   return call(good);

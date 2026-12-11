@@ -23,8 +23,11 @@ const label = (key: string) => ('studio.field.' + key) as MessageKey;
  */
 export function PieceFields(props: { kind: PieceKind; body: PieceBody; onChange: (body: PieceBody) => void; language: string; direction: 'ltr' | 'rtl'; readOnly: boolean; callsToAction: string[]; errors: Record<string, string> }) {
   const { t } = useI18n();
-  const spec = SPECS[props.kind];
   const body = props.body;
+  // M23-02: a product description shows only the parts that were asked for.
+  const parts = props.kind === 'product_description' && Array.isArray(body.parts) ? (body.parts as string[]) : null;
+  const full = SPECS[props.kind];
+  const spec = parts ? { ...full, texts: full.texts.filter((text) => parts.includes(text.key)), list: parts.includes('bullets') ? full.list : undefined } : full;
   const set = (key: string, value: unknown) => props.onChange({ ...body, [key]: value });
   const list = spec.list ? ((body[spec.list.key] as unknown[] | undefined) ?? []) : [];
   const setItem = (index: number, value: unknown) => set(spec.list!.key, list.map((item, at) => (at === index ? value : item)));
