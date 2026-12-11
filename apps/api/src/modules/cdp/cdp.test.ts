@@ -34,7 +34,7 @@ describe('M21-01 Events API', () => {
     app = await createTestApp(mailer);
     owner = await signedIn(app, mailer, LOTUS_OWNER);
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
-    brandId = (await asAdmin((db) => db.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [LOTUS_ID]))).rows[0]!.id;
+    brandId = (await asAdmin((db) => db.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE tenant_id = $1 AND status = 'active' ORDER BY name LIMIT 1`, [LOTUS_ID]))).rows[0]!.id;
   }, 60_000);
 
   afterAll(async () => {
