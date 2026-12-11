@@ -114,3 +114,18 @@ await whin.pushOpened(notification.data.whin_delivery);
 - **Flutter:** `FirebaseMessaging.instance.getToken()` (Android) or `getAPNSToken()` (iOS), then the same POST.
 
 Server keys send the key in `Authorization: Bearer`; app and website keys send it in the body.
+
+## In-app messages (M20-06)
+
+```js
+const messages = await whin.inAppMessages({ language: 'ar' }); // after consent({ analytics: true }) in a browser
+for (const message of messages) {
+  // message.placement: 'banner' | 'modal'; message.dir: 'rtl' for Arabic
+  showIt(message);
+  await whin.inAppEvent(message.deliveryId, 'shown');
+}
+// later: whin.inAppEvent(id, 'clicked') or whin.inAppEvent(id, 'dismissed')
+```
+
+A server (Node) passes the user id: `whin.inAppMessages({ userId: 'u-42' })`. Each message is given to a person once, only if they are in its audience and pass the Send Governor and the compliance check; shown, clicked and dismissed are each counted once.
+

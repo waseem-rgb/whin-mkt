@@ -154,6 +154,22 @@ Sign in as the Owner of Lotus Retail.
 
 ---
 
+## M20-06 · In-app messages through the SDKs
+
+Sign in as the Owner of Lotus Retail. You need a **server** data source with a write key for Lotus Home (Settings → Data sources), a person identified through it (M21 guide step 1.7: user id `u-100`) and the SDK example page http://localhost:3200/sdk/in-app-example.html.
+
+| # | Step | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | Open **Campaigns → In-app messages** and click **New in-app message**. Brand Lotus Home, name `Diwali banner`, shown as **Pop-up**, kind **Service**, who sees it: every identified person. English title `Diwali offers`, text `20% off this week`, button `Shop`, button link `https://lotus.example/sale`; Arabic title and text too. Save. | The message is listed as **Draft**. Audit log (type **In-app message**) has a create entry. | | |
+| 6.2 | Leave the Arabic title empty but fill the Arabic text; save. | "Title" in the Arabic part is marked as needed. Fill it and save again. | | |
+| 6.3 | Click **Go live**. | Status **Live**. | | |
+| 6.4 | Open the SDK example page, paste the write key and user id `u-100`, choose a language and click **In-app messages**. | The pop-up's text comes back (Arabic right to left when the language is Arabic). Asking again gives nothing: each person gets it once. | | |
+| 6.5 | On the example page click **shown**, then **clicked** twice. | The message's numbers show 1 given · 1 shown · 1 clicked; the second click is not counted. The person's **Timeline** has "shown" and "clicked" on In-app. | | |
+| 6.6 | Change the kind to **Promotional** for a new message and ask as a person without in-app consent. | Nothing is given (consent for in-app messages is missing). | | |
+| 6.7 | **Pause** and then **End** the message. | Paused, then Ended; an ended message can no longer be edited. | | |
+
+---
+
 ## M20-11 · Send Governor: one frequency cap across all channels, quiet hours in the person's own time, dedup
 
 Sign in as the Owner of Lotus Retail. Use contacts with email and SMS consent (for example the sample contacts). Practice providers only.

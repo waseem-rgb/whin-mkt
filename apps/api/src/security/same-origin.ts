@@ -45,7 +45,7 @@ export const CDP_EVENTS_ROUTE = '/v1/public/cdp/:kind';
 export const CHANNEL_WEBHOOK_ROUTE = '/v1/channels/webhooks/:providerId';
 const CHANNEL_WEBHOOK_PATH = /^\/v1\/channels\/webhooks\/[0-9a-f-]{36}$/;
 // M20-04: the SDKs' app push token and "opened" calls use the same key and the same exemption.
-const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch|push-token|push-opened)$/;
+const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch|push-token|push-opened|in-app|in-app-event)$/;
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
