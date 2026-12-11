@@ -7,8 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { ContactPredictions, PredictionsOverview, ValueModel } from '@/lib/predictions';
+import type { AccuracyRow, ContactPredictions, PredictionsOverview, ValueModel } from '@/lib/predictions';
 import { WhinUiProviders } from '../whin-ui-providers';
+import { AccuracyTab } from './accuracy-tab';
 import { ContactPredictionsCard } from './contact-predictions';
 import { PredictionsHome } from './predictions-home';
 
@@ -243,5 +244,40 @@ describe('Why? (M24-06)', () => {
     renderIn('hi', <ContactPredictionsCard contactId="c1" predictions={{ profilingConsent: true, models: {}, clv: null }} timeZone="Asia/Kolkata" grouping="lakh" />);
     fireEvent.click(screen.getByRole('button', { name: 'क्यों?' }));
     expect(await screen.findByText('अभी समझाने को कुछ नहीं है: इस व्यक्ति का कोई स्कोर या मूल्य नहीं है।')).toBeTruthy();
+  });
+});
+
+describe('Accuracy (M24-07)', () => {
+  const row = (over: Partial<AccuracyRow>): AccuracyRow => ({ model: 'clv', name: null, outcome: 'fitted', measure: 'mae', value: null, baseline: null, baselineKind: null, checkedOn: 'holdout', data: null, fittedAt: '2026-12-01T10:00:00Z', refusal: null, ...over });
+  const items: AccuracyRow[] = [
+    row({ model: 'churn', measure: 'auc', value: 0.74, baseline: 0.5, baselineKind: 'chance', checkedOn: 'training', data: { label: 'outcomes', n: 64 } }),
+    row({ model: 'clv', measure: 'mae', value: 0.81, baseline: 1.02, baselineKind: 'past_rate', data: { label: 'customers', n: 200 } }),
+    row({ model: 'best_channel', measure: 'hit_rate', value: 0.3, baseline: 0.42, baselineKind: 'company_best', data: { label: 'judged', n: 40 } }),
+    row({ model: 'next_purchase', measure: 'hit_rate', outcome: 'refused', refusal: { code: 'too_few_repeat_buyers', have: 4, need: 20 } }),
+    row({ model: 'lookalike', name: 'Like our best', measure: 'lift', value: 2.4, baseline: 1, baselineKind: 'chance', data: { label: 'held_out', n: 12 } }),
+    row({ model: 'conversion', measure: 'auc', outcome: 'none', checkedOn: null, fittedAt: null }),
+  ];
+
+  it('lists each model against its simple guess, says which beat it, and why one refused', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { items })));
+    renderIn('en', <AccuracyTab timeZone="Asia/Kolkata" grouping="international" />);
+    expect(await screen.findAllByText('Lifetime value')).toBeTruthy();
+    // (The grid renders each row for wide and narrow screens.)
+    const better = screen.getAllByText('Better than the simple guess').length;
+    const notBetter = screen.getAllByText('Not better than the simple guess').length;
+    expect(better).toBe(3 * notBetter);
+    expect(screen.getAllByText('0.81').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('(checked on training data: too few outcomes to hold any back)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not enough data').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Needs at least 20 customers who bought more than once; there are 4.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not run yet').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2.4 times chance').length).toBeGreaterThan(0);
+  });
+
+  it('in Arabic', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { items })));
+    renderIn('ar', <AccuracyTab timeZone="Asia/Dubai" grouping="international" />);
+    expect(await screen.findAllByText('القيمة الدائمة للعميل')).toBeTruthy();
+    expect(screen.getAllByText('لا توجد بيانات كافية').length).toBeGreaterThan(0);
   });
 });

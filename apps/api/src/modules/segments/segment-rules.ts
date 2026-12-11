@@ -97,11 +97,30 @@ export const SCORE_MODELS = ['conversion', 'churn'] as const;
 export const SCORE_BANDS = ['high', 'medium', 'low'] as const;
 export type ScoreCondition = { type: 'score'; model: (typeof SCORE_MODELS)[number]; band?: (typeof SCORE_BANDS)[number][]; atLeast?: number; atMost?: number };
 /**
+ * M24-07: a prediction of the M24 models (WD-279), only for people with profiling consent:
+ * lifetime value band or 12-month amount range, chance still active (percent), next purchase due
+ * within N days or overdue, discount sensitivity band, best channel, or likely to want a product.
+ */
+export const PREDICTION_MEASURES = ['clv', 'p_alive', 'next_purchase', 'discount', 'best_channel', 'affinity'] as const;
+export const PREDICTION_BANDS = ['top', 'middle', 'low', 'high', 'medium'] as const;
+export const PREDICTION_CHANNELS = ['email', 'whatsapp', 'sms', 'push'] as const;
+export type PredictionCondition = {
+  type: 'prediction';
+  measure: (typeof PREDICTION_MEASURES)[number];
+  band?: (typeof PREDICTION_BANDS)[number][];
+  atLeast?: number;
+  atMost?: number;
+  withinDays?: number;
+  overdue?: boolean;
+  channel?: (typeof PREDICTION_CHANNELS)[number][];
+  product?: string;
+};
+/**
  * M21-05: the person's B2B account. In an account (or not, with `inAccount: false`), optionally with
  * the account's score range, industries, size bands and the person's buying-committee roles.
  */
 export type AccountCondition = { type: 'account'; inAccount?: boolean; scoreAtLeast?: number; scoreAtMost?: number; industry?: string[]; size?: SizeBand[]; role?: CommitteeRole[] };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition;
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition | PredictionCondition;
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };
 
@@ -130,7 +149,7 @@ export const RULES_SCHEMA = {
     condition: {
       type: 'object',
       required: ['type'],
-      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score', 'account'] } },
+      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score', 'account', 'prediction'] } },
       allOf: [
         {
           if: { properties: { type: { const: 'field' } } },
@@ -224,6 +243,24 @@ export const RULES_SCHEMA = {
           },
         },
         {
+          if: { properties: { type: { const: 'prediction' } } },
+          then: {
+            additionalProperties: false,
+            required: ['type', 'measure'],
+            properties: {
+              type: true,
+              measure: { enum: PREDICTION_MEASURES },
+              band: { type: 'array', minItems: 1, maxItems: 3, items: { enum: PREDICTION_BANDS } },
+              atLeast: { type: 'number', minimum: 0, maximum: 1e12 },
+              atMost: { type: 'number', minimum: 0, maximum: 1e12 },
+              withinDays: { type: 'integer', minimum: 1, maximum: 365 },
+              overdue: { const: true },
+              channel: { type: 'array', minItems: 1, maxItems: 4, items: { enum: PREDICTION_CHANNELS } },
+              product: { type: 'string', minLength: 1, maxLength: 200 },
+            },
+          },
+        },
+        {
           if: { properties: { type: { const: 'score' } } },
           then: {
             additionalProperties: false,
@@ -279,11 +316,12 @@ export function referencesOf(group: RuleGroup): string[] {
 /**
  * M17 fix round: whether a rule tree (checked or not) holds a `score` condition anywhere. A score rule
  * shows who has a high score, so only people with scores:view may preview or save one (WD-222).
+ * M24-07: a `prediction` condition counts the same (WD-279).
  */
 export function hasScoreRule(node: unknown, depth = 0): boolean {
   if (!node || typeof node !== 'object' || depth > 10) return false;
   const value = node as { type?: unknown; root?: unknown; rules?: unknown };
-  if (value.type === 'score') return true;
+  if (value.type === 'score' || value.type === 'prediction') return true;
   if (value.root !== undefined && hasScoreRule(value.root, depth + 1)) return true;
   return Array.isArray(value.rules) && value.rules.some((rule) => hasScoreRule(rule, depth + 1));
 }
@@ -385,6 +423,8 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
       if (rule.inAccount === false && filtered) return 'field_invalid';
       return rule.scoreAtLeast !== undefined && rule.scoreAtMost !== undefined && rule.scoreAtLeast > rule.scoreAtMost ? 'field_invalid' : null;
     }
+    case 'prediction':
+      return predictionProblem(rule);
     case 'score':
       // A band or a range; a range that cannot match is refused.
       if (!rule.band && rule.atLeast === undefined && rule.atMost === undefined) return 'field_invalid';
@@ -548,6 +588,63 @@ function surveySql(rule: SurveyCondition, params: Params, tzParam: () => string)
   return rule.did ? sql : `NOT ${sql}`;
 }
 
+/** M24-07: exactly the options of its measure, and a range that can match. */
+function predictionProblem(rule: PredictionCondition): ConditionProblem | null {
+  const keys = Object.keys(rule).filter((key) => key !== 'type' && key !== 'measure').sort().join(',');
+  const range = rule.atLeast !== undefined || rule.atMost !== undefined;
+  if (rule.atLeast !== undefined && rule.atMost !== undefined && rule.atLeast > rule.atMost) return 'field_invalid';
+  switch (rule.measure) {
+    case 'clv':
+      if (rule.band) return keys === 'band' && rule.band.every((band) => ['top', 'middle', 'low'].includes(band)) ? null : 'field_invalid';
+      return range && /^(atLeast|atLeast,atMost|atMost)$/.test(keys) ? null : 'field_invalid';
+    case 'p_alive':
+      return range && /^(atLeast|atLeast,atMost|atMost)$/.test(keys) && (rule.atLeast ?? 0) <= 100 && (rule.atMost ?? 0) <= 100 ? null : 'field_invalid';
+    case 'next_purchase':
+      return keys === 'withinDays' || keys === 'overdue' ? null : 'field_invalid';
+    case 'discount':
+      return keys === 'band' && rule.band!.every((band) => ['high', 'medium', 'low'].includes(band)) ? null : 'field_invalid';
+    case 'best_channel':
+      return keys === 'channel' ? null : 'field_invalid';
+    case 'affinity':
+      return keys === 'product' && rule.product!.trim().length > 0 ? null : 'field_invalid';
+  }
+}
+
+/** M24-07: the person's M24 values (predict.customer_values v), only with profiling consent given. */
+function predictionSql(rule: PredictionCondition, params: Params): string {
+  const where = ['v.contact_id = c.id'];
+  switch (rule.measure) {
+    case 'clv':
+      if (rule.band) where.push(`v.clv_band = ANY(${params.p(rule.band, '::text[]')})`);
+      else where.push('v.spend_12m IS NOT NULL');
+      if (rule.atLeast !== undefined) where.push(`v.spend_12m >= ${params.p(rule.atLeast, '::numeric')}`);
+      if (rule.atMost !== undefined) where.push(`v.spend_12m <= ${params.p(rule.atMost, '::numeric')}`);
+      break;
+    case 'p_alive':
+      where.push('v.p_alive IS NOT NULL');
+      if (rule.atLeast !== undefined) where.push(`v.p_alive * 100 >= ${params.p(rule.atLeast, '::numeric')}`);
+      if (rule.atMost !== undefined) where.push(`v.p_alive * 100 <= ${params.p(rule.atMost, '::numeric')}`);
+      break;
+    case 'next_purchase':
+      where.push(
+        rule.overdue
+          ? `v.next_purchase_status = 'overdue'`
+          : `v.next_purchase_status = 'upcoming' AND v.next_purchase_on <= (now() AT TIME ZONE 'UTC')::date + ${params.p(rule.withinDays, '::int')}`,
+      );
+      break;
+    case 'discount':
+      where.push(`v.discount_band = ANY(${params.p(rule.band, '::text[]')})`);
+      break;
+    case 'best_channel':
+      where.push(`v.best_channel = ANY(${params.p(rule.channel, '::text[]')})`);
+      break;
+    case 'affinity':
+      where.push(`EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v.affinity, '[]'::jsonb)) s WHERE lower(s ->> 'product') = lower(${params.p(rule.product!.trim())}))`);
+      break;
+  }
+  return `(EXISTS (SELECT 1 FROM predict.customer_values v WHERE ${where.join(' AND ')}) AND coalesce(${latestConsentSql(params.p('profiling'))} = 'given', false))`;
+}
+
 /** M17-03: the contact's predicted score (predict.scores p), only with profiling consent given. */
 function scoreSql(rule: ScoreCondition, params: Params): string {
   const where = ['p.contact_id = c.id', `p.kind = ${params.p(rule.model)}`];
@@ -622,6 +719,8 @@ function conditionSql(rule: Condition, context: CompileContext, params: Params, 
       return surveySql(rule, params, tzParam);
     case 'score':
       return scoreSql(rule, params);
+    case 'prediction':
+      return predictionSql(rule, params);
     case 'account':
       return accountSql(rule, params);
   }

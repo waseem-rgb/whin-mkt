@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { AccuracyService } from './accuracy.service.js';
 import { ExplainService } from './explain.service.js';
 import { ForecastService } from './forecast.service.js';
 import { LookalikesService } from './lookalikes.service.js';
@@ -16,6 +17,7 @@ export class PredictionsController {
     @Inject(LookalikesService) private readonly lookalikes: LookalikesService,
     @Inject(ForecastService) private readonly forecasts: ForecastService,
     @Inject(ExplainService) private readonly explain: ExplainService,
+    @Inject(AccuracyService) private readonly accuracy: AccuracyService,
   ) {}
 
   @Get()
@@ -44,6 +46,13 @@ export class PredictionsController {
   @RequirePermission('campaigns:view')
   campaignForecast(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
     return this.forecasts.campaign(company, query);
+  }
+
+  /** M24-07: every model's holdout figure next to its baseline, or why it refused. */
+  @Get('accuracy')
+  @RequirePermission('scores:view')
+  accuracyOf(@CurrentCompany() company: CompanyContext) {
+    return this.accuracy.list(company);
   }
 
   @Get('contacts/:id')

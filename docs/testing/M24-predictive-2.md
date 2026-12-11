@@ -103,6 +103,20 @@ The sample customers have no messages; to see a fitted model run `pnpm --filter 
 | 6.5 | Open a sample customer without profiling consent (the last 10) and press **Why?**. | "No predictions: this person has not given profiling consent." No numbers. | | |
 | 6.6 | As Desert Bloom open a person and press **Why?**. | "There is nothing to explain yet…" (its models refused or have no value for the person). | | |
 
+## M24-07 · Predictions as segment filters and journey conditions; accuracy on holdout
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | As the owner or a marketer open **Segments › New segment**, add a condition and pick **Prediction (value, next purchase, channel)**. | A **Prediction** choice (Lifetime value band, Chance still active, Next purchase, Discount sensitivity, Best channel, Likely to want a product) with the matching second field. | | |
+| 7.2 | Pick **Lifetime value band › Top** and preview. | The count equals the **Top** band on **Predictions › Lifetime value** (people with profiling consent only). The description reads "lifetime value is top". | | |
+| 7.3 | Try **Next purchase › Due within 30 days**, then **Overdue**; **Discount sensitivity › Mostly buys on discount**; **Best channel › WhatsApp**; **Likely to want a product** with a product from **Products and discounts**. | Each preview counts only people whose prediction fits; save one segment. | | |
+| 7.4 | Withdraw profiling consent from a member of the saved segment, then press **Recompute now** on **Predictions**. | The person leaves the segment. | | |
+| 7.5 | Sign in as a Viewer (or Agency) and open the segment builder. | **Prediction** cannot be picked; opening a saved prediction segment's preview is refused ("Only people who may see scores can use a score rule…"). | | |
+| 7.6 | Open a journey, add an **If / else** (or a goal) and pick **Prediction**: **Lifetime value band › Top**. | The step summary reads "Lifetime value band is Top?". People who reach the step go down **Yes** only when their band is Top at that moment and profiling consent is given. | | |
+| 7.7 | Open **Predictions › Accuracy**. | One row per model (conversion and churn scores, lifetime value, next purchase, product affinity, discount, best channel, revenue forecast, each lookalike) with the holdout figure, the simple guess it is compared with, **Better than the simple guess** or **Not better than the simple guess**, the data used and when it was fitted. A score checked on training data says so. | | |
+| 7.8 | As Desert Bloom open **Predictions › Accuracy**. | Each model shows **Not enough data** with the reason, or **Not run yet**. No figures. | | |
+| 7.9 | Switch to Arabic, then Hindi. | The Accuracy tab, the segment condition and the journey condition are in that language; Arabic lays out right to left. | | |
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -114,6 +128,9 @@ The sample customers have no messages; to see a fitted model run `pnpm --filter 
 | Predictions › Forecast tab (revenue and campaign) | | | | | | | | |
 | Predictions › Best channel tab; Profile › best channel line | | | | | | | | |
 | Profile › Predictions card › Why? panel | | | | | | | | |
+| Predictions › Accuracy tab | | | | | | | | |
+| Segment builder › Prediction condition | | | | | | | | |
+| Journey editor › Prediction condition | | | | | | | | |
 
 ## Sign-off
 

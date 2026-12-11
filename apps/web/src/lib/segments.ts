@@ -33,7 +33,10 @@ export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; c
 export type ScoreCondition = { type: 'score'; model: 'conversion' | 'churn'; band?: ('high' | 'medium' | 'low')[]; atLeast?: number; atMost?: number };
 /** M21-05: the person's B2B account (score, industry, size, committee role), or not in one. */
 export type AccountCondition = { type: 'account'; inAccount?: boolean; scoreAtLeast?: number; scoreAtMost?: number; industry?: string[]; size?: string[]; role?: string[] };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition;
+/** M24-07: an M24 prediction (only people with profiling consent ever match). */
+export type PredictionMeasure = 'clv' | 'p_alive' | 'next_purchase' | 'discount' | 'best_channel' | 'affinity';
+export type PredictionCondition = { type: 'prediction'; measure: PredictionMeasure; band?: ('top' | 'middle' | 'low' | 'high' | 'medium')[]; atLeast?: number; atMost?: number; withinDays?: number; overdue?: true; channel?: ('email' | 'whatsapp' | 'sms' | 'push')[]; product?: string };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition | PredictionCondition;
 export type RuleValue = string | number | string[] | { from: string; to: string };
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };

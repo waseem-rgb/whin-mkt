@@ -69,7 +69,24 @@ export const OUTCOME_TONE: Record<'fitted' | 'refused', Tone> = { fitted: 'succe
 export const percent = (value: number) => Math.round(value * 100);
 
 /** The message key of a refusal code (too_few_customers → predict.refusal.tooFewCustomers). */
-export const refusalKey = (code: string) => `predict.refusal.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`;
+/** snake_case code to the camelCase of a message key. */
+export const camelCode = (code: string) => code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+export const refusalKey = (code: string) => `predict.refusal.${camelCode(code)}`;
+
+/** M24-07 Accuracy tab: one model's holdout figure next to its baseline, or why it refused. */
+export type AccuracyRow = {
+  model: 'conversion' | 'churn' | 'clv' | 'next_purchase' | 'affinity' | 'discount' | 'best_channel' | 'forecast' | 'lookalike';
+  name: string | null;
+  outcome: 'fitted' | 'refused' | 'none';
+  measure: 'auc' | 'mae' | 'hit_rate' | 'error_pct' | 'lift';
+  value: number | null;
+  baseline: number | null;
+  baselineKind: 'chance' | 'past_rate' | 'typical_gap' | 'best_sellers' | 'company_best' | 'naive' | null;
+  checkedOn: 'holdout' | 'training' | null;
+  data: { label: 'outcomes' | 'customers' | 'judged' | 'months' | 'held_out'; n: number } | null;
+  fittedAt: string | null;
+  refusal: Refusal | null;
+};
 
 /** M24-03 lookalike audiences. */
 export type LookalikeSignal = { feature: string; direction: 'up' | 'down' };
