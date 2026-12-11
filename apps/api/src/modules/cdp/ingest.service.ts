@@ -348,5 +348,6 @@ export async function eraseCdpData(client: pg.PoolClient, contactId: string): Pr
   const hashes = ids.rows.map((row) => row.value).filter((value): value is string => !!value);
   const events = await client.query('DELETE FROM cdp.events WHERE contact_id = $1 OR anonymous_id = ANY($2::text[])', [contactId, hashes]);
   await client.query('DELETE FROM cdp.match_suggestions WHERE contact_a = $1 OR contact_b = $1', [contactId]);
+  await client.query('DELETE FROM cdp.account_members WHERE contact_id = $1', [contactId]);
   return events.rowCount ?? 0;
 }

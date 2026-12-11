@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 134 of 138 stories done (97%) · To do: 4 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 134
+**Progress:** 134 of 138 stories done (97%) · To do: 3 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 134
 
 ## Modules
 
@@ -318,7 +318,7 @@ One profile per customer from every source: a public Events API with per-company
 | M21-02 | SDKs: JavaScript, iOS, Android, Flutter, React Native | Must | L | Done | `story/M21-02-sdks-javascript-ios-android-flutter-reac` | 2026-12-11 |
 | M21-03 | Identity graph with explainable probabilistic matching | Must | L | Done | `story/M21-03-identity-graph-with-explainable-probabil` | 2026-12-11 |
 | M21-04 | Merge and unmerge, reversible and audited | Must | M | Done | `story/M21-04-merge-and-unmerge-reversible-and-audited` | 2026-12-11 |
-| M21-05 | B2B accounts: companies, buying committee, account score | Must | M | To do |  |  |
+| M21-05 | B2B accounts: companies, buying committee, account score | Must | M | Built | `story/M21-05-b2b-accounts-companies-buying-committee-` |  |
 | M21-06 | Real-time segments | Must | M | To do |  |  |
 | M21-07 | AI profile summary | Must | M | To do |  |  |
 | M21-08 | Speed tests: lookup, real-time refresh, batch | Must | M | To do |  |  |

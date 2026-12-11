@@ -26,6 +26,7 @@ type Words = {
   empty: string;
   survey: { did: string; didNot: string; category: string; notCategory: string; answer: string; categories: Record<string, string> };
   score: { band: string; atLeast: string; atMost: string; models: Record<string, string>; bands: Record<string, string> };
+  account: { inAccount: string; notInAccount: string; scoreAtLeast: string; scoreAtMost: string; industry: string; size: string; role: string; sizes: Record<string, string>; roles: Record<string, string> };
 };
 
 const WORDS: Record<Language, Words> = {
@@ -43,6 +44,17 @@ const WORDS: Record<Language, Words> = {
     consent: '{purpose} consent {status}', inList: 'in “{name}”', notInList: 'not in “{name}”', empty: 'everyone',
     survey: { did: 'answered a survey', didNot: 'did not answer a survey', category: 'latest survey answer is {category}', notCategory: 'latest survey answer is not {category}', answer: 'answered {answer} to {question}', categories: { promoter: 'promoter', passive: 'passive', detractor: 'detractor' } },
     score: { band: '{model} score is {band}', atLeast: '{model} score at least {n}', atMost: '{model} score at most {n}', models: { conversion: 'Conversion', churn: 'Churn' }, bands: { high: 'high', medium: 'medium', low: 'low' } },
+    account: {
+      inAccount: 'is in a B2B account',
+      notInAccount: 'is not in a B2B account',
+      scoreAtLeast: 'account score at least {n}',
+      scoreAtMost: 'account score at most {n}',
+      industry: 'account industry is {list}',
+      size: 'account size is {list}',
+      role: 'committee role is {list}',
+      sizes: { '1_10': '1–10', '11_50': '11–50', '51_200': '51–200', '201_1000': '201–1,000', '1001_5000': '1,001–5,000', '5001_plus': '5,001+' },
+      roles: { decision_maker: 'decision maker', champion: 'champion', influencer: 'influencer', user: 'user', blocker: 'blocker', unknown: 'unknown' },
+    },
   },
   ar: {
     fields: { name: 'الاسم', email_domain: 'نطاق البريد', city: 'المدينة', company: 'الشركة', source: 'المصدر', country: 'الدولة', phone_country: 'دولة الهاتف', language: 'اللغة', owner: 'المسؤول', brand: 'العلامة التجارية', tags: 'الوسوم', created_at: 'تاريخ الإضافة', updated_at: 'آخر تحديث' },
@@ -58,6 +70,17 @@ const WORDS: Record<Language, Words> = {
     consent: 'موافقة {purpose} {status}', inList: 'ضمن «{name}»', notInList: 'ليس ضمن «{name}»', empty: 'الجميع',
     survey: { did: 'أجاب عن استبيان', didNot: 'لم يُجب عن استبيان', category: 'آخر إجابة استبيان: {category}', notCategory: 'آخر إجابة استبيان ليست {category}', answer: 'أجاب {answer} على {question}', categories: { promoter: 'مروّج', passive: 'محايد', detractor: 'منتقد' } },
     score: { band: 'درجة {model} {band}', atLeast: 'درجة {model} {n} على الأقل', atMost: 'درجة {model} {n} على الأكثر', models: { conversion: 'الشراء', churn: 'المغادرة' }, bands: { high: 'مرتفعة', medium: 'متوسطة', low: 'منخفضة' } },
+    account: {
+      inAccount: 'ضمن حساب شركة',
+      notInAccount: 'ليس ضمن حساب شركة',
+      scoreAtLeast: 'درجة الحساب {n} على الأقل',
+      scoreAtMost: 'درجة الحساب {n} على الأكثر',
+      industry: 'قطاع الحساب {list}',
+      size: 'حجم الحساب {list}',
+      role: 'دوره في لجنة الشراء {list}',
+      sizes: { '1_10': '1–10', '11_50': '11–50', '51_200': '51–200', '201_1000': '201–1,000', '1001_5000': '1,001–5,000', '5001_plus': '5,001+' },
+      roles: { decision_maker: 'صاحب القرار', champion: 'مناصر', influencer: 'مؤثر', user: 'مستخدم', blocker: 'معارض', unknown: 'غير معروف' },
+    },
   },
   hi: {
     fields: { name: 'नाम', email_domain: 'ईमेल डोमेन', city: 'शहर', company: 'कंपनी', source: 'स्रोत', country: 'देश', phone_country: 'फ़ोन का देश', language: 'भाषा', owner: 'ज़िम्मेदार व्यक्ति', brand: 'ब्रांड', tags: 'टैग', created_at: 'जोड़ने की तारीख़', updated_at: 'आख़िरी बदलाव' },
@@ -73,6 +96,17 @@ const WORDS: Record<Language, Words> = {
     consent: '{purpose} सहमति {status}', inList: '“{name}” में', notInList: '“{name}” में नहीं', empty: 'सभी',
     survey: { did: 'सर्वे का जवाब दिया', didNot: 'सर्वे का जवाब नहीं दिया', category: 'आख़िरी सर्वे जवाब: {category}', notCategory: 'आख़िरी सर्वे जवाब {category} नहीं है', answer: '{question} का जवाब {answer} दिया', categories: { promoter: 'प्रमोटर', passive: 'पैसिव', detractor: 'डिट्रैक्टर' } },
     score: { band: '{model} स्कोर {band} है', atLeast: '{model} स्कोर कम से कम {n}', atMost: '{model} स्कोर ज़्यादा से ज़्यादा {n}', models: { conversion: 'ख़रीद', churn: 'छोड़ने का जोखिम' }, bands: { high: 'ऊँचा', medium: 'मध्यम', low: 'कम' } },
+    account: {
+      inAccount: 'किसी B2B अकाउंट में है',
+      notInAccount: 'किसी B2B अकाउंट में नहीं है',
+      scoreAtLeast: 'अकाउंट स्कोर कम से कम {n}',
+      scoreAtMost: 'अकाउंट स्कोर ज़्यादा से ज़्यादा {n}',
+      industry: 'अकाउंट का उद्योग {list} है',
+      size: 'अकाउंट का आकार {list} है',
+      role: 'ख़रीद समिति में भूमिका {list} है',
+      sizes: { '1_10': '1–10', '11_50': '11–50', '51_200': '51–200', '201_1000': '201–1,000', '1001_5000': '1,001–5,000', '5001_plus': '5,001+' },
+      roles: { decision_maker: 'निर्णयकर्ता', champion: 'समर्थक', influencer: 'प्रभावक', user: 'उपयोगकर्ता', blocker: 'विरोधी', unknown: 'अज्ञात' },
+    },
   },
 };
 
@@ -114,6 +148,17 @@ function condition(rule: Condition, words: Words, names: Map<string, string>, cu
       else text = rule.did ? words.survey.did : words.survey.didNot;
       if (rule.lastDays) text += fill(words.lastDays, { n: rule.lastDays });
       return text;
+    }
+    case 'account': {
+      if (rule.inAccount === false) return words.account.notInAccount;
+      const parts = [words.account.inAccount];
+      const list = (items: string[], names: Record<string, string>) => items.map((one) => names[one] ?? one).join(words.or);
+      if (rule.scoreAtLeast !== undefined) parts.push(fill(words.account.scoreAtLeast, { n: rule.scoreAtLeast }));
+      if (rule.scoreAtMost !== undefined) parts.push(fill(words.account.scoreAtMost, { n: rule.scoreAtMost }));
+      if (rule.industry) parts.push(fill(words.account.industry, { list: rule.industry.map(quoted).join(words.or) }));
+      if (rule.size) parts.push(fill(words.account.size, { list: list(rule.size, words.account.sizes) }));
+      if (rule.role) parts.push(fill(words.account.role, { list: list(rule.role, words.account.roles) }));
+      return parts.join(words.and);
     }
     case 'score': {
       const model = words.score.models[rule.model] ?? rule.model;

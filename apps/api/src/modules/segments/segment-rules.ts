@@ -2,6 +2,7 @@
 // express, and the compiler that turns a checked document into ONE parameterised SQL condition over
 // `contacts.contacts c`. User values only ever travel as query parameters ($n), never in the text.
 // docs/integrations/segments.md describes the format with examples (M01-07's Audience agent writes it).
+import { COMMITTEE_ROLES, type CommitteeRole, SIZE_BANDS, type SizeBand } from '../cdp/account-rules.js';
 import { Ajv, type ErrorObject } from 'ajv';
 import { type CountryCode, getCountryCallingCode, isSupportedCountry } from 'libphonenumber-js';
 import type { FieldProblem } from '../../errors/api-error.js';
@@ -84,7 +85,12 @@ export type SurveyCondition = { type: 'survey'; did: boolean; survey?: string; c
 export const SCORE_MODELS = ['conversion', 'churn'] as const;
 export const SCORE_BANDS = ['high', 'medium', 'low'] as const;
 export type ScoreCondition = { type: 'score'; model: (typeof SCORE_MODELS)[number]; band?: (typeof SCORE_BANDS)[number][]; atLeast?: number; atMost?: number };
-export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition;
+/**
+ * M21-05: the person's B2B account. In an account (or not, with `inAccount: false`), optionally with
+ * the account's score range, industries, size bands and the person's buying-committee roles.
+ */
+export type AccountCondition = { type: 'account'; inAccount?: boolean; scoreAtLeast?: number; scoreAtMost?: number; industry?: string[]; size?: SizeBand[]; role?: CommitteeRole[] };
+export type Condition = FieldCondition | CustomCondition | EventCondition | ConsentCondition | MemberCondition | SurveyCondition | ScoreCondition | AccountCondition;
 export type RuleGroup = { op: 'and' | 'or'; rules: (RuleGroup | Condition)[] };
 export type RuleDocument = { version: 1; root: RuleGroup };
 
@@ -113,7 +119,7 @@ export const RULES_SCHEMA = {
     condition: {
       type: 'object',
       required: ['type'],
-      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score'] } },
+      properties: { type: { enum: ['field', 'custom', 'event', 'consent', 'member', 'survey', 'score', 'account'] } },
       allOf: [
         {
           if: { properties: { type: { const: 'field' } } },
@@ -178,6 +184,22 @@ export const RULES_SCHEMA = {
               question: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,39}$' },
               answer: { type: 'string', minLength: 1, maxLength: 200 },
               lastDays: { type: 'integer', minimum: 1, maximum: 3650 },
+            },
+          },
+        },
+        {
+          if: { properties: { type: { const: 'account' } } },
+          then: {
+            additionalProperties: false,
+            required: ['type'],
+            properties: {
+              type: true,
+              inAccount: { type: 'boolean' },
+              scoreAtLeast: { type: 'integer', minimum: 0, maximum: 100 },
+              scoreAtMost: { type: 'integer', minimum: 0, maximum: 100 },
+              industry: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 80 } },
+              size: { type: 'array', minItems: 1, maxItems: SIZE_BANDS.length, items: { enum: SIZE_BANDS } },
+              role: { type: 'array', minItems: 1, maxItems: COMMITTEE_ROLES.length, items: { enum: COMMITTEE_ROLES } },
             },
           },
         },
@@ -332,6 +354,12 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
     case 'survey':
       // A question needs its answer and the other way round.
       return (rule.question === undefined) !== (rule.answer === undefined) ? 'field_invalid' : null;
+    case 'account': {
+      // "Not in an account" takes no other filter; a range that cannot match is refused.
+      const filtered = rule.scoreAtLeast !== undefined || rule.scoreAtMost !== undefined || rule.industry || rule.size || rule.role;
+      if (rule.inAccount === false && filtered) return 'field_invalid';
+      return rule.scoreAtLeast !== undefined && rule.scoreAtMost !== undefined && rule.scoreAtLeast > rule.scoreAtMost ? 'field_invalid' : null;
+    }
     case 'score':
       // A band or a range; a range that cannot match is refused.
       if (!rule.band && rule.atLeast === undefined && rule.atMost === undefined) return 'field_invalid';
@@ -496,6 +524,18 @@ function scoreSql(rule: ScoreCondition, params: Params): string {
   return `(EXISTS (SELECT 1 FROM predict.scores p WHERE ${where.join(' AND ')}) AND coalesce(${latestConsentSql(params.p('profiling'))} = 'given', false))`;
 }
 
+/** M21-05: the person's account (cdp.account_members / cdp.accounts). */
+function accountSql(rule: AccountCondition, params: Params): string {
+  const where = ['am.contact_id = c.id', `a.status = 'active'`];
+  if (rule.scoreAtLeast !== undefined) where.push(`a.score >= ${params.p(rule.scoreAtLeast, '::int')}`);
+  if (rule.scoreAtMost !== undefined) where.push(`a.score <= ${params.p(rule.scoreAtMost, '::int')}`);
+  if (rule.industry) where.push(`lower(a.industry) = ANY(${params.p(rule.industry.map((one) => one.toLowerCase()), '::text[]')})`);
+  if (rule.size) where.push(`a.size_band = ANY(${params.p(rule.size, '::text[]')})`);
+  if (rule.role) where.push(`am.role = ANY(${params.p(rule.role, '::text[]')})`);
+  const exists = `EXISTS (SELECT 1 FROM cdp.account_members am JOIN cdp.accounts a ON a.id = am.account_id WHERE ${where.join(' AND ')})`;
+  return rule.inAccount === false ? `NOT ${exists}` : exists;
+}
+
 /** The latest consent status of one purpose (null: never asked), via the (contact, purpose, time) index. */
 export const latestConsentSql = (purposeSql: string) =>
   `(SELECT r.status FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = ${purposeSql} ORDER BY r.occurred_at DESC, r.seq DESC LIMIT 1)`;
@@ -549,6 +589,8 @@ function conditionSql(rule: Condition, context: CompileContext, params: Params, 
       return surveySql(rule, params, tzParam);
     case 'score':
       return scoreSql(rule, params);
+    case 'account':
+      return accountSql(rule, params);
   }
 }
 

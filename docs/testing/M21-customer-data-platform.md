@@ -86,6 +86,22 @@ Result: Pending
 | 4.8 | Add Anil, Bina and Chet. Merge Anil into Bina, then Chet into Bina. In Bina's Merge history try to undo the Anil merge. | No Undo button on it: "Undo the later merge with Chet first." Undo Chet's merge, then Anil's: both work. | | |
 | 4.9 | Merge a pair from **Possible matches** (M21-03 step 3.8) and undo it from the survivor's Merge history. | The history says "From possible matches"; after the undo the pair is not suggested again. | | |
 
+## M21-05 · B2B accounts: companies, buying committee, account score
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | Add three contacts with work emails at `acmeretail.in` (Ravi, Meena, Arjun) and one with a Gmail address. Open **Audience → Accounts**. | Under "Suggested from work email domains": `acmeretail.in`, 3 people with example names. gmail.com is never suggested. | | |
+| 5.2 | Click **Create account** on the suggestion, set Industry Retail and Size 51–200, save. | The account page opens; the three people are listed "By email domain" with role Unknown. | | |
+| 5.3 | Try to add an account with domain `gmail.com`, then one with `acmeretail.in` again. | "A free email domain (like gmail.com) cannot be an account’s domain." and "Another account already has this domain." | | |
+| 5.4 | Set Ravi to Decision maker and Meena to Champion. | Buying committee shows the counts; "Missing roles: Influencer, User". The score and its four parts (lead scores, engagement, committee, engaged people) update, each with its points. | | |
+| 5.5 | Add a new contact `kiran@acmeretail.in`. Open the account again. | Kiran has joined by email domain. | | |
+| 5.6 | **Add a person**: search the Gmail contact and add them. Then try to add Ravi to a second account. | The Gmail contact joins "Added by hand". Ravi: "This contact is already in another account. Remove them there first." | | |
+| 5.7 | **Audience → Segments → New segment**: condition **B2B account**, role Decision maker, score at least 1. Preview. | Ravi is matched. | | |
+| 5.8 | Merge Arjun into Meena (Possible duplicates or by hand), then undo it from Meena's Merge history. | Account membership follows the person and comes back after the undo. | | |
+| 5.9 | As the viewer, open **Audience → Accounts**. | No access. | | |
+| 5.10 | As the owner, **Delete account**, confirm. Check **Settings → Audit log**. | The account is gone; the contacts stay. The audit log shows the account and member changes. | | |
+| 5.11 | Switch to Arabic and Hindi. | The Accounts list, account page and committee roles are translated; Arabic is right to left. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -96,6 +112,8 @@ Result: Pending
 | Audience → Possible matches | | | | | | | | |
 | Contact → Identity card | | | | | | | | |
 | Contact → Merge history | | | | | | | | |
+| Audience → Accounts | | | | | | | | |
+| Account page | | | | | | | | |
 
 ## Sign-off
 
