@@ -125,13 +125,42 @@ describe('M23-02 product descriptions through the API', () => {
     expect(ok(await w.desert.get(`/v1/studio/pieces/${cushion.pieceId}`)).versions.map((v: { madeBy: string }) => v.madeBy)).toEqual(['ai', 'ai']);
 
     // The facts rule stays on a person's save.
-    const saved = ok(await w.desert.put(`/v1/studio/pieces/${cushion.pieceId}`).send({ body: { ...piece.body, short: 'Now 30% off this soft cushion.' } }));
+    const saved = ok(await w.desert.put(`/v1/studio/pieces/${cushion.pieceId}`).send({ version: 2, body: { ...piece.body, short: 'Now 30% off this soft cushion.' } }));
     expect(saved.checks.violations).toEqual([expect.objectContaining({ code: 'fact_not_given', term: '30' })]);
     expect((await w.desert.post(`/v1/studio/pieces/${cushion.pieceId}/ready`).expect(409)).body.error.code).toBe('studio_piece_blocked');
 
     // The audit names the batch's pieces.
     const audit = await asAdmin(async (client) => (await client.query(`SELECT action FROM audit.entries WHERE record_type = 'studio_piece' AND record_id = $1 ORDER BY occurred_at`, [cushion.pieceId])).rows.map((row) => row.action));
     expect(audit).toEqual(['create', 'update', 'update']);
+  });
+
+  it('adapt and Shorten keep the facts rule and the parts: an invented number is never written, a later one blocks Mark ready (review fix)', async () => {
+    const throw_ = ok(await write([await keyOf('Cotton throw')], { parts: ['short', 'bullets'] })).items[0];
+    expect(throw_.status).toBe('created');
+    const original = ok(await w.desert.get(`/v1/studio/pieces/${throw_.pieceId}`));
+
+    // Adapted: the facts and the product link are kept, the parts too.
+    const adapted = ok(await w.desert.post(`/v1/studio/pieces/${throw_.pieceId}/adapt`).send({ language: 'hi' }));
+    expect(adapted.status).toBe('created');
+    const piece = ok(await w.desert.get(`/v1/studio/pieces/${adapted.pieceId}`));
+    expect(piece.source.facts).toEqual(original.source.facts);
+    expect(piece.source.product).toEqual(original.source.product);
+    expect(piece.body.parts).toEqual(['short', 'bullets']);
+    expect(piece.body.long).toBe('');
+    // A person's later invented number still blocks Mark ready on the adapted piece.
+    const saved = ok(await w.desert.put(`/v1/studio/pieces/${adapted.pieceId}`).send({ version: piece.version, body: { ...piece.body, short: `${piece.body.short} 30% छूट` } }));
+    expect(saved.checks.violations).toEqual([expect.objectContaining({ code: 'fact_not_given', term: '30' })]);
+    expect((await w.desert.post(`/v1/studio/pieces/${adapted.pieceId}/ready`).expect(409)).body.error.code).toBe('studio_piece_blocked');
+
+    // The model inventing a number (fake: "zz7-invent" in the product name) is refused by adapt and Shorten.
+    const renamed = ok(await w.desert.put(`/v1/studio/pieces/${throw_.pieceId}`).send({ version: original.version, name: 'zz7-invent throw', body: original.body }));
+    const badAdapt = ok(await w.desert.post(`/v1/studio/pieces/${throw_.pieceId}/adapt`).send({ language: 'ar' }));
+    expect(badAdapt.status).toBe('failed');
+    expect(badAdapt.reasons).toContainEqual({ code: 'fact_not_given', term: '999' });
+    const badShorten = ok(await w.desert.post(`/v1/studio/pieces/${throw_.pieceId}/fix`).send({ fix: 'shorten' }));
+    expect(badShorten.status).toBe('failed');
+    expect(badShorten.reasons).toContainEqual({ code: 'fact_not_given', term: '999' });
+    expect(ok(await w.desert.get(`/v1/studio/pieces/${throw_.pieceId}`)).version).toBe(renamed.version);
   });
 
   it('the CSV: the chosen descriptions, formula-safe, audited', async () => {
