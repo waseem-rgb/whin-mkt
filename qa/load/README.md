@@ -11,6 +11,9 @@ send, profile, event or decision work runs it before the module closes.
 | Decision p95 | ≤ 100 ms | `ComplianceGuardService.check` for one email marketing send |
 | CDP lookup p95 (M21-08) | ≤ 50 ms | `CdpLookupService.lookup` by email, phone, user ID or anonymous ID (the same code as `GET /v1/identity/lookup`), mixed kinds, first read without cache plus cached reads |
 | CDP real-time segment p95 (M21-08) | ≤ 5 s | page visits sent to the Events API (`CdpIngestService.ingest`) at a steady rate; time from sending until the person is in a real-time segment ("visited /pricing in the last 10 minutes") |
+| Messages through the Send Governor per hour (M20-13) | ≥ 1,000,000 | batches of 100 people over email, WhatsApp, SMS, push and RCS through `ComplianceGuardService.checkMany` at stage "send" (the Send Governor admits the allowed ones under per-person locks), each allowed message handed to its channel's practice provider in memory; N workers at once over overlapping people |
+| Send Governor decision p95 (M20-13) | ≤ 100 ms | the Governor's own time per batch of 100 (measured where the guard calls it) |
+| Correctness (M20-13) | 0 | read back from the Governor's ledger: people over the daily cap, the same message key allowed twice to one person, messages handed over twice, allowed vs handed over |
 | CDP batch import (M21-08) | 1 million events in ≤ 15 min (≥ 1,111 events/s) | batches of 100 events to the Events API from several senders (two write keys each, retry on 429), then the event-log delivery until the queue is empty |
 
 ## Run it
@@ -24,7 +27,7 @@ pnpm load:test --people 100000 --messages 100000 --workers 4 --samples 1000 --ev
 
 Options: `--companies`, `--people` (per company), `--messages`, `--workers`, `--samples` (profile
 lookups and decisions), `--events`, `--keep` (leave the test subscriber's cursor).
-Customer data platform (M21-08): `--only core|cdp` (run one part; default both), `--rt-events`
+Customer data platform (M21-08) and the send path (M20-13): `--only core|cdp|channels` (run one part; default all), `--rt-events`
 (page visits for the real-time test, default 500), `--rt-rate` (visits per second, default 50),
 `--cdp-events` (events for the batch test, default 20,000).
 
@@ -112,3 +115,33 @@ Notes from the runs:
   does it, so the 2 vCPU test server will not (expect roughly 300–450/s, about 40–55 min per million).
   For the target use the "1 million messages/hour" server above or larger (4 vCPU, 8 GB, SSD), with
   PostgreSQL on its own machine once imports of several million a day are normal.
+
+## Send path results on this Mac (11 Dec 2026, M20-13)
+
+```
+pnpm load:test --only channels --companies 2 --people 100000 --messages 200000 --workers 4
+```
+
+Same Mac (with another builder's test suites running on it), 2 companies × 100,000 people; half of
+them gave consent for email, WhatsApp, SMS, push and RCS. Send rules: on, 3 marketing messages a
+day and 10 a week per person across all channels, quiet hours 21:00–09:00 on the person's clock
+(the run decides as at noon in India), duplicates within 24 hours. Each batch is one of seven
+campaigns (its message key), so caps and duplicates are really met. Full report:
+[reference-channels-mac-2026-12-11.md](reference-channels-mac-2026-12-11.md).
+
+| Measure | 4 workers, 200,000 messages | 1 worker, 100,000 messages | Target | |
+| --- | --- | --- | --- | --- |
+| Messages through the Governor, guard and providers per hour | 62.0 million (165,937 allowed and handed over: 51.5 million/h) | 25.9 million (82,977 handed over: 21.5 million/h) | 1 million | Pass |
+| Send Governor decision p95 (batch of 100) | 21 ms (p50 7.7 ms; whole guard batch 43.9 ms) | 8.9 ms (p50 6.6 ms; guard batch 19.7 ms) | 100 ms | Pass |
+| Over the cap / duplicates / handed twice / ledger vs handed | 0 / 0 / 0 / 165,937 = 165,937 | 0 / 0 / 0 / 82,977 = 82,977 | 0 | Pass |
+
+What the numbers cover: the platform's own decision and hand-off work per message (consent and
+country rules, the Governor's lock, counts and ledger row, the practice provider). They do not
+include rendering, the job queue (measured by the core run above) or a real provider's answer time;
+as for the core run, provider limits rather than the server usually decide the real rate. With 4
+workers the Governor's p95 rises (people overlap between batches, so locks wait), still far under
+100 ms. The automated test `apps/api/src/modules/channels/governor-concurrency.test.ts` checks the
+same guarantee on every test run: 48 overlapping batches at once on five channels never put a
+person over the cap and lose no free place, the same key on every channel at once goes once, and a
+reference asked six times at once is counted once.
+

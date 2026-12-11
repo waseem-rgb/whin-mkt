@@ -9,10 +9,15 @@
 //   lookup by email / phone / user id / anonymous id p95  ≤ 50 ms (100,000 profiles)
 //   real-time segment: event to membership p95            ≤ 5 s at 50 events a second
 //   batch Events API: 1,000,000 events                    ≤ 15 minutes (a scaled run, extrapolated)
+// M20-13, the send path (--only channels):
+//   messages through the Compliance guard, the Send Governor and the practice providers over
+//   email, WhatsApp, SMS, push and RCS per hour             ≥ 1,000,000
+//   Send Governor decision p95 (one batch of 100)         ≤ 100 ms
+//   people over the cap + duplicates sent                 = 0
 //
 //   pnpm --filter @whin-mkt/api build      (once, and after code changes)
 //   pnpm load:test [--people 20000] [--companies 2] [--messages 20000] [--workers 4] [--samples 500] [--events 300]
-//                  [--rt-events 500] [--rt-rate 50] [--cdp-events 20000] [--only core|cdp] [--keep]
+//                  [--rt-events 500] [--rt-rate 50] [--cdp-events 20000] [--only core|cdp|channels] [--keep]
 //
 // Safety: refuses NODE_ENV=production, and any database host that is not this machine unless
 // --allow-test-server is given (a test server with generated data only).
@@ -28,7 +33,7 @@ const DIST = join(ROOT, 'apps', 'api', 'dist');
 // The API's own packages (pg, Nest), resolved from apps/api so this folder needs no install.
 const fromApi = createRequire(join(ROOT, 'apps', 'api', 'package.json'));
 const pg = fromApi('pg');
-const TARGETS = { messagesPerHour: 1_000_000, profileP95Ms: 50, eventToActionP95Ms: 5_000, decisionP95Ms: 100, cdpLookupP95Ms: 50, cdpRealtimeP95Ms: 5_000, cdpMillionMinutes: 15 };
+const TARGETS = { messagesPerHour: 1_000_000, profileP95Ms: 50, eventToActionP95Ms: 5_000, decisionP95Ms: 100, cdpLookupP95Ms: 50, cdpRealtimeP95Ms: 5_000, cdpMillionMinutes: 15, channelsPerHour: 1_000_000, governorP95Ms: 100 };
 
 // ------------------------------------------------------------------ options and safety
 const args = process.argv.slice(2);
@@ -51,8 +56,11 @@ const settings = {
 };
 const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? args[onlyAt + 1] : null;
-if (only !== null && !['core', 'cdp'].includes(only)) fail('--only takes core or cdp.');
-/** Which group of scenarios runs: core (M19-06: messages, profile, event to action, decision) and cdp (M21-08). */
+if (only !== null && !['core', 'cdp', 'channels'].includes(only)) fail('--only takes core, cdp or channels.');
+/**
+ * Which group of scenarios runs: core (M19-06: messages, profile, event to action, decision), cdp
+ * (M21-08) and channels (M20-13: the send path through the Send Governor). With no --only: all three.
+ */
 const wanted = (group) => only === null || only === group;
 
 const envFile = join(ROOT, '.env');
@@ -475,6 +483,175 @@ if (wanted('cdp')) {
   }
 }
 
+// ------------------------------------------------------------------ 8. channels through the Send Governor (M20-13)
+// Messages over email, WhatsApp, SMS, push and RCS in batches of 100 (as the dispatchers send them):
+// each batch through the Compliance guard at stage "send" (which asks the Send Governor and admits
+// the allowed ones), then the allowed ones handed to the practice provider of their channel
+// (in memory, nothing leaves this computer). N workers at once, over overlapping people, so the
+// Governor's per-person locks are really contended. Afterwards the ledger is read back: nobody may
+// be over the cap and no message key may have gone twice to the same person.
+if (wanted('channels')) {
+  const { GovernorService } = await dist('modules/channels/governor.service.js');
+  const { practiceCapable, agentMessageBody } = await dist('modules/channels/rbm.js');
+  const { mockSmsAdapter, mockWhatsAppAdapter } = await dist('modules/messaging/providers/mock.js');
+  const { MESSAGING_DELIVERY } = await dist('modules/messaging/delivery.js');
+  const { PUSH_DELIVERY } = await dist('modules/push/push-delivery.js');
+  const { DefaultEmailDelivery } = await dist('modules/email/delivery.js');
+  const governor = app.get(GovernorService);
+  const messaging = app.get(MESSAGING_DELIVERY);
+  const push = app.get(PUSH_DELIVERY);
+  // The email practice provider kept in memory (not the local Mailpit: a million emails would fill it).
+  const email = new DefaultEmailDelivery('', {}, true);
+  const RULES = { enabled: true, perDay: 3, perWeek: 10, channelPerDay: {}, quietHours: { start: '21:00', end: '09:00' }, dedupHours: 24 };
+  const CHANNELS = ['email', 'whatsapp', 'sms', 'push', 'rcs'];
+  const BATCH = 100;
+  // Decided as at noon in India today (the companies' clock), so quiet hours and the promotional
+  // window do not depend on when the run is started.
+  const today = new Date();
+  const at = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 6, 30));
+  const run = randomUUID().slice(0, 8);
+  const pools = new Map();
+  for (const company of companies) {
+    await admin.query(`DELETE FROM channels.governor_ledger WHERE tenant_id = $1`, [company.id]);
+    await admin.query(
+      `INSERT INTO channels.company_settings (tenant_id, send_rules, rules_changed_by_name, rules_changed_at) VALUES ($1, $2, 'load test', now())
+       ON CONFLICT (tenant_id) DO UPDATE SET send_rules = EXCLUDED.send_rules, rules_changed_by_name = EXCLUDED.rules_changed_by_name, rules_changed_at = EXCLUDED.rules_changed_at`,
+      [company.id, JSON.stringify(RULES)],
+    );
+    // The people who gave email consent also gave WhatsApp, SMS, push and RCS consent (generated data).
+    await admin.query(
+      `INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at)
+       SELECT c.tenant_id, c.id, p, 'given', 'import', now() - interval '1 day' FROM contacts.contacts c, unnest(ARRAY['whatsapp', 'sms', 'push', 'rcs']) p
+        WHERE c.tenant_id = $1 AND c.seq % 2 = 0 AND NOT EXISTS (SELECT 1 FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = p)`,
+      [company.id],
+    );
+    // Enough people that most messages are allowed, few enough that the caps and duplicates are met.
+    const size = Math.max(1000, Math.min(settings.people / 2, Math.ceil(settings.messages / (companies.length * 2))));
+    pools.set(company.id, (await admin.query(`SELECT id FROM contacts.contacts WHERE tenant_id = $1 AND seq % 2 = 0 ORDER BY random() LIMIT $2`, [company.id, size])).rows.map((row) => row.id));
+  }
+  const contextOf = (channel) => {
+    const base = { channel, category: channel === 'whatsapp' ? 'marketing' : 'promotional', stage: 'send', content: { text: 'Load test offer: 20% off this week.', language: 'en' } };
+    if (channel === 'email') return { ...base, sender: { emailFrom: 'offers@load-test.example', hasUnsubscribeLink: true } };
+    if (channel === 'sms') return { ...base, sender: { smsSenderId: 'LOADCO', dltEntityId: '1101000000000000001', dltHeaderId: '1105000000000000001', dltTemplateId: '1107000000000000001' }, template: { status: 'approved', dltTemplateId: '1107000000000000001', dltText: 'Load test offer: {#var#} off this week.', category: 'promotional' } };
+    if (channel === 'whatsapp') return { ...base, sender: { whatsappTemplateId: 'load_offer', whatsappTemplateCategory: 'marketing', whatsappTemplateLanguage: 'en', hasOptOutButton: true }, template: { status: 'approved', whatsappCategory: 'marketing', language: 'en', hasOptOutButton: true, category: 'promotional' } };
+    return base;
+  };
+  const NO_KEYS = { settings: {}, secrets: {} };
+  const handTo = async (channel, ref, contactId, address) => {
+    if (channel === 'email') return Boolean((await email.mock({ kind: 'smtp', envelope: { from: 'offers@load-test.example', to: [address] }, message: { from: 'offers@load-test.example', to: address, subject: 'Load test offer', text: 'Load test offer: 20% off this week.' } })).messageId);
+    if (channel === 'whatsapp' || channel === 'sms') {
+      const adapter = channel === 'sms' ? mockSmsAdapter : mockWhatsAppAdapter;
+      const answer = await messaging.mock(adapter.buildSend({ channel, to: address, text: 'Load test offer: 20% off this week.', reference: ref }, NO_KEYS));
+      return answer.status >= 200 && answer.status < 300;
+    }
+    if (channel === 'push') return (await push.mock({ platform: 'web', endpoint: `https://push.load.mock.example/${contactId}`, p256dh: null, auth: null }, { title: 'Load test offer', body: '20% off this week.', url: null, icon: null, tag: ref })).ok;
+    if (!address || !practiceCapable(address)) return false;
+    agentMessageBody({ kind: 'text', text: 'Load test offer: 20% off this week.', buttons: [] });
+    return true;
+  };
+
+  // The Governor's own time per decision call (one batch), measured where the guard calls it.
+  const admitTimes = [];
+  const admit = governor.admit.bind(governor);
+  governor.admit = async (...input) => {
+    const started = performance.now();
+    try {
+      return await admit(...input);
+    } finally {
+      admitTimes.push(performance.now() - started);
+    }
+  };
+  const total = settings.messages;
+  const batches = Math.ceil(total / BATCH);
+  const outcomes = {};
+  const byChannel = Object.fromEntries(CHANNELS.map((channel) => [channel, { asked: 0, handed: 0 }]));
+  const handedRefs = new Set();
+  let handed = 0;
+  let handedTwice = 0;
+  let providerFailed = 0;
+  const batchTimes = [];
+  let next = 0;
+  const started = performance.now();
+  await Promise.all(
+    Array.from({ length: settings.workers }, async () => {
+      for (let batch = next++; batch < batches; batch = next++) {
+        const company = companies[batch % companies.length];
+        const channel = CHANNELS[Math.floor(batch / companies.length) % CHANNELS.length];
+        const pool = pools.get(company.id);
+        const size = Math.min(BATCH, total - batch * BATCH);
+        // Each batch is one of seven campaigns: the same campaign to the same person again is a duplicate.
+        const dedupKey = `load:${run}:campaign-${batch % 7}`;
+        const recipients = [];
+        const chosen = new Set();
+        while (recipients.length < size) {
+          const contactId = pool[Math.floor(Math.random() * pool.length)];
+          if (chosen.has(contactId)) continue;
+          chosen.add(contactId);
+          recipients.push({ contactId, governorRef: `load:${run}:${batch}:${recipients.length}`, dedupKey });
+        }
+        const batchStarted = performance.now();
+        const results = await guard.checkMany(company.id, contextOf(channel), recipients, 'en', at);
+        const failed = [];
+        for (const [index, result] of results.entries()) {
+          const key = result.governor?.code ?? (result.decision === 'block' ? (result.reasons.find((reason) => reason.outcome === 'block')?.code ?? 'block') : result.decision);
+          outcomes[`${channel}:${key}`] = (outcomes[`${channel}:${key}`] ?? 0) + 1;
+          byChannel[channel].asked += 1;
+          if (result.decision === 'block' || result.governor?.decision !== 'allow') continue;
+          const ref = result.governor.ref;
+          if (await handTo(channel, ref, recipients[index].contactId, result.address)) {
+            if (handedRefs.has(ref)) handedTwice += 1;
+            handedRefs.add(ref);
+            handed += 1;
+            byChannel[channel].handed += 1;
+          } else failed.push(ref);
+        }
+        // A message the provider did not take does not count under the cap (as the senders do).
+        if (failed.length) {
+          providerFailed += failed.length;
+          await governor.release(company.id, failed);
+        }
+        batchTimes.push(performance.now() - batchStarted);
+      }
+    }),
+  );
+  const ms = performance.now() - started;
+  governor.admit = admit;
+  // Correctness, read back from the ledger: per person, allowed marketing messages in the day and
+  // the week (all at the same moment here) against the caps; per person and key, allowed at most once.
+  let overCap = 0;
+  let duplicates = 0;
+  for (const company of companies) {
+    overCap += Number(
+      (await admin.query(`SELECT count(*) FROM (SELECT contact_id FROM channels.governor_ledger WHERE tenant_id = $1 AND decision = 'allow' AND marketing AND ref LIKE $2 GROUP BY contact_id HAVING count(*) > $3) x`, [company.id, `load:${run}:%`, RULES.perDay])).rows[0].count,
+    );
+    duplicates += Number(
+      (await admin.query(`SELECT count(*) FROM (SELECT contact_id, dedup_key FROM channels.governor_ledger WHERE tenant_id = $1 AND decision = 'allow' AND ref LIKE $2 GROUP BY contact_id, dedup_key HAVING count(*) > 1) x`, [company.id, `load:${run}:%`])).rows[0].count,
+    );
+  }
+  const allowedInLedger = Number((await admin.query(`SELECT count(*) FROM channels.governor_ledger WHERE decision = 'allow' AND ref LIKE $1`, [`load:${run}:%`])).rows[0].count);
+  results.channels = {
+    total,
+    batch: BATCH,
+    perHour: Math.round((total / ms) * 3_600_000),
+    handedPerHour: Math.round((handed / ms) * 3_600_000),
+    handed,
+    providerFailed,
+    governorCalls: admitTimes.length,
+    governorP50: round(percentile(admitTimes, 50)),
+    governorP95: round(percentile(admitTimes, 95)),
+    batchP95: round(percentile(batchTimes, 95)),
+    overCap,
+    duplicates,
+    handedTwice,
+    allowedInLedger,
+    byChannel,
+    outcomes,
+    rules: RULES,
+  };
+  log(`channels: ${JSON.stringify({ ...results.channels, outcomes: undefined })}`);
+  log(`channels outcomes: ${JSON.stringify(outcomes)}`);
+}
+
 await app.close();
 
 // ------------------------------------------------------------------ report
@@ -500,6 +677,17 @@ if (results.cdpLookup) {
   );
 }
 rows.push(...cdpRows);
+const channelRows = [];
+if (results.channels) {
+  const run = results.channels;
+  const wrong = run.overCap + run.duplicates + run.handedTwice + Math.abs(run.allowedInLedger - run.handed);
+  channelRows.push(
+    ['Messages through the Send Governor, the Compliance guard and the practice providers per hour (email, WhatsApp, SMS, push, RCS)', `${run.perHour.toLocaleString('en-US')} (${run.handed.toLocaleString('en-US')} of ${run.total.toLocaleString('en-US')} allowed and handed over: ${run.handedPerHour.toLocaleString('en-US')}/h)`, `≥ ${TARGETS.channelsPerHour.toLocaleString('en-US')}`, pass(run.perHour >= TARGETS.channelsPerHour), { code: 'channels_messages', value: run.perHour, unit: 'per_hour', target: TARGETS.channelsPerHour, size: run.total }],
+    ['Send Governor decision p95 (one batch of 100 people)', `${run.governorP95} ms (p50 ${run.governorP50} ms; ${run.governorCalls.toLocaleString('en-US')} decisions; the whole guard batch p95 ${run.batchP95} ms)`, `≤ ${TARGETS.governorP95Ms} ms`, pass(run.governorP95 !== null && run.governorP95 <= TARGETS.governorP95Ms), { code: 'governor_decision', value: run.governorP95, unit: 'ms', target: TARGETS.governorP95Ms, size: run.governorCalls }],
+    ['Correctness: people over the cap, duplicates sent, messages handed twice or not matching the ledger', `${wrong} (over the cap ${run.overCap}, duplicates ${run.duplicates}, handed twice ${run.handedTwice}, ledger ${run.allowedInLedger.toLocaleString('en-US')} vs handed ${run.handed.toLocaleString('en-US')})`, '= 0', pass(wrong === 0), { code: 'governor_correct', value: wrong, unit: 'count', target: 0, size: run.total }],
+  );
+}
+rows.push(...channelRows);
 const now = new Date();
 const stamp = now.toISOString().replace(/[:.]/g, '-');
 const report = `# Load test ${now.toISOString()}
@@ -509,7 +697,7 @@ const report = `# Load test ${now.toISOString()}
 | Machine | ${os.hostname()} · ${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()} ${os.release()} |
 | Database | ${loadDb} on ${host} (generated data only) |
 | Data | ${companies.length} companies × ${settings.people.toLocaleString('en-US')} people |
-| Run | ${only ?? 'core and cdp'}: ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events; CDP: ${settings.rtEvents} real-time events at ${settings.rtRate}/s, ${settings.cdpEvents.toLocaleString('en-US')} batch events |
+| Run | ${[wanted('core') && `core: ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events`, wanted('cdp') && `CDP: ${settings.rtEvents} real-time events at ${settings.rtRate}/s, ${settings.cdpEvents.toLocaleString('en-US')} batch events`, wanted('channels') && `channels: ${settings.messages.toLocaleString('en-US')} messages over 5 channels, ${settings.workers} workers`].filter(Boolean).join('; ')} |
 | Cache | ${redis} |
 
 | Measure | Result | Target | |
@@ -523,6 +711,7 @@ Decision: \`ComplianceGuardService.check\` for an email marketing send (p50 ${re
 ` : ''}${results.cdpLookup ? `CDP lookup: \`CdpLookupService.lookup\` by email, phone, user id and anonymous id in turn, the first read with the profile cache cleared (p50 ${results.cdpLookup.p50} ms; p95 by kind ${JSON.stringify(results.cdpLookup.p95ByKind)}).
 Real-time: page views written to the timeline at ${settings.rtRate} a second for people with email consent; the subscriber \`segments.realtime\` at the live 1-second delivery interval; latency is the segment's own measure (event recorded → membership; p50 ${results.cdpRealtime.p50} ms, max ${results.cdpRealtime.max} ms).
 Batch: \`CdpIngestService.ingest\` with 100 events a request, ${settings.workers} senders (two write keys each); nine in ten anonymous, one in ten a known app user (on the timeline). Kept ${results.cdpBatch.kept}, counted ${results.cdpBatch.counted}, refused ${results.cdpBatch.refused}, rate-limit waits ${results.cdpBatch.rateLimitWaits}.
+` : ''}${results.channels ? `Channels: batches of ${results.channels.batch} people, one channel and one of seven campaigns (the message key) each, ${settings.workers} workers at once over ${companies.length} companies; every batch through \`ComplianceGuardService.checkMany\` at stage "send" (the Send Governor admits the allowed ones under per-person locks), then each allowed message handed to its channel's practice provider in memory (email JSON transport, mock WhatsApp and SMS, mock push, practice RCS agent); a message the provider did not take is released. Rules: ${JSON.stringify(results.channels.rules)}; decided as at noon in India. By channel: ${JSON.stringify(results.channels.byChannel)}. Outcomes: ${JSON.stringify(results.channels.outcomes)}.
 ` : ''}
 \`\`\`json
 ${JSON.stringify({ settings, results }, null, 2)}
@@ -539,11 +728,11 @@ try {
   await main.connect();
   const machine = `${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()}`;
   const toRow = (row) => ({ ...row[4], pass: row[3] === 'Pass' });
-  for (const [kind, list] of [['cdp', cdpRows], ['core', rows.filter((row) => !cdpRows.includes(row))]]) {
+  for (const [kind, list] of [['cdp', cdpRows], ['channels', channelRows], ['core', rows.filter((row) => !cdpRows.includes(row) && !channelRows.includes(row))]]) {
     if (list.length) await main.query('INSERT INTO platform.speed_runs (kind, machine, settings, results) VALUES ($1, $2, $3::jsonb, $4::jsonb)', [kind, machine.slice(0, 300), JSON.stringify(settings), JSON.stringify(list.map(toRow))]);
   }
   await main.end();
-  log('results saved for Platform admin › Background work');
+  log('results saved for Platform admin › Background work › Speed tests');
 } catch (error) {
   log(`results not saved for Platform admin (${error.message.split('\n')[0]}); run the migrations on the main database`);
 }

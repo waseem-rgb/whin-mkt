@@ -31,6 +31,17 @@ const runs: SpeedRun[] = [
       { code: 'cdp_batch', value: 17.5, unit: 'min', target: 15, size: 200000, pass: false },
     ],
   },
+  // M20-13: the send path through the Send Governor.
+  {
+    kind: 'channels',
+    ranAt: '2026-12-11T07:00:00.000Z',
+    machine: 'Apple M4 Pro × 14 · 24 GB · darwin',
+    results: [
+      { code: 'channels_messages', value: 1500000, unit: 'per_hour', target: 1000000, size: 100000, pass: true },
+      { code: 'governor_decision', value: 12.5, unit: 'ms', target: 100, size: 1000, pass: true },
+      { code: 'governor_correct', value: 0, unit: 'count', target: 0, size: 100000, pass: true },
+    ],
+  },
 ];
 
 describe('Speed tests on Background work (M21-08)', () => {
@@ -43,6 +54,14 @@ describe('Speed tests on Background work (M21-08)', () => {
     expect(screen.getAllByText('17.5 min').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Fail').length).toBeGreaterThan(0);
     expect(screen.getAllByText('100,000').length).toBeGreaterThan(0);
+  });
+
+  it('shows the send path through the Send Governor (M20-13): messages an hour, decision time and the correctness count', () => {
+    renderIn('en', <PlatformBackground items={[]} subscribers={[]} speedRuns={runs} />);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toContain('Sending through the Send Governor');
+    expect(screen.getAllByText('1,500,000 an hour').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('12.5 ms').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('People over the cap or sent a duplicate (must be 0)').length).toBeGreaterThan(0);
   });
 
   it('says when no run exists (Hindi, Arabic)', () => {
