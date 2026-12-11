@@ -52,3 +52,21 @@ Result: Pending
 | 2.7 | Email: a Lotus Home template with `{{offer_checkout|No offer today}}`, approved and sent to a list. | Personalised people get their offer's title, text and "Code: SAVE10" (when the 10% offer was chosen); the control group gets "No offer today". | | |
 | 2.8 | SDK: `curl -s -X POST http://localhost:4200/v1/public/cdp/offer -H "Authorization: Bearer <server key>" -H 'Content-Type: application/json' -d '{"slot":"checkout","userId":"<a known user id>"}'` | `{"offer":{…}}` with a `decisionId`, the kind, code and text; with a **JavaScript** key and a `userId` the visitor is not found, so no personal offer. | | |
 | 2.9 | **Settings → Audit log**, filter *personal_offer*. | Create, change, status and slot control-group changes. | | |
+
+---
+
+## M26-03 · Recommendations: collaborative filtering, item embeddings, margin and stock rules
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | **Personalise → Recommendations**. Press **Bring in products**. | "N new products." The list shows the brand catalogue's items (From: Catalogue) and the product names on purchases (From: Purchases); margin and stock "–" / "Not known". | | |
+| 3.2 | Press **Load practice stock and margins**. | Every product gets a margin and a stock, marked **Practice**; about one in ten shows **Sold out**. | | |
+| 3.3 | **Change** a product: stock -1. Then stock 0 and margin 40. | -1 refused. 0 shows **Sold out**; the Practice mark goes (typed by a person); **Settings → Audit log** (*personal_product*) shows the change. | | |
+| 3.4 | Press **Never recommend** on a product. | It shows **Never recommended**; **Allow again** undoes it. | | |
+| 3.5 | Press **Recompute now** (owner; the Viewer has no button and the API answers 403). With the M24 sample data (fewer than 30 buyers with profiling consent who bought named products). | **Not enough data**: "N buyers with profiling consent; at least 30 are needed. Nothing was changed." (or the products message). | | |
+| 3.6 | Add more purchases with product names (or run the API test data), then **Recompute now**. | "Version N: learnt from … buyers and … products" and the holdout line: how often the top 3 contained each customer's hidden last purchase, beside the best-seller figure, both measured. A later refusal keeps the fitted version in use and says so. | | |
+| 3.7 | Change **Margin weight** to 75% and the control group to 20%. | "Saved."; audited (*personal_reco_settings*). | | |
+| 3.8 | **Recommendations for a person**: type a buyer's email. | **Personalised** (or **Control group** / **Not personalised** with the best sellers), up to 3 products never already bought, never sold out or switched off, each with "because they bought …". | | |
+| 3.9 | Email: a Lotus Home template with `{{reco_top|Our best sellers}}`, approved and sent. | Each person gets their 3 product names (with links when set). | | |
+| 3.10 | SDK: `curl -s -X POST http://localhost:4200/v1/public/cdp/recommendations -H "Authorization: Bearer <server key>" -H 'Content-Type: application/json' -d '{"userId":"<a known user id>","limit":3}'` | `{"decisionId":…,"items":[…]}` without the "because" part; `limit` 50 is refused. With a JavaScript key and a `userId` you get the best sellers (the visitor is not that person). | | |
+| 3.11 | Wait for the hourly loop (or **Platform admin → Background work**): it queues one job a day per company. | The jobs list shows `personal.reco` once a day per company; the model version goes up. | | |

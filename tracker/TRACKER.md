@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 171 of 176 stories done (97%) · To do: 5 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 171
+**Progress:** 171 of 176 stories done (97%) · To do: 4 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 171
 
 ## Modules
 
@@ -387,7 +387,7 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | --- | --- | --- | --- | --- | --- | --- |
 | M26-01 | Per-person content blocks at send and open time | Must | L | Done | `story/M26-01-per-person-content-blocks-at-send-and-op` | 2026-12-11 |
 | M26-02 | Next-best-offer with a contextual bandit | Must | L | Done | `story/M26-02-next-best-offer-with-a-contextual-bandit` | 2026-12-11 |
-| M26-03 | Recommendations: collaborative filtering, item embeddings, margin and stock rules | Must | L | To do |  |  |
+| M26-03 | Recommendations: collaborative filtering, item embeddings, margin and stock rules | Must | L | Built | `story/M26-03-recommendations-collaborative-filtering-` |  |
 | M26-04 | Website and app personalisation: banners, product sort, pop-ups | Must | L | To do |  |  |
 | M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | To do |  |  |
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | To do |  |  |

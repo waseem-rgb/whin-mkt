@@ -4,6 +4,7 @@ import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { BlocksService } from './blocks.service.js';
 import { OffersService } from './offers.service.js';
+import { RecoService } from './reco.service.js';
 
 /** M26 Personalise (campaigns:view reads; content:edit changes, audited; previews need contacts:view too). */
 @Controller('personal')
@@ -11,6 +12,7 @@ export class PersonalController {
   constructor(
     @Inject(BlocksService) private readonly blocks: BlocksService,
     @Inject(OffersService) private readonly offers: OffersService,
+    @Inject(RecoService) private readonly reco: RecoService,
   ) {}
 
   @Get('options')
@@ -101,6 +103,52 @@ export class PersonalController {
   trySlot(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('contact') contact?: string) {
     return this.offers.tryFor(company, id, contact);
   }
+
+  // M26-03 products and recommendations.
+  @Get('products')
+  @RequirePermission('campaigns:view')
+  products(@CurrentCompany() company: CompanyContext) {
+    return this.reco.overview(company);
+  }
+
+  @Post('products/sync')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  syncProducts(@CurrentCompany() company: CompanyContext) {
+    return this.reco.sync(company);
+  }
+
+  @Post('products/practice')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  practiceProducts(@CurrentCompany() company: CompanyContext) {
+    return this.reco.practice(company);
+  }
+
+  @Put('products/:id')
+  @RequirePermission('content:edit')
+  updateProduct(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reco.updateProduct(company, id, body);
+  }
+
+  @Put('recommendations/settings')
+  @RequirePermission('content:edit')
+  recoSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.reco.updateSettings(company, body);
+  }
+
+  @Post('recommendations/recompute')
+  @HttpCode(200)
+  @RequirePermission('scores:train')
+  recompute(@CurrentCompany() company: CompanyContext) {
+    return this.reco.recompute(company);
+  }
+
+  @Get('recommendations/person')
+  @RequirePermission('contacts:view')
+  recoForPerson(@CurrentCompany() company: CompanyContext, @Query('contact') contact?: string) {
+    return this.reco.forContact(company, contact);
+  }
 }
 
 /** M26: the SDK's personalisation endpoints (brand write key; any site or app may call them). */
@@ -109,6 +157,7 @@ export class PublicPersonalController {
   constructor(
     @Inject(BlocksService) private readonly blocks: BlocksService,
     @Inject(OffersService) private readonly offers: OffersService,
+    @Inject(RecoService) private readonly reco: RecoService,
   ) {}
 
   static cors(response: Response): void {
@@ -125,7 +174,7 @@ export class PublicPersonalController {
     return { authorization: typeof auth === 'string' ? auth : undefined, clientIp: typeof ip === 'string' ? ip : null, userAgent: typeof agent === 'string' ? agent : null };
   }
 
-  @Options(['block', 'offer'])
+  @Options(['block', 'offer', 'recommendations'])
   @Public()
   preflight(@Res() response: Response) {
     PublicPersonalController.cors(response);
@@ -146,5 +195,13 @@ export class PublicPersonalController {
   offer(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
     PublicPersonalController.cors(response);
     return this.offers.fetch(body, PublicPersonalController.meta(request));
+  }
+
+  @Post('recommendations')
+  @Public()
+  @HttpCode(200)
+  recommendations(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    PublicPersonalController.cors(response);
+    return this.reco.fetch(body, PublicPersonalController.meta(request));
   }
 }

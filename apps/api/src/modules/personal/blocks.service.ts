@@ -106,10 +106,10 @@ export function readControl(value: unknown, current: number | null, problems: Fi
 }
 
 /**
- * A person named by id or email (for previews and "Try for a person"), who must belong to the brand;
+ * A person named by id or email (for previews and "Try for a person"), who must belong to the brand (when given);
  * a brand-limited person may name only people of their brands.
  */
-export async function findContact(client: pg.PoolClient, company: CompanyContext, raw: unknown, brandId: string): Promise<string> {
+export async function findContact(client: pg.PoolClient, company: CompanyContext, raw: unknown, brandId: string | null): Promise<string> {
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value) throw ApiError.invalidFields([{ field: 'contact', code: 'field_required' }]);
   const byId: boolean = isUuid(String(value));
@@ -120,7 +120,7 @@ export async function findContact(client: pg.PoolClient, company: CompanyContext
       [value],
     )
   ).rows[0];
-  if (!found || !found.brand_ids.includes(brandId) || (company.brandIds && !found.brand_ids.some((brand) => company.brandIds!.includes(brand)))) throw ApiError.invalidFields([{ field: 'contact', code: 'invalid_choice' }]);
+  if (!found || (brandId && !found.brand_ids.includes(brandId)) || (company.brandIds && !found.brand_ids.some((brand) => company.brandIds!.includes(brand)))) throw ApiError.invalidFields([{ field: 'contact', code: 'invalid_choice' }]);
   return found.id;
 }
 
