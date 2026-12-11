@@ -2,6 +2,7 @@
 
 // M19-01: the platform admin's view of the background loops (sending, journeys, checks…).
 import { Card, DataGrid, EmptyState, PageHeader, StatusChip } from '@whinora/whin-ui';
+import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { PlatformNav } from './platform-admin';
@@ -25,7 +26,62 @@ export type LoopHealth = {
 /** M19-03: an event-log subscriber's progress over all companies. */
 export type SubscriberHealth = { name: string; companies: number; delivered: number; failing: number; lastError: string | null; lastDeliveryAt: string | null };
 
+/** M21-08: the last load-test run of a kind (`pnpm load:test`): each measure against its target. */
+export type SpeedMeasure = { code: string; value: number | null; unit: 'ms' | 'min' | 'per_hour'; target: number; size?: number; pass: boolean };
+export type SpeedRun = { kind: string; ranAt: string; machine: string; results: SpeedMeasure[] };
+
+const MEASURE_KEYS: Record<string, MessageKey> = {
+  cdp_lookup: 'platform.speed.measure.cdpLookup',
+  cdp_realtime: 'platform.speed.measure.cdpRealtime',
+  cdp_batch: 'platform.speed.measure.cdpBatch',
+  messages: 'platform.speed.measure.messages',
+  profile: 'platform.speed.measure.profile',
+  event_to_action: 'platform.speed.measure.eventToAction',
+  decision: 'platform.speed.measure.decision',
+};
+const UNIT_KEYS: Record<SpeedMeasure['unit'], MessageKey> = { ms: 'platform.speed.unit.ms', min: 'platform.speed.unit.min', per_hour: 'platform.speed.unit.perHour' };
+
 type T = ReturnType<typeof useI18n>['t'];
+
+/** M21-08: Platform admin › Background work shows the numbers of the last load-test run (CDP first). */
+function SpeedRuns(props: { runs: SpeedRun[] }) {
+  const { t } = useI18n();
+  const runs = [...props.runs].sort((a, b) => (a.kind === 'cdp' ? -1 : b.kind === 'cdp' ? 1 : a.kind.localeCompare(b.kind)));
+  const amount = (unit: SpeedMeasure['unit'], value: number | null) => (value === null ? '—' : t(UNIT_KEYS[unit], { n: value.toLocaleString('en-US') }));
+  return (
+    <Card title={t('platform.speed.title')}>
+      <p>{t('platform.speed.help')}</p>
+      {runs.length === 0 ? (
+        <EmptyState title={t('platform.speed.none')} />
+      ) : (
+        runs.map((run) => (
+          <section key={run.kind} className="platform-speed">
+            <h3>{t(run.kind === 'cdp' ? 'platform.speed.kind.cdp' : 'platform.speed.kind.core')}</h3>
+            <p className="muted small">{t('platform.speed.ranOn', { at: formatDateTime(t, run.ranAt, 'UTC'), machine: run.machine })}</p>
+            <DataGrid
+              label={t(run.kind === 'cdp' ? 'platform.speed.kind.cdp' : 'platform.speed.kind.core')}
+              rows={run.results}
+              rowKey={(row) => row.code}
+              columns={[
+                { id: 'measure', header: t('platform.speed.col.measure'), value: (row) => row.code, render: (row) => (MEASURE_KEYS[row.code] ? t(MEASURE_KEYS[row.code]!) : row.code), mobile: 'title' },
+                { id: 'result', header: t('platform.speed.col.result'), value: (row) => row.value ?? -1, render: (row) => amount(row.unit, row.value), align: 'end', mobile: 'subtitle' },
+                { id: 'target', header: t('platform.speed.col.target'), value: (row) => row.target, render: (row) => amount(row.unit, row.target), align: 'end' },
+                { id: 'size', header: t('platform.speed.col.size'), value: (row) => row.size ?? 0, render: (row) => (row.size ? row.size.toLocaleString('en-US') : '—'), align: 'end' },
+                {
+                  id: 'pass',
+                  header: t('platform.speed.col.pass'),
+                  value: (row) => (row.pass ? 1 : 0),
+                  render: (row) => (row.pass ? <StatusChip tone="success">{t('platform.speed.pass')}</StatusChip> : <StatusChip tone="error">{t('platform.speed.fail')}</StatusChip>),
+                  mobile: true,
+                },
+              ]}
+            />
+          </section>
+        ))
+      )}
+    </Card>
+  );
+}
 
 function every(t: T, ms: number): string {
   if (ms % 3_600_000 === 0) return t('platform.background.hours', { n: ms / 3_600_000 });
@@ -36,7 +92,7 @@ function every(t: T, ms: number): string {
 /** Above this, the oldest open write transaction is shown as a warning (event delivery waits for it). */
 const OLDEST_TRANSACTION_WARN_SECONDS = 60;
 
-export function PlatformBackground(props: { items: LoopHealth[]; subscribers: SubscriberHealth[]; oldestOpenTransactionSeconds?: number | null }) {
+export function PlatformBackground(props: { items: LoopHealth[]; subscribers: SubscriberHealth[]; oldestOpenTransactionSeconds?: number | null; speedRuns?: SpeedRun[] }) {
   const { t } = useI18n();
   const overdue = props.items.filter((item) => item.overdue).length;
   return (
@@ -134,6 +190,7 @@ export function PlatformBackground(props: { items: LoopHealth[]; subscribers: Su
           ]}
         />
       </Card>
+      <SpeedRuns runs={props.speedRuns ?? []} />
     </>
   );
 }

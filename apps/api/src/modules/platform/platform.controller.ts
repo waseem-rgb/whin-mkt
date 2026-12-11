@@ -110,11 +110,13 @@ export class PlatformController {
   async backgroundLoops() {
     // M19-03: and each event-log subscriber's progress.
     // M19 fix round 1: and the age of the oldest open write transaction (event delivery waits for it).
-    const [items, subscribers, oldestOpenTransactionSeconds] = await Promise.all([
+    // M21-08: and the numbers of the last load-test run (`pnpm load:test`), per kind (cdp, core).
+    const [items, subscribers, oldestOpenTransactionSeconds, speedRuns] = await Promise.all([
       this.background.health(),
       this.eventLog.subscriberHealth(),
       this.eventLog.oldestOpenTransactionSeconds(),
+      this.platform.lastSpeedRuns(),
     ]);
-    return { items, subscribers, oldestOpenTransactionSeconds };
+    return { items, subscribers, oldestOpenTransactionSeconds, speedRuns };
   }
 }

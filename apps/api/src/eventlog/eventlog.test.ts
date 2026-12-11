@@ -55,7 +55,10 @@ describe('event log and subscribers (M19-03)', () => {
   beforeEach(async () => {
     received.length = 0;
     failing = 0;
-    for (const tenant of [LOTUS_ID, DESERT_BLOOM_ID]) for (const sub of ['test.good', 'test.flaky']) await startNow(tenant, sub);
+    // Every company in the log, not only the sample ones: other test files leave companies of their
+    // own with events, and the test subscribers must not start from their history.
+    const others = (await asAdmin((db) => db.query<{ tenant_id: string }>('SELECT DISTINCT tenant_id FROM eventlog.events'))).rows.map((row) => row.tenant_id);
+    for (const tenant of new Set([LOTUS_ID, DESERT_BLOOM_ID, ...others])) for (const sub of ['test.good', 'test.flaky']) await startNow(tenant, sub);
   });
 
   it('existing actions publish: a timeline event, a contact change (field names only), with the consent context', async () => {

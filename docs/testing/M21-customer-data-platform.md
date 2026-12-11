@@ -135,6 +135,17 @@ Uses the fake AI provider on localhost (Settings → AI & agents: the Audience a
 | 7.9 | Sign in as the viewer and open a contact. | No access (no contacts:view). | | |
 | 7.10 | Turn the Audience agent off and summarise. | Refused: "This agent is switched off…". | | |
 
+## M21-08 · Speed tests: lookup, real-time refresh, batch
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | In a terminal: `pnpm --filter @whin-mkt/api build`, then `pnpm load:test --only cdp --companies 1 --people 100000 --samples 1000 --rt-events 500 --cdp-events 200000`. | It creates `<your database>_load` with generated people only, runs the three CDP measures and prints Pass / Fail for each; a report is written to `qa/load/reports/`. | | |
+| 8.2 | Read the printed lines. | Lookup p95 under 50 ms on 100,000 profiles, real-time p95 under 5 s at 50 events a second with every person joined, 1 million batch events in under 15 minutes (extrapolated from the run). Compare with the Mac numbers in `qa/load/README.md`. | | |
+| 8.3 | Sign in to **Platform admin › Background work**. | A **Speed tests (last load test)** card: "Customer data platform" first, with each measure, result, target, data size and Pass / Fail, and when and where it ran. | | |
+| 8.4 | `pnpm test`. | Includes the small CDP speed guards (`cdp-speed.test.ts`), which pass. | | |
+| 8.5 | As the owner of your company, in a terminal with your session (or in the browser address bar): `/v1/identity/lookup?email=<a contact's email>`. | The contact's id and profile summary. With no identifier or two of them: refused; as the viewer: no access. | | |
+| 8.6 | Platform admin in Arabic and Hindi. | The card is translated. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -149,6 +160,7 @@ Uses the fake AI provider on localhost (Settings → AI & agents: the Audience a
 | Account page | | | | | | | | |
 | Segment → Real-time card and minute-window fields | | | | | | | | |
 | Contact → Profile summary (AI chip) | | | | | | | | |
+| Platform admin → Background work → Speed tests | | | | | | | | |
 
 ## Sign-off
 

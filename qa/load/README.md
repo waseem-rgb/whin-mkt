@@ -9,6 +9,9 @@ send, profile, event or decision work runs it before the module closes.
 | Profile lookup p95 | ≤ 50 ms | `ContactProfileService.summary` (cached; the first read without cache is shown too) |
 | Event-to-action p95 | ≤ 5 s | `EventLogService.publish` → the delivery loop at its live 1-second interval → a subscriber |
 | Decision p95 | ≤ 100 ms | `ComplianceGuardService.check` for one email marketing send |
+| CDP lookup p95 (M21-08) | ≤ 50 ms | `CdpLookupService.lookup` by email, phone, user ID or anonymous ID (the same code as `GET /v1/identity/lookup`), mixed kinds, first read without cache plus cached reads |
+| CDP real-time segment p95 (M21-08) | ≤ 5 s | page visits sent to the Events API (`CdpIngestService.ingest`) at a steady rate; time from sending until the person is in a real-time segment ("visited /pricing in the last 10 minutes") |
+| CDP batch import (M21-08) | 1 million events in ≤ 15 min (≥ 1,111 events/s) | batches of 100 events to the Events API from several senders (two write keys each, retry on 429), then the event-log delivery until the queue is empty |
 
 ## Run it
 
@@ -21,6 +24,16 @@ pnpm load:test --people 100000 --messages 100000 --workers 4 --samples 1000 --ev
 
 Options: `--companies`, `--people` (per company), `--messages`, `--workers`, `--samples` (profile
 lookups and decisions), `--events`, `--keep` (leave the test subscriber's cursor).
+Customer data platform (M21-08): `--only core|cdp` (run one part; default both), `--rt-events`
+(page visits for the real-time test, default 500), `--rt-rate` (visits per second, default 50),
+`--cdp-events` (events for the batch test, default 20,000).
+
+```
+pnpm load:test --only cdp --companies 1 --people 100000 --samples 1000 --rt-events 500 --cdp-events 1000000
+```
+
+Each run also saves its numbers to `platform.speed_runs` in your main database: Platform admin →
+Background work → **Speed tests** shows the last run of each kind.
 
 - **Never real customers.** It creates its own database `<your database>_load` (for example
   `whinmkt_load`) with generated companies ("Load Test Co 1…") and people (`@example.invalid`,
@@ -65,3 +78,37 @@ hour on one fast core, and the database is not the limit at that rate.
 The test-server row is an estimate: run `pnpm load:test --allow-test-server` against a test server
 loaded with generated data only to replace it with measured numbers (never on the live site's
 database).
+
+## CDP results on this Mac (11 Dec 2026, M21-08)
+
+Same Mac, 1 company × 100,000 profiles (each with email, phone, user ID and anonymous ID), 4 workers.
+
+| Measure | Result | Target | |
+| --- | --- | --- | --- |
+| Lookup by identifier p95 | 4.5 ms first read (2.7 ms cached); email 4.5, phone 4.7, user ID 4.4, anonymous ID 4.5; 0 not found | 50 ms | Pass |
+| Real-time segment p95 | 1.45 s at 50 events/s (p50 0.9 s, max 1.5 s; 500 of 500 joined) | 5 s | Pass |
+| Batch Events API, 1 million events | 14.6 min (1,138 events/s on average, 4 senders, none refused) | 15 min | Pass (just) |
+
+Notes from the runs:
+
+- **Batch speed falls as `cdp.events` grows.** A short run does about 1,750 events/s (9.5 min per
+  million); the full million averaged 1,138/s. The first full run fell to about 450/s because every
+  event from a known user looked for that user's earlier anonymous events with no index. Migration
+  `1772500000700_cdp-events-waiting-index.sql` adds partial indexes on events still waiting for a
+  person (by user ID and by anonymous ID); that fix is what brings 1 million under 15 minutes.
+- **Lookup and real-time are sensitive to other database work.** The full run that followed straight
+  after building the new indexes on a 264,000-row table (with the database at about 90% CPU) gave
+  lookup p95 21 ms and real-time p95 5.06 s (a Fail). A repeat a few minutes later on the same data
+  gave the numbers in the table. Real-time waits on the 1-second delivery loop and on older open
+  transactions, so a busy database shows up there first.
+
+## What server the CDP targets need
+
+- **Lookup** is far under target on any of the servers below; it is one indexed query per call.
+- **Real-time** needs the delivery loop to keep up: on a shared 2 vCPU test server expect p95 of a few
+  seconds under steady traffic, and more during a large import. Keep large imports off peak, or run
+  them on a separate worker process.
+- **Batch, 1 million events in 15 minutes** needs at least 1,111 events/s kept up. This Mac only just
+  does it, so the 2 vCPU test server will not (expect roughly 300–450/s, about 40–55 min per million).
+  For the target use the "1 million messages/hour" server above or larger (4 vCPU, 8 GB, SSD), with
+  PostgreSQL on its own machine once imports of several million a day are normal.

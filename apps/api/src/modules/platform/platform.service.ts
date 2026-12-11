@@ -294,4 +294,12 @@ export class PlatformService {
       [actor.id, actor.email, action, target.type, target.id, target.label, JSON.stringify(details), actor.ip],
     );
   }
+
+  /** M21-08: the last load-test run of each kind (cdp, core): where it ran and each measure against its target. */
+  async lastSpeedRuns(): Promise<{ kind: string; ranAt: string; machine: string; results: { code: string; value: number | null; unit: string; target: number; size?: number; pass: boolean }[] }[]> {
+    const { rows } = await this.database.pool.query<{ kind: string; ran_at: Date; machine: string; results: { code: string; value: number | null; unit: string; target: number; size?: number; pass: boolean }[] }>(
+      'SELECT DISTINCT ON (kind) kind, ran_at, machine, results FROM platform.speed_runs ORDER BY kind, ran_at DESC',
+    );
+    return rows.map((row) => ({ kind: row.kind, ranAt: row.ran_at.toISOString(), machine: row.machine, results: row.results }));
+  }
 }
