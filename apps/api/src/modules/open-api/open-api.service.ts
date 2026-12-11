@@ -120,7 +120,9 @@ export class OpenApiService {
     if (typeof input.email !== 'string' || !input.email.trim()) throw ApiError.invalidFields([{ field: 'email', code: 'field_required' }]);
     const found = (await this.contacts.check(caller.company, { email: input.email })).matches.find((match) => match.field === 'email');
     if (found && !found.visible) throw new ApiError(409, 'api_contact_not_visible');
-    const contact = found ? await this.contacts.update(caller.company, found.id, input) : await this.contacts.create(caller.company, { source: 'api', ...input });
+    // The source is always "api": a key holder may not pass a contact off as a connector's (fix round 1).
+    const { source: _ignored, ...fields } = input;
+    const contact = found ? await this.contacts.update(caller.company, found.id, fields) : await this.contacts.create(caller.company, { ...fields, source: 'api' });
     await this.onKey(caller, found ? 'PUT /v1/open/contacts (update)' : 'PUT /v1/open/contacts (create)', contact.id);
     return { created: !found, contact: openContact(contact) };
   }
@@ -129,7 +131,7 @@ export class OpenApiService {
   async addEvent(caller: KeyCaller, id: string, body: unknown): Promise<{ id: string }> {
     this.need(caller, 'events:write');
     const input = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
-    const made = await this.contacts.addEvent(caller.company, id, { source: 'api', ...input });
+    const made = await this.contacts.addEvent(caller.company, id, { ...input, source: 'api' });
     await this.onKey(caller, 'POST /v1/open/contacts/:id/events', id);
     return made;
   }
