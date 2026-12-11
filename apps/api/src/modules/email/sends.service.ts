@@ -599,11 +599,11 @@ export class SendsService {
   async deliver(config: ConfigRow, email: OutgoingEmail): Promise<{ messageId: string | null; failure: string | null }> {
     try {
       if (config.mode === 'mock') return { messageId: (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId, failure: null };
-      // M20-01: no live provider is called while the company's Live sending switch is off.
-      if (!(await this.live.allowed(config.tenant_id))) return { messageId: null, failure: LIVE_SENDING_OFF };
       // M19-07: a provider outside the company's data region is refused unless the company allowed it.
       const region = await this.database.inTenant(config.tenant_id, (client) => regionSettings(client, config.tenant_id));
       if (!processingAllowed(emailProviderLocation(config.provider, config.mode, config.settings as Record<string, unknown>), region)) return { messageId: null, failure: REGION_REFUSED };
+      // M20-01: no live provider is called while the company's Live sending switch is off.
+      if (!(await this.live.allowed(config.tenant_id))) return { messageId: null, failure: LIVE_SENDING_OFF };
       const adapter = adapterFor(config.provider);
       const credentials = this.channels.credentialsOf(config);
       const spec = adapter.buildSend(email, credentials, new Date());
