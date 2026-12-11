@@ -5,7 +5,8 @@ import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
-import { type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
+import { inCompany, type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
+import { Database } from '../../database/database.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { PredictiveService } from './predictive.service.js';
 
@@ -165,6 +166,35 @@ describe('Predictive 2 (M24)', () => {
     const using = await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.customer_values WHERE tenant_id = $1 AND affinity_model_id = $2`, [LOTUS_ID, affinityId])).rowCount);
     const fitted = (await owner.get('/v1/predictions').expect(200)).body.models.affinity.outcome === 'fitted';
     if (fitted) expect(using).toBeGreaterThan(0);
+  });
+
+  it('read, fit, write: the lock is free while fitting; a run whose models changed meanwhile starts again from fresh data (review issue 6)', async () => {
+    const database = app.get(Database);
+    const original = database.inTenant.bind(database);
+    const version = async () => (await asAdmin(async (client) => (await client.query<{ version: number }>(`SELECT version FROM predict.value_models WHERE tenant_id = $1 AND kind = 'clv' AND status = 'active'`, [LOTUS_ID])).rows[0]!.version));
+    const before = await version();
+    const seen: { lockFree: boolean; written: boolean }[] = [];
+    let calls = 0;
+    const spy = vi.spyOn(database, 'inTenant').mockImplementation(async (tenantId, work) => {
+      calls += 1;
+      if (tenantId === LOTUS_ID && calls === 2) {
+        // Between the read and the write (the fitting is done): nobody holds the company's lock, and another run changes a model.
+        const lockFree = await inCompany(LOTUS_ID, async (client) => (await client.query<{ ok: boolean }>(`SELECT pg_try_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':predict:values')) AS ok`)).rows[0]!.ok);
+        seen.push({ lockFree, written: (await version()) !== before });
+        await asAdmin((client) => client.query(`UPDATE predict.value_models SET checked_at = checked_at + interval '1 second' WHERE tenant_id = $1 AND kind = 'clv' AND status = 'active'`, [LOTUS_ID]));
+      }
+      return original(tenantId, work as never);
+    });
+    try {
+      await predictive.runCompany(LOTUS_ID, new Date(), 'manual', null);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(seen).toEqual([{ lockFree: true, written: false }]);
+    // The first write saw the change and stood down; the second attempt (read, fit, write) saved once.
+    expect(calls).toBeGreaterThanOrEqual(4);
+    expect(await version()).toBe(before + 1);
+    expect(await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.customer_values WHERE tenant_id = $1`, [LOTUS_ID])).rowCount)).toBeGreaterThan(100);
   });
 
   it('withdrawn profiling consent or erasure removes the person’s values; the daily job runs once a day', async () => {
