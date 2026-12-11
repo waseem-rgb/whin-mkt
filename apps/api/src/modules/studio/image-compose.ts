@@ -3,6 +3,7 @@
 // the logo, the burned-in "AI-generated" mark, and the brand checker (brand colours, logo, overlay
 // text checks and contrast against the pixels behind it, minimum size). Uses sharp; no network.
 import sharp, { type OverlayOptions } from 'sharp';
+import { MAX_PIXELS } from '../content/asset-rules.js';
 import { contrastRatio, normaliseHex } from '../content/brand-kit-rules.js';
 
 export const ASPECTS = { square: [1080, 1080], portrait: [1080, 1350], story: [1080, 1920], landscape: [1200, 628], wide: [1280, 720] } as const;
@@ -35,6 +36,12 @@ export type LogoPosition = (typeof LOGO_POSITIONS)[number];
 
 export const AI_MARK_TEXT = 'AI-generated';
 export const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+/**
+ * Every studio decode (provider output, library pictures, logos, our own files): the same pixel cap
+ * as the asset library (content/asset-rules.ts) and broken files refused, so a small file that
+ * unpacks to a huge picture is never decoded (M23 review fix).
+ */
+export const SHARP_INPUT = { limitInputPixels: MAX_PIXELS, failOn: 'error' } as const;
 
 export type Overlay = { text: string; position: Position; colour: string | null };
 export type Layers = { overlay: Overlay | null; logo: { data: Buffer; position: LogoPosition } | null; aiMark: boolean; direction: 'ltr' | 'rtl' };
@@ -46,14 +53,14 @@ export async function applyEdits(
   image: Buffer,
   edits: { aspect?: Aspect | null; rotate?: 0 | 90 | 180 | 270; brightness?: number; contrast?: number; background?: string | null },
 ): Promise<Buffer> {
-  let pipeline = sharp(image).rotate(edits.rotate ?? 0);
+  let pipeline = sharp(image, SHARP_INPUT).rotate(edits.rotate ?? 0);
   if (edits.background) pipeline = pipeline.flatten({ background: edits.background });
   if (edits.brightness && edits.brightness !== 1) pipeline = pipeline.modulate({ brightness: edits.brightness });
   if (edits.contrast && edits.contrast !== 1) pipeline = pipeline.linear(edits.contrast, Math.round(128 * (1 - edits.contrast)));
   let out = await pipeline.png().toBuffer();
   if (edits.aspect) {
     const [w, h] = ASPECTS[edits.aspect];
-    out = await sharp(out).resize(w, h, { fit: 'cover', position: sharp.strategy.attention }).png().toBuffer();
+    out = await sharp(out, SHARP_INPUT).resize(w, h, { fit: 'cover', position: sharp.strategy.attention }).png().toBuffer();
   }
   return out;
 }
@@ -81,7 +88,7 @@ export function overlayBox(width: number, height: number, position: Position): {
 
 /** The mean colour of a region, as #rrggbb. */
 export async function meanColour(image: Buffer, region: { left: number; top: number; width: number; height: number }): Promise<string> {
-  const stats = await sharp(image).extract(region).removeAlpha().stats();
+  const stats = await sharp(image, SHARP_INPUT).extract(region).removeAlpha().stats();
   const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
   return `#${hex(stats.channels[0]!.mean)}${hex(stats.channels[1]!.mean)}${hex(stats.channels[2]!.mean)}`;
 }
@@ -94,7 +101,7 @@ export function textColourFor(background: string, wanted: string | null): string
 
 /** Overlay text, logo and the AI mark on the picture (PNG out). */
 export async function compose(base: Buffer, layers: Layers): Promise<{ data: Buffer; width: number; height: number; overlayContrast: number | null }> {
-  const meta = await sharp(base).metadata();
+  const meta = await sharp(base, SHARP_INPUT).metadata();
   const width = meta.width ?? 1;
   const height = meta.height ?? 1;
   const svgs: string[] = [];
@@ -115,8 +122,8 @@ export async function compose(base: Buffer, layers: Layers): Promise<{ data: Buf
   const composites: OverlayOptions[] = [];
   if (layers.logo && layers.logo.position !== 'none') {
     const side = Math.max(16, Math.round(Math.min(width, height) * 0.16));
-    const logo = await sharp(layers.logo.data).resize(side, side, { fit: 'inside' }).png().toBuffer();
-    const info = await sharp(logo).metadata();
+    const logo = await sharp(layers.logo.data, SHARP_INPUT).resize(side, side, { fit: 'inside' }).png().toBuffer();
+    const info = await sharp(logo, SHARP_INPUT).metadata();
     const margin = Math.round(Math.min(width, height) * 0.04);
     const start = layers.direction === 'rtl' ? 'end' : 'start';
     const [vertical, sideName] = layers.logo.position.split('_') as ['top' | 'bottom', 'start' | 'end'];
@@ -126,7 +133,7 @@ export async function compose(base: Buffer, layers: Layers): Promise<{ data: Buf
   }
   if (layers.aiMark) svgs.push(aiMarkSvg(width, height));
   if (svgs.length) composites.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${svgs.join('')}</svg>`), left: 0, top: 0 });
-  const data = await sharp(base).composite(composites).png({ compressionLevel: 9 }).toBuffer();
+  const data = await sharp(base, SHARP_INPUT).composite(composites).png({ compressionLevel: 9 }).toBuffer();
   return { data, width, height, overlayContrast };
 }
 
@@ -144,7 +151,7 @@ function aiMarkSvg(width: number, height: number): string {
 /** Resize to an ad format (cover, the interesting part kept). */
 export async function toFormat(base: Buffer, format: AdFormat): Promise<Buffer> {
   const [w, h] = AD_FORMATS[format];
-  return sharp(base).resize(w, h, { fit: 'cover', position: sharp.strategy.attention }).png().toBuffer();
+  return sharp(base, SHARP_INPUT).resize(w, h, { fit: 'cover', position: sharp.strategy.attention }).png().toBuffer();
 }
 
 // ------------------------------------------------------------------ the brand checker
@@ -156,7 +163,7 @@ export type MediaChecks = { status: 'pass' | 'warn' | 'block'; reasons: MediaRea
 export async function brandColourShare(image: Buffer, colours: string[]): Promise<number> {
   const targets = colours.map((hex) => normaliseHex(hex)).filter((hex): hex is string => Boolean(hex)).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
   if (!targets.length) return 0;
-  const { data } = await sharp(image).resize(48, 48, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data } = await sharp(image, SHARP_INPUT).resize(48, 48, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   let near = 0;
   for (let i = 0; i < data.length; i += 3) {
     const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
