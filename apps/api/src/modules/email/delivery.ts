@@ -27,6 +27,17 @@ export interface EmailDelivery {
 /** What the in-memory transport kept (tests read it). */
 export type CapturedEmail = SmtpMessageSpec & { messageId: string };
 
+/**
+ * M20 fix round 1 (WD-300): the server-wide switch for live email providers, as the other channels
+ * have (MESSAGING_PROVIDER_LIVE, PUSH_PROVIDER_LIVE, CHANNELS_PROVIDER_LIVE): off unless
+ * EMAIL_PROVIDER_LIVE=on, never under tests. Only marketing email through a brand's provider set-up
+ * is behind it; the sign-in email (IDENTITY_EMAIL_PROVIDER) is not.
+ */
+export function emailLiveCallsAllowed(): boolean {
+  return process.env.EMAIL_PROVIDER_LIVE === 'on' && process.env.NODE_ENV !== 'test' && !process.env.VITEST;
+}
+export const EMAIL_LIVE_CALLS_OFF = 'email_live_calls_off' as const;
+
 /** A pilot site never calls a real email provider. */
 const PILOT_REFUSED: DeliveryResult = { ok: false, status: 0, headers: {}, body: 'pilot mode: real providers are off' };
 

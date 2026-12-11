@@ -54,9 +54,11 @@ describe('settings (M00-02)', () => {
     });
 
     it('pilot mode refuses every real-provider switch and needs the test mailbox in production', () => {
-      for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE']) {
+      for (const name of ['MESSAGING_PROVIDER_LIVE', 'PUSH_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE', 'EMAIL_PROVIDER_LIVE_TESTS', 'JOURNEY_WEBHOOKS_LIVE', 'CHANNELS_PROVIDER_LIVE', 'SOCIAL_PROVIDER_LIVE', 'ADS_PROVIDER_LIVE']) {
         expect(() => loadConfig({ ...pilot, [name]: 'on' })).toThrow(new RegExp(`${name} must be off in pilot mode`));
       }
+      // M20 fix round 1: the sign-in email through Resend (the live test site) is not a marketing send and stays allowed.
+      expect(loadConfig({ ...pilot, IDENTITY_EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_test_identity_key_0001', IDENTITY_MAIL_FROM: 'WHIN-MKT <noreply@mkt.whinerp.example>' }).identityEmail.provider).toBe('resend');
       const { SMTP_URL: _smtp, ...noMailbox } = pilot;
       expect(() => loadConfig(noMailbox)).toThrow(/SMTP_URL must be set/);
     });

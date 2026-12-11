@@ -38,6 +38,9 @@ Keys are sealed with AES-256-GCM (`SecretBox`, key from `INTEGRATIONS_KEY`, boun
 and purpose). The API returns only the last 4 characters of the main key. Changing provider or mode
 drops the saved keys. **Test** in live mode calls the provider only when `EMAIL_PROVIDER_LIVE_TESTS=on`
 and never under tests; otherwise the status is "Not tested" with reason `live_test_off`.
+Sending through a live set-up needs the company's **Live sending** switch and `EMAIL_PROVIDER_LIVE=on`
+on the server (M20 fix round 1, WD-300); otherwise the message fails with `live_sending_off` or
+`email_live_calls_off`. The sign-in email (`IDENTITY_EMAIL_PROVIDER`) does not use either switch.
 
 ## Events in
 

@@ -22,7 +22,7 @@ import { ROLE_PERMISSIONS } from '../identity/permissions.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { SegmentsService } from '../segments/segments.service.js';
 import { ChannelsService, type ConfigRow } from './channels.service.js';
-import { EMAIL_DELIVERY, type EmailDelivery } from './delivery.js';
+import { EMAIL_DELIVERY, EMAIL_LIVE_CALLS_OFF, type EmailDelivery, emailLiveCallsAllowed } from './delivery.js';
 import { maskEmail } from './events.service.js';
 import { adapterFor } from './providers/registry.js';
 import { mockAdapter } from './providers/smtp.js';
@@ -604,6 +604,8 @@ export class SendsService {
       if (!processingAllowed(emailProviderLocation(config.provider, config.mode, config.settings as Record<string, unknown>), region)) return { messageId: null, failure: REGION_REFUSED };
       // M20-01: no live provider is called while the company's Live sending switch is off.
       if (!(await this.live.allowed(config.tenant_id))) return { messageId: null, failure: LIVE_SENDING_OFF };
+      // M20 fix round 1: and the server-wide switch (EMAIL_PROVIDER_LIVE=on), as for every other channel.
+      if (!emailLiveCallsAllowed()) return { messageId: null, failure: EMAIL_LIVE_CALLS_OFF };
       const adapter = adapterFor(config.provider);
       const credentials = this.channels.credentialsOf(config);
       const spec = adapter.buildSend(email, credentials, new Date());
