@@ -252,6 +252,8 @@ export class StudioPiecesService {
   async save(company: CompanyContext, id: string, bodyIn: unknown) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
     const input = objectWithOnly(bodyIn, ['name', 'body', 'version']);
+    // The version the person edited is required: a save never silently overwrites another (review fix).
+    if (typeof input.version !== 'number' || !Number.isInteger(input.version) || input.version < 1) throw ApiError.invalidFields([{ field: 'version', code: input.version === undefined ? 'field_required' : 'field_invalid' }]);
     const current = await this.database.inTenant(company.tenantId, (client) => this.find(client, company, id));
     if (current.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
     const name = input.name === undefined ? current.name : typeof input.name === 'string' ? input.name.replace(/[<>{}]/g, '').trim() : '';
@@ -263,7 +265,7 @@ export class StudioPiecesService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.find(client, company, id, true);
       // Someone else saved meanwhile: the person reloads (never a silent overwrite).
-      if (input.version !== undefined && Number(input.version) !== row.version) throw new ApiError(409, 'studio_piece_changed');
+      if (input.version !== row.version) throw new ApiError(409, 'studio_piece_changed');
       const version = row.version + 1;
       await client.query(
         `UPDATE studio.pieces SET name = $2, body = $3, checks = $4, version = $5, status = 'draft', updated_by = $6, updated_by_name = $7, updated_at = now() WHERE id = $1`,

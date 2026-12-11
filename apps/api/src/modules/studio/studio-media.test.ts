@@ -151,6 +151,31 @@ describe('M23-03 studio images through the API', () => {
     expect(ai.ai).toBe(true);
   });
 
+  it('the AI mark cannot be removed: generate → library → from-asset → crop → formats → library stays AI-made, marked and tagged (review fix)', async () => {
+    const download = async (url: string) => (await w.marketer.get(url).buffer(true).parse((res, cb) => { const chunks: Buffer[] = []; res.on('data', (c: Buffer) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); }).expect(200)).body as Buffer;
+    const image = ok(await generate({ name: 'Marked cushion' }));
+    const first = ok(await w.marketer.post(`/v1/studio/media/${image.id}/library`));
+    // A person cannot take the tag off the library copy.
+    const patched = ok(await w.marketer.patch(`/v1/assets/${first.assetId}`).send({ tags: ['studio', 'sofa'] }));
+    expect(patched.tags).toEqual(expect.arrayContaining(['ai-generated', 'sofa']));
+    const reopened = ok(await w.marketer.post('/v1/studio/media/from-asset').send({ assetId: first.assetId }));
+    expect(reopened).toMatchObject({ ai: true, provider: 'library' });
+    expect(reopened.checks.aiMark).toBe(true);
+    // Crop away the corner that had the mark: the mark is burned in again.
+    const cropped = ok(await w.marketer.post(`/v1/studio/media/${reopened.id}/edit`).send({ aspect: 'landscape', brightness: 1.2 }));
+    expect(cropped).toMatchObject({ ai: true, width: 1200, height: 628 });
+    expect(await cornerDarkness(await download(`/v1/studio/media/${cropped.id}/file`))).toBeGreaterThan(0.02);
+    const formats = ok(await w.marketer.post(`/v1/studio/media/${cropped.id}/formats`));
+    expect(formats.ai).toBe(true);
+    expect(await cornerDarkness(await download(`/v1/studio/media/${cropped.id}/file?variant=meta_square`))).toBeGreaterThan(0.02);
+    const second = ok(await w.marketer.post(`/v1/studio/media/${cropped.id}/library`));
+    expect(ok(await w.marketer.get(`/v1/assets/${second.assetId}`)).tags).toContain('ai-generated');
+
+    // A picture a person uploaded and tagged ai-generated is AI-made too.
+    const upload = (await w.marketer.post('/v1/assets').send({ fileName: 'ai.png', content: (await png(800, 600, '#1d4ed8')).toString('base64'), name: 'AI picture', brandId: home, tags: ['ai-generated'] }).expect(201)).body;
+    expect(ok(await w.marketer.post('/v1/studio/media/from-asset').send({ assetId: upload.id })).ai).toBe(true);
+  });
+
   it('refusals: provider off or without its key, region, agent off, per-person limit, budget; nothing charged', async () => {
     const before = await spent();
     media.useImageProvider(null);

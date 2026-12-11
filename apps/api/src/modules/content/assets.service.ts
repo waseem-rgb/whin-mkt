@@ -360,7 +360,8 @@ export class AssetsService {
       if ('tags' in input) {
         const tags = cleanTags(input.tags);
         if (tags === null) problems.push({ field: 'tags', code: 'field_invalid' });
-        else change('tags', 'tags', row.tags, tags);
+        // WD-323 (M23 review fix): an AI-made picture keeps its ai-generated tag.
+        else change('tags', 'tags', row.tags, row.tags.includes('ai-generated') && !tags.includes('ai-generated') ? ['ai-generated', ...tags].slice(0, 20) : tags);
       }
       if ('folderId' in input) change('folder_id', 'folderId', row.folder_id, await this.folderChoice(client, input.folderId, problems));
       if ('brandId' in input) {

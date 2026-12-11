@@ -18,7 +18,7 @@ import { textsOf } from './studio-kinds.js';
 import { type ContentLanguage, isContentLanguage } from './studio-languages.js';
 import { ALT_UNDO_MS, StudioMediaService } from './studio-media.service.js';
 import { StudioPiecesService } from './studio-pieces.service.js';
-import { StudioWriterService, type WriteResult } from './studio-writer.service.js';
+import { productRules, StudioWriterService, type WriteResult } from './studio-writer.service.js';
 
 /** The overlay colour: the first brand colour that passes AA on the background, else black or white. */
 export function passingColour(background: string, brandColours: string[]): string {
@@ -152,6 +152,8 @@ export class StudioA11yService {
     const text = textsOf(piece.kind, piece.body).filter(Boolean).join('\n').slice(0, 3000);
     const long = sentencesOf(text).filter((sentence) => sentence.split(/\s+/).length > LONG_SENTENCE).length;
     const storedBrief = await this.agents.maskForStorage(company, { goal: `Shorter sentences for "${piece.name}"`.slice(0, 200) });
+    // M23-02: a product description keeps its facts rule and parts (review fix).
+    const rules = productRules(piece);
     const result = await this.writer.writeOne(company, uiLanguage, {
       brandId: brand.id,
       brandName: brand.name,
@@ -160,12 +162,18 @@ export class StudioA11yService {
       request: [
         `Rewrite the piece given as data (current_piece) so it is easier to read: sentences of at most 20 words, plain everyday words, one idea per sentence.`,
         `It has ${long} sentences over ${LONG_SENTENCE} words. Keep its offer, facts, structure and tone; change nothing else.`,
-      ].join('\n'),
+        piece.kind === 'product_description' ? `Product: ${piece.name}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
       storedBrief,
       name: piece.name,
       context: [{ label: 'current_piece', text }],
       versionOf: piece.id,
       source: piece.source ?? null,
+      extraChecks: rules.extraChecks,
+      shapeBody: rules.shapeBody,
+      instructions: rules.instructions,
     });
     if (result.status === 'created') {
       await this.database.inTenant(company.tenantId, (client) =>

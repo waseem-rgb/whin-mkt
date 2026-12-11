@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import type { ProcessingLocation } from '../tenant/data-region.js';
+import { SHARP_INPUT } from './image-compose.js';
 import type { ImageProviderName, MediaConfig } from './media-config.js';
 
 export type ImageRequest = { prompt: string; width: number; height: number; style: string; colours: string[] };
@@ -63,7 +64,7 @@ export class PracticeImageProvider implements ImageProvider {
   /** A local stand-in for an AI edit: shifts the hue and brightness from the instruction. */
   async edit(request: ImageEditRequest): Promise<Buffer> {
     const seed = hashOf(request.instruction);
-    return sharp(request.image)
+    return sharp(request.image, SHARP_INPUT)
       .resize(request.width, request.height, { fit: 'cover' })
       .modulate({ hue: seed[0]! % 120, brightness: 0.9 + (seed[1]! / 255) * 0.3 })
       .png()

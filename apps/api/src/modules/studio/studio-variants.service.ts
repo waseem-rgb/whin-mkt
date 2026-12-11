@@ -135,12 +135,17 @@ export class StudioVariantsService {
         items.push({ channel, status: 'failed', runId: null, reasons: [{ code: error.code, message: messageIn(error.code, uiLanguage) }] });
       }
     }
+    // Stored masked, as studio briefs are (WD-36): emails, phone numbers and known contact names
+    // never sit in the set (the facts kept are those of the masked master).
+    const stored = await this.agents.maskForStorage(company, { master, name: (name ?? title ?? 'Variants').slice(0, 120) || 'Variants' });
+    const storedMaster = stored.master.slice(0, MAX_MASTER) || master.slice(0, MAX_MASTER);
+    const storedFacts = factsOf(storedMaster);
     const id = await this.database.inTenant(company.tenantId, async (client) => {
-      const setName = (name ?? title ?? 'Variants').slice(0, 120) || 'Variants';
+      const setName = stored.name.slice(0, 120) || 'Variants';
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO studio.variant_sets (brand_id, name, language, master, piece_id, truncated, facts, items, created_by, created_by_name)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-        [brandId, setName, language, master, pieceId, truncated, JSON.stringify(facts), JSON.stringify(items), company.userId, company.userName],
+        [brandId, setName, language, storedMaster, pieceId, truncated, JSON.stringify(storedFacts), JSON.stringify(items), company.userId, company.userName],
       );
       const setId = rows[0]!.id;
       await this.audit.record(client, { action: 'create', record: { type: 'studio_variant_set', id: setId, label: setName }, after: { language, channels, created: items.filter((item) => item.status === 'created').map((item) => item.channel), failed: items.filter((item) => item.status === 'failed').map((item) => item.channel), fromPiece: pieceId } });

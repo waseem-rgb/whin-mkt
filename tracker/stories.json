@@ -334,7 +334,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One studio for every format: ad copy, blogs, landing pages and video scripts; product descriptions from the catalogue and the connected stores; images generated, edited and resized to every ad format; short videos (reels, UGC-style ads, animated banners) rendered through the job queue; voice-overs in many languages; channel variants from one master message; Tamil, Telugu, Bengali, Marathi and more for generated content with cultural adaptation; drafts inspired by the company's own best-performing content (in-house retrieval); a predicted performance score trained on the company's own sends with an honest holdout; automatic accessibility checks and fixes; and a one-click multi-channel campaign kit in under 60 seconds. Every image, video and voice provider is an adapter behind configuration, off by default, with a local practice provider; generated media are labelled AI, pass the brand checker and count against the company's AI budget.",
-   "status": "In review",
+   "status": "Fixing",
    "review": "docs/reviews/M23-review.md",
    "handTest": "docs/testing/M23-content-studio-2.md",
    "closedAt": null
@@ -4114,12 +4114,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M23-01-ad-copy-blogs-landing-pages-and-video-sc",
+   "branch": "fix/M23-01-version-required-on-save",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
-   "commit": "f38bd19",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
+   "commit": "a572f2a",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force). | Fix 2026-12-11: version required on save"
   },
   {
    "id": "M23-02",
@@ -4136,12 +4136,12 @@
    "size": "M",
    "status": "Done",
    "owner": "",
-   "branch": "story/M23-02-product-descriptions-from-the-catalogue",
+   "branch": "fix/M23-02-facts-rule-on-adapt-and-shorten",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
-   "commit": "e46bb18",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
+   "commit": "9804d4b",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force). | Fix 2026-12-11: facts rule on adapt and shorten"
   },
   {
    "id": "M23-03",
@@ -4159,12 +4159,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M23-03-images-generate-edit-resize-to-every-ad-",
+   "branch": "fix/M23-03-ai-mark-kept-pixel-cap-gate-order",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
-   "commit": "79ee63b",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
+   "commit": "edd71e3",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force). | Fix 2026-12-11: ai mark kept, pixel cap, gate order"
   },
   {
    "id": "M23-04",
@@ -4181,12 +4181,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M23-04-short-video-reels-ugc-style-ads-and-anim",
+   "branch": "fix/M23-04-script-checks-reservation-release-render",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
-   "commit": "6f4aa0a",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
+   "commit": "df5b529",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force). | Fix 2026-12-11: script checks, reservation release, render sweeper"
   },
   {
    "id": "M23-05",
@@ -4203,12 +4203,12 @@
    "size": "M",
    "status": "Done",
    "owner": "",
-   "branch": "story/M23-05-voice-overs-in-many-languages",
+   "branch": "fix/M23-05-archived-script-refused",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
-   "commit": "318b3be",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
+   "commit": "6242623",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force). | Fix 2026-12-11: archived script refused"
   },
   {
    "id": "M23-06",
@@ -4333,12 +4333,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M23-11-one-click-multi-channel-campaign-kit-in-",
+   "branch": "fix/M23-11-kit-retry-once-masked-briefs-erasure",
    "startedAt": "2026-12-11",
    "builtAt": "2026-12-11",
    "doneAt": "2026-12-11",
-   "commit": "19e9154",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force)."
+   "commit": "27097c0",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder 2 on build2/M23-content-studio-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M25, M21, M22, M24 closed (--force). | Fix 2026-12-11: kit retry once, masked briefs, erasure"
   }
  ]
 }

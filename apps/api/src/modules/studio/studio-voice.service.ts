@@ -66,6 +66,7 @@ export class StudioVoiceService {
       const piece = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ id: string; brand_id: string; kind: string; language: string; name: string; body: VideoScript; status: string }>('SELECT id, brand_id, kind, language, name, body, status FROM studio.pieces WHERE id = $1', [input.pieceId])).rows[0]);
       if (!piece || !mayUseBrand(company, piece.brand_id)) throw ApiError.notFound();
       if (piece.kind !== 'video_script') throw new ApiError(409, 'studio_video_needs_script');
+      if (piece.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
       pieceId = piece.id;
       brandId = piece.brand_id;
       language ||= piece.language;

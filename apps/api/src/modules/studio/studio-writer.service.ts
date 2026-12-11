@@ -22,8 +22,9 @@ import { type Brief, readBrief } from '../content/content-draft-rules.js';
 import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { checkPiece, describeProblems, type PieceChecks, type StudioViolation } from './studio-checks.js';
 import { adaptationNotes, culturePrompt } from './studio-culture.js';
-import { BRIEF_KINDS, formatGuide, type PieceBody, type PieceKind, textsOf } from './studio-kinds.js';
+import { BRIEF_KINDS, formatGuide, type PieceBody, type PieceKind, PRODUCT_PARTS, type ProductPart, textsOf } from './studio-kinds.js';
 import { CONTENT_LANGUAGE_NAMES, type ContentLanguage, isContentLanguage } from './studio-languages.js';
+import { factChecks, readFacts } from './product-facts.js';
 import { StudioMemoryService } from './studio-memory.service.js';
 import { type AiMarker, StudioPiecesService } from './studio-pieces.service.js';
 
@@ -73,6 +74,31 @@ export type BatchAction = { runId: string | null; seq: number | null; started: n
 export type WriteResult =
   | { status: 'created'; pieceId: string; version: number; runId: string; name: string; confidence: string; checks: PieceChecks }
   | { status: 'failed'; runId: string | null; reasons: { code: string; field?: string; term?: string; message?: string }[] };
+
+/**
+ * M23-02 (review fix): a product description rewritten by the agent (adapt, Shorten) keeps the
+ * facts rule of its product entry and the parts the person asked for; the new piece or version
+ * keeps the facts and the product link (source.facts, source.product).
+ */
+export function productRules(piece: { kind: PieceKind; body: unknown; source: Record<string, unknown> | null }): Pick<WriteJob, 'extraChecks' | 'shapeBody' | 'instructions'> & { keep: Record<string, unknown> } {
+  if (piece.kind !== 'product_description') return { keep: {} };
+  const facts = readFacts(piece.source);
+  const bodyParts = (piece.body as { parts?: unknown } | null)?.parts;
+  const parts = Array.isArray(bodyParts) ? PRODUCT_PARTS.filter((part: ProductPart) => bodyParts.includes(part)) : [];
+  const keep: Record<string, unknown> = {};
+  if (piece.source?.facts) keep.facts = piece.source.facts;
+  if (piece.source?.product) keep.product = piece.source.product;
+  return {
+    keep,
+    // No facts kept (should not happen): no number may be stated at all.
+    extraChecks: (body) => factChecks(textsOf('product_description', body), facts ?? { name: '', description: '', category: '', price: null, currency: null, store: null }),
+    ...(parts.length ? { shapeBody: (raw: unknown) => ({ ...(raw && typeof raw === 'object' ? raw : {}), parts }) } : {}),
+    instructions: [
+      'Facts rule: keep only the facts of the original. Never state a price, discount, percentage, size, count or claim that is not in it.',
+      ...(parts.length ? [`Write only these parts: ${parts.join(', ')}; leave the other parts empty ("" or []). Put "parts": ${JSON.stringify(parts)} in the body.`] : []),
+    ].join('\n'),
+  };
+}
 
 const record = (value: unknown): Record<string, unknown> | null => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
 
@@ -157,10 +183,14 @@ export class StudioWriterService implements OnModuleInit {
     await this.agents.ensureFeature(company, 'content', 'studio.write');
     const text = textsOf(original.kind, original.body).filter(Boolean).join('\n').slice(0, 3000);
     const storedBrief = await this.agents.maskForStorage(company, { goal: `Adapt "${original.name}" from ${CONTENT_LANGUAGE_NAMES[from]} into ${CONTENT_LANGUAGE_NAMES[language]}`.slice(0, 200) });
+    const rules = productRules(original);
     const request = [
       `Adapt the ${KIND_WORDS[original.kind]} given as data (original_piece, in ${CONTENT_LANGUAGE_NAMES[from]}) for ${CONTENT_LANGUAGE_NAMES[language]} readers of the brand ${brand.name}.`,
+      original.kind === 'product_description' ? `Product: ${original.name}` : '',
       'Keep its offer, facts and structure; rewrite it natively for this culture, never word for word.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
     return this.writeOne(company, uiLanguage, {
       brandId: brand.id,
       brandName: brand.name,
@@ -170,7 +200,10 @@ export class StudioWriterService implements OnModuleInit {
       storedBrief,
       name: name ?? `${original.name} · ${language.toUpperCase()}`.slice(0, 120),
       context: [{ label: 'original_piece', text }],
-      source: { adaptedFrom: { id: original.id, name: original.name, language: from }, notes: adaptationNotes(from, language) },
+      source: { ...rules.keep, adaptedFrom: { id: original.id, name: original.name, language: from }, notes: adaptationNotes(from, language) },
+      extraChecks: rules.extraChecks,
+      shapeBody: rules.shapeBody,
+      instructions: rules.instructions,
     });
   }
 

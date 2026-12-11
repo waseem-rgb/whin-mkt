@@ -107,7 +107,9 @@ describe('M23-01 studio pieces through the API', () => {
     expect(ok(await w.marketer.post(`/v1/studio/pieces/${id}/ai`).send({ decision: 'accepted' }))).toMatchObject({ ai: { review: 'accepted' }, status: 'ready' });
     expect((await w.marketer.post(`/v1/studio/pieces/${id}/ai`).send({ decision: 'dismissed' }).expect(409)).body.error.code).toBe('suggestion_decided');
     expect(ok(await w.marketer.post(`/v1/studio/pieces/${id}/archive`))).toMatchObject({ status: 'archived' });
-    expect((await w.marketer.put(`/v1/studio/pieces/${id}`).send({ body: piece.body }).expect(409)).body.error.code).toBe('studio_piece_archived');
+    expect((await w.marketer.put(`/v1/studio/pieces/${id}`).send({ body: piece.body, version: 3 }).expect(409)).body.error.code).toBe('studio_piece_archived');
+    // The version is required (review fix): no save without it.
+    expect((await w.marketer.put(`/v1/studio/pieces/${id}`).send({ body: piece.body }).expect(400)).body.error.fields).toEqual([expect.objectContaining({ field: 'version', code: 'field_required' })]);
     expect(ok(await w.marketer.post(`/v1/studio/pieces/${id}/restore`))).toMatchObject({ status: 'draft' });
     // Dismissing the AI chip of another draft archives it.
     const other = ok(await write(w.marketer)).pieceId;

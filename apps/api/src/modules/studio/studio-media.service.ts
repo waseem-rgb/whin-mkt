@@ -13,6 +13,7 @@ import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AgentsService } from '../ai/agents.service.js';
 import { AiGateway } from '../ai/ai-gateway.js';
+import { maskPersonalData } from '../ai/redaction.js';
 import { runContentChecks } from '../ai/content-checks.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
@@ -39,6 +40,7 @@ import {
   type MediaReason,
   type Overlay,
   POSITIONS,
+  SHARP_INPUT,
   STYLES,
   toFormat,
 } from './image-compose.js';
@@ -347,7 +349,7 @@ export class StudioMediaService {
         const described = input.spec.prompt ?? input.spec.instruction ?? input.name;
         await client.query(`UPDATE studio.media SET alt = $2, alt_state = 'suggested' WHERE id = $1`, [id, JSON.stringify(altFor('image', described, input.spec.overlay?.text ?? null, input.spec.language))]);
       }
-      const baseMeta = await sharp(input.base).metadata();
+      const baseMeta = await sharp(input.base, SHARP_INPUT).metadata();
       await this.storeFile(client, id, 'base', input.base, baseMeta.width ?? null, baseMeta.height ?? null);
       await this.storeFile(client, id, 'original', made.data, made.width, made.height);
       await this.audit.record(client, {
@@ -408,34 +410,45 @@ export class StudioMediaService {
     if (!name || name.length > 120) problems.push({ field: 'name', code: name ? 'field_too_long' : 'field_required' });
     if (problems.length) throw ApiError.invalidFields(problems);
 
-    const provider = this.image;
-    const reservation = await this.gate(company, provider, 'studio.image', 'media.image.generate', provider?.price ?? '0');
+    // Everything that can fail without the provider runs before the cost is reserved. The prompt
+    // and name are stored masked (emails, phone numbers, known contact names); the image provider
+    // gets the prompt without emails and phone numbers (M23 review fix; WD-370).
+    // sent to the image provider (WD-36, M23 review fix).
+    const masked = await this.agents.maskForStorage(company, { prompt, name });
     const [width, height] = ASPECTS[aspect as Aspect];
     const kit = await this.kitFor(company.tenantId, brand.id);
+    const provider = this.image;
+    const reservation = await this.gate(company, provider, 'studio.image', 'media.image.generate', provider?.price ?? '0');
     const started = performance.now();
     let base: Buffer;
     try {
-      const raw = await provider!.generate({ prompt, width, height, style: style as string, colours: kit.colours });
+      const raw = await provider!.generate({ prompt: maskPersonalData(prompt) as string, width, height, style: style as string, colours: kit.colours });
       if (!detectType(raw) || raw.length > MAX_MEDIA_BYTES) throw new Error('unreadable');
-      base = await sharp(raw).resize(width, height, { fit: 'cover' }).png().toBuffer();
+      base = await sharp(raw, SHARP_INPUT).resize(width, height, { fit: 'cover' }).png().toBuffer();
       await this.gateway.settleSpend(company.tenantId, reservation, { ok: true, cost: provider!.price, latencyMs: Math.round(performance.now() - started) });
     } catch {
       await this.gateway.settleSpend(company.tenantId, reservation, { ok: false, cost: '0', latencyMs: Math.round(performance.now() - started) });
       throw new ApiError(502, 'studio_media_failed');
     }
-    const spec: ImageSpec = { prompt, style: style as string, aspect: aspect as Aspect, overlay, language, logo: logo as LogoPosition };
-    const id = await this.finish(company, { brandId: brand.id, name, base, ai: true, spec, provider: provider!.id, model: provider!.model, cost: provider!.price, parentId: null, sourceSmall: false });
+    const spec: ImageSpec = { prompt: masked.prompt, style: style as string, aspect: aspect as Aspect, overlay, language, logo: logo as LogoPosition };
+    const id = await this.finish(company, { brandId: brand.id, name: masked.name.slice(0, 120) || name, base, ai: true, spec, provider: provider!.id, model: provider!.model, cost: provider!.price, parentId: null, sourceSmall: false });
     return this.get(company, id);
   }
 
-  /** POST /v1/studio/media/from-asset { assetId }: a library image to edit (a person's own picture: no AI mark). */
+  /**
+   * POST /v1/studio/media/from-asset { assetId }: a library image to edit. A person's own picture
+   * gets no AI mark; one tagged ai-generated, or first made by the studio with AI, stays AI-made
+   * (WD-323): the mark is burned in again and kept through edits, formats and library saves.
+   */
   async fromAsset(company: CompanyContext, bodyIn: unknown) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
     const input = objectWithOnly(bodyIn, ['assetId']);
     if (typeof input.assetId !== 'string' || !isUuid(input.assetId)) throw ApiError.invalidFields([{ field: 'assetId', code: 'field_invalid' }]);
     const asset = await this.database.inTenant(company.tenantId, async (client) => {
-      const { rows } = await client.query<{ id: string; brand_id: string | null; name: string; content_type: string; status: string; data: Buffer }>(
-        `SELECT a.id, a.brand_id, a.name, a.content_type, a.status, f.data FROM content.assets a JOIN content.asset_files f ON f.asset_id = a.id AND f.variant = 'original' WHERE a.id = $1`,
+      const { rows } = await client.query<{ id: string; brand_id: string | null; name: string; content_type: string; status: string; data: Buffer; ai: boolean }>(
+        `SELECT a.id, a.brand_id, a.name, a.content_type, a.status, f.data,
+                ('ai-generated' = ANY(a.tags) OR EXISTS (SELECT 1 FROM studio.media m WHERE m.asset_id = a.id AND m.ai)) AS ai
+           FROM content.assets a JOIN content.asset_files f ON f.asset_id = a.id AND f.variant = 'original' WHERE a.id = $1`,
         [input.assetId],
       );
       return rows[0];
@@ -444,10 +457,15 @@ export class StudioMediaService {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(asset.content_type)) throw new ApiError(409, 'studio_media_not_image');
     const brandId = asset.brand_id ?? (await this.defaultBrand(company));
     const brand = await this.brandFor(company, brandId);
-    const base = await sharp(asset.data).rotate().png().toBuffer();
-    const meta = await sharp(base).metadata();
+    let base: Buffer;
+    try {
+      base = await sharp(asset.data, SHARP_INPUT).rotate().png().toBuffer();
+    } catch {
+      throw new ApiError(409, 'studio_media_not_image');
+    }
+    const meta = await sharp(base, SHARP_INPUT).metadata();
     const spec: ImageSpec = { overlay: null, language: brand.language, logo: 'none', source: { kind: 'asset', id: asset.id } };
-    const id = await this.finish(company, { brandId: brand.id, name: asset.name.slice(0, 120), base, ai: false, spec, provider: 'library', model: '', cost: '0', parentId: null, sourceSmall: Math.min(meta.width ?? 0, meta.height ?? 0) < 600 });
+    const id = await this.finish(company, { brandId: brand.id, name: asset.name.slice(0, 120), base, ai: asset.ai, spec, provider: 'library', model: '', cost: '0', parentId: null, sourceSmall: Math.min(meta.width ?? 0, meta.height ?? 0) < 600 });
     return this.get(company, id);
   }
 
@@ -490,6 +508,7 @@ export class StudioMediaService {
     const language = this.readLanguage(input.language, parentSpec.language ?? 'en', problems);
     if (problems.length) throw ApiError.invalidFields(problems);
     if (instruction && !can(company, 'agents:use')) throw ApiError.forbidden();
+    const masked = await this.agents.maskForStorage(company, { instruction, name: input.name === undefined || input.name === '' ? '' : text(input.name, 120).slice(0, 120) });
 
     const baseRow = await this.database.inTenant(company.tenantId, async (client) => (await client.query<{ data: Buffer }>(`SELECT data FROM studio.media_files WHERE media_id = $1 AND variant = 'base'`, [parent.id])).rows[0]);
     if (!baseRow) throw ApiError.notFound();
@@ -500,13 +519,13 @@ export class StudioMediaService {
     let model = parent.model;
     if (instruction) {
       const provider = this.image;
+      const meta = await sharp(base, SHARP_INPUT).metadata();
       const reservation = await this.gate(company, provider, 'studio.image', 'media.image.edit', provider?.price ?? '0');
-      const meta = await sharp(base).metadata();
       const started = performance.now();
       try {
-        const raw = await provider!.edit({ image: base, instruction, width: meta.width ?? 1080, height: meta.height ?? 1080 });
+        const raw = await provider!.edit({ image: base, instruction: maskPersonalData(instruction) as string, width: meta.width ?? 1080, height: meta.height ?? 1080 });
         if (!detectType(raw) || raw.length > MAX_MEDIA_BYTES) throw new Error('unreadable');
-        base = await sharp(raw).resize(meta.width, meta.height, { fit: 'cover' }).png().toBuffer();
+        base = await sharp(raw, SHARP_INPUT).resize(meta.width, meta.height, { fit: 'cover' }).png().toBuffer();
         await this.gateway.settleSpend(company.tenantId, reservation, { ok: true, cost: provider!.price, latencyMs: Math.round(performance.now() - started) });
       } catch {
         await this.gateway.settleSpend(company.tenantId, reservation, { ok: false, cost: '0', latencyMs: Math.round(performance.now() - started) });
@@ -518,9 +537,9 @@ export class StudioMediaService {
       model = provider!.model;
     }
     const edits = { aspect, rotate, brightness, contrast, background };
-    const spec: ImageSpec = { ...parentSpec, aspect: (aspect as Aspect | null) ?? parentSpec.aspect ?? null, overlay, logo: logo as LogoPosition, language, edits, ...(instruction ? { instruction } : {}) };
-    const name = input.name === undefined || input.name === '' ? `${parent.name}`.slice(0, 120) : text(input.name, 120).slice(0, 120);
-    const meta = await sharp(base).metadata();
+    const spec: ImageSpec = { ...parentSpec, aspect: (aspect as Aspect | null) ?? parentSpec.aspect ?? null, overlay, logo: logo as LogoPosition, language, edits, ...(instruction ? { instruction: masked.instruction } : {}) };
+    const name = masked.name || `${parent.name}`.slice(0, 120);
+    const meta = await sharp(base, SHARP_INPUT).metadata();
     const newId = await this.finish(company, { brandId: parent.brand_id, name, base, ai, spec, provider: providerId, model, cost, parentId: parent.id, sourceSmall: Math.min(meta.width ?? 0, meta.height ?? 0) < 600 });
     return this.get(company, newId);
   }
@@ -537,7 +556,7 @@ export class StudioMediaService {
       const base = (await client.query<{ data: Buffer }>(`SELECT data FROM studio.media_files WHERE media_id = $1 AND variant = 'base'`, [row.id])).rows[0];
       if (!base) throw ApiError.notFound();
       const logo = spec.logo !== 'none' ? await this.logoBytes(client, kit.logoAssetId) : null;
-      const baseMeta = await sharp(base.data).metadata();
+      const baseMeta = await sharp(base.data, SHARP_INPUT).metadata();
       const small: AdFormat[] = [];
       for (const format of only) {
         const [w, h] = AD_FORMATS[format];
