@@ -3085,7 +3085,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M20-04-push-dedup-across-batches",
    "startedAt": "2026-12-11",
