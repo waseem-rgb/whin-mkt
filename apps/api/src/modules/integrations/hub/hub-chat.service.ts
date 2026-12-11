@@ -1,6 +1,7 @@
 // M22-08: Slack and Microsoft Teams.
-// - Alerts: new approval requests (with Approve and Reject buttons) and failed connector syncs go to
-//   the channel the company chose (hub.chat-alerts loop, every minute; or "Send alerts now").
+// - Alerts: new approval requests (with Approve and Reject buttons), insight alerts (M25-07 anomalies)
+//   and failed connector syncs go to the channel the company chose (hub.chat-alerts loop, every
+//   minute; or "Send alerts now"), each once.
 // - Linking: a person makes a one-time code in WHIN-MKT (10 minutes, once, kept only as its hash)
 //   and types "/whin link <code>" in Slack (or "link <code>" to the Teams bot). From then on that chat
 //   user is that person, for this company's connection only.
@@ -9,6 +10,9 @@
 //   own signature on the request (hub webhook), then the action's signature. The decision is then
 //   made by InboxService as the linked person, with that person's role, brands and approval limits
 //   today: nobody can approve from chat what they could not approve in the app.
+// - "/whin inbox": how many requests wait for the linked person's own decision (the Inbox count).
+// - The practice workspace (mock) lets integrations:manage type as a chat user, but only as their
+//   own linked chat user or one nobody has linked: never as another person (review fix round 1).
 import { createHash, createHmac, hkdfSync, randomInt, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
@@ -18,6 +22,8 @@ import { Database } from '../../../database/database.js';
 import { ApiError } from '../../../errors/api-error.js';
 import { type Language, LANGUAGES, messageIn } from '../../../errors/messages.js';
 import { registerLoop } from '../../../background/loops.js';
+import { anomalyHeadline, anomalyText } from '../../insights/anomaly-text.js';
+import { metricOf, type MetricKey } from '../../insights/semantic-layer.js';
 import { setRequestPerson } from '../../audit/request-context.js';
 import { asUser, AuditService, SYSTEM } from '../../audit/audit.service.js';
 import { InboxService } from '../../inbox/inbox.service.js';
@@ -38,18 +44,23 @@ const ACTION_HOURS = 72;
 const ALERTS_PER_RUN = 20;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CHAT_USER = /^[A-Za-z0-9:_.-]{1,120}$/;
+/** A time as Postgres or JavaScript writes it (kept as text in the alert cursors). */
+const TIME_TEXT = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 const CHANNEL = /^[#@]?[\p{L}\p{N} ._:@-]{1,80}$/u;
 
-export type ChatSettings = { channel: string | null; approvals: boolean; syncFailures: boolean };
-export type ChatLinkView = { id: string; userName: string; chatUserId: string; linkedAt: string; mine: boolean };
-export type ChatMessage = { id: string; kind: 'approval' | 'sync_failed' | 'reply'; channel: string | null; to: string | null; text: string; at: string; actions: { decision: 'approve' | 'reject'; token: string }[] };
+export type ChatSettings = { channel: string | null; approvals: boolean; syncFailures: boolean; insights: boolean };
+/** Another person's chat user id is not shown (only that they are linked). */
+export type ChatLinkView = { id: string; userName: string; chatUserId: string | null; linkedAt: string; mine: boolean };
+export type ChatMessage = { id: string; kind: 'approval' | 'sync_failed' | 'insight' | 'reply'; channel: string | null; to: string | null; text: string; at: string; actions: { decision: 'approve' | 'reject'; token: string }[] };
 export type ChatView = { settings: ChatSettings; links: ChatLinkView[]; linked: boolean; messages: ChatMessage[] };
 type Decision = 'approve' | 'reject';
 type Incoming = { chatUserId: string; text: string | null; action: { decision: Decision; token: string } | null };
 
 /** What the bot says, in the linked person's language (English before anyone is linked). */
 const SAY = {
-  help: { en: 'Type "/whin link <code>" with the code from WHIN-MKT (Settings › Connectors) to link your account.', ar: 'اكتب "/whin link <الرمز>" مع الرمز من WHIN-MKT (الإعدادات › الموصلات) لربط حسابك.', hi: 'अपना खाता जोड़ने के लिए WHIN-MKT (सेटिंग्स › कनेक्टर) से मिला कोड लेकर "/whin link <कोड>" लिखें।' },
+  help: { en: 'Type "/whin link <code>" with the code from WHIN-MKT (Settings › Connectors) to link your account, and "/whin inbox" to see how many approvals wait for you.', ar: 'اكتب "/whin link <الرمز>" مع الرمز من WHIN-MKT (الإعدادات › الموصلات) لربط حسابك، و"/whin inbox" لمعرفة عدد الموافقات التي تنتظرك.', hi: 'अपना खाता जोड़ने के लिए WHIN-MKT (सेटिंग्स › कनेक्टर) से मिला कोड लेकर "/whin link <कोड>" लिखें, और कितनी स्वीकृतियाँ आपकी प्रतीक्षा में हैं यह देखने के लिए "/whin inbox" लिखें।' },
+  inbox: { en: 'Waiting for your decision: {count}. Open the Inbox in WHIN-MKT to see them.', ar: 'بانتظار قرارك: {count}. افتح البريد الوارد في WHIN-MKT لرؤيتها.', hi: 'आपके निर्णय की प्रतीक्षा में: {count}। इन्हें देखने के लिए WHIN-MKT में इनबॉक्स खोलें।' },
+  insight: { en: 'Insight alert: {text} Open Insights in WHIN-MKT.', ar: 'تنبيه رؤى: {text} افتح الرؤى في WHIN-MKT.', hi: 'इनसाइट अलर्ट: {text} WHIN-MKT में इनसाइट्स खोलें।' },
   linked: { en: 'Linked. You are {name} in {company}.', ar: 'تم الربط. أنت {name} في {company}.', hi: 'जुड़ गया। आप {company} में {name} हैं।' },
   badCode: { en: 'That code is wrong or has expired. Make a new one in WHIN-MKT.', ar: 'هذا الرمز غير صحيح أو انتهت صلاحيته. أنشئ رمزًا جديدًا في WHIN-MKT.', hi: 'यह कोड गलत है या इसकी समय-सीमा खत्म हो गई है। WHIN-MKT में नया कोड बनाएं।' },
   notLinked: { en: 'Link your account first: type "/whin link <code>".', ar: 'اربط حسابك أولًا: اكتب "/whin link <الرمز>".', hi: 'पहले अपना खाता जोड़ें: "/whin link <कोड>" लिखें।' },
@@ -102,7 +113,8 @@ export class HubChatService implements OnModuleInit {
       );
       // Everyone with integrations:view sees who is linked; a member without it sees only their own link.
       const all = company.permissions.includes('integrations:view');
-      const links = rows.filter((link) => all || link.user_id === company.userId).map((link) => ({ id: link.id, userName: link.name, chatUserId: link.chat_user_id, linkedAt: link.linked_at.toISOString(), mine: link.user_id === company.userId }));
+      // Only one's own chat user id is shown: others' are not needed to see who is linked or to unlink them.
+      const links = rows.filter((link) => all || link.user_id === company.userId).map((link) => ({ id: link.id, userName: link.name, chatUserId: link.user_id === company.userId ? link.chat_user_id : null, linkedAt: link.linked_at.toISOString(), mine: link.user_id === company.userId }));
       const messages = row.mode === 'mock' && company.permissions.includes('integrations:manage') ? await mockMessages(client, provider.id) : [];
       return { settings: settingsOf(row), links, linked: rows.some((link) => link.user_id === company.userId), messages };
     });
@@ -116,17 +128,19 @@ export class HubChatService implements OnModuleInit {
     if (channel && !CHANNEL.test(channel)) errors.push({ field: 'channel', code: 'field_invalid' });
     if (typeof input.approvals !== 'boolean') errors.push({ field: 'approvals', code: 'field_invalid' });
     if (typeof input.syncFailures !== 'boolean') errors.push({ field: 'syncFailures', code: 'field_invalid' });
+    if (input.insights !== undefined && typeof input.insights !== 'boolean') errors.push({ field: 'insights', code: 'field_invalid' });
     if (errors.length) throw ApiError.invalidFields(errors);
     await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.connected(client, provider.id, true);
       const before = settingsOf(row);
-      const after: ChatSettings = { channel: channel || null, approvals: input.approvals as boolean, syncFailures: input.syncFailures as boolean };
-      await client.query(`UPDATE integrations.hub_connections SET settings = settings || $2::jsonb, updated_by = $3, updated_at = now() WHERE id = $1`, [row.id, JSON.stringify({ channel: after.channel, alertApprovals: after.approvals, alertSyncFailures: after.syncFailures }), company.userId]);
+      const after: ChatSettings = { channel: channel || null, approvals: input.approvals as boolean, syncFailures: input.syncFailures as boolean, insights: typeof input.insights === 'boolean' ? input.insights : before.insights };
+      await client.query(`UPDATE integrations.hub_connections SET settings = settings || $2::jsonb, updated_by = $3, updated_at = now() WHERE id = $1`, [row.id, JSON.stringify({ channel: after.channel, alertApprovals: after.approvals, alertSyncFailures: after.syncFailures, alertInsights: after.insights }), company.userId]);
       // Alerts start from now: what was already waiting is not sent again.
-      if (!row.cursors?.alertRequests) {
-        const seq = (await client.query<{ seq: string }>('SELECT coalesce(max(seq), 0)::text AS seq FROM inbox.requests')).rows[0]!.seq;
-        await client.query(`UPDATE integrations.hub_connections SET cursors = cursors || $2::jsonb WHERE id = $1`, [row.id, JSON.stringify({ alertRequests: seq, alertFailures: new Date().toISOString() })]);
-      }
+      const start: Record<string, string> = {};
+      if (!row.cursors?.alertRequests) start.alertRequests = (await client.query<{ seq: string }>('SELECT coalesce(max(seq), 0)::text AS seq FROM inbox.requests')).rows[0]!.seq;
+      if (!row.cursors?.alertFailures) start.alertFailures = new Date().toISOString();
+      if (!row.cursors?.alertInsights) start.alertInsights = await insightsStart(client);
+      if (Object.keys(start).length) await client.query(`UPDATE integrations.hub_connections SET cursors = cursors || $2::jsonb WHERE id = $1`, [row.id, JSON.stringify(start)]);
       await this.audit.record(client, { action: 'update', record: { type: 'connector', id: row.id, label: provider.name }, before, after });
     });
     return this.view(company, provider.id);
@@ -171,6 +185,7 @@ export class HubChatService implements OnModuleInit {
     };
     if (incoming.action) return this.decide(client, tenantId, row, provider, incoming, incoming.action, now, reply);
     const words = (incoming.text ?? '').trim().replace(/^\/whin\s*/i, '').split(/\s+/);
+    if (words[0]?.toLowerCase() === 'inbox' && words.length === 1) return this.inboxCount(client, tenantId, row, incoming, reply);
     if (words[0]?.toLowerCase() !== 'link' || !words[1]) {
       await reply(say('help', 'en'));
       return { received: 1, ignored: 1 };
@@ -191,6 +206,20 @@ export class HubChatService implements OnModuleInit {
     const company = (await client.query<{ name: string }>('SELECT display_name AS name FROM tenant.companies WHERE id = $1', [tenantId])).rows[0]?.name ?? '';
     await reply(say('linked', person.language, { name: person.name, company }));
     return { received: 1, linked: 1 };
+  }
+
+  /** "/whin inbox": how many requests wait for the linked person's own decision (as the Inbox counts them). */
+  private async inboxCount(client: pg.PoolClient, tenantId: string, row: ConnectionRow, incoming: Incoming, reply: (text: string) => Promise<void>): Promise<Counts> {
+    const link = (await client.query<{ user_id: string }>('SELECT user_id FROM integrations.chat_links WHERE connection_id = $1 AND chat_user_id = $2', [row.id, incoming.chatUserId])).rows[0];
+    const person = link ? await personOf(client, link.user_id) : null;
+    const company = link && person ? await companyOf(client, tenantId, link.user_id, person.name) : null;
+    if (!link || !person || !company) {
+      await reply(say('notLinked', person?.language ?? 'en'));
+      return { received: 1, refused: 1 };
+    }
+    const count = await this.inbox.count(company);
+    await reply(say('inbox', person.language, { count: String(count) }));
+    return { received: 1, answered: 1 };
   }
 
   private async decide(client: pg.PoolClient, tenantId: string, row: ConnectionRow, provider: ProviderDef, incoming: Incoming, action: { decision: Decision; token: string }, now: Date, reply: (text: string) => Promise<void>): Promise<Counts> {
@@ -283,12 +312,13 @@ export class HubChatService implements OnModuleInit {
         const cursors = (row.cursors ?? {}) as Record<string, string | null>;
         // The first time: start from now (no flood of old requests).
         const lastRequest = /^\d+$/.test(cursors.alertRequests ?? '') ? cursors.alertRequests! : (await client.query<{ seq: string }>('SELECT coalesce(max(seq), 0)::text AS seq FROM inbox.requests')).rows[0]!.seq;
-        const lastFailure = cursors.alertFailures && !Number.isNaN(Date.parse(cursors.alertFailures)) ? cursors.alertFailures : now.toISOString();
+        const lastFailure = cursors.alertFailures && TIME_TEXT.test(cursors.alertFailures) ? cursors.alertFailures : now.toISOString();
         const out: RemoteRecord[] = [];
         let nextRequest = lastRequest;
         let nextFailure = lastFailure;
         const requests = (await client.query<{ id: string; seq: string; title: string; requester_name: string; agent_name: string | null }>(
-          `SELECT id, seq::text, title, requester_name, agent_name FROM inbox.requests WHERE seq > $1::bigint AND status = 'awaiting_approval' ORDER BY seq LIMIT $2`,
+          // Notices addressed to one person (e.g. insight notices) are not channel approvals.
+          `SELECT id, seq::text, title, requester_name, agent_name FROM inbox.requests WHERE seq > $1::bigint AND status = 'awaiting_approval' AND recipient_id IS NULL ORDER BY seq LIMIT $2`,
           [lastRequest, ALERTS_PER_RUN],
         )).rows;
         for (const request of requests) {
@@ -298,22 +328,38 @@ export class HubChatService implements OnModuleInit {
           const actions = (['approve', 'reject'] as const).map((decision) => ({ decision, token: this.actionToken({ tenant: tenantId, connection: row.id, request: request.id, decision }, now) }));
           out.push(message('approval', settings.channel, null, say('waiting', 'en', { title: request.title, by }), actions, now, request.id));
         }
-        const failures = (await client.query<{ id: string; provider: string; error_code: string | null; finished_at: Date }>(
-          `SELECT r.id, c.provider, r.error_code, r.finished_at FROM integrations.hub_sync_runs r JOIN integrations.hub_connections c ON c.id = r.connection_id
-            WHERE r.status = 'failed' AND r.finished_at > $1 ORDER BY r.finished_at LIMIT $2`,
+        const failures = (await client.query<{ id: string; provider: string; error_code: string | null; finished_at: string }>(
+          `SELECT r.id, c.provider, r.error_code, r.finished_at::text AS finished_at FROM integrations.hub_sync_runs r JOIN integrations.hub_connections c ON c.id = r.connection_id
+            WHERE r.status = 'failed' AND r.finished_at > $1::timestamptz ORDER BY r.finished_at LIMIT $2`,
           [lastFailure, ALERTS_PER_RUN],
         )).rows;
         for (const failure of failures) {
-          nextFailure = failure.finished_at.toISOString();
+          nextFailure = failure.finished_at;
           if (!settings.syncFailures) continue;
           const name = this.hub.provider(failure.provider).name;
           out.push(message('sync_failed', settings.channel, null, say('syncFailed', 'en', { provider: name, reason: failure.error_code ?? 'error' }), [], now, failure.id));
+        }
+        // Insight alerts (M25-07): once each; a money figure is not posted to a shared channel (WD-280).
+        const lastInsight = /^[^|]+\|[0-9a-f-]{36}$/.test(cursors.alertInsights ?? '') && TIME_TEXT.test(cursors.alertInsights!.split('|')[0]!) ? cursors.alertInsights! : await insightsStart(client);
+        let nextInsight = lastInsight;
+        const [insightTime, insightId] = lastInsight.split('|');
+        const insights = (await client.query<{ id: string; metric: MetricKey; currency: string; day: string; value: string; low: string; high: string; direction: 'up' | 'down'; at: string }>(
+          // The time as Postgres text (microseconds), so the cursor never falls just before a sent alert.
+          `SELECT id, metric, currency, day::text, value::text, low::text, high::text, direction, created_at::text AS at FROM insights.anomalies
+            WHERE status = 'open' AND (created_at, id) > ($1::timestamptz, $2::uuid) ORDER BY created_at, id LIMIT $3`,
+          [insightTime, insightId, ALERTS_PER_RUN],
+        )).rows;
+        for (const insight of insights) {
+          nextInsight = `${insight.at}|${insight.id}`;
+          if (!settings.insights || !metricOf(insight.metric)) continue;
+          const text = metricOf(insight.metric)!.money ? anomalyHeadline(insight, 'en') : anomalyText(insight, 'en');
+          out.push(message('insight', settings.channel, null, say('insight', 'en', { text }), [], now, insight.id));
         }
         let sent = 0;
         if (out.length && row.mode === 'mock') sent = await new MockClient(client, provider.id, row.account_label ?? provider.name).push('messages', out);
         // Live: posting to Slack (chat.postMessage) or Teams (the bot's conversation) needs the owner's
         // sandbox workspace; it is not exercised here (WD-267), so nothing is marked as sent.
-        await client.query(`UPDATE integrations.hub_connections SET cursors = cursors || $2::jsonb WHERE id = $1`, [row.id, JSON.stringify({ alertRequests: nextRequest, alertFailures: nextFailure })]);
+        await client.query(`UPDATE integrations.hub_connections SET cursors = cursors || $2::jsonb WHERE id = $1`, [row.id, JSON.stringify({ alertRequests: nextRequest, alertFailures: nextFailure, alertInsights: nextInsight })]);
         if (sent) await this.audit.record(client, { action: 'send', actor: SYSTEM, record: { type: 'connector', id: row.id, label: provider.name }, after: { alerts: sent, channel: settings.channel } });
         total += sent;
       }
@@ -335,6 +381,11 @@ export class HubChatService implements OnModuleInit {
     const prepared = await this.database.inTenant(company.tenantId, async (client) => {
       const row = await this.connected(client, provider.id, false);
       if (row.mode !== 'mock') throw new ApiError(409, 'integration_mock_only');
+      // Only as oneself: the caller's own linked chat user, or one nobody has linked (to try "link"
+      // and "help"); never as another person's linked chat user. Buttons only as one's own link.
+      const linked = (await client.query<{ user_id: string }>('SELECT user_id FROM integrations.chat_links WHERE connection_id = $1 AND chat_user_id = $2', [row.id, chatUserId])).rows[0];
+      if (linked && linked.user_id !== company.userId) throw new ApiError(403, 'hub_chat_user_not_yours');
+      if (input.decision !== undefined && !linked) throw new ApiError(403, 'hub_chat_user_not_yours');
       let action: { decision: Decision; token: string } | null = null;
       if (input.decision !== undefined) {
         if ((input.decision !== 'approve' && input.decision !== 'reject') || typeof input.messageId !== 'string') throw ApiError.invalidFields([{ field: 'decision', code: 'field_invalid' }]);
@@ -374,7 +425,14 @@ function settingsOf(row: ConnectionRow | null): ChatSettings {
     channel: typeof settings.channel === 'string' && settings.channel ? settings.channel : null,
     approvals: settings.alertApprovals !== false,
     syncFailures: settings.alertSyncFailures !== false,
+    insights: settings.alertInsights !== false,
   };
+}
+
+/** Insight alerts start from the newest one there is (no flood of old ones). */
+async function insightsStart(client: pg.PoolClient): Promise<string> {
+  const last = (await client.query<{ at: string; id: string }>('SELECT created_at::text AS at, id FROM insights.anomalies ORDER BY created_at DESC, id DESC LIMIT 1')).rows[0];
+  return last ? `${last.at}|${last.id}` : '1970-01-01 00:00:00+00|00000000-0000-0000-0000-000000000000';
 }
 
 function codeHash(code: string): string {

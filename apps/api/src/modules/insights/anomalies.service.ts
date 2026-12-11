@@ -20,6 +20,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { showValue } from './answer.js';
 import { check, SENSITIVITIES, type Sensitivity } from './anomaly-rules.js';
+import { anomalyText } from './anomaly-text.js';
 import { InsightsService, mayAsk, mayUseMoney } from './insights.service.js';
 import { companyMembers } from './members.js';
 import { type Lang, metricOf, type MetricKey, type Plan, shiftDate } from './semantic-layer.js';
@@ -88,15 +89,7 @@ export class AnomaliesService implements OnModuleInit {
 
   /** The words of an alert in one language: "Leads on 2026-12-10: 20, usually 2 – 6 (up)." */
   private text(row: Pick<Row, 'metric' | 'currency' | 'day' | 'value' | 'low' | 'high' | 'direction'>, language: Lang) {
-    const metric = metricOf(row.metric)!;
-    const currency = row.currency || null;
-    const show = (value: string) => showValue(metric.unit === 'count' ? String(Math.round(Number(value))) : value, metric, currency);
-    const value = show(row.value);
-    const range = `${show(row.low)} – ${show(row.high)}`;
-    const name = metric.name[language];
-    if (language === 'ar') return `${name} يوم ${row.day}: ${value}، والمعتاد ${range} (${row.direction === 'up' ? 'أعلى' : 'أقل'} من المعتاد).`;
-    if (language === 'hi') return `${row.day} को ${name}: ${value}, आम तौर पर ${range} (सामान्य से ${row.direction === 'up' ? 'ज़्यादा' : 'कम'})।`;
-    return `${name} on ${row.day}: ${value}, usually ${range} (${row.direction === 'up' ? 'higher' : 'lower'} than usual).`;
+    return anomalyText(row, language);
   }
 
   private view(row: Row, language: Lang) {
