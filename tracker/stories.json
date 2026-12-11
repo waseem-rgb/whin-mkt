@@ -3232,7 +3232,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M21-03-merge-from-possible-matches-in-one-trans",
    "startedAt": "2026-12-11",
