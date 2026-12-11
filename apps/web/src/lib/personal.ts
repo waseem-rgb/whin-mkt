@@ -30,3 +30,16 @@ export type BlockPreview = {
 
 /** A rule kind or reason code as a message key part (keys have no underscores). */
 export const keyPart = (value: string) => value.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+// M26-02 offers and their slots.
+export type OfferKind = 'discount' | 'free_delivery' | 'product' | 'content';
+export const OFFER_KINDS: OfferKind[] = ['discount', 'free_delivery', 'product', 'content'];
+export type Offer = { id: string; brandId: string; slot: string; slotId: string; name: string; kind: OfferKind; costPct: number; code: string | null; content: Partial<Record<Language, BlockText>>; segmentId: string | null; position: number; status: Status };
+export type OfferSlot = { id: string; brandId: string; key: string; variable: string; controlPct: number };
+export type SlotLearning = {
+  slot: OfferSlot;
+  learningMin: number;
+  totals: { offerId: string; name: string; costPct: number; shown: number; bought: number; learning: boolean }[];
+  contexts: { context: string; offers: { offerId: string; shown: number; bought: number; rate: number | null; expected: number; share: number }[] }[];
+};
+export type OfferTry = { arm: 'personal' | 'control' | 'default'; context: string | null; offer: { id: string; name: string; code: string | null; costPct: number } | null; language: Language | null; text: BlockText | null };

@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { Block, PersonalOptions } from '@/lib/personal';
+import type { Block, Offer, PersonalOptions } from '@/lib/personal';
 import { WhinUiProviders } from '../whin-ui-providers';
-import { PersonalHome } from './personal-home';
+import { type PersonalData, PersonalHome } from './personal-home';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/personalise' }));
 
@@ -45,13 +45,16 @@ const block: Block = {
   ],
 };
 
+/** The other tabs, empty. */
+const rest: Omit<PersonalData, 'options' | 'blocks'> = { offers: { items: [], slots: [] } };
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Personalise › Content blocks (M26-01)', () => {
   it('lists blocks with their email variable, versions and control group; previews a person with why', async () => {
     const fetchMock = vi.fn(async () => answer(200, { version: { id: 'v1', name: 'Top customers', rule: { kind: 'clv_band', value: 'top' } }, arm: 'personal', reason: { code: 'rule_fits', rule: { kind: 'clv_band', value: 'top' } }, language: 'en', text: { title: 'For you', text: 'Thanks', button: null, url: null, imageUrl: null }, person: { profiling: true, clvBand: 'top', discountBand: null, favourite: null, bestChannel: null, nextPurchase: null, language: 'en' } }));
     vi.stubGlobal('fetch', fetchMock);
-    renderIn('en', <PersonalHome data={{ options, blocks: [block] }} />);
+    renderIn('en', <PersonalHome data={{ options, blocks: [block], ...rest }} />);
     expect(screen.getByText('{{block_hero}}')).toBeTruthy();
     expect(screen.getByText('Top customers · Everyone')).toBeTruthy();
     expect(screen.getByText('10% see the default')).toBeTruthy();
@@ -66,7 +69,7 @@ describe('Personalise › Content blocks (M26-01)', () => {
   it('makes a block: versions in order with the default last, saved with its key', async () => {
     const fetchMock = vi.fn(async () => answer(201, { ...block, id: 'k2', key: 'promo', variable: '{{block_promo}}', name: 'Promo', status: 'draft' }));
     vi.stubGlobal('fetch', fetchMock);
-    renderIn('en', <PersonalHome data={{ options, blocks: [] }} />);
+    renderIn('en', <PersonalHome data={{ options, blocks: [], ...rest }} />);
     expect(screen.getByText('No content blocks yet')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'New content block' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Promo' } });
@@ -82,8 +85,32 @@ describe('Personalise › Content blocks (M26-01)', () => {
   });
 
   it('Arabic: right to left texts', () => {
-    renderIn('ar', <PersonalHome data={{ options, blocks: [block] }} />);
+    renderIn('ar', <PersonalHome data={{ options, blocks: [block], ...rest }} />);
     expect(screen.getAllByText('كتل المحتوى').length).toBeGreaterThan(0);
     expect(screen.getAllByText('مباشر').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Personalise › Offers (M26-02)', () => {
+  const offer: Offer = { id: 'o1', brandId: 'b1', slot: 'checkout', slotId: 's9', name: '10% off', kind: 'discount', costPct: 10, code: 'SAVE10', content: { en: { title: '10% off', text: 'Today', button: null, url: null, imageUrl: null } }, segmentId: null, position: 0, status: 'live' };
+  const slot = { id: 's9', brandId: 'b1', key: 'checkout', variable: '{{offer_checkout}}', controlPct: 10 };
+
+  it('shows the slot with its variable; what it has learnt says still learning; tries a person', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes('/learning')
+        ? answer(200, { slot, learningMin: 30, totals: [{ offerId: 'o1', name: '10% off', costPct: 10, shown: 12, bought: 2, learning: true }], contexts: [{ context: 'top|high', offers: [{ offerId: 'o1', shown: 12, bought: 2, rate: 0.1667, expected: 0.12, share: 1 }] }] })
+        : answer(200, { arm: 'personal', context: 'top|high', offer: { id: 'o1', name: '10% off', code: 'SAVE10', costPct: 10 }, language: 'en', text: { title: '10% off', text: 'Today', button: null, url: null, imageUrl: null } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <PersonalHome data={{ options, blocks: [], ...rest, offers: { items: [offer], slots: [slot] } }} initialTab="offers" />);
+    expect(screen.getByText('{{offer_checkout}}')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'What it has learnt' }));
+    await waitFor(() => expect(screen.getByText('Still learning')).toBeTruthy());
+    expect(screen.getByText('10% off: 12 got it, 2 bought (16.7%); now chosen 100% of the time')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try for a person' }));
+    fireEvent.change(screen.getByLabelText('Person (email or contact ID)'), { target: { value: 'asha@example.in' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show what they get' }));
+    await waitFor(() => expect(screen.getByText('Personalised')).toBeTruthy());
+    expect(String((fetchMock.mock.calls.at(-1) as unknown[])[0])).toContain('/v1/personal/slots/s9/try?contact=asha%40example.in');
   });
 });

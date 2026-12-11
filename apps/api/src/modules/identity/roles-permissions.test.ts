@@ -224,7 +224,9 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/public/cdp/in-app-event',
         // M26: the SDK's personalisation calls (the brand's write key; public keys only for their own visitor).
         'OPTIONS /v1/public/cdp/block',
+        'OPTIONS /v1/public/cdp/offer',
         'POST /v1/public/cdp/block',
+        'POST /v1/public/cdp/offer',
         // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
         'POST /v1/public/connector-webhooks/:connectionId',
         // M22-09: the public API v1: an API key in the Authorization header, checked per call.

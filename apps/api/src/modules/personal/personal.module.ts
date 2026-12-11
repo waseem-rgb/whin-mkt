@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BlocksService } from './blocks.service.js';
 import { DecisionsService } from './decisions.service.js';
+import { OffersService } from './offers.service.js';
 import { PersonalController, PublicPersonalController } from './personal.controller.js';
 import { PersonalSendService } from './personal-send.service.js';
 
@@ -12,7 +13,7 @@ import { PersonalSendService } from './personal-send.service.js';
  */
 @Module({
   controllers: [PersonalController, PublicPersonalController],
-  providers: [DecisionsService, BlocksService, PersonalSendService],
+  providers: [DecisionsService, BlocksService, OffersService, PersonalSendService],
   exports: [PersonalSendService],
 })
 export class PersonalModule {}
