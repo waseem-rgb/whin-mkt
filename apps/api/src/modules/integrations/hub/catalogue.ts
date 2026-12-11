@@ -315,7 +315,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: 'slack',
     location: 'us',
     oauth: { authorizeUrl: 'https://slack.com/oauth/v2/authorize', tokenUrl: 'https://slack.com/api/oauth.v2.access', scopes: ['chat:write', 'commands', 'channels:read'] },
-    ready: false,
+    ready: true,
   },
   {
     id: 'teams',
@@ -327,7 +327,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: 'teams',
     location: 'unknown',
     oauth: { authorizeUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', scopes: ['ChannelMessage.Send', 'offline_access'] },
-    ready: false,
+    ready: true,
   },
 ];
 
