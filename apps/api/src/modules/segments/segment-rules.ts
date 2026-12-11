@@ -67,7 +67,18 @@ export type EventCondition = {
   from?: string;
   to?: string;
   amountAtLeast?: string;
+  /** M21-06: a minute window (1–1,440): the segment becomes real-time. Not with lastDays / from / to. */
+  lastMinutes?: number;
+  /** M21-06: page views (page_view, page_visit) whose path starts with this (lower case, "/…"). */
+  pathStartsWith?: string;
+  /** M21-06: website / app / Events API events (site_event) with this name. */
+  name?: string;
+  /** M21-06: a property of the event (props.key) equals the value (compared as text). */
+  property?: { key: string; value: string | number | boolean };
 };
+/** M21-06: the timeline types a path / name / property refers to. */
+export const PAGE_EVENTS = ['page_view', 'page_visit'] as const;
+export const REALTIME_MAX_MINUTES = 1440;
 export type ConsentCondition = { type: 'consent'; purpose: SegmentPurpose; status: (typeof CONSENT_RULE_STATES)[number] };
 export type MemberCondition = { type: 'member'; of: string; member: boolean };
 /**
@@ -152,6 +163,15 @@ export const RULES_SCHEMA = {
               from: { type: 'string', pattern: DATE },
               to: { type: 'string', pattern: DATE },
               amountAtLeast: { type: 'string', pattern: '^\\d{1,14}(\\.\\d{1,4})?$' },
+              lastMinutes: { type: 'integer', minimum: 1, maximum: REALTIME_MAX_MINUTES },
+              pathStartsWith: { type: 'string', pattern: '^/[^\\s]{0,199}$' },
+              name: { type: 'string', minLength: 1, maxLength: 80 },
+              property: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['key', 'value'],
+                properties: { key: { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_.-]{0,39}$' }, value: { oneOf: [{ type: 'string', maxLength: 200 }, { type: 'number' }, { type: 'boolean' }] } },
+              },
             },
           },
         },
@@ -341,6 +361,11 @@ function checkCondition(rule: Condition, context: RulesContext): ConditionProble
     }
     case 'event': {
       if (rule.lastDays !== undefined && (rule.from !== undefined || rule.to !== undefined)) return 'field_invalid';
+      // A minute window replaces the day window; a path is for page views, a name for site events.
+      if (rule.lastMinutes !== undefined && (rule.lastDays !== undefined || rule.from !== undefined || rule.to !== undefined)) return 'field_invalid';
+      if (rule.pathStartsWith !== undefined && !(PAGE_EVENTS as readonly string[]).includes(rule.event)) return 'field_invalid';
+      if (rule.name !== undefined && rule.event !== 'site_event') return 'field_invalid';
+      if (rule.property !== undefined && rule.event !== 'site_event' && !(PAGE_EVENTS as readonly string[]).includes(rule.event)) return 'field_invalid';
       if ((rule.from !== undefined && !isDate(rule.from)) || (rule.to !== undefined && !isDate(rule.to))) return 'field_invalid';
       if (rule.from && rule.to && rule.from > rule.to) return 'field_invalid';
       return null;
@@ -485,6 +510,14 @@ function eventSql(rule: EventCondition, params: Params, tzParam: () => string, c
   if (rule.lastDays) where.push(`e.occurred_at >= ${dayStart(`${today(tzParam())} - ${params.p(rule.lastDays, '::int')}`, tzParam())}`);
   if (rule.from) where.push(`e.occurred_at >= ${dayStart(params.p(rule.from, '::date'), tzParam())}`);
   if (rule.to) where.push(`e.occurred_at < ${dayStart(`${params.p(rule.to, '::date')} + 1`, tzParam())}`);
+  // M21-06: real-time parts (minute window, page path, event name and property).
+  if (rule.lastMinutes) where.push(`e.occurred_at >= now() - make_interval(mins => ${params.p(rule.lastMinutes, '::int')})`);
+  if (rule.pathStartsWith) {
+    const prefix = params.p(rule.pathStartsWith.toLowerCase());
+    where.push(`left(lower(coalesce(e.summary ->> 'page', '')), length(${prefix})) = ${prefix}`);
+  }
+  if (rule.name) where.push(`lower(e.summary ->> 'event') = lower(${params.p(rule.name)})`);
+  if (rule.property) where.push(`(e.summary -> 'props' ->> ${params.p(rule.property.key)}) = ${params.p(String(rule.property.value))}`);
   const atLeast = rule.atLeast ?? 1;
   let sql: string;
   if (atLeast === 1 && !rule.amountAtLeast) sql = `EXISTS (SELECT 1 FROM contacts.events e WHERE ${where.join(' AND ')})`;
@@ -608,6 +641,22 @@ export function compileRules(rules: RuleDocument, context: CompileContext, param
     return `(${parts.join(node.op === 'and' ? ' AND ' : ' OR ')})`;
   };
   return group(rules.root);
+}
+
+/** M21-06: a segment is real-time when any condition has a minute window. */
+export function isRealtime(rules: RuleDocument | null): boolean {
+  const walk = (group: RuleGroup): boolean => group.rules.some((rule) => ('op' in rule ? walk(rule) : rule.type === 'event' && rule.lastMinutes !== undefined));
+  return rules ? walk(rules.root) : false;
+}
+
+/**
+ * M21-06: whether people can JOIN a real-time segment just because time passes ("did not view
+ * /pricing in the last 10 minutes"): then the expiry check rebuilds the whole segment, otherwise
+ * it re-checks only the members (who leave when their window passes).
+ */
+export function joinsByTime(rules: RuleDocument | null): boolean {
+  const walk = (group: RuleGroup): boolean => group.rules.some((rule) => ('op' in rule ? walk(rule) : rule.type === 'event' && rule.lastMinutes !== undefined && !rule.did));
+  return rules ? walk(rules.root) : false;
 }
 
 /** Contacts that can ever be in an audience: active, not merged, not erased (tombstoned). */

@@ -90,3 +90,12 @@ accepts an optional `origin` (`manual`, `duplicates`). Modules that keep per-per
 (subscriber `cdp.accounts`); scores are recomputed on member changes and by the 6-hourly loop
 `cdp.accounts.score`. Segments accept `{type:"account", inAccount?, scoreAtLeast?, scoreAtMost?,
 industry?, size?, role?}`.
+
+## Real-time segments (M21-06)
+
+Event conditions take `lastMinutes` (1–1,440), `pathStartsWith` (page views), `name` and
+`property: {key, value}` (site events). A segment with a minute window has `realtime: true`; people
+join through the event-log subscriber `segments.realtime` and leave through the 15-second loop
+`segments.realtime-expiry` (WD-255). Joining and leaving publish `segment.entered` / `segment.left`.
+`GET /v1/segments/{id}/realtime` (segments:view) gives members now, joins and leaves in the last
+hour and the event-to-membership latency (p50 / p95 over 24 hours).

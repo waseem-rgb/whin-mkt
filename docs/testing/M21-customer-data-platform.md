@@ -102,6 +102,22 @@ Result: Pending
 | 5.10 | As the owner, **Delete account**, confirm. Check **Settings → Audit log**. | The account is gone; the contacts stay. The audit log shows the account and member changes. | | |
 | 5.11 | Switch to Arabic and Hindi. | The Accounts list, account page and committee roles are translated; Arabic is right to left. | | |
 
+## M21-06 · Real-time segments
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | Set up website tracking (Settings → Website tracking) with the script on a test page, or a JavaScript data source (M21-01). Make sure a contact with **email consent given** is identified on it (fill the site's form or send an identify). | The contact's timeline shows their page views. | | |
+| 6.2 | **Audience → Segments → New segment**. Condition **Viewed a page (website or app)**, Did, **In the last minutes** 10, **Page path starts with** `/pricing`. Save. | The segment shows the **Real-time** chip and a **Real-time** card (members now 0). In the Segments list it has a Real-time chip. | | |
+| 6.3 | As the identified contact, open `/pricing` on the test page. Watch the segment page. | Within a few seconds (the card refreshes every 15 seconds; reload to see it at once) Members now is 1 and Joined in the last hour is 1. "Event to membership" shows a median and a 95th percentile under 5 s. The contact's timeline shows "Joined segment". | | |
+| 6.4 | Open `/blog` as another identified contact, and `/pricing` as a contact without email consent. | Neither joins. | | |
+| 6.5 | Wait 10 minutes after the `/pricing` view. | Within 15 seconds of the window passing the contact leaves: Members now 0, Left in the last hour 1, "Left segment" on the timeline. | | |
+| 6.6 | Make a journey that starts on **segment join** of this segment (M09) and repeat step 6.3 with a new view. | The contact is enrolled in the journey right after joining. | | |
+| 6.7 | New segment with **Website, app or Events API event**, **Event name** `trial_started`, **Property** `plan` = `pro`, last 30 minutes. Send a track event `trial_started` with property `plan: pro` for an identified person from the data source (as in M21-01 step 1.4). | The preview counts the person. | | |
+| 6.8 | Try **In the last minutes** 2000. | Refused (1 to 1,440). | | |
+| 6.9 | Edit the segment and clear the minutes. Save. | The Real-time chip and card go away. | | |
+| 6.10 | As the viewer, open the real-time segment. | The page and its Real-time card are visible read-only. | | |
+| 6.11 | Switch to Arabic and Hindi. | The new fields, the chip and the card are translated; Arabic is right to left. | | |
+
 ---
 
 ## Matrix checks (UI stories)
@@ -114,6 +130,7 @@ Result: Pending
 | Contact → Merge history | | | | | | | | |
 | Audience → Accounts | | | | | | | | |
 | Account page | | | | | | | | |
+| Segment → Real-time card and minute-window fields | | | | | | | | |
 
 ## Sign-off
 
