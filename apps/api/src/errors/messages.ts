@@ -3492,6 +3492,22 @@ const MESSAGES = {
     ar: 'النص يخالف قواعد العلامة (كلمات محظورة أو ادعاءات غير مثبتة). أصلحه أولًا.',
     hi: 'टेक्स्ट ब्रांड के नियम तोड़ता है (प्रतिबंधित शब्द या बिना सबूत के दावे)। पहले ठीक करें।',
   },
+  // M23-11 campaign kit
+  studio_kit_short: {
+    en: 'The campaign kit cannot start: something it needs is short. Nothing was made.',
+    ar: 'لا يمكن بدء حزمة الحملة: ينقصها شيء تحتاجه. لم يُنشأ شيء.',
+    hi: 'कैंपेन किट शुरू नहीं हो सकती: इसकी ज़रूरत की कोई चीज़ कम है। कुछ नहीं बनाया गया।',
+  },
+  studio_kit_not_retryable: {
+    en: 'Only an item that failed or timed out can be tried again.',
+    ar: 'يمكن إعادة محاولة العنصر الذي فشل أو انتهت مهلته فقط.',
+    hi: 'सिर्फ़ वही आइटम दोबारा आज़माया जा सकता है जो विफल हुआ या जिसका समय ख़त्म हुआ।',
+  },
+  studio_kit_item_failed: {
+    en: 'The Content agent could not write a draft that passes the checks. Try again.',
+    ar: 'لم يتمكن وكيل المحتوى من كتابة مسودة تجتاز الفحوصات. حاول مرة أخرى.',
+    hi: 'कंटेंट एजेंट जाँच पास करने वाला ड्राफ़्ट नहीं लिख सका। फिर से कोशिश करें।',
+  },
   // M23-10 auto-accessibility
   studio_alt_undo_expired: {
     en: 'It is too late to undo: Undo is possible for 30 seconds.',

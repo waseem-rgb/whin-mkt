@@ -148,7 +148,7 @@ export class StudioA11yService {
     if (piece.status === 'archived') throw new ApiError(409, 'studio_piece_archived');
     const brand = await this.writer.brandFor(company, piece.brand_id);
     await this.agents.ensureDailyRoom(company, 'content', 1);
-    await this.agents.ensureFeature(company, 'content', 'studio.write');
+    await this.agents.ensureFeature(company, 'content', 'studio.fix');
     const text = textsOf(piece.kind, piece.body).filter(Boolean).join('\n').slice(0, 3000);
     const long = sentencesOf(text).filter((sentence) => sentence.split(/\s+/).length > LONG_SENTENCE).length;
     const storedBrief = await this.agents.maskForStorage(company, { goal: `Shorter sentences for "${piece.name}"`.slice(0, 200) });

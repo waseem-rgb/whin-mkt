@@ -230,3 +230,28 @@ export type A11yFix = 'shorten' | 'contrast' | 'captions' | 'alt';
 export type A11yResult = { check: string; status: A11yStatus; code: string; params?: Record<string, string | number>; fix?: A11yFix };
 export type A11yReport = { status: A11yStatus; results: A11yResult[] };
 export const A11Y_TONE = { pass: 'success', warn: 'warning', fail: 'error' } as const;
+
+// ------------------------------------------------------------ M23-11 campaign kit
+
+export type KitItemStatus = 'queued' | 'running' | 'ready' | 'failed' | 'timed_out';
+export type KitStatus = 'running' | 'ready' | 'partial' | 'failed';
+export type KitItem = { key: string; status: KitItemStatus; result: Record<string, unknown>; error: string | null; attempts: number; startedAt: string | null; finishedAt: string | null };
+export type Kit = {
+  id: string;
+  brandId: string;
+  brandName: string;
+  name: string;
+  language: string;
+  brief: { goal: string; audience: string; offer: string; keyPoints: string };
+  status: KitStatus;
+  estimate: string;
+  startedAt: string;
+  finishedAt: string | null;
+  elapsedMs: number | null;
+  deadlineMs: number;
+  createdBy: string;
+  items: KitItem[];
+  can: { retry: boolean };
+};
+export type KitSummary = { id: string; name: string; brandName: string; language: string; status: KitStatus; ready: number; total: number; startedAt: string; elapsedMs: number | null; createdBy: string };
+export const KIT_STATUS_TONE = { queued: 'neutral', running: 'info', ready: 'success', partial: 'warning', failed: 'error', timed_out: 'warning' } as const;

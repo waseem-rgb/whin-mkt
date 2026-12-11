@@ -6,6 +6,7 @@ import { ImagesTab } from '@/components/studio/images-tab';
 import { VideosTab } from '@/components/studio/videos-tab';
 import { BestContentTab } from '@/components/studio/best-content-tab';
 import { ScoresTab } from '@/components/studio/scores-tab';
+import { KitsTab } from '@/components/studio/kits-tab';
 import { VariantsTab } from '@/components/studio/variants-tab';
 import { VoicesTab } from '@/components/studio/voices-tab';
 import { PiecesTab } from '@/components/studio/pieces-tab';
@@ -14,7 +15,7 @@ import { StudioHome } from '@/components/studio/studio-home';
 import { getI18n } from '@/i18n/server';
 import { can } from '@/lib/permissions';
 import { loadSession, serverGet } from '@/lib/request-context';
-import { type Media, type MediaSetup, type Piece, queryString, type MemoryView, type ScoreModels, type StudioOverview, type VariantSetSummary } from '@/lib/studio';
+import { type Media, type MediaSetup, type Piece, queryString, type KitSummary, type MemoryView, type ScoreModels, type StudioOverview, type VariantSetSummary } from '@/lib/studio';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
     serverGet<MediaSetup>('/v1/studio/media/setup'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=image'),
   ]);
-  const [videos, voices, scripts, variants, readyPieces, memory, scores] = await Promise.all([
+  const [videos, voices, scripts, variants, readyPieces, memory, scores, kits] = await Promise.all([
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=video'),
     serverGet<{ items: Media[] }>('/v1/studio/media?kind=voice'),
     serverGet<{ items: Piece[] }>('/v1/studio/pieces?kind=video_script'),
@@ -40,6 +41,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
     serverGet<{ items: Piece[] }>('/v1/studio/pieces?status=ready'),
     serverGet<MemoryView>('/v1/studio/memory'),
     serverGet<ScoreModels>('/v1/studio/scores'),
+    serverGet<{ items: KitSummary[]; can: { make: boolean } }>('/v1/studio/kits'),
   ]);
   if (!overview || !setup) return <ErrorState title={t('studio.loadFailed')} />;
   const timeZone = session.company?.timeZone ?? 'UTC';
@@ -48,6 +50,7 @@ export default async function StudioPage(props: { searchParams: Promise<Record<s
       initialTab={text('tab')}
       tabs={[
         { id: 'pieces', content: <PiecesTab overview={overview} pieces={pieces?.items ?? []} query={query} timeZone={timeZone} /> },
+        { id: 'kits', content: <KitsTab overview={overview} items={kits?.items ?? []} canMake={kits?.can.make ?? false} timeZone={timeZone} /> },
         { id: 'products', content: <ProductsTab overview={overview} grouping={session.company?.numberFormat ?? 'international'} /> },
         { id: 'variants', content: <VariantsTab overview={overview} items={variants?.items ?? []} pieces={readyPieces?.items ?? []} timeZone={timeZone} /> },
         { id: 'memory', content: <BestContentTab view={memory} timeZone={timeZone} /> },

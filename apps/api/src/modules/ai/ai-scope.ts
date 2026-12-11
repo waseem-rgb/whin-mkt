@@ -88,6 +88,14 @@ export async function countUse(db: Pick<pg.Pool, 'query'>, company: CompanyConte
   if (rows[0]!.count > AI_LIMITS[feature]) throw new ApiError(429, code);
 }
 
+/** M23-11: how many uses of a feature the person has left in the window (nothing is counted). */
+export async function peekUse(db: Pick<pg.Pool, 'query'>, company: CompanyContext, feature: AiFeature): Promise<number> {
+  const { rows } = await db.query<{ count: number; last_request: string }>('SELECT count, last_request FROM identity.rate_limits WHERE key = $1', [`ai:${feature}:${company.tenantId}:${company.userId}`]);
+  const row = rows[0];
+  if (!row || Number(row.last_request) <= Date.now() - AI_LIMITS.windowMs) return AI_LIMITS[feature];
+  return Math.max(0, AI_LIMITS[feature] - row.count);
+}
+
 /** Tests and the evaluation only: forget every AI feature count. */
 export async function resetAiLimits(db: Pick<pg.Pool, 'query'>): Promise<void> {
   await db.query(`DELETE FROM identity.rate_limits WHERE key LIKE 'ai:%'`);

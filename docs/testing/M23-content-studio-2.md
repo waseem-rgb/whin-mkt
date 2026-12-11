@@ -188,8 +188,23 @@ Before: the server uses practice voices (`MEDIA_VOICE_PROVIDER=practice`, the de
 | 10.5 | Press **Accept**. Then press **Undo** in the message within 30 seconds. | Accepted, then back to the suggestion. After 30 seconds Undo is no longer possible. | | |
 | 10.6 | Press **Change**. | One field per language (English, العربية, हिन्दी, and the content's language when it is another). Save: the card says "Written by a person"; the preview's alt text is yours (check with a screen reader). | | |
 | 10.7 | **Dismiss** the alt text. | Alt text **Fail** with **Suggest alt text**; pressing it brings a new suggestion. | | |
-| 10.8 | Edit an image and set the overlay colour very close to the background (e.g. pale grey on a light picture). | Text contrast **Fail** "…{ratio}:1; at least 4.5:1 is needed…". Press **Fix contrast**: a new image opens with readable text in a brand colour (or black/white) and contrast **Pass**; the original is unchanged. | | |
+| 10.8 | Edit an image and set the overlay colour very close to the background (e.g. pale grey on a light picture). | Text contrast **Fail** "The text contrast is 1.20:1; at least 4.5:1 is needed…" (your figure may differ). Press **Fix contrast**: a new image opens with readable text in a brand colour (or black/white) and contrast **Pass**; the original is unchanged. | | |
 | 10.9 | **Videos**: make a video from a video script with spoken lines; when ready open it. | Captions **Warn** "Captions are drawn on the video; add a captions track…". Press **Add captions track**: Captions **Pass**; the files list has a captions (.vtt) file and the player offers captions. | | |
 | 10.10 | As the owner open **Settings → Audit log**. | Entries for each alt text decision, undo and fix. | | |
 | 10.11 | Sign in as the viewer. | The Accessibility card is visible but has no fix buttons; the alt text has no Accept/Change/Dismiss. | | |
 | 10.12 | Arabic, phone width, dark mode. | The cards read right to left; the Arabic alt text field reads right to left; status chips show words, not colour alone. | | |
+
+## M23-11 · One-click multi-channel campaign kit in under 60 seconds
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 11.1 | As the marketer open **Content → Studio → Campaign kit** and press **Make campaign kit**. Brand Lotus Home, English, Goal "Launch the winter linen range", Offer "20% off this week", Key points "Soft washed linen / Warm winter colours / Free delivery over AED 200" (one per line). Press **Make campaign kit**. | "The campaign kit is being made." A panel opens listing Email, Landing page, WhatsApp, SMS, Push, Hero image, Carousel (4 cards) and Reel, each **Waiting** or **Making**, changing to **Ready** as they finish. | | |
+| 11.2 | Wait until it finishes. | "8 of 8 ready" and "Made in N s" with N under 60. Each item shows **Brand check** and **Accessibility** chips; Email, WhatsApp and SMS show a predicted click rate or "No predicted clicks yet…". | | |
+| 11.3 | **Open** the email, then the SMS. | Both are **Draft** templates with the AI chip; nothing was submitted, approved or sent. | | |
+| 11.4 | **Open** the hero image. | Its files list has 10 ad sizes besides the original. The carousel shows its four captions; the reel opens as a ready video. | | |
+| 11.5 | As the owner set the Content agent's daily actions to 2; as the marketer press **Make campaign kit** again. | Refused before anything starts: "The kit cannot start. What is short:" with the daily action cap line (and any other shortage). No new kit appears. Put the cap back. | | |
+| 11.6 | (Developer) Stop the image provider (`MEDIA_IMAGE_PROVIDER=off`, restart the API) and make a kit. | Refused up front: "Image generation is off or not set up on this server." | | |
+| 11.7 | If an item shows **Failed** or **Timed out**, press **Retry** on it. | The item goes back to **Waiting**/**Making** and then **Ready**; the attempt count goes up. | | |
+| 11.8 | As the owner open **Settings → Audit log**. | A "studio kit" entry when it was made (with the estimate) and one when it finished (ready count), one per retry, plus each template's and image's own entries. | | |
+| 11.9 | Sign in as the viewer. | Kits are listed and open; no **Make campaign kit** or **Retry**. | | |
+| 11.10 | Arabic, phone width, dark mode. | The tab and panel read right to left; chips wrap; status chips show words, not colour alone. | | |

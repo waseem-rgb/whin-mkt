@@ -283,6 +283,26 @@ export class AiGateway implements OnModuleInit {
     return id;
   }
 
+  /**
+   * M23-11: before a campaign kit starts — the month's budget left, and an estimate for `calls`
+   * model calls (the dearest provider of the chain, a full prompt and answer each).
+   */
+  async kitRoom(tenantId: string, calls: number): Promise<{ left: string; text: string }> {
+    const chain = this.holder.chain();
+    const each = chain.filter((provider) => provider.id !== 'off').map((provider) => toMicros(costOf(provider.id, provider.model, 4000, 1500)));
+    const text = fromMicros((each.length ? each.reduce((a, b) => (a > b ? a : b)) : 0n) * BigInt(Math.max(0, calls)));
+    return this.database.inTenant(tenantId, async (client) => {
+      const facts = await this.settings.companyFacts(client, tenantId);
+      const company = await this.settings.company(client);
+      const { rows } = await client.query<{ used: string }>(
+        `SELECT coalesce(sum(cost), 0)::text AS used FROM ai.calls WHERE created_at >= (date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1)`,
+        [facts.timeZone],
+      );
+      const left = toMicros(company.monthlyBudget) - toMicros(rows[0]!.used);
+      return { left: fromMicros(left > 0n ? left : 0n), text };
+    });
+  }
+
   /** M23-03: the media call's outcome and its real price (0 when the provider failed before charging). */
   async settleSpend(tenantId: string, id: string, result: { ok: boolean; cost: string; latencyMs: number }): Promise<void> {
     await this.database.inTenant(tenantId, (client) =>

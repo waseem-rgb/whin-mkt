@@ -526,7 +526,7 @@ export class StudioMediaService {
   }
 
   /** POST /v1/studio/media/:id/formats: every ad format, exact in pixels, each with the AI mark when AI made it. */
-  async formats(company: CompanyContext, id: string) {
+  async formats(company: CompanyContext, id: string, only: readonly AdFormat[] = AD_FORMAT_KEYS) {
     if (!can(company, 'content:edit')) throw ApiError.forbidden();
     const row = await this.database.inTenant(company.tenantId, (client) => this.findRow(client, company, id));
     if (row.kind !== 'image') throw new ApiError(409, 'studio_media_not_image');
@@ -539,7 +539,7 @@ export class StudioMediaService {
       const logo = spec.logo !== 'none' ? await this.logoBytes(client, kit.logoAssetId) : null;
       const baseMeta = await sharp(base.data).metadata();
       const small: AdFormat[] = [];
-      for (const format of AD_FORMAT_KEYS) {
+      for (const format of only) {
         const [w, h] = AD_FORMATS[format];
         if ((baseMeta.width ?? 0) < w || (baseMeta.height ?? 0) < h) small.push(format);
         const sized = await toFormat(base.data, format);
@@ -547,7 +547,7 @@ export class StudioMediaService {
         const made = await compose(sized, { overlay: h >= 100 ? spec.overlay : null, logo: logo && h >= 90 ? { data: logo, position: spec.logo } : null, aiMark: row.ai, direction: directionOf(spec.language ?? 'en') });
         await this.storeFile(client, row.id, format, made.data, w, h);
       }
-      await this.audit.record(client, { action: 'update', record: { type: 'studio_media', id: row.id, label: row.name }, after: { formats: AD_FORMAT_KEYS.length, upscaled: small.join(', ') || null } });
+      await this.audit.record(client, { action: 'update', record: { type: 'studio_media', id: row.id, label: row.name }, after: { formats: only.length, upscaled: small.join(', ') || null } });
       return { ...this.out(row, company), files: await this.files(client, row.id), upscaled: small };
     });
   }
