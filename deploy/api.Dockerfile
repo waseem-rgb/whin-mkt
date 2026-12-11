@@ -20,6 +20,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY apps/api apps/api
 # The API's type check includes test/cdp-sdk.e2e.test.ts, which imports the SDK source (M21-02).
 COPY packages/cdp-sdk/src packages/cdp-sdk/src
+# The API's type check also includes hub/sdk-conformance.test.ts, which imports the connector SDK source (M22-10).
+COPY packages/connector-sdk/src packages/connector-sdk/src
 RUN pnpm --filter @whin-mkt/api build
 # Production dependencies only, in a self-contained folder (no workspace links: the API has none).
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
