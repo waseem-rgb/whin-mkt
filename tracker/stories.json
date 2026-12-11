@@ -312,7 +312,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "Predictions computed in-house on the company's own data, each explainable and honest about its accuracy: customer lifetime value (BG/NBD + Gamma-Gamma), next purchase date, product affinity, discount sensitivity, best channel per person, revenue forecasts for quarters and campaigns, lookalike audiences from top customers, plain-language SHAP-style explanations, predictions as segment filters and journey conditions, and accuracy measured on a holdout. A model with too little data refuses to predict and says what is missing. Only people with profiling consent are predicted.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M24-review.md",
    "handTest": "docs/testing/M24-predictive-2.md",
    "closedAt": null
