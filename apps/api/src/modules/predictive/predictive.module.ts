@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AutopilotModule } from '../autopilot/autopilot.module.js';
 import { SegmentsModule } from '../segments/segments.module.js';
+import { ExplainService } from './explain.service.js';
 import { ForecastService } from './forecast.service.js';
 import { LookalikesService } from './lookalikes.service.js';
 import { PredictionsController } from './predictive.controller.js';
@@ -14,7 +15,7 @@ import { PredictiveService } from './predictive.service.js';
 @Module({
   imports: [AutopilotModule, SegmentsModule],
   controllers: [PredictionsController],
-  providers: [PredictiveService, LookalikesService, ForecastService],
+  providers: [PredictiveService, LookalikesService, ForecastService, ExplainService],
   exports: [PredictiveService],
 })
 export class PredictiveModule {}

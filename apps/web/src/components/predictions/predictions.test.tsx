@@ -215,3 +215,33 @@ describe('Best channel (M24-05)', () => {
     expect(screen.getByText('واتساب: تجاوب مع 4 من 6')).toBeTruthy();
   });
 });
+
+describe('Why? (M24-06)', () => {
+  it('explains the churn score and lifetime value with signed shares, in English', async () => {
+    const why = {
+      profilingConsent: true,
+      conversion: null,
+      churn: { method: 'trained', result: 72, reference: 30, shares: [{ input: 'daysSincePurchase', value: 400, reference: null, amount: 35.5 }, { input: 'clicks90', value: 0, reference: null, amount: 6.5 }] },
+      clv: { currency: 'INR', result: '84000.00', reference: '20000.00', shares: [{ input: 'purchases', value: 9, reference: 2, amount: '70000.00' }, { input: 'weeksSinceLast', value: 30, reference: 12, amount: '-6000.00' }] },
+      nextPurchase: { result: -12, reference: 20, shares: [{ input: 'daysSinceLast', value: 70, reference: 25, amount: -32 }] },
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, why)));
+    const predictions: ContactPredictions = { profilingConsent: true, models: { clv: 'fitted' }, clv: null };
+    renderIn('en', <ContactPredictionsCard contactId="c1" predictions={predictions} timeZone="Asia/Kolkata" grouping="international" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Why?' }));
+    expect(await screen.findByText('Risk of leaving 72 (the average person: 30). What moved it:')).toBeTruthy();
+    expect(screen.getByText('+35.5 points')).toBeTruthy();
+    expect(screen.getByText('Days since the last purchase')).toBeTruthy();
+    expect(screen.getByText('Repeat purchases: 9 (typical 2)')).toBeTruthy();
+    expect(screen.getByText(/^−INR/)).toBeTruthy();
+    expect(screen.getByText('Next purchase about 12 days overdue (the typical repeat buyer: 20). What made the difference:')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('−32 days')).toBeTruthy());
+  });
+
+  it('nothing to explain, in Hindi', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { profilingConsent: true, conversion: null, churn: null, clv: null, nextPurchase: null })));
+    renderIn('hi', <ContactPredictionsCard contactId="c1" predictions={{ profilingConsent: true, models: {}, clv: null }} timeZone="Asia/Kolkata" grouping="lakh" />);
+    fireEvent.click(screen.getByRole('button', { name: 'क्यों?' }));
+    expect(await screen.findByText('अभी समझाने को कुछ नहीं है: इस व्यक्ति का कोई स्कोर या मूल्य नहीं है।')).toBeTruthy();
+  });
+});

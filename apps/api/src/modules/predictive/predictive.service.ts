@@ -17,7 +17,8 @@ import { isUuid } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { bestChannelOf, CHANNELS, type Channel, type ChannelHistory, type ChannelParams, fitBestChannel, HOLDOUT_DAYS as CHANNEL_HOLDOUT_DAYS, type Touch, WINDOW_DAYS as CHANNEL_WINDOW_DAYS } from './best-channel-rules.js';
 import { type AffinityParams, favouriteOf, fitAffinity, productKey, type ProductHistory, suggestionsFor } from './affinity-rules.js';
-import { bandsOf, type ClvFit, type ClvParams, clvOf, dateOfDay, dayOf, fitClv, type History, type Purchase } from './clv-rules.js';
+import { bandsOf, type ClvFit, type ClvParams, clvOf, dateOfDay, dayOf, fitClv, type History, type Purchase, summarise, type Summary, typicalSummary } from './clv-rules.js';
+import { typicalNext } from './explain-rules.js';
 import { type DealHistory, type DiscountParams, fitDiscount, sensitivityOf, usedDiscount } from './discount-rules.js';
 import { fitNextPurchase, nextPurchaseOf, type NextPurchaseParams } from './next-purchase-rules.js';
 import { money } from './numeric.js';
@@ -214,11 +215,13 @@ export class PredictiveService implements OnModuleInit {
     switch (kind) {
       case 'clv': {
         const result: ClvFit = fitClv(data.histories, data.endDay, data.leftOutOtherCurrency);
-        return result.outcome === 'fitted' ? { outcome: 'fitted', params: result.params, metrics: result.metrics } : { outcome: 'refused', refusal: { ...result.refusal, counts: result.counts } };
+        // M24-06: the typical customer (medians) is kept with the model as the reference of its explanations.
+        const summaries = data.histories.map((history) => summarise(history.purchases, data.endDay)).filter((one): one is Summary => one !== null);
+        return result.outcome === 'fitted' ? { outcome: 'fitted', params: { ...result.params, typical: typicalSummary(summaries) }, metrics: result.metrics } : { outcome: 'refused', refusal: { ...result.refusal, counts: result.counts } };
       }
       case 'next_purchase': {
         const result = fitNextPurchase(data.histories, data.endDay);
-        return result.outcome === 'fitted' ? { outcome: 'fitted', params: result.params, metrics: { ...result.metrics, holdout: { ...result.metrics.holdout, cutoff: dateOfDay(result.metrics.holdout.cutoff) } } } : { outcome: 'refused', refusal: result.refusal };
+        return result.outcome === 'fitted' ? { outcome: 'fitted', params: { ...result.params, typical: typicalNext(data.histories, data.endDay) }, metrics: { ...result.metrics, holdout: { ...result.metrics.holdout, cutoff: dateOfDay(result.metrics.holdout.cutoff) } } } : { outcome: 'refused', refusal: result.refusal };
       }
       case 'affinity': {
         const result = fitAffinity(data.products);

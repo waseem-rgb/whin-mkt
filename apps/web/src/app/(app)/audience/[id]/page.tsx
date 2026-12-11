@@ -97,7 +97,7 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     {score && <ContactScoreCard items={score.items} history={score.history} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M17-02, M17-03: predicted scores and the best send times. */}
     <ContactInsightsCard scores={predicted} sendTimes={sendTimes} />
-    <ContactPredictionsCard predictions={predictions} timeZone={company?.timeZone ?? 'UTC'} grouping={company?.numberFormat ?? 'international'} />
+    <ContactPredictionsCard contactId={contact.id} predictions={predictions} timeZone={company?.timeZone ?? 'UTC'} grouping={company?.numberFormat ?? 'international'} />
     {/* M16-01: the survey answers. */}
     {surveys && <ContactSurveysCard data={surveys} timeZone={company?.timeZone ?? 'UTC'} />}
     {/* M15-01: the loyalty balance, tier and referral code. */}
