@@ -118,7 +118,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     webhook: 'shopify',
     location: 'us',
     oauth: { authorizeUrl: 'https://{shopDomain}/admin/oauth/authorize', tokenUrl: 'https://{shopDomain}/admin/oauth/access_token', scopes: ['read_customers', 'read_orders', 'read_checkouts'] },
-    ready: false,
+    ready: true,
   },
   {
     id: 'woocommerce',
@@ -138,7 +138,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     ],
     webhook: 'woocommerce',
     location: 'unknown',
-    ready: false,
+    ready: true,
   },
   {
     id: 'magento',
@@ -157,7 +157,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     ],
     webhook: 'magento',
     location: 'unknown',
-    ready: false,
+    ready: true,
   },
   // ------------------------------------------------------------------ Payments (M22-04)
   {

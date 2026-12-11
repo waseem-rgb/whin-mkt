@@ -81,10 +81,93 @@ function crmSeed({ provider, people, seed, now }: SeedInput): MockRecord[] {
   return records;
 }
 
+// ------------------------------------------------------------------ stores (M22-03) and payments (M22-04)
+
+const PRODUCTS = ['Linen shirt', 'Brass lamp', 'Saffron tea set', 'Cotton saree', 'Oud candle', 'Teak tray'];
+const PRICES = ['2499.00', '1850.00', '999.00', '4200.00', '650.00', '1375.50'];
+const iso = (now: Date, daysAgo: number) => new Date(now.getTime() - daysAgo * 86_400_000).toISOString();
+const unixOf = (now: Date, daysAgo: number) => Math.floor((now.getTime() - daysAgo * 86_400_000) / 1000);
+const toMinor = (price: string) => Math.round(Number(price) * 100);
+
+type StoreOrder = { n: number; person: Person; personId: string; price: string; product: string; cancelled: boolean; daysAgo: number };
+
+function orderAs(provider: string, order: StoreOrder, currency: string): Record<string, unknown> {
+  switch (provider) {
+    case 'shopify':
+      return { name: `#${1000 + order.n}`, email: order.person.email, phone: order.person.phone, customer: { id: order.personId, first_name: order.person.first, last_name: order.person.last }, total_price: order.price, currency, created_at: '', line_items: [{ title: order.product, quantity: 1 }], cancelled_at: order.cancelled ? 'yes' : null };
+    case 'woocommerce':
+      return { number: String(1000 + order.n), customer_id: order.personId, billing: { email: order.person.email, phone: order.person.phone, first_name: order.person.first, last_name: order.person.last }, total: order.price, currency, date_created_gmt: '', line_items: [{ name: order.product, quantity: 1 }], status: order.cancelled ? 'cancelled' : 'processing' };
+    default:
+      return { increment_id: String(100000100 + order.n), customer_id: order.personId, customer_email: order.person.email, customer_firstname: order.person.first, customer_lastname: order.person.last, billing_address: { telephone: order.person.phone }, grand_total: Number(order.price), order_currency_code: currency, created_at: '', items: [{ name: order.product, qty_ordered: 1 }], status: order.cancelled ? 'canceled' : 'processing' };
+  }
+}
+
+const STORE_OBJECTS = { customers: 'customers', orders: 'orders', refunds: 'refunds', checkouts: 'checkouts' };
+
+/** Store mocks: six customers, five orders (one cancelled), a part refund, two left checkouts and one finished. */
+function storeSeed({ provider, people, seed, now, currency }: SeedInput): MockRecord[] {
+  const p = provider.slice(0, 2);
+  const tag = seed % 10000;
+  const records: MockRecord[] = people.map((person, index) => ({ object: STORE_OBJECTS.customers, id: `${p}cu_${tag}_${index + 1}`, data: personAs(provider, person) }));
+  const orders: StoreOrder[] = [0, 1, 2, 3, 0].map((who, index) => ({ n: index + 1, person: people[who]!, personId: `${p}cu_${tag}_${who + 1}`, price: PRICES[index]!, product: PRODUCTS[index]!, cancelled: index === 3, daysAgo: 10 - index * 2 }));
+  for (const order of orders) {
+    const data = orderAs(provider, order, currency);
+    for (const key of ['created_at', 'date_created_gmt']) if (key in data) data[key] = iso(now, order.daysAgo);
+    records.push({ object: STORE_OBJECTS.orders, id: `${p}o_${tag}_${order.n}`, data });
+  }
+  const refundOf = `${p}o_${tag}_1`;
+  records.push({
+    object: STORE_OBJECTS.refunds,
+    id: `${p}r_${tag}_1`,
+    data:
+      provider === 'shopify'
+        ? { order_id: refundOf, created_at: iso(now, 1), transactions: [{ amount: '500.00', currency }] }
+        : provider === 'woocommerce'
+          ? { order_id: refundOf, amount: '-500.00', currency, date_created_gmt: iso(now, 1) }
+          : { order_id: refundOf, grand_total: 500, order_currency_code: currency, created_at: iso(now, 1) },
+  });
+  [1, 4, 2].forEach((who, index) => {
+    const person = people[who]!;
+    const completed = index === 2;
+    const data =
+      provider === 'shopify'
+        ? { email: person.email, phone: person.phone, customer: { id: `${p}cu_${tag}_${who + 1}`, first_name: person.first, last_name: person.last }, total_price: PRICES[5 - index], currency, updated_at: iso(now, 0.2), line_items: [{ title: PRODUCTS[5 - index] }], completed_at: completed ? iso(now, 0.1) : null }
+        : provider === 'woocommerce'
+          ? { email: person.email, first_name: person.first, last_name: person.last, cart_total: PRICES[5 - index], currency, time: iso(now, 0.2), cart_contents: [{ name: PRODUCTS[5 - index] }], order_status: completed ? 'completed' : 'abandoned' }
+          : { customer_id: `${p}cu_${tag}_${who + 1}`, customer_email: person.email, customer_firstname: person.first, customer_lastname: person.last, grand_total: Number(PRICES[5 - index]), quote_currency_code: currency, updated_at: iso(now, 0.2), items_count: 1, is_active: !completed };
+    records.push({ object: STORE_OBJECTS.checkouts, id: `${p}k_${tag}_${index + 1}`, data });
+  });
+  return records;
+}
+
+/** A new order by a new customer, and the provider's webhook for it. */
+function storeActivity(provider: string): ActivityBuilder {
+  return ({ seed, now, currency, count }) => {
+    const person = mockPeople(seed + 2000 + count * 17, 1)[0]!;
+    const p = provider.slice(0, 2);
+    const tag = seed % 10000;
+    const order: StoreOrder = { n: 500 + count, person, personId: `${p}cu_new_${tag}_${count}`, price: PRICES[count % PRICES.length]!, product: PRODUCTS[count % PRODUCTS.length]!, cancelled: false, daysAgo: 0 };
+    const data = orderAs(provider, order, currency);
+    for (const key of ['created_at', 'date_created_gmt']) if (key in data) data[key] = now.toISOString();
+    const id = `${p}o_new_${tag}_${count}`;
+    const deliveryId = `${p}-${tag}-${count}-${now.getTime()}`;
+    const webhook: MockWebhook =
+      provider === 'shopify'
+        ? { topic: 'orders/create', body: { id, ...data }, headers: { 'x-shopify-topic': 'orders/create', 'x-shopify-webhook-id': deliveryId } }
+        : provider === 'woocommerce'
+          ? { topic: 'order.created', body: { id, ...data }, headers: { 'x-wc-webhook-topic': 'order.created', 'x-wc-webhook-delivery-id': deliveryId } }
+          : { topic: 'observer.sales_order_place_after', body: { event: 'observer.sales_order_place_after', data: { entity_id: id, ...data } }, headers: { 'x-magento-event-id': deliveryId } };
+    return { records: [{ object: 'orders', id, data }], webhook };
+  };
+}
+
 export const SEEDERS: Record<string, Seeder> = {
   hubspot: crmSeed,
   salesforce: crmSeed,
   zoho_crm: crmSeed,
+  shopify: storeSeed,
+  woocommerce: storeSeed,
+  magento: storeSeed,
 };
 
 /**
@@ -110,6 +193,9 @@ type ActivityBuilder = (input: ActivityInput) => { records: MockRecord[]; webhoo
 export const ACTIVITY: Record<string, ActivityBuilder> = {
   salesforce: (input) => envelopeActivity('salesforce', 'sa')(input),
   zoho_crm: (input) => envelopeActivity('zoho_crm', 'zo')(input),
+  shopify: (input) => storeActivity('shopify')(input),
+  woocommerce: (input) => storeActivity('woocommerce')(input),
+  magento: (input) => storeActivity('magento')(input),
   hubspot: ({ seed, now, count }) => {
     const person = mockPeople(seed + 1000 + count * 13, 1)[0]!;
     const id = `hsc_new_${seed % 10000}_${count}`;

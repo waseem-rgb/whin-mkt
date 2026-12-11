@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 140 of 148 stories done (95%) · To do: 8 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 140
+**Progress:** 140 of 148 stories done (95%) · To do: 7 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 140
 
 ## Modules
 
@@ -332,7 +332,7 @@ One connector framework (OAuth or keys stored encrypted, sync jobs with retries,
 | --- | --- | --- | --- | --- | --- | --- |
 | M22-01 | Connector framework: connect, sync with retries, field mapping | Must | L | Done | `story/M22-01-connector-framework-connect-sync-with-re` | 2026-12-11 |
 | M22-02 | CRM connectors: Salesforce, HubSpot, Zoho; WHIN-CRM live | Must | L | Done | `story/M22-02-crm-connectors-salesforce-hubspot-zoho-w` | 2026-12-11 |
-| M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | To do |  |  |
+| M22-03 | Store connectors: Shopify, WooCommerce, Magento | Must | L | Built | `story/M22-03-store-connectors-shopify-woocommerce-mag` |  |
 | M22-04 | Payment connectors: Razorpay and Stripe | Must | L | To do |  |  |
 | M22-05 | Support connectors: Zendesk, Freshdesk, Intercom; open tickets on the profile | Must | M | To do |  |  |
 | M22-06 | Analytics connectors: GA4 and Segment | Must | M | To do |  |  |
