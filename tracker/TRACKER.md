@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 168 of 169 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 168
+**Progress:** 168 of 169 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 168
 
 ## Modules
 
@@ -301,7 +301,7 @@ Real provider adapters behind config for every channel: email (Resend, Amazon SE
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | Fixing | `fix/M20-01-email-live-switch-and-pilot-check` | 2026-12-11 |
+| M20-01 | Live email: Resend, SES and SendGrid behind the Owner's live-sending switch | Must | L | Built | `fix/M20-01-email-live-switch-and-pilot-check` | 2026-12-11 |
 | M20-02 | WhatsApp live: Meta Cloud API, Gupshup and MSG91, with template approval sync | Must | L | Done | `story/M20-02-whatsapp-live-meta-cloud-api-gupshup-and` | 2026-12-11 |
 | M20-03 | India SMS with DLT (MSG91, Gupshup) and UAE sender IDs | Must | L | Done | `story/M20-03-india-sms-with-dlt-msg91-gupshup-and-uae` | 2026-12-11 |
 | M20-04 | App push: FCM and APNs beside web push, tokens from the M21 SDKs | Must | L | Done | `story/M20-04-app-push-fcm-and-apns-beside-web-push-to` | 2026-12-11 |
