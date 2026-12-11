@@ -28,7 +28,7 @@ describe('Explanations (M24-06)', () => {
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
     desert = await signedIn(app, mailer, DESERT_OWNER);
     const brand = await asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE tenant_id = $1 AND name = 'Lotus Home'`, [LOTUS_ID])).rows[0]!.id);
-    people = await seedBuyers(LOTUS_ID, brand, tag, { count: 160, seed: 61, currency: 'INR', withoutConsent: 5 });
+    people = await seedBuyers(LOTUS_ID, brand, tag, { count: 220, seed: 61, currency: 'INR', withoutConsent: 5 });
     await owner.post('/v1/predictions/recompute').expect(200);
     await app.get(ScoresService).retrain(LOTUS_ID, 'churn', 'manual', null);
   });
@@ -63,7 +63,19 @@ describe('Explanations (M24-06)', () => {
     expect(why.conversion).toBeNull();
   });
 
-  it('nothing without profiling consent; nothing for a refused model; who may and another company', async () => {
+  it('a lapsed low-value customer: shares below the typical customer keep their minus sign and still add up (review issue 1)', async () => {
+    const id = await asAdmin(async (client) =>
+      (await client.query<{ contact_id: string }>(`SELECT contact_id FROM predict.customer_values WHERE contact_id = ANY($1::uuid[]) AND spend_12m IS NOT NULL ORDER BY spend_12m, p_alive LIMIT 1`, [people.ids])).rows[0]!.contact_id,
+    );
+    const why = (await owner.get(`/v1/predictions/contacts/${id}/why`).expect(200)).body;
+    const amounts: string[] = why.clv.shares.map((share: { amount: string }) => share.amount);
+    expect(Number(why.clv.result)).toBeLessThan(Number(why.clv.reference));
+    expect(amounts.some((amount) => /^-\d+\.\d{2}$/.test(amount))).toBe(true);
+    for (const amount of amounts) expect(amount).toMatch(/^-?\d+\.\d{2}$/);
+    expect(sum(amounts)).toBeCloseTo(Number(why.clv.result) - Number(why.clv.reference), 0);
+  });
+
+  it('nothing without profiling consent;nothing for a refused model; who may and another company', async () => {
     const noConsent = (await owner.get(`/v1/predictions/contacts/${people.noConsent[0]}/why`).expect(200)).body;
     expect(noConsent).toEqual({ profilingConsent: false, conversion: null, churn: null, clv: null, nextPurchase: null });
     await viewer.get(`/v1/predictions/contacts/${people.ids[0]}/why`).expect(403);

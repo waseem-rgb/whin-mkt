@@ -3,9 +3,10 @@
 // another company's data and erasure.
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DESERT_OWNER, LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
-import { type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
+import { inCompany, type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
+import { Database } from '../../database/database.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { PredictiveService } from './predictive.service.js';
 
@@ -73,7 +74,12 @@ describe('Predictive 2 (M24)', () => {
     expect(holdout.predictedSpend).toMatch(/^\d+\.\d{2}$/);
     // Bands: top 20%, bottom 30%.
     const { top, middle, low } = body.clv.bands;
-    expect(top + middle + low).toBe(model.metrics.customers);
+    // Everyone the model learnt from has a band; a usable person whose first purchase is today (an
+    // earlier test file may add one) is not learnt from (no time as a customer yet) but still gets a value.
+    const firstToday = await asAdmin(async (client) =>
+      (await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM predict.customer_values v WHERE v.tenant_id = $1 AND v.clv_band IS NOT NULL AND (v.clv_inputs->>'ageWeeks')::numeric = 0`, [LOTUS_ID])).rows[0]!.n,
+    );
+    expect(top + middle + low).toBe(model.metrics.customers + firstToday);
     expect(top).toBeGreaterThan(0);
     expect(low).toBeGreaterThan(top);
     expect(body.clv.top).toHaveLength(10);
@@ -141,6 +147,59 @@ describe('Predictive 2 (M24)', () => {
     await marketer.post('/v1/predictions/recompute').expect(403);
     const overview = (await marketer.get('/v1/predictions').expect(200)).body;
     expect(overview.can).toEqual({ recompute: false, seeContacts: true, lookalikes: true, campaignForecast: true });
+  });
+
+  it('one model failing to refit keeps its previous version and does not lose the others (review issue 5)', async () => {
+    const models = async () => Object.fromEntries((await asAdmin(async (client) => (await client.query<{ kind: string; version: number }>(`SELECT kind, version FROM predict.value_models WHERE tenant_id = $1 AND status = 'active'`, [LOTUS_ID])).rows)).map((row) => [row.kind, row.version]));
+    const before = await models();
+    const fit = (predictive as unknown as { fit: (kind: string, data: unknown) => unknown }).fit.bind(predictive);
+    const spy = vi.spyOn(predictive as unknown as { fit: (kind: string, data: unknown) => unknown }, 'fit').mockImplementation((kind: string, data: unknown) => {
+      if (kind === 'affinity') throw new Error('affinity broke');
+      return fit(kind, data);
+    });
+    try {
+      await owner.post('/v1/predictions/recompute').expect(200);
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await models();
+    expect(after.affinity).toBe(before.affinity);
+    expect(after.clv).toBe(before.clv! + 1);
+    expect(after.next_purchase).toBe(before.next_purchase! + 1);
+    // The values were still written with the kept affinity model.
+    const affinityId = await asAdmin(async (client) => (await client.query<{ id: string }>(`SELECT id FROM predict.value_models WHERE tenant_id = $1 AND kind = 'affinity' AND status = 'active'`, [LOTUS_ID])).rows[0]!.id);
+    const using = await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.customer_values WHERE tenant_id = $1 AND affinity_model_id = $2`, [LOTUS_ID, affinityId])).rowCount);
+    const fitted = (await owner.get('/v1/predictions').expect(200)).body.models.affinity.outcome === 'fitted';
+    if (fitted) expect(using).toBeGreaterThan(0);
+  });
+
+  it('read, fit, write: the lock is free while fitting; a run whose models changed meanwhile starts again from fresh data (review issue 6)', async () => {
+    const database = app.get(Database);
+    const original = database.inTenant.bind(database);
+    const version = async () => (await asAdmin(async (client) => (await client.query<{ version: number }>(`SELECT version FROM predict.value_models WHERE tenant_id = $1 AND kind = 'clv' AND status = 'active'`, [LOTUS_ID])).rows[0]!.version));
+    const before = await version();
+    const seen: { lockFree: boolean; written: boolean }[] = [];
+    let calls = 0;
+    const spy = vi.spyOn(database, 'inTenant').mockImplementation(async (tenantId, work) => {
+      calls += 1;
+      if (tenantId === LOTUS_ID && calls === 2) {
+        // Between the read and the write (the fitting is done): nobody holds the company's lock, and another run changes a model.
+        const lockFree = await inCompany(LOTUS_ID, async (client) => (await client.query<{ ok: boolean }>(`SELECT pg_try_advisory_xact_lock(hashtext(app.current_tenant_id()::text || ':predict:values')) AS ok`)).rows[0]!.ok);
+        seen.push({ lockFree, written: (await version()) !== before });
+        await asAdmin((client) => client.query(`UPDATE predict.value_models SET checked_at = checked_at + interval '1 second' WHERE tenant_id = $1 AND kind = 'clv' AND status = 'active'`, [LOTUS_ID]));
+      }
+      return original(tenantId, work as never);
+    });
+    try {
+      await predictive.runCompany(LOTUS_ID, new Date(), 'manual', null);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(seen).toEqual([{ lockFree: true, written: false }]);
+    // The first write saw the change and stood down; the second attempt (read, fit, write) saved once.
+    expect(calls).toBeGreaterThanOrEqual(4);
+    expect(await version()).toBe(before + 1);
+    expect(await asAdmin(async (client) => (await client.query(`SELECT 1 FROM predict.customer_values WHERE tenant_id = $1`, [LOTUS_ID])).rowCount)).toBeGreaterThan(100);
   });
 
   it('withdrawn profiling consent or erasure removes the person’s values; the daily job runs once a day', async () => {

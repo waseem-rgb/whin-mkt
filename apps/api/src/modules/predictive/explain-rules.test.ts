@@ -4,11 +4,19 @@ import { describe, expect, it } from 'vitest';
 import { FEATURES, type FeatureValues, starterModel } from '../autopilot/predict-rules.js';
 import type { ClvParams } from './clv-rules.js';
 import { explainClv, explainNext, explainScore, nextInputsOf, shapley, typicalNext } from './explain-rules.js';
+import { money, signedMoney } from './numeric.js';
 
 const blank = (): FeatureValues => Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as FeatureValues;
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 describe('Explanations (M24-06)', () => {
+  it('signed money keeps the minus sign (money stays at least zero)', () => {
+    expect(signedMoney(-1928.604)).toBe('-1928.60');
+    expect(signedMoney(97.591)).toBe('97.59');
+    expect(signedMoney(-0.001)).toBe('0.00');
+    expect(money(-5)).toBe('0.00');
+  });
+
   it('Shapley values: additive functions give each input its own part; interactions are split fairly; they add up', () => {
     expect(shapley(3, (mask) => (mask & 1 ? 5 : 0) + (mask & 2 ? -2 : 0) + (mask & 4 ? 1 : 0))).toEqual([5, -2, 1]);
     // f = 1 only when both are on: each gets half.

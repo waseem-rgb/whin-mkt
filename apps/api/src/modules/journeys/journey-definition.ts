@@ -327,6 +327,21 @@ function parseTrigger(raw: unknown, bad: (field: string, code?: FieldProblem['co
   return trigger;
 }
 
+/**
+ * M24-07 fix round 1: where a definition uses a prediction condition (a branch or the goal). A
+ * prediction shows who is likely to buy or spend, so as for segments (WD-222) only people with
+ * scores:view may save one.
+ */
+export function predictionFields(definition: Definition): string[] {
+  const fields: string[] = [];
+  if (definition.goal?.condition.kind === 'prediction') fields.push('definition.goal.condition');
+  definition.nodes.forEach((node, index) => {
+    const condition = node.config.condition as Condition | null | undefined;
+    if (node.type === 'branch' && condition?.kind === 'prediction') fields.push(`definition.nodes.${index}.config.condition`);
+  });
+  return fields;
+}
+
 export function parseCondition(raw: unknown, bad: (path: string) => void): Condition | null {
   if (!isObject(raw)) {
     bad('');

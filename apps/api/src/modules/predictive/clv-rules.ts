@@ -197,7 +197,9 @@ function fitAt(histories: History[], endDay: number): { params: ClvParams; summa
  * at the cut-off, compared with the purchases after it. Refuses with too little data.
  */
 export function fitClv(histories: History[], endDay: number, leftOutOtherCurrency = 0): ClvFit {
-  const firstDay = Math.min(...histories.flatMap((history) => history.purchases.map((purchase) => purchase.day)).filter((day) => day <= endDay), endDay);
+  // A loop, not Math.min(...all purchases): spreading hundreds of thousands of values overflows the stack (review issue 4).
+  let firstDay = endDay;
+  for (const history of histories) for (const purchase of history.purchases) if (purchase.day < firstDay) firstDay = purchase.day;
   const all = histories.map((history) => summarise(history.purchases, endDay)).filter((s): s is Summary => s !== null);
   const counts = { customers: all.length, repeatBuyers: all.filter((s) => s.x > 0).length, historyDays: endDay - firstDay };
   if (counts.customers < MIN_CUSTOMERS) return { outcome: 'refused', refusal: { code: 'too_few_customers', have: counts.customers, need: MIN_CUSTOMERS }, counts };

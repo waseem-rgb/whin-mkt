@@ -115,3 +115,9 @@ export const round = (value: number, digits = 2) => Math.round(value * 10 ** dig
 
 /** A decimal money string with 2 decimals (no float ever reaches the database: numeric casts this text). */
 export const money = (value: number) => (Math.round(Math.max(0, value) * 100) / 100).toFixed(2);
+
+/** A signed decimal money string with 2 decimals ("-12.34"), for shares that may push a value down (M24-06). */
+export const signedMoney = (value: number) => {
+  const cents = Math.round(Math.abs(value) * 100);
+  return cents === 0 ? '0.00' : `${value < 0 ? '-' : ''}${(cents / 100).toFixed(2)}`;
+};

@@ -86,6 +86,26 @@ describe('Lookalike audiences (M24-03)', () => {
     expect(fromList.metrics.seed).toBe(40);
   });
 
+  it('withdrawn profiling consent: hidden at once, and the daily run removes the person from the lookalike and its list (review issue 2)', async () => {
+    const before = (await owner.get(`/v1/predictions/lookalikes/${lookalikeId}`).expect(200)).body;
+    const leaving = before.top[0].id as string;
+    await owner.post(`/v1/contacts/${leaving}/consent`).send({ purpose: 'profiling', status: 'withdrawn', source: 'manual' }).expect(201);
+    // Not usable any more: no longer listed even before the run.
+    const hidden = (await owner.get(`/v1/predictions/lookalikes/${lookalikeId}`).expect(200)).body;
+    expect(hidden.top.map((row: { id: string }) => row.id)).not.toContain(leaving);
+    // The daily run (recompute) removes the person from the ranking and from the saved list, audited.
+    await owner.post('/v1/predictions/recompute').expect(200);
+    const counts = await asAdmin(async (client) => ({
+      ranked: (await client.query('SELECT 1 FROM predict.lookalike_members WHERE lookalike_id = $1 AND contact_id = $2', [lookalikeId, leaving])).rowCount,
+      listed: (await client.query('SELECT 1 FROM segments.list_members WHERE list_id = $1 AND contact_id = $2', [listId, leaving])).rowCount,
+    }));
+    expect(counts).toEqual({ ranked: 0, listed: 0 });
+    const after = (await owner.get(`/v1/predictions/lookalikes/${lookalikeId}`).expect(200)).body;
+    expect(after.members).toBe(39);
+    const audit = await asAdmin(async (client) => (await client.query<{ after: { lookalike?: string; removed?: number } }>(`SELECT after FROM audit.entries WHERE record_type = 'contact_list' AND record_id = $1 ORDER BY seq DESC LIMIT 1`, [listId])).rows[0]!.after);
+    expect(audit).toMatchObject({ lookalike: 'no_longer_usable_removed', removed: 1 });
+  });
+
   it('refresh ranks again; delete archives the list; both are audited', async () => {
     const refreshed = (await owner.post(`/v1/predictions/lookalikes/${lookalikeId}/refresh`).expect(200)).body;
     expect(refreshed.members).toBe(40);
@@ -95,7 +115,7 @@ describe('Lookalike audiences (M24-03)', () => {
     const list = (await owner.get(`/v1/lists/${listId}`).expect(200)).body;
     expect(list.status).toBe('archived');
     const audit = await asAdmin(async (client) => (await client.query<{ action: string }>(`SELECT action FROM audit.entries WHERE record_type = 'contact_list' AND record_id = $1 ORDER BY seq`, [listId])).rows.map((row) => row.action));
-    expect(audit).toEqual(['create', 'update', 'update', 'archive', 'delete']);
+    expect(audit).toEqual(['create', 'update', 'update', 'update', 'archive', 'delete']);
   });
 
   it('who may: segments:edit and scores:view; another company sees nothing and has no lifetime value to start from', async () => {

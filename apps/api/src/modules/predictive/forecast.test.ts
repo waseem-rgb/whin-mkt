@@ -8,7 +8,8 @@ import { LOTUS_ID, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../te
 import { inCompany, type PredictPeople, seedBuyers } from '../../../test/predict-fixture.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import type { CompanyContext } from '../identity/session-context.js';
-import { ForecastService } from './forecast.service.js';
+import { CacheService, MemoryStore } from '../../cache/cache.service.js';
+import { ForecastService, MAX_SENDS } from './forecast.service.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 const DAY = 86_400_000;
@@ -113,5 +114,48 @@ describe('Revenue forecast (M24-04)', () => {
     await viewer.get('/v1/predictions/forecast').expect(403);
     // Viewers may see campaigns.
     await viewer.get('/v1/predictions/forecast/campaign').query({ channel: 'email', audience: 10 }).expect(200);
+  });
+
+  /** Past email sends (finished `daysAgo` ago), each to one of our buyers. */
+  const addSends = (count: number, daysAgo: number) =>
+    asAdmin(async (client) => {
+      const brand = (await client.query<{ id: string }>(`SELECT id FROM tenant.brands WHERE tenant_id = $1 AND name = 'Lotus Home'`, [LOTUS_ID])).rows[0]!.id;
+      const at = new Date(Date.now() - daysAgo * DAY);
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO email.sends SELECT (jsonb_populate_record(NULL::email.sends, to_jsonb(s) || jsonb_build_object('id', gen_random_uuid(), 'brand_id', $2::uuid, 'campaign_id', NULL, 'name', 'Bulk ' || g, 'status', 'sent', 'scheduled_at', $3::timestamptz, 'started_at', $3::timestamptz, 'finished_at', $3::timestamptz, 'sample', false))).*
+           FROM email.sends s, generate_series(1, $4::int) g WHERE s.id = $1 RETURNING id`,
+        [SAMPLE_SEND, brand, at, count],
+      );
+      await client.query(
+        `INSERT INTO email.send_messages (tenant_id, send_id, brand_id, contact_id, email, status, due_at, sent_at)
+         SELECT $1, u.id, $3, $4, 'bulk@x.test', 'sent', $5, $5 FROM unnest($2::uuid[]) AS u(id)`,
+        [LOTUS_ID, rows.map((row) => row.id), brand, people.ids[0], at],
+      );
+    });
+
+  it('the campaign forecast is cached per channel for an hour and cleared by a new fit (review issue 7)', async () => {
+    const cache = app.get(CacheService);
+    await cache.use(new MemoryStore());
+    try {
+      const first = (await marketer.get('/v1/predictions/forecast/campaign').query({ channel: 'email', audience: 100 }).expect(200)).body;
+      await addSends(1, 60);
+      // Cached: the new past send is not read yet (other audiences use the same cached rate).
+      const cached = (await marketer.get('/v1/predictions/forecast/campaign').query({ channel: 'email', audience: 200 }).expect(200)).body;
+      expect(cached.basis.sends).toBe(first.basis.sends);
+      expect(Number(cached.revenue)).toBeCloseTo(Number(first.revenue) * 2, 1);
+      await owner.post('/v1/predictions/recompute').expect(200);
+      const fresh = (await marketer.get('/v1/predictions/forecast/campaign').query({ channel: 'email', audience: 100 }).expect(200)).body;
+      expect(fresh.basis.sends).toBe(first.basis.sends + 1);
+    } finally {
+      await cache.use(null);
+    }
+  });
+
+  it('reads only the most recent past sends of the channel (review issue 7)', async () => {
+    await addSends(MAX_SENDS, 50);
+    const company = { tenantId: LOTUS_ID, brandIds: null } as unknown as CompanyContext;
+    const bounded = await forecasts.campaign(company, { channel: 'email', audience: '10' }, new Date());
+    expect(bounded).toMatchObject({ outcome: 'fitted' });
+    expect(bounded.basis!.sends).toBe(MAX_SENDS);
   });
 });

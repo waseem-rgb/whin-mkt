@@ -140,7 +140,10 @@ export class LookalikesService {
     });
   }
 
-  /** GET /v1/predictions/lookalikes/:id — with the first 50 members and why (names need contacts:view). */
+  /**
+   * GET /v1/predictions/lookalikes/:id — with the first 50 members and why (names need contacts:view).
+   * Only people who are still usable (profiling consent, active) are shown; the daily run removes the others.
+   */
   async get(company: CompanyContext, id: string) {
     this.allowed(company);
     return this.database.inTenant(company.tenantId, async (client) => {
@@ -148,7 +151,7 @@ export class LookalikesService {
       const seeContacts = can(company, 'contacts:view');
       const { rows } = await client.query<{ contact_id: string; display_name: string | null; rank: number; similarity: string; reasons: Ranked['reasons'] }>(
         `SELECT m.contact_id, c.display_name, m.rank, m.similarity::text, m.reasons FROM predict.lookalike_members m JOIN contacts.contacts c ON c.id = m.contact_id
-          WHERE m.lookalike_id = $1 AND ($2::uuid[] IS NULL OR c.brand_ids && $2::uuid[]) ORDER BY m.rank LIMIT 50`,
+          WHERE m.lookalike_id = $1 AND ${USABLE} AND ($2::uuid[] IS NULL OR c.brand_ids && $2::uuid[]) ORDER BY m.rank LIMIT 50`,
         [id, company.brandIds],
       );
       return { ...this.view(row), top: seeContacts ? rows.map((member) => ({ id: member.contact_id, name: member.display_name, rank: member.rank, similarity: Number(member.similarity), reasons: member.reasons })) : null };
