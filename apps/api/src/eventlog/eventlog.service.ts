@@ -30,11 +30,20 @@ export type PublishInput = {
   occurredAt?: Date;
 };
 
+/** M21-06 fix round 1: work to run once the delivery's transaction has committed. */
+export type DeliveryHooks = {
+  /**
+   * Runs after the delivery commits, only if this event's handling was kept (not rolled back), and
+   * once: an event retried after a failure queues its work again on the try that succeeds.
+   */
+  afterCommit(work: () => void | Promise<void>): void;
+};
+
 export type Subscriber = {
   /** Lower-case name, e.g. "journeys"; its place is kept per company under this name. */
   name: string;
   /** Runs inside the company's transaction; throwing stops this subscriber for this company until the retry. */
-  handle: (event: LoggedEvent, client: pg.PoolClient) => Promise<void>;
+  handle: (event: LoggedEvent, client: pg.PoolClient, hooks: DeliveryHooks) => Promise<void>;
 };
 
 const subscribers = new Map<string, Subscriber>();
@@ -111,7 +120,9 @@ export class EventLogService implements OnModuleInit {
   async deliverCompany(tenantId: string, name: string, now = new Date()): Promise<DeliveryResult> {
     const subscriber = subscribers.get(name);
     if (!subscriber) return { delivered: 0, failed: 0 };
-    return this.database.inTenant(tenantId, async (client) => {
+    // Work queued by handlers whose event was kept; run only after the transaction commits.
+    const committed: (() => void | Promise<void>)[] = [];
+    const result = await this.database.inTenant(tenantId, async (client) => {
       await client.query('INSERT INTO eventlog.cursors (tenant_id, subscriber) VALUES ($1, $2) ON CONFLICT DO NOTHING', [tenantId, name]);
       const cursor = (
         await client.query<{ last_tx: string; last_seq: string; failures: number; retry_at: Date | null }>(
@@ -131,10 +142,12 @@ export class EventLogService implements OnModuleInit {
       let delivered = 0;
       let error: string | null = null;
       for (const row of rows) {
+        const queued: (() => void | Promise<void>)[] = [];
         await client.query('SAVEPOINT eventlog_delivery');
         try {
-          await subscriber.handle(toEvent(row), client);
+          await subscriber.handle(toEvent(row), client, { afterCommit: (work) => void queued.push(work) });
           await client.query('RELEASE SAVEPOINT eventlog_delivery');
+          committed.push(...queued);
         } catch (failure) {
           await client.query('ROLLBACK TO SAVEPOINT eventlog_delivery');
           error = ((failure as Error)?.message ?? String(failure)).split('\n')[0]!.slice(0, 500);
@@ -163,6 +176,14 @@ export class EventLogService implements OnModuleInit {
       }
       return { delivered, failed: 0 };
     });
+    for (const work of committed) {
+      try {
+        await work();
+      } catch (error) {
+        this.logger.warn(`After-commit work of ${name} failed: ${(error as Error).message.split('\n')[0]}`);
+      }
+    }
+    return result;
   }
 
   /** A company's events after a sequence number (newest last), e.g. for a person's activity. */

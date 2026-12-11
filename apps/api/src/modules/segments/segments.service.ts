@@ -16,6 +16,7 @@ import {
   hasScoreRule,
   isRealtime,
   joinsByTime,
+  realtimeWindowMinutes,
   Params,
   referencesOf,
   RULES_SCHEMA,
@@ -26,7 +27,7 @@ import {
 import type { DraftContext } from './segment-rules-guide.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop, runsBackground } from '../../background/loops.js';
-import { registerSubscriber } from '../../eventlog/eventlog.service.js';
+import { type DeliveryHooks, registerSubscriber } from '../../eventlog/eventlog.service.js';
 
 export type SegmentKind = 'list' | 'segment';
 
@@ -124,8 +125,6 @@ const NOBODY = '00000000-0000-0000-0000-000000000000';
 /** M21-06: the expiry check runs every 15 seconds; join / leave records are kept 7 days. */
 export const REALTIME_EXPIRY_MS = 15_000;
 const REALTIME_KEEP_DAYS = 7;
-/** Event-log events older than this are history being replayed, not something to react to now. */
-const REALTIME_REPLAY_MS = 10 * 60_000;
 
 /** "Asha Rao" → "A••• R•••" (sample rows for roles without contacts:view). */
 const maskName = (name: string) =>
@@ -165,7 +164,7 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
     registerLoop({ name: 'segments.build-new', everyMs: 60 * 60_000, firstAfterMs: 3_000, once: true, run: () => this.buildNew() });
     // M21-06: real-time segments. The event log hands every new event of a person to this subscriber
     // (people join within seconds); the expiry check lets people leave when their window passes.
-    registerSubscriber({ name: 'segments.realtime', handle: (event, client) => this.onLoggedEvent(event, client) });
+    registerSubscriber({ name: 'segments.realtime', handle: (event, client, hooks) => this.onLoggedEvent(event, client, hooks) });
     registerLoop({ name: 'segments.realtime-expiry', everyMs: REALTIME_EXPIRY_MS, firstAfterMs: REALTIME_EXPIRY_MS, run: () => this.expireRealtime() });
   }
 
@@ -697,9 +696,8 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Re-checks these contacts against every active segment (or only the real-time ones). */
-  private async refreshContacts(client: pg.PoolClient, tenantId: string, ids: string[], only?: 'realtime' | SegmentRow, tally?: { left: number }): Promise<JoinEvent[]> {
-    const all = only && only !== 'realtime' ? [only] : await this.ordered(client);
-    const segments = only === 'realtime' ? all.filter((segment) => segment.realtime) : all;
+  private async refreshContacts(client: pg.PoolClient, tenantId: string, ids: string[], only?: SegmentRow | SegmentRow[], tally?: { left: number }): Promise<JoinEvent[]> {
+    const segments = Array.isArray(only) ? only : only ? [only] : await this.ordered(client);
     if (!segments.length) return [];
     const context = await this.compileContext(client, null);
     const joined: JoinEvent[] = [];
@@ -826,14 +824,21 @@ export class SegmentsService implements OnModuleInit, OnModuleDestroy {
     if (leaves.length) await client.query(`INSERT INTO segments.realtime_moves (segment_id, contact_id, kind) SELECT $1, unnest($2::uuid[]), 'left'`, [segmentId, leaves]);
   }
 
-  /** The event-log subscriber: a person did something, so check them against the real-time segments now. */
-  async onLoggedEvent(event: { tenantId: string; contactId: string | null; name: string; recordedAt: Date }, client: pg.PoolClient): Promise<void> {
-    if (!event.contactId || event.name.startsWith('segment.') || Date.now() - event.recordedAt.getTime() > REALTIME_REPLAY_MS) return;
+  /**
+   * The event-log subscriber: a person did something, so check them against the real-time segments
+   * now. Fix round 1: an event is checked against each real-time segment whose own minute window it
+   * still falls in (so a delivery backlog shorter than the window loses no join), and join handlers
+   * run only after the delivery's transaction commits (never on a rollback, once per join).
+   */
+  async onLoggedEvent(event: { tenantId: string; contactId: string | null; name: string; recordedAt: Date }, client: pg.PoolClient, hooks?: DeliveryHooks): Promise<void> {
+    if (!event.contactId || event.name.startsWith('segment.')) return;
     const any = await client.query("SELECT 1 FROM segments.segments WHERE kind = 'segment' AND status = 'active' AND realtime LIMIT 1");
     if (!any.rowCount) return;
-    const joined = await this.refreshContacts(client, event.tenantId, [event.contactId], 'realtime');
-    // Join handlers run after this transaction (the delivery's) commits: queue them.
-    if (joined.length) setImmediate(() => void this.emit(joined));
+    const age = Date.now() - event.recordedAt.getTime();
+    const segments = (await this.ordered(client)).filter((segment) => segment.realtime && age <= realtimeWindowMinutes(segment.rules) * 60_000);
+    if (!segments.length) return;
+    const joined = await this.refreshContacts(client, event.tenantId, [event.contactId], segments);
+    if (joined.length) hooks?.afterCommit(() => this.emit(joined));
   }
 
   /**

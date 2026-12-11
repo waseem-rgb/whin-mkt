@@ -132,6 +132,12 @@ Result: Pending
 | 6.10 | As the viewer, open the real-time segment. | The page and its Real-time card are visible read-only. | | |
 | 6.11 | Switch to Arabic and Hindi. | The new fields, the chip and the card are translated; Arabic is right to left. | | |
 
+**Fix round 1** (review issues 5 and 6):
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.12 | Make a real-time segment with **in the last 30 minutes** and a journey that starts when someone joins it. Stop the API (`pnpm stop:all`), make the person view the page (or send the event) and wait 12 minutes, then `pnpm start:all`. | Within seconds of the start the person joins the segment (the 12-minute backlog is inside the 30-minute window), and the journey starts for them **once**. | | |
+
 ## M21-07 · AI profile summary
 
 Uses the fake AI provider on localhost (Settings → AI & agents: the Audience agent on).
