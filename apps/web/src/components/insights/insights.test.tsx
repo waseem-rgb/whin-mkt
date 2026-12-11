@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // M25: the Ask your data screens in English and Arabic.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
@@ -101,7 +101,7 @@ const asked: Question = {
     table: { columns: [{ key: 'key', label: 'source', numeric: false }, { key: 'value', label: 'Leads', numeric: true }], rows: [{ key: 'form', value: '2' }, { key: 'ads', value: '1' }] },
     truncated: false,
   },
-  working: { kind: 'plan', sql: 'WITH a AS (SELECT key FROM insights.leads t)', views: ['leads'], role: 'whinmkt_insights', timeoutMs: 5000, rowLimit: 1000, costLimit: 2000000, ms: 3, rows: 2, range: { from: '2026-11-01', to: '2026-11-30' } },
+  working: { kind: 'plan', sql: 'WITH a AS (SELECT key FROM insights.leads t)', views: ['leads'], role: 'whinmkt_insights', timeoutMs: 5000, rowLimit: 1000, costLimit: 2000000, ms: 3, rows: 2, range: { from: '2026-11-01', to: '2026-11-30' }, reading: 'Leads last month (2026-11-01 – 2026-11-30), by source.', confidence: 0.9 },
   errorCode: null,
   createdAt: '2026-12-11T00:00:00Z',
 };
@@ -125,6 +125,22 @@ describe('M25-01 Ask page', () => {
     expect(screen.getByText(en('insights.ask.working'))).toBeTruthy();
     expect(screen.getByText('WITH a AS (SELECT key FROM insights.leads t)')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('button', { name: en('insights.ask.delete').replace('{title}', asked.question) })).toBeTruthy());
+  });
+
+  it('fix round 1: how the question was read carries the AI chip with its confidence and why', () => {
+    const { unmount } = renderIn('en', <AskPage conversations={[]} first={{ id: 'c1', title: asked.question, questions: [asked] }} canPin={false} />);
+    const chip = screen.getByRole('region', { name: en('insights.ask.reading.title') });
+    expect(chip.textContent).toContain(asked.working!.reading!);
+    expect(chip.textContent).toContain(en('copilot.chip.level.high'));
+    fireEvent.click(within(chip).getByRole('button', { name: new RegExp(en('copilot.chip.why').replace('?', '\\?')) }));
+    expect(screen.getByText(en('insights.ask.reading.planReason'))).toBeTruthy();
+    unmount();
+    // AI-written SQL: the AI's own explanation, low confidence, in Arabic.
+    const sql: Question = { ...asked, language: 'ar', kind: 'sql', plan: null, working: { ...asked.working!, kind: 'sql', reading: undefined, explanation: 'كل الحملات مع ميزانياتها.', confidence: 0.5 } };
+    renderIn('ar', <AskPage conversations={[]} first={{ id: 'c1', title: sql.question, questions: [sql] }} canPin={false} />);
+    const arChip = screen.getByRole('region', { name: ar('insights.ask.reading.title') });
+    expect(arChip.textContent).toContain('كل الحملات مع ميزانياتها.');
+    expect(arChip.textContent).toContain(ar('copilot.chip.level.low'));
   });
 
   it('Arabic: the page and the examples are in Arabic', () => {

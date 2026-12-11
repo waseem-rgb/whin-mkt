@@ -116,16 +116,21 @@ describe('M25-01 Ask your data through the API (fixture: March 2023)', () => {
     expect(en.answer.text).toContain(': 4.');
     expect(en.working).toMatchObject({ kind: 'plan', role: 'whinmkt_insights', views: ['leads'], rowLimit: 1000 });
     expect(en.working.sql).toMatch(/^WITH/);
+    // Fix round 1: how the question was read, in words, with the AI's confidence (for the AI chip).
+    expect(en.working.reading).toBe(`Leads from 2023-03-01 to 2023-03-31, brand: ${fixture.brandName}.`);
+    expect(typeof en.working.confidence).toBe('number');
 
     const hi = (await ask(owner, `${fixture.brandName} के 2023-03-01 से 2023-03-31 तक कितनी लीड्स आईं?`).expect(200)).body;
     expect(hi).toMatchObject({ status: 'answered', language: 'hi' });
     expect(hi.answer.figures[0].valueText).toBe('4');
     expect(hi.answer.text).toMatch(/[ऀ-ॿ]/);
+    expect(hi.working.reading).toMatch(/^लीड .*ब्रांड: .*।$/);
 
     const ar = (await ask(owner, `كم عدد العملاء المحتملين ${fixture.brandName} من 2023-03-01 الى 2023-03-31؟`).expect(200)).body;
     expect(ar).toMatchObject({ status: 'answered', language: 'ar' });
     expect(ar.answer.figures[0].valueText).toBe('4');
     expect(ar.answer.text).toMatch(/[؀-ۿ]/);
+    expect(ar.working.reading).toContain('العلامة التجارية:');
   });
 
   it('grouping gives a chart and a table; a follow-up in the same conversation reuses the plan', async () => {
