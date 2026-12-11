@@ -42,7 +42,7 @@ export type PredictionsOverview = {
   nextPurchase: { due30: number; overdue: number; soon: { id: string; name: string | null; on: string; from: string; to: string; status: NextStatus }[] | null };
   affinity: { pairs: { a: string; b: string; customers: number; lift: number }[] };
   discount: { bands: Record<DiscountBand, number> };
-  can: { recompute: boolean; seeContacts: boolean };
+  can: { recompute: boolean; seeContacts: boolean; lookalikes?: boolean };
 };
 export type ContactClv = { currency: string; pAlive: number; purchases12m: number; valuePerPurchase: string; spend12m: string; band: ClvBand; inputs: { x: number; recencyWeeks: number; ageWeeks: number; avgValue: number | null }; computedAt: string };
 export type ContactPredictions = {
@@ -64,3 +64,10 @@ export const percent = (value: number) => Math.round(value * 100);
 
 /** The message key of a refusal code (too_few_customers → predict.refusal.tooFewCustomers). */
 export const refusalKey = (code: string) => `predict.refusal.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`;
+
+/** M24-03 lookalike audiences. */
+export type LookalikeSignal = { feature: string; direction: 'up' | 'down' };
+export type LookalikeMetrics = { seed: number; candidates: number; size: number; heldOut: number; foundInAudience: number; recall: number; chance: number; lift: number | null; signals: LookalikeSignal[] };
+export type LookalikeSeed = { kind: 'top_clv'; share: number } | { kind: 'list' | 'segment'; id: string; name: string | null };
+export type Lookalike = { id: string; listId: string; name: string; seed: LookalikeSeed; size: number; members: number; metrics: LookalikeMetrics; refreshedAt: string; createdAt: string };
+export type LookalikeDetail = Lookalike & { top: { id: string; name: string | null; rank: number; similarity: number; reasons: LookalikeSignal[] }[] | null };
