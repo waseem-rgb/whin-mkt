@@ -1,12 +1,22 @@
 import { Module } from '@nestjs/common';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
+import { HubController, HubWebhookController } from './hub/hub.controller.js';
+import { HubRecordsService } from './hub/hub-records.service.js';
+import { HubSyncService } from './hub/hub-sync.service.js';
+import { HubService } from './hub/hub.service.js';
 import { IntegrationsController } from './integrations.controller.js';
 import { IntegrationsService } from './integrations.service.js';
 
 /**
  * M00-10: links to WHIN-Finance and WHIN-CRM (docs/integrations/). Later stories import this
  * module and ask IntegrationsService for `finance(tenantId)` / `crm(tenantId)`.
+ * M22: the integrations hub (connectors, sync engine, provider webhooks); later stories add their
+ * object handlers to HubRecordsService and HubSyncService.
  */
-@Module({ imports: [CountryPacksModule], controllers: [IntegrationsController], providers: [IntegrationsService], exports: [IntegrationsService] })
+@Module({
+  imports: [CountryPacksModule],
+  controllers: [IntegrationsController, HubController, HubWebhookController],
+  providers: [IntegrationsService, HubService, HubRecordsService, HubSyncService],
+  exports: [IntegrationsService, HubService, HubRecordsService, HubSyncService],
+})
 export class IntegrationsModule {}
-
