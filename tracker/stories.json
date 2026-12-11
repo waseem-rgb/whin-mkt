@@ -4331,7 +4331,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M23-11-kit-retry-once-masked-briefs-erasure",
    "startedAt": "2026-12-11",

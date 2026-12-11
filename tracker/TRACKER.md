@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 179 of 180 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 179
+**Progress:** 179 of 180 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 179
 
 ## Modules
 
@@ -395,4 +395,4 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-08 | Drafts inspired by our best-performing content (retrieval) | Must | M | Done | `story/M23-08-drafts-inspired-by-our-best-performing-c` | 2026-12-11 |
 | M23-09 | Predicted performance score before sending | Must | L | Done | `story/M23-09-predicted-performance-score-before-sendi` | 2026-12-11 |
 | M23-10 | Auto-accessibility: alt text, contrast, readability | Must | M | Done | `story/M23-10-auto-accessibility-alt-text-contrast-rea` | 2026-12-11 |
-| M23-11 | One-click multi-channel campaign kit in under 60 seconds | Must | L | Fixing | `fix/M23-11-kit-retry-once-masked-briefs-erasure` | 2026-12-11 |
+| M23-11 | One-click multi-channel campaign kit in under 60 seconds | Must | L | Built | `fix/M23-11-kit-retry-once-masked-briefs-erasure` | 2026-12-11 |
