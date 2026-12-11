@@ -6,12 +6,13 @@ import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { PredictionsOverview } from '@/lib/predictions';
+import { LookalikesTab } from './lookalikes-tab';
 import { NextTab } from './next-tab';
 import { ProductsTab } from './products-tab';
 import { ValueTab } from './value-tab';
 
-type Tab = 'value' | 'next' | 'products';
-const TABS: readonly Tab[] = ['value', 'next', 'products'];
+type Tab = 'value' | 'next' | 'products' | 'lookalikes';
+const TABS: readonly Tab[] = ['value', 'next', 'products', 'lookalikes'];
 
 /**
  * M24: the Predictions page — every model made in-house from the company's own data, with its
@@ -21,7 +22,8 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
   const { t } = useI18n();
   const toast = useToast();
   const [overview, setOverview] = useState(props.overview);
-  const [tab, setTab] = useState<Tab>(TABS.includes(props.initialTab as Tab) ? (props.initialTab as Tab) : 'value');
+  const shown = TABS.filter((one) => one !== 'lookalikes' || props.overview.can.lookalikes);
+  const [tab, setTab] = useState<Tab>(shown.includes(props.initialTab as Tab) ? (props.initialTab as Tab) : 'value');
   const [busy, setBusy] = useState(false);
 
   async function recompute() {
@@ -37,6 +39,7 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
     { id: 'value', label: t('predict.tab.value') },
     { id: 'next', label: t('predict.tab.next') },
     { id: 'products', label: t('predict.tab.products') },
+    ...(overview.can.lookalikes ? [{ id: 'lookalikes', label: t('predict.tab.lookalikes') }] : []),
   ];
   return (
     <div className="predict-page">
@@ -64,6 +67,11 @@ export function PredictionsHome(props: { overview: PredictionsOverview; timeZone
       <TabPanel tabsId="predictions" id="products" selected={tab === 'products'}>
         <ProductsTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />
       </TabPanel>
+      {overview.can.lookalikes && (
+        <TabPanel tabsId="predictions" id="lookalikes" selected={tab === 'lookalikes'}>
+          {tab === 'lookalikes' && <LookalikesTab overview={overview} timeZone={props.timeZone} grouping={props.grouping} />}
+        </TabPanel>
+      )}
     </div>
   );
 }

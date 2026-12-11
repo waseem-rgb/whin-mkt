@@ -423,7 +423,7 @@ export class PredictiveService implements OnModuleInit {
         nextPurchase: { due30: due.due30, overdue: due.overdue, soon },
         affinity: { pairs: affinityModel?.outcome === 'fitted' ? strongestPairs(affinityModel.params as AffinityParams) : [] },
         discount: { bands: { high: 0, medium: 0, low: 0, ...Object.fromEntries(discountBands.map((one) => [one.band, one.n])) } },
-        can: { recompute: can(company, 'scores:train'), seeContacts },
+        can: { recompute: can(company, 'scores:train'), seeContacts, lookalikes: can(company, 'segments:edit') },
       };
     });
   }

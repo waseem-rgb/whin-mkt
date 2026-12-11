@@ -109,3 +109,38 @@ describe('Predictions (M24-01)', () => {
     expect(screen.getByText('कोई पूर्वानुमान नहीं: इस व्यक्ति ने प्रोफ़ाइलिंग की सहमति नहीं दी है।')).toBeTruthy();
   });
 });
+
+describe('Lookalikes (M24-03)', () => {
+  const metrics = { seed: 48, candidates: 900, size: 200, heldOut: 12, foundInAudience: 9, recall: 0.75, chance: 0.22, lift: 3.4, signals: [{ feature: 'purchases365', direction: 'up' as const }] };
+  const one = { id: 'l1', listId: 'list1', name: 'Like our best', seed: { kind: 'top_clv' as const, share: 0.1 }, size: 200, members: 200, metrics, refreshedAt: '2026-12-10T10:00:00Z', createdAt: '2026-12-10T10:00:00Z' };
+
+  it('the tab is only there with segments:edit; it lists lookalikes and opens one with the holdout check and reasons', async () => {
+    renderIn('en', <PredictionsHome overview={fitted} timeZone="Asia/Kolkata" grouping="lakh" />);
+    expect(screen.queryByRole('tab', { name: 'Lookalikes' })).toBeNull();
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith('/lookalikes')
+        ? answer(200, { items: [one], limits: { minSeed: 20, maxSize: 5000 } })
+        : answer(200, { ...one, top: [{ id: 'c9', name: 'Kavya Iyer', rank: 1, similarity: 0.82, reasons: [{ feature: 'purchases365', direction: 'up' }] }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <PredictionsHome overview={{ ...fitted, can: { ...fitted.can, lookalikes: true } }} timeZone="Asia/Kolkata" grouping="lakh" initialTab="lookalikes" />);
+    expect((await screen.findAllByText('Like our best')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Top 10% of customers by lifetime value').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3.4 times').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open' })[0]!);
+    expect((await screen.findAllByText('Kavya Iyer')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/A quarter of the seed \(12 people\) was kept aside: 9 of them \(75%\) landed in the list, where picking at random would get 22%/)).toBeTruthy();
+    expect(screen.getAllByText('Purchases in a year: higher').length).toBeGreaterThan(0);
+  });
+
+  it('without lifetime value the top-customer choices are off, in Arabic too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { items: [] })));
+    const overview = { ...fitted, models: { ...fitted.models, clv: refused }, can: { ...fitted.can, lookalikes: true } };
+    renderIn('ar', <PredictionsHome overview={overview} timeZone="Asia/Dubai" grouping="international" initialTab="lookalikes" />);
+    expect(await screen.findByText('لا توجد جماهير مشابهة بعد')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'جمهور مشابه جديد' }));
+    expect(await screen.findByText(/يحتاج كبار العملاء إلى القيمة الدائمة/)).toBeTruthy();
+    const option = screen.getByRole('option', { name: 'أعلى 10٪ من العملاء حسب القيمة الدائمة' }) as HTMLOptionElement;
+    expect(option.disabled).toBe(true);
+  });
+});

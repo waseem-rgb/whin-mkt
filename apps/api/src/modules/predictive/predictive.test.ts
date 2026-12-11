@@ -82,7 +82,7 @@ describe('Predictive 2 (M24)', () => {
     const types = await asAdmin(async (client) => (await client.query<{ data_type: string }>(`SELECT data_type FROM information_schema.columns WHERE table_schema = 'predict' AND table_name = 'customer_values' AND column_name = 'spend_12m'`)).rows[0]!.data_type);
     expect(types).toBe('numeric');
     // The fit is audited with its holdout figures.
-    const audit = await asAdmin(async (client) => (await client.query<{ after: { outcome: string; metrics: { holdout: unknown } } }>(`SELECT after FROM audit.entries WHERE tenant_id = $1 AND record_type = 'prediction_model' AND record_label LIKE 'clv v%' ORDER BY occurred_at DESC LIMIT 1`, [LOTUS_ID])).rows[0]!);
+    const audit = await asAdmin(async (client) => (await client.query<{ after: { outcome: string; metrics: { holdout: unknown } } }>(`SELECT after FROM audit.entries WHERE tenant_id = $1 AND record_type = 'prediction_model' AND record_label LIKE 'clv v%' AND after ? 'outcome' ORDER BY seq DESC LIMIT 1`, [LOTUS_ID])).rows[0]!);
     expect(audit.after.outcome).toBe('fitted');
     expect(audit.after.metrics.holdout).toBeTruthy();
   });
@@ -140,7 +140,7 @@ describe('Predictive 2 (M24)', () => {
     await viewer.get('/v1/predictions').expect(403);
     await marketer.post('/v1/predictions/recompute').expect(403);
     const overview = (await marketer.get('/v1/predictions').expect(200)).body;
-    expect(overview.can).toEqual({ recompute: false, seeContacts: true });
+    expect(overview.can).toEqual({ recompute: false, seeContacts: true, lookalikes: true });
   });
 
   it('withdrawn profiling consent or erasure removes the person’s values; the daily job runs once a day', async () => {

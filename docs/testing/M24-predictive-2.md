@@ -52,6 +52,21 @@ The sample customers' purchases name a product (kurtas go with dupattas, sarees 
 
 ---
 
+## M24-03 · Lookalike audiences from top customers
+
+Sign in as the Lotus owner (or a marketer: both have "edit lists" and "see scores"), with the sample customers loaded and **Recompute now** pressed once.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | On **Predictions** open the **Lookalikes** tab. | "No lookalike audiences yet" and a **New lookalike** button. | | |
+| 3.2 | Press **New lookalike**, keep **Top 10% of customers by lifetime value**, name it "Like our best", size 200, press **Make the list**. | A message says the list is ready. The detail card shows where it started ("Top 10% … (N people with profiling consent)"), "200 most alike out of M people", **What sets the seed apart** (e.g. "Purchases in a year: higher") and the holdout sentence ("A quarter of the seed … landed in the list, where picking at random would get …% … times better than chance"). **Most alike people** lists up to 50 people with how alike they are and why. | | |
+| 3.3 | Click the list name in the table. | It opens as an ordinary list under Audience with 200 members; none of them are in the top 10% themselves. | | |
+| 3.4 | Make a list with 10 people and try a lookalike from it. | Refused: "The seed has fewer than 20 people with profiling consent. Choose a bigger seed." No list is made. | | |
+| 3.5 | Press **Refresh** on "Like our best". | "The lookalike was ranked again …"; the members and the figures are worked out again. | | |
+| 3.6 | Open it and press **Delete**. | It leaves the table; its list is archived. Settings → Audit log shows the list created, filled, refreshed, archived and deleted. | | |
+| 3.7 | As the Desert Bloom owner open **Lookalikes** and press **New lookalike**. | The top-customer choices are greyed out with "Top customers need lifetime value, which has not been worked out yet…". | | |
+| 3.8 | As the Lotus viewer open `/predictions`. | No access (Viewers do not see predictions). | | |
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -59,6 +74,7 @@ The sample customers' purchases name a product (kurtas go with dupattas, sarees 
 | Predictions page | | | | | | | | |
 | Profile › Predictions card | | | | | | | | |
 | Predictions › Next purchase, Products and discounts tabs | | | | | | | | |
+| Predictions › Lookalikes tab and New lookalike dialog | | | | | | | | |
 
 ## Sign-off
 
