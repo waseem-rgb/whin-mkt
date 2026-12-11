@@ -2,6 +2,7 @@
 // from simulated customers, the holdout check, the refusals and the bands.
 import { describe, expect, it } from 'vitest';
 import { bandsOf, clvOf, expectedPurchases, expectedValue, fitBgNbd, fitClv, type History, pAlive, summarise } from './clv-rules.js';
+import { fitNextPurchase, typicalGap } from './next-purchase-rules.js';
 import { hyp2f1, lgamma, nelderMead } from './numeric.js';
 import { simulateCustomers } from './simulate.js';
 
@@ -75,6 +76,17 @@ describe('Lifetime value maths (M24-01)', () => {
     expect(fitClv(oneOff, END)).toMatchObject({ outcome: 'refused', refusal: { code: 'too_few_repeat_buyers', have: 0, need: 10 } });
     const young = Array.from({ length: 60 }, (_, i) => ({ id: `y${i}`, purchases: [{ day: END - 200, amount: 10 }, { day: END - 100 + (i % 50), amount: 10 }] }));
     expect(fitClv(young, END)).toMatchObject({ outcome: 'refused', refusal: { code: 'too_little_history', have: 200, need: 365 } });
+  });
+
+  it('300,000 purchases: no stack overflow working out the first day or the typical gap (review issue 4)', () => {
+    // A few one-off buyers and one store-sized history: 300k purchases in all, refused or fitted but never a crash.
+    const big: History[] = [{ id: 'big', purchases: Array.from({ length: 300_000 }, (_, i) => ({ day: END - 700 + Math.floor(i / 430), amount: 10 + (i % 7) })) }];
+    for (let i = 0; i < 60; i += 1) big.push({ id: `p${i}`, purchases: [{ day: END - 650 + i, amount: 20 }, { day: END - 300 + i, amount: 30 }] });
+    expect(fitClv(big, END).outcome).toBe('fitted');
+    // The first day is still found (a refusal reports the history it saw).
+    expect(fitClv(big.slice(0, 21), END)).toMatchObject({ outcome: 'refused', counts: { customers: 21, historyDays: 700 } });
+    expect(() => fitNextPurchase(big, END)).not.toThrow();
+    expect(typicalGap(big, END).people).toBe(61);
   });
 
   it('bands: the top 20% are top, the bottom 30% low', () => {
