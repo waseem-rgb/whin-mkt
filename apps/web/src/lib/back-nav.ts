@@ -14,7 +14,7 @@ export const PAGE_ROUTES: readonly string[] = [
   '/content/templates', '/content/templates/[id]', '/content/templates/[id]/builder', '/content/templates/builder', '/content/templates/draft',
   '/content/templates/new', '/events', '/events/[id]', '/forms', '/forms/[id]', '/inbox', '/inbox/[id]', '/insights', '/insights/alerts', '/insights/briefing', '/insights/metrics', '/insights/reports', '/journeys', '/journeys/[id]',
   '/journeys/starters', '/leads', '/leads/[id]', '/leads/board', '/leads/find', '/leads/proofs', '/leads/prospects', '/leads/prospects/[id]',
-  '/leads/quality', '/leads/roi', '/leads/sources', '/loyalty', '/messaging', '/messaging/[id]', '/pages', '/pages/[id]', '/pages/popups/[id]',
+  '/leads/quality', '/leads/roi', '/leads/sources', '/loyalty', '/messaging', '/messaging/[id]', '/pages', '/pages/[id]', '/pages/popups/[id]', /* M26 */ '/personalise',
   '/plan', '/plan/[id]', '/plan/draft', '/plan/new', /* M24 */ '/predictions', '/settings', '/settings/ad-leads', '/settings/ad-leads/[id]', '/settings/ai',
   '/settings/api-keys', '/settings/api-keys/reference', '/settings/assistants', '/settings/audit', '/settings/brand-voice', '/settings/brands', '/settings/channels', '/settings/channels/suppressions', '/settings/sending',
   '/settings/company', '/settings/connectors', '/settings/connectors/[provider]', '/settings/connectors/callback', '/settings/connectors/mock/[provider]/authorize', '/settings/contact-fields', '/settings/data-region', '/settings/data-sources', '/settings/country-packs', '/settings/integrations', '/settings/lead-pipeline', '/settings/marketplace',

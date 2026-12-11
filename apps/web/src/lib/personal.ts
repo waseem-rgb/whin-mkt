@@ -1,0 +1,32 @@
+// M26 Personalisation engine as the API sends it.
+export type Language = 'en' | 'ar' | 'hi';
+export const LANGUAGES: Language[] = ['en', 'ar', 'hi'];
+export type Status = 'draft' | 'live' | 'paused' | 'archived';
+export const STATUS_TONE = { draft: 'neutral', live: 'success', paused: 'warning', archived: 'neutral' } as const;
+export const NEXT_STATUS: Record<Status, Exclude<Status, 'draft'>[]> = { draft: ['live', 'archived'], live: ['paused', 'archived'], paused: ['live', 'archived'], archived: [] };
+
+export type BlockText = { title: string; text: string; button: string | null; url: string | null; imageUrl: string | null };
+export type RuleKind = 'clv_band' | 'discount_band' | 'affinity' | 'segment' | 'language' | 'best_channel' | 'next_purchase' | 'default';
+export type Rule = { kind: RuleKind; value: string | null };
+export type Variant = { id: string; name: string; rule: Rule; content: Partial<Record<Language, BlockText>> };
+export type Block = { id: string; brandId: string; key: string; variable: string; name: string; variants: Variant[]; controlPct: number; status: Status; createdAt: string; updatedAt: string };
+
+export type PersonalOptions = {
+  brands: { id: string; name: string }[];
+  audiences: { id: string; name: string; kind: string }[];
+  ruleKinds: RuleKind[];
+  ruleValues: Partial<Record<RuleKind, string[]>>;
+  can: { edit: boolean; preview: boolean; train: boolean };
+};
+
+export type BlockPreview = {
+  version: { id: string; name: string; rule: Rule };
+  arm: 'personal' | 'control' | 'default';
+  reason: { code: 'rule_fits' | 'no_rule_fits' | 'control_group' | 'no_profiling'; rule?: Rule };
+  language: Language | null;
+  text: BlockText | null;
+  person: { profiling: boolean; clvBand: string | null; discountBand: string | null; favourite: string | null; bestChannel: string | null; nextPurchase: string | null; language: Language };
+};
+
+/** A rule kind or reason code as a message key part (keys have no underscores). */
+export const keyPart = (value: string) => value.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());

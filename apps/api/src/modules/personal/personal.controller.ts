@@ -1,0 +1,91 @@
+import { Body, Controller, Get, HttpCode, Inject, Options, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
+import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
+import { BlocksService } from './blocks.service.js';
+
+/** M26 Personalise (campaigns:view reads; content:edit changes, audited; previews need contacts:view too). */
+@Controller('personal')
+export class PersonalController {
+  constructor(@Inject(BlocksService) private readonly blocks: BlocksService) {}
+
+  @Get('options')
+  @RequirePermission('campaigns:view')
+  options(@CurrentCompany() company: CompanyContext) {
+    return this.blocks.options(company);
+  }
+
+  // M26-01 content blocks.
+  @Get('blocks')
+  @RequirePermission('campaigns:view')
+  listBlocks(@CurrentCompany() company: CompanyContext, @Query('brandId') brandId?: string) {
+    return this.blocks.list(company, brandId);
+  }
+
+  @Post('blocks')
+  @RequirePermission('content:edit')
+  createBlock(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.blocks.create(company, body);
+  }
+
+  @Get('blocks/:id')
+  @RequirePermission('campaigns:view')
+  getBlock(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.blocks.get(company, id);
+  }
+
+  @Put('blocks/:id')
+  @RequirePermission('content:edit')
+  updateBlock(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.blocks.update(company, id, body);
+  }
+
+  @Post('blocks/:id/status')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  blockStatus(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.blocks.setStatus(company, id, body);
+  }
+
+  // Who a person would get needs their data: contacts:view here, campaigns:view in the service.
+  @Get('blocks/:id/preview')
+  @RequirePermission('contacts:view')
+  previewBlock(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('contact') contact?: string) {
+    return this.blocks.preview(company, id, contact);
+  }
+}
+
+/** M26: the SDK's personalisation endpoints (brand write key; any site or app may call them). */
+@Controller('public/cdp')
+export class PublicPersonalController {
+  constructor(@Inject(BlocksService) private readonly blocks: BlocksService) {}
+
+  static cors(response: Response): void {
+    response.setHeader('Access-Control-Allow-Origin', '*');
+    response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    response.setHeader('Access-Control-Max-Age', '600');
+  }
+
+  static meta(request: Request) {
+    const ip = request.headers[CLIENT_IP_HEADER];
+    const auth = request.headers.authorization;
+    const agent = request.headers['user-agent'];
+    return { authorization: typeof auth === 'string' ? auth : undefined, clientIp: typeof ip === 'string' ? ip : null, userAgent: typeof agent === 'string' ? agent : null };
+  }
+
+  @Options(['block'])
+  @Public()
+  preflight(@Res() response: Response) {
+    PublicPersonalController.cors(response);
+    response.status(204).end();
+  }
+
+  @Post('block')
+  @Public()
+  @HttpCode(200)
+  block(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    PublicPersonalController.cors(response);
+    return this.blocks.fetch(body, PublicPersonalController.meta(request));
+  }
+}
