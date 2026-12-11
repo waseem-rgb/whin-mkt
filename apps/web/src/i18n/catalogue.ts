@@ -42,6 +42,9 @@ import cdpHi from './messages/cdp/hi.json';
 import accountsAr from './messages/accounts/ar.json';
 import accountsEn from './messages/accounts/en.json';
 import accountsHi from './messages/accounts/hi.json';
+import personalAr from './messages/personal/ar.json';
+import personalEn from './messages/personal/en.json';
+import personalHi from './messages/personal/hi.json';
 import predictAr from './messages/predict/ar.json';
 import predictEn from './messages/predict/en.json';
 import predictHi from './messages/predict/hi.json';
@@ -206,6 +209,7 @@ const NAMESPACES = {
   cdp: { en: cdpEn, ar: cdpAr, hi: cdpHi },
   hub: { en: hubEn, ar: hubAr, hi: hubHi },
   // M24: Predictive 2.
+  personal: { en: personalEn, ar: personalAr, hi: personalHi },
   predict: { en: predictEn, ar: predictAr, hi: predictHi },
   identity: { en: identityEn, ar: identityAr, hi: identityHi },
   accounts: { en: accountsEn, ar: accountsAr, hi: accountsHi },

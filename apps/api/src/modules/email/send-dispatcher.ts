@@ -34,6 +34,7 @@ import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
 import { GovernorService } from '../channels/governor.service.js';
 import { windowMove } from '../messaging/broadcast-rules.js';
+import { personalNamesIn, PersonalSendService } from '../personal/personal-send.service.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
 export const TICK_SECONDS = 5;
@@ -63,6 +64,7 @@ export class SendDispatcher implements OnModuleInit {
     @Inject(EmailReportsService) private readonly reports: EmailReportsService,
     @Inject(SendTimesService) private readonly sendTimes: SendTimesService,
     @Inject(GovernorService) private readonly governor: GovernorService,
+    @Inject(PersonalSendService) private readonly personal: PersonalSendService,
   ) {}
 
   onModuleInit(): void {
@@ -211,6 +213,18 @@ export class SendDispatcher implements OnModuleInit {
     const people = await this.database.inTenant(tenantId, (client) =>
       client.query<Recipient & { id: string }>(`SELECT id, first_name, last_name, display_name, company_name, city FROM contacts.contacts WHERE id = ANY($1::uuid[])`, [batch.map((message) => message.contact_id).filter(Boolean)]),
     );
+    // M26: the personal variables ({{block_hero}}…) of the recipients the guard and the Governor
+    // passed, chosen per person now; if that fails the email goes with each variable's fallback.
+    let personal: Map<string, Record<string, string>> | null = null;
+    const personalNames = personalNamesIn(kit.body, kit.document);
+    if (personalNames.length && decision.allowed) {
+      try {
+        const passed = batch.filter((_, index) => decision.recipients[index]!.allowed).map((message) => ({ contactId: message.contact_id, ref: message.id }));
+        personal = await this.personal.valuesFor(tenantId, { brandId: send.brand_id, names: personalNames, recipients: passed, language: kit.language }, now);
+      } catch (error) {
+        this.logger.warn(`Personal variables failed; sending with fallbacks: ${(error as Error).message.split('\n')[0]}`);
+      }
+    }
     let sent = 0;
     for (const [index, message] of batch.entries()) {
       const verdict = decision.recipients[index]!;
@@ -244,7 +258,7 @@ export class SendDispatcher implements OnModuleInit {
       }
       const links = { unsubscribe: oneClick, preferences };
       const person = people.rows.find((row) => row.id === message.contact_id) ?? null;
-      const email = renderFor(kit, valuesFor(kit, person ?? {}, send.offer_values, links), links);
+      const email = renderFor(kit, { ...valuesFor(kit, person ?? {}, send.offer_values, links), ...personal?.get(message.id) }, links);
       // M06-05: every https link goes through this message's signed click address (not ours).
       email.html = await this.database.inTenant(tenantId, (client) => this.reports.trackLinks(client, tenantId, send.id, message.id, email.html, [oneClick, preferences]));
       const answer = await this.sends.deliver(config, {
