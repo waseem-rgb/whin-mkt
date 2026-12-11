@@ -27,7 +27,8 @@ export function WhyPanel(props: { contactId: string; grouping: Grouping }) {
   }
 
   const n = (value: number, digits = 0) => formatNumber(value, props.grouping, digits);
-  const signed = (text: string, amount: number) => (amount > 0 ? `+${text}` : amount < 0 ? `−${text.replace(/^-/, '')}` : text);
+  const SIGNS: Record<string, string> = { '1': '+', '-1': '\u2212', '0': '' };
+  const signed = (text: string, amount: number) => (SIGNS[String(Math.sign(amount))] ?? '') + text.replace(/^-/, '');
   const digits = (value: number) => (Number.isInteger(value) ? 0 : 1);
   const points = (share: Share) => signed(n(Math.abs(share.amount), digits(share.amount)), share.amount);
 
