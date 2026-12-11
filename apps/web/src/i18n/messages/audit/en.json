@@ -148,5 +148,12 @@
   "audit.type.eventOrder": "Ticket order",
   "audit.type.eventRefund": "Ticket refund",
   "audit.type.eventPaymentSettings": "Payment and receipt settings",
-  "audit.type.dataRegion": "Data region"
+  "audit.type.dataRegion": "Data region",
+  "audit.action.unmerge": "Unmerged",
+  "audit.action.revoke": "Revoked",
+  "audit.type.cdpSource": "Data source",
+  "audit.type.identityMatch": "Possible match",
+  "audit.type.identitySettings": "Matching settings",
+  "audit.type.account": "Account",
+  "audit.type.accountMember": "Account member"
 }

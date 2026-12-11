@@ -36,6 +36,9 @@ export const JOURNEY_API_ROUTE = '/v1/public/journeys/:id/enrol';
 export const SOCIAL_WEBHOOK_ROUTE = '/v1/public/social-webhooks/:accountId';
 /** M14-02: the payment gateway's signed webhook (the local mock gateway): same exemption. */
 export const PAYMENT_WEBHOOK_ROUTE = '/v1/public/payment-webhooks/mock-gateway/:companyId';
+/** M21-01: the public Events API (a write key in the header or the body; never a cookie): same exemption, any body type. */
+export const CDP_EVENTS_ROUTE = '/v1/public/cdp/:kind';
+const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch)$/;
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
@@ -89,6 +92,7 @@ export function sameOriginGuard(webOrigin: string) {
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();
+    if (request.method === 'POST' && CDP_EVENTS_PATH.test(request.path)) return next();
     if (request.method === 'POST' && MCP_PATH.test(request.path)) {
       if (request.headers.origin !== undefined && request.headers.origin !== webOrigin) return refuse(request, response, 403, 'forbidden');
       if (hasBody(request) && (request.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') return refuse(request, response, 415, 'unsupported_media_type');

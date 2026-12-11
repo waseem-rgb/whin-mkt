@@ -1,0 +1,50 @@
+# M21 · Customer data platform — hand-testing guide
+
+Result: Pending
+
+| | |
+| --- | --- |
+| Tester | |
+| Date | |
+| Commit | `git rev-parse --short HEAD` |
+| Browser / device | |
+| Companies used | India (Lotus Retail), UAE (Desert Bloom) |
+
+## Before you start
+
+1. `pnpm start:all` and open http://localhost:3200 (web) — the API is on http://localhost:4200.
+2. Sign in as the Lotus Retail owner (`owner@lotusretail.test`, password from `SEED_USER_PASSWORD` in `.env`, code from the test mailbox http://localhost:8026).
+3. You need a terminal for `curl` (the Events API is called by servers and apps, not by people). In the commands below replace `KEY` with the write key you copied.
+
+---
+
+## M21-01 · Events API with write keys
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1.1 | Open **Settings → Data sources**. | The page explains the Events API, says website and app keys are public, shows **Send events to** `http://localhost:4200/v1/public/cdp/batch` and the limits (100 events, 500 KB, 1200 requests a minute). The list is empty. | | |
+| 1.2 | **Add a source**: name `Shop backend`, platform **Server**, **New people belong to** = Lotus Home. Add. | A window shows the key `whcdp_…` once, with the address and the header `Authorization: Bearer whcdp_…`. After **I have copied it** the list shows the source, its key's first letters and **Secret key**, status **Active**. | | |
+| 1.3 | **Add a source**: name `Website`, platform **Website (JavaScript)**, allowed websites `https://shop.lotus.example`. Copy its key (call it `JSKEY`). | Listed with **Public key**. | | |
+| 1.4 | In a terminal: `curl -s -X POST http://localhost:4200/v1/public/cdp/events -H "Authorization: Bearer KEY" -H "Content-Type: application/json" -d '{"type":"track","event":"Viewed Pricing","anonymousId":"anon-12345678"}'` | Answer `{"received":1,"kept":0,"counted":1,…}`: without consent the event is only counted (India requires analytics consent). | | |
+| 1.5 | Same, adding `"context":{"consent":{"analytics":true}}` and `"properties":{"plan":"pro","email":"asha@example.com"}`. | `"kept":1`. In the app, the source's **Kept today** goes up. Row menu → **Live events** shows `Viewed Pricing · track · Anonymous` with the property names `plan, email` (no values). | | |
+| 1.6 | Send 1.5 again with `"messageId":"m-1"` twice. | The first answer says `"kept":1`, the second `"duplicates":1`. | | |
+| 1.7 | Identify a new person from the server: `-d '{"type":"identify","userId":"u-100","traits":{"email":"meera.test@example.com","firstName":"Meera"},"context":{"consent":{"analytics":true,"marketing":true}}}'` | `"kept":1`. **Audience** now has **Meera** (source `events_api`, brand Lotus Home). | | |
+| 1.8 | Send a page view for her: `-d '{"type":"page","userId":"u-100","properties":{"path":"/pricing"},"context":{"consent":{"analytics":true,"marketing":true}}}'` | Meera's timeline shows a page view of `/pricing` (web). | | |
+| 1.9 | With `JSKEY` (body key, website): `curl -s -X POST http://localhost:4200/v1/public/cdp/events -H "Origin: https://shop.lotus.example" -H "Content-Type: text/plain" -d '{"writeKey":"JSKEY","type":"identify","anonymousId":"anon-87654321","traits":{"email":"meera.test@example.com"},"context":{"consent":{"analytics":true,"marketing":true}}}'` | Kept, but **not** linked to Meera: a public key never finds a person by email. | | |
+| 1.10 | Same with `-H "Origin: https://evil.example"`. | 403 with "This website is not allowed to send events with this write key." | | |
+| 1.11 | Same as 1.9 with `-H "Sec-GPC: 1"`. | `"refused":[{"index":0,"reason":"privacy_signal"}]`; the live list shows **Browser asked not to be tracked: 1** under **Refused today**. | | |
+| 1.12 | Send a batch of 101 events, or a body over 500 KB. | 413 with "Too many events in one request: send at most 100." / "The request is too large." | | |
+| 1.13 | Row menu → **Revoke** on `Shop backend`, confirm; send 1.4 again. | The source shows **Revoked**; the API answers 401 "This write key is not valid…". **Settings → Audit log** lists the source's create and revoke. | | |
+| 1.14 | Sign in as the viewer (`viewer@lotusretail.test`) and open **Settings → Data sources**. | The list is visible, with no **Add a source** and no **Revoke**. | | |
+
+---
+
+## Matrix checks (UI stories)
+
+| Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Settings → Data sources | | | | | | | | |
+
+## Sign-off
+
+When every row is `Pass`, change the top line to `Result: Passed`.

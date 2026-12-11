@@ -1,0 +1,52 @@
+# Customer data platform (M21): Events API, SDKs, identity graph
+
+Developer notes. Working decisions: WD-246 (keys and limits), WD-247 (who may name a person),
+WD-248 (consent).
+
+## Events API (M21-01)
+
+Make a source in **Settings → Data sources** (`integrations:manage`). Each source has a platform
+(`server`, `javascript`, `ios`, `android`, `flutter`, `react_native`) and a write key shown once.
+
+```
+POST /v1/public/cdp/events   one event
+POST /v1/public/cdp/batch    { "batch": [ …up to 100 events ] }
+Authorization: Bearer whcdp_…          (or Basic base64("whcdp_…:"), or "writeKey" in the body)
+Content-Type: application/json         (text/plain is accepted too, for browser beacons)
+```
+
+An event (Segment-style):
+
+```json
+{
+  "type": "track",                       // track | identify | page | screen
+  "event": "Order Completed",            // track: required
+  "name": "Pricing",                     // page / screen name
+  "anonymousId": "device-or-browser-id", // 8–100 of A-Z a-z 0-9 _ . : -
+  "userId": "your-user-id",              // your own id for the person
+  "messageId": "unique-id",              // accepted once per source
+  "timestamp": "2026-12-11T10:00:00Z",
+  "properties": { "path": "/pricing", "plan": "pro" },
+  "traits": { "email": "…", "phone": "…", "firstName": "…", "lastName": "…", "name": "…", "company": "…", "city": "…" },
+  "context": { "consent": { "analytics": true, "marketing": true }, "app": { "name": "…", "version": "…" }, "library": { "name": "…", "version": "…" }, "device": { "id": "…" } }
+}
+```
+
+The answer: `{ received, kept, counted, duplicates, refused: [{ index, reason }] }` (reason
+`invalid`, `privacy_signal` or `too_old`). Whole-request errors: 400 `cdp_event_invalid`,
+401 `cdp_key_invalid`, 403 `cdp_origin_not_allowed`, 413 `cdp_batch_too_large` / `payload_too_large`,
+429 `too_many_requests`.
+
+What happens to an event:
+
+1. Without analytics consent (where the pack requires it): **counted** only.
+2. With analytics consent: kept with the anonymous id's keyed hash (`cdp.events`, `cdp.identifiers`).
+3. With marketing consent too: the user id is kept; when the user id (or the browser / device) belongs to a known contact, the event goes on the contact's timeline (`page` → `page_view`, `track` and `screen` → `site_event`, source `events_api`, channel `web` or `app`), so segments, lead scoring, journeys and the event log see it.
+4. Events not on a timeline are published to the event log as `cdp.track`, `cdp.page`, `cdp.screen`, `cdp.identify`.
+
+Only a **server** key names a person (WD-247): `identify` with `userId` and `traits.email` / `traits.phone`
+finds the contact (or, when the source has a brand, makes one). From then on every browser and
+device seen with that user id belongs to the person, and their waiting events move to the timeline.
+
+Other modules can hook into each kept event with `CdpIngestService.onKept(hook)` (inside the
+event's transaction).
