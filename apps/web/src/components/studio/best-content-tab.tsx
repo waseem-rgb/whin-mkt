@@ -14,6 +14,13 @@ const percent = (value: number | null) => (value === null ? '' : `${(value * 100
  * channel, sent to 50+ people) with their figures, every item with Leave out / Bring back, and
  * Refresh now. The writer learns from the best ones most similar to each brief.
  */
+/** The item's state chip: left out, best, too few people, or none. */
+function stateOf(row: MemoryItem): 'left' | 'best' | 'small' | null {
+  if (row.excluded) return 'left';
+  if (row.best) return 'best';
+  return row.small ? 'small' : null;
+}
+
 export function BestContentTab(props: { view: MemoryView | null; timeZone: string }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -40,8 +47,10 @@ export function BestContentTab(props: { view: MemoryView | null; timeZone: strin
       id: 'state',
       header: t('studio.col.status'),
       value: (row: MemoryItem) => (row.excluded ? 0 : row.best ? 2 : 1),
-      render: (row: MemoryItem) =>
-        row.excluded ? <StatusChip tone="neutral">{t('studio.memory.left')}</StatusChip> : row.best ? <StatusChip tone="success">{t('studio.memory.best')}</StatusChip> : row.small ? <StatusChip tone="neutral">{t('studio.memory.small')}</StatusChip> : null,
+      render: (row: MemoryItem) => {
+        const state = stateOf(row);
+        return state ? <StatusChip tone={state === 'best' ? 'success' : 'neutral'}>{t(`studio.memory.${state}`)}</StatusChip> : null;
+      },
       desktopOnly: true,
     },
     ...(withToggle && view.can.edit

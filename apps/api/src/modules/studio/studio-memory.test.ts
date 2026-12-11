@@ -76,6 +76,8 @@ describe('M23-08 the content memory through the API', () => {
   });
   afterAll(async () => {
     await asAdmin(async (client) => {
+      // Test clean-up only: the append-only guard on template versions is switched off for this admin connection.
+      await client.query('SET session_replication_role = replica');
       await client.query('DELETE FROM email.send_messages WHERE send_id = ANY($1)', [sendIds]);
       await client.query('DELETE FROM studio.memory_items WHERE source_id = ANY($1)', [sendIds]);
       await client.query('DELETE FROM email.sends WHERE id = ANY($1)', [sendIds]);
