@@ -4157,7 +4157,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M23-03-ai-mark-kept-pixel-cap-gate-order",
    "startedAt": "2026-12-11",
