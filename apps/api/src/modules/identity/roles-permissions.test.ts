@@ -142,6 +142,8 @@ describe('roles and permissions (M00-05)', () => {
         'POST /v1/sign-up/confirm',
         // M06-06: email provider events, signed by the provider (checked per provider), not a session.
         'POST /v1/email/webhooks/:configId',
+        // M20-05: the channels' provider webhooks (signed per provider).
+        'POST /v1/channels/webhooks/:providerId',
         // M06-04: the one-click unsubscribe link of a sent email (the signed link is the key).
         'GET /v1/public/email/unsubscribe/:token',
         'POST /v1/public/email/unsubscribe/:token',
@@ -210,6 +212,16 @@ describe('roles and permissions (M00-05)', () => {
         'OPTIONS /v1/public/cdp/batch',
         'POST /v1/public/cdp/events',
         'POST /v1/public/cdp/batch',
+        // M20-04: the SDK's app push token and opened report (write key).
+        'OPTIONS /v1/public/cdp/push-token',
+        'OPTIONS /v1/public/cdp/push-opened',
+        'POST /v1/public/cdp/push-token',
+        'POST /v1/public/cdp/push-opened',
+        // M20-06: the SDK's in-app messages and their shown / clicked / dismissed reports (write key).
+        'OPTIONS /v1/public/cdp/in-app',
+        'OPTIONS /v1/public/cdp/in-app-event',
+        'POST /v1/public/cdp/in-app',
+        'POST /v1/public/cdp/in-app-event',
         // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
         'POST /v1/public/connector-webhooks/:connectionId',
         // M22-09: the public API v1: an API key in the Authorization header, checked per call.

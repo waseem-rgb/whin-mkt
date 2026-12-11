@@ -182,5 +182,10 @@
   "platform.speed.measure.messages": "कतार में लगे और प्रोवाइडर को सौंपे गए संदेश",
   "platform.speed.measure.profile": "प्रोफ़ाइल सारांश (95वाँ पर्सेंटाइल)",
   "platform.speed.measure.eventToAction": "इवेंट से कार्रवाई तक (95वाँ पर्सेंटाइल)",
-  "platform.speed.measure.decision": "कम्प्लायंस फ़ैसला (95वाँ पर्सेंटाइल)"
+  "platform.speed.measure.decision": "कम्प्लायंस फ़ैसला (95वाँ पर्सेंटाइल)",
+  "platform.speed.kind.channels": "सेंड गवर्नर से होकर भेजना",
+  "platform.speed.unit.count": "संख्या {n}",
+  "platform.speed.measure.channelsMessages": "गवर्नर, कंप्लायंस गार्ड और प्रोवाइडर से होकर संदेश (ईमेल, WhatsApp, SMS, पुश, RCS)",
+  "platform.speed.measure.governorDecision": "100 लोगों के बैच पर सेंड गवर्नर का फ़ैसला (95वाँ पर्सेंटाइल)",
+  "platform.speed.measure.governorCorrect": "सीमा से ऊपर गए या दोहराया संदेश पाने वाले लोग (0 होना चाहिए)"
 }

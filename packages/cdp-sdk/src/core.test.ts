@@ -206,3 +206,61 @@ describe('M21-02 the browser file', () => {
     expect(served).not.toMatch(/\bimport\b.*from/);
   });
 });
+
+describe('M20-04 SDK core: app push tokens', () => {
+  it('registerPushToken posts the token beside the batch address, only after marketing consent; pushOpened reports the delivery', async () => {
+    const { client, sent } = harness({ deviceId: 'pixel-7' });
+    expect(await client.registerPushToken('fcm-token-1234567890abcdef', 'android')).toBe(false);
+    expect(sent).toHaveLength(0);
+    await client.consent({ analytics: true, marketing: true });
+    await client.identify('u-42');
+    expect(await client.registerPushToken('fcm-token-1234567890abcdef', 'android', { language: 'ar' })).toBe(true);
+    const call = sent.find((item) => item.url.endsWith('/push-token'))!;
+    expect(call.url).toBe('http://api.test/v1/public/cdp/push-token');
+    expect(JSON.parse(call.body)).toMatchObject({ writeKey: KEY, token: 'fcm-token-1234567890abcdef', platform: 'android', consent: { push: true }, userId: 'u-42', deviceId: 'pixel-7', language: 'ar' });
+    expect(await client.pushOpened('6f9e1c6a-2d0e-4c55-9d43-0d6a3b1f7a10')).toBe(true);
+    expect(sent.at(-1)!.url).toBe('http://api.test/v1/public/cdp/push-opened');
+  });
+
+  it('a server sends the key in the header and names the user', async () => {
+    const { client, sent } = harness({ platform: 'server', keyInHeader: true });
+    expect(await client.registerPushToken('a'.repeat(64), 'ios', { userId: 'u-9' })).toBe(true);
+    expect(sent[0]!.headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(JSON.parse(sent[0]!.body)).toMatchObject({ token: 'a'.repeat(64), platform: 'ios', userId: 'u-9' });
+    expect(JSON.parse(sent[0]!.body).writeKey).toBeUndefined();
+  });
+});
+
+describe('M20-06 SDK core: in-app messages', () => {
+  it('a browser asks only after analytics consent; the messages come back in the person\'s language; events are reported', async () => {
+    const message = { deliveryId: 'd-1', placement: 'modal', language: 'ar', dir: 'rtl', title: 'عرض', text: 'خصم', button: null, buttonUrl: null, imageUrl: null };
+    const sent: TransportRequest[] = [];
+    const client = new CdpClient({
+      writeKey: KEY,
+      endpoint: 'http://api.test/v1/public/cdp/batch',
+      storage: memoryStorage(),
+      setTimer: () => 0,
+      clearTimer: () => {},
+      transport: async (request) => {
+        sent.push(request);
+        return request.url.endsWith('/in-app') ? { status: 200, body: JSON.stringify({ messages: [message] }) } : { status: 200 };
+      },
+    });
+    expect(await client.inAppMessages()).toEqual([]);
+    expect(sent).toHaveLength(0);
+    await client.consent({ analytics: true, marketing: false });
+    expect(await client.inAppMessages({ language: 'ar' })).toEqual([message]);
+    const asked = sent.find((item) => item.url.endsWith('/in-app'))!;
+    expect(asked.url).toBe('http://api.test/v1/public/cdp/in-app');
+    expect(JSON.parse(asked.body)).toMatchObject({ writeKey: KEY, language: 'ar', anonymousId: expect.any(String) });
+    expect(await client.inAppEvent('d-1', 'shown')).toBe(true);
+    expect(sent.at(-1)!.url).toBe('http://api.test/v1/public/cdp/in-app-event');
+    expect(JSON.parse(sent.at(-1)!.body)).toMatchObject({ deliveryId: 'd-1', event: 'shown' });
+    expect(await client.inAppEvent('d-1', 'opened' as never)).toBe(false);
+  });
+
+  it('a server passes the user id with the key in the header; a bad answer gives no messages', async () => {
+    const client = new CdpClient({ writeKey: KEY, endpoint: 'http://api.test/v1/public/cdp/batch', platform: 'server', storage: memoryStorage(), setTimer: () => 0, clearTimer: () => {}, transport: async () => ({ status: 200, body: 'not json' }) });
+    expect(await client.inAppMessages({ userId: 'u-1' })).toEqual([]);
+  });
+});

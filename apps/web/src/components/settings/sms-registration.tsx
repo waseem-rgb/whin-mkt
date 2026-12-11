@@ -11,6 +11,8 @@ import type { MessagingBrand } from './messaging-settings';
 const UAE_PREFIX = 'AD-';
 const HEADER_TYPES: SmsHeader['type'][] = ['promotional', 'transactional', 'service'];
 const ENTITY_TONES: Record<string, Tone> = { verified: 'success', not_verified: 'neutral', failed: 'error' };
+// M20-03: a sender ID's registration.
+const REGISTRATION_TONES: Record<string, Tone> = { approved: 'success', pending: 'warning', rejected: 'error', not_registered: 'neutral' };
 
 type LocalEntity = { entityName: string; tradeLicence: string; status: 'not_verified' | 'verified' | 'failed'; checkedAt?: string };
 export type SmsSenderSettings = { senderId?: string; dltEntityId?: string; dltHeaderId?: string; headers?: SmsHeader[]; localEntity?: LocalEntity };
@@ -61,10 +63,42 @@ export function SmsSenderCard(props: CardProps) {
     const status = (answer.data.sms.sender as unknown as SmsSenderSettings).localEntity?.status;
     toast.show({ tone: status === 'verified' ? 'success' : 'error', message: status === 'verified' ? t('broadcasts.settings.verified') : t('broadcasts.settings.notFound') });
   }
+  async function registration(name: string, action: 'register' | 'approved' | 'rejected') {
+    const answer = await api<MessagingBrand>(`/v1/messaging/channels/${props.brand.brand.id}/sms/sender-ids`, { method: 'POST', body: { name, action } });
+    if (!answer.ok) {
+      toast.show({ tone: 'error', message: answer.problem.message });
+      return;
+    }
+    props.onChange(answer.data);
+    toast.show({ tone: 'success', message: t(`sending.senderId.done.${action}` as 'sending.senderId.done.register') });
+  }
+  const registrationColumn: GridColumn<SmsHeader> = {
+    id: 'registration',
+    header: t('sending.senderId.registration'),
+    value: (row) => row.registration?.status ?? 'not_registered',
+    render: (row) => {
+      const status = row.registration?.status ?? 'not_registered';
+      return (
+        <span className="sms-registration">
+          <StatusChip tone={REGISTRATION_TONES[status] ?? 'neutral'}>{t(`sending.senderId.status.${status === 'not_registered' ? 'notRegistered' : status}` as 'sending.senderId.status.approved')}</StatusChip>
+          {props.canManage && status !== 'pending' && status !== 'approved' && (
+            <Button onClick={() => void registration(row.name, 'register')}>{t('sending.senderId.register')}</Button>
+          )}
+          {props.canManage && status === 'pending' && (
+            <>
+              <Button onClick={() => void registration(row.name, 'approved')}>{t('sending.senderId.approve')}</Button>
+              <Button onClick={() => void registration(row.name, 'rejected')}>{t('sending.senderId.reject')}</Button>
+            </>
+          )}
+        </span>
+      );
+    },
+  };
   const columns: GridColumn<SmsHeader>[] = [
     { id: 'name', header: t('broadcasts.settings.headerName'), mobile: 'title', value: (row) => row.name, render: (row) => <bdi dir="ltr">{row.name}</bdi> },
     { id: 'type', header: t('broadcasts.settings.headerType'), mobile: 'subtitle', value: (row) => row.type, render: (row) => t(headerTypeKey(row.type)) },
     ...(country === 'IN' ? [{ id: 'dlt', header: t('messaging.sender.dltHeaderId'), value: (row: SmsHeader) => row.dltHeaderId ?? '', render: (row: SmsHeader) => <bdi dir="ltr">{row.dltHeaderId ?? '–'}</bdi> }] : []),
+    ...(country === 'AE' ? [registrationColumn] : []),
   ];
   return (
     <Card

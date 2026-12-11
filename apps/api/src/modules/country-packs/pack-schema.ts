@@ -157,14 +157,16 @@ export function validatePack(raw: unknown, source = 'pack'): LoadedPack {
     social.boolean('promotionalWindowApplies');
     social.string('note');
     const times = social.object('bestTimes');
-    for (const network of ['facebook', 'instagram', 'linkedin', 'x', 'youtube']) {
+    for (const network of ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok']) {
+      // M20-07: TikTok times are optional (a pack without them offers none until the brand has history).
+      if (network === 'tiktok' && times?.value?.tiktok === undefined) continue;
       for (const slot of times?.list(network, { min: 1 }) ?? []) {
         const days = slot.value.days;
         if (!Array.isArray(days) || days.length === 0 || days.some((day) => !Number.isInteger(day) || (day as number) < 1 || (day as number) > 7)) slot.problem('days', 'use ISO weekdays 1 (Monday) to 7 (Sunday)');
         slot.string('time', { pattern: HH_MM });
       }
     }
-    for (const key of Object.keys(times?.value ?? {})) if (!['facebook', 'instagram', 'linkedin', 'x', 'youtube'].includes(key)) times?.problem(key, 'unknown network');
+    for (const key of Object.keys(times?.value ?? {})) if (!['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok'].includes(key)) times?.problem(key, 'unknown network');
   }
 
   // M13-02: ad audiences — the consent purposes a contact needs to be sent to an ad platform.

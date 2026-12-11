@@ -1,0 +1,7 @@
+{
+  "token": { "status": 200, "body": "{\"access_token\":\"ya29.c.practice-token\",\"expires_in\":3599,\"token_type\":\"Bearer\"}" },
+  "sent": { "status": 200, "body": "{\"name\":\"projects/lotus-home-app/messages/0:1765432100000000%31bd1c9631bd1c96\"}" },
+  "unregistered": { "status": 404, "body": "{\"error\":{\"code\":404,\"message\":\"Requested entity was not found.\",\"status\":\"NOT_FOUND\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNREGISTERED\"}]}}" },
+  "invalid": { "status": 400, "body": "{\"error\":{\"code\":400,\"message\":\"The registration token is not a valid FCM registration token\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"}]}}" },
+  "quota": { "status": 429, "body": "{\"error\":{\"code\":429,\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"errorCode\":\"QUOTA_EXCEEDED\"}]}}" }
+}

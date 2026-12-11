@@ -163,7 +163,7 @@ export class SocialListeningService implements OnModuleInit {
     if (isUuid(query.brandId)) add((n) => `m.brand_id = $${n}`, query.brandId);
     if (isUuid(query.keywordId)) add((n) => `m.keyword_id = $${n}`, query.keywordId);
     if ((SENTIMENTS as readonly unknown[]).includes(query.sentiment)) add((n) => `m.sentiment = $${n}`, query.sentiment);
-    if (typeof query.network === 'string' && ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'web'].includes(query.network)) add((n) => `m.network = $${n}`, query.network);
+    if (typeof query.network === 'string' && ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok', 'web'].includes(query.network)) add((n) => `m.network = $${n}`, query.network);
     return this.database.inTenant(company.tenantId, async (client) => {
       const { rows } = await client.query<{ id: string; brand_id: string; brand_name: string; keyword_id: string; keyword: string; network: string; author_handle: string; author_name: string; text: string; url: string | null; language: string; sentiment: string; sentiment_score: number; instruction_like: boolean; published_at: Date }>(
         `SELECT m.id, m.brand_id, b.name AS brand_name, m.keyword_id, k.keyword, m.network, m.author_handle, m.author_name, m.text, m.url, m.language, m.sentiment, m.sentiment_score, m.instruction_like, m.published_at

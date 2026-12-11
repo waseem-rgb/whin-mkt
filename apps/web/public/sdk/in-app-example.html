@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WHIN SDK example: in-app messages</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  label { display: block; margin-top: .75rem; font-weight: 600; }
+  input, select { width: 100%; padding: .4rem; font: inherit; }
+  button { margin: .75rem .5rem 0 0; padding: .45rem .9rem; font: inherit; cursor: pointer; }
+  .message { border: 1px solid #c8ced8; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  .message.modal { box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  pre { background: #f4f6f8; padding: .75rem; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>In-app messages (SDK example)</h1>
+<p>A test page for this computer and the test site. It uses the WHIN SDK in the browser with a <strong>server</strong> data source key and a user id the Events API already identified, asks for the person's in-app messages and reports what happened with each.</p>
+<label for="api">API address</label>
+<input id="api" value="http://localhost:4200">
+<label for="key">Write key (server data source of the brand)</label>
+<input id="key" placeholder="whcdp_…">
+<label for="user">User id</label>
+<input id="user" placeholder="u-100">
+<label for="lang">Language</label>
+<select id="lang"><option value="en">English</option><option value="ar">العربية</option><option value="hi">हिन्दी</option></select>
+<button id="ask">In-app messages</button>
+<div id="messages"></div>
+<pre id="log"></pre>
+<script type="module">
+  import { createClient } from './whin-cdp.js';
+  const $ = (id) => document.getElementById(id);
+  const log = (line) => { $('log').textContent = `${new Date().toLocaleTimeString()}  ${line}\n` + $('log').textContent; };
+  const client = () => createClient({ writeKey: $('key').value.trim(), endpoint: `${$('api').value.replace(/\/$/, '')}/v1/public/cdp/batch`, platform: 'server', keyInHeader: true });
+  $('ask').addEventListener('click', async () => {
+    const whin = client();
+    const messages = await whin.inAppMessages({ userId: $('user').value.trim(), language: $('lang').value });
+    log(`${messages.length} message(s)`);
+    $('messages').replaceChildren(...messages.map((message) => {
+      const box = document.createElement('div');
+      box.className = `message ${message.placement}`;
+      box.dir = message.dir;
+      box.lang = message.language;
+      const title = document.createElement('h2');
+      title.textContent = message.title;
+      const text = document.createElement('p');
+      text.textContent = message.text;
+      box.append(title, text);
+      for (const event of ['shown', 'clicked', 'dismissed']) {
+        const button = document.createElement('button');
+        button.textContent = event === 'clicked' && message.button ? `${message.button} (clicked)` : event;
+        button.addEventListener('click', async () => log(`${event}: ${await whin.inAppEvent(message.deliveryId, event) ? 'sent' : 'not sent'}`));
+        box.append(button);
+      }
+      return box;
+    }));
+  });
+</script>
+</body>
+</html>

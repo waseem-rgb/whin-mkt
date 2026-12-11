@@ -369,5 +369,16 @@
   "social.listening.emptyFeed": "अभी कोई ज़िक्र नहीं",
   "social.listening.emptyFeedText": "आपके कीवर्ड के ज़िक्र यहाँ दिखेंगे।",
   "social.listening.network.web": "वेब और समाचार",
-  "social.listening.summaryTextFirst": "{total} ज़िक्र (तुलना के लिए पिछले हफ़्ते कोई ज़िक्र नहीं): {positive} सकारात्मक, {negative} नकारात्मक।"
+  "social.listening.summaryTextFirst": "{total} ज़िक्र (तुलना के लिए पिछले हफ़्ते कोई ज़िक्र नहीं): {positive} सकारात्मक, {negative} नकारात्मक।",
+  "social.network.tiktok": "टिकटॉक",
+  "social.connect.mode": "कनेक्शन का प्रकार",
+  "social.connect.mode.practice": "अभ्यास खाता (कोई असली नेटवर्क नहीं)",
+  "social.connect.mode.live": "लाइव खाता (असल में पोस्ट करता है)",
+  "social.connect.liveNote": "पोस्ट स्वीकृत होते ही लाइव खाता असल में पोस्ट करता है। इसके लिए इस सर्वर पर नेटवर्क की डेवलपर ऐप कुंजियाँ और आपकी कंपनी का लाइव भेजना स्विच (सेटिंग्स › भेजना) चाहिए। आप नेटवर्क के अपने साइन-इन पेज पर जाएँगे।",
+  "social.connect.livePilot": "यह एक टेस्ट साइट है: सिर्फ़ अभ्यास खाते जोड़े जा सकते हैं।",
+  "social.connect.liveOff": "आपकी कंपनी के लिए लाइव भेजना बंद है, इसलिए जब तक कोई Owner इसे चालू नहीं करता, लाइव खाता अस्वीकार होगा।",
+  "social.connect.liveNoKeys": "इस सर्वर पर अभी इस नेटवर्क की डेवलपर ऐप कुंजियाँ नहीं हैं।",
+  "social.connect.liveNotBuilt": "X के लिए अभी कोई लाइव कनेक्शन नहीं है; इसे अभ्यास खाते के रूप में जोड़ें।",
+  "social.error.live-off": "लाइव पोस्टिंग बंद है (कंपनी का लाइव भेजना स्विच या इस सर्वर की लाइव कॉल); कुछ नहीं भेजा गया",
+  "social.error.media-not-built": "फ़ोटो या वीडियो वाली लाइव पोस्ट (और Instagram, TikTok व YouTube पर) अभी नहीं बनी हैं; कुछ नहीं भेजा गया"
 }

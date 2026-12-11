@@ -19,13 +19,18 @@ opened, clicked, unsubscribed, deferred).
 | Brevo | `/v3/smtp/email` | Transactional webhook | Bearer token = the event secret | No |
 | Mailgun | `/v3/<domain>/messages` (US/EU) | Webhooks | HMAC-SHA256 of timestamp + token | Yes |
 | SMTP (generic) | SMTP | Generic JSON (from a relay or bounce processor) | `Whinora-Signature` | No |
+| Resend (M20-01) | `POST /emails`, `/emails/batch` (100) | Svix webhook | HMAC-SHA256 of `id.timestamp.body` with the `whsec_` signing secret, 5-minute window | Yes (paid add-on) |
 
 Request building and webhook parsing/verification are unit-tested with fixtures
 (`providers/providers.test.ts`, `providers/fixtures/`); the SigV4 signer is checked against AWS's
 published test vectors.
 
 Default limits per provider: mock 10/s and 10,000/day; SES 1/s and 200/day (a new SES account's
-sandbox); SendGrid, Brevo, Mailgun 10/s and 100,000/day; SMTP 2/s and 2,000/day. The owner changes them.
+sandbox); SendGrid, Brevo, Mailgun 10/s and 100,000/day; SMTP 2/s and 2,000/day; Resend 2/s and 3,000/day. The owner changes them.
+
+**Live sending (M20-01, WD-300).** A provider set to Live is called only when the company's Live sending
+switch (Settings › Sending, Owners only, off by default) is on; otherwise the message fails with
+`live_sending_off` and the credential test answers the same. Pilot sites refuse the switch.
 
 ## Credentials
 

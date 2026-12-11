@@ -2,6 +2,7 @@
 
 import { Button, Card, ConfirmDialog, EmptyState, FactList, SelectField, StatusChip, SupportBanner, TextAreaField, TextField, useToast } from '@whinora/whin-ui';
 import { useState } from 'react';
+import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
@@ -38,6 +39,8 @@ function BrandPush(props: { initial: PushSettings; canManage: boolean; timeZone:
   const [apnsTeam, setApnsTeam] = useState(item.apns.teamId ?? '');
   const [apnsBundle, setApnsBundle] = useState(item.apns.bundleId ?? '');
   const [apnsKey, setApnsKey] = useState('');
+  const [apnsEnvironment, setApnsEnvironment] = useState<'sandbox' | 'production'>(item.apns.environment ?? 'production');
+  const [tested, setTested] = useState<Record<string, { ok: boolean; mode: string; code: string | null }>>({});
   const [promptTitle, setPromptTitle] = useState(item.prompt.en?.title ?? '');
   const [promptText, setPromptText] = useState(item.prompt.en?.text ?? '');
   const [busy, setBusy] = useState('');
@@ -64,8 +67,8 @@ function BrandPush(props: { initial: PushSettings; canManage: boolean; timeZone:
     setProblem(null);
     const body = {
       mode,
-      fcm: { projectId: fcmProject || null, ...(fcmKey ? { serverKey: fcmKey } : {}) },
-      apns: { keyId: apnsKeyId || null, teamId: apnsTeam || null, bundleId: apnsBundle || null, ...(apnsKey ? { key: apnsKey } : {}) },
+      fcm: { projectId: fcmProject || null, ...(fcmKey ? { serviceAccount: fcmKey } : {}) },
+      apns: { keyId: apnsKeyId || null, teamId: apnsTeam || null, bundleId: apnsBundle || null, environment: apnsEnvironment, ...(apnsKey ? { key: apnsKey } : {}) },
       prompt: { ...item.prompt, en: { title: promptTitle, text: promptText } },
     };
     const result = await api<PushSettings>(`/v1/push/settings/${item.brand.id}`, { method: 'PUT', body });
@@ -81,6 +84,31 @@ function BrandPush(props: { initial: PushSettings; canManage: boolean; timeZone:
     toast.show({ tone: 'success', message: t('push.settings.saved') });
   }
 
+  /** M20-04: practice signs a token with the saved key on this computer; live asks Google / Apple. */
+  async function testKeys(platform: 'android' | 'ios') {
+    setBusy(`test-${platform}`);
+    const result = await api<{ ok: boolean; mode: string; code: string | null }>(`/v1/push/settings/${item.brand.id}/test`, { method: 'POST', body: { platform } });
+    setBusy('');
+    if (!result.ok) {
+      toast.show({ tone: 'error', message: result.problem.message });
+      return;
+    }
+    setTested((current) => ({ ...current, [platform]: result.data }));
+    toast.show({ tone: result.data.ok ? 'success' : 'error', message: result.data.ok ? t('sending.push.testOk') : t('sending.push.testFailed') });
+  }
+
+  function testLine(platform: 'android' | 'ios') {
+    const result = tested[platform];
+    if (!result) return null;
+    const mode = result.mode === 'live' ? t('sending.push.modeLive') : t('sending.push.modePractice');
+    return (
+      <p className="push-muted" role="status">
+        <StatusChip tone={result.ok ? 'success' : 'error'}>{result.ok ? t('sending.push.testPassed') : t('sending.push.testNotPassed')}</StatusChip> {mode}
+        {result.code ? ` · ${t(`sending.push.code.${result.code.replaceAll('_', '-')}` as MessageKey)}` : ''}
+      </p>
+    );
+  }
+
   return (
     <Card title={item.brand.name} titleAs="h2" actions={<StatusChip tone={item.configured ? 'success' : 'neutral'}>{item.configured ? t('push.settings.ready') : t('push.settings.notSet')}</StatusChip>}>
       <FactList
@@ -90,7 +118,7 @@ function BrandPush(props: { initial: PushSettings; canManage: boolean; timeZone:
           ...(item.web.publicKey ? [{ id: 'public', label: t('push.settings.publicKey'), value: <code className="push-code">{item.web.publicKey}</code> }] : []),
           ...(item.web.createdAt ? [{ id: 'created', label: t('push.settings.keysCreated'), value: formatDateTime(t, item.web.createdAt, props.timeZone) }] : []),
           ...(item.subscribeUrl ? [{ id: 'link', label: t('push.settings.subscribeLink'), value: <a href={item.subscribeUrl} target="_blank" rel="noreferrer"><bdi dir="ltr">{item.subscribeUrl}</bdi></a> }] : []),
-          { id: 'fcm', label: t('push.settings.fcmKey'), value: item.fcm.keyEnding ? t('push.settings.endsWith', { last4: item.fcm.keyEnding }) : t('push.settings.notSaved') },
+          { id: 'fcm', label: t('sending.push.serviceAccount'), value: item.fcm.keyEnding ? `${t('push.settings.endsWith', { last4: item.fcm.keyEnding })}${item.fcm.clientEmail ? ` · ${item.fcm.clientEmail}` : ''}` : t('push.settings.notSaved') },
           { id: 'apns', label: t('push.settings.apnsKey'), value: item.apns.keyEnding ? t('push.settings.endsWith', { last4: item.apns.keyEnding }) : t('push.settings.notSaved') },
         ]}
       />
@@ -119,16 +147,38 @@ function BrandPush(props: { initial: PushSettings; canManage: boolean; timeZone:
           <h3 className="push-h3">{t('push.settings.androidTitle')}</h3>
           <div className="send-row">
             <TextField label={t('push.settings.fcmProject')} value={fcmProject} onChange={(e) => setFcmProject(e.target.value)} error={errors['fcm.projectId']} />
-            <TextField label={t('push.settings.fcmKey')} type="password" autoComplete="off" value={fcmKey} placeholder={item.fcm.keyEnding ? t('push.settings.keepKey', { last4: item.fcm.keyEnding }) : ''} onChange={(e) => setFcmKey(e.target.value)} error={errors['fcm.serverKey']} />
           </div>
+          <TextAreaField wide label={t('sending.push.serviceAccount')} help={t('sending.push.serviceAccountHelp')} rows={3} autoComplete="off" value={fcmKey} placeholder={item.fcm.keyEnding ? t('push.settings.keepKey', { last4: item.fcm.keyEnding }) : ''} onChange={(e) => setFcmKey(e.target.value)} error={errors['fcm.serviceAccount']} />
+          <div className="send-actions">
+            <Button variant="outline" loading={busy === 'test-android'} disabled={!item.fcm.keyEnding} onClick={() => void testKeys('android')}>
+              {t('sending.push.testAndroid')}
+            </Button>
+          </div>
+          {testLine('android')}
           <h3 className="push-h3">{t('push.settings.iosTitle')}</h3>
           <div className="send-row">
             <TextField label={t('push.settings.apnsKeyId')} value={apnsKeyId} onChange={(e) => setApnsKeyId(e.target.value)} error={errors['apns.keyId']} />
             <TextField label={t('push.settings.apnsTeam')} value={apnsTeam} onChange={(e) => setApnsTeam(e.target.value)} error={errors['apns.teamId']} />
             <TextField label={t('push.settings.apnsBundle')} value={apnsBundle} onChange={(e) => setApnsBundle(e.target.value)} error={errors['apns.bundleId']} />
+            <SelectField
+              label={t('sending.push.environment')}
+              value={apnsEnvironment}
+              onChange={(e) => setApnsEnvironment(e.target.value as 'sandbox' | 'production')}
+              options={[
+                { value: 'production', label: t('sending.push.production') },
+                { value: 'sandbox', label: t('sending.push.sandbox') },
+              ]}
+              error={errors['apns.environment']}
+            />
           </div>
           <TextAreaField wide label={t('push.settings.apnsKey')} rows={3} autoComplete="off" value={apnsKey} placeholder={item.apns.keyEnding ? t('push.settings.keepKey', { last4: item.apns.keyEnding }) : ''} onChange={(e) => setApnsKey(e.target.value)} error={errors['apns.key']} />
-          <p className="push-muted">{t('push.settings.platformNote')}</p>
+          <div className="send-actions">
+            <Button variant="outline" loading={busy === 'test-ios'} disabled={!item.apns.keyEnding} onClick={() => void testKeys('ios')}>
+              {t('sending.push.testIos')}
+            </Button>
+          </div>
+          {testLine('ios')}
+          <p className="push-muted">{t('sending.push.platformNote')}</p>
           <h3 className="push-h3">{t('push.settings.promptTitle')}</h3>
           <TextField label={t('push.settings.promptHeading')} help={t('push.settings.promptHint')} value={promptTitle} maxLength={80} onChange={(e) => setPromptTitle(e.target.value)} />
           <TextAreaField wide label={t('push.settings.promptText')} rows={2} maxLength={300} value={promptText} onChange={(e) => setPromptText(e.target.value)} />

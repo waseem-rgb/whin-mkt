@@ -1,0 +1,6 @@
+{"ok":{"status":200,"body":{"response":{"id":"4013820593162436609-3121","phone":"919820031676","details":"","status":"success"}}},
+ "throttled":{"status":429,"body":{"response":{"status":"error","details":"Too many requests"}}},
+ "credentials":{"status":200,"body":{"response":{"status":"error","details":"Authentication failed due to invalid userId or password."}}},
+ "recipient":{"status":200,"body":{"response":{"status":"error","details":"The phone number is not a valid phone number"}}},
+ "message":{"status":200,"body":{"response":{"status":"error","details":"DLT template id does not match the message"}}},
+ "server":{"status":503,"body":{"response":{"status":"error","details":"Service unavailable"}}}}

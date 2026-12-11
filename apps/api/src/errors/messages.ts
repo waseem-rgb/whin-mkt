@@ -4,7 +4,11 @@
 export const LANGUAGES = ['en', 'ar', 'hi'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
+import { CHANNEL_MESSAGES } from './messages-channels.js';
+
 const MESSAGES = {
+  // M20: real channels and the Send Governor (their own file).
+  ...CHANNEL_MESSAGES,
   bad_request: {
     en: 'The request could not be understood.',
     ar: 'تعذّر فهم الطلب.',

@@ -32,6 +32,8 @@ import { SendingGateService } from './sending-gate.service.js';
 import { SendTimesService } from '../autopilot/send-times.service.js';
 import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
+import { GovernorService } from '../channels/governor.service.js';
+import { windowMove } from '../messaging/broadcast-rules.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
 export const TICK_SECONDS = 5;
@@ -60,6 +62,7 @@ export class SendDispatcher implements OnModuleInit {
     @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
     @Inject(EmailReportsService) private readonly reports: EmailReportsService,
     @Inject(SendTimesService) private readonly sendTimes: SendTimesService,
+    @Inject(GovernorService) private readonly governor: GovernorService,
   ) {}
 
   onModuleInit(): void {
@@ -201,7 +204,7 @@ export class SendDispatcher implements OnModuleInit {
   private async sendBatch(tenantId: string, send: SendRow, config: NonNullable<Awaited<ReturnType<ChannelsService['configRow']>>>, kit: RenderKit, from: string, batch: MessageRow[], now: Date): Promise<{ sent: number; throttled: boolean }> {
     const decision = await this.gate.check(
       tenantId,
-      { brandId: send.brand_id, from, recipients: batch.map((message) => ({ email: message.email, contactId: message.contact_id })), category: send.category, hasUnsubscribeLink: true, scheduledAt: now.toISOString() },
+      { brandId: send.brand_id, from, recipients: batch.map((message) => ({ email: message.email, contactId: message.contact_id, ref: `email:${message.id}`, dedupKey: `email-send:${send.id}` })), category: send.category, hasUnsubscribeLink: true, scheduledAt: now.toISOString() },
       'en',
       now,
     );
@@ -212,6 +215,14 @@ export class SendDispatcher implements OnModuleInit {
     for (const [index, message] of batch.entries()) {
       const verdict = decision.recipients[index]!;
       if (!decision.allowed || !verdict.allowed) {
+        // M20-11: only the person's quiet hours stand in the way: the message waits for them to end.
+        const wait = !message.sent_at && decision.allowed ? quietUntil(verdict) : null;
+        if (wait) {
+          await this.database.inTenant(tenantId, (client) =>
+            client.query(`UPDATE email.send_messages SET status = 'queued', reason = 'governor_quiet_hours', attempts = greatest(attempts - 1, 0), claimed_at = NULL, due_at = $2, updated_at = now() WHERE id = $1`, [message.id, wait]),
+          );
+          continue;
+        }
         const reasons = [...decision.reasons, ...verdict.reasons].map((reason) => reason.code).join(', ') || 'refused';
         if (message.sent_at) {
           // A retry (after a soft bounce) of an email that did go out: only the retry is cancelled.
@@ -250,9 +261,11 @@ export class SendDispatcher implements OnModuleInit {
         // 429: not sent, safe to try again. This message and the rest of the batch go back to the
         // queue (the attempt is not counted); the brand's run stops here.
         await this.requeueThrottled(tenantId, batch.slice(index), now);
+        await this.governor.release(tenantId, decision.recipients.slice(index).map((item) => item.governorRef).filter((ref): ref is string => Boolean(ref)));
         return { sent, throttled: true };
       }
       if (answer.failure) {
+        if (verdict.governorRef) await this.governor.release(tenantId, [verdict.governorRef]);
         await this.finishMessage(tenantId, message.id, 'failed', answer.failure, null, verdict.compliance);
         continue;
       }
@@ -321,3 +334,10 @@ export class SendDispatcher implements OnModuleInit {
   }
 }
 
+/** M20-11: when the person's quiet hours are the only thing refusing an email, the time they end. */
+function quietUntil(verdict: { reasons: { code: string }[]; compliance: StoredGuardResult | null }): Date | null {
+  if (!verdict.compliance || verdict.reasons.some((reason) => !reason.code.startsWith('compliance:'))) return null;
+  if (!verdict.compliance.reasons.some((reason) => reason.code === 'governor_quiet_hours')) return null;
+  const move = windowMove(verdict.compliance);
+  return move.next && !move.blocked ? move.next : null;
+}

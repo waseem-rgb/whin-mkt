@@ -596,6 +596,21 @@ describe('UAE: ae.content.language', () => {
   });
 });
 
+describe('voice calls (M20-09)', () => {
+  const call = (base: Send, patch: Patch = {}) => merge({ ...base, channel: 'voice' as Send['channel'], sender: {}, content: { text: 'Hello', language: 'en' } } as Send, patch);
+  it('India: a promotional call is checked against NCPR and 10:00–21:00 IST', () => {
+    expect(check(IN, call(inSms())).checked).toEqual(expect.arrayContaining(['in.voice.dnd', 'in.voice.window']));
+    expect(codes(check(IN, call(inSms(), { recipient: { dndRegistered: true } })))).toContain('in.voice.dnd:dnd_registered');
+    expect(check(IN, call(inSms(), { scheduledAt: '2026-12-01T21:30:00+05:30' })).outcome).toBe('block');
+    expect(check(IN, call(inSms(), { category: 'transactional', recipient: { dndRegistered: true } })).checked).not.toContain('in.voice.dnd');
+  });
+  it('UAE: a promotional call is checked against the DNCR and 09:00–18:00 Dubai time', () => {
+    expect(codes(check(AE, call(aeSms(), { recipient: { dndRegistered: true } })))).toContain('ae.voice.dncr:dnd_registered');
+    expect(check(AE, call(aeSms(), { scheduledAt: '2026-12-01T18:30:00+04:00' })).outcome).toBe('block');
+    expect(check(AE, call(aeSms(), { scheduledAt: '2026-12-01T10:00:00+04:00' })).checked).toEqual(expect.arrayContaining(['ae.voice.dncr', 'ae.voice.window']));
+  });
+});
+
 describe('outcome and reasons', () => {
   it('the outcome is the worst reason: a block beats a warning', () => {
     const result = check(AE, aeSms({ company: { jurisdiction: 'difc' }, recipient: { dndRegistered: true } }));
@@ -612,7 +627,7 @@ describe('outcome and reasons', () => {
         'in.email.unsubscribe', 'in.whatsapp.template', 'in.content.language', 'ae.privacy.pdpl-consent',
         'ae.privacy.right-to-object', 'ae.privacy.free-zone', 'ae.sms.ad-prefix', 'ae.sms.opt-out-text', 'ae.sms.dncr',
         'ae.sms.local-entity', 'ae.sms.promo-window', 'ae.app.promo-window', 'ae.email.unsubscribe', 'ae.whatsapp.template',
-        'ae.consumer.total-price', 'ae.content.language',
+        'ae.consumer.total-price', 'ae.content.language', 'in.voice.dnd', 'in.voice.window', 'ae.voice.dncr', 'ae.voice.window',
       ].sort(),
     );
   });

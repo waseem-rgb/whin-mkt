@@ -7,6 +7,7 @@
 // before they go (WD-43); every variable needs a sample value; media headers come from the brand's
 // asset library. The AI suggests the Meta category (an AI chip; the person accepts or ignores it).
 // Sends (MessagingSendService) take the template's status from here, never from the caller.
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import { APP_CONFIG } from '../../config.module.js';
@@ -79,6 +80,7 @@ export class WhatsAppTemplatesService {
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
     @Inject(AiGateway) private readonly gateway: AiGateway,
     @Inject(AgentsService) private readonly agents: AgentsService,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   private view(row: SubmissionRow) {
@@ -229,8 +231,10 @@ export class WhatsAppTemplatesService {
     const spec = adapter.buildTemplateCreate({ name: row.meta_name, language: row.language, category: row.category, components }, { settings: { wabaId: number.waba_id, phoneNumberId: number.phone_number_id }, secrets: { accessToken: token ?? '' } });
     let outcome: { status: SubmissionRow['status']; id: string | null; reason: string | null; category: string | null };
     try {
-      const answer = number.mode === 'live' ? await this.delivery.live(spec) : await this.delivery.mock(spec);
-      if (answer === LIVE_OFF) outcome = { status: 'failed', id: null, reason: 'live_calls_off', category: null };
+      // M20-01: no live provider is called while the company's Live sending switch is off.
+      const answer = number.mode === 'live' ? ((await this.live.allowed(company.tenantId)) ? await this.delivery.live(spec) : null) : await this.delivery.mock(spec);
+      if (answer === null) outcome = { status: 'failed', id: null, reason: LIVE_SENDING_OFF, category: null };
+      else if (answer === LIVE_OFF) outcome = { status: 'failed', id: null, reason: 'live_calls_off', category: null };
       else {
         const created = adapter.parseTemplateCreate(answer);
         const metaError = (JSON.parse(answer.body || '{}') as { error?: { error_user_msg?: string; message?: string } }).error;
@@ -301,16 +305,18 @@ export class WhatsAppTemplatesService {
         `SELECT DISTINCT ON (waba_id) waba_id, mode, number_id FROM messaging.whatsapp_template_submissions WHERE item_id = $1 ORDER BY waba_id, submitted_at DESC`,
         [item.id],
       );
-      const out: { wabaId: string; mode: 'mock' | 'live'; token: string | null; phoneNumberId: string | null }[] = [];
+      const out: { wabaId: string; mode: 'mock' | 'live'; token: string | null; phoneNumberId: string | null; config: ConfigRow | null }[] = [];
       for (const account of rows) {
-        const number = account.number_id ? (await client.query<{ id: string; tenant_id: string; token_encrypted: string | null; phone_number_id: string }>('SELECT id, tenant_id, token_encrypted, phone_number_id FROM messaging.whatsapp_numbers WHERE id = $1', [account.number_id])).rows[0] : undefined;
+        const number = account.number_id ? (await client.query<{ id: string; tenant_id: string; token_encrypted: string | null; phone_number_id: string; config_id: string | null }>('SELECT id, tenant_id, token_encrypted, phone_number_id, config_id FROM messaging.whatsapp_numbers WHERE id = $1', [account.number_id])).rows[0] : undefined;
+        // M20-02: the number's set-up may use Gupshup or MSG91 instead of Meta directly.
+        const config = number?.config_id ? ((await client.query<ConfigRow>('SELECT * FROM messaging.provider_configs WHERE id = $1', [number.config_id])).rows[0] ?? null) : null;
         let token: string | null = null;
         try {
           token = number ? this.numbers.openToken(number) : null;
         } catch {
           token = null;
         }
-        out.push({ wabaId: account.waba_id, mode: account.mode, token, phoneNumberId: number?.phone_number_id ?? null });
+        out.push({ wabaId: account.waba_id, mode: account.mode, token, phoneNumberId: number?.phone_number_id ?? null, config });
       }
       const names = (await client.query<{ meta_name: string }>('SELECT DISTINCT meta_name FROM messaging.whatsapp_template_submissions WHERE item_id = $1', [item.id])).rows.map((row) => row.meta_name);
       return { item, list: out, names: new Set(names) };
@@ -318,12 +324,14 @@ export class WhatsAppTemplatesService {
     let changed = 0;
     let reason: string | null = null;
     for (const account of accounts.list) {
-      const adapter = adapterFor('whatsapp', account.mode === 'live' ? 'meta_cloud' : 'mock') as WhatsAppAdapter;
-      const spec = adapter.buildTemplateList({ settings: { wabaId: account.wabaId }, secrets: { accessToken: account.token ?? '' } });
+      const own = account.mode === 'live' && account.config && account.config.provider !== 'meta_cloud' ? account.config : null;
+      const adapter = adapterFor('whatsapp', account.mode === 'live' ? (own?.provider ?? 'meta_cloud') : 'mock') as WhatsAppAdapter;
       let listed: ProviderTemplate[] = [];
       try {
-        const answer = account.mode === 'live' ? await this.delivery.live(spec) : await this.delivery.mock(spec);
-        if (answer === LIVE_OFF) reason = 'live_calls_off';
+        const spec = adapter.buildTemplateList(own ? this.channels.credentialsOf(own) : { settings: { wabaId: account.wabaId }, secrets: { accessToken: account.token ?? '' } });
+        const answer = account.mode === 'live' ? ((await this.live.allowed(company.tenantId)) ? await this.delivery.live(spec) : null) : await this.delivery.mock(spec);
+        if (answer === null) reason = LIVE_SENDING_OFF;
+        else if (answer === LIVE_OFF) reason = 'live_calls_off';
         else listed = adapter.parseTemplateList(answer);
       } catch {
         reason = 'provider_unreachable';

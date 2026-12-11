@@ -23,6 +23,7 @@ import { can, type CompanyContext, mayUseBrand } from '../identity/session-conte
 import { InboxService } from '../inbox/inbox.service.js';
 import type { Requester } from '../inbox/inbox-types.js';
 import { AD_ACCOUNT_SELECT, ADS_ACCOUNT_ALERT, type AdAccountRow, AdsAccountsService, trimAmount } from './ads-accounts.service.js';
+import { channelOf } from './ads-mock-data.js';
 import { type AdPlatform, amountOf, localDayHour, PLATFORM_RULES, SYNC_HOUR, syncWindow } from './ads-rules.js';
 import { postAdSpend } from './ads-spend-lines.js';
 
@@ -88,7 +89,7 @@ export class AdsSyncService {
         const { rows: set } = await client.query<{ external_id: string; daily_budget: string }>(`SELECT external_id, daily_budget::text FROM ads.campaigns WHERE account_id = $1 AND budget_set_at IS NOT NULL AND daily_budget IS NOT NULL`, [row.id]);
         for (const one of set) this.accounts.providers[row.platform].rememberBudget(one.external_id, Math.round(Number(one.daily_budget) * 100));
       }
-      const answer = token ? this.accounts.providers[row.platform].campaigns(token, { externalId: row.external_id, currency: row.currency.trim() }, window.from, window.to) : ({ ok: false, code: 'token_expired' } as const);
+      const answer = token ? this.accounts.providers[row.platform].campaigns(token, { externalId: row.external_id, currency: row.currency.trim(), name: row.name }, window.from, window.to) : ({ ok: false, code: 'token_expired' } as const);
       if (!answer.ok) {
         if ((answer.code === 'token_expired' || answer.code === 'access_revoked') && row.status === 'connected') await this.accounts.markNeedsReconnect(client, row, answer.code);
         await client.query(`UPDATE ads.accounts SET sync_status = 'failed', sync_error = $2, last_sync_at = $3, last_sync_day = $4::date, updated_at = now() WHERE id = $1`, [row.id, answer.code, now, today]);
@@ -253,6 +254,8 @@ export class AdsSyncService {
             externalId: row.external_id,
             name: row.name,
             objective: row.objective,
+            // M20-08: Google video campaigns are shown as YouTube.
+            channel: channelOf(row.platform, row.objective),
             platformStatus: row.platform_status,
             resultType: row.result_type,
             campaign: row.campaign_id ? { id: row.campaign_id, name: row.campaign_name ?? '' } : null,

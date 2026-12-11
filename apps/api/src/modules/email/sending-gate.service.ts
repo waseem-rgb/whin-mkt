@@ -9,6 +9,8 @@
 //    every channel calls — country pack rules: consent for email, unsubscribe link on promotional
 //    email…). Its answer comes back per recipient (`compliance`) to be stored with the message.
 // It also gives the limits sending must keep (configured, with the warm-up ceiling).
+import { GovernorService } from '../channels/governor.service.js';
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
@@ -30,11 +32,13 @@ import { mockAdapter } from './providers/smtp.js';
 import { emailOf, type EventType, type OutgoingEmail, type SmtpMessageSpec } from './providers/types.js';
 import { mocksAllowed, mailboxUrl } from '../../mocks.js';
 import { emailProviderLocation, processingAllowed, regionSettings } from '../tenant/data-region.js';
+import { pausesCategory } from './deliverability.js';
 
 export type GateInput = {
   brandId: string;
   from: string;
-  recipients: { email: string; contactId?: string | null }[];
+  /** M20-11: ref / dedupKey for the Send Governor (a sender's own message reference). */
+  recipients: { email: string; contactId?: string | null; ref?: string | null; dedupKey?: string | null }[];
   category: Category;
   hasUnsubscribeLink: boolean;
   scheduledAt?: string;
@@ -47,7 +51,8 @@ export type GateDecision = {
   /** False when the whole send is refused (reasons say why). */
   allowed: boolean;
   reasons: GateReason[];
-  recipients: { email: string; allowed: boolean; team: boolean; reasons: GateReason[]; compliance: StoredGuardResult | null }[];
+  /** governorRef: admitted by the Send Governor under this reference (release it if the provider fails). */
+  recipients: { email: string; allowed: boolean; team: boolean; reasons: GateReason[]; compliance: StoredGuardResult | null; governorRef?: string | null }[];
   sandbox: boolean;
   mode: 'mock' | 'live' | null;
   domain: { domain: string; status: DomainRow['status'] } | null;
@@ -74,7 +79,7 @@ const SIMULATIONS: Record<string, { type: EventType; bounce?: 'hard' | 'soft'; u
 };
 export const SIMULATION_TYPES = Object.keys(SIMULATIONS);
 
-const PROVIDER_NAMES: Record<string, string> = { mock: 'Mock provider', ses: 'Amazon SES', sendgrid: 'SendGrid', brevo: 'Brevo', mailgun: 'Mailgun', smtp: 'SMTP' };
+const PROVIDER_NAMES: Record<string, string> = { mock: 'Mock provider', ses: 'Amazon SES', sendgrid: 'SendGrid', brevo: 'Brevo', mailgun: 'Mailgun', smtp: 'SMTP', resend: 'Resend' };
 
 @Injectable()
 export class SendingGateService {
@@ -86,6 +91,8 @@ export class SendingGateService {
     @Inject(ChannelsService) private readonly channels: ChannelsService,
     @Inject(EmailEventsService) private readonly events: EmailEventsService,
     @Inject(EMAIL_DELIVERY) private readonly delivery: EmailDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
+    @Inject(GovernorService) private readonly governor: GovernorService,
   ) {}
 
   /** The gate. Reads only; the caller records the send (and its audit entry). */
@@ -111,13 +118,15 @@ export class SendingGateService {
       };
       if (!config) block('email_provider_not_set');
       else if (config.mode === 'live' && config.status !== 'connected') block('email_provider_not_connected');
+      // M20-14: promotional email of a brand paused for its complaint or bounce rate (transactional goes on).
+      if (config?.promo_paused_at && pausesCategory(input.category)) block('email_promotional_paused');
       if (!domain) block('email_from_domain_unknown');
       else if (!decision.sandbox && domain.status !== 'verified') block('email_domain_unverified');
 
       const team = await this.teamAddresses(client);
       const addresses = input.recipients.map((recipient) => emailOf(recipient.email) ?? recipient.email.toLowerCase());
       const suppressed = await this.events.suppressed(client, addresses);
-      const pending: { email: string; isTeam: boolean; reasons: GateReason[]; contactId: string | null; guarded: boolean }[] = [];
+      const pending: { email: string; isTeam: boolean; reasons: GateReason[]; contactId: string | null; guarded: boolean; ref: string | null; dedupKey: string | null }[] = [];
       for (const [index, recipient] of input.recipients.entries()) {
         const email = addresses[index]!;
         const isTeam = team.has(email);
@@ -128,7 +137,7 @@ export class SendingGateService {
         const guarded = !isTeam || Boolean(recipient.contactId);
         const contactId = guarded ? (recipient.contactId ?? (await this.contactFor(client, email))) : null;
         if (guarded && !contactId) reasons.push({ code: 'email_not_a_contact' });
-        pending.push({ email, isTeam, reasons, contactId, guarded });
+        pending.push({ email, isTeam, reasons, contactId, guarded, ref: recipient.ref ?? null, dedupKey: recipient.dedupKey ?? null });
       }
       // M07-08: the Compliance guard (one entry point for every channel), for everyone at once.
       const toCheck = pending.filter((item) => item.contactId);
@@ -136,7 +145,7 @@ export class SendingGateService {
         ? await this.guard.checkMany(
             tenantId,
             { channel: 'email', category: input.category, stage: input.stage ?? 'send', ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}), sender: { emailFrom: from ?? input.from, hasUnsubscribeLink: input.hasUnsubscribeLink } },
-            toCheck.map((item) => ({ contactId: item.contactId })),
+            toCheck.map((item) => ({ contactId: item.contactId, governorRef: item.ref, dedupKey: item.dedupKey })),
             language,
             now,
           )
@@ -146,8 +155,14 @@ export class SendingGateService {
         const result = byContact.get(item);
         // Blocks refuse; warnings are kept with the message (compliance) but do not stop it.
         if (result) item.reasons.push(...result.reasons.filter((reason) => reason.outcome === 'block').map((reason) => ({ code: `compliance:${reason.code}`, message: reason.message })));
-        decision.recipients.push({ email: item.email, allowed: item.reasons.length === 0 && decision.allowed, team: item.isTeam, reasons: item.reasons, compliance: result ? storedResult(result) : null });
+        decision.recipients.push({ email: item.email, allowed: item.reasons.length === 0 && decision.allowed, team: item.isTeam, reasons: item.reasons, compliance: result ? storedResult(result) : null, governorRef: result?.governor?.ref ?? null });
       }
+      return decision;
+    }).then(async (decision) => {
+      // M20-11: a message the gate refuses for its own reasons (suppressed, sandbox, provider) is not counted.
+      const refused = decision.recipients.filter((item) => !item.allowed && item.governorRef).map((item) => item.governorRef!);
+      if (refused.length) await this.governor.release(tenantId, refused);
+      for (const item of decision.recipients) if (!item.allowed) item.governorRef = null;
       return decision;
     });
   }
@@ -172,7 +187,7 @@ export class SendingGateService {
     if (!CATEGORIES.includes(category as Category)) problems.push({ field: 'category', code: 'invalid_choice' as const });
     if (problems.length) throw ApiError.invalidFields(problems);
     const from = await this.fromAddress(company, brandId, input.domainId);
-    return this.check(company.tenantId, { brandId, from, recipients: [{ email: email! }], category: category as Category, hasUnsubscribeLink: true }, language);
+    return this.check(company.tenantId, { brandId, from, recipients: [{ email: email! }], category: category as Category, hasUnsubscribeLink: true, stage: 'check' }, language);
   }
 
   /** hello@<domain>: the chosen domain, else the brand's first verified one, else its first one. */
@@ -222,6 +237,7 @@ export class SendingGateService {
       };
       try {
         if (config.mode === 'mock') messageId = (await this.delivery.mock(mockAdapter.buildSend(email, { settings: {}, secrets: {} }) as SmtpMessageSpec)).messageId;
+        else if (!(await this.live.allowed(company.tenantId))) failure = LIVE_SENDING_OFF;
         else {
           const adapter = adapterFor(config.provider);
           const credentials = this.channels.credentialsOf(config);

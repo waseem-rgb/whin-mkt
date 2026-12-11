@@ -338,7 +338,7 @@ export class SocialInboxService implements OnModuleInit {
     if (query.view === 'mine') add((n) => `i.assigned_to = $${n}`, company.userId);
     if (query.view === 'unassigned') where.push('i.assigned_to IS NULL');
     if ((ITEM_KINDS as readonly unknown[]).includes(query.kind)) add((n) => `i.kind = $${n}`, query.kind);
-    if (typeof query.network === 'string' && ['facebook', 'instagram', 'linkedin', 'x', 'youtube'].includes(query.network)) add((n) => `i.network = $${n}`, query.network);
+    if (typeof query.network === 'string' && ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok'].includes(query.network)) add((n) => `i.network = $${n}`, query.network);
     if ((SENTIMENTS as readonly unknown[]).includes(query.sentiment)) add((n) => `i.sentiment = $${n}`, query.sentiment);
     if (isUuid(query.brandId)) add((n) => `i.brand_id = $${n}`, query.brandId);
     if (typeof query.tag === 'string' && query.tag.trim()) add((n) => `$${n} = ANY(i.tags)`, query.tag.trim().toLowerCase().slice(0, 30));

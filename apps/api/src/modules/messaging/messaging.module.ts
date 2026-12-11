@@ -1,3 +1,5 @@
+import { FallbackController } from './fallback.controller.js';
+import { FallbackService } from './fallback.service.js';
 import { Module } from '@nestjs/common';
 import { APP_CONFIG } from '../../config.module.js';
 import type { AppConfig } from '../../config.js';
@@ -38,7 +40,7 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  */
 @Module({
   imports: [IdentityModule, InboxModule, AiModule, ComplianceModule, ContactsModule, ContentModule, CountryPacksModule, IntegrationsModule, PrivacyModule, SegmentsModule],
-  controllers: [MessagingController, WhatsAppController, BroadcastsController, ConversationsController],
+  controllers: [MessagingController, WhatsAppController, BroadcastsController, ConversationsController, /* M20-12 */ FallbackController],
   providers: [
     MessagingChannelsService,
     MessagingSendService,
@@ -54,6 +56,8 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
     // M07-04: the shared inbox (Conversations) and the built-in pipeline (or WHIN-CRM when linked).
     ConversationsService,
     PipelineService,
+    // M20-12: channel fallback (rules, the job, the not-delivered-in-time loop).
+    FallbackService,
     {
       provide: MESSAGING_DELIVERY,
       inject: [APP_CONFIG],

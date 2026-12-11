@@ -2,6 +2,8 @@
 // id and India's DLT entity / header ids; WhatsApp display number), a primary provider and an
 // optional failover provider (mock, Meta Cloud API, Twilio-style SMS), each with sealed keys (only
 // the last 4 characters shown), a connection test and its rates per country and category.
+import { webhookToken } from './providers/token-webhook.js';
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type pg from 'pg';
@@ -68,6 +70,7 @@ export class MessagingChannelsService {
     @Inject(APP_CONFIG) readonly config: AppConfig,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
   }
@@ -146,13 +149,24 @@ export class MessagingChannelsService {
       mode: row.mode,
       settings: row.settings,
       secretLast4: row.secret_last4,
-      webhookUrl: this.webhookUrl(row.id),
+      // M20-02: Gupshup and MSG91 do not sign their webhooks: the address carries the connection's token (WD-304).
+      webhookUrl: this.tokenWebhookUrl(row),
       status: row.status,
       statusReason: row.status_reason,
       lastTestedAt: row.last_tested_at?.toISOString() ?? null,
       rates,
       updatedAt: row.updated_at.toISOString(),
     };
+  }
+
+  /** The callback address to give the provider (live token providers: with ?token=). */
+  tokenWebhookUrl(row: ConfigRow): string {
+    if (row.mode !== 'live' || adapterFor(row.channel, row.provider).webhookAuth !== 'token' || !row.webhook_secret_encrypted) return this.webhookUrl(row.id);
+    try {
+      return `${this.webhookUrl(row.id)}?token=${webhookToken(this.box.open(row.webhook_secret_encrypted, secretContext(row.tenant_id, row.id, 'webhook')))}`;
+    } catch {
+      return this.webhookUrl(row.id);
+    }
   }
 
   webhookUrl(configId: string): string {
@@ -170,6 +184,16 @@ export class MessagingChannelsService {
       const entity = sender.localEntity;
       if (entity && before.localEntity && entity.entityName === before.localEntity.entityName && entity.tradeLicence === before.localEntity.tradeLicence) {
         sender = { ...sender, localEntity: before.localEntity };
+      }
+      // M20-03: a sender name kept with the same type keeps its registration; a new or retyped one starts unregistered.
+      if (sender.headers) {
+        sender = {
+          ...sender,
+          headers: sender.headers.map((header) => {
+            const old = before.headers?.find((item) => item.name.toUpperCase() === header.name.toUpperCase() && item.type === header.type);
+            return old?.registration ? { ...header, registration: old.registration } : header;
+          }),
+        };
       }
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO messaging.channel_settings (brand_id, channel, sender, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)
@@ -202,6 +226,36 @@ export class MessagingChannelsService {
         record: { type: 'messaging_sender', id: rows[0]!.id, label: `${brand.name} · sms` },
         before: { localEntity: sender.localEntity.status },
         after: { localEntity: status, tradeLicence: sender.localEntity.tradeLicence, entityName: sender.localEntity.entityName, register: 'mock' },
+      });
+    });
+    return this.get(company, brandId);
+  }
+
+  /**
+   * M20-03: a sender ID's registration. "register" files it (pending); "approved" / "rejected" record
+   * the answer — on this computer the practice register gives it (any name), live it is what the
+   * provider / TRA answered, recorded by a person (WD-305). Audited (sender_id).
+   */
+  async senderRegistration(company: CompanyContext, brandId: string, body: unknown, practice: boolean, now = new Date()): Promise<BrandMessagingView> {
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    const action = input.action;
+    if (action !== 'register' && action !== 'approved' && action !== 'rejected') throw ApiError.invalidFields([{ field: 'action', code: action === undefined ? 'field_required' : 'invalid_choice' }]);
+    const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim().slice(0, 300) : null;
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const brand = await this.brand(client, company, brandId);
+      const sender = await this.sender(client, brandId, 'sms');
+      const header = sender.headers?.find((item) => item.name.toUpperCase() === name.toUpperCase());
+      if (!header) throw ApiError.invalidFields([{ field: 'name', code: name ? 'invalid_choice' : 'field_required' }]);
+      if (action !== 'register' && header.registration?.status !== 'pending') throw new ApiError(409, 'sms_sender_not_pending');
+      const registration = { status: action === 'register' ? 'pending' : action, changedAt: now.toISOString(), reason: action === 'rejected' ? (reason ?? 'rejected') : null, source: practice ? 'practice' : 'manual' } as const;
+      const next = { ...sender, headers: sender.headers!.map((item) => (item === header ? { ...item, registration } : item)) };
+      const { rows } = await client.query<{ id: string }>(`UPDATE messaging.channel_settings SET sender = $3, updated_by = $4, updated_at = now() WHERE brand_id = $1 AND channel = $2 RETURNING id`, [brandId, 'sms', JSON.stringify(next), company.userId]);
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'sender_id', id: rows[0]!.id, label: `${brand.name} · ${header.name}` },
+        before: { registration: header.registration?.status ?? 'not_registered' },
+        after: { registration: registration.status, reason: registration.reason, source: registration.source },
       });
     });
     return this.get(company, brandId);
@@ -341,7 +395,7 @@ export class MessagingChannelsService {
     await this.database.inTenant(company.tenantId, async (client) => {
       await client.query(`UPDATE messaging.provider_configs SET status = $2, status_reason = $3, last_tested_at = now(), updated_by = $4, updated_at = now() WHERE id = $1`, [
         row.id,
-        ok ? 'connected' : reason === 'live_test_off' ? 'not_connected' : 'failed',
+        ok ? 'connected' : reason === 'live_test_off' || reason === LIVE_SENDING_OFF ? 'not_connected' : 'failed',
         ok ? null : reason,
         company.userId,
       ]);
@@ -352,6 +406,8 @@ export class MessagingChannelsService {
 
   private async runTest(row: ConfigRow): Promise<string> {
     if (row.mode === 'mock') return 'connected_mock';
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (!(await this.live.allowed(row.tenant_id))) return LIVE_SENDING_OFF;
     if (!this.delivery.liveAllowed()) return 'live_test_off';
     let credentials: ProviderCredentials;
     try {
@@ -378,7 +434,7 @@ function senderAudit(sender: ChannelSender): Record<string, string | null> {
   const { headers, localEntity, ...rest } = sender;
   return {
     ...Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value ?? null])),
-    ...(headers ? { headers: headers.map((header) => `${header.name}:${header.type}${header.dltHeaderId ? `:${header.dltHeaderId}` : ''}`).join(', ') } : {}),
+    ...(headers ? { headers: headers.map((header) => `${header.name}:${header.type}${header.dltHeaderId ? `:${header.dltHeaderId}` : ''}${header.registration ? `:${header.registration.status}` : ''}`).join(', ') } : {}),
     ...(localEntity ? { localEntity: `${localEntity.entityName} · ${localEntity.tradeLicence} · ${localEntity.status}` } : {}),
   };
 }

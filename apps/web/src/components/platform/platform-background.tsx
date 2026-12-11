@@ -27,7 +27,7 @@ export type LoopHealth = {
 export type SubscriberHealth = { name: string; companies: number; delivered: number; failing: number; lastError: string | null; lastDeliveryAt: string | null };
 
 /** M21-08: the last load-test run of a kind (`pnpm load:test`): each measure against its target. */
-export type SpeedMeasure = { code: string; value: number | null; unit: 'ms' | 'min' | 'per_hour'; target: number; size?: number; pass: boolean };
+export type SpeedMeasure = { code: string; value: number | null; unit: 'ms' | 'min' | 'per_hour' | 'count'; target: number; size?: number; pass: boolean };
 export type SpeedRun = { kind: string; ranAt: string; machine: string; results: SpeedMeasure[] };
 
 const MEASURE_KEYS: Record<string, MessageKey> = {
@@ -38,8 +38,14 @@ const MEASURE_KEYS: Record<string, MessageKey> = {
   profile: 'platform.speed.measure.profile',
   event_to_action: 'platform.speed.measure.eventToAction',
   decision: 'platform.speed.measure.decision',
+  // M20-13: the send path through the Send Governor.
+  channels_messages: 'platform.speed.measure.channelsMessages',
+  governor_decision: 'platform.speed.measure.governorDecision',
+  governor_correct: 'platform.speed.measure.governorCorrect',
 };
-const UNIT_KEYS: Record<SpeedMeasure['unit'], MessageKey> = { ms: 'platform.speed.unit.ms', min: 'platform.speed.unit.min', per_hour: 'platform.speed.unit.perHour' };
+const UNIT_KEYS: Record<SpeedMeasure['unit'], MessageKey> = { ms: 'platform.speed.unit.ms', min: 'platform.speed.unit.min', per_hour: 'platform.speed.unit.perHour', count: 'platform.speed.unit.count' };
+const KIND_KEYS: Record<string, MessageKey> = { cdp: 'platform.speed.kind.cdp', channels: 'platform.speed.kind.channels' };
+const kindKey = (kind: string): MessageKey => KIND_KEYS[kind] ?? 'platform.speed.kind.core';
 
 type T = ReturnType<typeof useI18n>['t'];
 
@@ -56,10 +62,10 @@ function SpeedRuns(props: { runs: SpeedRun[] }) {
       ) : (
         runs.map((run) => (
           <section key={run.kind} className="platform-speed">
-            <h3>{t(run.kind === 'cdp' ? 'platform.speed.kind.cdp' : 'platform.speed.kind.core')}</h3>
+            <h3>{t(kindKey(run.kind))}</h3>
             <p className="muted small">{t('platform.speed.ranOn', { at: formatDateTime(t, run.ranAt, 'UTC'), machine: run.machine })}</p>
             <DataGrid
-              label={t(run.kind === 'cdp' ? 'platform.speed.kind.cdp' : 'platform.speed.kind.core')}
+              label={t(kindKey(run.kind))}
               rows={run.results}
               rowKey={(row) => row.code}
               columns={[

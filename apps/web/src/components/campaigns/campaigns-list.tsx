@@ -209,6 +209,9 @@ export function CampaignsList(props: {
             <Link className="btn btn-outline" href="/campaigns/push">
               {t('push.list.title')}
             </Link>
+            <Link className="btn btn-outline" href="/campaigns/in-app">
+              {t('sending.inapp.title')}
+            </Link>
             {props.canEdit && (
               <Link className="btn btn-primary" href="/campaigns/new">
                 {t('campaigns.new')}

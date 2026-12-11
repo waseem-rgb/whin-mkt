@@ -3,7 +3,7 @@
 // Adapters are pure: they BUILD requests and PARSE / VERIFY webhooks; the delivery layer
 // (delivery.ts) runs the requests. So every adapter is tested with fixtures and no network.
 
-export const PROVIDERS = ['mock', 'ses', 'sendgrid', 'brevo', 'mailgun', 'smtp'] as const;
+export const PROVIDERS = ['mock', 'ses', 'sendgrid', 'brevo', 'mailgun', 'smtp', 'resend'] as const;
 export type ProviderKind = (typeof PROVIDERS)[number];
 export const isProvider = (value: unknown): value is ProviderKind => typeof value === 'string' && (PROVIDERS as readonly string[]).includes(value);
 

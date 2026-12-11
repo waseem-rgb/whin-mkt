@@ -367,5 +367,14 @@
   "ads.account.leftOutBy.account": "{date} · {vendor} {amount} names this account: synced days of {months} left out.",
   "ads.kpi.leads": "Leads from ads",
   "ads.kpi.resultsOther": "also {conversions} conversions · {clicks} clicks",
-  "ads.kpi.spendLeftOut": "{amount} of it is left out of budgets (entered by hand)"
+  "ads.kpi.spendLeftOut": "{amount} of it is left out of budgets (entered by hand)",
+  "ads.platform.tiktok": "TikTok ads",
+  "ads.platform.youtube": "YouTube (Google Ads)",
+  "ads.connect.mode": "Connection",
+  "ads.connect.mode.practice": "Practice account (no real platform)",
+  "ads.connect.mode.live": "Live account (real spend and budgets)",
+  "ads.connect.liveNote": "A live account reads real spend and can change real budgets. It needs this server’s developer credentials for the platform and your company’s Live sending switch (Settings › Sending). You will go to the platform’s own sign-in page.",
+  "ads.connect.livePilot": "This is a test site: only practice accounts can be connected.",
+  "ads.connect.liveOff": "Live sending is off for your company, so a live account will be refused until an Owner switches it on.",
+  "ads.connect.liveNoKeys": "This server has no developer credentials for this platform yet."
 }

@@ -8,6 +8,7 @@
 //    service (the mock here; web push live only with PUSH_PROVIDER_LIVE=on). A subscription the
 //    push service says is gone (404 / 410) is marked expired;
 // 4. a push with nothing left to do is Sent.
+import { LiveSendingService } from '../channels/live-sending.service.js';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Database } from '../../database/database.js';
 import { AuditService, SYSTEM } from '../audit/audit.service.js';
@@ -15,6 +16,7 @@ import { ComplianceGuardService, storedResult } from '../compliance/compliance-g
 import { NO_COMPANY } from '../email/channels.service.js';
 import { windowMove } from '../messaging/broadcast-rules.js';
 import { webPushRequest } from './push-crypto.js';
+import { type AppMessage, apnsProviderToken, apnsRequest, tokenOf } from './app-push.js';
 import { PUSH_DELIVERY, type PushDelivery, type PushOutcome } from './push-delivery.js';
 import { pushPayload } from './push-rules.js';
 import { type SendRow, PushSendsService } from './push-sends.service.js';
@@ -42,6 +44,7 @@ export class PushDispatcher implements OnModuleInit {
     @Inject(PushSendsService) private readonly sends: PushSendsService,
     @Inject(PushSettingsService) private readonly settings: PushSettingsService,
     @Inject(PUSH_DELIVERY) private readonly delivery: PushDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {}
 
   onModuleInit(): void {
@@ -119,10 +122,17 @@ export class PushDispatcher implements OnModuleInit {
     });
     if (!claimed.length) return 0;
     const settings = await this.database.inTenant(tenantId, (client) => this.settings.row(client, row.brand_id));
-    const results = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), claimed.map((item) => ({ contactId: item.contact_id })), 'en', now);
+    // M20-04: one push to a person is one touch, however many devices (browser, Android, iOS) they
+    // have: the guard and the Send Governor are asked once per person, and the answer is shared.
+    const firstOf = new Map<string, number>();
+    const people: DeliveryRow[] = [];
+    for (const item of claimed) if (!firstOf.has(item.contact_id)) { firstOf.set(item.contact_id, people.length); people.push(item); }
+    const checked = await this.guard.checkMany(tenantId, this.sends.guardContext(row, 'send', now), people.map((item) => ({ contactId: item.contact_id, governorRef: `push:${item.id}`, dedupKey: `push-send:${row.id}` })), 'en', now);
+    const reached = new Set<string>();
+    const released = new Set<string>();
     let sent = 0;
-    for (const [index, item] of claimed.entries()) {
-      const result = results[index]!;
+    for (const item of claimed) {
+      const result = checked[firstOf.get(item.contact_id)!]!;
       const move = windowMove(result);
       if (result.decision === 'block') {
         // The window closed while it waited: to the next opening again. Anything else: skipped.
@@ -136,14 +146,21 @@ export class PushDispatcher implements OnModuleInit {
       const outcome = await this.push(tenantId, row, item, settings, now);
       await this.database.inTenant(tenantId, async (client) => {
         if (outcome.ok) {
-          await client.query(`UPDATE push.deliveries SET status = 'sent', sent_at = $2, provider = $3, provider_message_id = $4, compliance = $5, updated_at = now() WHERE id = $1`, [item.id, now, settings?.mode === 'live' ? 'web_push' : 'mock', outcome.id, JSON.stringify(storedResult(result))]);
+          await client.query(`UPDATE push.deliveries SET status = 'sent', sent_at = $2, provider = $3, provider_message_id = $4, compliance = $5, updated_at = now() WHERE id = $1`, [item.id, now, settings?.mode === 'live' ? ({ web: 'web_push', android: 'fcm', ios: 'apns' } as const)[item.platform] : 'mock', outcome.id, JSON.stringify(storedResult(result))]);
         } else {
+          // M20-11: not delivered: the Send Governor does not count it (unless another of the person's devices got it).
+          const others = claimed.some((other) => other !== item && other.contact_id === item.contact_id);
+          if (result.governor?.ref && !others) await client.query(`DELETE FROM channels.governor_ledger WHERE decision = 'allow' AND ref = $1`, [result.governor.ref]);
+          else if (result.governor?.ref) released.add(item.contact_id);
           await client.query(`UPDATE push.deliveries SET status = 'failed', reason = $2, compliance = $3, updated_at = now() WHERE id = $1`, [item.id, outcome.failure, JSON.stringify(storedResult(result))]);
           if (outcome.failure === 'subscription_gone') await client.query(`UPDATE push.subscriptions SET status = 'expired', unsubscribed_at = now() WHERE id = $1 AND status = 'active'`, [item.subscription_id]);
         }
       });
-      if (outcome.ok) sent += 1;
+      if (outcome.ok) { sent += 1; reached.add(item.contact_id); }
     }
+    // A person none of whose devices got it is not counted by the Send Governor.
+    const notReached = [...released].filter((contact) => !reached.has(contact)).map((contact) => checked[firstOf.get(contact)!]!.governor?.ref).filter((ref): ref is string => Boolean(ref));
+    if (notReached.length) await this.database.inTenant(tenantId, (client) => client.query(`DELETE FROM channels.governor_ledger WHERE decision = 'allow' AND ref = ANY($1::text[])`, [notReached]));
     return sent;
   }
 
@@ -152,14 +169,27 @@ export class PushDispatcher implements OnModuleInit {
     const message = { title: row.title, body: row.body, url, icon: row.icon, tag: row.id };
     const target = { platform: item.platform, endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth };
     if (!settings || settings.mode !== 'live') return this.delivery.mock(target, message);
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (!(await this.live.allowed(tenantId))) return { ok: false, failure: 'live_sending_off' };
     // M19 fix round 1: the push service must be allowed by the company's data region (WD-237).
     const region = await this.database.inTenant(tenantId, (client) => regionSettings(client, tenantId));
     if (!processingAllowed(pushProviderLocation(item.platform, settings.mode), region)) return { ok: false, failure: REGION_REFUSED };
-    if (item.platform !== 'web') return { ok: false, failure: 'platform_not_built' };
+    if (item.platform !== 'web') return this.appPush(settings, item, { title: message.title, body: message.body, url, tag: row.id, deliveryId: item.id }, now);
     if (!this.delivery.liveAllowed()) return { ok: false, failure: 'live_calls_off' };
     const vapid = this.settings.vapidOf(settings);
     if (!vapid || !item.p256dh || !item.auth) return { ok: false, failure: 'provider_rejected' };
     return this.delivery.live(webPushRequest({ endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth }, pushPayload({ ...message, language: row.language }), vapid, now));
+  }
+
+  /** M20-04: Android (FCM HTTP v1) and iOS (APNs) live sending with the brand's sealed keys. */
+  private async appPush(settings: SettingsRow, item: DeliveryRow, message: AppMessage, now: Date): Promise<PushOutcome> {
+    if (!this.delivery.liveAllowed()) return { ok: false, failure: 'live_calls_off' };
+    const keys = this.settings.appKeysOf(settings);
+    const token = tokenOf(item.endpoint);
+    if (item.platform === 'android') return keys.fcm ? this.delivery.liveFcm(keys.fcm, token, message, now) : { ok: false, failure: 'provider_rejected' };
+    if (!keys.apns) return { ok: false, failure: 'provider_rejected' };
+    const providerToken = apnsProviderToken(keys.apns.keyId, keys.apns.teamId, keys.apns.key, now);
+    return this.delivery.liveApns(apnsRequest({ environment: keys.apns.environment, bundleId: keys.apns.bundleId, deviceToken: token, providerToken, message }));
   }
 
   private async finishIfDone(tenantId: string, row: SendRow, now: Date): Promise<void> {

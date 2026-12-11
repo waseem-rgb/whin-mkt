@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module.js';
+import { ChannelsCoreModule } from '../channels/channels-core.module.js';
 import { CountryPacksModule } from '../country-packs/country-packs.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
 import { MessagingModule } from '../messaging/messaging.module.js';
@@ -20,7 +21,7 @@ import { SocialPublisher } from './social-publisher.js';
  * mentions with sentiment, spike alerts, the weekly summary).
  */
 @Module({
-  imports: [AiModule, CountryPacksModule, InboxModule, MessagingModule, TrackingModule],
+  imports: [AiModule, /* M20-07 */ ChannelsCoreModule, CountryPacksModule, InboxModule, MessagingModule, TrackingModule],
   controllers: [SocialController, SocialWebhookController],
   providers: [SocialAccountsService, SocialPostsService, SocialPublisher, SocialInboxService, SocialListeningService],
   exports: [SocialAccountsService, SocialPostsService, SocialPublisher, SocialInboxService, SocialListeningService],

@@ -66,7 +66,8 @@ export function remainingOf(budget: string, used: string[]): string {
 
 // ------------------------------------------------------------ the promotional window
 
-export const WINDOW_CODES = ['outside_promotional_window', 'outside_recipient_window'] as const;
+// M20-11: the Send Governor's quiet hours wait the same way (nextAllowedAt on the person's clock).
+export const WINDOW_CODES = ['outside_promotional_window', 'outside_recipient_window', 'governor_quiet_hours'] as const;
 const NO_NEXT_CODES = ['outside_promotional_window_no_next', 'outside_recipient_window_no_next'];
 
 /**
@@ -74,7 +75,7 @@ const NO_NEXT_CODES = ['outside_promotional_window_no_next', 'outside_recipient_
  * only problem is the promotional window (the message waits for it); `blocked` when something else
  * stops it (consent, DND, sender…) or the window never opens within the pack's search days.
  */
-export function windowMove(result: Pick<GuardResult, 'reasons'>): { next: Date | null; blocked: boolean } {
+export function windowMove(result: { reasons: ReadonlyArray<Pick<GuardResult['reasons'][number], 'code' | 'outcome' | 'params'>> }): { next: Date | null; blocked: boolean } {
   let next: Date | null = null;
   let blocked = false;
   for (const reason of result.reasons) {

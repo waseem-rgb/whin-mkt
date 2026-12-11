@@ -51,9 +51,12 @@ const PROVIDER_KEYS: Record<string, MessageKey> = {
   sendgrid: 'settings.dataRegion.provider.sendgrid',
   brevo: 'settings.dataRegion.provider.brevo',
   mailgun: 'settings.dataRegion.provider.mailgun',
+  resend: 'settings.dataRegion.provider.resend',
   smtp: 'settings.dataRegion.provider.smtp',
   meta_cloud: 'settings.dataRegion.provider.metaCloud',
   twilio: 'settings.dataRegion.provider.twilio',
+  gupshup: 'settings.dataRegion.provider.gupshup',
+  msg91: 'settings.dataRegion.provider.msg91',
 };
 
 /**

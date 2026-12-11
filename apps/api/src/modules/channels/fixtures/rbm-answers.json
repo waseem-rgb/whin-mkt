@@ -1,0 +1,7 @@
+{
+  "capable": { "status": 200, "body": "{\"features\":[\"RICHCARD_STANDALONE\",\"ACTION_OPEN_URL\"]}" },
+  "notCapable": { "status": 404, "body": "{\"error\":{\"code\":404,\"message\":\"Requested entity was not found.\",\"status\":\"NOT_FOUND\"}}" },
+  "sent": { "status": 200, "body": "{\"name\":\"phones/+919820031676/agentMessages/7c9a5e7e-1111-4a1e-9f7b-0d6a3b1f7a10\",\"sendTime\":\"2026-12-11T10:00:01Z\"}" },
+  "denied": { "status": 403, "body": "{\"error\":{\"code\":403,\"status\":\"PERMISSION_DENIED\"}}" },
+  "busy": { "status": 503, "body": "{\"error\":{\"code\":503,\"status\":\"UNAVAILABLE\"}}" }
+}

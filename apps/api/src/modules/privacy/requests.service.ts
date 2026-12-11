@@ -719,6 +719,9 @@ export class RightsRequestsService implements OnModuleInit {
       [person.id],
     );
     await client.query('UPDATE sales.orders SET email = NULL WHERE contact_id = $1 OR ($2::text IS NOT NULL AND email = $2)', [person.id, person.email ?? null]);
+    // M20-10: their postal address goes; the mail pieces keep only the country.
+    await client.query('DELETE FROM contacts.postal_addresses WHERE contact_id = $1', [person.id]);
+    await client.query(`UPDATE channels.messages SET content = jsonb_build_object('format', content->>'format', 'country', content->>'country', 'erased', true) WHERE contact_id = $1 AND channel = 'mail'`, [person.id]);
     // M08-09: what the lead source said, the Lead agent's texts and notes on its timeline go too.
     // M13 (MF3, WD-187): the ad click ids that tie the person to an ad click go too, as do the
     // UTM term / content / id and the ad's own ids (the campaign and platform stay for reporting).

@@ -26,7 +26,7 @@ function defaultRandomId() {
 }
 const defaultTransport = async (request) => {
     const response = await fetch(request.url, { method: 'POST', body: request.body, headers: request.headers, keepalive: request.body.length < 60000 });
-    return { status: response.status };
+    return { status: response.status, body: request.url.endsWith('/in-app') ? await response.text() : undefined };
 };
 /** A memory store (nothing kept between runs). */
 export function memoryStorage() {
@@ -293,6 +293,95 @@ export class CdpClient {
             // 1 s, 2 s, 4 s … at most a minute.
             this.retryAt = this.now().getTime() + Math.min(1000 * 2 ** (this.attempt - 1), 60000);
         }
+    }
+    /** M20-04: the address of another public SDK call beside the batch address (…/push-token). */
+    callUrl(name) {
+        return this.options.endpoint.replace(/\/(batch|events)\/?$/, '') + `/${name}`;
+    }
+    async call(name, payload) {
+        return (await this.request(name, payload))?.status ?? null;
+    }
+    async request(name, payload) {
+        const keyInHeader = this.options.keyInHeader ?? this.isServer;
+        const body = JSON.stringify(keyInHeader ? payload : { writeKey: this.options.writeKey, ...payload });
+        const headers = keyInHeader ? { 'Content-Type': 'application/json', Authorization: `Bearer ${this.options.writeKey}` } : { 'Content-Type': 'text/plain;charset=UTF-8' };
+        try {
+            return await (this.options.transport ?? defaultTransport)({ url: this.callUrl(name), body, headers });
+        }
+        catch (error) {
+            this.report({ type: 'network', message: error?.message ?? String(error), attempt: 1 });
+            return null;
+        }
+    }
+    /**
+     * M20-06: the identified person's in-app messages to show now (banner or modal; `dir` is "rtl"
+     * for Arabic). Each is given once; report what happened with inAppEvent. A browser asks only
+     * after analytics consent (its visitor id is how WHIN-MKT knows the person); a server passes the
+     * user id.
+     */
+    async inAppMessages(options = {}) {
+        await this.ready;
+        if (this.options.privacySignal?.())
+            return [];
+        if (!this.isServer && !this.consentState.analytics)
+            return [];
+        const userId = this.isServer ? (options.userId ?? null) : this.userId;
+        const answer = await this.request('in-app', {
+            ...(userId ? { userId } : {}),
+            ...(this.anonymousId ? { anonymousId: this.anonymousId } : {}),
+            ...(this.options.deviceId ? { deviceId: this.options.deviceId } : {}),
+            ...(options.language ? { language: options.language } : {}),
+        });
+        if (!answer || answer.status < 200 || answer.status >= 300 || !answer.body)
+            return [];
+        try {
+            const parsed = JSON.parse(answer.body);
+            return Array.isArray(parsed.messages) ? parsed.messages : [];
+        }
+        catch {
+            return [];
+        }
+    }
+    /** M20-06: an in-app message was shown, clicked or dismissed (each counted once). */
+    async inAppEvent(deliveryId, event) {
+        await this.ready;
+        if (!deliveryId || !['shown', 'clicked', 'dismissed'].includes(event))
+            return false;
+        const status = await this.call('in-app-event', { deliveryId, event });
+        return status !== null && status >= 200 && status < 300;
+    }
+    /**
+     * M20-04: the app's push token (FCM on Android, APNs on iOS), sent after the person allowed
+     * notifications. WHIN-MKT keeps it only for a person it already knows, with push consent.
+     * Nothing is sent without marketing consent in an app (a server passes the user id).
+     */
+    async registerPushToken(token, platform, options = {}) {
+        await this.ready;
+        if (!token || (platform !== 'android' && platform !== 'ios'))
+            return false;
+        if (this.options.privacySignal?.())
+            return false;
+        const userId = this.isServer ? (options.userId ?? null) : this.consentState.marketing ? this.userId : null;
+        if (!this.isServer && !this.consentState.marketing)
+            return false;
+        const status = await this.call('push-token', {
+            token,
+            platform,
+            consent: { push: true },
+            ...(userId ? { userId } : {}),
+            ...(this.anonymousId ? { anonymousId: this.anonymousId } : {}),
+            ...(this.options.deviceId ? { deviceId: this.options.deviceId } : {}),
+            ...(options.language ? { language: options.language } : {}),
+        });
+        return status !== null && status >= 200 && status < 300;
+    }
+    /** M20-04: the app was opened from a push (the push's whin_delivery value). */
+    async pushOpened(deliveryId) {
+        await this.ready;
+        if (!deliveryId)
+            return false;
+        const status = await this.call('push-opened', { deliveryId });
+        return status !== null && status >= 200 && status < 300;
     }
     /** Sends what is waiting and stops (a server before it exits). */
     async shutdown() {

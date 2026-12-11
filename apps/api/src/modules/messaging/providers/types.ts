@@ -9,8 +9,9 @@ export const MESSAGING_CHANNELS = ['whatsapp', 'sms'] as const;
 export type MessagingChannel = (typeof MESSAGING_CHANNELS)[number];
 
 /** Providers per channel. Meta Cloud API is the default WhatsApp adapter; Twilio is the first SMS shape. */
-export const PROVIDERS_BY_CHANNEL = { whatsapp: ['mock', 'meta_cloud'], sms: ['mock', 'twilio'] } as const satisfies Record<MessagingChannel, readonly string[]>;
-export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio';
+// M20-02 / M20-03: Gupshup and MSG91 (India) for WhatsApp and SMS.
+export const PROVIDERS_BY_CHANNEL = { whatsapp: ['mock', 'meta_cloud', 'gupshup', 'msg91'], sms: ['mock', 'twilio', 'msg91', 'gupshup'] } as const satisfies Record<MessagingChannel, readonly string[]>;
+export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio' | 'gupshup' | 'msg91';
 export const ROLES = ['primary', 'failover'] as const;
 export type ProviderRole = (typeof ROLES)[number];
 export type ProviderMode = 'mock' | 'live';
@@ -96,7 +97,7 @@ export type OutgoingMessage = {
   to: string;
   text?: string;
   /** WhatsApp template (name as approved, language code, body parameters in order). */
-  template?: { name: string; language: string; parameters: string[] };
+  template?: { name: string; language: string; parameters: string[]; /** M20-02: the provider's template id where it sends by id (Gupshup). */ id?: string | null };
   /** WhatsApp media: a public https link or a media id from an upload. */
   media?: { type: 'image' | 'document' | 'video'; link?: string; id?: string; caption?: string; filename?: string };
   /** SMS: the sender name / number and India's DLT ids (sent with the message where the provider takes them). */
@@ -125,6 +126,12 @@ export type ProviderSettings = {
   /** Twilio: the Account SID (AC…) and, optionally, a Messaging Service SID (MG…). */
   accountSid?: string;
   messagingServiceSid?: string;
+  /** M20-02 Gupshup: the app name and id, and the WhatsApp number of the app (source). */
+  appName?: string;
+  appId?: string;
+  sourceNumber?: string;
+  /** M20-02 MSG91: the integrated WhatsApp number. M20-03: the SMS route (transactional / promotional) default. */
+  integratedNumber?: string;
   /** Mock only: answer every send with a provider error (to try failover). */
   simulateFailure?: boolean;
 };
@@ -137,6 +144,9 @@ export type ProviderSecrets = {
   verifyToken?: string;
   /** Twilio: the auth token (also signs Twilio's webhooks). */
   authToken?: string;
+  /** M20-02 Gupshup: the app's API key. M20-02/03 MSG91: the auth key. */
+  apiKey?: string;
+  authKey?: string;
 };
 
 export type ProviderCredentials = { settings: ProviderSettings; secrets: ProviderSecrets };
@@ -171,6 +181,8 @@ export type SendAnswer = { status: number; body: string };
 
 interface AdapterBase {
   readonly kind: MessagingProvider;
+  /** M20-02: how its webhooks are proven: a signature over the body (default) or our token in the address (WD-304). */
+  readonly webhookAuth?: 'signature' | 'token';
   readonly channel: MessagingChannel;
   readonly requiredSettings: readonly (keyof ProviderSettings)[];
   readonly requiredSecrets: readonly (keyof ProviderSecrets)[];

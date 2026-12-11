@@ -11,7 +11,8 @@ import { DefaultPushDelivery, PUSH_DELIVERY } from './push-delivery.js';
 import { PushPublicService } from './push-public.service.js';
 import { PushSendsService } from './push-sends.service.js';
 import { PushSettingsService } from './push-settings.service.js';
-import { PublicPushConfirmController, PublicPushController, PushController } from './push.controller.js';
+import { PublicAppPushController, PublicPushConfirmController, PublicPushController, PushController } from './push.controller.js';
+import { AppPushTokensService } from './app-tokens.service.js';
 
 const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -23,8 +24,9 @@ const underTests = () => process.env.NODE_ENV === 'test' || Boolean(process.env.
  */
 @Module({
   imports: [ComplianceModule, ContactsModule, IdentityModule, InboxModule, SegmentsModule],
-  controllers: [PushController, PublicPushController, PublicPushConfirmController],
+  controllers: [PushController, PublicPushController, PublicPushConfirmController, PublicAppPushController],
   providers: [
+    AppPushTokensService,
     PushSettingsService,
     PushPublicService,
     PushSendsService,

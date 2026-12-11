@@ -43,6 +43,8 @@ export async function lockAddress(client: pg.PoolClient, tenantId: string, email
 }
 
 export type IngestResult = { received: number; stored: number; duplicates: number; suppressed: number };
+/** M20-14: told after events are stored (the set-up and the count per event type). */
+export type IngestedHook = (config: { id: string; tenant_id: string }, counts: Record<string, number>) => void;
 
 /** "a***@example.com": what the audit log and readers without contacts:view see of an address. */
 export function maskEmail(email: string): string {
@@ -53,6 +55,12 @@ export function maskEmail(email: string): string {
 @Injectable()
 export class EmailEventsService {
   private readonly logger = new Logger('EmailEvents');
+  private readonly ingestedHooks: IngestedHook[] = [];
+
+  /** M20-14: deliverability checks the set-up after bounces and complaints arrive. */
+  onIngested(hook: IngestedHook): void {
+    this.ingestedHooks.push(hook);
+  }
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -123,8 +131,8 @@ export class EmailEventsService {
     const provider = config.mode === 'mock' ? 'mock' : config.provider;
     const result: IngestResult = { received: events.length, stored: 0, duplicates: 0, suppressed: 0 };
     if (!events.length) return result;
+    const counts: Record<string, number> = {};
     await this.database.inTenant(config.tenant_id, async (client) => {
-      const counts: Record<string, number> = {};
       for (const event of events) {
         // Serialise events about the same address (soft-bounce counting, one suppression).
         await lockAddress(client, config.tenant_id, event.email);
@@ -160,6 +168,8 @@ export class EmailEventsService {
         // M06-03/M06-04: the recipient row of the send (reports), and soft-bounce retries.
         const messageId = await this.applyToMessage(client, config.brand_id, event, Boolean(reason) || suppressedNow || Boolean(existing.rowCount), machine);
         if (messageId) await client.query('UPDATE email.provider_events SET send_message_id = $2 WHERE id = $1', [eventRow.id, messageId]);
+        // M20-01: delivered, bounced and complained go on the person's timeline (and so the event log: email.delivered, email.bounced, email.complained).
+        if (!erased && (event.type === 'delivered' || event.type === 'bounced' || event.type === 'complained')) await this.onTimeline(client, event, messageId);
       }
       if (result.stored) {
         await this.audit.record(client, {
@@ -170,7 +180,18 @@ export class EmailEventsService {
         });
       }
     });
+    if (result.stored) for (const hook of this.ingestedHooks) hook(config, counts);
     return result;
+  }
+
+  /** The person the event is about (the message's contact, else every contact with the address) gets a timeline entry. */
+  private async onTimeline(client: pg.PoolClient, event: NormalisedEvent, sendMessageId: string | null): Promise<void> {
+    const own = sendMessageId ? (await client.query<{ contact_id: string | null }>('SELECT contact_id FROM email.send_messages WHERE id = $1', [sendMessageId])).rows[0]?.contact_id ?? null : null;
+    const ids = own ? [own] : (await client.query<{ id: string }>(`SELECT id FROM contacts.contacts WHERE email = $1 AND erased_at IS NULL AND merged_into IS NULL`, [event.email])).rows.map((row) => row.id);
+    const type = event.type === 'delivered' ? 'message_delivered' : event.type === 'bounced' ? 'message_bounced' : 'message_complained';
+    for (const contactId of ids) {
+      await this.contactEvents.record(client, { contactId, type, channel: 'email', occurredAt: event.occurredAt ?? undefined, summary: { ...(event.bounce ? { bounce: event.bounce } : {}), ...(event.reason ? { reason: event.reason.slice(0, 120) } : {}) }, source: 'email' });
+    }
   }
 
   /**

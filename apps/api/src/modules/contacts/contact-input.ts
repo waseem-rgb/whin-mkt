@@ -12,7 +12,7 @@ export type Purpose = (typeof PURPOSES)[number];
  * M07-07: what the consent ledger can hold. Push consent is asked only by a brand's subscribe prompt
  * (and withdrawn by unsubscribing), so it is not one of the purposes people pick, import or filter on.
  */
-export const LEDGER_PURPOSES = [...PURPOSES, 'push', /* M11-02: the cookie banner's choices of a known visitor */ 'site_analytics', 'site_marketing'] as const;
+export const LEDGER_PURPOSES = [...PURPOSES, 'push', /* M11-02: the cookie banner's choices of a known visitor */ 'site_analytics', 'site_marketing', /* M20: RCS, in-app messages, postal mail */ 'rcs', 'inapp', 'postal'] as const;
 export type LedgerPurpose = (typeof LEDGER_PURPOSES)[number];
 export const CONSENT_STATES = ['given', 'withdrawn', 'objected'] as const;
 export type ConsentState = (typeof CONSENT_STATES)[number];

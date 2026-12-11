@@ -19,6 +19,10 @@ never calls the network itself. `providers/registry.ts` picks the adapter (`adap
 | WhatsApp | Meta WhatsApp Cloud API (default) | Graph API `v21.0/<phone number id>/messages` | Meta webhook (`statuses`, `messages`) | `X-Hub-Signature-256` HMAC-SHA256 of the raw body with the app secret; GET handshake with the verify token |
 | SMS | Mock (this computer) | answered in-process | Generic JSON | `Whinora-Signature` |
 | SMS | Twilio-style | `2010-04-01/Accounts/<sid>/Messages.json` (form body, Basic auth) | Status callback and inbound (form body) | `X-Twilio-Signature` HMAC-SHA1 of URL + sorted parameters with the auth token |
+| WhatsApp | Gupshup (M20-02) | `api.gupshup.io/wa/api/v1/template/msg` (template by Gupshup id) and `/wa/api/v1/msg` (form body, `apikey` header) | v2 `message-event`, `message`, `template-event` (JSON) | No provider signature: our per-connection token in the callback address (`?token=`, or `x-whin-token`), WD-304 |
+| WhatsApp | MSG91 (M20-02) | `control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/` (JSON, `authkey` header) | Report / inbound JSON (one object or a list), `template_status` | Our token in the callback address (WD-304) |
+| SMS | MSG91 (M20-03) | `control.msg91.com/api/v5/flow/` with `DLT_TE_ID`, `PE_ID`, `HEADER_ID`, sender | Delivery report JSON | Our token in the callback address (WD-304) |
+| SMS | Gupshup Enterprise (M20-03) | `enterprise.smsgupshup.com/GatewayAPI/rest` (form: `principalEntityId`, `dltTemplateId`, `mask`) | Delivery report and replies (form) | Our token in the callback address (WD-304) |
 
 Every adapter passes the same contract suite (`providers/contract.ts`, run in
 `providers/providers.test.ts` with fixtures in `providers/fixtures/`): request shape, error mapping

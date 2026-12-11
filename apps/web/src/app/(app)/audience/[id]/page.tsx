@@ -8,6 +8,8 @@ import type { Segment } from '@/lib/segments';
 import { notFound } from 'next/navigation';
 import { ContactTagSuggestion } from '@/components/ai/contact-tag-suggestion';
 import { ContactProfile } from '@/components/contacts/contact-profile';
+import { ContactSendingCard, type PersonSending } from '@/components/sending/contact-sending-card';
+import { type PostalAddress, PostalAddressCard } from '@/components/sending/postal-address-card';
 import { ContactIdentityCard } from '@/components/identity/identity-card';
 import { MergeHistoryCard } from '@/components/identity/merge-history';
 import { type ProfileSummary, ProfileSummaryCard } from '@/components/identity/profile-summary';
@@ -73,6 +75,10 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     can(session, 'segments:edit') ? serverGet<{ items: Segment[] }>('/v1/lists') : Promise.resolve(null),
   ]);
   const company = session.company;
+  // M20-11: marketing messages this week against the Send Governor's cap, and the person's time zone.
+  const sending = await serverGet<PersonSending>(`/v1/sending/people/${contact.id}`);
+  // M20-10: the postal address for direct mail.
+  const postal = await serverGet<{ address: PostalAddress | null }>(`/v1/contacts/${contact.id}/postal-address`);
   return (
     <>
     <ContactProfile
@@ -88,6 +94,8 @@ export default async function ContactPage(props: { params: Promise<{ id: string 
     />
     {/* M21-07: the AI profile summary (AI chip, on demand). */}
     {can(session, 'agents:use') && contact.status === 'active' && <ProfileSummaryCard contactId={contact.id} initial={aiSummary?.summary ?? null} timeZone={company?.timeZone ?? 'UTC'} />}
+    {postal && <PostalAddressCard contactId={contact.id} initial={postal.address} canEdit={can(session, 'contacts:edit') && contact.status === 'active'} />}
+    {sending && <ContactSendingCard contactId={contact.id} initial={sending} canEdit={can(session, 'contacts:edit') && contact.status === 'active'} companyTimeZone={company?.timeZone ?? 'UTC'} />}
     {/* M21-03: the identity graph. */}
     {/* M22-05: open support tickets (only when a help desk is connected). */}
     {tickets?.connected && <OpenTicketsCard data={tickets} timeZone={company?.timeZone ?? 'UTC'} />}

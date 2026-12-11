@@ -49,7 +49,7 @@ import {
   recipientStatusKey,
 } from '@/lib/broadcasts';
 
-const MOVED_CODES = ['outside_promotional_window', 'outside_recipient_window'];
+const MOVED_CODES = ['outside_promotional_window', 'outside_recipient_window', 'governor_quiet_hours'];
 const ZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Riyadh', 'Europe/London', 'UTC'];
 
 /** A reason code in words (the code itself when there is no sentence for it). */

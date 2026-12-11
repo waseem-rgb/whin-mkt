@@ -9,6 +9,11 @@
 //    provider id and the cost are stored with the message (messaging.messages), and audited.
 // Today the only caller is "Send a test" in Settings › Channels; broadcasts (M07-03) and journeys
 // call `send` the same way.
+import { JobsService } from '../../background/jobs.service.js';
+import { requestFallback } from './fallback-request.js';
+import { isMarketing } from '../channels/governor-rules.js';
+import { GovernorService } from '../channels/governor.service.js';
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
@@ -55,9 +60,15 @@ export type SendRequest = {
   deferOutsideWindow?: boolean;
   /** M07-05 / M07-06: the SMS sender name (DLT header) a broadcast picked; default: the set-up's. */
   smsSender?: { senderId: string; dltHeaderId?: string };
+  /** M20-11: the Send Governor's message reference and duplicate key (default: a new reference, no key). */
+  governorRef?: string;
+  dedupKey?: string | null;
+  /** M20-12: a fallback message: the same touch for the Governor, and the message it stands in for. */
+  sameTouch?: boolean;
+  fallbackOf?: { messageId: string; ruleId: string };
 };
 
-export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' };
+export type Attempt = { provider: string; role: 'primary' | 'failover'; mode: string; result: 'sent' | SendFailure | 'live_calls_off' | 'region_not_allowed' | 'live_sending_off' };
 export type SendResult = {
   messageId: string;
   status: 'blocked' | 'sent' | 'failed' | 'deferred';
@@ -85,6 +96,9 @@ export class MessagingSendService {
     @Inject(MESSAGING_DELIVERY) private readonly delivery: MessagingDelivery,
     @Inject(WhatsAppTemplatesService) private readonly templates: WhatsAppTemplatesService,
     @Inject(RateCardService) private readonly rateCard: RateCardService,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
+    @Inject(GovernorService) private readonly governor: GovernorService,
+    @Inject(JobsService) private readonly jobs: JobsService,
   ) {}
 
   /** POST …/:brandId/:channel/test-send: one message through the guard and the providers. */
@@ -125,13 +139,13 @@ export class MessagingSendService {
    * gives the answer the real send would get. `deferUntil`: only the promotional window blocks it.
    */
   async check(tenantId: string, request: SendRequest, language: Language = 'en', now = new Date()): Promise<{ compliance: GuardResult; deferUntil: Date | null }> {
-    const { compliance } = await this.prepare(tenantId, request, language, now);
+    const { compliance } = await this.prepare(tenantId, request, language, now, 'check');
     const move = compliance.decision === 'block' ? windowMove(compliance) : null;
     return { compliance, deferUntil: move?.next && !move.blocked ? move.next : null };
   }
 
   /** The guard's answer for a message, with the set-up it was checked against (one path for check and send). */
-  private async prepare(tenantId: string, request: SendRequest, language: Language, now: Date) {
+  private async prepare(tenantId: string, request: SendRequest, language: Language, now: Date, stage: 'send' | 'check' = 'send') {
     const { sender: stored, configs, company, template } = await this.database.inTenant(tenantId, async (client) => ({
       sender: await this.channels.sender(client, request.brandId, request.channel),
       configs: await this.channels.configs(client, request.brandId, request.channel),
@@ -157,14 +171,14 @@ export class MessagingSendService {
       {
         channel: request.channel,
         category: request.category,
-        stage: 'send',
+        stage,
         sender: guardSender,
         template: request.template,
         content: { ...(request.text ? { text: request.text } : {}), ...(request.language ? { language: request.language } : {}) },
         // M07-06: the set-up's local-entity check (UAE promotional SMS need a verified one).
         ...(request.channel === 'sms' && sender.localEntity ? { company: { hasLocalEntity: sender.localEntity.status === 'verified' } } : {}),
       },
-      { contactId: request.contactId, phone: request.phone },
+      { contactId: request.contactId, phone: request.phone, governorRef: request.governorRef ?? `msg:${randomUUID()}`, dedupKey: request.dedupKey ?? null, governorSameTouch: request.sameTouch === true },
       language,
       now,
     );
@@ -174,6 +188,20 @@ export class MessagingSendService {
       const text = guardTexts('whatsapp_window_closed', {});
       compliance.reasons.push({ code: 'whatsapp_window_closed', rule: 'guard.whatsapp_window', outcome: 'block', params: {}, text, message: text[language] });
       compliance.decision = 'block';
+      // M20-11: refused after the Governor admitted it: it does not count.
+      if (compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
+    }
+    // M20-03 (WD-305): a UAE promotional SMS goes only from a sender ID whose registration is approved.
+    if (request.channel === 'sms' && compliance.pack === 'AE' && isMarketing(request.category)) {
+      const name = sender.senderId ?? '';
+      const header = stored.headers?.find((item) => item.name.toUpperCase() === name.toUpperCase());
+      if (header?.registration?.status !== 'approved') {
+        const params = { sender: name || '–', status: header?.registration?.status ?? 'not_registered' };
+        const text = guardTexts('sms_sender_not_approved', params);
+        compliance.reasons.push({ code: 'sms_sender_not_approved', rule: 'guard.sender_registration', outcome: 'block', params, text, message: text[language] });
+        compliance.decision = 'block';
+        if (compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
+      }
     }
     return { compliance, sender, configs, company, request };
   }
@@ -207,7 +235,7 @@ export class MessagingSendService {
           to,
           reference,
           callbackUrl: this.channels.webhookUrl(config.id),
-          ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters } } : { text: request.text ?? '' }),
+          ...(request.template?.name ? { template: { name: request.template.name, language: request.template.language ?? request.language ?? 'en', parameters: request.template.parameters, id: request.template.id ?? null } } : { text: request.text ?? '' }),
           ...(request.channel === 'sms' ? { sender: { ...(sender.senderId ? { senderId: sender.senderId } : {}), ...(sender.dltEntityId ? { dltEntityId: sender.dltEntityId } : {}), ...(sender.dltHeaderId ? { dltHeaderId: sender.dltHeaderId } : {}), ...(request.dltTemplateId ? { dltTemplateId: request.dltTemplateId } : {}) } } : {}),
         };
         const result =
@@ -225,9 +253,12 @@ export class MessagingSendService {
         status = 'failed';
         failure = result.failure!;
         used = config;
-        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE && result.failure !== REGION_REFUSED) break;
+        if (!(FAILOVER_ON as readonly string[]).includes(result.failure!) && result.failure !== LIVE_OFF_FAILURE && result.failure !== REGION_REFUSED && result.failure !== LIVE_SENDING_OFF) break;
       }
     }
+
+    // M20-11: not sent after all (no provider took it): the Send Governor does not count it.
+    if (status !== 'sent' && compliance.governor?.ref) await this.governor.release(tenantId, [compliance.governor.ref]);
 
     // 3. The cost (only for a message the provider took) and the record.
     const recipientCountry = (to && parsePhoneNumberFromString(to)?.country) || company.country;
@@ -238,8 +269,8 @@ export class MessagingSendService {
       const rate = cost ? { price: cost.amount, currency: cost.currency } : null;
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO messaging.messages (brand_id, channel, kind, category, contact_id, to_phone, campaign_id, status, compliance, config_id, provider, failover, attempts,
-                                         provider_message_id, failure, cost, currency, created_by, broadcast_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18, $19) RETURNING id`,
+                                         provider_message_id, failure, cost, currency, created_by, broadcast_id, template_name, fallback_of, fallback_rule_id, body)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18, $19, $20, $21, $22, $23) RETURNING id`,
         [
           request.brandId,
           request.channel,
@@ -260,9 +291,19 @@ export class MessagingSendService {
           rate?.currency ?? null,
           actorId,
           request.broadcastId ?? null,
+          request.template?.name ?? null,
+          request.fallbackOf?.messageId ?? null,
+          request.fallbackOf?.ruleId ?? null,
+          // M20-12: the words of a text message (a fallback reuses them).
+          !request.template?.name && request.text && request.kind !== 'reply' ? request.text.slice(0, 4096) : null,
         ],
       );
       const id = rows[0]!.id;
+      // M20-12: failed at once, or no address on this channel: the brand's fallback rule may send on another one.
+      const onlyAddressMissing = status === 'blocked' && compliance.reasons.length > 0 && compliance.reasons.every((reason) => reason.code === 'recipient_address_missing');
+      if (!request.fallbackOf && request.contactId && request.kind !== 'test' && (status === 'failed' || onlyAddressMissing)) {
+        await requestFallback(client, this.jobs, tenantId, { id, brandId: request.brandId, channel: request.channel }, status === 'failed' ? 'failed' : 'unreachable');
+      }
       if (status === 'sent' && request.contactId) {
         await this.events.record(client, { contactId: request.contactId, type: 'message_sent', channel: request.channel, summary: { kind: request.kind, ...(request.template?.name ? { template: request.template.name } : {}) }, source: request.channel });
       }
@@ -321,7 +362,7 @@ export class MessagingSendService {
   }
 
   /** One provider try. Mock: answered in-process. Live: only with the live switch on. */
-  private async attempt(config: ConfigRow, outgoing: OutgoingMessage, fromPhoneNumberId: string | null): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | null }> {
+  private async attempt(config: ConfigRow, outgoing: OutgoingMessage, fromPhoneNumberId: string | null): Promise<{ id: string | null; failure: SendFailure | typeof LIVE_OFF_FAILURE | typeof LIVE_SENDING_OFF | null }> {
     const adapter = this.channels.adapterOf(config);
     let credentials;
     try {
@@ -332,6 +373,8 @@ export class MessagingSendService {
     // M07-03: a broadcast picks its WhatsApp number (WD-46): Meta sends from that phone number id.
     if (fromPhoneNumberId && config.channel === 'whatsapp' && config.provider === 'meta_cloud') credentials = { ...credentials, settings: { ...credentials.settings, phoneNumberId: fromPhoneNumberId } };
     const spec = adapter.buildSend(outgoing, credentials);
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (config.mode === 'live' && !(await this.live.allowed(config.tenant_id))) return { id: null, failure: LIVE_SENDING_OFF };
     let answer;
     try {
       answer = config.mode === 'mock' ? await this.delivery.mock(spec) : await this.delivery.live(spec);
@@ -362,9 +405,11 @@ export class MessagingSendService {
         campaign_id: string | null;
         created_at: Date;
         updated_at: Date;
+        fallback_from: string | null;
       }>(
-        `SELECT id, kind, category, to_phone, status, compliance, provider, failover, failure, cost::text AS cost, currency, campaign_id, created_at, updated_at
-           FROM messaging.messages WHERE brand_id = $1 AND channel = $2 ORDER BY created_at DESC LIMIT 20`,
+        `SELECT id, kind, category, to_phone, status, compliance, provider, failover, failure, cost::text AS cost, currency, campaign_id, created_at, updated_at,
+                coalesce((SELECT f.channel FROM messaging.messages f WHERE f.id = m.fallback_of), (SELECT c.channel FROM channels.messages c WHERE c.id = m.fallback_of)) AS fallback_from
+           FROM messaging.messages m WHERE brand_id = $1 AND channel = $2 ORDER BY created_at DESC LIMIT 20`,
         [brandId, channel],
       );
       return rows.map((row) => ({
@@ -377,6 +422,8 @@ export class MessagingSendService {
         reasons: row.compliance.reasons.map((reason) => ({ code: reason.code, outcome: reason.outcome })),
         provider: row.provider,
         failover: row.failover,
+        // M20-12: this message stands in for one on another channel (WhatsApp failed → this SMS).
+        fallbackFrom: row.fallback_from,
         failure: row.failure,
         cost: row.cost ? { amount: row.cost, currency: row.currency } : null,
         campaignId: row.campaign_id,

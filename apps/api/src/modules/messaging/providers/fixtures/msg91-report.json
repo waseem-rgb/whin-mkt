@@ -1,0 +1,3 @@
+[{"requestId":"3466676a4c4d363536363331","customerNumber":"919820031676","integratedNumber":"918035735000","status":"sent","ts":"2026-12-11 10:00:01"},
+ {"requestId":"3466676a4c4d363536363331","customerNumber":"919820031676","integratedNumber":"918035735000","status":"delivered","ts":"2026-12-11 10:00:03"},
+ {"requestId":"3466676a4c4d363536363332","customerNumber":"919820031677","integratedNumber":"918035735000","status":"failed","reason":"Number is not on WhatsApp","ts":"2026-12-11 10:00:04"}]

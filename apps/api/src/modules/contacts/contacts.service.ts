@@ -650,6 +650,8 @@ export class ContactsService implements OnModuleInit, OnModuleDestroy {
           WHERE a.status = 'active' AND b.status = 'active' AND ${scopeA} AND ${scopeB}
             AND (a.email = b.email OR a.phone = b.phone OR a.phone = b.whatsapp OR a.whatsapp = b.phone OR a.whatsapp = b.whatsapp
                  OR (${name('a')} = ${name('b')} AND length(${name('a')}) >= 4 AND lower(coalesce(a.city, '')) = lower(coalesce(b.city, ''))))
+          -- The newest pairs first (a fresh import's duplicates are the ones to look at; without an order the first 100 changed from run to run).
+          ORDER BY greatest(a.created_at, b.created_at) DESC, a.id, b.id
           LIMIT 100`,
         params,
       );

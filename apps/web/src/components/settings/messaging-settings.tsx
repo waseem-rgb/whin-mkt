@@ -29,7 +29,7 @@ import { DltTemplatesCard, RateCardCard, SmsSenderCard } from './sms-registratio
 import { WhatsAppNumbersCard, WhatsAppRepliesCard } from './whatsapp-numbers';
 
 export type MessagingChannel = 'whatsapp' | 'sms';
-export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio';
+export type MessagingProvider = 'mock' | 'meta_cloud' | 'twilio' | 'gupshup' | 'msg91';
 export type ProviderRole = 'primary' | 'failover';
 export type MessagingRate = { country: string; category: string; price: string; currency: string };
 export type MessagingProviderView = {
@@ -37,7 +37,7 @@ export type MessagingProviderView = {
   role: ProviderRole;
   provider: MessagingProvider;
   mode: 'mock' | 'live';
-  settings: Partial<{ phoneNumberId: string; wabaId: string; apiVersion: string; accountSid: string; messagingServiceSid: string; simulateFailure: boolean }>;
+  settings: Partial<{ phoneNumberId: string; wabaId: string; apiVersion: string; accountSid: string; messagingServiceSid: string; appName: string; appId: string; sourceNumber: string; integratedNumber: string; simulateFailure: boolean }>;
   secretLast4: string | null;
   webhookUrl: string;
   status: 'not_connected' | 'connected' | 'failed';
@@ -70,16 +70,21 @@ type MessageRow = {
   reasons: { code: string; outcome: string }[];
   provider: string | null;
   failover: boolean;
+  /** M20-12: the channel of the message this one stands in for. */
+  fallbackFrom?: string | null;
   failure: string | null;
   cost: { amount: string; currency: string } | null;
   createdAt: string;
 };
 
-const PROVIDERS: Record<MessagingChannel, MessagingProvider[]> = { whatsapp: ['mock', 'meta_cloud'], sms: ['mock', 'twilio'] };
-const FIELDS: Record<MessagingProvider, { settings: ('phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid')[]; secrets: string[] }> = {
+// M20-02 / M20-03: Gupshup and MSG91 for India.
+const PROVIDERS: Record<MessagingChannel, MessagingProvider[]> = { whatsapp: ['mock', 'meta_cloud', 'gupshup', 'msg91'], sms: ['mock', 'twilio', 'msg91', 'gupshup'] };
+const FIELDS: Record<MessagingProvider, { settings: ('phoneNumberId' | 'wabaId' | 'apiVersion' | 'accountSid' | 'messagingServiceSid' | 'appName' | 'appId' | 'sourceNumber' | 'integratedNumber')[]; secrets: string[] }> = {
   mock: { settings: [], secrets: [] },
   meta_cloud: { settings: ['phoneNumberId', 'wabaId', 'apiVersion'], secrets: ['accessToken', 'appSecret', 'verifyToken'] },
   twilio: { settings: ['accountSid', 'messagingServiceSid'], secrets: ['authToken'] },
+  gupshup: { settings: ['appName', 'appId', 'sourceNumber'], secrets: ['apiKey'] },
+  msg91: { settings: ['integratedNumber'], secrets: ['authKey'] },
 };
 const CATEGORIES: Record<MessagingChannel, string[]> = {
   whatsapp: ['marketing', 'utility', 'authentication', 'service'],
@@ -804,7 +809,8 @@ function MessagesCard(props: Props & { brand: MessagingBrand }) {
       value: (row) => {
         if (!row.provider) return t('messaging.notSet');
         const name = textOr(t, `messaging.provider.${camel(row.provider)}`, 'messaging.notSet');
-        return row.failover ? t('messaging.messages.backup', { provider: name }) : name;
+        const shown = row.failover ? t('messaging.messages.backup', { provider: name }) : name;
+        return row.fallbackFrom ? t('sending.fallback.standsIn', { provider: shown, channel: textOr(t, `sending.fallback.channel.${row.fallbackFrom}`, 'messaging.notSet') }) : shown;
       },
     },
     { id: 'cost', header: t('messaging.messages.cost'), mobile: true, value: (row) => (row.cost ? `${row.cost.amount} ${row.cost.currency}` : '—'), render: (row) => <span className="ltr">{row.cost ? `${row.cost.amount} ${row.cost.currency}` : '—'}</span> },

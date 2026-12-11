@@ -280,6 +280,25 @@
           ],
           "time": "18:00"
         }
+      ],
+      "tiktok": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "20:00"
+        },
+        {
+          "days": [
+            6,
+            7
+          ],
+          "time": "13:00"
+        }
       ]
     },
     "note": "Default posting times in India Standard Time, from common audience-activity patterns (weekday lunch and evening, weekend late morning). A brand's own published posts replace them once there are enough (WD-149). Public posts are not messages to a person: the promotional window does not apply (WD-150)."
@@ -447,6 +466,18 @@
     },
     "push": {
       "note": "Promotional push follows the promotional window (product policy)."
+    },
+    "rcs": {
+      "note": "RCS business messages: consent for RCS, the promotional window; promotional RCS follows the same rules as WhatsApp (product policy)."
+    },
+    "voice": {
+      "note": "Promotional calls: NCPR scrub (TCCCPR 2018) and the 10:00–21:00 window; a promotional voice call needs consent for calls. Transactional and service calls are not scrubbed."
+    },
+    "mail": {
+      "note": "Direct (postal) mail: consent for postal marketing under the DPDP Act; no time window."
+    },
+    "inapp": {
+      "note": "In-app messages: shown only to identified people with in-app consent for promotional messages; the promotional window applies (product policy)."
     }
   },
   "rateCards": {
@@ -695,11 +726,46 @@
       "when": {
         "channels": [
           "whatsapp",
-          "push"
+          "push",
+          "rcs",
+          "inapp"
         ],
         "categories": [
           "promotional",
           "marketing"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "in.voice.dnd",
+      "type": "dnd-registry",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "voice"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": {
+        "registry": "NCPR",
+        "unknownStatus": "block"
+      }
+    },
+    {
+      "id": "in.voice.window",
+      "type": "time-window",
+      "law": "tccpr",
+      "when": {
+        "channels": [
+          "voice"
+        ],
+        "categories": [
+          "promotional"
         ]
       },
       "params": {

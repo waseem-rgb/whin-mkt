@@ -61,6 +61,9 @@ export function emailProviderLocation(provider: string, mode: string, settings: 
       return 'us';
     case 'brevo':
       return 'eu';
+    // M20-01: Resend sends from the AWS region chosen for the domain (us-east-1 unless set).
+    case 'resend':
+      return awsLocation(typeof settings.region === 'string' && settings.region ? settings.region : 'us-east-1');
     default:
       return 'unknown';
   }
@@ -73,6 +76,8 @@ export function emailProviderLocation(provider: string, mode: string, settings: 
 export function messagingProviderLocation(provider: string, mode: string): ProcessingLocation {
   if (mode === 'mock' || provider === 'mock') return 'this_server';
   if (provider === 'meta_cloud' || provider === 'twilio') return 'us';
+  // M20-02 / M20-03: Gupshup and MSG91 are Indian services (WD-304).
+  if (provider === 'gupshup' || provider === 'msg91') return 'india';
   return 'unknown';
 }
 

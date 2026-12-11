@@ -7,6 +7,9 @@
 //   - tells the Inbox 7 days before a long-lived token (Facebook, Instagram, LinkedIn) expires;
 //   - marks an expired or refused account "Needs reconnect" and tells the Inbox.
 // Reconnecting (OAuth again, same account) puts it back and closes its alerts.
+// M20-07: TikTok joins as a practice network; live connections (Facebook, Instagram, LinkedIn, TikTok,
+// YouTube; not X) use the network's real OAuth through social-live.ts, only with the server's developer
+// app keys, the company's Live sending switch and never on a pilot site (WD-312).
 // Who may post: everyone whose role may (sends:send) and who sees the brand, or only the people
 // listed for the account. Connecting, reconnecting, disconnecting and choosing posters need
 // integrations:manage; reading needs channels:view. Agency: their brands only.
@@ -28,8 +31,13 @@ import type { Requester } from '../inbox/inbox-types.js';
 import { hashOAuthState, newOAuthState, OAUTH_STATE_MINUTES, plausibleOAuthState } from '../integrations/mock-oauth.js';
 import { SecretBox } from '../integrations/secret-box.js';
 import { EXPIRY_WARNING_DAYS, isNetwork, NETWORK_RULES, NETWORKS, type Network } from './social-networks.js';
-import { mockProviders, type ProviderAccount, type SocialProvider, type TokenSet } from './social-providers.js';
+import { mockProviders, type ProviderAccount, type PublishResult, type SocialProvider, type TokenSet } from './social-providers.js';
 import { mocksAllowed } from '../../mocks.js';
+import { LiveSendingService } from '../channels/live-sending.service.js';
+import { accountsAnswer, accountsRequest, appKeys, APP_KEY_ENV, authorizeUrl as liveAuthorizeUrl, isLiveNetwork, LIVE_NETWORKS, type LivePublishStop, liveSocialCallsAllowed, publishAnswer, publishRequest, refreshRequest, sendLive, tokenAnswer, tokenRequest } from './social-live.js';
+
+/** M20-07: why a live connection is refused (messages in errors/messages-channels.ts). */
+type SocialLiveRefusal = 'social_live_pilot' | 'social_live_network_not_built' | 'social_live_keys_missing' | 'live_sending_off';
 
 export const SOCIAL_TOKEN = 'social.token';
 const STATE_MINUTES = OAUTH_STATE_MINUTES;
@@ -85,6 +93,7 @@ export class SocialAccountsService implements OnModuleInit {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(InboxService) private readonly inbox: InboxService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(LiveSendingService) private readonly liveSending: LiveSendingService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
     this.providers = mockProviders(config.integrationsKey, config.webOrigin);
@@ -232,7 +241,8 @@ export class SocialAccountsService implements OnModuleInit {
       return {
         items: visible.map((row) => this.view(row, company, posters, now)),
         brands: brands.filter((brand) => mayUseBrand(company, brand.id)).map((brand) => ({ id: brand.id, name: brand.name, language: brand.default_language, people: canConnect ? this.possiblePosters(members, brand.id).map((member) => ({ id: member.id, name: member.name, role: member.role })) : [] })),
-        networks: NETWORKS.map((network) => ({ network, scopes: NETWORK_RULES[network].scopes, refreshes: NETWORK_RULES[network].token.refresh })),
+        networks: NETWORKS.map((network) => ({ network, scopes: NETWORK_RULES[network].scopes, refreshes: NETWORK_RULES[network].token.refresh, live: isLiveNetwork(network) })),
+        live: await this.liveView(company.tenantId),
         warningDays: EXPIRY_WARNING_DAYS,
         canConnect,
       };
@@ -241,20 +251,27 @@ export class SocialAccountsService implements OnModuleInit {
 
   // ------------------------------------------------------------ OAuth
 
-  /** POST /v1/social/accounts/connect { brandId, network, language?, accountId? (reconnect) } → the network's consent page. */
+  /**
+   * POST /v1/social/accounts/connect { brandId, network, language?, live?, accountId? (reconnect) } → the
+   * network's consent page. Practice (mock) accounts as before. M20-07: a live connection needs a
+   * network with a live adapter (not X), the server's developer app keys for it, the company's Live
+   * sending switch, and not a pilot site; otherwise it is refused with the reason (and audited).
+   */
   async start(company: CompanyContext, body: unknown, now = new Date()) {
-    this.mockOnly();
-    const input = objectWithOnly(body, ['brandId', 'network', 'language', 'accountId']);
-    return this.database.inTenant(company.tenantId, async (client) => {
+    const input = objectWithOnly(body, ['brandId', 'network', 'language', 'accountId', 'live']);
+    if (input.live !== undefined && typeof input.live !== 'boolean') throw ApiError.invalidFields([{ field: 'live', code: 'invalid_choice' }]);
+    const outcome = await this.database.inTenant(company.tenantId, async (client) => {
       let brandId: string;
       let network: Network;
       let language: 'en' | 'ar' | 'hi';
       let reconnect: string | null = null;
+      let live = input.live === true;
       if (input.accountId !== undefined) {
         const account = await this.row(client, company, String(input.accountId));
         if (account.status === 'disconnected') throw new ApiError(409, 'social_account_disconnected');
         ({ brand_id: brandId, network, language } = account);
         reconnect = account.id;
+        live = account.mode === 'live';
       } else {
         if (!isNetwork(input.network)) throw ApiError.invalidFields([{ field: 'network', code: 'invalid_choice' }]);
         network = input.network;
@@ -265,19 +282,55 @@ export class SocialAccountsService implements OnModuleInit {
         language = (input.language as 'en' | 'ar' | 'hi' | undefined) ?? brand.default_language;
       }
       const brandName = (await client.query<{ name: string }>('SELECT name FROM tenant.brands WHERE id = $1', [brandId])).rows[0]!.name;
+      if (live) {
+        const refused = await this.liveRefusal(company.tenantId, network);
+        if (refused) return { refused, network, brandId, brandName };
+      } else this.mockOnly();
       const state = newOAuthState();
       await client.query(`DELETE FROM social.oauth_states WHERE expires_at < now() - interval '1 day'`);
       await client.query(
-        `INSERT INTO social.oauth_states (state_hash, brand_id, network, language, reconnect_account_id, user_id, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [hashOAuthState(state), brandId, network, language, reconnect, company.userId, new Date(now.getTime() + STATE_MINUTES * 60_000)],
+        `INSERT INTO social.oauth_states (state_hash, brand_id, network, language, reconnect_account_id, user_id, expires_at, mode) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [hashOAuthState(state), brandId, network, language, reconnect, company.userId, new Date(now.getTime() + STATE_MINUTES * 60_000), live ? 'live' : 'mock'],
       );
-      return { authorizeUrl: this.provider(network).authorizeUrl({ state, redirectUri: `${this.config.webOrigin}/social/connect/callback`, hint: brandName }), network, reconnect: reconnect !== null };
+      const redirectUri = `${this.config.webOrigin}/social/connect/callback`;
+      const authorizeUrl = live && isLiveNetwork(network) ? liveAuthorizeUrl(network, appKeys(network)!, state, redirectUri) : this.provider(network).authorizeUrl({ state, redirectUri, hint: brandName });
+      if (live) {
+        await this.audit.record(client, { action: 'test', record: { type: 'social_account', id: reconnect, label: `${brandName} (${network})` }, after: { brand: brandName, network, mode: 'live', step: 'consent_started' } });
+      }
+      return { refused: null, authorizeUrl, network, reconnect: reconnect !== null };
     });
+    if (outcome.refused) {
+      // The refusal is kept in the log in its own transaction (the request itself fails).
+      const refused = outcome.refused;
+      await this.database.inTenant(company.tenantId, (client) =>
+        this.audit.record(client, { action: 'refuse', record: { type: 'social_account', label: `${outcome.brandName} (${outcome.network})` }, after: { brand: outcome.brandName, network: outcome.network, mode: 'live', reason: refused.code } }),
+      );
+      throw new ApiError(409, refused.code, [], {}, refused.details);
+    }
+    return { authorizeUrl: outcome.authorizeUrl!, network: outcome.network, reconnect: outcome.reconnect! };
+  }
+
+  /** M20-07: why a live connection cannot start now, or null when it may (WD-312). */
+  private async liveRefusal(tenantId: string, network: Network): Promise<{ code: SocialLiveRefusal; details?: Record<string, unknown> } | null> {
+    if (this.config.pilotMode) return { code: 'social_live_pilot' };
+    if (!isLiveNetwork(network)) return { code: 'social_live_network_not_built' };
+    if (!appKeys(network)) return { code: 'social_live_keys_missing', details: { keys: APP_KEY_ENV[network] } };
+    if (!(await this.liveSending.allowed(tenantId))) return { code: 'live_sending_off' };
+    return null;
+  }
+
+  /** M20-07: what the connect window shows about live connections. */
+  async liveView(tenantId: string) {
+    return {
+      pilot: this.config.pilotMode,
+      liveSending: await this.liveSending.allowed(tenantId),
+      networks: LIVE_NETWORKS.map((network) => ({ network, keysPresent: appKeys(network) !== null })),
+    };
   }
 
   private async stateRow(client: pg.PoolClient, company: CompanyContext, state: unknown, now: Date, lock: boolean) {
     if (!plausibleOAuthState(state)) throw new ApiError(400, 'social_oauth_state_invalid');
-    const { rows } = await client.query<{ id: string; brand_id: string; network: Network; language: 'en' | 'ar' | 'hi'; reconnect_account_id: string | null; user_id: string; expires_at: Date; used_at: Date | null; brand_name: string }>(
+    const { rows } = await client.query<{ id: string; brand_id: string; network: Network; mode: 'mock' | 'live'; language: 'en' | 'ar' | 'hi'; reconnect_account_id: string | null; user_id: string; expires_at: Date; used_at: Date | null; brand_name: string }>(
       `SELECT s.*, b.name AS brand_name FROM social.oauth_states s JOIN tenant.brands b ON b.id = s.brand_id WHERE s.state_hash = $1${lock ? ' FOR UPDATE OF s' : ''}`,
       [hashOAuthState(state)],
     );
@@ -318,7 +371,6 @@ export class SocialAccountsService implements OnModuleInit {
 
   /** POST /v1/social/accounts/callback { state, code?, error? }: the network's answer → the account connected (or reconnected). */
   async callback(company: CompanyContext, body: unknown, now = new Date()) {
-    this.mockOnly();
     const input = objectWithOnly(body, ['state', 'code', 'error', 'network']);
     // The state is used up in its own transaction first, so a refused or failed answer (deny, a bad
     // code, a clash) can never be tried again with it (WD-147: used once; M12 system test CW1).
@@ -327,27 +379,55 @@ export class SocialAccountsService implements OnModuleInit {
       await client.query('UPDATE social.oauth_states SET used_at = now() WHERE id = $1', [row.id]);
       return row;
     });
+    if (state.mode !== 'live') this.mockOnly();
+    if (input.error !== undefined || typeof input.code !== 'string') throw new ApiError(400, 'social_oauth_denied');
+    // M20-07: a live connection exchanges the code with the network itself (outside the transaction).
+    const answer = state.mode === 'live' ? await this.liveExchange(company, state.network, input.code, now) : this.provider(state.network).exchangeCode(input.code, String(input.state), now);
+    if (!answer) throw new ApiError(400, 'social_oauth_code_invalid');
     const id = await this.database.inTenant(company.tenantId, async (client) => {
-      if (input.error !== undefined || typeof input.code !== 'string') throw new ApiError(400, 'social_oauth_denied');
-      const answer = this.provider(state.network).exchangeCode(input.code, String(input.state), now);
-      if (!answer) throw new ApiError(400, 'social_oauth_code_invalid');
       if (state.reconnect_account_id) return this.reconnected(client, company, state.reconnect_account_id, answer, now);
       const clash = await client.query('SELECT 1 FROM social.accounts WHERE network = $1 AND external_id = $2 AND status <> $3', [state.network, answer.account.externalId, 'disconnected']);
       if (clash.rowCount) throw new ApiError(409, 'social_account_exists');
       const accountId = randomUUID();
       await client.query(
         `INSERT INTO social.accounts (id, brand_id, network, mode, external_id, handle, display_name, language, access_token_sealed, refresh_token_sealed, token_expires_at, scopes, connected_by, connected_by_name)
-         VALUES ($1, $2, $3, 'mock', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-        [accountId, state.brand_id, state.network, answer.account.externalId, answer.account.handle, answer.account.displayName, state.language, ...this.sealed(company.tenantId, accountId, answer.tokens), answer.tokens.expiresAt, answer.tokens.scopes, company.userId, company.userName.slice(0, 200)],
+         VALUES ($1, $2, $3, $14, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [accountId, state.brand_id, state.network, answer.account.externalId, answer.account.handle, answer.account.displayName, state.language, ...this.sealed(company.tenantId, accountId, answer.tokens), answer.tokens.expiresAt, answer.tokens.scopes, company.userId, company.userName.slice(0, 200), state.mode],
       );
       await this.audit.record(client, {
         action: 'create',
         record: { type: 'social_account', id: accountId, label: `${answer.account.displayName} (${state.network})` },
-        after: { brand: state.brand_name, network: state.network, handle: answer.account.handle, mode: 'mock', scopes: answer.tokens.scopes.join(' '), accessEnds: answer.tokens.expiresAt.toISOString() },
+        after: { brand: state.brand_name, network: state.network, handle: answer.account.handle, mode: state.mode, scopes: answer.tokens.scopes.join(' '), accessEnds: answer.tokens.expiresAt.toISOString() },
       });
       return accountId;
     });
     return this.get(company, id);
+  }
+
+  /**
+   * M20-07: the live code exchange — the token, Meta's long-lived token, then the account the token may
+   * post to (a Facebook Page or Instagram business account posts with the Page's own token). Checked
+   * again here: the gate may have closed since the consent page opened.
+   */
+  private async liveExchange(company: CompanyContext, network: Network, code: string, now: Date): Promise<{ tokens: TokenSet; account: ProviderAccount }> {
+    const refused = await this.liveRefusal(company.tenantId, network);
+    if (refused) throw new ApiError(409, refused.code, [], {}, refused.details);
+    if (!isLiveNetwork(network)) throw new ApiError(409, 'social_live_network_not_built');
+    if (!liveSocialCallsAllowed()) throw new ApiError(409, 'social_live_calls_off');
+    const keys = appKeys(network)!;
+    try {
+      let tokens = tokenAnswer(network, await sendLive(tokenRequest(network, keys, code, `${this.config.webOrigin}/social/connect/callback`)), now);
+      if (!tokens) throw new ApiError(400, 'social_oauth_code_invalid');
+      if (network === 'facebook' || network === 'instagram') tokens = tokenAnswer(network, await sendLive(refreshRequest(network, keys, tokens.accessToken)), now) ?? tokens;
+      const accounts = accountsAnswer(network, await sendLive(accountsRequest(network, tokens.accessToken)));
+      const first = accounts[0];
+      if (!first) throw new ApiError(409, 'social_live_no_account');
+      const { token, ...account } = first;
+      return { tokens: { accessToken: token ?? tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes }, account: { externalId: account.externalId.slice(0, 100), handle: account.handle.slice(0, 100), displayName: account.displayName.slice(0, 120) } };
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(502, 'social_live_unreachable');
+    }
   }
 
   private sealed(tenantId: string, id: string, tokens: TokenSet): [string, string | null] {
@@ -475,9 +555,40 @@ export class SocialAccountsService implements OnModuleInit {
    * A new access token from the refresh token (locked row of a network that has one). Refused: the
    * account needs reconnecting. Used by the check and by the publisher just before it posts.
    */
+  /** M20-07: a live account's refresh through its network (null: refused, the switch is off, or no answer). */
+  private async liveRefresh(row: AccountRow, refreshToken: string, now: Date): Promise<TokenSet | null> {
+    const keys = isLiveNetwork(row.network) ? appKeys(row.network) : null;
+    if (!keys || !isLiveNetwork(row.network) || !liveSocialCallsAllowed() || !(await this.liveSending.allowed(row.tenant_id))) return null;
+    try {
+      const tokens = tokenAnswer(row.network, await sendLive(refreshRequest(row.network, keys, refreshToken)), now);
+      return tokens ? { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken ?? refreshToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * M20-07: publishes one version on a live account. Text posts (Facebook Pages, LinkedIn) go out in
+   * one request; Instagram, TikTok and YouTube need the media at a public https address, which the
+   * asset library does not give yet (WD-312), so they stop with a reason. Never under tests or with
+   * the company's Live sending switch off.
+   */
+  async livePublish(row: AccountRow, input: { text: string; title: string | null; media: { name: string; contentType: string }[] }): Promise<PublishResult | { ok: false; code: LivePublishStop; retry: false }> {
+    if (!isLiveNetwork(row.network) || !liveSocialCallsAllowed() || !(await this.liveSending.allowed(row.tenant_id))) return { ok: false, code: 'live_off', retry: false };
+    if ((row.network !== 'facebook' && row.network !== 'linkedin') || input.media.length > 0) return { ok: false, code: 'media_not_built', retry: false };
+    const account = { externalId: row.external_id, handle: row.handle, displayName: row.display_name };
+    try {
+      const answer = await sendLive(publishRequest(row.network, { accessToken: this.accessToken(row) ?? '', account, text: input.text, title: input.title, mediaUrls: [] }));
+      return publishAnswer(row.network, answer, account);
+    } catch {
+      return { ok: false, code: 'temporary', retry: true };
+    }
+  }
+
   async refresh(client: pg.PoolClient, row: AccountRow, now: Date): Promise<boolean> {
     if (!row.refresh_token_sealed || row.status !== 'connected') return false;
-    const refreshed = this.provider(row.network).refresh(this.box.open(row.refresh_token_sealed, this.sealContext(row.tenant_id, row.id, 'refresh')), now);
+    const refreshToken = this.box.open(row.refresh_token_sealed, this.sealContext(row.tenant_id, row.id, 'refresh'));
+    const refreshed = row.mode === 'live' ? await this.liveRefresh(row, refreshToken, now) : this.provider(row.network).refresh(refreshToken, now);
     if (!refreshed) {
       await this.markNeedsReconnect(client, row, 'refresh_refused');
       return false;

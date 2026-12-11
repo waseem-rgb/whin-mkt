@@ -1,0 +1,10 @@
+{
+  "twilioCreated": { "status": 201, "body": "{\"sid\":\"CA5f1f1d2c3b4a59687766554433221100\",\"status\":\"queued\",\"to\":\"+919820031676\",\"from\":\"+14155550100\"}" },
+  "twilioBadNumber": { "status": 400, "body": "{\"code\":21211,\"message\":\"The 'To' number is not a valid phone number.\",\"status\":400}" },
+  "twilioAuth": { "status": 401, "body": "{\"code\":20003,\"message\":\"Authenticate\",\"status\":401}" },
+  "twilioStatusCompleted": { "CallSid": "CA5f1f1d2c3b4a59687766554433221100", "CallStatus": "completed", "CallDuration": "42", "AccountSid": "AC00000000000000000000000000000000", "To": "+919820031676" },
+  "twilioGather1": { "CallSid": "CA5f1f1d2c3b4a59687766554433221100", "Digits": "1", "CallStatus": "in-progress" },
+  "exotelCreated": { "status": 200, "body": "{\"Call\":{\"Sid\":\"b6cfaf0c2f7e4f4bb1d0a5c3e9d81234\",\"Status\":\"in-progress\",\"From\":\"09820031676\"}}" },
+  "exotelStatusBusy": { "CallSid": "b6cfaf0c2f7e4f4bb1d0a5c3e9d81234", "Status": "busy", "ConversationDuration": "0" },
+  "exotelPassthru2": { "CallSid": "b6cfaf0c2f7e4f4bb1d0a5c3e9d81234", "digits": "\"2\"" }
+}

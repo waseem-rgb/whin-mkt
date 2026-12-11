@@ -197,6 +197,8 @@ export class BroadcastDispatcher implements OnModuleInit {
           dltTemplateId: null,
           campaignId: row.campaign_id,
           broadcastId: row.id,
+          // M20-11: one broadcast reaches a person once (the Send Governor's duplicate rule).
+          dedupKey: `broadcast:${row.id}`,
           fromPhoneNumberId: ctx.number?.phoneNumberId ?? null,
           deferOutsideWindow: true,
           ...(row.channel === 'sms' && row.sender ? { smsSender: { senderId: row.sender, ...(ctx.header?.dltHeaderId ? { dltHeaderId: ctx.header.dltHeaderId } : {}) } } : {}),

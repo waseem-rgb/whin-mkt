@@ -10,7 +10,7 @@ import { ACCOUNT_TONES, type AccountDetail, type AccountsAnswer, type AdAccount,
 import { api } from '@/lib/api-client';
 
 /** Starts the platform's consent (our own mock page): a new connection, or reconnecting one. */
-export async function startConnect(body: { brandId: string; platform: AdPlatform } | { accountId: string }) {
+export async function startConnect(body: { brandId: string; platform: AdPlatform; live?: boolean } | { accountId: string }) {
   const result = await api<{ authorizeUrl: string }>('/v1/ads/accounts/connect', { method: 'POST', body });
   if (result.ok) window.location.assign(result.data.authorizeUrl);
   return result;
@@ -118,14 +118,25 @@ function ConnectModal(props: { open: boolean; onClose: () => void; answer: Accou
   const { t } = useI18n();
   const [brandId, setBrandId] = useState(props.brandId || props.answer.brands[0]?.id || '');
   const [platform, setPlatform] = useState<AdPlatform>('google');
+  const [mode, setMode] = useState<'practice' | 'live'>('practice');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const info = props.answer.platforms.find((one) => one.platform === platform);
+  // M20-08: a live account and what would stop it (the API refuses with the reason all the same).
+  const live = props.answer.live;
+  const liveHints: string[] = [];
+  if (mode === 'live' && live) {
+    if (live.pilot) liveHints.push(t('ads.connect.livePilot'));
+    else {
+      if (live.platforms.find((one) => one.platform === platform)?.keysPresent === false) liveHints.push(t('ads.connect.liveNoKeys'));
+      if (!live.liveSending) liveHints.push(t('ads.connect.liveOff'));
+    }
+  }
 
   async function go() {
     setBusy(true);
     setProblem(null);
-    const result = await startConnect({ brandId, platform });
+    const result = await startConnect({ brandId, platform, ...(mode === 'live' ? { live: true } : {}) });
     if (!result.ok) {
       setBusy(false);
       setProblem(result.problem.message);
@@ -160,7 +171,23 @@ function ConnectModal(props: { open: boolean; onClose: () => void; answer: Accou
           </ul>
         </div>
         <p className="ads-muted">{t(info?.refreshes ? 'ads.connect.renews' : 'ads.connect.ends', { days: String(props.answer.warningDays) })}</p>
-        <p className="ads-muted">{t('ads.connect.mockNote')}</p>
+        {live && (
+          <SelectField
+            label={t('ads.connect.mode')}
+            value={mode}
+            options={[
+              { value: 'practice', label: t('ads.connect.mode.practice') },
+              { value: 'live', label: t('ads.connect.mode.live') },
+            ]}
+            onChange={(event) => setMode(event.target.value === 'live' ? 'live' : 'practice')}
+          />
+        )}
+        {mode === 'live' ? <p className="ads-muted">{t('ads.connect.liveNote')}</p> : <p className="ads-muted">{t('ads.connect.mockNote')}</p>}
+        {liveHints.map((hint) => (
+          <p key={hint} className="field-error">
+            {hint}
+          </p>
+        ))}
         {problem && (
           <p role="alert" className="field-error">
             {problem}

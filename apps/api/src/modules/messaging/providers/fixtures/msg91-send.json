@@ -1,0 +1,6 @@
+{"ok":{"status":200,"body":{"status":"success","hasError":false,"data":"Message sent","request_id":"3466676a4c4d363536363331"}},
+ "throttled":{"status":429,"body":{"status":"fail","message":"Too many requests"}},
+ "credentials":{"status":401,"body":{"type":"error","message":"Authentication failure: invalid authkey"}},
+ "recipient":{"status":200,"body":{"type":"error","hasError":true,"message":"Invalid mobile number"}},
+ "message":{"status":200,"body":{"type":"error","hasError":true,"message":"Template not approved"}},
+ "server":{"status":500,"body":{"type":"error","message":"Internal server error"}}}

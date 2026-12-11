@@ -5,7 +5,7 @@ import type { IconName, Tone } from '@whinora/whin-ui';
 /** Codes in message keys use dashes (needs_reconnect → needs-reconnect). */
 export const codePart = (code: string) => code.replaceAll('_', '-');
 
-export const NETWORKS = ['facebook', 'instagram', 'linkedin', 'x', 'youtube'] as const;
+export const NETWORKS = ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok'] as const;
 export type Network = (typeof NETWORKS)[number];
 
 export type AccountState = 'connected' | 'expiring' | 'needs_reconnect' | 'disconnected';
@@ -41,7 +41,9 @@ export type AccountDetail = SocialAccount & { people: Person[]; canConnect: bool
 export type AccountsAnswer = {
   items: SocialAccount[];
   brands: { id: string; name: string; language: string; people: Person[] }[];
-  networks: { network: Network; scopes: string[]; refreshes: boolean }[];
+  networks: { network: Network; scopes: string[]; refreshes: boolean; live?: boolean }[];
+  /** M20-07: what a live connection needs (pilot site, the company's switch, the server's app keys). */
+  live?: { pilot: boolean; liveSending: boolean; networks: { network: Network; keysPresent: boolean }[] };
   warningDays: number;
   canConnect: boolean;
 };

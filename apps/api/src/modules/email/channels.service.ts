@@ -1,6 +1,7 @@
 // M06-06, M06-01: Settings › Channels. One email provider set-up per brand (mock or live), its
 // credential test and sending limits; the brand's sending domains with their DNS records, the live
 // check ("Check now" and the periodic re-check), dedicated/shared IP and the warm-up plan.
+import { LIVE_SENDING_OFF, LiveSendingService } from '../channels/live-sending.service.js';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
@@ -39,6 +40,13 @@ export type ConfigRow = {
   ip_mode: 'shared' | 'dedicated';
   sandbox: boolean;
   updated_at: Date;
+  /** M20-14: the dedicated IP or pool name, and the promotional pause. */
+  ip_pool: string | null;
+  promo_paused_at: Date | null;
+  promo_paused_reason: 'complaints' | 'hard_bounces' | null;
+  promo_pause_request_id: string | null;
+  promo_resumed_at: Date | null;
+  created_by: string | null;
 };
 
 export type DomainRow = {
@@ -114,6 +122,7 @@ export class ChannelsService implements OnModuleInit {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(DNS_RESOLVER) private readonly resolver: DnsResolver,
     @Inject(EMAIL_DELIVERY) private readonly delivery: EmailDelivery,
+    @Inject(LiveSendingService) private readonly live: LiveSendingService,
   ) {
     this.box = new SecretBox(config.integrationsKey);
   }
@@ -348,7 +357,7 @@ export class ChannelsService implements OnModuleInit {
     await this.database.inTenant(company.tenantId, async (client) => {
       await client.query(`UPDATE email.provider_configs SET status = $2, status_reason = $3, last_tested_at = now(), updated_by = $4, updated_at = now() WHERE id = $1`, [
         row.id,
-        ok ? 'connected' : reason === 'live_test_off' ? 'not_connected' : 'failed',
+        ok ? 'connected' : reason === 'live_test_off' || reason === LIVE_SENDING_OFF ? 'not_connected' : 'failed',
         ok ? null : reason,
         company.userId,
       ]);
@@ -359,6 +368,8 @@ export class ChannelsService implements OnModuleInit {
 
   private async runTest(row: ConfigRow): Promise<string> {
     if (row.mode === 'mock') return 'connected_mock';
+    // M20-01: no live provider is called while the company's Live sending switch is off.
+    if (!(await this.live.allowed(row.tenant_id))) return LIVE_SENDING_OFF;
     const liveTests = process.env.EMAIL_PROVIDER_LIVE_TESTS === 'on' && this.config.nodeEnv !== 'test' && !process.env.VITEST;
     if (!liveTests) return 'live_test_off';
     let credentials: ProviderCredentials;

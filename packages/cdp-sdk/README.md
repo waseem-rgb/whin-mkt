@@ -97,3 +97,35 @@ machine, and publishing to Maven Central / pub.dev / CocoaPods and the sample ap
 Apple and Google developer accounts and real devices. The TypeScript core is the reference: its
 tests (`pnpm --filter @whin-mkt/cdp-sdk test`) and the API end-to-end test
 (`apps/api/test/cdp-sdk.e2e.test.ts`) run in `pnpm test`.
+
+## App push tokens (M20-04)
+
+After the person allowed notifications, send the device's push token; WHIN-MKT keeps it only for a person a server has identified, with push consent, one token per device.
+
+```ts
+// TypeScript core (website, Node, React Native)
+await whin.registerPushToken(fcmOrApnsToken, Platform.OS === 'ios' ? 'ios' : 'android', { language: 'ar' });
+// when the app is opened from a push: the push's data carries whin_delivery
+await whin.pushOpened(notification.data.whin_delivery);
+```
+
+- **Swift (iOS):** in `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`, turn the token into hex (`deviceToken.map { String(format: "%02x", $0) }.joined()`) and POST `{ token, platform: "ios", userId, deviceId, consent: { push: true } }` to `…/v1/public/cdp/push-token` with the write key (the same call the wrapper's `send` makes).
+- **Kotlin (Android):** in `FirebaseMessagingService.onNewToken(token)`, POST `{ token, platform: "android", userId, deviceId, consent: { push: true } }` to the same address.
+- **Flutter:** `FirebaseMessaging.instance.getToken()` (Android) or `getAPNSToken()` (iOS), then the same POST.
+
+Server keys send the key in `Authorization: Bearer`; app and website keys send it in the body.
+
+## In-app messages (M20-06)
+
+```js
+const messages = await whin.inAppMessages({ language: 'ar' }); // after consent({ analytics: true }) in a browser
+for (const message of messages) {
+  // message.placement: 'banner' | 'modal'; message.dir: 'rtl' for Arabic
+  showIt(message);
+  await whin.inAppEvent(message.deliveryId, 'shown');
+}
+// later: whin.inAppEvent(id, 'clicked') or whin.inAppEvent(id, 'dismissed')
+```
+
+A server (Node) passes the user id: `whin.inAppMessages({ userId: 'u-42' })`. Each message is given to a person once, only if they are in its audience and pass the Send Governor and the compliance check; shown, clicked and dismissed are each counted once.
+

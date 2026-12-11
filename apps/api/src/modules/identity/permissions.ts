@@ -21,6 +21,8 @@ export const PERMISSION_INFO = {
   'integrations:manage': 'Connect and configure Finance, CRM and channel providers',
   // M06-06, M06-01: each brand's email set-up (Agency: their brands only).
   'channels:view': 'See each brand’s email provider, sending domains, DNS status and limits (never the keys)',
+  // M20-01: the company's Live sending switch (Owners only): while off, no real provider is called.
+  'channels:live': 'Switch live sending on or off for the company (while off, no real email, SMS, WhatsApp, push or other provider is called)',
   'contacts:view': 'See contacts (and who is in each list and segment)',
   'contacts:edit': 'Create and change contacts and consent records',
   'contacts:export': 'Export contacts to a file',
@@ -101,7 +103,7 @@ export const ROLE_PERMISSIONS: Record<AnyRoleKey, readonly Permission[]> = {
   // Everything; sets limits and agent autonomy; approves above limits.
   owner: ALL,
   // Plan, budget, campaigns, approvals within limits, settings except roles, limits and agents.
-  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure', 'segments:include-non-consented', 'assistants:manage'),
+  marketing_manager: without('users:manage', 'limits:edit', 'agents:configure', 'segments:include-non-consented', 'assistants:manage', 'channels:live'),
   // Creates content, segments, campaigns, journeys; sends within limits.
   marketer: [
     'users:view',

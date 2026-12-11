@@ -41,7 +41,11 @@ export const CONNECTOR_WEBHOOK_ROUTE = '/v1/public/connector-webhooks/:connectio
 const CONNECTOR_WEBHOOK_PATH = /^\/v1\/public\/connector-webhooks\/[0-9a-f-]{36}$/;
 /** M21-01: the public Events API (a write key in the header or the body; never a cookie): same exemption, any body type. */
 export const CDP_EVENTS_ROUTE = '/v1/public/cdp/:kind';
-const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch)$/;
+/** M20-05: the webhooks of RCS, voice and direct-mail providers, signed per set-up: same exemption. */
+export const CHANNEL_WEBHOOK_ROUTE = '/v1/channels/webhooks/:providerId';
+const CHANNEL_WEBHOOK_PATH = /^\/v1\/channels\/webhooks\/[0-9a-f-]{36}$/;
+// M20-04: the SDKs' app push token and "opened" calls use the same key and the same exemption.
+const CDP_EVENTS_PATH = /^\/v1\/public\/cdp\/(events|batch|push-token|push-opened|in-app|in-app-event)$/;
 /** The largest webhook body accepted; more is 413 payload_too_large. */
 export const WEBHOOK_BODY_LIMIT = '256kb';
 
@@ -96,7 +100,7 @@ function hasBody(request: Request): boolean {
 export function sameOriginGuard(webOrigin: string) {
   return (request: Request, response: Response, next: NextFunction) => {
     if (SAFE_METHODS.has(request.method) || !GUARDED.test(request.path)) return next();
-    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path) || SOCIAL_WEBHOOK_PATH.test(request.path) || PAYMENT_WEBHOOK_PATH.test(request.path) || CONNECTOR_WEBHOOK_PATH.test(request.path))) return next();
+    if (request.method === 'POST' && (WEBHOOK_PATH.test(request.path) || EMAIL_WEBHOOK_PATH.test(request.path) || MESSAGING_WEBHOOK_PATH.test(request.path) || LEAD_WEBHOOK_PATH.test(request.path) || AD_LEAD_WEBHOOK_PATH.test(request.path) || JOURNEY_API_PATH.test(request.path) || SOCIAL_WEBHOOK_PATH.test(request.path) || PAYMENT_WEBHOOK_PATH.test(request.path) || CONNECTOR_WEBHOOK_PATH.test(request.path) || CHANNEL_WEBHOOK_PATH.test(request.path))) return next();
     // M01-08: RFC 8058 one-click unsubscribe comes from the mail provider (no origin; any body). The
     // signed link is the only key and it can only withdraw email consent.
     if (request.method === 'POST' && (ONE_CLICK_PATH.test(request.path) || EMAIL_ONE_CLICK_PATH.test(request.path))) return next();

@@ -1,3 +1,6 @@
+import { APP_CONFIG } from '../../config.module.js';
+import type { AppConfig } from '../../config.js';
+import { mocksAllowed } from '../../mocks.js';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Database } from '../../database/database.js';
@@ -20,6 +23,7 @@ export class MessagingController {
     @Inject(MessagingChannelsService) private readonly channels: MessagingChannelsService,
     @Inject(MessagingSendService) private readonly sends: MessagingSendService,
     @Inject(MessagingEventsService) private readonly events: MessagingEventsService,
+    @Inject(APP_CONFIG) private readonly appConfig: AppConfig,
   ) {}
 
   @Get('channels')
@@ -39,6 +43,13 @@ export class MessagingController {
   async saveSender(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Param('channel') channel: string, @Body() body: unknown) {
     const kind = parseChannel(channel);
     return this.channels.saveSender(company, brandId, kind, parseSender(kind, body, await this.country(company)));
+  }
+
+  /** M20-03: { name, action: register | approved | rejected, reason? } for an SMS sender ID (audited). */
+  @Post('channels/:brandId/sms/sender-ids')
+  @RequirePermission('integrations:manage')
+  senderRegistration(@CurrentCompany() company: CompanyContext, @Param('brandId') brandId: string, @Body() body: unknown) {
+    return this.channels.senderRegistration(company, brandId, body, mocksAllowed(this.appConfig));
   }
 
   @Put('channels/:brandId/:channel/providers/:role')
@@ -115,6 +126,8 @@ export class MessagingController {
     const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     const headers: Record<string, string | undefined> = {};
     for (const [name, value] of Object.entries(request.headers)) headers[name] = Array.isArray(value) ? value[0] : value;
+    // M20-02: Gupshup / MSG91 call back to an address with our token (WD-304); it is checked like a header.
+    if (typeof request.query.token === 'string' && !headers['x-whin-token']) headers['x-whin-token'] = request.query.token.slice(0, 64);
     return this.events.receive(configId, raw, headers, headers[CLIENT_IP_HEADER] ?? null);
   }
 

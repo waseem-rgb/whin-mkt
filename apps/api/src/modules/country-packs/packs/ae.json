@@ -338,6 +338,24 @@
           ],
           "time": "20:00"
         }
+      ],
+      "tiktok": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "time": "21:00"
+        },
+        {
+          "days": [
+            5,
+            6
+          ],
+          "time": "17:00"
+        }
       ]
     },
     "note": "Default posting times in UAE time (Monday to Friday week, Friday half day; evenings are busiest, later in Ramadan). A brand's own published posts replace them once there are enough (WD-149). Cabinet Resolution 56/2024 counts marketing messages on social media as telemarketing; public posts are not messages to a person, so the promotional window does not apply to them (WD-150)."
@@ -527,6 +545,18 @@
     },
     "push": {
       "note": "Promotional push follows the promotional window (product policy)."
+    },
+    "rcs": {
+      "note": "RCS business messages: consent for RCS and the promotional window (product policy, as for WhatsApp)."
+    },
+    "voice": {
+      "note": "Telemarketing calls (Cabinet Resolution 56/2024): DNCR scrub and calls only 09:00–18:00 UAE time; consent for calls."
+    },
+    "mail": {
+      "note": "Direct (postal) mail: consent for postal marketing under the PDPL; no time window."
+    },
+    "inapp": {
+      "note": "In-app messages: identified people with in-app consent for promotional messages; the promotional window applies (product policy)."
     }
   },
   "consumerProtection": {
@@ -856,11 +886,46 @@
       "when": {
         "channels": [
           "whatsapp",
-          "push"
+          "push",
+          "rcs",
+          "inapp"
         ],
         "categories": [
           "promotional",
           "marketing"
+        ]
+      },
+      "params": {
+        "window": "@quietHours.promotional"
+      }
+    },
+    {
+      "id": "ae.voice.dncr",
+      "type": "dnd-registry",
+      "law": "telemarketing",
+      "when": {
+        "channels": [
+          "voice"
+        ],
+        "categories": [
+          "promotional"
+        ]
+      },
+      "params": {
+        "registry": "DNCR",
+        "unknownStatus": "block"
+      }
+    },
+    {
+      "id": "ae.voice.window",
+      "type": "time-window",
+      "law": "telemarketing",
+      "when": {
+        "channels": [
+          "voice"
+        ],
+        "categories": [
+          "promotional"
         ]
       },
       "params": {
