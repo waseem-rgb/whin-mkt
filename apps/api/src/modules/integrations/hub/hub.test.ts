@@ -6,31 +6,11 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Database } from '../../../database/database.js';
 import { DESERT_OWNER, LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../../test/test-app.js';
-import { HubSyncService } from './hub-sync.service.js';
+import { connectOAuth, runOpenSync } from '../../../../test/hub-helpers.js';
 import { HubService } from './hub.service.js';
 import { signatureHeaders, verifySignature } from './signatures.js';
-
-export async function connectOAuth(agent: request.Agent, provider: string, values: Record<string, string> = {}) {
-  const started = (await agent.post(`/v1/connectors/${provider}/oauth/start`).send({ mode: 'mock', values }).expect(200)).body;
-  const state = new URL(started.authorizeUrl).searchParams.get('state')!;
-  const { code } = (await agent.post(`/v1/connectors/${provider}/oauth/mock-consent`).send({ state }).expect(200)).body;
-  return (await agent.post('/v1/connectors/oauth/callback').send({ state, code }).expect(200)).body;
-}
-
-/** Runs the connection's open sync run as the job queue would (try `attempt`). */
-export async function runOpenSync(app: INestApplication, tenantId: string, provider: string, attempt = 1) {
-  const run = (await asAdmin((db) => db.query<{ id: string }>(`SELECT r.id FROM integrations.hub_sync_runs r JOIN integrations.hub_connections c ON c.id = r.connection_id WHERE c.tenant_id = $1 AND c.provider = $2 AND r.status IN ('waiting', 'running', 'retrying')`, [tenantId, provider]))).rows[0];
-  if (!run) return { runId: null, counts: null, error: null as Error | null };
-  try {
-    const counts = await app.get(Database).inTenant(tenantId, (client) => app.get(HubSyncService).runJob(run.id, client, tenantId, attempt));
-    return { runId: run.id, counts, error: null as Error | null };
-  } catch (error) {
-    return { runId: run.id, counts: null, error: error as Error };
-  }
-}
 
 describe('M22-01 connector framework', () => {
   let app: INestApplication;
@@ -99,7 +79,7 @@ describe('M22-01 connector framework', () => {
     const result = await runOpenSync(app, LOTUS_ID, 'hubspot');
     expect(result.error).toBeNull();
     expect(result.counts!.contacts).toMatchObject({ received: 6, matched: 2, created: 4 });
-    const ids = (await asAdmin((db) => db.query(`SELECT count(*)::int AS n FROM cdp.identifiers WHERE tenant_id = $1 AND value LIKE 'hubspot:%' AND linked_via = 'connector'`, [LOTUS_ID]))).rows[0].n;
+    const ids = (await asAdmin((db) => db.query(`SELECT count(*)::int AS n FROM cdp.identifiers WHERE tenant_id = $1 AND value LIKE 'hubspot:%' AND value NOT LIKE 'hubspot:whin\\_%' AND linked_via = 'connector'`, [LOTUS_ID]))).rows[0].n;
     expect(ids).toBe(6);
     const made = (await asAdmin((db) => db.query(`SELECT count(*)::int AS n FROM contacts.contacts WHERE tenant_id = $1 AND source = 'hubspot'`, [LOTUS_ID]))).rows[0].n;
     expect(made).toBe(4);
@@ -111,7 +91,9 @@ describe('M22-01 connector framework', () => {
     // A second run finds nothing new (cursors moved).
     await owner.post('/v1/connectors/hubspot/sync').expect(200);
     const second = await runOpenSync(app, LOTUS_ID, 'hubspot');
-    expect(second.counts!.contacts).toEqual({ received: 0 });
+    // Only what the first run sent back to HubSpot comes in again (as itself: nothing new is made).
+    expect(second.counts!.contacts!.created ?? 0).toBe(0);
+    expect(second.counts!.deal_stages).toEqual({ received: 0 });
     const audit = (await asAdmin((db) => db.query(`SELECT actor_type, after FROM audit.entries WHERE tenant_id = $1 AND record_type = 'connector' AND action = 'sync' ORDER BY occurred_at`, [LOTUS_ID]))).rows;
     expect(audit[0].after).toMatchObject({ result: 'done', 'contacts.created': 4 });
     expect(audit[1].actor_type).toBe('user');
@@ -153,7 +135,7 @@ describe('M22-01 connector framework', () => {
     expect(detail.mapping.contacts).toMatchObject({ email: 'email', firstname: 'first_name', jobtitle: null });
     expect(detail.targets.map((target: { key: string }) => target.key)).toEqual(expect.arrayContaining(['email', 'phone', 'city']));
     const fields = { ...detail.mapping.contacts };
-    const bad = async (body: unknown, code: string) => expect(JSON.stringify((await owner.put('/v1/connectors/hubspot/mapping').send(body).expect(400)).body)).toContain(code);
+    const bad = async (body: object, code: string) => expect(JSON.stringify((await owner.put('/v1/connectors/hubspot/mapping').send(body).expect(400)).body)).toContain(code);
     await bad({ object: 'contacts', fields: { ...fields, jobtitle: 'password' } }, 'invalid_choice');
     await bad({ object: 'contacts', fields: { ...fields, jobtitle: 'city' } }, 'hub_mapping_duplicate');
     await bad({ object: 'contacts', fields: { ...fields, email: null, phone: null } }, 'hub_mapping_needs_identifier');

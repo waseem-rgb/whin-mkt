@@ -24,11 +24,11 @@ export function mockPeople(seed: number, count: number, reuseEmails: string[] = 
   return Array.from({ length: count }, (_, index) => {
     const n = seed + index * 7;
     const first = FIRST[n % FIRST.length]!;
-    const last = LAST[(n >> 3) % LAST.length]!;
-    const [city, country] = CITIES[(n >> 5) % CITIES.length]!;
+    const last = LAST[Math.floor(n / 8) % LAST.length]!;
+    const [city, country] = CITIES[Math.floor(n / 32) % CITIES.length]!;
     const email = reuseEmails[index] ?? `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '') + `.${(n % 900) + 100}@example.test`;
     const phone = country === 'AE' ? `+97150${String(1000000 + (n % 8999999)).slice(0, 7)}` : `+9198${String(10000000 + (n % 89999999)).slice(0, 8)}`;
-    return { first, last, email, phone, city, country, company: COMPANIES[(n >> 7) % COMPANIES.length]! };
+    return { first, last, email, phone, city, country, company: COMPANIES[Math.floor(n / 128) % COMPANIES.length]! };
   });
 }
 
@@ -82,13 +82,33 @@ function crmSeed({ provider, people, seed, now }: SeedInput): MockRecord[] {
 
 export const SEEDERS: Record<string, Seeder> = {
   hubspot: crmSeed,
+  salesforce: crmSeed,
+  zoho_crm: crmSeed,
 };
+
+/**
+ * Salesforce and Zoho CRM send their changes through a small relay (an Apex trigger / a Zoho
+ * workflow webhook) in the WHINORA envelope: `{ id, type, createdAt, data: { id } }`, signed with
+ * the connection's secret (whinora-signature). The receiver reads the record itself.
+ */
+function envelopeActivity(provider: string, prefix: string): ActivityBuilder {
+  return ({ seed, now, count }) => {
+    const person = mockPeople(seed + 1000 + count * 13, 1)[0]!;
+    const id = `${prefix}c_new_${seed % 10000}_${count}`;
+    return {
+      records: [{ object: 'contacts', id, data: personAs(provider, person) }],
+      webhook: { topic: 'contact.created', body: { id: `evt_${prefix}_${seed % 10000}_${count}`, type: 'contact.created', createdAt: now.toISOString(), data: { id } }, headers: {} },
+    };
+  };
+}
 
 /** "Add sample activity": one new record (a new person for CRMs) and the webhook the provider sends. */
 export type ActivityInput = { provider: string; seed: number; now: Date; currency: string; count: number };
 type ActivityBuilder = (input: ActivityInput) => { records: MockRecord[]; webhook: MockWebhook | null };
 
 export const ACTIVITY: Record<string, ActivityBuilder> = {
+  salesforce: (input) => envelopeActivity('salesforce', 'sa')(input),
+  zoho_crm: (input) => envelopeActivity('zoho_crm', 'zo')(input),
   hubspot: ({ seed, now, count }) => {
     const person = mockPeople(seed + 1000 + count * 13, 1)[0]!;
     const id = `hsc_new_${seed % 10000}_${count}`;
