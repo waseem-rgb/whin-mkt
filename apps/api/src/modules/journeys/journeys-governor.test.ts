@@ -90,6 +90,8 @@ describe('M20 fix round 1: the Send Governor for journeys, previews and other se
       await admin.query('DELETE FROM journeys.versions WHERE journey_id = ANY($1::uuid[])', [journeys]);
       await admin.query('DELETE FROM journeys.journeys WHERE id = ANY($1::uuid[])', [journeys]);
       await admin.query('DELETE FROM push.subscriptions WHERE contact_id = ANY($1::uuid[])', [contacts]);
+      await admin.query('DELETE FROM loyalty.messages WHERE member_id IN (SELECT id FROM loyalty.members WHERE contact_id = ANY($1::uuid[]))', [contacts]);
+      await admin.query('DELETE FROM loyalty.members WHERE contact_id = ANY($1::uuid[])', [contacts]);
       await admin.query('DELETE FROM channels.governor_ledger WHERE contact_id = ANY($1::uuid[])', [contacts]);
       await admin.query(`UPDATE contacts.contacts SET status = 'archived' WHERE id = ANY($1::uuid[])`, [contacts]);
     });
@@ -149,14 +151,10 @@ describe('M20 fix round 1: the Send Governor for journeys, previews and other se
   });
 
   it('issue 4: a loyalty email the provider refuses gives its place back', async () => {
+    // A member of its own (the sample members may be changed by other suites).
+    const contactId = await person();
     const member = await asAdmin(
-      async (admin) =>
-        (
-          await admin.query<{ id: string; contact_id: string }>(
-            `SELECT m.id, m.contact_id FROM loyalty.members m JOIN contacts.contacts c ON c.id = m.contact_id WHERE m.tenant_id = $1 AND c.email IS NOT NULL AND c.erased_at IS NULL AND c.status = 'active' ORDER BY m.id LIMIT 1`,
-            [LOTUS_ID],
-          )
-        ).rows[0],
+      async (admin) => (await admin.query<{ id: string; contact_id: string }>(`INSERT INTO loyalty.members (tenant_id, contact_id, joined_via) VALUES ($1, $2, 'manual') RETURNING id, contact_id`, [LOTUS_ID, contactId])).rows[0],
     );
     expect(member).toBeDefined();
     const at = new Date(noonIst(4).getTime() + Math.floor(Math.random() * 1000));
