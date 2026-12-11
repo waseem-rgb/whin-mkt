@@ -50,12 +50,16 @@ describe('M22-07 warehouses', () => {
   it('Snowflake (keys): export people (erased as markers only) and events', async () => {
     const connected = (await owner.post('/v1/connectors/snowflake/keys').send({ mode: 'mock', values: { account: 'lotus-xy12345', user: 'WHIN_MKT', privateKey: 'mock-private-key-0001' } }).expect(200)).body;
     expect(connected).toMatchObject({ status: 'connected', credentialLast4: '0001' });
-    const erased = (await asAdmin((db) => db.query(`SELECT id FROM contacts.contacts WHERE tenant_id = $1 AND erased_at IS NOT NULL LIMIT 1`, [LOTUS_ID]))).rows[0];
+    // The first export sends the oldest-changed 1,000 people; earlier test files can leave Lotus with more,
+    // so the people checked here are picked from that first batch.
+    const firstBatch = (await asAdmin((db) => db.query(`SELECT id, email, erased_at, status FROM contacts.contacts WHERE tenant_id = $1 ORDER BY updated_at, id LIMIT 1000`, [LOTUS_ID]))).rows;
+    const exportedPerson = firstBatch.find((row) => !row.erased_at && row.status === 'active' && row.email) ?? first;
+    const erased = firstBatch.find((row) => row.erased_at);
     const run = await runOpenSync(app, LOTUS_ID, 'snowflake');
     expect(run.error).toBeNull();
     expect(run.counts!.export!.sent).toBeGreaterThan(0);
     const exported = (await asAdmin((db) => db.query(`SELECT object, data FROM integrations.hub_mock_objects WHERE tenant_id = $1 AND provider = 'snowflake' AND object LIKE 'export.%'`, [LOTUS_ID]))).rows;
-    expect(exported.some((row) => row.object === 'export.contacts' && row.data.email === first.email)).toBe(true);
+    expect(exported.some((row) => row.object === 'export.contacts' && row.data.email === exportedPerson.email)).toBe(true);
     expect(exported.some((row) => row.object === 'export.events')).toBe(true);
     if (erased) expect(exported.find((row) => row.data.id === erased.id)?.data).toEqual({ id: erased.id, erased: true, updated_at: expect.any(String) });
   });
