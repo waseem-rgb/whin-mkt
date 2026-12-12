@@ -174,6 +174,10 @@ describe('M29-05 Data hygiene agent', () => {
       undoable: true,
     });
     expect((await contact(ids.typo!)).email).toBe(`h${tag}@gmail.com`);
+    // M29 fix #3: the step keeps no email address for the undo (contact id and the two domains only).
+    const kept = await asAdmin(async (client) => (await client.query(`SELECT undo_data, output FROM ai.run_steps WHERE run_id = $1 AND seq = $2`, [run.id, step('hygiene.fixEmails').seq])).rows[0]);
+    expect(JSON.stringify(kept)).not.toContain('@');
+    expect(kept.undo_data.changes).toContainEqual({ id: ids.typo, fromDomain: values.typo!.split('@')[1], toDomain: 'gmail.com' });
     expect(step('hygiene.suppressEmails')).toMatchObject({
       outcome: 'executed',
       undoable: true,
