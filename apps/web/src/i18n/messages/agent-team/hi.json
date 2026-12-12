@@ -228,5 +228,19 @@
   "agentTeam.option.campaign.channels.sms": "एसएमएस",
   "agentTeam.option.campaign.channels.email-sms": "ईमेल और एसएमएस",
   "agentTeam.option.campaign.channels.email-ads": "ईमेल और विज्ञापन",
-  "agentTeam.option.campaign.channels.email-sms-ads": "ईमेल, एसएमएस और विज्ञापन"
+  "agentTeam.option.campaign.channels.email-sms-ads": "ईमेल, एसएमएस और विज्ञापन",
+  "agentTeam.schedule.title": "शेड्यूल पर",
+  "agentTeam.schedule.enabled": "चालू",
+  "agentTeam.schedule.disabled": "बंद",
+  "agentTeam.schedule.every": "हर {hours} घंटे में {name} के लिए चलता है।",
+  "agentTeam.schedule.lastRun": "पिछला रन: {at}",
+  "agentTeam.schedule.hours": "कितनी बार",
+  "agentTeam.schedule.hoursOption": "हर {hours} घंटे",
+  "agentTeam.schedule.switchOn": "चालू करें",
+  "agentTeam.schedule.switchOff": "बंद करें",
+  "agentTeam.schedule.save": "सेव करें",
+  "agentTeam.schedule.on": "एजेंट अपने शेड्यूल पर चलता है",
+  "agentTeam.schedule.off": "शेड्यूल बंद है",
+  "agentTeam.reason.agent-run-as-gone": "जिसके लिए यह चलता था वह अब एजेंट इस्तेमाल नहीं कर सकता: इसे फिर से चालू करें।",
+  "agentTeam.reason.ads-pacing-cap": "ख़र्च की सीमा पार हो जाएगी।"
 }

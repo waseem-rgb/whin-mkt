@@ -95,3 +95,20 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 1.5 | On **Policies** set **Make drafts** to **Ask first**, run the brief again. | The draft steps wait in the **Inbox** (Waiting for approval); approve one as the manager and it is made. Set it back afterwards. | | |
 | 1.6 | Undo a practice ad draft step. | "The step is undone". | | |
 | 1.7 | Arabic / Hindi, 390 px. | The form and results translated, right to left in Arabic. | | |
+
+---
+
+## M29-02 · Optimisation agent on a loop
+
+Before you start: the practice ad accounts (Ads → Accounts) have practice campaigns with 7 days of figures (seeded). For the subject check, have at least one sent email with a low open rate and a draft email send whose template subject uses similar words.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | **Agent team → Run an agent**, choose **Optimisation agent**, press **Simulate**. | A Simulation listing, with reasons from the figures: **Pause …** for practice ad campaigns that spent with no result or cost over twice the usual per result; **Move … a day from … to …** (both campaigns have a spend cap; the total stays the same); **Rewrite the subject of …** with the past low-open subject it resembles. Each **Would ask for approval first** (pause, budget change and content change ask by default). | | |
+| 2.2 | Press **Run for real**. | The steps wait in the **Inbox**. Approve them as the manager: the campaign shows **Paused** on Ads, the two daily budgets changed by the same amount in opposite directions, the template has a new **Draft** version with the new subject (the approved version stays in use). | | |
+| 2.3 | Ads → Accounts → **Sync now** on the practice account. | The paused campaign stays paused. | | |
+| 2.4 | On the run, press **Undo** on the pause, the budget move and the subject. | The campaign is active again, both budgets are back, the subject is back (as a new draft version). | | |
+| 2.5 | As the Owner, in the **On a schedule** card choose **Every 24 hours** and **Switch on**. | "Runs every 24 hours for <your name>." The agent runs by itself when due (the background worker checks every 15 minutes); its runs show on **Runs** marked as started by the loop. Audit log: *agent_schedule* update. **Switch off** afterwards. | | |
+| 2.6 | As the Marketer open the same card. | Read-only: the state, no buttons. | | |
+| 2.7 | Check that no step of the agent sends anything. | The Tools tab shows the Optimisation agent's tools only pause, move budget and rewrite a subject; sends still go only through people, the Compliance guard and the Send Governor. | | |
+| 2.8 | Arabic / Hindi. | Translated, right to left in Arabic. | | |

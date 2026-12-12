@@ -228,5 +228,19 @@
   "agentTeam.option.campaign.channels.sms": "رسائل SMS",
   "agentTeam.option.campaign.channels.email-sms": "البريد الإلكتروني وSMS",
   "agentTeam.option.campaign.channels.email-ads": "البريد الإلكتروني والإعلانات",
-  "agentTeam.option.campaign.channels.email-sms-ads": "البريد الإلكتروني وSMS والإعلانات"
+  "agentTeam.option.campaign.channels.email-sms-ads": "البريد الإلكتروني وSMS والإعلانات",
+  "agentTeam.schedule.title": "حسب جدول",
+  "agentTeam.schedule.enabled": "مفعّل",
+  "agentTeam.schedule.disabled": "متوقف",
+  "agentTeam.schedule.every": "يعمل كل {hours} ساعة لصالح {name}.",
+  "agentTeam.schedule.lastRun": "آخر تشغيل: {at}",
+  "agentTeam.schedule.hours": "عدد المرات",
+  "agentTeam.schedule.hoursOption": "كل {hours} ساعة",
+  "agentTeam.schedule.switchOn": "تفعيل",
+  "agentTeam.schedule.switchOff": "إيقاف",
+  "agentTeam.schedule.save": "حفظ",
+  "agentTeam.schedule.on": "يعمل الوكيل حسب جدوله",
+  "agentTeam.schedule.off": "الجدول متوقف",
+  "agentTeam.reason.agent-run-as-gone": "لم يعد بإمكان الشخص الذي يعمل لصالحه استخدام الوكلاء: فعّله من جديد.",
+  "agentTeam.reason.ads-pacing-cap": "سيتم تجاوز حد الإنفاق."
 }

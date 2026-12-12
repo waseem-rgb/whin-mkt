@@ -228,5 +228,19 @@
   "agentTeam.option.campaign.channels.sms": "SMS",
   "agentTeam.option.campaign.channels.email-sms": "Email and SMS",
   "agentTeam.option.campaign.channels.email-ads": "Email and ads",
-  "agentTeam.option.campaign.channels.email-sms-ads": "Email, SMS and ads"
+  "agentTeam.option.campaign.channels.email-sms-ads": "Email, SMS and ads",
+  "agentTeam.schedule.title": "On a schedule",
+  "agentTeam.schedule.enabled": "On",
+  "agentTeam.schedule.disabled": "Off",
+  "agentTeam.schedule.every": "Runs every {hours} hours for {name}.",
+  "agentTeam.schedule.lastRun": "Last run: {at}",
+  "agentTeam.schedule.hours": "How often",
+  "agentTeam.schedule.hoursOption": "Every {hours} hours",
+  "agentTeam.schedule.switchOn": "Switch on",
+  "agentTeam.schedule.switchOff": "Switch off",
+  "agentTeam.schedule.save": "Save",
+  "agentTeam.schedule.on": "The agent runs on its schedule",
+  "agentTeam.schedule.off": "The schedule is off",
+  "agentTeam.reason.agent-run-as-gone": "The person it ran for can no longer use agents: switch it on again.",
+  "agentTeam.reason.ads-pacing-cap": "A spend cap would be passed."
 }

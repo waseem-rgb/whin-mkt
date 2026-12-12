@@ -116,7 +116,9 @@ export class AdsSyncService {
           await client.query<AdCampaignRow>(
             `INSERT INTO ads.campaigns (account_id, external_id, name, objective, platform_status, result_type, sync_error, last_synced_at, daily_budget)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric)
-             ON CONFLICT (account_id, external_id) DO UPDATE SET name = EXCLUDED.name, objective = EXCLUDED.objective, platform_status = EXCLUDED.platform_status,
+             ON CONFLICT (account_id, external_id) DO UPDATE SET name = EXCLUDED.name, objective = EXCLUDED.objective,
+               -- M29-02: a practice campaign the Optimisation agent paused stays paused until the pause is undone.
+               platform_status = CASE WHEN ads.campaigns.agent_paused_at IS NOT NULL THEN ads.campaigns.platform_status ELSE EXCLUDED.platform_status END,
                result_type = EXCLUDED.result_type, sync_error = EXCLUDED.sync_error, last_synced_at = EXCLUDED.last_synced_at, daily_budget = EXCLUDED.daily_budget
              RETURNING id, account_id, external_id, name, campaign_id`,
             [row.id, campaign.externalId.slice(0, 100), campaign.name.slice(0, 200), campaign.objective.slice(0, 60), campaign.status, campaign.resultType, campaign.error, now, amountOf(campaign.dailyBudgetMinor)],

@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import type { LoopAgent, LoopRun } from '@/lib/agent-team';
+import { type LoopAgent, type LoopRun, SCHEDULE_HOURS } from '@/lib/agent-team';
+import { formatDateTime } from '@/i18n/dates';
 import { RunDetail, useAgentWords } from './run-detail';
 
 /**
@@ -18,6 +19,8 @@ export function RunTab(props: { timeZone: string }) {
   const words = useAgentWords();
   const [agents, setAgents] = useState<LoopAgent[] | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [canSchedule, setCanSchedule] = useState(false);
+  const [hours, setHours] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const [agent, setAgent] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
@@ -25,10 +28,11 @@ export function RunTab(props: { timeZone: string }) {
   const [run, setRun] = useState<LoopRun | null>(null);
 
   useEffect(() => {
-    void api<{ items: LoopAgent[]; stopped: boolean }>('/v1/agents/loops').then((result) => {
+    void api<{ items: LoopAgent[]; stopped: boolean; canSchedule?: boolean }>('/v1/agents/loops').then((result) => {
       if (!result.ok) return setFailed(result.problem.message);
       setAgents(result.data.items);
       setStopped(result.data.stopped);
+      setCanSchedule(result.data.canSchedule === true);
       if (result.data.items[0]) setAgent(result.data.items[0].agent);
     });
   }, []);
@@ -50,6 +54,14 @@ export function RunTab(props: { timeZone: string }) {
     setBusy(null);
     if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
     setRun(result.data);
+  }
+
+  async function saveSchedule(enabled: boolean) {
+    const everyHours = Number(hours[chosen.agent] ?? chosen.schedule?.everyHours ?? 24);
+    const result = await api<{ items: LoopAgent[]; stopped: boolean }>(`/v1/agents/${chosen.agent}/schedule`, { method: 'PUT', body: { enabled, everyHours } });
+    if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
+    setAgents(result.data.items);
+    toast.show({ tone: 'success', message: t(enabled ? 'agentTeam.schedule.on' : 'agentTeam.schedule.off') });
   }
 
   const label = (field: { key: string }) => t(`agentTeam.field.${chosen.agent}.${field.key}` as MessageKey);
@@ -97,6 +109,38 @@ export function RunTab(props: { timeZone: string }) {
           </div>
         </div>
       </Card>
+      {chosen.schedule && (
+        <Card title={t('agentTeam.schedule.title')} titleAs="h2">
+          <div className="agent-team-form">
+            <p>
+              <StatusChip tone={chosen.schedule.enabled ? 'success' : 'neutral'}>{t(chosen.schedule.enabled ? 'agentTeam.schedule.enabled' : 'agentTeam.schedule.disabled')}</StatusChip>{' '}
+              {chosen.schedule.enabled && t('agentTeam.schedule.every', { hours: chosen.schedule.everyHours, name: chosen.schedule.runAs ?? '' })}
+            </p>
+            {chosen.schedule.lastRunAt && <p className="muted">{t('agentTeam.schedule.lastRun', { at: formatDateTime(t, chosen.schedule.lastRunAt, props.timeZone) })}</p>}
+            {chosen.schedule.lastError && <p className="field-error">{words.reason(chosen.schedule.lastError)}</p>}
+            {canSchedule && (
+              <>
+                <SelectField
+                  label={t('agentTeam.schedule.hours')}
+                  value={hours[chosen.agent] ?? String(chosen.schedule.everyHours)}
+                  onChange={(event) => setHours((current) => ({ ...current, [chosen.agent]: event.target.value }))}
+                  options={SCHEDULE_HOURS.map((value) => ({ value: String(value), label: t('agentTeam.schedule.hoursOption', { hours: value }) }))}
+                />
+                <div className="agent-team-row">
+                  <Button variant="primary" onClick={() => void saveSchedule(true)}>
+                    {t(chosen.schedule.enabled ? 'agentTeam.schedule.save' : 'agentTeam.schedule.switchOn')}
+                  </Button>
+                  {chosen.schedule.enabled && (
+                    <Button variant="outline" onClick={() => void saveSchedule(false)}>
+                      {t('agentTeam.schedule.switchOff')}
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
       {run && <RunDetail run={run} timeZone={props.timeZone} onChange={setRun} />}
     </div>
   );

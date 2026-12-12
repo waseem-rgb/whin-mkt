@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module.js';
+import { AdsModule } from '../ads/ads.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { JourneysModule } from '../journeys/journeys.module.js';
 import { StudioModule } from '../studio/studio.module.js';
 import { CampaignAgentService } from './campaign-agent.service.js';
+import { OptimiserAgentService } from './optimiser-agent.service.js';
 import { AgentPoliciesController } from './agents.controller.js';
 import { AgentLoopService } from './loop.service.js';
 import { AgentMemoryController } from './memory.controller.js';
@@ -17,9 +19,9 @@ import { AgentRunsController } from './runs.controller.js';
  * the agent runtime checks it on every tool call.
  */
 @Module({
-  imports: [AiModule, StudioModule, ContentModule, JourneysModule],
+  imports: [AiModule, StudioModule, ContentModule, JourneysModule, AdsModule],
   controllers: [AgentPoliciesController, AgentRunsController, AgentMemoryController],
-  providers: [AgentLoopService, AgentMemoryService, /* M29-01 */ CampaignAgentService],
+  providers: [AgentLoopService, AgentMemoryService, /* M29-01 */ CampaignAgentService, /* M29-02 */ OptimiserAgentService],
   exports: [AgentLoopService, AgentMemoryService],
 })
 export class AgentsModule {}

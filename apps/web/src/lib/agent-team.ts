@@ -98,7 +98,9 @@ export const VERDICT_TONE: Record<string, 'success' | 'warning' | 'neutral'> = {
 
 // M29-09: the agents that can run, with their forms.
 export type LoopField = { key: string; kind: 'text' | 'number' | 'select' | 'date'; options?: string[]; default?: string; required?: boolean };
-export type LoopAgent = { agent: string; name: string; fields: LoopField[]; max: number; enabled: boolean | null; autonomy: string | null };
+export type LoopSchedule = { enabled: boolean; everyHours: number; runAs: string | null; lastRunAt: string | null; lastError: string | null };
+export type LoopAgent = { agent: string; name: string; fields: LoopField[]; max: number; enabled: boolean | null; autonomy: string | null; schedule?: LoopSchedule | null };
+export const SCHEDULE_HOURS = [6, 12, 24, 48, 168] as const;
 
 // M29-10: the agents' memory and what a run is given.
 export const MEMORY_KINDS = ['brand', 'goal', 'learning'] as const;
