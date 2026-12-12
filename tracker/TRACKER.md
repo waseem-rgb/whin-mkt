@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 187 of 193 stories done (97%) · To do: 6 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 187
+**Progress:** 187 of 193 stories done (97%) · To do: 5 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 187
 
 ## Modules
 
@@ -35,7 +35,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Building | 7/7 | ██████████ 100% | — | [guide](../docs/testing/M26-personalisation.md) |
-| M27 | Experimentation 2 | P5 | Not started | 0/6 | ░░░░░░░░░░ 0% | — | — |
+| M27 | Experimentation 2 | P5 | Building | 0/6 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -413,13 +413,13 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | Done | `story/M26-06-live-email-content-countdown-stock-and-w` | 2026-12-12 |
 | M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | Done | `story/M26-07-decisions-under-100-ms-uplift-against-co` | 2026-12-12 |
 
-## M27 · Experimentation 2 — Not started
+## M27 · Experimentation 2 — Building
 
 Tests that really send and decide honestly: A/B tests go out through the real send path (Compliance guard and Send Governor, practice providers on localhost) and the winner goes to the rest automatically once the guardrails pass; multivariate tests and tests of journeys, landing pages and offers; fixed, sequential (always-valid, safe to look at any time) and Bayesian statistics with a sample-size calculator; a bandit mode that moves traffic to what works; always-on holdout groups (company-wide and per brand) that measure what marketing adds; AI test ideas that are suggestions only. Every test shows its confidence, the lift and a recommended action.
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M27-01 | Real A/B sends with auto-winner | Must | L | To do |  |  |
+| M27-01 | Real A/B sends with auto-winner | Must | L | In progress | `story/M27-01-real-a-b-sends-with-auto-winner` |  |
 | M27-02 | Multivariate, journey, page and offer tests | Must | L | To do |  |  |
 | M27-03 | Sequential and Bayesian statistics, sample-size calculator, guardrails | Must | L | To do |  |  |
 | M27-04 | Bandit mode | Must | M | To do |  |  |
