@@ -7,13 +7,14 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { MemoryTab } from './memory-tab';
 import { PoliciesTab } from './policies-tab';
+import { ResearchTab } from './research-tab';
 import { RunTab } from './run-tab';
 import { RunsTab } from './runs-tab';
 import { ToolsTab } from './tools-tab';
 
 export type TeamProps = { timeZone: string; canConfigure: boolean };
-type Tab = 'run' | 'runs' | 'memory' | 'policies' | 'tools';
-const TABS: readonly Tab[] = ['run', 'runs', 'memory', 'policies', 'tools'];
+type Tab = 'run' | 'runs' | 'research' | 'memory' | 'policies' | 'tools';
+const TABS: readonly Tab[] = ['run', 'runs', 'research', 'memory', 'policies', 'tools'];
 
 /**
  * M29 Agents › Agent team: the agent platform — runs with their plan, steps and review (M29-08),
@@ -37,6 +38,9 @@ export function TeamHome(props: TeamProps & { initialTab?: string }) {
       <Tabs id="agent-team" label={t('agentTeam.tab.label')} items={TABS.map((id) => ({ id, label: t(`agentTeam.tab.${id}` as MessageKey) }))} selected={tab} onSelect={(id) => setTab(id as Tab)} />
       <TabPanel tabsId="agent-team" id="run" selected={tab === 'run'}>
         {tab === 'run' && <RunTab timeZone={props.timeZone} />}
+      </TabPanel>
+      <TabPanel tabsId="agent-team" id="research" selected={tab === 'research'}>
+        {tab === 'research' && <ResearchTab timeZone={props.timeZone} />}
       </TabPanel>
       <TabPanel tabsId="agent-team" id="memory" selected={tab === 'memory'}>
         {tab === 'memory' && <MemoryTab timeZone={props.timeZone} />}
