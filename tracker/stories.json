@@ -349,6 +349,17 @@
    "review": "docs/reviews/M26-review.md",
    "handTest": "docs/testing/M26-personalisation.md",
    "closedAt": null
+  },
+  {
+   "id": "M27",
+   "name": "Experimentation 2",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "Tests that really send and decide honestly: A/B tests go out through the real send path (Compliance guard and Send Governor, practice providers on localhost) and the winner goes to the rest automatically once the guardrails pass; multivariate tests and tests of journeys, landing pages and offers; fixed, sequential (always-valid, safe to look at any time) and Bayesian statistics with a sample-size calculator; a bandit mode that moves traffic to what works; always-on holdout groups (company-wide and per brand) that measure what marketing adds; AI test ideas that are suggestions only. Every test shows its confidence, the lift and a recommended action.",
+   "status": "Not started",
+   "review": "docs/reviews/M27-review.md",
+   "handTest": "docs/testing/M27-experimentation-2.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -4504,6 +4515,138 @@
    "doneAt": "2026-12-12",
    "commit": "bdeffde",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24 closed (--force)."
+  },
+  {
+   "id": "M27-01",
+   "module": "M27",
+   "title": "Real A/B sends with auto-winner",
+   "story": "As a marketer, I want my campaign's A/B test to really send each variant to its share of the test group and then send the winner to everyone else, so that the test decides what my customers actually get instead of recording a step.",
+   "acceptance": [
+    "An A/B test has a delivery: 'real' (the default for new tests) or 'practice' (the old simulated results, clearly labelled, nothing sent); real delivery works for email, SMS and WhatsApp (practice providers on localhost) and is refused for push with a clear message; a real test needs the campaign's brand to have the channel set up",
+    "When a real test starts, the campaign's reachable audience for the channel is listed once; each person gets the same group every time (a stable hash of the test and the person): a variant by the shares inside the test group, else the rest; every message goes through the existing send path, so the Compliance guard and the Send Governor decide per person (blocked or capped people are skipped with the reason, quiet hours wait), and the outcome per message is kept",
+    "Results are measured, not typed: per variant sent, delivered, opened (email: an open pixel), clicked (links go through a signed click address), ordered (a purchase within the wait after the message) and unsubscribed; figures in the A/B tab are live and say 'measured'",
+    "After the wait the winner is picked by the statistics; with a winner the rest get the winner's message through the same guard and Governor at the next moment the country pack allows; without one the test's fallback applies (ask a person in the Inbox by default); starting, sending, the decision and the send to the rest are audited; permissions as before (campaigns:edit, picking also sends:send), checked in the API; EN/AR/HI with right-to-left Arabic"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2."
+  },
+  {
+   "id": "M27-02",
+   "module": "M27",
+   "title": "Multivariate, journey, page and offer tests",
+   "story": "As a marketer, I want to test several things at once in an email and to test whole journeys, landing pages and offers, so that I learn what works beyond a subject line.",
+   "acceptance": [
+    "Multivariate email test: two factors (subject and content) with 2–3 versions each; every combination is a cell (up to 9, labels A–I) sent for real like an A/B test; results per cell and per factor (each version's average over the other factor), the overall test over all cells and the best combination",
+    "A new Experiments page (campaigns:view to read, campaigns:edit to change, checked in the API) lists every test of the company (A/B, multivariate, journey, page, offer) with its status, confidence, lift and recommended action, and creates journey, page and offer tests: Draft → Running → Completed or Stopped; create, change, start, stop and the winner are audited; brand-limited people see only their brands",
+    "Journey test: 2–4 Live journeys of one brand as arms; a person who would enter more than one is entered only in their own arm (stable hash), the others skip them; the outcome is a purchase within the chosen days after entering. Page test: 2–4 published landing pages of one site; visitors of the first page's address get their arm's page (the same visitor the same page), views and form answers counted per arm. Offer test: 2–4 Live offers of one M26 slot; people get their arm's offer instead of the bandit's choice while the test runs (control group and consent rules unchanged), purchases within 7 days counted",
+    "A completed journey, page or offer test can apply the winner with one click (pause the losing journeys, make the winning page the one served, pause the losing offers), audited; nothing is applied without a person"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2."
+  },
+  {
+   "id": "M27-03",
+   "module": "M27",
+   "title": "Sequential and Bayesian statistics, sample-size calculator, guardrails",
+   "story": "As a marketer, I want statistics I can look at any time without fooling myself, a calculator that says how many people a test needs, and checks that stop a bad winner, so that I can trust the result and act on it.",
+   "acceptance": [
+    "Each test chooses its method: fixed (judged only at the planned end: no peeking), sequential (an always-valid p-value, mSPRT, so looking every hour does not inflate false winners; it may stop early) or Bayesian (probability each variant is best and expected loss; a winner needs at least 95% and a loss under 0.1 percentage points)",
+    "A sample-size calculator (on the Experiments page and in the test form) takes the current rate, the smallest lift worth finding, the number of variants, confidence and power, and the daily audience, and gives people per variant, in total and the days needed; it corrects for more than two variants; the API refuses impossible inputs",
+    "Guardrails before any automatic winner: the planned people per variant reached (fixed) or a minimum of 100 sent and 10 successes per variant, no sample ratio mismatch (the split differs from the plan at p < 0.001), and the winner's unsubscribe rate not clearly worse than variant A's; a failed guardrail never picks a winner automatically: it says which one failed and the fallback applies",
+    "Every test (A/B, multivariate, journey, page, offer) shows its confidence (or probability to be best), the lift against the first variant with a 95% interval, and a recommended action in plain words (send the winner, keep running with how many more people, stop: no real difference, check the set-up, guardrail hurt) in EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2."
+  },
+  {
+   "id": "M27-04",
+   "module": "M27",
+   "title": "Bandit mode",
+   "story": "As a marketer, I want a test that moves more people to the better version while it runs, so that fewer customers get the weaker message.",
+   "acceptance": [
+    "A real email, SMS or WhatsApp A/B test can run in bandit mode: the test group goes in 4 waves across the wait; the first wave is split evenly, each later wave by Thompson sampling on the results so far (the M26 Beta-posterior pattern), with at least 10% for each variant; the rest get the most likely best variant at the end",
+    "Page and offer tests can run in bandit mode: the arms' shares are recomputed every hour from the results by Thompson sampling, with a floor of 10% each; a visitor or person keeps their arm until the shares change",
+    "Bandit tests show each arm's share over time, the probability to be best and the expected loss, and say plainly that bandits optimise results rather than measure them exactly (no p-value is shown); the guardrails still hold before the rest get a winner",
+    "The share of each wave, each recompute and the final choice are logged and audited; deterministic with a seed so tests and reruns give the same allocation"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2."
+  },
+  {
+   "id": "M27-05",
+   "module": "M27",
+   "title": "Always-on holdout groups",
+   "story": "As the owner, I want a small group of customers who never get marketing messages, company-wide and per brand, so that I can see what marketing really adds to sales.",
+   "acceptance": [
+    "Holdouts are set on the Experiments page (owner or admin with settings:edit to change, campaigns:view to read, checked in the API): one company-wide and one per brand, each 1–20% (default 5%), on or off, audited; the same people stay in it (stable hash); changing the share starts a new period",
+    "While a holdout is on, its people get no marketing messages on any channel: the Compliance guard blocks them with the reason 'in the holdout group' (service and transactional messages still go); A/B tests, broadcasts, journeys and email sends all respect it because they pass the guard",
+    "The holdout results page shows, for each holdout and period, people and buyers in the holdout and in the rest, purchase rate, revenue per person, the difference with a 95% interval and the lift; with fewer than 100 people in either group or fewer than 10 buyers it says 'not enough data yet' with what is missing; uplift is called proven only when the interval is above zero",
+    "Erasing a person removes them from the counts; EN/AR/HI with right-to-left Arabic; only measured figures"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2."
+  },
+  {
+   "id": "M27-06",
+   "module": "M27",
+   "title": "AI test ideas",
+   "story": "As a marketer, I want WHIN-MKT to suggest what to test next from my own results, so that I keep learning without having to think of every test myself.",
+   "acceptance": [
+    "'Suggest test ideas' (AI chip) on the Experiments page and the campaign's A/B tab asks the AI layer through the gateway, so the company's AI budget and data-region rules apply; only figures (past tests, rates, channels), never contact data, are sent",
+    "Each idea names what to test (subject, content, send time, offer, multivariate, journey, page), the hypothesis, the metric, the variants to try, the people needed from the sample-size calculator and why, in the person's language (EN/AR/HI)",
+    "Ideas are suggestions only: 'Use this idea' opens a filled Draft form the person saves and starts themselves; nothing is created or started by the AI; each request is logged as an AI suggestion; when the AI is off, over budget or not allowed in the region, rule-based ideas from the same figures are shown, labelled as such",
+    "Needs campaigns:edit (checked in the API); the AI chip pattern with its confidence and reasons"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2."
   }
  ]
 }
