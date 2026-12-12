@@ -51,6 +51,7 @@ const rest: Omit<PersonalData, 'options' | 'blocks'> = {
   reco: { products: [], settings: { marginWeight: 30, controlPct: 10 }, inUse: null, model: null, can: { edit: true, train: true, contacts: true } },
   placements: [],
   ladders: [],
+  live: { items: [], cities: ['Mumbai', 'Dubai'], practiceWeather: true },
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -169,5 +170,28 @@ describe('Personalise › Discounts (M26-05)', () => {
     expect(screen.getByText('Margin kept compared with always giving the highest level: 10 points of the order value.')).toBeTruthy();
     expect(screen.getByText('Still needed: 0%: 5 of 30 people; 10%: 0 of 30 people; 20%: 0 of 30 people')).toBeTruthy();
     expect(screen.getAllByText(/against 0%: 20 points/).length).toBe(1);
+  });
+});
+
+describe('Personalise › Live content (M26-06)', () => {
+  it('says the weather is practice data; previews an item now; makes a countdown with captions', async () => {
+    const item = { id: 'lv1', brandId: 'b1', key: 'sale_ends', variable: '{{live_sale_ends}}', name: 'Sale ends', kind: 'countdown' as const, endsAt: '2026-12-20T18:30:00Z', productId: null, product: null, lowAt: 10, city: null, caption: { en: { text: 'The sale ends soon' } }, status: 'live' as const, opens: 3, lastOpenedAt: null };
+    const fetchMock = vi.fn(async () => answer(201, { ...item, id: 'lv2', key: 'ends2', variable: '{{live_ends2}}', status: 'draft', opens: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <PersonalHome data={{ options, blocks: [], ...rest, live: { ...rest.live, items: [item] } }} initialTab="live" />);
+    expect(screen.getByText(/Weather is practice data/)).toBeTruthy();
+    expect(screen.getByText('{{live_sale_ends}}')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview now' }));
+    expect((screen.getByAltText('The sale ends soon') as HTMLImageElement).src).toContain('/api/v1/personal/live/lv1/picture');
+    fireEvent.click(screen.getByRole('button', { name: 'New live item' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ends 2' } });
+    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'ends2' } });
+    fireEvent.change(screen.getByLabelText('Ends at'), { target: { value: '2026-12-20T23:59' } });
+    fireEvent.change(screen.getByLabelText('Caption (English)'), { target: { value: 'Ends soon' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = JSON.parse(String(((fetchMock.mock.calls[0] as unknown[])[1] as RequestInit).body));
+    expect(body).toMatchObject({ brandId: 'b1', key: 'ends2', kind: 'countdown', caption: { en: 'Ends soon' } });
+    expect(body.endsAt).toMatch(/^2026-12-2/);
   });
 });

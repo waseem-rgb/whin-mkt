@@ -1,5 +1,6 @@
 // M26: fills an email's personal variables per recipient at send time ({{block_<key>}}, {{offer_<slot>}},
-// {{reco_top}}, {{discount_<slot>}}; live content joins in M26-06). Called by the email
+// {{reco_top}}, {{discount_<slot>}}, {{live_<key>}}: a marker that
+// finishLive turns into the message's signed picture). Called by the email
 // dispatcher after the Compliance guard and the Send Governor have passed the batch, so every
 // personalised email is still a checked send. A variable that cannot be filled gives its fallback.
 import { Inject, Injectable } from '@nestjs/common';
@@ -8,6 +9,7 @@ import type { Language } from '../../errors/messages.js';
 import { isPersonalVariable } from '../content/template-rules.js';
 import { BlocksService } from './blocks.service.js';
 import { LaddersService } from './ladders.service.js';
+import { LiveService } from './live.service.js';
 import { OffersService } from './offers.service.js';
 import { RecoService } from './reco.service.js';
 
@@ -34,6 +36,7 @@ export class PersonalSendService {
     @Inject(OffersService) private readonly offers: OffersService,
     @Inject(RecoService) private readonly reco: RecoService,
     @Inject(LaddersService) private readonly ladders: LaddersService,
+    @Inject(LiveService) private readonly live: LiveService,
   ) {}
 
   /** Per recipient ref: the personal variables' values (missing ones fall back in the template). */
@@ -51,6 +54,8 @@ export class PersonalSendService {
       if (offerSlots.length) merge(await this.offers.valuesForSend(client, input.brandId, offerSlots, input.recipients, input.language, now));
       const ladderSlots = keysOf('discount_');
       if (ladderSlots.length) merge(await this.ladders.valuesForSend(client, input.brandId, ladderSlots, input.recipients, input.language, now));
+      const liveKeys = keysOf('live_');
+      if (liveKeys.length) merge(await this.live.valuesForSend(client, tenantId, input.brandId, liveKeys, input.recipients, input.language));
       if (input.names.includes('reco_top')) merge(await this.reco.valuesForSend(client, tenantId, input.brandId, input.recipients, now));
     });
     return out;

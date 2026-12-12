@@ -79,3 +79,25 @@ export type BandResult = {
 };
 export type LadderResults = { ladder: Ladder; minPerLevel: number; bands: BandResult[] };
 export type LadderTry = { level: number; arm: 'personal' | 'control' | 'default'; how: 'holdout' | 'explore' | 'chosen' | 'default'; band: Band; code: string | null };
+
+// M26-06 live email content.
+export type LiveKind = 'countdown' | 'stock' | 'weather';
+export const LIVE_KINDS: LiveKind[] = ['countdown', 'stock', 'weather'];
+export type LiveItem = {
+  id: string;
+  brandId: string;
+  key: string;
+  variable: string;
+  name: string;
+  kind: LiveKind;
+  endsAt: string | null;
+  productId: string | null;
+  product: { name: string; stock: number | null } | null;
+  lowAt: number;
+  city: string | null;
+  caption: Partial<Record<Language, { text: string }>>;
+  status: Status;
+  opens: number;
+  lastOpenedAt: string | null;
+};
+export type LiveList = { items: LiveItem[]; cities: string[]; practiceWeather: boolean };

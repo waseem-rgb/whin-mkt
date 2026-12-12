@@ -3,16 +3,17 @@
 import { Card, PageHeader, TabPanel, Tabs } from '@whinora/whin-ui';
 import { useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
-import type { Block, Ladder, Offer, OfferSlot, PersonalOptions, Placement, RecoOverview } from '@/lib/personal';
+import type { Block, Ladder, LiveList, Offer, OfferSlot, PersonalOptions, Placement, RecoOverview } from '@/lib/personal';
 import { BlocksTab } from './blocks-tab';
 import { LaddersTab } from './ladders-tab';
+import { LiveTab } from './live-tab';
 import { OffersTab } from './offers-tab';
 import { PlacementsTab } from './placements-tab';
 import { ProductsTab } from './products-tab';
 
-export type PersonalData = { options: PersonalOptions; blocks: Block[]; offers: { items: Offer[]; slots: OfferSlot[] }; reco: RecoOverview; placements: Placement[]; ladders: Ladder[] };
-type Tab = 'blocks' | 'offers' | 'products' | 'placements' | 'ladders';
-const TABS: readonly Tab[] = ['blocks', 'offers', 'products', 'placements', 'ladders'];
+export type PersonalData = { options: PersonalOptions; blocks: Block[]; offers: { items: Offer[]; slots: OfferSlot[] }; reco: RecoOverview; placements: Placement[]; ladders: Ladder[]; live: LiveList };
+type Tab = 'blocks' | 'offers' | 'products' | 'placements' | 'ladders' | 'live';
+const TABS: readonly Tab[] = ['blocks', 'offers', 'products', 'placements', 'ladders', 'live'];
 
 /**
  * M26: the Personalise page — what each person sees, decided in-house per person, always measured
@@ -43,6 +44,9 @@ export function PersonalHome(props: { data: PersonalData; initialTab?: string })
       </TabPanel>
       <TabPanel tabsId="personal" id="ladders" selected={tab === 'ladders'}>
         <LaddersTab items={props.data.ladders} options={props.data.options} />
+      </TabPanel>
+      <TabPanel tabsId="personal" id="live" selected={tab === 'live'}>
+        <LiveTab list={props.data.live} products={props.data.reco.products} options={props.data.options} />
       </TabPanel>
     </div>
   );
