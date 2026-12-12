@@ -109,6 +109,8 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 | 5.7 | Look at a period's table with few people. | People, buyers, purchase rate and revenue per person for the holdout and for everyone else, and **Not enough data yet** with what is missing (100 people and 10 buyers in each group). | | |
 | 5.8 | On a company with enough purchases (or after a while), look again. | The difference in purchase rate with its 95 % range and the lift; **Uplift proven** only when the whole range is above zero, otherwise **Not proven**. | | |
 | 5.9 | Switch a brand's holdout on; send a promotional email of that brand and one of another brand. | The brand's held-out people are skipped only for its own brand's messages. | | |
+| 5.9b | (Fix round 1) With the company-wide holdout on, send a **WhatsApp marketing** broadcast (and, on Lotus Retail, an SMS with category **service-explicit**) to the same people; then a WhatsApp/SMS **service** or **transactional** message. | The held-out people are skipped on the marketing messages with the holdout reason; the service/transactional ones still go. | | |
+| 5.9c | (Fix round 1) Change a holdout's share more than 12 times. | Only the newest 12 periods show, with a line "Older periods not shown: …". | | |
 | 5.10 | Open **Settings → Audit log**. | Each change of a holdout (on/off, share) is listed. | | |
 | 5.11 | Erase a person who is in the holdout (Privacy requests). | They drop out of the holdout's people count. | | |
 | 5.12 | Switch to العربية and हिन्दी. | Everything translated; Arabic right to left. Switch every holdout **off** at the end. | | |

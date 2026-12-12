@@ -171,6 +171,7 @@
   "experiments.holdouts.saved": "Holdout saved.",
   "experiments.holdouts.noPeriods": "No results yet",
   "experiments.holdouts.noPeriodsText": "Results start when the holdout is switched on.",
+  "experiments.holdouts.olderPeriods": "Older periods not shown: {count}.",
   "experiments.holdouts.periodOpen": "Since {from} ({share}% held out)",
   "experiments.holdouts.periodClosed": "{from} to {to} ({share}% held out)",
   "experiments.holdouts.group": "Group",
