@@ -196,6 +196,7 @@
   "personal.reco.productsTitle": "المنتجات",
   "personal.reco.recompute": "أعد الحساب الآن",
   "personal.reco.recomputed": "تمت إعادة الحساب.",
+  "personal.reco.refusal.modelTooLarge": "سيحتاج النموذج إلى {have} ألف حرف، ويمكن حفظ {need} ألف حرف كحد أقصى. اختصر أسماء المنتجات الطويلة جدًا. لم يتغيّر شيء.",
   "personal.reco.refusal.tooFewBuyers": "{have} مشترين وافقوا على التحليل؛ يلزم {need} على الأقل. لم يتغيّر شيء.",
   "personal.reco.refusal.tooFewProducts": "{have} منتجات اشتراها 3 أشخاص أو أكثر؛ يلزم {need} على الأقل. لم يتغيّر شيء.",
   "personal.reco.refused": "بيانات غير كافية",

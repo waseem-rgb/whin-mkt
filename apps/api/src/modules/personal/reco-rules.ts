@@ -25,6 +25,13 @@ export type Product = { key: string; name: string; category: string; description
 export type RecoParams = { neighbours: Record<string, [string, number][]>; popular: string[] };
 export type RecoMetrics = { buyers: number; products: number; holdout: { judged: number; hitRate: number; baselineHitRate: number } };
 export type RecoFit = { outcome: 'fitted'; params: RecoParams; metrics: RecoMetrics } | { outcome: 'refused'; refusal: { code: string; have: number; need: number } };
+/**
+ * The stored form of the model: each product key once, neighbours as index and score pairs, so a
+ * catalogue of long names still fits (the database keeps at most 600,000 characters).
+ */
+export type StoredParams = { v: 2; keys: string[]; neighbours: number[][]; popular: number[] };
+/** The most characters a stored model may take (the column's limit is 600,000). */
+export const MAX_STORED_CHARS = 590_000;
 
 // ------------------------------------------------------------ embeddings
 
@@ -175,6 +182,58 @@ export function fitReco(people: Bought[], catalogue: Product[]): RecoFit {
     params,
     metrics: { buyers: buyers.length, products: usable, holdout: { judged, hitRate: judged ? round(hits / judged) : 0, baselineHitRate: judged ? round(baselineHits / judged) : 0 } },
   };
+}
+
+// ------------------------------------------------------------ storing the model
+
+/** The compact stored form (neighbour lists trimmed to `perProduct`). */
+export function packParams(params: RecoParams, perProduct = NEIGHBOURS): StoredParams {
+  const keys: string[] = [];
+  const index = new Map<string, number>();
+  const at = (key: string) => {
+    let found = index.get(key);
+    if (found === undefined) {
+      found = keys.length;
+      keys.push(key);
+      index.set(key, found);
+    }
+    return found;
+  };
+  const lists: [number, number[]][] = [];
+  for (const [key, list] of Object.entries(params.neighbours)) {
+    const pairs = list.slice(0, perProduct).flatMap(([other, score]) => [at(other), score]);
+    lists.push([at(key), pairs]);
+  }
+  const popular = params.popular.map(at);
+  const neighbours: number[][] = keys.map(() => []);
+  for (const [position, pairs] of lists) neighbours[position] = pairs;
+  return { v: 2, keys, neighbours, popular };
+}
+
+/** The model from its stored form (the first, uncompacted form is read as it is). */
+export function unpackParams(stored: StoredParams | RecoParams): RecoParams {
+  if (!('v' in stored)) return stored;
+  const neighbours: Record<string, [string, number][]> = {};
+  stored.neighbours.forEach((pairs, position) => {
+    if (!pairs.length) return;
+    const list: [string, number][] = [];
+    for (let at = 0; at + 1 < pairs.length; at += 2) list.push([stored.keys[pairs[at]!]!, pairs[at + 1]!]);
+    neighbours[stored.keys[position]!] = list;
+  });
+  return { neighbours, popular: stored.popular.map((position) => stored.keys[position]!) };
+}
+
+/**
+ * The stored JSON of a fitted model, trimming the neighbour lists if needed; a model that still does
+ * not fit is refused (model_too_large, in thousands of characters) instead of failing the database.
+ */
+export function storable(params: RecoParams, limit = MAX_STORED_CHARS): { json: string } | { refusal: { code: 'model_too_large'; have: number; need: number } } {
+  let json = '';
+  for (const perProduct of [NEIGHBOURS, 8, 5, 3]) {
+    json = JSON.stringify(packParams(params, perProduct));
+    if (json.length <= limit) return { json };
+  }
+  return { refusal: { code: 'model_too_large', have: Math.ceil(json.length / 1000), need: Math.floor(limit / 1000) } };
 }
 
 export { productKey };

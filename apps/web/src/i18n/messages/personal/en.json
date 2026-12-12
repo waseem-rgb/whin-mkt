@@ -196,6 +196,7 @@
   "personal.reco.productsTitle": "Products",
   "personal.reco.recompute": "Recompute now",
   "personal.reco.recomputed": "Recomputed.",
+  "personal.reco.refusal.modelTooLarge": "The model would take {have} thousand characters; at most {need} thousand can be kept. Shorten very long product names. Nothing was changed.",
   "personal.reco.refusal.tooFewBuyers": "{have} buyers with profiling consent; at least {need} are needed. Nothing was changed.",
   "personal.reco.refusal.tooFewProducts": "{have} products bought by 3 or more people; at least {need} are needed. Nothing was changed.",
   "personal.reco.refused": "Not enough data",

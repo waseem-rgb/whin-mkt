@@ -22,7 +22,7 @@ import { findContact, readControl, sdkIds, visibleBrand } from './blocks.service
 import { DecisionsService, since } from './decisions.service.js';
 import { loadPeople, loadPerson } from './person-context.js';
 import { anonymous, bucketOf, HTTPS, inControl, type PersonContext, productKey } from './personal-rules.js';
-import { type Bought, bestSellers, fitReco, type Product, recommend, type RecoParams, type Rules } from './reco-rules.js';
+import { type Bought, bestSellers, fitReco, type Product, recommend, type RecoFit, type RecoParams, type Rules, storable, type StoredParams, unpackParams } from './reco-rules.js';
 
 export const RECO_JOB = 'personal.reco';
 const DAY_MS = 86_400_000;
@@ -47,7 +47,7 @@ type ProductRow = {
   updated_at: Date;
 };
 type SettingsRow = { id: string; margin_weight: number; control_pct: number };
-type ModelRow = { id: string; version: number; outcome: 'fitted' | 'refused'; trigger: 'schedule' | 'manual'; params: RecoParams | null; metrics: Record<string, unknown> | null; refusal: Record<string, unknown> | null; trained_at: Date; trained_by_name: string };
+type ModelRow = { id: string; version: number; outcome: 'fitted' | 'refused'; trigger: 'schedule' | 'manual'; params: RecoParams | StoredParams | null; metrics: Record<string, unknown> | null; refusal: Record<string, unknown> | null; trained_at: Date; trained_by_name: string };
 
 const productView = (row: ProductRow) => ({
   id: row.id,
@@ -300,7 +300,15 @@ export class RecoService implements OnModuleInit {
       if (!person) people.set(row.contact_id, (person = { id: row.contact_id, items: [] }));
       person.items.push({ key, day: row.day });
     }
-    const result = fitReco([...people.values()], data.products);
+    const fitted = fitReco([...people.values()], data.products);
+    // The stored form must fit the database: trimmed if needed, else refused with what it would take.
+    let stored: string | null = null;
+    let result: RecoFit = fitted;
+    if (fitted.outcome === 'fitted') {
+      const packed = storable(fitted.params);
+      if ('json' in packed) stored = packed.json;
+      else result = { outcome: 'refused', refusal: packed.refusal };
+    }
     await this.database.inTenant(tenantId, async (client) => {
       const version = (await client.query<{ n: number }>('SELECT coalesce(max(version), 0)::int + 1 AS n FROM personal.reco_models')).rows[0]!.n;
       // A refusal never replaces a fitted model in use: it is kept (retired) to say what is missing.
@@ -310,7 +318,7 @@ export class RecoService implements OnModuleInit {
       const row = (
         await client.query<{ id: string }>(
           `INSERT INTO personal.reco_models (version, status, outcome, trigger, params, metrics, refusal, trained_by, trained_by_name) VALUES ($1, $9, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-          [version, result.outcome, trigger, result.outcome === 'fitted' ? JSON.stringify(result.params) : null, result.outcome === 'fitted' ? JSON.stringify(result.metrics) : null, result.outcome === 'refused' ? JSON.stringify(result.refusal) : null, by?.id ?? null, by?.name ?? '', status],
+          [version, result.outcome, trigger, result.outcome === 'fitted' ? stored : null, result.outcome === 'fitted' ? JSON.stringify(result.metrics) : null, result.outcome === 'refused' ? JSON.stringify(result.refusal) : null, by?.id ?? null, by?.name ?? '', status],
         )
       ).rows[0]!;
       await this.audit.record(client, {
@@ -329,6 +337,7 @@ export class RecoService implements OnModuleInit {
     const cached = this.models.get(tenantId);
     if (cached && Date.now() - cached.at < MODEL_TTL_MS) return cached.value;
     const model = (await client.query<ModelRow>(`SELECT * FROM personal.reco_models WHERE status = 'active'`)).rows[0] ?? null;
+    if (model?.params) model.params = unpackParams(model.params);
     const rows = new Map((await client.query<ProductRow>('SELECT * FROM personal.products')).rows.map((row) => [row.key, row]));
     const settings = await this.settings(client);
     const value = { model, settings, rows, rules: { marginWeight: settings.margin_weight, products: new Map([...rows.values()].map((row) => [row.key, toProduct(row)])) } satisfies Rules };
@@ -345,7 +354,7 @@ export class RecoService implements OnModuleInit {
   /** The choice for a person: personal (profiling consent, not control), else the best sellers. */
   async choose(client: pg.PoolClient, tenantId: string, person: PersonContext, personKey: string, n: number): Promise<RecoChoice & { subjectId: string; fitted: boolean }> {
     const state = await this.state(client, tenantId);
-    const params = state.model?.outcome === 'fitted' ? state.model.params! : null;
+    const params = state.model?.outcome === 'fitted' ? (state.model.params as RecoParams) : null;
     const bought = person.contactId ? await this.boughtBy(client, person.contactId) : [];
     const describe = (key: string, because: string[] = []): Recommended => {
       const row = state.rows.get(key);
@@ -405,7 +414,7 @@ export class RecoService implements OnModuleInit {
   async rank(client: pg.PoolClient, tenantId: string, person: PersonContext, personKey: string, names: string[]): Promise<{ order: string[]; arm: 'personal' | 'control' | 'default'; subjectId: string }> {
     const state = await this.state(client, tenantId);
     const keys = names.map((name) => productKey(name));
-    const params = state.model?.outcome === 'fitted' ? state.model.params! : null;
+    const params = state.model?.outcome === 'fitted' ? (state.model.params as RecoParams) : null;
     const outOfStock = (key: string) => state.rows.get(key)?.stock === 0;
     const stockLast = (order: number[]) => [...order.filter((at) => !outOfStock(keys[at]!)), ...order.filter((at) => outOfStock(keys[at]!))].map((at) => names[at]!);
     const original = names.map((_, at) => at);
