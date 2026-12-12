@@ -8,6 +8,7 @@ import { amountDigits, type Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type AnalyticsSettings, type AttributionReport, type CreditRow, MODELS, type Model, queryOf } from '@/lib/analytics';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
+import { DataDrivenCard } from '@/components/attribution/data-driven-card';
 import { AnalyticsBarChart, AnalyticsNav, ModelField, RangeFields, useChannelLabel, useKeyLabel, useModelLabel, keyPart } from './analytics-bits';
 
 type Filters = { from: string; to: string; brandId: string; by: 'campaign' | 'channel'; model: Model; lookbackDays: string };
@@ -43,6 +44,8 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
   }
 
   const selected = report.models.find((item) => item.model === report.model)!;
+  // M28-01: each won deal's path also shows the data-driven shares when the model could learn.
+  const pathModels: (Model | 'data_driven')[] = [...MODELS.filter((model) => model !== 'recorded'), ...(report.models.some((item) => item.model === 'data_driven') ? (['data_driven'] as const) : [])];
   const money = (value: string | undefined, code: string) => <Amount value={amountDigits(value ?? '0', code, props.grouping)} currency={code} showCurrency={false} />;
   const revenueOf = (row: Omit<CreditRow, 'key'>, code: string) => row.revenue?.[code];
   const value = (row: Omit<CreditRow, 'key'>, which: Metric) => (which === 'revenue' ? money(revenueOf(row, currency), currency) : which === 'won' ? <span className="ltr">{row.won[currency] ?? '0.00'}</span> : <span className="ltr">{row[which]}</span>);
@@ -206,6 +209,8 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
         </div>
       </Card>
 
+      {report.dataDriven && <DataDrivenCard info={report.dataDriven} keyLabel={keyLabel} />}
+
       <Card title={t('analytics.attribution.paths')}>
         {report.paths.length === 0 ? (
           <p className="muted">{t('analytics.attribution.noPaths')}</p>
@@ -229,7 +234,7 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
                       <thead>
                         <tr>
                           <th scope="col">{t('analytics.col.touch')}</th>
-                          {MODELS.filter((model) => model !== 'recorded').map((model) => (
+                          {pathModels.map((model) => (
                             <th scope="col" key={model}>
                               {modelLabel(model)}
                             </th>
@@ -243,7 +248,7 @@ export function AttributionPage(props: { first: AttributionReport; settings: Ana
                               <span>{t(`analytics.touch.${keyPart(touch.kind)}` as MessageKey)}</span> <span className="muted">{channelLabel(touch.channel)}</span> <bdi className="muted">{touch.campaign ?? t('analytics.noCampaign')}</bdi>{' '}
                               <span className="muted">{formatDate(t, touch.at, report.timeZone)}</span>
                             </th>
-                            {MODELS.filter((model) => model !== 'recorded').map((model) => (
+                            {pathModels.map((model) => (
                               <td key={model}>{t('analytics.percent', { value: path.shares[model]?.[index] ?? '0.00' })}</td>
                             ))}
                           </tr>

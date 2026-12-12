@@ -1,0 +1,20 @@
+{
+  "attribution.dd.title": "النموذج المبني على البيانات",
+  "attribution.dd.help": "يتعلّم من رحلات عملائك الفعلية: سلسلة ماركوف على الحملات أو القنوات في كل مسار. وزن الحملة أو القناة هو أثر إزالتها — نسبة التحويلات التي ستضيع من دونها.",
+  "attribution.dd.early": "مبكر: ثقة منخفضة",
+  "attribution.dd.confident": "بيانات كافية",
+  "attribution.dd.notEnough": "لا توجد بيانات كافية",
+  "attribution.dd.learned": "تعلّم من مرحلة {stage}: {converting} مسارًا وصل إليها و{nonConverting} لم تصل.",
+  "attribution.dd.earlyHelp": "وصل أقل من 300 مسار إلى هذه المرحلة، لذا قد تتغيّر الأوزان كثيرًا. اقرأها كاتجاه لا كإجابة نهائية.",
+  "attribution.dd.tried": "لا توجد مسارات كافية للتعلّم بعد (أفضل مرحلة: {stage}، وصل إليها {converting} ولم يصل {nonConverting}). لا تُعرض أرقام مبنية على البيانات.",
+  "attribution.dd.missing.converting": "المسارات التي وصلت إلى المرحلة: {have} من {need} مطلوبة",
+  "attribution.dd.missing.nonConverting": "المسارات التي لم تصل إليها: {have} من {need} مطلوبة",
+  "attribution.dd.missing.keys": "الحملات أو القنوات المختلفة في المسارات: {have} من {need} مطلوبة",
+  "attribution.dd.effects": "أثر إزالة كل حملة أو قناة",
+  "attribution.dd.col.key": "الحملة أو القناة",
+  "attribution.dd.col.effect": "التحويلات الضائعة من دونها",
+  "attribution.dd.col.share": "حصتها من الإسناد",
+  "attribution.dd.stage.won": "الصفقة الرابحة",
+  "attribution.dd.stage.sql": "عميل مؤهَّل للمبيعات (SQL)",
+  "attribution.dd.stage.mql": "عميل مؤهَّل تسويقيًا (MQL)"
+}

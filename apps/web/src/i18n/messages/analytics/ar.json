@@ -89,6 +89,7 @@
   "analytics.model.linear": "خطي",
   "analytics.model.timeDecay": "التناقص الزمني",
   "analytics.model.position": "حسب الموضع (40/20/40)",
+  "analytics.model.dataDriven": "مبني على البيانات (مُتعلَّم)",
   "analytics.model.recorded": "حملة العميل المحتمل (كما سُجّلت)",
   "analytics.modelHelp.first": "كل الفضل لأول نقطة تواصل في نافذة الرجوع.",
   "analytics.modelHelp.last": "كل الفضل لآخر نقطة تواصل قبل التحويل.",

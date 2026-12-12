@@ -1,0 +1,20 @@
+{
+  "attribution.dd.title": "Data-driven model",
+  "attribution.dd.help": "Learned from your own customers' journeys: a Markov chain over the campaigns or channels in each path. A campaign's or channel's weight is its removal effect — the share of conversions that would be lost without it.",
+  "attribution.dd.early": "Early: low confidence",
+  "attribution.dd.confident": "Enough data",
+  "attribution.dd.notEnough": "Not enough data",
+  "attribution.dd.learned": "Learned from the {stage} stage: {converting} paths that reached it and {nonConverting} that did not.",
+  "attribution.dd.earlyHelp": "Fewer than 300 paths reached this stage, so the weights can still move a lot. Read them as a direction, not a final answer.",
+  "attribution.dd.tried": "Not enough paths to learn from yet (best stage: {stage}, {converting} reached it, {nonConverting} did not). No data-driven figures are shown.",
+  "attribution.dd.missing.converting": "Paths that reached the stage: {have} of the {need} needed",
+  "attribution.dd.missing.nonConverting": "Paths that did not reach it: {have} of the {need} needed",
+  "attribution.dd.missing.keys": "Different campaigns or channels in the paths: {have} of the {need} needed",
+  "attribution.dd.effects": "Removal effect of each campaign or channel",
+  "attribution.dd.col.key": "Campaign or channel",
+  "attribution.dd.col.effect": "Conversions lost without it",
+  "attribution.dd.col.share": "Share of the credit",
+  "attribution.dd.stage.won": "won deal",
+  "attribution.dd.stage.sql": "SQL",
+  "attribution.dd.stage.mql": "MQL"
+}

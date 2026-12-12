@@ -35,10 +35,24 @@ export type AttributionReport = {
   touchpoints: number;
   conversions: { leads: number; mqls: number; sqls: number; won: number };
   labels: Record<string, string | null>;
-  models: { model: Model; rows: CreditRow[]; total: Omit<CreditRow, 'key'> }[];
+  models: { model: Model | 'data_driven'; rows: CreditRow[]; total: Omit<CreditRow, 'key'> }[];
   paths: AttributionPath[];
   masked: boolean;
   moneyVisible: boolean;
+  /** M28-01: how the data-driven model learned, or what it still needs. */
+  dataDriven?: DataDrivenInfo;
+};
+
+/** M28-01: the data-driven (Markov removal-effect) model's learning. */
+export type DataDrivenInfo = {
+  method: 'markov';
+  status: 'ready' | 'not_enough_data';
+  stage: 'won' | 'sql' | 'mql';
+  converting: number;
+  nonConverting: number;
+  confidence: 'early' | 'normal' | null;
+  missing: { what: 'converting' | 'non_converting' | 'keys'; have: number; need: number }[];
+  effects: { key: string; label: string | null; effect: string; share: string }[];
 };
 
 /** MF-1: the money fields (budget … roas) and the chart are left out by the API without budget:view. */

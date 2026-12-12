@@ -89,6 +89,7 @@
   "analytics.model.linear": "लीनियर",
   "analytics.model.timeDecay": "टाइम डीके",
   "analytics.model.position": "पोज़िशन-आधारित (40/20/40)",
+  "analytics.model.dataDriven": "डेटा-आधारित (सीखा हुआ)",
   "analytics.model.recorded": "लीड का कैंपेन (जैसा दर्ज है)",
   "analytics.modelHelp.first": "पूरा श्रेय लुकबैक विंडो के पहले टचपॉइंट को।",
   "analytics.modelHelp.last": "पूरा श्रेय कन्वर्ज़न से पहले के आख़िरी टचपॉइंट को।",

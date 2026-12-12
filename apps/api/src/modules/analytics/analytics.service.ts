@@ -20,6 +20,7 @@ import { type Cohort, type CohortLead, LeadRoiService, localDate, moneyText, roi
 import { SOURCES } from '../leads/pipeline-rules.js';
 import { allocate, COUNT_UNIT, countText, HALF_LIFE_DAYS, inWindow, isModel, type Model, MODELS, weightsOf } from './attribution-rules.js';
 import { CHANNELS, channelOfLead, loadTouches, type Touch } from './touchpoints.js';
+import { type Path, pathWeights, readiness, type Readiness, removalEffects, weightsByKey } from '../attribution/markov-rules.js';
 
 const DAY_MS = 86_400_000;
 const NO_CAMPAIGN = '_none';
@@ -31,6 +32,14 @@ type Settings = { lookbackDays: number; includeSends: boolean; defaultModel: Mod
 /** Credits of one key: counts in hundredths (all currencies), won deals and revenue per currency (revenue in ten-thousandths). */
 type Credits = { leads: bigint; mqls: bigint; sqls: bigint; won: Map<string, bigint>; revenue: Map<string, bigint> };
 type ModelResult = Map<string, Credits>;
+/** M28-01: the rule-based models and the data-driven one (not a setting: it needs enough data). */
+type AnyModel = Model | 'data_driven';
+const DATA_STAGES = ['won', 'sql', 'mql'] as const;
+type DataStage = (typeof DATA_STAGES)[number];
+type DataDriven = { stage: DataStage; paths: Path[]; ready: Readiness; weights: Map<string, bigint> | null; effects: { key: string; effect: number; share: number }[] };
+
+/** "0.4567" → "45.7" (a 0..1 share as a percentage with one decimal). */
+const percentOf = (value: number) => (Math.round(value * 1000) / 10).toFixed(1);
 
 const emptyCredits = (): Credits => ({ leads: 0n, mqls: 0n, sqls: 0n, won: new Map(), revenue: new Map() });
 const addTo = (map: Map<string, bigint>, currency: string, value: bigint) => map.set(currency, (map.get(currency) ?? 0n) + value);
@@ -207,7 +216,7 @@ export class AnalyticsService {
   }
 
   /** Credits every conversion of the cohort under one model, by campaign or channel. */
-  private attribute(cohort: Cohort, perLead: Map<string, Touch[]>, model: Model, by: By, lookbackDays: number): ModelResult {
+  private attribute(cohort: Cohort, perLead: Map<string, Touch[]>, model: AnyModel, by: By, lookbackDays: number, learned: Map<string, bigint> | null = null): ModelResult {
     const result: ModelResult = new Map();
     const keyOf = (touch: Touch) => (by === 'campaign' ? (touch.campaignId ?? NO_CAMPAIGN) : touch.channel);
     const credits = (key: string) => {
@@ -224,7 +233,7 @@ export class AnalyticsService {
         if (model === 'recorded') return give(keyOf(own), value);
         const window = inWindow(touches, at, lookbackDays);
         if (!window.length) return give(NO_TOUCH, value);
-        const weights = weightsOf(model, window, at);
+        const weights = model === 'data_driven' ? pathWeights(window.map(keyOf), learned ?? new Map()) : weightsOf(model, window, at);
         const parts = money ? shareMoney(value, money, weights) : allocate(value, weights);
         window.forEach((touch, index) => {
           if (parts[index]! !== 0n) give(keyOf(touch), parts[index]!);
@@ -242,6 +251,33 @@ export class AnalyticsService {
     return result;
   }
 
+  /**
+   * M28-01 (WD-400): learns the data-driven weights from the cohort's real paths. A lead's path is
+   * its touchpoints in the lookback window before it reached the stage (converting) or before its
+   * last touchpoint (not converting). The deepest stage with enough paths is used: won, SQL, MQL.
+   */
+  private learnDataDriven(cohort: Cohort, perLead: Map<string, Touch[]>, by: By, lookbackDays: number): DataDriven {
+    const keyOf = (touch: Touch) => (by === 'campaign' ? (touch.campaignId ?? NO_CAMPAIGN) : touch.channel);
+    let found: DataDriven | null = null;
+    for (const stage of DATA_STAGES) {
+      const paths: Path[] = cohort.leads.map((lead) => {
+        const touches = perLead.get(lead.id) ?? [ownTouch(lead)];
+        const at = stageTimes(lead)[stage];
+        const end = at ?? touches.reduce((top, touch) => (touch.at > top ? touch.at : top), 0);
+        return { keys: inWindow(touches, end, lookbackDays).map(keyOf), converted: at !== null };
+      });
+      const ready = readiness(paths);
+      found = { stage, paths, ready, weights: null, effects: [] };
+      if (ready.status === 'ready') break;
+    }
+    if (found!.ready.status === 'ready') {
+      const learned = removalEffects(found!.paths);
+      found!.weights = weightsByKey(learned);
+      found!.effects = learned.effects;
+    }
+    return found!;
+  }
+
   // ------------------------------------------------------------ M10-04 attribution
 
   /** GET /v1/analytics/attribution?from&to&brandId&by=campaign|channel&model&lookbackDays */
@@ -254,7 +290,10 @@ export class AnalyticsService {
       const by: By = query.by === 'channel' ? 'channel' : 'campaign';
       const cohort = await this.roi.collect(client, company, query);
       const { perLead, count } = await this.touchesOf(client, cohort, lookbackDays, settings.includeSends);
-      const results = new Map(MODELS.map((each) => [each, this.attribute(cohort, perLead, each, by, lookbackDays)]));
+      const results = new Map<AnyModel, ModelResult>(MODELS.map((each) => [each, this.attribute(cohort, perLead, each, by, lookbackDays)]));
+      // M28-01: the data-driven model, beside the others, only when the paths are enough (WD-400).
+      const learned = this.learnDataDriven(cohort, perLead, by, lookbackDays);
+      if (learned.weights) results.set('data_driven', this.attribute(cohort, perLead, 'data_driven', by, lookbackDays, learned.weights));
       const keys = new Set<string>();
       for (const result of results.values()) for (const key of result.keys()) keys.add(key);
       const names = by === 'campaign' ? await this.campaigns(client, [...keys].filter(isUuid)) : new Map();
@@ -270,7 +309,7 @@ export class AnalyticsService {
         won: Object.fromEntries([...currencies].map((currency) => [currency, countText(item.won.get(currency) ?? 0n)])),
         ...(moneyVisible ? { revenue: Object.fromEntries([...currencies].map((currency) => [currency, moneyText(item.revenue.get(currency) ?? 0n, currency)])) } : {}),
       });
-      const models = MODELS.map((each) => {
+      const models = [...results.keys()].map((each) => {
         const result = results.get(each)!;
         const total = emptyCredits();
         for (const item of result.values()) {
@@ -297,9 +336,10 @@ export class AnalyticsService {
             wonAt: new Date(at).toISOString(),
             revenue: revenue && moneyVisible ? { amount: moneyText(revenue.amount, revenue.currency), currency: revenue.currency } : null,
             touches: window.map((touch) => ({ at: new Date(touch.at).toISOString(), kind: touch.kind, channel: touch.channel, campaignId: touch.campaignId })),
-            shares: Object.fromEntries(
-              MODELS.filter((each) => each !== 'recorded').map((each) => [each, window.length ? allocate(10_000n, weightsOf(each as Exclude<Model, 'recorded'>, window, at)).map((part) => countText(part)) : []]),
-            ),
+            shares: Object.fromEntries([
+              ...MODELS.filter((each) => each !== 'recorded').map((each) => [each, window.length ? allocate(10_000n, weightsOf(each as Exclude<Model, 'recorded'>, window, at)).map((part) => countText(part)) : []]),
+              ...(learned.weights ? [['data_driven', window.length ? allocate(10_000n, pathWeights(window.map((touch) => (by === 'campaign' ? (touch.campaignId ?? NO_CAMPAIGN) : touch.channel)), learned.weights)).map((part) => countText(part)) : []]] : []),
+            ]),
           };
         });
       const pathCampaigns = by === 'campaign' ? names : await this.campaigns(client, [...new Set(paths.flatMap((path) => path.touches.map((touch) => touch.campaignId)).filter((id): id is string => id !== null))]);
@@ -330,6 +370,20 @@ export class AnalyticsService {
         paths: paths.map((path) => ({ ...path, touches: path.touches.map((touch) => ({ ...touch, campaign: touch.campaignId ? (pathCampaigns.get(touch.campaignId)?.name ?? null) : null })) })),
         masked,
         moneyVisible,
+        // M28-01: how the data-driven model learned, or what it still needs (WD-400).
+        dataDriven: {
+          method: 'markov' as const,
+          stage: learned.stage,
+          converting: learned.paths.filter((path) => path.converted).length,
+          nonConverting: learned.paths.filter((path) => !path.converted).length,
+          ...(learned.ready.status === 'ready'
+            ? { status: 'ready' as const, confidence: learned.ready.confidence, missing: [] }
+            : { status: 'not_enough_data' as const, confidence: null, missing: learned.ready.missing }),
+          effects: learned.effects
+            .filter((item) => item.effect > 0)
+            .sort((a, b) => b.effect - a.effect || (a.key < b.key ? -1 : 1))
+            .map((item) => ({ key: item.key, label: by === 'campaign' && isUuid(item.key) ? (names.get(item.key)?.name ?? null) : null, effect: percentOf(item.effect), share: percentOf(item.share) })),
+        },
       };
     });
   }
