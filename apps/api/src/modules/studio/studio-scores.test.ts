@@ -133,9 +133,15 @@ describe('M23-09 scores through the API', () => {
   });
 
   it('the daily job refits through the job queue; nothing personal is stored', async () => {
-    await w.app.get(StudioScoresService).enqueueDaily(new Date('2030-02-03T00:00:00Z'));
-    await asAdmin((client) => client.query(`UPDATE platform.jobs SET run_at = now() - interval '1 second' WHERE type = 'studio.scores' AND status = 'waiting'`));
-    await w.app.get(JobsService).runDue(undefined, undefined, ['studio.scores']);
+    // jobs.test.ts empties waiting jobs before each of its tests; when it runs alongside, it can remove
+    // this job before it is claimed, so the job is queued again (same day key) until it has run.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await w.app.get(StudioScoresService).enqueueDaily(new Date('2030-02-03T00:00:00Z'));
+      await asAdmin((client) => client.query(`UPDATE platform.jobs SET run_at = now() - interval '1 second' WHERE type = 'studio.scores' AND status = 'waiting'`));
+      await w.app.get(JobsService).runDue(undefined, undefined, ['studio.scores']);
+      const done = await asAdmin(async (client) => (await client.query(`SELECT 1 FROM platform.jobs WHERE type = 'studio.scores' AND tenant_id = $1 AND status = 'done' AND idempotency_key = 'studio.scores:2030-02-03'`, [LOTUS_ID])).rowCount);
+      if (done) break;
+    }
     const models = ok(await w.marketer.get('/v1/studio/scores'));
     expect(models.items.find((item: { channel: string }) => item.channel === 'email')).toMatchObject({ status: 'ready', trainedBy: null });
     const stored = await asAdmin(async (client) => JSON.stringify((await client.query('SELECT model, rates FROM studio.score_models WHERE tenant_id = $1', [LOTUS_ID])).rows));
