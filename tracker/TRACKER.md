@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 192 of 193 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 192
+**Progress:** 192 of 193 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 192
 
 ## Modules
 
@@ -419,7 +419,7 @@ Tests that really send and decide honestly: A/B tests go out through the real se
 
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| M27-01 | Real A/B sends with auto-winner | Must | L | Fixing | `fix/M27-01-links-numbered-before-merge-fields` | 2026-12-12 |
+| M27-01 | Real A/B sends with auto-winner | Must | L | Built | `fix/M27-01-links-numbered-before-merge-fields` | 2026-12-12 |
 | M27-02 | Multivariate, journey, page and offer tests | Must | L | Done | `story/M27-02-multivariate-journey-page-and-offer-test` | 2026-12-12 |
 | M27-03 | Sequential and Bayesian statistics, sample-size calculator, guardrails | Must | L | Done | `fix/M27-03-guardrails-and-seq-p` | 2026-12-12 |
 | M27-04 | Bandit mode | Must | M | Done | `fix/M27-04-bandit-winner-reaches-later-waves` | 2026-12-12 |

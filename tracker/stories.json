@@ -4529,7 +4529,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M27-01-links-numbered-before-merge-fields",
    "startedAt": "2026-12-12",
