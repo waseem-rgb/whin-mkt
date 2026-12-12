@@ -24,6 +24,6 @@ import { StudioWriterService } from './studio-writer.service.js';
   imports: [AiModule, AuditModule, ContentModule],
   controllers: [StudioController],
   providers: [StudioPiecesService, StudioWriterService, StudioProductsService, StudioMediaService, StudioVideoService, StudioVoiceService, StudioVariantsService, StudioMemoryService, StudioScoresService, StudioA11yService, StudioKitsService],
-  exports: [StudioPiecesService, StudioWriterService, StudioMediaService],
+  exports: [StudioPiecesService, StudioWriterService, StudioMediaService, /* M29-10 */ StudioMemoryService],
 })
 export class StudioModule {}

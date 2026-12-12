@@ -24,6 +24,7 @@ import { actionTypeOf } from '../ai/action-policy.js';
 import { fakeAgentPlan, type PlanCandidate, type ReviewCounts, reviewText } from '../ai/fake-agent-loop.js';
 import { PolicyService } from '../ai/policy.service.js';
 import { maskPersonalData } from '../ai/redaction.js';
+import { AgentMemoryService, type ContextUsed } from './memory.service.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
 import { asAgent, AuditService } from '../audit/audit.service.js';
 import { isUuid } from '../contacts/contact-input.js';
@@ -99,6 +100,8 @@ export type LoopRunView = {
   realRunId: string | null;
   fromSimulation: string | null;
   canRunForReal: boolean;
+  /** M29-10: what the context builder gave the run. */
+  context: ContextUsed | null;
   steps: LoopStepView[];
 };
 
@@ -164,6 +167,7 @@ export class AgentLoopService {
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     @Inject(PolicyService) private readonly policies: PolicyService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(AgentMemoryService) private readonly memory: AgentMemoryService,
   ) {}
 
   /** Each agent of the team registers its spec (onModuleInit). */
@@ -240,7 +244,12 @@ export class AgentLoopService {
     let seq = 0;
     try {
       const candidates = (await spec.candidates(company, params, language)).filter((candidate) => this.registry.get(candidate.tool));
-      const context = spec.context ? await spec.context(company, params, goal) : [];
+      // M29-10: what the agent should know — memory, brand voice, goals, best content — as data;
+      // what was used is kept on the run.
+      const brandId = typeof params.brandId === 'string' && isUuid(params.brandId) ? params.brandId : null;
+      const known = await this.memory.context(company, { query: [goal, ...candidates.map((candidate) => candidate.title)].join('\n'), brandId, language });
+      const context = [...known.blocks, ...(spec.context ? await spec.context(company, params, goal) : [])];
+      await this.database.inTenant(company.tenantId, (client) => client.query(`UPDATE ai.runs SET context = $2 WHERE id = $1`, [runId, JSON.stringify(known.used)]));
 
       // 1. The planner.
       const started = performance.now();
@@ -453,6 +462,7 @@ function runOf(run: any, steps: any[], company: CompanyContext, undoable: (tool:
     realRunId: run.real_run_id ?? null,
     fromSimulation: run.from_simulation ?? null,
     canRunForReal: run.dry_run && run.status === 'done' && !run.real_run_id && mine && can(company, 'agents:use'),
+    context: run.context ?? null,
     steps: steps.map((step) => ({
       seq: step.seq,
       phase: step.phase,
