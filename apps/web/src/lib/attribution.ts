@@ -43,3 +43,40 @@ export type MmmRun = {
 };
 
 export type MmmOverview = { currency: string; canRun: boolean; runs: MmmRun[]; latest: { company: MmmRun | null; practice: MmmRun | null } };
+
+export type SimForecastBand = { total: Band; perChannel: ({ key: string } & Band)[] };
+
+export type BudgetScenario = {
+  id: string;
+  name: string;
+  runId: string;
+  source: 'company' | 'practice';
+  currency: string;
+  budget: Record<string, number>;
+  weeklyTotal: number;
+  expected: SimForecastBand;
+  createdBy: string | null;
+  createdAt: string;
+  /** Saved from the latest model. */
+  current: boolean;
+};
+
+type SimPlan = { budget: Record<string, number>; total: number; expected: SimForecastBand };
+
+export type SimOverview =
+  | { source: 'company' | 'practice'; status: 'no_model'; canSave: boolean; scenarios: BudgetScenario[] }
+  | {
+      source: 'company' | 'practice';
+      status: 'ready';
+      canSave: boolean;
+      run: { id: string; finishedAt: string; from: string; to: string; weeks: number };
+      currency: string;
+      stretch: number;
+      channels: { key: string; weeklyMean: number; weeklyMax: number; limit: number }[];
+      baseline: Band;
+      current: SimPlan;
+      best: SimPlan;
+      scenarios: BudgetScenario[];
+    };
+
+export type SimForecast = SimPlan & { runId: string; currency: string; beyond: string[]; best: SimPlan };

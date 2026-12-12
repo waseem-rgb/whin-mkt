@@ -7,10 +7,11 @@ import type { MessageKey } from '@/i18n/catalogue';
 import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
 import { MixTab } from './mix-tab';
+import { SimulatorTab } from './simulator-tab';
 
 export type MeasureProps = { canMoney: boolean; allBrands: boolean; grouping: Grouping; timeZone: string };
-type Tab = 'mix';
-const TABS: readonly Tab[] = ['mix'];
+type Tab = 'mix' | 'simulator';
+const TABS: readonly Tab[] = ['mix', 'simulator'];
 
 /**
  * M28 Analytics › Measure: what marketing really adds, computed in-house — the mix model and the
@@ -29,6 +30,9 @@ export function MeasureHome(props: MeasureProps & { initialTab?: string }) {
       <Tabs id="measure" label={t('attribution.tab.label')} items={TABS.map((id) => ({ id, label: t(`attribution.tab.${id}` as MessageKey) }))} selected={tab} onSelect={(id) => setTab(id as Tab)} />
       <TabPanel tabsId="measure" id="mix" selected={tab === 'mix'}>
         <MixTab {...props} />
+      </TabPanel>
+      <TabPanel tabsId="measure" id="simulator" selected={tab === 'simulator'}>
+        {tab === 'simulator' && <SimulatorTab {...props} onOpenMix={() => setTab('mix')} />}
       </TabPanel>
     </div>
   );

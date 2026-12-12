@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
 import { MmmService } from './mmm.service.js';
+import { SimulatorService } from './simulator.service.js';
 
 /**
  * M28 Attribution 2. Each route names the permission that decides it (the roles test checks every
@@ -9,7 +10,10 @@ import { MmmService } from './mmm.service.js';
  */
 @Controller('attribution')
 export class AttributionController {
-  constructor(@Inject(MmmService) private readonly mmm: MmmService) {}
+  constructor(
+    @Inject(MmmService) private readonly mmm: MmmService,
+    @Inject(SimulatorService) private readonly simulatorService: SimulatorService,
+  ) {}
 
   // M28-02 marketing mix model.
   @Get('mmm')
@@ -29,5 +33,32 @@ export class AttributionController {
   @RequirePermission('budget:view')
   mmmGet(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.mmm.get(company, id);
+  }
+
+  // M28-08 budget simulator (forecasts change nothing; scenarios need plan:edit).
+  @Get('simulator')
+  @RequirePermission('budget:view')
+  simulator(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.simulatorService.overview(company, query);
+  }
+
+  @Post('simulator/forecast')
+  @HttpCode(200)
+  @RequirePermission('budget:view')
+  forecast(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.simulatorService.forecast(company, body);
+  }
+
+  @Post('simulator/scenarios')
+  @RequirePermission('plan:edit')
+  saveScenario(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.simulatorService.save(company, body);
+  }
+
+  @Delete('simulator/scenarios/:id')
+  @HttpCode(204)
+  @RequirePermission('plan:edit')
+  async deleteScenario(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    await this.simulatorService.remove(company, id);
   }
 }

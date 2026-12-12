@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AttributionController } from './attribution.controller.js';
 import { MmmService } from './mmm.service.js';
+import { SimulatorService } from './simulator.service.js';
 
 /**
  * M28 Attribution 2: the mix model (background job), and the other measurement tools of the module.
@@ -8,7 +9,7 @@ import { MmmService } from './mmm.service.js';
  */
 @Module({
   controllers: [AttributionController],
-  providers: [MmmService],
+  providers: [MmmService, SimulatorService],
   exports: [MmmService],
 })
 export class AttributionModule {}

@@ -48,3 +48,22 @@ Result: Pending
 | 2.8 | Sign in as the Viewer (`viewer@lotusretail.test`) and open Measure. | The Viewer sees the same results but no run buttons (starting a run needs the right to change the plan). | | |
 | 2.9 | Sign in as the Agency user (`agency@example.test`, Lotus Home only). | The tab says "The mix model needs budget access for every brand" — spend and revenue are company-wide. | | |
 | 2.10 | Switch to Arabic, then Hindi, and narrow the window to 390 px. | All texts translated; Arabic right to left with numbers left to right; the table becomes cards on the phone width. | | |
+
+---
+
+## M28-08 · Budget simulator from the mix model
+
+Needs a finished practice run from 2.2.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | Analytics → Measure → tab **Budget simulator**. Data: **Practice data**. | A line naming the model's weeks and when it ran. Four figures: weekly revenue expected from the **current spend**, from the **best split of the same total**, **Your plan** (empty until you forecast) and the **baseline a week**; each with a range. The best split is expected to bring at least as much as the current spend. | | |
+| 8.2 | Under **Your weekly budget**, each channel has a field with "Now … a week; highest week …". Raise **Email** by about a third and press **Forecast**. | **Your plan** shows a higher expected revenue than the current spend, with its range; a table **Expected revenue per channel** appears. | | |
+| 8.3 | Type a very large amount for **Paid social** (e.g. 10000000) and press **Forecast**. | The field says "Beyond what the data has seen (above …); treat the forecast with care". The forecast still shows, flattening (diminishing returns). | | |
+| 8.4 | Type `-5` in a field. | "Enter amounts of 0 or more." and **Forecast** is disabled. | | |
+| 8.5 | Press **Use best split**, then **Forecast**, then **Save as scenario**, name it "Shift to email", save. | "Scenario saved." **Saved scenarios** lists it with its weekly budget, expected revenue (range), **Latest model** and who saved it. | | |
+| 8.6 | Press **Use current spend**; then on the scenario's row menu choose **Load into the simulator**. | The fields go back to the current spend, then to the scenario's amounts. | | |
+| 8.7 | Settings → Audit log, record type `budget_scenario`. | A "create" entry with the budget and the expected revenue. Delete the scenario from its row menu: a "delete" entry. | | |
+| 8.8 | Switch **Data** to **Our data** (Lotus Retail has no finished model of its own). | "No mix model to simulate with yet" with a button **Open the mix model** that opens the Mix model tab. | | |
+| 8.9 | As the Viewer. | Can forecast (nothing is saved) but has no **Save as scenario** button and no delete in the scenario menu. | | |
+| 8.10 | Arabic and Hindi; 390 px wide. | Translated; amounts left to right; fields stack on the phone width. | | |
