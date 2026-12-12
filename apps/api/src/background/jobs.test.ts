@@ -41,6 +41,9 @@ describe('job queue (M19-02)', () => {
     failUntil = 0;
     duringRun = null;
     await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'test.%'`));
+    // Jobs left waiting by earlier test files (which have finished) would be claimed by runDue() here
+    // and make its counts depend on file order.
+    await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type NOT LIKE 'test.%' AND status IN ('waiting', 'running')`));
   });
   afterAll(async () => {
     await asAdmin((db) => db.query(`DELETE FROM platform.jobs WHERE type LIKE 'test.%'`));
