@@ -241,7 +241,7 @@
   "personal.results.speedAbout": "Every decision records how long it took, in milliseconds. The target is under {n} ms.",
   "personal.results.speedTitle": "How fast decisions are (last 7 days)",
   "personal.results.upliftAbout": "Measured only: people who bought within 7 days after a decision, personalised against the control group, each person counted once. With fewer than {people} people in a group or fewer than {buyers} buyers it says not enough data yet. Uplift is proven only when the whole 95% interval is above zero.",
-  "personal.results.upliftTitle": "Uplift against the control group",
+  "personal.results.upliftTitle": "Uplift against the control group (last {days} days)",
   "personal.rule.affinity": "Likely to want a product",
   "personal.rule.bestChannel": "Best channel",
   "personal.rule.clvBand": "Lifetime value group",

@@ -121,6 +121,8 @@ export type Results = {
   limitMs: number;
   minPeople: number;
   minBuyers: number;
+  /** The uplift reads the decisions of this many days. */
+  upliftDays?: number;
   kinds: { kind: DecisionKind; count: number; p50: number | null; p95: number | null; p99: number | null; underShare: number | null }[];
   uplift: UpliftRow[];
 };
