@@ -25,3 +25,15 @@ The registry lives in `apps/api/src/modules/content/template-rules.ts` (`VARIABL
 ## In the email builder (M06-02)
 
 Every text, alt text, button label and product name of a block email may use the variables above. A **link** (button, image link, product, `[words](link)` in text) is either an `https://` address or exactly one of the link variables `{{store_link}}`, `{{unsubscribe_link}}` or `{{preferences_link}}` (WD-38). The HTML kept with each saved version leaves the variables as typed for the sender to fill in; previews use the sample contact.
+
+## Personal variables (M26, email only)
+
+The personalisation engine fills these per recipient when the email is sent (after the Compliance guard and the Send Governor have passed it). Each company names its own; the name must exist and be **Live** for the brand, otherwise the fallback (`{{block_hero|Our picks}}`) or nothing is used. Previews and tests show the fallback. Other channels refuse them (`template_variables_not_here`).
+
+| Variable | Filled with | Story |
+| --- | --- | --- |
+| `{{block_<key>}}` | The content block version chosen for the person (title, text and the button's link) | M26-01 |
+| `{{offer_<slot>}}` | The offer the bandit chose for the person in that slot | M26-02 |
+| `{{reco_top}}` | The person's top 3 recommended products | M26-03 |
+| `{{discount_<slot>}}` | The discount the ladder chose for the person ("10% off (Code: SAVE10)"; empty for 0%) | M26-05 |
+| `{{live_<key>}}` | A picture drawn when the email is opened (countdown, stock, weather) | M26-06 |

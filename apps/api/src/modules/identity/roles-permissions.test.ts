@@ -112,6 +112,8 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/preferences/:token',
         // M07-07: the push subscribe prompt (the public site key names the brand).
         'GET /v1/public/push/:siteKey',
+        // M26-06: the live email picture (the signed token is the key).
+        'GET /v1/public/live/:file',
         'GET /v1/sign-up',
         // Hosted test site: whether sign-up is open (the sign-up page's "closed" message), and the
         // platform admin portal, whose own guard answers 404 to anyone but a platform admin.
@@ -222,6 +224,17 @@ describe('roles and permissions (M00-05)', () => {
         'OPTIONS /v1/public/cdp/in-app-event',
         'POST /v1/public/cdp/in-app',
         'POST /v1/public/cdp/in-app-event',
+        // M26: the SDK's personalisation calls (the brand's write key; public keys only for their own visitor).
+        'OPTIONS /v1/public/cdp/block',
+        'OPTIONS /v1/public/cdp/offer',
+        'OPTIONS /v1/public/cdp/recommendations',
+        'OPTIONS /v1/public/cdp/personalise',
+        'OPTIONS /v1/public/cdp/discount',
+        'POST /v1/public/cdp/block',
+        'POST /v1/public/cdp/offer',
+        'POST /v1/public/cdp/recommendations',
+        'POST /v1/public/cdp/personalise',
+        'POST /v1/public/cdp/discount',
         // M22-01: provider webhooks, signed by the provider (its own HMAC scheme), not a session.
         'POST /v1/public/connector-webhooks/:connectionId',
         // M22-09: the public API v1: an API key in the Authorization header, checked per call.

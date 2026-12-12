@@ -41,6 +41,7 @@ import { CdpModule } from './modules/cdp/cdp.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { OpenApiModule } from './modules/open-api/open-api.module.js';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module.js';
+import { PersonalModule } from './modules/personal/personal.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { BackgroundModule } from './background/background.module.js';
 import { EventLogModule } from './eventlog/eventlog.module.js';
@@ -135,6 +136,8 @@ import { ChannelsModule } from './modules/channels/channels.module.js';
     MarketplaceModule,
     // M21: the customer data platform.
     CdpModule,
+    // M26: the personalisation engine.
+    PersonalModule,
     // Hosted test site: the platform admin portal (/v1/platform, PLATFORM_ADMIN_EMAILS only).
     PlatformModule,
   ],

@@ -129,3 +129,18 @@ for (const message of messages) {
 
 A server (Node) passes the user id: `whin.inAppMessages({ userId: 'u-42' })`. Each message is given to a person once, only if they are in its audience and pass the Send Governor and the compliance check; shown, clicked and dismissed are each counted once.
 
+## Personalisation (M26-04)
+
+`personalise(page, { products?, language?, userId? })` asks WHIN-MKT what this person should see on a
+page: the banners' content (in their language, `dir` "rtl" for Arabic), the page's products
+re-ordered for them (pass the names in your site's order; the same order comes back for the control
+group, without consent or on any error) and at most one pop-up, which has already passed WHIN-MKT's
+compliance checks and frequency limits. A browser asks only after analytics consent; a server passes
+the user id. Website and app keys find the person only from their own visitor or device id.
+
+```js
+const page = await whin.personalise('/shop', { products: ['Steel pan', 'Garden hose'], language: 'ar' });
+page.banners.forEach((banner) => showBanner(banner.title, banner.text, banner.dir));
+renderProducts(page.products);
+if (page.popup) showPopup(page.popup); // the same call works in React Native apps
+```

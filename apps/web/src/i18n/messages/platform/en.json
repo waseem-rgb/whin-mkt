@@ -187,5 +187,10 @@
   "platform.speed.unit.count": "{n}",
   "platform.speed.measure.channelsMessages": "Messages through the Governor, the Compliance guard and the providers (email, WhatsApp, SMS, push, RCS)",
   "platform.speed.measure.governorDecision": "Send Governor decision for a batch of 100 (95th percentile)",
-  "platform.speed.measure.governorCorrect": "People over the cap or sent a duplicate (must be 0)"
+  "platform.speed.measure.governorCorrect": "People over the cap or sent a duplicate (must be 0)",
+  "platform.speed.kind.decisions": "Personalisation decisions",
+  "platform.speed.measure.personalBlock": "Content block decision (95th percentile)",
+  "platform.speed.measure.personalOffer": "Offer decision (95th percentile)",
+  "platform.speed.measure.personalRecommendation": "Recommendations decision (95th percentile)",
+  "platform.speed.measure.personalDiscount": "Discount decision (95th percentile)"
 }

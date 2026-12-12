@@ -48,6 +48,17 @@ export function isVariable(name: string): name is VariableName {
   return Object.prototype.hasOwnProperty.call(VARIABLES, name);
 }
 
+/**
+ * M26: personal variables, filled per person at send time by the personalisation engine (email
+ * only): {{block_<key>}}, {{offer_<slot>}}, {{discount_<slot>}}, {{live_<key>}} and {{reco_top}}.
+ * They are not in the registry (each company names its own); a token carries the name as it is.
+ */
+export const PERSONAL_VARIABLE = /^(?:(?:block|offer|discount|live)_[a-z][a-z0-9_]{1,29}|reco_top)$/;
+export function isPersonalVariable(name: string): boolean {
+  // offer_code and offer_end_date are the registry's own (an offer slot cannot be named "code").
+  return !isVariable(name) && PERSONAL_VARIABLE.test(name);
+}
+
 /** The sample contact of a language (brand_name: the brand's own name). */
 export function sampleValues(language: Language, brandName: string): Record<VariableName, string> {
   const out = {} as Record<VariableName, string>;
@@ -57,6 +68,7 @@ export function sampleValues(language: Language, brandName: string): Record<Vari
 
 // ------------------------------------------------------------ parsing
 
+// M26: a personal variable ({{block_hero}}) is carried here too, its name as written (isPersonalVariable).
 export type Token = { kind: 'text'; text: string } | { kind: 'var'; name: VariableName; fallback: string | null; raw: string };
 export type ParseProblem = { code: 'template_variable_unknown' | 'template_syntax_invalid'; detail: string };
 
@@ -98,7 +110,7 @@ export function parseTemplate(text: string): { tokens: Token[]; problems: ParseP
     if (!match || inner.includes('{')) {
       problems.push({ code: 'template_syntax_invalid', detail: raw.slice(0, 60) });
       literal += raw;
-    } else if (!isVariable(match[1]!)) {
+    } else if (!isVariable(match[1]!) && !isPersonalVariable(match[1]!)) {
       problems.push({ code: 'template_variable_unknown', detail: match[1]! });
       literal += raw;
     } else {
@@ -296,6 +308,8 @@ export function parseBody(channel: TemplateChannel, input: unknown): { body: Tem
     for (const problem of parsed.problems) problems.push({ field: `body.${field}`, code: problem.code });
     const used = parsed.tokens.filter((token) => token.kind === 'var');
     if (used.length && (!rule.variables || (rule.variables === 'public' && used.some((token) => token.kind === 'var' && !PUBLIC_VARIABLES.includes(token.name))))) problems.push({ field: `body.${field}`, code: 'template_variables_not_here' });
+    // M26: personal variables are filled only in emails.
+    if (channel !== 'email' && used.some((token) => token.kind === 'var' && isPersonalVariable(token.name))) problems.push({ field: `body.${field}`, code: 'template_variables_not_here' });
     if (channel === 'whatsapp' && field === 'header' && new Set(used.map((token) => token.kind === 'var' && token.name)).size > 1) problems.push({ field: 'body.header', code: 'template_whatsapp_header_variables' });
     if (rule.warnOver && text.length > rule.warnOver) warnings.push({ code: `${field}_long`, field: `body.${field}`, params: { length: text.length, limit: rule.warnOver } });
     body[field] = text;

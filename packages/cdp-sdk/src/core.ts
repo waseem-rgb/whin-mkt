@@ -25,11 +25,15 @@ export interface KeyValueStorage {
 }
 
 export type TransportRequest = { url: string; body: string; headers: Record<string, string> };
-/** M20-06: `body` is read for the calls that answer with data (in-app messages). */
+/** M20-06: `body` is read for the calls that answer with data (in-app messages; M26-04 personalise). */
 export type TransportResponse = { status: number; body?: string };
 export type Transport = (request: TransportRequest) => Promise<TransportResponse>;
 /** M20-06: one in-app message for the person (text already in their language). */
 export type InAppMessage = { deliveryId: string; placement: 'banner' | 'modal'; language: 'en' | 'ar' | 'hi'; dir: 'ltr' | 'rtl'; title: string; text: string; button: string | null; buttonUrl: string | null; imageUrl: string | null };
+
+/** M26-04: what to show on a page for this person (texts already in their language). */
+export type PersonalisedText = { placementId: string; language: 'en' | 'ar' | 'hi'; dir: 'ltr' | 'rtl'; title: string; text: string; button: string | null; url: string | null; imageUrl: string | null };
+export type Personalisation = { banners: PersonalisedText[]; products: string[]; popup: PersonalisedText | null; decisionIds: string[] };
 
 export type SdkError =
   | { type: 'dropped'; reason: 'queue_full' | 'too_large' | 'rejected' | 'retries_exhausted' | 'privacy_signal'; count: number; status?: number }
@@ -84,7 +88,7 @@ function defaultRandomId(): string {
 
 const defaultTransport: Transport = async (request) => {
   const response = await fetch(request.url, { method: 'POST', body: request.body, headers: request.headers, keepalive: request.body.length < 60_000 });
-  return { status: response.status, body: request.url.endsWith('/in-app') ? await response.text() : undefined };
+  return { status: response.status, body: request.url.endsWith('/in-app') || request.url.endsWith('/personalise') ? await response.text() : undefined };
 };
 
 /** A memory store (nothing kept between runs). */
@@ -409,6 +413,41 @@ export class CdpClient {
       return Array.isArray(parsed.messages) ? parsed.messages : [];
     } catch {
       return [];
+    }
+  }
+
+  /**
+   * M26-04: what to show on this page for this person: the banners' content (each in the person's
+   * language, `dir` "rtl" for Arabic), the page's products re-ordered for them (pass the product names
+   * in the site's order; the same order comes back for the control group or without consent) and at
+   * most one pop-up (it passed WHIN-MKT's compliance checks). A browser asks only after analytics
+   * consent; a server passes the user id. Any failure gives the site's own order and nothing else.
+   */
+  async personalise(page: string, options: { products?: string[]; language?: 'en' | 'ar' | 'hi'; userId?: string } = {}): Promise<Personalisation> {
+    const fallback: Personalisation = { banners: [], products: options.products ?? [], popup: null, decisionIds: [] };
+    await this.ready;
+    if (this.options.privacySignal?.()) return fallback;
+    if (!this.isServer && !this.consentState.analytics) return fallback;
+    const userId = this.isServer ? (options.userId ?? null) : this.userId;
+    const answer = await this.request('personalise', {
+      page,
+      ...(options.products ? { products: options.products } : {}),
+      ...(userId ? { userId } : {}),
+      ...(this.anonymousId ? { anonymousId: this.anonymousId } : {}),
+      ...(this.options.deviceId ? { deviceId: this.options.deviceId } : {}),
+      ...(options.language ? { language: options.language } : {}),
+    });
+    if (!answer || answer.status < 200 || answer.status >= 300 || !answer.body) return fallback;
+    try {
+      const parsed = JSON.parse(answer.body) as Partial<Personalisation>;
+      return {
+        banners: Array.isArray(parsed.banners) ? parsed.banners : [],
+        products: Array.isArray(parsed.products) ? parsed.products : fallback.products,
+        popup: parsed.popup ?? null,
+        decisionIds: Array.isArray(parsed.decisionIds) ? parsed.decisionIds : [],
+      };
+    } catch {
+      return fallback;
     }
   }
 
