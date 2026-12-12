@@ -1,4 +1,6 @@
 import '../campaigns.css';
+// M27: the A/B tab shows what a test's numbers say (styles shared with the Experiments page).
+import '../../experiments/experiments.css';
 import { notFound } from 'next/navigation';
 import { CampaignRecord } from '@/components/campaigns/campaign-record';
 import { NoAccess } from '@/components/no-access';

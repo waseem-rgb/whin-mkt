@@ -22,3 +22,60 @@ export type SampleSize = { perVariant: number; total: number; days: number | nul
 
 /** A key part from a code (keys have no underscores). */
 export const keyPart = (value: string) => value.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+// M27-02: journey, page and offer tests; every test on the Experiments page.
+export type TestKind = 'journey' | 'page' | 'offer';
+export const TEST_KINDS: readonly TestKind[] = ['journey', 'page', 'offer'];
+export type TestStatus = 'draft' | 'running' | 'completed' | 'stopped';
+export type ExperimentArm = { label: string; ref: string; name: string; refStatus: string | null; share: number; n: number; x: number; rate: number | null };
+export type ExperimentTest = {
+  id: string;
+  kind: TestKind;
+  name: string;
+  brandId: string;
+  method: Method;
+  outcomeDays: number;
+  status: TestStatus;
+  arms: ExperimentArm[];
+  assessment: Assessment | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  winner: { label: string; by: string | null } | null;
+  applied: { at: string; by: string | null } | null;
+  createdBy: string | null;
+  updatedAt: string;
+  can: { edit: boolean; start: boolean; stop: boolean; complete: boolean; apply: boolean };
+};
+export type AbSummary = {
+  id: string;
+  campaignId: string;
+  campaignName: string;
+  brandId: string | null;
+  name: string;
+  variable: string;
+  channel: string;
+  metric: string;
+  delivery: 'real' | 'practice';
+  method: Method;
+  status: string;
+  cells: number;
+  winner: { label: string; reason: string } | null;
+  assessment: Assessment | null;
+};
+export type TestsPage = { items: ExperimentTest[]; abTests: AbSummary[]; can: { create: boolean } };
+export type TestOptions = {
+  journeys: { id: string; brandId: string; name: string }[];
+  pages: { id: string; brandId: string; siteId: string; name: string }[];
+  offers: { id: string; brandId: string; slotId: string; slotKey: string; name: string }[];
+};
+/** The group arms must share: a brand's journeys, a site's pages, a slot's offers. */
+export function groupOf(options: TestOptions, kind: TestKind, ref: string): string | null {
+  if (kind === 'journey') return options.journeys.find((j) => j.id === ref)?.brandId ?? null;
+  if (kind === 'page') return options.pages.find((p) => p.id === ref)?.siteId ?? null;
+  return options.offers.find((o) => o.id === ref)?.slotId ?? null;
+}
+export function choicesOf(options: TestOptions, kind: TestKind): { id: string; name: string; group: string }[] {
+  if (kind === 'journey') return options.journeys.map((j) => ({ id: j.id, name: j.name, group: j.brandId }));
+  if (kind === 'page') return options.pages.map((p) => ({ id: p.id, name: p.name, group: p.siteId }));
+  return options.offers.map((o) => ({ id: o.id, name: `${o.slotKey} · ${o.name}`, group: o.slotId }));
+}

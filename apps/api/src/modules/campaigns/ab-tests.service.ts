@@ -36,6 +36,7 @@ import {
 } from './ab-rules.js';
 import { ratePercent, verdict, type Verdict } from './ab-stats.js';
 import { assess, type Method } from '../experiments/stats-rules.js';
+import { factorsOf } from '../experiments/test-rules.js';
 import { CAMPAIGN_CHANNEL, dateOf, shiftLocal } from './activity-rules.js';
 import { type Audience, CampaignsService } from './campaigns.service.js';
 import { onlyActive } from '../platform/site-settings.js';
@@ -846,6 +847,14 @@ export class AbTestsService implements OnModuleInit {
       // M27-03: confidence, lift, guardrails and the recommended action (once there are results).
       assessment: row.results?.length ? this.assessmentOf(row, new Date(), false) : null,
       guardrail: row.guardrail,
+      // M27-02: a multivariate test's results per factor (each version over the other factor's versions).
+      factors:
+        row.variable === 'multivariate' && row.results?.length
+          ? factorsOf(
+              row.variants.map((v) => ({ label: v.label, subject: v.subject, content: v.content })),
+              row.results.map((r) => ({ label: r.label, n: r.sent, x: successesOf(r, row.metric) })),
+            )
+          : null,
       audience: row.audience,
       groups: row.audience === null ? null : sizes,
       variants: row.variants.map((v, index) => {
@@ -875,6 +884,41 @@ export class AbTestsService implements OnModuleInit {
         pick: editable && live && !waitsForCampaign && can(company, 'sends:send'),
       },
     };
+  }
+
+  /**
+   * M27-02: every A/B and multivariate test the person may see, for the Experiments page (brand-limited
+   * people: their brands' campaigns only), with what the numbers say.
+   */
+  async summaries(client: pg.PoolClient, company: CompanyContext) {
+    const info = await this.info(client);
+    const scope = company.brandIds === null ? '' : 'WHERE c.brand_id = ANY($2::uuid[])';
+    const { rows } = await client.query<Row & { campaign_name: string; campaign_brand_id: string | null }>(
+      `SELECT ${COLUMNS('$1')}, c.name AS campaign_name, c.brand_id AS campaign_brand_id FROM ${FROM} JOIN campaigns.campaigns c ON c.id = t.campaign_id ${scope} ORDER BY t.created_at DESC LIMIT 200`,
+      company.brandIds === null ? [info.timeZone] : [info.timeZone, company.brandIds],
+    );
+    const now = new Date();
+    return Promise.all(
+      rows.map(async (raw) => {
+        const row = await this.withMeasured(client, raw);
+        return {
+          id: row.id,
+          campaignId: row.campaign_id,
+          campaignName: raw.campaign_name,
+          brandId: raw.campaign_brand_id,
+          name: row.name,
+          variable: row.variable,
+          channel: row.channel,
+          metric: row.metric,
+          delivery: row.delivery,
+          method: row.method,
+          status: row.status,
+          cells: row.variants.length,
+          winner: row.winner ? { label: row.winner, reason: row.winner_reason } : null,
+          assessment: row.results?.length ? this.assessmentOf(row, now, false) : null,
+        };
+      }),
+    );
   }
 
   private async one(company: CompanyContext, campaignId: string, testId: string) {

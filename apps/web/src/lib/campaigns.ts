@@ -1,5 +1,6 @@
 // M04-01, M04-04, M04-06: what the campaign screens share — types, status tones and message keys.
 import type { Assessment, Guardrail, Method } from './experiments';
+export type FactorLevel = { value: string; n: number; x: number; rate: number | null };
 import type { Hue, Tone } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
 import { keyPart } from './plans';
@@ -189,7 +190,7 @@ export const MESSAGING_CHANNEL: Partial<Record<ActivityType, string>> = { email:
 
 // ------------------------------------------------------------ M04-05: A/B tests
 
-export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer'] as const;
+export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer', /* M27-02 */ 'multivariate'] as const;
 export type AbVariable = (typeof AB_VARIABLES)[number];
 export const AB_CHANNELS = ['email', 'whatsapp', 'sms', 'push'] as const;
 export type AbChannel = (typeof AB_CHANNELS)[number];
@@ -204,7 +205,7 @@ export const AB_TONE: Record<AbStatus, Tone> = { draft: 'neutral', scheduled: 'i
 export const NO_OPEN_CHANNELS: readonly string[] = ['whatsapp', 'sms'];
 /** Email has a subject line, push a title. */
 export const SUBJECT_CHANNELS: readonly string[] = ['email', 'push'];
-export const LETTERS = ['A', 'B', 'C', 'D'] as const;
+export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'] as const;
 export const abStatusKey = (status: string) => `campaigns.ab.status.${keyPart(status)}` as MessageKey;
 
 export type AbResult = {
@@ -256,6 +257,8 @@ export type AbTest = {
   plannedPerVariant: number | null;
   assessment: Assessment | null;
   guardrail: Guardrail['code'] | null;
+  /** M27-02: a multivariate test's results per factor. */
+  factors: { subject: FactorLevel[]; content: FactorLevel[] } | null;
   audience: number | null;
   groups: { test: number; perVariant: number[]; rest: number } | null;
   variants: AbVariant[];

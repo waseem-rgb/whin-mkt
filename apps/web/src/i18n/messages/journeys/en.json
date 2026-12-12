@@ -489,5 +489,6 @@
   "journeys.prediction.nextPurchase": "Next purchase",
   "journeys.prediction.nextPurchase.due7": "Due within 7 days",
   "journeys.prediction.nextPurchase.due30": "Due within 30 days",
-  "journeys.prediction.nextPurchase.overdue": "Overdue"
+  "journeys.prediction.nextPurchase.overdue": "Overdue",
+  "journeys.outcome.otherArm": "In another version of a test"
 }

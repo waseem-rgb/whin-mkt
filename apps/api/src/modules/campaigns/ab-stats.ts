@@ -35,20 +35,70 @@ export function twoProportionZ(x1: number, n1: number, x2: number, n2: number): 
   return { z, p: twoSidedP(z) };
 }
 
-/** Upper tail of the chi-square distribution for 1, 2 or 3 degrees of freedom (exact forms). */
+/** Upper tail of the chi-square distribution: exact forms for 1, 2 or 3 degrees of freedom, the incomplete gamma above (M27-02: up to 9 cells). */
 export function chiSquareP(statistic: number, df: number): number {
   if (statistic <= 0) return 1;
   if (df === 1) return erfc(Math.sqrt(statistic / 2));
   if (df === 2) return Math.exp(-statistic / 2);
   if (df === 3) return Math.min(1, erfc(Math.sqrt(statistic / 2)) + Math.sqrt((2 * statistic) / Math.PI) * Math.exp(-statistic / 2));
-  throw new Error('chiSquareP: 1 to 3 degrees of freedom');
+  return chiSquareSurvival(statistic, df);
 }
+
+/** log Γ(x) (Lanczos, g = 7). */
+export function logGamma(x: number): number {
+  const g = [0.9999999999998099, 676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.984369578019572e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
+  const z = x - 1;
+  let sum = g[0]!;
+  for (let i = 1; i < 9; i += 1) sum += g[i]! / (z + i);
+  const t = z + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(sum);
+}
+
+/** Upper regularised incomplete gamma Q(s, x) (series below s + 1, continued fraction above). */
+export function gammaQ(s: number, x: number): number {
+  if (x <= 0) return 1;
+  if (x < s + 1) {
+    let term = 1 / s;
+    let sum = term;
+    for (let n = 1; n < 500; n += 1) {
+      term *= x / (s + n);
+      sum += term;
+      if (Math.abs(term) < Math.abs(sum) * 1e-15) break;
+    }
+    return 1 - sum * Math.exp(-x + s * Math.log(x) - logGamma(s));
+  }
+  let b = x + 1 - s;
+  let c = 1e300;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i < 500; i += 1) {
+    const an = -i * (i - s);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c;
+    if (Math.abs(c) < 1e-300) c = 1e-300;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) < 1e-15) break;
+  }
+  return Math.exp(-x + s * Math.log(x) - logGamma(s)) * h;
+}
+
+/** Upper tail of the chi-square distribution, any degrees of freedom. */
+export function chiSquareSurvival(statistic: number, df: number): number {
+  if (statistic <= 0) return 1;
+  return Math.min(1, Math.max(0, gammaQ(df / 2, statistic / 2)));
+}
+
 
 export type ChiSquare = { statistic: number; df: number; p: number };
 
-/** Chi-square test of independence on successes / failures of k groups (k = 2 to 4). */
+/** Chi-square test of independence on successes / failures of k groups (k = 2 to 9; M27-02 multivariate). */
 export function chiSquareTest(groups: readonly { successes: number; trials: number }[]): ChiSquare | null {
-  if (groups.length < 2 || groups.length > 4 || groups.some((g) => g.trials <= 0)) return null;
+  if (groups.length < 2 || groups.length > 9 || groups.some((g) => g.trials <= 0)) return null;
   const trials = groups.reduce((sum, g) => sum + g.trials, 0);
   const successes = groups.reduce((sum, g) => sum + g.successes, 0);
   const rate = successes / trials;

@@ -489,5 +489,6 @@
   "journeys.prediction.nextPurchase": "अगली ख़रीद",
   "journeys.prediction.nextPurchase.due7": "7 दिनों के भीतर",
   "journeys.prediction.nextPurchase.due30": "30 दिनों के भीतर",
-  "journeys.prediction.nextPurchase.overdue": "देर हो चुकी"
+  "journeys.prediction.nextPurchase.overdue": "देर हो चुकी",
+  "journeys.outcome.otherArm": "टेस्ट के दूसरे संस्करण में"
 }
