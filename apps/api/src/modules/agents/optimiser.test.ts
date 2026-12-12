@@ -8,7 +8,11 @@ import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESERT_OWNER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
+import { ToolRegistry } from '../ai/tool-registry.js';
+import { permissionsOf } from '../identity/permissions.js';
+import type { CompanyContext } from '../identity/session-context.js';
 import { AgentLoopService } from './loop.service.js';
+import { OptimiserAgentService } from './optimiser-agent.service.js';
 import { budgetShift, likeness, losers, rewriteSubject, weakSubjects } from './optimiser-rules.js';
 
 const tag = Math.random().toString(36).slice(2, 7);
@@ -22,6 +26,9 @@ describe('M29-02 Optimisation agent', () => {
   let brandId = '';
   const ids: Record<string, string> = {};
   const sends: string[] = [];
+  let ownerContext: CompanyContext;
+  let priorLimit: { max_audience: number | null; max_spend: string | null } | null = null;
+  const as = (role: CompanyContext['role']): CompanyContext => ({ ...ownerContext, role, permissions: permissionsOf(role) });
 
   /** A run, again when another file has just switched Desert Bloom's agents off for a moment. */
   const runNow = async (body: Record<string, unknown> = {}) => {
@@ -71,7 +78,22 @@ describe('M29-02 Optimisation agent', () => {
       ).rows[0].id;
       await client.query(`UPDATE ads.campaigns SET campaign_id = $2 WHERE id = ANY($1::uuid[])`, [[ids.star, ids.weak], ids.whin]);
       await client.query(`DELETE FROM ai.agent_settings WHERE tenant_id = $1 AND agent = 'optimiser'`, [desertId]);
+      // M29 fix (WD-430): the shift spends what it moves (agent daily spend cap 100 AED) and is an
+      // agent change of pacing (pacing on "Act").
+      await client.query(`INSERT INTO ai.agent_settings (tenant_id, agent, enabled, autonomy, daily_actions, daily_sends, daily_spend) VALUES ($1, 'optimiser', true, 'limits', 50, 0, 100)`, [desertId]);
+      await client.query(
+        `INSERT INTO ads.pacing_settings (tenant_id, mode, max_change_percent, max_changes_per_day) VALUES ($1, 'act', 20, 20) ON CONFLICT (tenant_id) DO UPDATE SET mode = 'act', max_change_percent = 20, max_changes_per_day = 20`,
+        [desertId],
+      );
+      // Earlier runs of this file today do not count against today's caps and change count.
+      await client.query(`UPDATE ai.run_steps SET created_at = created_at - interval '2 days' WHERE tenant_id = $1 AND agent = 'optimiser' AND created_at > now() - interval '2 days'`, [desertId]);
+      await client.query(`UPDATE ads.budget_changes SET applied_at = applied_at - interval '2 days' WHERE tenant_id = $1 AND made_by = 'agent' AND applied_at > now() - interval '2 days'`, [desertId]);
+      // The AI agent role's approval limit for spend (default 0: any spend asks) lets 1,000 AED through.
+      priorLimit = (await client.query(`SELECT max_audience, max_spend FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'ai_agent'`, [desertId])).rows[0] ?? null;
+      await client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'ai_agent'`, [desertId]);
+      await client.query(`INSERT INTO identity.approval_limits (tenant_id, role, max_audience, max_spend) VALUES ($1, 'ai_agent', 0, 1000)`, [desertId]);
       await client.query(`DELETE FROM agents.policies WHERE tenant_id = $1`, [desertId]);
+      ownerContext = { tenantId: desertId, role: 'owner', userId: me.id, userName: me.name, permissions: permissionsOf('owner'), brandIds: null };
     });
     // A subject that was opened by few people, and a planned email whose subject looks like it.
     const template = async (subject: string) =>
@@ -103,6 +125,10 @@ describe('M29-02 Optimisation agent', () => {
       await client.query(`UPDATE campaigns.campaigns SET status = 'archived' WHERE id = $1`, [ids.whin]);
       await client.query(`DELETE FROM agents.schedules WHERE tenant_id = $1`, [desertId]);
       await client.query(`DELETE FROM agents.policies WHERE tenant_id = $1`, [desertId]);
+      await client.query(`DELETE FROM ai.agent_settings WHERE tenant_id = $1 AND agent = 'optimiser'`, [desertId]);
+      await client.query(`DELETE FROM ads.pacing_settings WHERE tenant_id = $1`, [desertId]);
+      await client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'ai_agent'`, [desertId]);
+      if (priorLimit) await client.query(`INSERT INTO identity.approval_limits (tenant_id, role, max_audience, max_spend) VALUES ($1, 'ai_agent', $2, $3)`, [desertId, priorLimit.max_audience, priorLimit.max_spend]);
       await client.query(`UPDATE inbox.requests SET status = 'withdrawn' WHERE type = 'agent.action' AND status = 'awaiting_approval' AND tenant_id = $1`, [desertId]);
     });
     await app.close();
@@ -145,6 +171,13 @@ describe('M29-02 Optimisation agent', () => {
     const [was, now] = total(moved.output.from, moved.output.to);
     expect(now).toBe(was);
     expect(Number(moved.output.from.after)).toBeLessThan(fromBefore);
+    // M29 fix #1/#2: the step spends what it moved; the change is the Optimisation agent's, for the person.
+    expect((await asAdmin(async (client) => (await client.query(`SELECT spend::text AS spend FROM ai.run_steps WHERE run_id = $1 AND seq = $2`, [run.id, moved.seq])).rows[0])).spend).toBe('60.00');
+    const changes = await asAdmin(async (client) => (await client.query(`SELECT made_by, by_name FROM ads.budget_changes WHERE id = ANY($1::uuid[])`, [[moved.output.from.changeId, moved.output.to.changeId]])).rows);
+    expect(changes).toHaveLength(2);
+    expect(changes.every((row) => row.made_by === 'agent' && String(row.by_name).startsWith('Optimisation agent · '))).toBe(true);
+    const actors = await asAdmin(async (client) => (await client.query(`SELECT actor_type, agent_name FROM audit.entries WHERE tenant_id = $1 AND record_type = 'ad_budget_change' AND record_id = ANY($2::text[])`, [desertId, [moved.output.from.changeId, moved.output.to.changeId]])).rows);
+    expect(actors).toEqual([expect.objectContaining({ actor_type: 'agent', agent_name: 'Optimisation agent' }), expect.objectContaining({ actor_type: 'agent', agent_name: 'Optimisation agent' })]);
     const rewrite = steps.find((step: { tool: string; input: { templateId?: string } }) => step.tool === 'content.rewriteSubject' && step.input.templateId === ids.plannedTemplate);
     expect(rewrite).toMatchObject({ outcome: 'executed', output: { after: expect.stringContaining('{{first_name|There}}') } });
     const version = await asAdmin(async (client) => (await client.query(`SELECT version, status, body->>'subject' AS subject FROM content.item_versions WHERE item_id = $1 ORDER BY version DESC LIMIT 1`, [ids.plannedTemplate])).rows[0]);
@@ -164,6 +197,57 @@ describe('M29-02 Optimisation agent', () => {
     const back = await asAdmin(async (client) => (await client.query(`SELECT body->>'subject' AS subject FROM content.item_versions WHERE item_id = $1 ORDER BY version DESC LIMIT 1`, [ids.plannedTemplate])).rows[0]);
     expect(back.subject).toBe(`MEGA SALE this weekend ${tag}`);
     expect(run.steps.some((step: { tool: string | null }) => step.tool?.includes('send'))).toBe(false);
+  });
+
+  it('M29 fix #1: the amount moved is spend: a spend line below it asks, and the agent daily spend cap holds across shifts', async () => {
+    // "Auto" with a spend line of 10 AED: the 60 AED shift asks (a cap that fits it, for the simulation).
+    await asAdmin((client) => client.query(`UPDATE ai.agent_settings SET daily_spend = 1000 WHERE tenant_id = $1 AND agent = 'optimiser'`, [desertId]));
+    await owner.put('/v1/agents/policies/budget_change').send({ decision: 'auto', autoSpendMax: '10' }).expect(200);
+    const sim = await runNow({ simulation: true });
+    const shift = sim.steps.find((step: { tool: string }) => step.tool === 'ads.shiftBudget');
+    expect(shift).toMatchObject({ outcome: 'dry_run', output: { decision: 'ask', spend: '60.00' }, policy: { reasons: expect.arrayContaining(['policy_spend_over']) } });
+    // No spend line: the first shift today (60 AED) fitted the 100 AED cap; the second (120 in all) is refused.
+    for (const type of ['pause', 'content_change']) await owner.delete(`/v1/agents/policies/${type}`).expect(200);
+    await owner.put('/v1/agents/policies/budget_change').send({ decision: 'auto', autoSpendMax: null }).expect(200);
+    await asAdmin((client) => client.query(`UPDATE ai.agent_settings SET daily_spend = 100 WHERE tenant_id = $1 AND agent = 'optimiser'`, [desertId]));
+    const star = await budget(ids.star!);
+    const run = await runNow();
+    const again = run.steps.find((step: { tool: string }) => step.tool === 'ads.shiftBudget');
+    expect(again).toMatchObject({ outcome: 'refused', outcomeCode: 'agent_daily_cap' });
+    expect(await budget(ids.star!)).toEqual(star);
+    await asAdmin((client) => client.query(`UPDATE inbox.requests SET status = 'withdrawn' WHERE type = 'agent.action' AND status = 'awaiting_approval' AND tenant_id = $1`, [desertId]));
+    // A migrated "auto" without a spend line made by no person is back to the default (ask).
+    await asAdmin((client) => client.query(`DELETE FROM agents.policies WHERE tenant_id = $1`, [desertId]));
+  });
+
+  it('M29 fix #2/#4: needs budget:edit (tool and undo), is an agent change (pacing on Act), and both sides change or neither', async () => {
+    const tool = app.get(ToolRegistry).get('ads.shiftBudget')!;
+    const context = (company: CompanyContext) => ({ company, agent: 'optimiser' as const, language: 'en' as const, runId: null });
+    const input = { fromId: ids.weak!, toId: ids.star!, amount: '50' };
+    // A marketer (campaigns:edit, no budget:edit): no shift is proposed, the tool and its undo refuse.
+    expect((await app.get(OptimiserAgentService).candidates(as('marketer'))).some((one) => one.tool === 'ads.shiftBudget')).toBe(false);
+    await expect(tool.handler(context(as('marketer')), input)).rejects.toMatchObject({ code: 'forbidden' });
+    // Pacing on "Suggest": the agent may not change budgets.
+    await asAdmin((client) => client.query(`UPDATE ads.pacing_settings SET mode = 'suggest' WHERE tenant_id = $1`, [desertId]));
+    await expect(tool.handler(context(ownerContext), input)).rejects.toMatchObject({ code: 'ads_pacing_act_off' });
+    await asAdmin((client) => client.query(`UPDATE ads.pacing_settings SET mode = 'act' WHERE tenant_id = $1`, [desertId]));
+    const before = { weak: await budget(ids.weak!), star: await budget(ids.star!) };
+    // The raise would pass the WHIN campaign's cap: nothing changes (the lower is not applied either).
+    await asAdmin((client) => client.query(`UPDATE campaigns.campaigns SET budget = 1000 WHERE id = $1`, [ids.whin]));
+    await expect(tool.handler(context(ownerContext), input)).rejects.toMatchObject({ code: 'ads_pacing_cap' });
+    expect({ weak: await budget(ids.weak!), star: await budget(ids.star!) }).toEqual(before);
+    await asAdmin((client) => client.query(`UPDATE campaigns.campaigns SET budget = 100000 WHERE id = $1`, [ids.whin]));
+    const done = (await tool.handler(context(ownerContext), input)) as { from: { after: string }; to: { after: string } };
+    expect(Number((await budget(ids.star!)).b)).toBe(Number(before.star.b) + 50);
+    await expect(tool.undo!(context(as('marketer')), done)).rejects.toMatchObject({ code: 'forbidden' });
+    // Undo: raising "from" back would pass the cap: neither side is put back.
+    await asAdmin((client) => client.query(`UPDATE campaigns.campaigns SET budget = 1000 WHERE id = $1`, [ids.whin]));
+    await expect(tool.undo!(context(ownerContext), done)).rejects.toMatchObject({ code: 'ads_pacing_cap' });
+    expect(Number((await budget(ids.star!)).b)).toBe(Number(done.to.after));
+    expect(Number((await budget(ids.weak!)).b)).toBe(Number(done.from.after));
+    await asAdmin((client) => client.query(`UPDATE campaigns.campaigns SET budget = 100000 WHERE id = $1`, [ids.whin]));
+    await tool.undo!(context(ownerContext), done);
+    expect({ weak: await budget(ids.weak!), star: await budget(ids.star!) }).toEqual(before);
   });
 
   it('runs on its schedule (agents:configure, audited)', async () => {

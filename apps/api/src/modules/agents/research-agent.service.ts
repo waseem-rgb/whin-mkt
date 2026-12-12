@@ -86,6 +86,8 @@ export class ResearchAgentService implements OnModuleInit {
       },
       undoData: (_input, output) => ({ id: (output as { id: string }).id }),
       undo: async (context, data) => {
+        // M29 fix: undoing deletes the brief, so it needs plan:edit like deleting it (remove()).
+        if (!can(context.company, 'plan:edit')) throw ApiError.forbidden();
         const id = (data as { id: string }).id;
         const { rowCount } = await context.client!.query(`DELETE FROM agents.research_briefs WHERE id = $1`, [id]);
         if (rowCount) await this.audit.record(context.client!, { action: 'delete', record: { type: 'research_brief', id, label: 'research brief' }, after: { undo: true } });

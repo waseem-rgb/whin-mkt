@@ -24,7 +24,7 @@ import { type AgentKey, AGENTS, ASSISTANT, isAgentKey } from './agents.js';
 import { frame } from './injection.js';
 import type { AiMessage } from './providers.js';
 import { type AiFeature, countUse, purposeTag } from './ai-scope.js';
-import { maskNames, maskPersonalData, namesIn } from './redaction.js';
+import { hasName, maskNames, maskPersonalData, namesIn } from './redaction.js';
 import { type AgentTool, schemaIssues, ToolRegistry, type ToolUsage } from './tool-registry.js';
 import type { PolicyAnswer } from './action-policy.js';
 import { PolicyService } from './policy.service.js';
@@ -280,7 +280,7 @@ export class AgentsService implements OnModuleInit {
     // WD-222: a segment `score` rule needs scores:view, which the AI agent role never has; refused
     // before anything runs or waits in the Inbox (a segment built on scores is refused when it runs).
     if (!roleHas(AGENT_ROLE, 'scores:view') && (hasScoreRule(call.input) || hasScoreRule(call.input.rules))) return refuse('tool_forbidden', { code: 'segment_score_forbidden' });
-    const usage = tool.usage?.(call.input) ?? {};
+    const usage = (await tool.usage?.(call.input, { company: call.company, agent: call.agent, language: call.language, runId: call.runId })) ?? {};
     if (!usageWithin(usage, tool.limits)) return refuse('tool_limit_exceeded', { asked: usage, limit: tool.limits });
 
     if (tool.kind === 'read') {
@@ -594,10 +594,6 @@ export class AgentsService implements OnModuleInit {
     // M29-07: the kill switch and a "never" policy set since the request also stop the approval.
     if (await this.policies.stopped(client)) throw new ApiError(409, 'agents_stopped');
     if ((await this.policies.evaluate(client, { tool, usage: {}, autonomy: 'limits', role: 'owner' })).decision === 'never') throw new ApiError(409, 'agent_policy_never');
-    const usage = tool.usage?.(step.raw_input) ?? {};
-    const facts = await this.settings.companyFacts(client, decider.tenantId);
-    const today = await todayUsage(client, step.agent, facts.timeZone);
-    if (today.sends + (usage.sends ?? 0) > settings.dailySends || compareAmounts(addAmounts(today.spend, usage.spend ?? '0'), settings.dailySpend) > 0) throw new ApiError(409, 'agent_daily_cap');
     const company: CompanyContext = {
       tenantId: decider.tenantId,
       role,
@@ -608,6 +604,10 @@ export class AgentsService implements OnModuleInit {
         ? (await client.query<{ brand_id: string }>('SELECT brand_id FROM identity.membership_brands WHERE user_id = $1', [step.on_behalf_of])).rows.map((row) => row.brand_id)
         : null,
     };
+    const usage = (await tool.usage?.(step.raw_input, { company, agent: step.agent, language: step.language, runId: step.run_id, client })) ?? {};
+    const facts = await this.settings.companyFacts(client, decider.tenantId);
+    const today = await todayUsage(client, step.agent, facts.timeZone);
+    if (today.sends + (usage.sends ?? 0) > settings.dailySends || compareAmounts(addAmounts(today.spend, usage.spend ?? '0'), settings.dailySpend) > 0) throw new ApiError(409, 'agent_daily_cap');
     // The tool's own service writes in its own transaction (tools take the person's context, not a
     // client); the audit entry, the step and the Inbox decision commit together (KNOWN_GAPS).
     const output = await this.execute(tool, { runId: step.run_id, agent: step.agent, language: step.language, dryRun: false, input: step.raw_input }, company, client);
@@ -772,18 +772,19 @@ function addAmounts(a: string, b: string): string {
 }
 
 /**
- * CW-4: the contact names (display, first or last name, 3+ letters) that appear in a text the
+ * CW-4: the contact names (display, first or last name, 3+ letters) that appear as whole words in a text the
  * person typed, so they are redacted before the first call. Company data only (RLS).
  */
 async function contactNamesIn(client: pg.PoolClient, text: string): Promise<string[]> {
   if (text.trim().length < 3) return [];
   const { rows } = await client.query<{ name: string }>(
     `SELECT DISTINCT name FROM (SELECT unnest(ARRAY[display_name, first_name, last_name]) AS name FROM contacts.contacts) names
-      WHERE name IS NOT NULL AND length(name) >= 3 AND strpos(lower($1), lower(name)) > 0
-      LIMIT 50`,
+      WHERE name IS NOT NULL AND length(btrim(name)) >= 3 AND strpos(lower($1), lower(btrim(name))) > 0
+      LIMIT 500`,
     [text],
   );
-  return rows.map((row) => row.name);
+  // M29 fix: whole words only (a contact "Ann" is not in "Annual"), the rule maskNames masks by.
+  return rows.map((row) => row.name).filter((name) => hasName(text, name)).slice(0, 50);
 }
 
 /** Today's write actions, sends and spend of one agent, from midnight in the company's time zone. */

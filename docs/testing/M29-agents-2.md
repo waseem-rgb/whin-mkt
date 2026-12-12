@@ -112,6 +112,9 @@ Before you start: the practice ad accounts (Ads → Accounts) have practice camp
 | 2.6 | As the Marketer open the same card. | Read-only: the state, no buttons. | | |
 | 2.7 | Check that no step of the agent sends anything. | The Tools tab shows the Optimisation agent's tools only pause, move budget and rewrite a subject; sends still go only through people, the Compliance guard and the Send Governor. | | |
 | 2.8 | Arabic / Hindi. | Translated, right to left in Arabic. | | |
+| 2.9 | (Fix round 1) Before 2.2: **Ads → Pacing → Settings** set to **Act**, and in **AI settings** give the Optimisation agent a daily spend cap above the amount moved (e.g. 1,000). Then run for real. | The budget move counts the amount moved as spend: with the cap at 0 it is refused (**This agent has reached today's cap…**); with pacing on **Suggest** it is refused (**Ads pacing is set to suggest only…**). After approval, Ads → Pacing → **Changes** shows both changes **by Optimisation agent · <your name>**. | | |
+| 2.10 | (Fix round 1) Agent team → **Policies**: set **Change budgets** to *On their own* with a spend line of 10, then simulate. | The budget move **Would ask for approval first** (above the spend line). | | |
+| 2.11 | (Fix round 1) As the **Marketer** (no budget:edit) run the Optimisation agent. | No budget move is proposed; a marketer cannot undo a budget move either. | | |
 
 ---
 
