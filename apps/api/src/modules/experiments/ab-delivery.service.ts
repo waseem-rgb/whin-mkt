@@ -248,8 +248,14 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
   }
 
   async queueRest(client: pg.PoolClient, test: Pick<RealTest, 'id' | 'channel'> & { brandId: string; segmentIds: string[] }, winner: string, at: Date): Promise<number> {
+    // Fix round 1 (WD-391): a bandit decided before its last waves went (a person picked the winner, or
+    // it waited for one) still has people 'planned' in later waves: they get the winner with the rest.
+    const converted = await client.query(
+      `UPDATE experiments.ab_messages SET variant = $2, phase = 'rest', status = 'queued', due_at = $3, updated_at = now() WHERE test_id = $1 AND status = 'planned'`,
+      [test.id, winner, at],
+    );
     const audience = await this.audienceOf(client, test.brandId, test.segmentIds, test.channel, [test.id]);
-    let queued = 0;
+    let queued = converted.rowCount ?? 0;
     for (let index = 0; index < audience.length; index += 1000) {
       const chunk = audience.slice(index, index + 1000);
       const result = await client.query(
