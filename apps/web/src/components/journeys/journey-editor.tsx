@@ -358,6 +358,7 @@ export function StepConfig(props: { node: JourneyNode; index: number; options: J
             options={templates.filter((item) => item.channel === (node.type === 'send_email' ? 'email' : 'sms')).map((item) => ({ value: item.id, label: item.name }))}
             onChange={(event) => props.onConfig({ templateId: event.target.value || null })}
           />
+          {node.type === 'send_email' && templates.some((item) => item.id === c.templateId && item.personal) && <SupportBanner tone="warning" title={t('journeys.editor.personalFallbacksTitle')} text={t('journeys.editor.personalFallbacks')} />}
           {node.type === 'send_sms' && offerFields}
         </>
       );

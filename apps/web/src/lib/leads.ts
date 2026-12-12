@@ -122,7 +122,8 @@ export type AutoReplyRules = {
   brandId: string;
   rules: AutoReplyRule[];
   options: {
-    email: { id: string; name: string; category: string; allowed: string[] }[];
+    /** personal: the template uses personal variables (auto-replies send their fallbacks). */
+    email: { id: string; name: string; category: string; allowed: string[]; personal?: boolean }[];
     sms: { id: string; name: string; category: string; allowed: string[] }[];
     whatsapp: { name: string; language: string; label: string; category: string; allowed: string[] }[];
   };

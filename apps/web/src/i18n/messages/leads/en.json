@@ -510,5 +510,7 @@
   "qualityReview.sourcesEmpty": "No leads in the last 90 days.",
   "qualityReview.col.leads": "Leads",
   "qualityReview.col.junk": "Junk",
-  "qualityReview.col.junkShare": "Junk share"
+  "qualityReview.col.junkShare": "Junk share",
+  "leads.settings.personalFallbacks": "A chosen email template uses personal variables ({{block_…}}, {{offer_…}}, {{reco_top}}, {{discount_…}}, {{live_…}}). Automatic replies are not personalised: each one is sent with its fallback (or left empty).",
+  "leads.settings.personalFallbacksTitle": "Personal variables are not filled here"
 }

@@ -29,6 +29,7 @@ import { replyCategory } from '../messaging/conversation-rules.js';
 import { MessagingSendService } from '../messaging/messaging-send.service.js';
 import { WhatsAppTemplatesService } from '../messaging/whatsapp-templates.service.js';
 import { LeadPipelineService } from './lead-pipeline.service.js';
+import { personalNamesIn } from '../personal/personal-send.service.js';
 
 export const REPLY_CHANNELS = ['email', 'whatsapp', 'sms'] as const;
 type ReplyChannel = (typeof REPLY_CHANNELS)[number];
@@ -91,8 +92,9 @@ export class LeadAutoReplyService {
       const brand = await client.query('SELECT 1 FROM tenant.brands WHERE id = $1', [brandId]);
       if (!brand.rowCount) throw ApiError.notFound();
       const { rows } = await client.query<RuleRow>('SELECT * FROM leads.auto_replies WHERE brand_id = $1 ORDER BY channel, basis', [brandId]);
-      const items = await client.query<{ id: string; name: string; channel: string; category: string }>(
-        `SELECT i.id, i.name, i.channel, i.category FROM content.items i
+      // M26 review fix: whether an email template uses personal variables (auto-replies send their fallbacks).
+      const items = await client.query<{ id: string; name: string; channel: string; category: string; body: unknown }>(
+        `SELECT i.id, i.name, i.channel, i.category, CASE WHEN i.channel = 'email' THEN (SELECT v.body FROM content.item_versions v WHERE v.item_id = i.id AND v.status = 'approved' ORDER BY v.version DESC LIMIT 1) END AS body FROM content.items i
           WHERE i.brand_id = $1 AND i.channel IN ('email', 'sms') AND i.archived_at IS NULL
             AND EXISTS (SELECT 1 FROM content.item_versions v WHERE v.item_id = i.id AND v.status = 'approved') ORDER BY i.name`,
         [brandId],
@@ -106,7 +108,7 @@ export class LeadAutoReplyService {
         brandId,
         rules: rows.map((row) => ({ channel: row.channel, basis: row.basis, templateId: row.template_id, whatsappTemplate: row.whatsapp_template, whatsappLanguage: row.whatsapp_language, enabled: row.enabled, updatedBy: row.updated_by_name })),
         options: {
-          email: items.rows.filter((item) => item.channel === 'email').map((item) => ({ id: item.id, name: item.name, category: item.category, allowed: item.category !== 'promotional' ? BASES : [] })),
+          email: items.rows.filter((item) => item.channel === 'email').map((item) => ({ id: item.id, name: item.name, category: item.category, allowed: item.category !== 'promotional' ? BASES : [], personal: personalNamesIn(item.body).length > 0 })),
           sms: items.rows.filter((item) => item.channel === 'sms').map((item) => ({ id: item.id, name: item.name, category: item.category, allowed: item.category === 'promotional' ? ['consent'] : BASES })),
           whatsapp: whatsapp.rows.map((item) => {
             const category = item.meta_category ?? item.category;

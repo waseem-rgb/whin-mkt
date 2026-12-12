@@ -30,6 +30,8 @@ Every text, alt text, button label and product name of a block email may use the
 
 The personalisation engine fills these per recipient when the email is sent (after the Compliance guard and the Send Governor have passed it). Each company names its own; the name must exist and be **Live** for the brand, otherwise the fallback (`{{block_hero|Our picks}}`) or nothing is used. Previews and tests show the fallback. Other channels refuse them (`template_variables_not_here`).
 
+They are filled only in **email campaigns** (sends through the email dispatcher). **Journey emails and lead automatic replies are not personalised**: they always use each personal variable's fallback (or nothing when there is none), and `{{live_<key>}}` shows its fallback text instead of a picture. The journey step editor and the automatic-reply settings show a warning when a chosen template uses personal variables (WD-390).
+
 | Variable | Filled with | Story |
 | --- | --- | --- |
 | `{{block_<key>}}` | The content block version chosen for the person (title, text and the button's link) | M26-01 |

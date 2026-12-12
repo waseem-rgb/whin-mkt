@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, CheckboxField, Fieldset, Modal, SelectField, StatusChip, TextField, useToast } from '@whinora/whin-ui';
+import { Button, Card, CheckboxField, Fieldset, Modal, SelectField, StatusChip, SupportBanner, TextField, useToast } from '@whinora/whin-ui';
 import { useEffect, useState } from 'react';
 import { formatDateTime } from '@/i18n/dates';
 import type { MessageKey } from '@/i18n/catalogue';
@@ -307,6 +307,7 @@ function AutoReplies(props: { brands: { id: string; name: string }[] }) {
           )}
         </div>
       )}
+      {data && BASES.some((basis) => data.options.email.some((item) => item.id === choice[`email:${basis}`] && item.personal)) && <SupportBanner tone="warning" title={t('leads.settings.personalFallbacksTitle')} text={t('leads.settings.personalFallbacks')} />}
       {data?.canEdit && (
         <Button variant="primary" loading={busy} onClick={() => void save()}>
           {t('leads.settings.saveReplies')}
