@@ -4967,13 +4967,13 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "story/M29-02-optimisation-agent-on-a-loop",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
-   "doneAt": null,
-   "commit": "",
+   "doneAt": "2026-12-12",
+   "commit": "cc8a8af8",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26, M27, M28 closed (--force)."
   },
   {
