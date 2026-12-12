@@ -61,7 +61,8 @@ export type BudgetScenario = {
   current: boolean;
 };
 
-type SimPlan = { budget: Record<string, number>; total: number; expected: SimForecastBand };
+/** vsCurrent: change in weekly media revenue vs the current split; roi: media revenue per 1 spent (90% intervals, paired draws). */
+type SimPlan = { budget: Record<string, number>; total: number; expected: SimForecastBand; vsCurrent: Band; roi: Band | null };
 
 export type SimOverview =
   | { source: 'company' | 'practice'; status: 'no_model'; canSave: boolean; scenarios: BudgetScenario[] }
@@ -175,13 +176,31 @@ export type PipelineReport = {
 
 // M28-05 costs per result.
 
-export type CostRow = { key: string; spend: string; leads: number; customers: number; revenue: string; cpl: string | null; cac: string | null; roas: string | null; paybackMonths: string | null };
+export type CostReason = 'no_spend' | 'no_leads' | 'no_customers' | 'no_revenue';
+export type SpendSource = 'ad_sync' | 'entered';
+/** spendSources and reasons are missing in CFO copies saved before the M28 review fix. */
+export type CostRow = { key: string; spend: string; spendSources?: SpendSource[]; leads: number; customers: number; revenue: string; cpl: string | null; cac: string | null; roas: string | null; paybackMonths: string | null; reasons?: { cpl: CostReason | null; cac: CostReason | null; roas: CostReason | null; payback: CostReason | null } };
+export type AdCampaignCostRow = CostRow & { name: string; platform: string };
 
-export type CostsReport = { from: string; to: string; currency: string; grossMarginPct: number | null; canEditMargin: boolean; rows: CostRow[]; total: CostRow };
+export type CostsReport = {
+  from: string;
+  to: string;
+  currency: string;
+  brandId: string | null;
+  brands: { id: string; name: string }[];
+  grossMarginPct: number | null;
+  paybackBasis: 'margin' | 'revenue';
+  paybackValueMonths: number;
+  canEditMargin: boolean;
+  rows: CostRow[];
+  platforms: CostRow[];
+  adCampaigns: AdCampaignCostRow[];
+  total: CostRow;
+};
 
 // M28-06 offline conversions.
 export type OfflineProblem = { row: number; code: 'order_id' | 'identifier' | 'amount' | 'currency' | 'date' };
-export type OfflineUpload = { id: string; name: string; via: 'csv' | 'api'; rows: number; matched: number; unmatched: number; duplicates: number; invalid: number; queuedForAds: number; problems: OfflineProblem[]; createdBy: string | null; createdAt: string };
+export type OfflineUpload = { id: string; name: string; via: 'csv' | 'api'; rows: number; matched: number; noConsent: number; unmatched: number; duplicates: number; invalid: number; queuedForAds: number; problems: OfflineProblem[]; createdBy: string | null; createdAt: string };
 export type OfflineList = { items: OfflineUpload[]; currency: string; unmatchedWaiting: number; maxRows: number; canUpload: boolean };
 
 // M28-07 CFO report.
@@ -190,7 +209,9 @@ export type CfoReport = {
   to: string;
   currency: string;
   revenueSource: 'finance' | 'mkt';
-  revenueNote: 'mkt_revenue' | 'finance_unavailable' | null;
+  revenueNote: 'mkt_revenue' | 'finance_unavailable' | 'finance_partial' | null;
+  /** Missing in copies saved before the M28 review fix. */
+  mktRevenue?: { wonDeals: string; purchases: string } | null;
   headline: { spend: string; revenue: string; totalRevenue: string | null; marketingShare: string | null; roas: string | null; leads: number; customers: number; cac: string | null; paybackMonths: string | null; grossMarginPct: number | null };
   channels: CostRow[];
   mmm: { finishedAt: string; source: string; weeks: number; channels: { key: string; roi: { mean: number; low: number; high: number } | null; share: number }[] } | null;

@@ -121,6 +121,12 @@ export function CfoTab(props: MeasureProps) {
           {opened && ` · ${t('attribution.cfo.savedBy', { name: opened.createdBy ?? '', when: formatDateTime(t, opened.createdAt, props.timeZone) })}`}
         </p>
         <p>{report.revenueSource === 'finance' ? t('attribution.cfo.fromFinance') : t(`attribution.cfo.note.${report.revenueNote === 'finance_unavailable' ? 'financeUnavailable' : 'mktRevenue'}` as MessageKey)}</p>
+        {report.revenueNote === 'finance_partial' && (
+          <p className="field-error" role="status">
+            {t('attribution.cfo.note.financePartial')}
+          </p>
+        )}
+        {report.mktRevenue && <p className="muted">{t('attribution.cfo.mktParts', { won: formatMoney(report.mktRevenue.wonDeals, report.currency, props.grouping), purchases: formatMoney(report.mktRevenue.purchases, report.currency, props.grouping) })}</p>}
         {!opened && (
           <div className="analytics-grid no-print">
             <TextField label={t('attribution.costs.from')} type="date" dir="ltr" value={range.from} max={range.to} onChange={(event) => event.target.value && void load({ ...range, from: event.target.value })} />

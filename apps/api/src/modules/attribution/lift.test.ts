@@ -47,7 +47,7 @@ describe('M28-03 incrementality: geo and audience holdouts', () => {
       const made = (await client.query<{ id: string }>(`SELECT id FROM segments.segments WHERE tenant_id = $1 AND name LIKE $2`, [LOTUS_ID, `M28 lift%${tag}%`])).rows.map((row) => row.id);
       await client.query(`DELETE FROM segments.list_members WHERE list_id = ANY($1::uuid[])`, [[...lists, ...made]]);
       await client.query(`UPDATE segments.segments SET status = 'archived' WHERE id = ANY($1::uuid[])`, [[...lists, ...made]]);
-      await client.query(`DELETE FROM contacts.events WHERE contact_id = ANY($1::uuid[]) AND type = 'purchase'`, [people]).catch(() => undefined);
+      await client.query(`DELETE FROM contacts.events WHERE contact_id = ANY($1::uuid[]) AND type IN ('purchase', 'purchase_refunded')`, [people]).catch(() => undefined);
     });
     await app?.close();
   });
@@ -81,6 +81,8 @@ describe('M28-03 incrementality: geo and audience holdouts', () => {
       for (const [i, person] of holdout.entries()) if (i % 20 === 0) await fixture.purchase(client, person, fixture.ago(5), '1000');
       // Before the test: never counted.
       await fixture.purchase(client, holdout[1]!, fixture.ago(20), '1000');
+      // A refund in the window: the revenue is net of it; the person still bought.
+      await client.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, channel, summary, source, amount, currency) VALUES ($1, $2, 'purchase_refunded', $3, 'web', '{}', 'test', 400, 'INR')`, [LOTUS_ID, treatment[0], fixture.ago(4)]);
     });
     const results = (await viewer.get(`/v1/attribution/lift-tests/${made.id}/results`).expect(200)).body;
     expect(results.status).toBe('measured');
@@ -89,7 +91,7 @@ describe('M28-03 incrementality: geo and audience holdouts', () => {
     expect(audience.treatment.converters).toBe(Math.ceil(treatment.length / 5));
     expect(audience.holdout.converters).toBe(Math.ceil(holdout.length / 20));
     expect(audience.difference.low).toBeGreaterThan(0);
-    expect(audience.treatment.revenuePerPerson).toBeCloseTo((Math.ceil(treatment.length / 5) * 1000) / treatment.length, 6);
+    expect(audience.treatment.revenuePerPerson).toBeCloseTo((Math.ceil(treatment.length / 5) * 1000 - 400) / treatment.length, 6);
     const ended = (await owner.post(`/v1/attribution/lift-tests/${made.id}/end`).expect(200)).body;
     expect(ended.status).toBe('ended');
     await owner.post(`/v1/attribution/lift-tests/${made.id}/end`).expect(409);

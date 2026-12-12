@@ -45,7 +45,7 @@ Result: Pending
 | 2.5 | Switch **Data** to **Our data** and press **Run on our data**. | Lotus Retail has fewer than 26 weeks of revenue, so after a few seconds: "Not enough data for a mix model" with what is missing, e.g. "Weeks with revenue: 4 of the 26 needed". No made-up numbers. | | |
 | 2.6 | Press **Run on our data** twice quickly. | The second press shows "A mix model run is already waiting or running…" (one at a time). | | |
 | 2.7 | Open **Settings → Audit log** and filter on record type `mmm_run`. | One "create" entry per run you started, with who and which data. | | |
-| 2.8 | Sign in as the Viewer (`viewer@lotusretail.test`) and open Measure. | The Viewer sees the same results but no run buttons (starting a run needs the right to change the plan). | | |
+| 2.8 | Sign in as the Viewer (`viewer@lotusretail.test`) and open Measure. | The Viewer sees the same results and the run buttons (anyone who may see the mix model may run it; one run at a time per data source). Under **What each channel adds** a line says the ranges leave out carry-over and saturation uncertainty. | | |
 | 2.9 | Sign in as the Agency user (`agency@example.test`, Lotus Home only). | The tab says "The mix model needs budget access for every brand" — spend and revenue are company-wide. | | |
 | 2.10 | Switch to Arabic, then Hindi, and narrow the window to 390 px. | All texts translated; Arabic right to left with numbers left to right; the table becomes cards on the phone width. | | |
 
@@ -58,7 +58,7 @@ Needs a finished practice run from 2.2.
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 8.1 | Analytics → Measure → tab **Budget simulator**. Data: **Practice data**. | A line naming the model's weeks and when it ran. Four figures: weekly revenue expected from the **current spend**, from the **best split of the same total**, **Your plan** (empty until you forecast) and the **baseline a week**; each with a range. The best split is expected to bring at least as much as the current spend. | | |
-| 8.2 | Under **Your weekly budget**, each channel has a field with "Now … a week; highest week …". Raise **Email** by about a third and press **Forecast**. | **Your plan** shows a higher expected revenue than the current spend, with its range; a table **Expected revenue per channel** appears. | | |
+| 8.2 | Under **Your weekly budget**, each channel has a field with "Now … a week; highest week …". Raise **Email** by about a third and press **Forecast**. | **Your plan** shows a higher expected revenue than the current spend, with its range; a card **Expected revenue per channel** appears with "Change a week against the current split (90% range)" (e.g. "+₹… (₹… – ₹…)") and "Return per 1 spent (90% range)", then the per-channel table. The figure **Best split against the current one, a week** shows the best split's gain with its range. | | |
 | 8.3 | Type a very large amount for **Paid social** (e.g. 10000000) and press **Forecast**. | The field says "Beyond what the data has seen (above …); treat the forecast with care". The forecast still shows, flattening (diminishing returns). | | |
 | 8.4 | Type `-5` in a field. | "Enter amounts of 0 or more." and **Forecast** is disabled. | | |
 | 8.5 | Press **Use best split**, then **Forecast**, then **Save as scenario**, name it "Shift to email", save. | "Scenario saved." **Saved scenarios** lists it with its weekly budget, expected revenue (range), **Latest model** and who saved it. | | |
@@ -99,7 +99,7 @@ Needs a finished practice run from 2.2.
 | 4.5 | Settings → Integrations: connect **WHIN-CRM** in practice mode and test the link. Back on **B2B pipeline**, press **Get deals from WHIN-CRM**. | "Read N stage changes: … new, … updated, … skipped." The practice deals appear with **WHIN-CRM** as their origin and their latest stage; pressing it again reads nothing new. | | |
 | 4.6 | On a WHIN-CRM opportunity try **Mark as won** (not offered) — its row menu has no change actions. | WHIN-CRM's deals are changed in WHIN-CRM (the API answers "This opportunity comes from WHIN-CRM…" if forced). | | |
 | 4.7 | Settings → Audit log, record type `opportunity`. | create / update / delete entries for hand-made ones, and one entry per "Get deals" with the counts. | | |
-| 4.8 | As the Viewer. | Sees the pipeline and the list with amounts; no **Add opportunity**, no row actions, no **Get deals**. | | |
+| 4.8 | As the Viewer. | Sees the pipeline and the list with amounts; no **Add opportunity**, no row actions, no **Get deals**. The **Person** column shows "–" (names need the right to view contacts). | | |
 | 4.9 | As the Agency user (Lotus Home only). | Sees only Lotus Home's opportunities; may add one from a Lotus Home lead; no **Get deals** button. | | |
 | 4.10 | Arabic and Hindi; 390 px. | Translated; amounts left to right; the tables become cards. | | |
 
@@ -111,11 +111,12 @@ Practice ad accounts (M20) stand in for live ads; their daily spend counts like 
 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 5.1 | Analytics → Measure → tab **Costs and payback** (Owner of Lotus Retail). | Range from / to (last 90 days). Figures: spend, cost per lead (with the lead count), cost per customer (CAC, with the customer count), return on spend (ROAS, e.g. "3.20×") and payback "–" with "Set the gross margin to see payback". | | |
-| 5.2 | Look at **By channel**. | One row per channel: spend from the ad accounts (Google → paid search, Meta / LinkedIn / TikTok → paid social) and from the spend entries (email, WhatsApp, SMS, social; other channels such as events show as **Other**), with leads, customers (leads won in the range), revenue (their won amount in INR), cost per lead, CAC, ROAS. | | |
-| 5.3 | In **Gross margin** type 40 and press **Save margin**. | "Gross margin saved."; the payback figure becomes "… months" with "At 40% gross margin", and each channel with customers and revenue gets a payback. Type 150 → "not valid". Empty it and save → payback goes back to "–". | | |
+| 5.1 | Analytics → Measure → tab **Costs and payback** (Owner of Lotus Retail). | Range from / to (last 90 days). Figures: spend, cost per lead (with the lead count), cost per customer (CAC, with the customer count), return on spend (ROAS, e.g. "3.20×") and payback in months with "No gross margin set: payback is on revenue". A line under the channel table says payback takes a new customer's won amount as 12 months of revenue (so it does not change with the range's length). | | |
+| 5.2 | Look at **By channel**. | One row per channel: spend from the ad accounts (Google → paid search, Meta / LinkedIn / TikTok → paid social) and from the spend entries (email, WhatsApp, SMS, social; other channels such as events show as **Other**), with **Spend from** (Ad sync / Entered), leads, customers (leads won in the range), revenue (their won amount in INR), cost per lead, CAC, ROAS. A figure that cannot be worked out shows "–" with its reason (e.g. "– no customers"). Below: **By ad platform** and **By ad campaign** (practice ad campaigns with their spend and the leads from their lead forms or linked campaign). | | |
+| 5.3 | In **Gross margin** type 40 and press **Save margin**. | "Gross margin saved."; the payback figure becomes "… months" with "At 40% gross margin", and each channel with customers and revenue gets a payback. Type 150 → "not valid". Empty it and save → payback goes back to revenue ("No gross margin set: payback is on revenue"). Change the range from 90 to 365 days: the payback of a channel with the same deal sizes and cost per customer stays the same. | | |
+| 5.4a | Choose a **Brand** (e.g. Lotus Home), then **All brands** again. | The figures narrow to that brand's leads, its ad accounts and the entered spend tied to its campaigns; then back to all. | | |
 | 5.4 | Change the range to a quiet month long ago. | **No spend or leads in this range**. A range longer than two years or with "from" after "to" is refused. | | |
-| 5.5 | **Export CSV**. | `marketing-costs-<from>-<to>.csv`: channel, currency, spend, leads, customers, revenue, cost_per_lead, cac, roas, payback_months, then the total; opens in a spreadsheet. | | |
+| 5.5 | **Export CSV**. | `marketing-costs-<from>-<to>.csv`: level, key, name, currency, spend, spend_source, leads, customers, revenue, cost_per_lead, cac, roas, payback_months — channel lines, ad platform lines, ad campaign lines, then the total; opens in a spreadsheet. | | |
 | 5.6 | Settings → Audit log, record types `attribution_settings` and `attribution_costs`. | update with before / after margin; export with the range. | | |
 | 5.7 | As the Viewer. | Sees the figures and can export; the margin shows as text with no **Save margin**. | | |
 | 5.8 | As the Agency user (Lotus Home only). | "Costs need budget access for every brand"; the API answers 403. | | |
@@ -125,7 +126,7 @@ Practice ad accounts (M20) stand in for live ads; their daily spend counts like 
 
 ## M28-06 · Offline conversions
 
-Make a small file `shop.csv` first (UTF-8):
+Offline sales are recorded only for people who have given **profiling consent** (latest record). Before the test, on each Lotus contact you use, set Consent → Profiling → Given (Contacts → the person → Consent). Make a small file `shop.csv` first (UTF-8):
 
 ```
 order id,email,phone,amount,currency,date
@@ -142,7 +143,9 @@ POS-1004,someone@example.com,,lots,INR,<yesterday>
 | 6.2 | Choose `shop.csv` (the name fills in as "shop") and press **Upload and match**. | "Matched 2 of 5 rows." The table: rows 5, matched 2, not matched 1, repeats 1, not usable 1. Card **Rows that could not be used**: "Row 5: amount is not a number". | | |
 | 6.3 | Open the first contact (Contacts → the person → timeline). | A **purchase** of ₹2,500.00 on the date of the file, channel offline. The second contact has ₹1,200.00. | | |
 | 6.4 | Upload the same file again. | "Matched 0 of 5 rows."; repeats 4 (each order id counts once, ever). No second purchase on the timelines. | | |
-| 6.5 | Add a contact with the email `nobody@example.com`, back on **Offline sales** press **Match again (1 waiting)**. | "Matched 1 of 1 waiting sales."; the first upload now shows matched 3, not matched 0; the new contact has the ₹900.00 purchase. | | |
+| 6.5 | Add a contact with the email `nobody@example.com` and give it profiling consent; back on **Offline sales** press **Match again (1 waiting)**. | "Matched 1 of 1 waiting sales."; the first upload now shows matched 3, not matched 0; the new contact has the ₹900.00 purchase. | | |
+| 6.5a | Withdraw profiling consent from another Lotus contact and upload a one-row file with a new order id and that contact's email. | The upload shows **No consent** 1 and matched 0; nothing is added to that person's timeline and nothing is sent to ads. | | |
+| 6.5b | Erase a contact who has an offline sale (Privacy → rights request → erasure). Database check (developer): that order's row in `attribution.offline_conversions`. | Status `erased`, no contact, no email or phone hash; the order still counts once (uploading it again is a repeat). | | |
 | 6.6 | Ads (practice): on a Google Ads practice account turn on conversions with **Paid**; make a lead for a contact with UTM source google (or a gclid), then upload a sale for that contact's email. | The upload shows **Sent to ads** 1; Ads → the account's conversions show a **Paid** conversion waiting; it goes out only when the person's consent allows it (otherwise "No consent"). Live ads stay off. | | |
 | 6.7 | A file without an "order id" or "amount" column; a file over 2 MB. | "The file needs a header line with at least the columns …"; the bigger file is refused before upload. | | |
 | 6.8 | API: `POST /v1/attribution/offline/uploads` with `{ "rows": [{ "orderId": "API-1", "emailSha256": "<sha256 of a lower-case email>", "amount": 4100 }] }` (signed in as Owner). | 201 with the counts; the upload shows **Via API**. | | |
@@ -157,7 +160,7 @@ POS-1004,someone@example.com,,lots,INR,<yesterday>
 
 | # | Steps | Expected result | Result | Notes |
 | --- | --- | --- | --- | --- |
-| 7.1 | Analytics → Measure → tab **CFO report** (Owner, WHIN-Finance not linked). | Period (last 90 days) and the line "Revenue: won deal amounts recorded in WHIN-MKT (WHIN-Finance is not linked)." Figures: spend, marketing revenue, ROAS, CAC (with customers), payback; the channel table; **How sure we are** with the latest mix model's return per channel and its 90% range (or "No mix model yet"), and lift tests that ended in the period with their verdict and range. | | |
+| 7.1 | Analytics → Measure → tab **CFO report** (Owner, WHIN-Finance not linked). | Period (last 90 days) and the line "Revenue: won deals and purchases recorded in WHIN-MKT, offline sales included (WHIN-Finance is not linked)." and a line "Won deals ₹… + purchases less refunds ₹…" (a purchase that is a won deal's own sale counted once) Figures: spend, marketing revenue, ROAS, CAC (with customers), payback; the channel table; **How sure we are** with the latest mix model's return per channel and its 90% range (or "No mix model yet"), and lift tests that ended in the period with their verdict and range. | | |
 | 7.2 | Change the period to cover the sample lift tests (about 60 to 30 days ago). | The two sample lift tests appear with **Lift proven** and their ranges. | | |
 | 7.3 | Settings → Integrations: link **WHIN-Finance** (practice). Back on the CFO report. | "Revenue: paid invoices from WHIN-Finance in the period…"; marketing revenue with "…% of <all paid invoices>" under it. | | |
 | 7.4 | Type a title "Board pack December" and press **Save a copy**. | "Copy saved. Its figures will not change." It is listed under **Saved copies**. | | |

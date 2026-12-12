@@ -280,6 +280,7 @@ export function MixTab(props: MeasureProps) {
           </KpiStrip>
           <Card title={t("attribution.mix.channels")} titleAs="h2">
             <p className="muted">{t("attribution.mix.channelsHelp")}</p>
+            <p className="muted">{t("attribution.mix.intervalLimits")}</p>
             <DataGrid
               label={t("attribution.mix.channels")}
               columns={columns}

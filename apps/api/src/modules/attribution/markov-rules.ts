@@ -115,11 +115,14 @@ export type Readiness =
   | { status: 'ready'; confidence: 'early' | 'normal' }
   | { status: 'not_enough_data'; missing: { what: 'converting' | 'non_converting' | 'keys'; have: number; need: number }[] };
 
-/** Whether the paths are enough to learn from (WD-400). */
-export function readiness(paths: readonly Path[]): Readiness {
+/**
+ * Whether the paths are enough to learn from (WD-400). `notKeys`: placeholder keys (no campaign, no
+ * touchpoint) that are not a real campaign or channel and do not count towards the keys needed.
+ */
+export function readiness(paths: readonly Path[], notKeys: readonly string[] = []): Readiness {
   const converting = paths.filter((path) => path.converted).length;
   const nonConverting = paths.length - converting;
-  const keys = new Set(paths.flatMap((path) => path.keys)).size;
+  const keys = new Set(paths.flatMap((path) => path.keys).filter((key) => !notKeys.includes(key))).size;
   const missing: { what: 'converting' | 'non_converting' | 'keys'; have: number; need: number }[] = [];
   if (converting < MIN_CONVERTING) missing.push({ what: 'converting', have: converting, need: MIN_CONVERTING });
   if (nonConverting < MIN_NON_CONVERTING) missing.push({ what: 'non_converting', have: nonConverting, need: MIN_NON_CONVERTING });

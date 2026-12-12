@@ -83,6 +83,9 @@ export class OpportunitiesService {
 
   private view(row: OppRow, names: Names, company: CompanyContext) {
     const moneyVisible = can(company, 'budget:view');
+    // Review fix (WD-404): who the deal is with (the person, and the lead's title, which usually
+    // names them) only with contacts:view, as in the lead ROI report.
+    const peopleVisible = can(company, 'contacts:view');
     return {
       id: row.id,
       name: row.name,
@@ -94,9 +97,9 @@ export class OpportunitiesService {
       brandId: row.brand_id,
       brandName: row.brand_id ? (names.brands.get(row.brand_id) ?? null) : null,
       leadId: row.lead_id,
-      leadTitle: row.lead_id ? (names.leads.get(row.lead_id) ?? null) : null,
+      leadTitle: row.lead_id && peopleVisible ? (names.leads.get(row.lead_id) ?? null) : null,
       contactId: row.contact_id,
-      contactName: row.contact_id ? names.contacts.get(row.contact_id) || null : null,
+      contactName: row.contact_id && peopleVisible ? names.contacts.get(row.contact_id) || null : null,
       accountId: row.account_id,
       accountName: row.account_id ? (names.accounts.get(row.account_id) ?? null) : null,
       openedAt: row.opened_at.toISOString(),
@@ -145,7 +148,7 @@ export class OpportunitiesService {
         canEdit,
         canSync: can(company, 'integrations:manage') && company.brandIds === null,
         moneyVisible: can(company, 'budget:view'),
-        options: { leads: leads.map((row) => ({ id: row.id, title: row.title, contactName: row.name, stage: row.stage })), accounts },
+        options: { leads: leads.map((row) => ({ id: row.id, title: row.title, contactName: can(company, 'contacts:view') ? row.name : null, stage: row.stage })), accounts },
       };
     });
   }

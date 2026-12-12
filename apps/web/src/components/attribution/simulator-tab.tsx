@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
 import type { BudgetScenario, SimForecast, SimOverview } from '@/lib/attribution';
 import type { MeasureProps } from './measure-home';
-import { moneyText, useBandText, useChannelName } from './measure-bits';
+import { moneyText, ratioText, useBandText, useChannelName } from './measure-bits';
 
 type Row = { key: string; weeklyMean: number; weeklyMax: number; limit: number };
 
@@ -49,6 +49,11 @@ export function SimulatorTab(props: MeasureProps & { onOpenMix: () => void }) {
   const ready = data?.status === 'ready' ? data : null;
   const currency = ready?.currency ?? '';
   const money = (value: number) => moneyText(value, currency, props.grouping);
+  /** A change in money with its sign ("+1,200", "−300"). */
+  const signed = (value: number) => {
+    if (value === 0) return money(0);
+    return (value > 0 ? '+' : '−') + money(Math.abs(value));
+  };
   const budget = (): Record<string, number> | null => {
     const out: Record<string, number> = {};
     for (const [key, text] of Object.entries(inputs)) {
@@ -143,6 +148,7 @@ export function SimulatorTab(props: MeasureProps & { onOpenMix: () => void }) {
               value={<bdi className="ltr">{forecast ? money(forecast.expected.total.mean) : '–'}</bdi>}
               unit={forecast ? band(forecast.expected.total, money) : t('attribution.sim.kpi.planHelp')}
             />
+            <KpiCard label={t('attribution.sim.kpi.bestVs')} value={<bdi className="ltr">{signed(ready.best.vsCurrent.mean)}</bdi>} unit={<bdi className="ltr">{band(ready.best.vsCurrent, signed)}</bdi>} />
             <KpiCard label={t('attribution.sim.kpi.baseline')} value={<bdi className="ltr">{money(ready.baseline.mean)}</bdi>} unit={t('attribution.sim.kpi.baselineHelp')} />
           </KpiStrip>
           <Card
@@ -198,6 +204,14 @@ export function SimulatorTab(props: MeasureProps & { onOpenMix: () => void }) {
           </Card>
           {forecast && (
             <Card title={t('attribution.sim.resultTitle')} titleAs="h2">
+              <ul className="muted">
+                <li>
+                  {t('attribution.sim.vsCurrent')}: <bdi className="ltr">{band(forecast.vsCurrent, signed)}</bdi>
+                </li>
+                <li>
+                  {t('attribution.sim.roi')}: <bdi className="ltr">{band(forecast.roi, ratioText)}</bdi>
+                </li>
+              </ul>
               <DataGrid label={t('attribution.sim.resultTitle')} columns={columns} rows={ready.channels} rowKey={(row) => row.key} />
             </Card>
           )}

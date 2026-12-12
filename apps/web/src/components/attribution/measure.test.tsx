@@ -65,6 +65,8 @@ describe('Analytics › Measure › Mix model (M28-02)', () => {
     expect(screen.getAllByText('Email').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Google Ads').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/3\.07.*2\.77.*3\.39/).length).toBeGreaterThan(0);
+    // The ranges say what they leave out (carry-over and saturation are fixed).
+    expect(screen.getByText(/not how long it carries over or where it saturates/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try with practice data' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/v1/attribution/mmm/runs') && (init as RequestInit | undefined)?.method === 'POST')).toBe(true));
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
@@ -103,14 +105,14 @@ const sim: SimOverview = {
     { key: 'paid_search', weeklyMean: 9000, weeklyMax: 12000, limit: 18000 },
   ],
   baseline: band(20000),
-  current: { budget: { email: 4000, paid_search: 9000 }, total: 13000, expected: { total: band(30000), perChannel: [{ key: 'email', ...band(12000) }, { key: 'paid_search', ...band(18000) }] } },
-  best: { budget: { email: 6000, paid_search: 7000 }, total: 13000, expected: { total: band(33000), perChannel: [{ key: 'email', ...band(16000) }, { key: 'paid_search', ...band(17000) }] } },
+  current: { budget: { email: 4000, paid_search: 9000 }, total: 13000, expected: { total: band(30000), perChannel: [{ key: 'email', ...band(12000) }, { key: 'paid_search', ...band(18000) }] }, vsCurrent: { mean: 0, low: 0, high: 0 }, roi: { mean: 2.31, low: 2.1, high: 2.5 } },
+  best: { budget: { email: 6000, paid_search: 7000 }, total: 13000, expected: { total: band(33000), perChannel: [{ key: 'email', ...band(16000) }, { key: 'paid_search', ...band(17000) }] }, vsCurrent: { mean: 3000, low: 1200, high: 4800 }, roi: { mean: 2.54, low: 2.3, high: 2.8 } },
   scenarios: [],
 };
 
 describe('Analytics › Measure › Budget simulator (M28-08)', () => {
   it('forecasts a typed budget, flags amounts beyond the data and saves it as a scenario', async () => {
-    const forecast: SimForecast = { runId: 'r1', currency: 'INR', budget: { email: 20000, paid_search: 9000 }, total: 29000, expected: { total: band(35000), perChannel: [{ key: 'email', ...band(17000) }, { key: 'paid_search', ...band(18000) }] }, beyond: ['email'], best: sim.best };
+    const forecast: SimForecast = { runId: 'r1', currency: 'INR', budget: { email: 20000, paid_search: 9000 }, total: 29000, expected: { total: band(35000), perChannel: [{ key: 'email', ...band(17000) }, { key: 'paid_search', ...band(18000) }] }, vsCurrent: { mean: 5000, low: -400, high: 9800 }, roi: { mean: 1.21, low: 1.05, high: 1.37 }, beyond: ['email'], best: (sim as Extract<SimOverview, { status: 'ready' }>).best };
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).endsWith('/forecast')) return answer(200, forecast);
       if (String(url).endsWith('/scenarios')) return answer(201, { id: 's1', name: 'More email', runId: 'r1', source: 'practice', currency: 'INR', budget: forecast.budget, weeklyTotal: 29000, expected: forecast.expected, createdBy: 'Asha Rao', createdAt: '2026-12-02T10:00:00Z', current: true });
@@ -123,6 +125,10 @@ describe('Analytics › Measure › Budget simulator (M28-08)', () => {
     fireEvent.change(email, { target: { value: '20000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
     expect(await screen.findByText(/Beyond what the data has seen/)).toBeTruthy();
+    // Change vs the current split and the return per 1 spent, each with its 90% range.
+    expect(screen.getByText(/Change a week against the current split/)).toBeTruthy();
+    expect(screen.getByText(/\+₹5,000 \(−₹400 – \+₹9,800\)|\+.*5,000.*−.*400.*\+.*9,800/)).toBeTruthy();
+    expect(screen.getByText('1.21× (1.05× – 1.37×)')).toBeTruthy();
     const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/forecast'))!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ source: 'practice', budget: { email: 20000, paid_search: 9000 } });
     fireEvent.click(screen.getByRole('button', { name: 'Save as scenario' }));
@@ -248,14 +254,24 @@ describe('Analytics › Measure › B2B pipeline (M28-04)', () => {
   });
 });
 
+const reasonsNone = { cpl: null, cac: null, roas: null, payback: null };
 const costs: CostsReport = {
   from: '2026-09-14',
   to: '2026-12-12',
   currency: 'INR',
+  brandId: null,
+  brands: [{ id: 'b1', name: 'Lotus Home' }],
   grossMarginPct: null,
+  paybackBasis: 'revenue',
+  paybackValueMonths: 12,
   canEditMargin: true,
-  rows: [{ key: 'email', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null }],
-  total: { key: 'total', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null },
+  rows: [
+    { key: 'email', spend: '1000.00', spendSources: ['entered'], leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: '2.0', reasons: reasonsNone },
+    { key: 'events', spend: '250.00', spendSources: ['entered'], leads: 0, customers: 0, revenue: '0.00', cpl: null, cac: null, roas: '0.00', paybackMonths: null, reasons: { cpl: 'no_leads', cac: 'no_customers', roas: null, payback: 'no_customers' } },
+  ],
+  platforms: [{ key: 'google', spend: '300.00', spendSources: ['ad_sync'], leads: 1, customers: 1, revenue: '1200.00', cpl: '300.00', cac: '300.00', roas: '4.00', paybackMonths: '3.0', reasons: reasonsNone }],
+  adCampaigns: [{ key: 'ac1', name: 'Search · Brand', platform: 'google', spend: '300.00', spendSources: ['ad_sync'], leads: 1, customers: 1, revenue: '1200.00', cpl: '300.00', cac: '300.00', roas: '4.00', paybackMonths: '3.0', reasons: reasonsNone }],
+  total: { key: 'total', spend: '1550.00', spendSources: ['ad_sync', 'entered'], leads: 11, customers: 3, revenue: '7200.00', cpl: '140.91', cac: '516.67', roas: '4.65', paybackMonths: '2.6', reasons: reasonsNone },
 };
 
 describe('Analytics › Measure › Costs and payback (M28-05)', () => {
@@ -264,7 +280,14 @@ describe('Analytics › Measure › Costs and payback (M28-05)', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <MeasureHome {...props} initialTab="costs" />);
     expect((await screen.findAllByText('6.00×')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Set the gross margin to see payback').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('No gross margin set: payback is on revenue').length).toBeGreaterThan(0);
+    // By ad platform and by ad campaign, where the spend came from, and why a figure is "–".
+    expect(screen.getByRole('heading', { name: 'By ad platform' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'By ad campaign' })).toBeTruthy();
+    expect(screen.getAllByText(/no customers/).length).toBeGreaterThan(0);
+    // A brand narrows the report.
+    fireEvent.change(screen.getByLabelText('Brand'), { target: { value: 'b1' } });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('brandId=b1'))).toBe(true));
     fireEvent.change(screen.getByLabelText('Gross margin (%)'), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save margin' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')).toBe(true));
@@ -281,7 +304,7 @@ describe('Analytics › Measure › Costs and payback (M28-05)', () => {
   });
 });
 
-const offlineUpload: OfflineUpload = { id: 'u1', name: 'shop', via: 'csv', rows: 5, matched: 2, unmatched: 1, duplicates: 1, invalid: 1, queuedForAds: 1, problems: [{ row: 5, code: 'amount' }], createdBy: 'Asha Rao', createdAt: '2026-12-10T10:00:00Z' };
+const offlineUpload: OfflineUpload = { id: 'u1', name: 'shop', via: 'csv', rows: 5, matched: 2, noConsent: 0, unmatched: 1, duplicates: 1, invalid: 1, queuedForAds: 1, problems: [{ row: 5, code: 'amount' }], createdBy: 'Asha Rao', createdAt: '2026-12-10T10:00:00Z' };
 
 describe('Analytics › Measure › Offline sales (M28-06)', () => {
   it('uploads a CSV file, shows the counts and the rows that could not be used, and matches again', async () => {
@@ -303,6 +326,7 @@ describe('Analytics › Measure › Offline sales (M28-06)', () => {
     await waitFor(() => expect((screen.getByLabelText('Upload name') as HTMLInputElement).value).toBe('shop'));
     fireEvent.click(screen.getByRole('button', { name: 'Upload and match' }));
     expect(await screen.findByText('Row 5: amount is not a number')).toBeTruthy();
+    expect(screen.getAllByText('No consent').length).toBeGreaterThan(0);
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'shop', csv });
     fireEvent.click(await screen.findByRole('button', { name: 'Match again (1 waiting)' }));
@@ -324,6 +348,7 @@ const cfoReport: CfoReport = {
   currency: 'INR',
   revenueSource: 'mkt',
   revenueNote: 'mkt_revenue',
+  mktRevenue: { wonDeals: '5000.00', purchases: '1000.00' },
   headline: { spend: '1000.00', revenue: '6000.00', totalRevenue: null, marketingShare: null, roas: '6.00', leads: 10, customers: 2, cac: '500.00', paybackMonths: null, grossMarginPct: null },
   channels: [{ key: 'email', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null }],
   mmm: { finishedAt: '2026-12-01T10:00:05Z', source: 'company', weeks: 104, channels: [{ key: 'email', roi: { mean: 3.07, low: 2.77, high: 3.39 }, share: 0.25 }] },
@@ -340,7 +365,8 @@ describe('Analytics › Measure › CFO report (M28-07)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <MeasureHome {...props} initialTab="cfo" />);
-    expect(await screen.findByText('Revenue: won deal amounts recorded in WHIN-MKT (WHIN-Finance is not linked).')).toBeTruthy();
+    expect(await screen.findByText('Revenue: won deals and purchases recorded in WHIN-MKT, offline sales included (WHIN-Finance is not linked).')).toBeTruthy();
+    expect(screen.getByText(/^Won deals .*5,000\.00 \+ purchases less refunds .*1,000\.00/)).toBeTruthy();
     expect(screen.getAllByText('6.00×').length).toBeGreaterThan(0);
     expect(screen.getByText('3.07 (2.77 to 3.39)')).toBeTruthy();
     expect(screen.getByText(/Diwali holdout/)).toBeTruthy();
@@ -352,10 +378,11 @@ describe('Analytics › Measure › CFO report (M28-07)', () => {
   });
 
   it('says where revenue came from when WHIN-Finance is linked (Arabic), without a save card for viewers', async () => {
-    const finance: CfoReport = { ...cfoReport, revenueSource: 'finance', revenueNote: null, headline: { ...cfoReport.headline, totalRevenue: '20000.00', marketingShare: '30.0' } };
+    const finance: CfoReport = { ...cfoReport, revenueSource: 'finance', revenueNote: 'finance_partial', mktRevenue: null, headline: { ...cfoReport.headline, totalRevenue: '20000.00', marketingShare: '30.0' } };
     vi.stubGlobal('fetch', vi.fn(async () => answer(200, { report: finance, saved: [], canSave: false } satisfies CfoPreview)));
     renderIn('ar', <MeasureHome {...props} initialTab="cfo" />);
     expect(await screen.findByText('الإيراد: الفواتير المدفوعة من WHIN-Finance في الفترة؛ وإيراد التسويق هو الجزء المرتبط بعميل محتمل.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'حفظ نسخة' })).toBeNull();
+    expect(screen.getByText('لدى WHIN-Finance فواتير أكثر مما يقرأه تقرير واحد (2,000): قد يكون الإيراد أقل من الحقيقي.')).toBeTruthy();
   });
 });

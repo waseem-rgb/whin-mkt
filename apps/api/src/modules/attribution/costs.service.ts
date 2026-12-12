@@ -1,10 +1,15 @@
-// M28-05: what marketing costs per result, by channel (WD-405). Spend comes from the ad platforms'
-// daily figures (practice ads while live ads are off) and the other actual spend entries (synced ad
-// entries left out, they are the same money), in the company currency. Results come from the leads:
-// leads created in the range, customers = leads won in the range, revenue = their won amounts.
-//  - CPL = spend ÷ leads; CAC = spend ÷ customers; ROAS = revenue ÷ spend;
-//  - payback (months) = CAC ÷ (gross margin × monthly revenue per customer), where monthly revenue
-//    per customer = revenue ÷ customers ÷ months in the range; only when a gross margin is set.
+// M28-05: what marketing costs per result (WD-405), by channel, by ad platform and by ad campaign.
+// Spend comes from the ad platforms' daily figures (practice ads while live ads are off; source "ad
+// sync") and the other actual spend entries (source "entered"; synced ad entries left out, they are
+// the same money), in the company currency. Results come from the leads: leads created in the range,
+// customers = leads won in the range, revenue = their won amounts.
+//  - CPL = spend ÷ leads; CAC = spend ÷ customers; ROAS = revenue ÷ spend; a figure that cannot be
+//    worked out is null with a reason (no spend, no leads, no customers, no revenue);
+//  - payback (months) = CAC ÷ (gross margin × average monthly revenue per new customer), where a new
+//    customer's won amount is taken as 12 months of revenue (so the length of the range does not
+//    change it); without a gross margin the revenue itself is used and the report says so.
+//  - A brand narrows everything: its leads, its ad accounts and the entered spend tied to one of
+//    its campaigns.
 // Company-wide money: analytics:view + budget:view and every brand. The gross margin is a company
 // setting (company:edit, audited). The CSV export is audited.
 import { Inject, Injectable } from '@nestjs/common';
@@ -12,13 +17,19 @@ import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { csvCell } from '../../security/csv-cell.js';
+import type { AdPlatform } from '../ads/ads-rules.js';
+import { cameFrom } from '../ads/ads-conversion-rules.js';
 import { channelOfLead } from '../analytics/touchpoints.js';
 import { AuditService } from '../audit/audit.service.js';
-import { objectWithOnly } from '../contacts/contact-input.js';
+import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 731;
+const MAX_AD_CAMPAIGNS = 200;
+/** A new customer's won amount counts as this many months of revenue for payback (WD-405). */
+export const PAYBACK_VALUE_MONTHS = 12;
+const PLATFORMS: AdPlatform[] = ['google', 'meta', 'linkedin', 'tiktok'];
 /** Ad platforms and spend-entry channels → the lead channel they pay for (WD-405). */
 export const SPEND_CHANNEL: Record<string, string> = {
   ads_google: 'paid_search',
@@ -31,10 +42,39 @@ export const SPEND_CHANNEL: Record<string, string> = {
   social: 'social',
 };
 
-type Totals = { spend: number; leads: number; customers: number; revenue: number };
+export type CostTotals = { spend: number; adSpend: number; enteredSpend: number; leads: number; customers: number; revenue: number };
+export type CostReason = 'no_spend' | 'no_leads' | 'no_customers' | 'no_revenue';
+export type SpendSource = 'ad_sync' | 'entered';
 
 const money = (value: number) => value.toFixed(2);
-const ratio = (top: number, bottom: number, digits = 2) => (bottom > 0 ? (top / bottom).toFixed(digits) : null);
+const empty = (): CostTotals => ({ spend: 0, adSpend: 0, enteredSpend: 0, leads: 0, customers: 0, revenue: 0 });
+
+/**
+ * The figures of one row: CPL, CAC, ROAS and payback, each null with a reason when it cannot be
+ * worked out. Payback does not depend on the range's length: CAC ÷ (margin × won amount per new
+ * customer ÷ 12); without a margin (null) the revenue itself is used.
+ */
+export function costFigures(totals: CostTotals, margin: number | null) {
+  const share = margin ?? 1;
+  const noSpend = totals.spend <= 0;
+  const cpl = noSpend || totals.leads === 0 ? null : totals.spend / totals.leads;
+  const cac = noSpend || totals.customers === 0 ? null : totals.spend / totals.customers;
+  const monthly = totals.customers > 0 ? totals.revenue / totals.customers / PAYBACK_VALUE_MONTHS : 0;
+  const payback = cac !== null && monthly * share > 0 ? cac / (monthly * share) : null;
+  const reasons: { cpl: CostReason | null; cac: CostReason | null; roas: CostReason | null; payback: CostReason | null } = {
+    cpl: cpl !== null ? null : noSpend ? 'no_spend' : 'no_leads',
+    cac: cac !== null ? null : noSpend ? 'no_spend' : 'no_customers',
+    roas: noSpend ? 'no_spend' : null,
+    payback: payback !== null ? null : noSpend ? 'no_spend' : totals.customers === 0 ? 'no_customers' : 'no_revenue',
+  };
+  return {
+    cpl: cpl === null ? null : money(cpl),
+    cac: cac === null ? null : money(cac),
+    roas: noSpend ? null : (totals.revenue / totals.spend).toFixed(2),
+    paybackMonths: payback === null ? null : payback.toFixed(1),
+    reasons,
+  };
+}
 
 @Injectable()
 export class CostsService {
@@ -65,76 +105,109 @@ export class CostsService {
          FROM tenant.companies c WHERE c.id = app.current_tenant_id()`,
     )).rows[0]!;
     const { from, to } = CostsService.range(query, info.today);
+    const brands = (await client.query<{ id: string; name: string }>(`SELECT id, name FROM tenant.brands WHERE status = 'active' ORDER BY name`)).rows;
+    const brandId = query.brandId === undefined || query.brandId === '' || query.brandId === null ? null : query.brandId;
+    if (brandId !== null && (!isUuid(brandId) || !brands.some((brand) => brand.id === brandId))) throw ApiError.invalidFields([{ field: 'brandId', code: 'invalid_choice' }]);
     const tz = info.time_zone.replace(/'/g, '');
-    const spend = (
-      await client.query<{ channel: string; amount: string }>(
-        `SELECT 'ads_' || a.platform AS channel, sum(d.spend)::text AS amount
+    const adSpend = (
+      await client.query<{ id: string; name: string; external_id: string; campaign_id: string | null; platform: AdPlatform; amount: string }>(
+        `SELECT c.id, c.name, c.external_id, c.campaign_id, a.platform, sum(d.spend)::text AS amount
            FROM ads.campaign_days d JOIN ads.campaigns c ON c.id = d.ad_campaign_id JOIN ads.accounts a ON a.id = c.account_id
-          WHERE d.currency = $1 AND d.day BETWEEN $2::date AND $3::date GROUP BY 1
-         UNION ALL
-         SELECT coalesce(e.channel, 'other'), sum(e.amount)::text FROM spend.entries e
-          WHERE NOT e.removed AND e.status = 'actual' AND e.ads_campaign_id IS NULL AND e.currency = $1 AND e.entry_date BETWEEN $2::date AND $3::date GROUP BY 1`,
-        [info.currency, from, to],
+          WHERE d.currency = $1 AND d.day BETWEEN $2::date AND $3::date AND ($4::uuid IS NULL OR a.brand_id = $4)
+          GROUP BY c.id, a.platform`,
+        [info.currency, from, to, brandId],
+      )
+    ).rows;
+    const entered = (
+      await client.query<{ channel: string; amount: string }>(
+        `SELECT coalesce(e.channel, 'other') AS channel, sum(e.amount)::text AS amount FROM spend.entries e
+          WHERE NOT e.removed AND e.status = 'actual' AND e.ads_campaign_id IS NULL AND e.currency = $1 AND e.entry_date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR e.campaign_id IN (SELECT id FROM campaigns.campaigns WHERE brand_id = $4))
+          GROUP BY 1`,
+        [info.currency, from, to, brandId],
       )
     ).rows;
     const leads = (
-      await client.query<{ source: string; channel: string | null; medium: string | null; utm_source: string | null; created: boolean; won: boolean; amount: string | null }>(
-        `SELECT r.source, r.channel, r.utm->>'utm_medium' AS medium, r.utm->>'utm_source' AS utm_source,
+      await client.query<{ source: string; channel: string | null; medium: string | null; utm_source: string | null; click_ids: Record<string, string> | null; ad_platform: string | null; ad_campaign: string | null; campaign_id: string | null; created: boolean; won: boolean; amount: string | null }>(
+        `SELECT r.source, r.channel, r.utm->>'utm_medium' AS medium, r.utm->>'utm_source' AS utm_source, r.click_ids, r.ad->>'platform' AS ad_platform, r.ad->>'campaignId' AS ad_campaign, r.campaign_id,
                 (r.created_at AT TIME ZONE '${tz}')::date BETWEEN $2::date AND $3::date AS created,
                 (r.status = 'won' AND r.closed_at IS NOT NULL AND (r.closed_at AT TIME ZONE '${tz}')::date BETWEEN $2::date AND $3::date) AS won,
                 CASE WHEN r.won_currency = $1 THEN r.won_amount::text END AS amount
            FROM pipeline.records r
-          WHERE r.kind = 'lead' AND ((r.created_at AT TIME ZONE '${tz}')::date BETWEEN $2::date AND $3::date
+          WHERE r.kind = 'lead' AND ($4::uuid IS NULL OR r.brand_id = $4) AND ((r.created_at AT TIME ZONE '${tz}')::date BETWEEN $2::date AND $3::date
              OR (r.status = 'won' AND r.closed_at IS NOT NULL AND (r.closed_at AT TIME ZONE '${tz}')::date BETWEEN $2::date AND $3::date))`,
-        [info.currency, from, to],
+        [info.currency, from, to, brandId],
       )
     ).rows;
-    const rows = new Map<string, Totals>();
-    const row = (key: string) => {
-      const found = rows.get(key) ?? { spend: 0, leads: 0, customers: 0, revenue: 0 };
-      rows.set(key, found);
-      return found;
+    const group = () => {
+      const map = new Map<string, CostTotals>();
+      return { map, at: (key: string) => map.get(key) ?? map.set(key, empty()).get(key)! };
     };
-    for (const item of spend) row(SPEND_CHANNEL[item.channel] ?? 'other').spend += Number(item.amount);
-    for (const lead of leads) {
-      const target = row(channelOfLead(lead.source, lead.channel, lead.medium, lead.utm_source));
+    const channels = group();
+    const platforms = group();
+    const campaigns = group();
+    const addSpend = (target: CostTotals, amount: number, source: SpendSource) => {
+      target.spend += amount;
+      if (source === 'ad_sync') target.adSpend += amount;
+      else target.enteredSpend += amount;
+    };
+    for (const item of adSpend) {
+      const amount = Number(item.amount);
+      addSpend(channels.at(SPEND_CHANNEL[`ads_${item.platform}`] ?? 'other'), amount, 'ad_sync');
+      addSpend(platforms.at(item.platform), amount, 'ad_sync');
+      addSpend(campaigns.at(item.id), amount, 'ad_sync');
+    }
+    for (const item of entered) addSpend(channels.at(SPEND_CHANNEL[item.channel] ?? 'other'), Number(item.amount), 'entered');
+    const addResult = (target: CostTotals, lead: (typeof leads)[number]) => {
       if (lead.created) target.leads += 1;
       if (lead.won) {
         target.customers += 1;
         target.revenue += Number(lead.amount ?? 0);
       }
-    }
-    const months = Math.max(1, ((Date.parse(to) - Date.parse(from)) / DAY_MS + 1) / 30.4375);
-    const margin = info.margin === null ? null : Number(info.margin) / 100;
-    const view = (key: string, totals: Totals) => {
-      const cac = totals.customers > 0 ? totals.spend / totals.customers : null;
-      const monthly = totals.customers > 0 ? totals.revenue / totals.customers / months : null;
-      const payback = cac !== null && monthly !== null && margin !== null && monthly * margin > 0 ? cac / (monthly * margin) : null;
-      return {
-        key,
-        spend: money(totals.spend),
-        leads: totals.leads,
-        customers: totals.customers,
-        revenue: money(totals.revenue),
-        cpl: ratio(totals.spend, totals.leads),
-        cac: cac === null ? null : money(cac),
-        roas: ratio(totals.revenue, totals.spend),
-        paybackMonths: payback === null ? null : payback.toFixed(1),
-      };
     };
-    const all = [...rows.values()].reduce((sum, item) => ({ spend: sum.spend + item.spend, leads: sum.leads + item.leads, customers: sum.customers + item.customers, revenue: sum.revenue + item.revenue }), { spend: 0, leads: 0, customers: 0, revenue: 0 });
+    for (const lead of leads) {
+      addResult(channels.at(channelOfLead(lead.source, lead.channel, lead.medium, lead.utm_source)), lead);
+      const signals = { clickIds: lead.click_ids ?? {}, adPlatform: lead.ad_platform, utmSource: lead.utm_source };
+      for (const platform of PLATFORMS) if (cameFrom(signals, platform)) addResult(platforms.at(platform), lead);
+      // An ad campaign's leads: its lead-form leads, and the leads of the campaign it is mapped to.
+      for (const campaign of adSpend) {
+        if ((lead.ad_campaign !== null && lead.ad_platform === campaign.platform && lead.ad_campaign === campaign.external_id) || (campaign.campaign_id !== null && lead.campaign_id === campaign.campaign_id)) addResult(campaigns.at(campaign.id), lead);
+      }
+    }
+    const margin = info.margin === null ? null : Number(info.margin) / 100;
+    const view = (key: string, totals: CostTotals) => {
+      const sources: SpendSource[] = [];
+      if (totals.adSpend > 0) sources.push('ad_sync');
+      if (totals.enteredSpend > 0) sources.push('entered');
+      return { key, spend: money(totals.spend), spendSources: sources, leads: totals.leads, customers: totals.customers, revenue: money(totals.revenue), ...costFigures(totals, margin) };
+    };
+    const shown = (totals: CostTotals) => totals.spend > 0 || totals.leads > 0 || totals.customers > 0;
+    const order = ([, a]: [string, CostTotals], [, b]: [string, CostTotals]) => b.spend - a.spend || b.revenue - a.revenue;
+    const all = [...channels.map.values()].reduce((sum, item) => ({ spend: sum.spend + item.spend, adSpend: sum.adSpend + item.adSpend, enteredSpend: sum.enteredSpend + item.enteredSpend, leads: sum.leads + item.leads, customers: sum.customers + item.customers, revenue: sum.revenue + item.revenue }), empty());
+    const campaignInfo = new Map(adSpend.map((item) => [item.id, item]));
     return {
       from,
       to,
       currency: info.currency,
+      brandId: brandId as string | null,
+      brands,
       grossMarginPct: info.margin === null ? null : Number(info.margin),
+      /** What payback is worked out on: the gross margin, or (none set) the revenue itself. */
+      paybackBasis: (margin === null ? 'revenue' : 'margin') as 'revenue' | 'margin',
+      paybackValueMonths: PAYBACK_VALUE_MONTHS,
       canEditMargin: can(company, 'company:edit'),
-      rows: [...rows.entries()].filter(([, totals]) => totals.spend > 0 || totals.leads > 0 || totals.customers > 0).sort(([, a], [, b]) => b.spend - a.spend || b.revenue - a.revenue).map(([key, totals]) => view(key, totals)),
+      rows: [...channels.map.entries()].filter(([, totals]) => shown(totals)).sort(order).map(([key, totals]) => view(key, totals)),
+      platforms: [...platforms.map.entries()].filter(([, totals]) => shown(totals)).sort(order).map(([key, totals]) => view(key, totals)),
+      adCampaigns: [...campaigns.map.entries()]
+        .filter(([, totals]) => shown(totals))
+        .sort(order)
+        .slice(0, MAX_AD_CAMPAIGNS)
+        .map(([key, totals]) => ({ ...view(key, totals), name: campaignInfo.get(key)!.name, platform: campaignInfo.get(key)!.platform })),
       total: view('total', all),
     };
   }
 
-  /** GET /v1/attribution/costs?from&to (default the last 90 days). */
+  /** GET /v1/attribution/costs?from&to&brandId (default the last 90 days, every brand). */
   async costs(company: CompanyContext, query: Record<string, unknown>) {
     CostsService.check(company);
     return this.database.inTenant(company.tenantId, (client) => this.build(client, company, query));
@@ -145,9 +218,17 @@ export class CostsService {
     CostsService.check(company);
     return this.database.inTenant(company.tenantId, async (client) => {
       const report = await this.build(client, company, query);
-      const header = ['channel', 'currency', 'spend', 'leads', 'customers', 'revenue', 'cost_per_lead', 'cac', 'roas', 'payback_months'];
-      const lines = [header.join(','), ...[...report.rows, report.total].map((item) => [item.key, report.currency, item.spend, item.leads, item.customers, item.revenue, item.cpl ?? '', item.cac ?? '', item.roas ?? '', item.paybackMonths ?? ''].map((value) => csvCell(value)).join(','))];
-      await this.audit.record(client, { action: 'export', record: { type: 'attribution_costs', id: null, label: `${report.from}..${report.to}` }, after: { from: report.from, to: report.to, rows: report.rows.length } });
+      const header = ['level', 'key', 'name', 'currency', 'spend', 'spend_source', 'leads', 'customers', 'revenue', 'cost_per_lead', 'cac', 'roas', 'payback_months'];
+      type Line = (typeof report.rows)[number];
+      const line = (level: string, item: Line, name = '') => [level, item.key, name, report.currency, item.spend, item.spendSources.join('+'), item.leads, item.customers, item.revenue, item.cpl ?? '', item.cac ?? '', item.roas ?? '', item.paybackMonths ?? ''].map((value) => csvCell(value)).join(',');
+      const lines = [
+        header.join(','),
+        ...report.rows.map((item) => line('channel', item)),
+        ...report.platforms.map((item) => line('ad_platform', item)),
+        ...report.adCampaigns.map((item) => line('ad_campaign', item, item.name)),
+        line('total', report.total),
+      ];
+      await this.audit.record(client, { action: 'export', record: { type: 'attribution_costs', id: null, label: `${report.from}..${report.to}` }, after: { from: report.from, to: report.to, brandId: report.brandId, rows: report.rows.length + report.platforms.length + report.adCampaigns.length } });
       return { csv: `﻿${lines.join('\r\n')}\r\n`, filename: `marketing-costs-${report.from}-${report.to}.csv` };
     });
   }

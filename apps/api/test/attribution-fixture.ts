@@ -69,6 +69,11 @@ export class AttributionFixture {
     return id;
   }
 
+  /** A profiling consent record (latest wins) for a person. */
+  consent(client: pg.Client, contactId: string, status: 'given' | 'withdrawn', at: Date = new Date(this.now - DAY_MS)) {
+    return client.query(`INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at) VALUES ($1, $2, 'profiling', $3, 'manual', $4)`, [this.tenantId, contactId, status, at]);
+  }
+
   pageView(client: pg.Client, brandId: string, contactId: string, at: Date, utm: Record<string, string>, campaignId: string | null = null) {
     return client.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, channel, summary, source) VALUES ($1, $2, 'page_view', $3, 'web', $4, 'test')`, [
       this.tenantId,

@@ -3,10 +3,12 @@
 // copies stay as they were; CSV export; audit; company-wide money only.
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttributionFixture } from '../../../test/attribution-fixture.js';
 import { AGENCY, LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
+import type { FinanceLink } from '../integrations/link-types.js';
+import { IntegrationsService } from '../integrations/integrations.service.js';
 
 describe('M28-07 one-click CFO report', () => {
   let app: INestApplication;
@@ -20,6 +22,7 @@ describe('M28-07 one-click CFO report', () => {
   let range: string;
   let wonEmail: string;
   let wonLead: string;
+  let wonPerson: string;
   let financeBefore: { id: string; status: string } | undefined;
   const saved: string[] = [];
 
@@ -48,6 +51,7 @@ describe('M28-07 one-click CFO report', () => {
       const person = await fixture.person(client, brand, { email: wonEmail });
       wonLead = await fixture.lead(client, brand, { contact: person, utm: { utm_medium: 'email' }, status: 'won', stage: 'sql', created: fixture.ago(797), closed: fixture.ago(795), amount: '5000.00', currency: 'INR' });
       for (let i = 0; i < 3; i++) await fixture.lead(client, brand, { utm: { utm_medium: 'email' }, created: fixture.ago(796) });
+      wonPerson = person;
       // Finance's invoices in the period: one for the won lead (by email), one not from marketing, one unpaid.
       const invoice = (id: string, total: string, due: string, status: string, email: string | null, reference: string | null) => ({ id, number: id, status, date: fixture.day(794), total: { amount: total, currency: 'INR' }, subtotal: { amount: total, currency: 'INR' }, tax: { label: 'Tax', rate: '0', amount: { amount: '0.00', currency: 'INR' } }, amountDue: { amount: due, currency: 'INR' }, marketingReference: reference, customerId: 'cust-cfo', contactEmail: email, costCentreCode: null, updatedAt: new Date().toISOString() });
       for (const item of [invoice(`cfo-a-${tag}`, '8000.00', '0.00', 'paid', wonEmail.toUpperCase(), null), invoice(`cfo-b-${tag}`, '12000.00', '0.00', 'paid', null, null), invoice(`cfo-c-${tag}`, '9999.00', '9999.00', 'posted', null, `lead:${wonLead}`)])
@@ -65,11 +69,29 @@ describe('M28-07 one-click CFO report', () => {
     await app?.close();
   });
 
-  it('without the Finance link: WHIN-MKT revenue, and the report says so', async () => {
+  it('without the Finance link: WHIN-MKT revenue (won deals and purchases, a sale counted once), and the report says so', async () => {
     await finance('not_connected');
+    // Purchases of other test files may lie in the period (timeline events are never deleted):
+    // compare before and after this test's own purchases.
+    const before = (await viewer.get(`/v1/attribution/cfo?${range}`).expect(200)).body.report;
+    await asAdmin(async (client) => {
+      // The won deal's own sale recorded as a purchase too (counted once), an offline sale of someone else, and a refund.
+      const buyer = await fixture.person(client, brand, { email: `cfo-buyer-${tag}@m28-test.example` });
+      await fixture.purchase(client, wonPerson, fixture.ago(794), '5000.00');
+      await client.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, channel, summary, source, amount, currency) VALUES ($1, $2, 'purchase', $3, 'offline', '{}', 'offline_upload', 700, 'INR')`, [LOTUS_ID, buyer, fixture.ago(793)]);
+      await client.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, channel, summary, source, amount, currency) VALUES ($1, $2, 'purchase_refunded', $3, 'web', '{}', 'test', 200, 'INR')`, [LOTUS_ID, buyer, fixture.ago(792)]);
+    });
     const body = (await viewer.get(`/v1/attribution/cfo?${range}`).expect(200)).body;
     expect(body.canSave).toBe(false);
-    expect(body.report).toMatchObject({ currency: 'INR', revenueSource: 'mkt', revenueNote: 'mkt_revenue', headline: { spend: '2000.00', revenue: '5000.00', totalRevenue: null, roas: '2.50', leads: 4, customers: 1, cac: '2000.00' } });
+    expect(body.report).toMatchObject({ currency: 'INR', revenueSource: 'mkt', revenueNote: 'mkt_revenue', mktRevenue: { wonDeals: '5000.00' }, headline: { spend: '2000.00', totalRevenue: null, leads: 4, customers: 1, cac: '2000.00' } });
+    // 5000 won (its matching purchase is the same sale) + 700 offline purchase − 200 refunded.
+    const others = Number(before.mktRevenue.purchases);
+    expect(Number(body.report.mktRevenue.purchases) - others).toBeCloseTo(500, 2);
+    expect(Number(body.report.headline.revenue)).toBeCloseTo(5000 + others + 500, 2);
+    expect(Number(body.report.headline.roas)).toBeCloseTo((5000 + others + 500) / 2000, 2);
+    const csv = (await viewer.get(`/v1/attribution/cfo/export.csv?${range}`).expect(200)).text;
+    expect(csv).toContain('won_deals,5000.00');
+    expect(csv).toContain(`purchases_net,${(others + 500).toFixed(2)}`);
     expect(body.report.channels.find((row: { key: string }) => row.key === 'email')).toMatchObject({ spend: '2000.00', leads: 4 });
     expect(body.report.lift).toEqual([]);
   });
@@ -78,7 +100,7 @@ describe('M28-07 one-click CFO report', () => {
     await finance('connected');
     const report = (await owner.get(`/v1/attribution/cfo?${range}`).expect(200)).body.report;
     // Paid: 8000 (the won lead's email) + 12000 (not marketing); the unpaid invoice counts for nothing.
-    expect(report).toMatchObject({ revenueSource: 'finance', revenueNote: null, headline: { revenue: '8000.00', totalRevenue: '20000.00', marketingShare: '40.0', roas: '4.00' } });
+    expect(report).toMatchObject({ revenueSource: 'finance', revenueNote: null, mktRevenue: null, headline: { revenue: '8000.00', totalRevenue: '20000.00', marketingShare: '40.0', roas: '4.00' } });
 
     await viewer.post('/v1/attribution/cfo/reports').send({ title: 'Q', from: fixture.day(800), to: fixture.day(791) }).expect(403);
     await owner.post('/v1/attribution/cfo/reports').send({ title: '  ', from: fixture.day(800), to: fixture.day(791) }).expect(400);
@@ -95,6 +117,21 @@ describe('M28-07 one-click CFO report', () => {
     expect(again).toMatchObject({ title: `Board pack ${tag}`, canDelete: false, report: { headline: { revenue: '8000.00' } } });
     const listed = (await owner.get(`/v1/attribution/cfo?${range}`).expect(200)).body.saved;
     expect(listed[0]).toMatchObject({ id: copy.id, revenueSource: 'finance' });
+  });
+
+  it('says when WHIN-Finance has more invoices than one report reads (finance_partial)', async () => {
+    await finance('connected');
+    const integrations = app.get(IntegrationsService);
+    let pages = 0;
+    const endless = { listInvoices: async () => ({ items: [], nextCursor: `c${++pages}`, hasMore: true }) } as unknown as FinanceLink;
+    const spy = vi.spyOn(integrations, 'finance').mockResolvedValue(endless);
+    try {
+      const report = (await owner.get(`/v1/attribution/cfo?${range}`).expect(200)).body.report;
+      expect(report).toMatchObject({ revenueSource: 'finance', revenueNote: 'finance_partial' });
+      expect(pages).toBe(20);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('exports CSV (audited), deletes copies (audited), company-wide money only', async () => {
