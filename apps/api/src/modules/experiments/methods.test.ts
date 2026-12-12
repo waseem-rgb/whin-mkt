@@ -26,7 +26,13 @@ describe('M27-03 statistics through the API', () => {
   const tomorrow = istDay(1);
   const at = (local: string) => new Date(`${local}:00+05:30`);
 
-  async function runningCampaign() {
+  // One running campaign for every test here (fewer rows for the files that list all campaigns).
+  let shared: { id: string } | null = null;
+  async function runningCampaign(): Promise<{ id: string }> {
+    if (!shared) shared = await newRunningCampaign();
+    return shared as { id: string };
+  }
+  async function newRunningCampaign() {
     const body = { name: `Stats ${unique()}`, objective: 'sales', segmentIds: [VIP_LIST], channels: ['email'], message: 'Brief', startsOn: istDay(0), endsOn: istDay(20), budget: '5000' };
     const c = (await manager.post('/v1/campaigns').send(body).expect(201)).body;
     expect((await manager.post(`/v1/campaigns/${c.id}/submit`).expect(200)).body.status).toBe('running');
