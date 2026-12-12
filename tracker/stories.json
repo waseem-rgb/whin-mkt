@@ -4551,7 +4551,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M27-02-page-test-counts-and-faster-summaries",
    "startedAt": "2026-12-12",
