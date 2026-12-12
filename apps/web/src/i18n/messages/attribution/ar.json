@@ -69,6 +69,7 @@
   "attribution.mix.holdoutHelp": "مُلاءَم من دونها ثم متوقَّع",
   "attribution.mix.channels": "ما تضيفه كل قناة",
   "attribution.mix.channelsHelp": "يعرض كل تقدير القيمة الوسطى ونطاق الثقة 90%. النطاق الواسع يعني أن البيانات لا تحسم بعد.",
+  "attribution.mix.intervalLimits": "تغطي النطاقات حجم كل أثر فقط، لا مدة استمراره ولا نقطة تشبّعه (فهذه مثبتة على القيم الأنسب)، لذلك فإن عدم اليقين الحقيقي أوسع.",
   "attribution.mix.col.channel": "القناة",
   "attribution.mix.col.spend": "الإنفاق",
   "attribution.mix.col.contribution": "الإيرادات التي أضافتها",

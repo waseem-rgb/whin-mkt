@@ -16,6 +16,7 @@ describe('M28-02 marketing mix model', () => {
   let viewer: request.Agent;
   let agency: request.Agent;
   const spend: string[] = [];
+  const buyers: string[] = [];
 
   beforeAll(async () => {
     await resetSignInLimits();
@@ -34,6 +35,8 @@ describe('M28-02 marketing mix model', () => {
   afterAll(async () => {
     await asAdmin(async (client) => {
       await client.query('DELETE FROM spend.entries WHERE id = ANY($1::uuid[])', [spend]);
+      // Timeline events are append-only: the buyer is archived, their events stay.
+      await client.query(`UPDATE contacts.contacts SET status = 'archived' WHERE id = ANY($1::uuid[])`, [buyers]);
       await client.query(`DELETE FROM attribution.mmm_runs WHERE tenant_id = $1`, [LOTUS_ID]);
     });
     await app?.close();
@@ -47,10 +50,12 @@ describe('M28-02 marketing mix model', () => {
     // One run at a time per source.
     const busy = await owner.post('/v1/attribution/mmm/runs').send({ source: 'practice' }).expect(409);
     expect(busy.body.error.code).toBe('mmm_run_busy');
+    // Anyone who may see the mix model may run it (analytics:view + budget:view; no plan:edit):
+    // the Viewer gets past the permission check to the same one-at-a-time rule.
+    expect((await viewer.post('/v1/attribution/mmm/runs').send({ source: 'practice' }).expect(409)).body.error.code).toBe('mmm_run_busy');
     expect(await runJobs()).toBe(1);
-    await viewer.post('/v1/attribution/mmm/runs').send({ source: 'practice' }).expect(403);
     const overview = (await viewer.get('/v1/attribution/mmm').expect(200)).body;
-    expect(overview.canRun).toBe(false);
+    expect(overview.canRun).toBe(true);
     const run = overview.latest.practice;
     expect(run).toMatchObject({ id: queued.id, status: 'done' });
     expect(run.result.weeks).toBe(104);
@@ -79,8 +84,16 @@ describe('M28-02 marketing mix model', () => {
       spend.push((await client.query(`INSERT INTO spend.entries (tenant_id, entry_date, amount, currency, vendor, status, channel) VALUES ($1, $2, 999, 'AED', 'M28 mix test', 'actual', 'events') RETURNING id`, [LOTUS_ID, day])).rows[0].id);
       spend.push((await client.query(`INSERT INTO spend.entries (tenant_id, entry_date, amount, currency, vendor, status, channel) VALUES ($1, $2, 777, 'INR', 'M28 mix test', 'committed', 'events') RETURNING id`, [LOTUS_ID, day])).rows[0].id);
     });
+    // Purchases count net of refunds (the same week: 5,000 bought, 1,200 refunded).
+    const buyer = await asAdmin(async (client) => {
+      const id = (await client.query<{ id: string }>(`INSERT INTO contacts.contacts (tenant_id, display_name, email, source, brand_ids) VALUES ($1, 'M28 mix buyer', $2, 'test', ARRAY[(SELECT id FROM tenant.brands WHERE tenant_id = $1 ORDER BY created_at LIMIT 1)]) RETURNING id`, [LOTUS_ID, `mix-${Date.now()}@m28-test.example`])).rows[0]!.id;
+      await client.query(`INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, channel, summary, source, amount, currency) VALUES ($1, $2, 'purchase', $3, 'web', '{}', 'test', 5000, 'INR'), ($1, $2, 'purchase_refunded', $3, 'web', '{}', 'test', 1200, 'INR')`, [LOTUS_ID, id, `${day}T12:00:00Z`]);
+      return id;
+    });
+    buyers.push(buyer);
     const after = await read();
     const week = after.weeks.indexOf(mondayOf(day));
+    expect(after.revenue[week]! - before.revenue[before.weeks.indexOf(mondayOf(day))]!).toBeCloseTo(3800, 2);
     expect(week).toBeGreaterThanOrEqual(0);
     const events = (series: typeof after) => series.channels.find((channel) => channel.key === 'events')?.spend[series.weeks.indexOf(mondayOf(day))] ?? 0;
     expect(events(after) - events(before)).toBe(12345);

@@ -69,6 +69,7 @@
   "attribution.mix.holdoutHelp": "उनके बिना फ़िट करके, फिर अनुमान लगाया",
   "attribution.mix.channels": "हर चैनल क्या जोड़ता है",
   "attribution.mix.channelsHelp": "हर अनुमान बीच का मान और 90% भरोसे का दायरा दिखाता है। चौड़ा दायरा मतलब डेटा अभी तय नहीं कर पा रहा।",
+  "attribution.mix.intervalLimits": "ये सीमाएँ केवल हर असर का आकार बताती हैं, यह नहीं कि असर कितने समय तक रहता है या कहाँ संतृप्त होता है (वे सबसे अच्छा मेल खाने वाले मानों पर तय हैं), इसलिए असली अनिश्चितता अधिक है।",
   "attribution.mix.col.channel": "चैनल",
   "attribution.mix.col.spend": "खर्च",
   "attribution.mix.col.contribution": "इससे जुड़ी आय",

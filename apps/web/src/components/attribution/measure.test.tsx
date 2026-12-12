@@ -65,6 +65,8 @@ describe('Analytics › Measure › Mix model (M28-02)', () => {
     expect(screen.getAllByText('Email').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Google Ads').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/3\.07.*2\.77.*3\.39/).length).toBeGreaterThan(0);
+    // The ranges say what they leave out (carry-over and saturation are fixed).
+    expect(screen.getByText(/not how long it carries over or where it saturates/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try with practice data' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/v1/attribution/mmm/runs') && (init as RequestInit | undefined)?.method === 'POST')).toBe(true));
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;

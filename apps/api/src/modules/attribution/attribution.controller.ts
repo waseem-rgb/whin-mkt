@@ -35,7 +35,7 @@ export class AttributionController {
 
   @Post('mmm/runs')
   @HttpCode(202)
-  @RequirePermission('plan:edit')
+  @RequirePermission('budget:view')
   mmmRun(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.mmm.request(company, body);
   }
