@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 201 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 201
+**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 200
 
 ## Modules
 
@@ -36,7 +36,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 | M27 | Experimentation 2 | P5 | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M27-review.md) | [guide](../docs/testing/M27-experimentation-2.md) |
-| M28 | Attribution 2 | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
+| M28 | Attribution 2 | P5 | Fixing | 7/8 | █████████░ 88% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -434,7 +434,7 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M28-01 | Data-driven attribution from real journey paths | Must | L | Done | `story/M28-01-data-driven-attribution-from-real-journe` | 2026-12-12 |
-| M28-02 | Marketing mix modelling (weekly, Bayesian-style) | Must | L | Done | `story/M28-02-marketing-mix-modelling-weekly-bayesian-` | 2026-12-12 |
+| M28-02 | Marketing mix modelling (weekly, Bayesian-style) | Must | L | Fixing | `fix/M28-02-refunds-run-permission-and-limits-text` | 2026-12-12 |
 | M28-03 | Incrementality: geo and audience holdouts | Must | L | Done | `story/M28-03-incrementality-geo-and-audience-holdouts` | 2026-12-12 |
 | M28-04 | Full funnel including B2B opportunities | Must | L | Done | `fix/M28-04-mask-people-without-contacts-view` | 2026-12-12 |
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | Done | `fix/M28-05-range-free-payback-and-fuller-costs-tab` | 2026-12-12 |
