@@ -24,7 +24,11 @@ describe('M28-02 marketing mix model', () => {
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
     agency = await signedIn(app, mailer, AGENCY);
     await agency.put('/v1/session/company').send({ companyId: LOTUS_ID }).expect(200);
-    await asAdmin((client) => client.query(`DELETE FROM attribution.mmm_runs WHERE tenant_id = $1`, [LOTUS_ID]));
+    // Runs (and their waiting jobs) left by other test files, e.g. the roles test calling every route.
+    await asAdmin(async (client) => {
+      await client.query(`DELETE FROM platform.jobs WHERE type = $1 AND status = 'waiting'`, [MMM_JOB]);
+      await client.query(`DELETE FROM attribution.mmm_runs WHERE tenant_id = $1`, [LOTUS_ID]);
+    });
   }, 60_000);
 
   afterAll(async () => {

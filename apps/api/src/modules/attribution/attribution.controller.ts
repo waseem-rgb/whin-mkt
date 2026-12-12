@@ -3,8 +3,9 @@ import { type CompanyContext, CurrentCompany, RequirePermission } from '../ident
 import { MmmService } from './mmm.service.js';
 
 /**
- * M28 Attribution 2 (analytics:view to read; each service checks the rest: money needs budget:view,
- * changes need the permission of what they change; every change is audited).
+ * M28 Attribution 2. Each route names the permission that decides it (the roles test checks every
+ * role against it); services check the rest (analytics:view, company-wide only for company money).
+ * Every change is audited.
  */
 @Controller('attribution')
 export class AttributionController {
@@ -12,20 +13,20 @@ export class AttributionController {
 
   // M28-02 marketing mix model.
   @Get('mmm')
-  @RequirePermission('analytics:view')
+  @RequirePermission('budget:view')
   mmmOverview(@CurrentCompany() company: CompanyContext) {
     return this.mmm.overview(company);
   }
 
   @Post('mmm/runs')
   @HttpCode(202)
-  @RequirePermission('analytics:view')
+  @RequirePermission('plan:edit')
   mmmRun(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.mmm.request(company, body);
   }
 
   @Get('mmm/runs/:id')
-  @RequirePermission('analytics:view')
+  @RequirePermission('budget:view')
   mmmGet(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.mmm.get(company, id);
   }
