@@ -72,6 +72,8 @@ export type Interval = { diff: number; low: number; high: number };
 export type BandResult = {
   band: Band;
   levels: { level: number; people: number; bought: number; rate: number | null; uplift: Interval | null }[];
+  /** The holdout (always 0%), reported apart from the levels. */
+  holdout?: { people: number; bought: number; rate: number | null };
   status: 'chosen' | 'learning';
   chosen: number | null;
   missing: { level: number; have: number; need: number }[];

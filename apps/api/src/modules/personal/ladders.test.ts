@@ -1,7 +1,7 @@
 // M26-05: the smallest discount that still converts — the pure analysis (uplift against 0% with a 95%
 // interval, still learning below 30 per level with what is missing, the smallest level within the
 // tolerance of the best), then ladders over the API (content:edit; audited; validated), the results
-// per band from measured outcomes, "Try for a person", the email value and the SDK call.
+// per band from measured outcomes (one person counted once a level; the holdout apart), "Try for a person", the email value and the SDK call.
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -81,26 +81,60 @@ describe('M26-05 discount ladders over the API', () => {
     expect(audit).toEqual(['create', 'update']);
   });
 
-  it('results per band from measured outcomes only; learning says what is missing', async () => {
+  /** n contacts straight into the database (their ids). */
+  async function people(n: number): Promise<string[]> {
+    return asAdmin(async (admin) =>
+      (
+        await admin.query<{ id: string }>(
+          `INSERT INTO contacts.contacts (tenant_id, display_name, email, country, language, brand_ids, source)
+           SELECT $1, 'Ladder ' || g, 'ladder.' || $3 || '.' || g || '@example.in', 'IN', 'en', ARRAY[$2::uuid], 'import' FROM generate_series(1, $4::int) g RETURNING id`,
+          [LOTUS_ID, home, unique(), n],
+        )
+      ).rows.map((row) => row.id),
+    );
+  }
+
+  it('results per band from measured outcomes only, one person counted once; the holdout apart; learning says what is missing', async () => {
     const before = (await viewer.get(`/v1/personal/ladders/${ladderId}/results`).expect(200)).body;
     expect(before.bands.map((band: { band: string; status: string }) => `${band.band}:${band.status}`)).toEqual(['high:learning', 'medium:learning', 'low:learning', 'none:learning']);
+    const ids = await people(130);
     await asAdmin(async (admin) => {
-      // Band high: 0% → 10%, 10% → 30%, 20% → 32% buyers, 40 people each.
-      for (const [level, buyers] of [[0, 4], [10, 12], [20, 13]] as const) {
-        for (let index = 0; index < 40; index += 1) {
+      // Band high: 0% → 10%, 10% → 30%, 20% → 32% buyers, 40 people each; 10 more in the holdout
+      // (all bought: pooled into 0% they would make it look best).
+      let at = 0;
+      for (const [arm, level, count, buyers] of [['personal', 0, 40, 4], ['personal', 10, 40, 12], ['personal', 20, 40, 13], ['control', 0, 10, 10]] as const) {
+        for (let index = 0; index < count; index += 1) {
           await admin.query(
             `INSERT INTO personal.decisions (tenant_id, brand_id, kind, subject_id, contact_id, arm, choice, channel, context, latency_ms, decided_at, evaluated_at, converted_at)
              VALUES ($1, $2, 'discount', $3, $4, $5, $6, 'email', '{"band":"high","how":"explore"}', 1, now() - interval '9 days', now(), CASE WHEN $7 THEN now() - interval '8 days' END)`,
-            [LOTUS_ID, home, ladderId, consented, level === 0 && index % 4 === 0 ? 'control' : 'personal', String(level), index < buyers],
+            [LOTUS_ID, home, ladderId, ids[at++], arm, String(level), index < buyers],
           );
         }
       }
     });
     const after = (await viewer.get(`/v1/personal/ladders/${ladderId}/results`).expect(200)).body;
     const high = after.bands.find((band: { band: string }) => band.band === 'high');
-    expect(high).toMatchObject({ status: 'chosen', chosen: 10, savedPoints: 10 });
+    expect(high).toMatchObject({ status: 'chosen', chosen: 10, savedPoints: 10, holdout: { people: 10, bought: 10, rate: 1 } });
+    expect(high.levels[0]).toMatchObject({ level: 0, people: 40, bought: 4, rate: 0.1 });
     expect(high.levels[1]).toMatchObject({ level: 10, people: 40, bought: 12, rate: 0.3 });
     expect(after.bands.find((band: { band: string }) => band.band === 'low').status).toBe('learning');
+  });
+
+  it('one person with many decisions and one purchase is 1 person and 1 buyer on the level', async () => {
+    const [someone] = await people(1);
+    await asAdmin(async (admin) => {
+      // 12 emails at 20% in 6 days (all windows hold the one purchase): every decision "converted".
+      for (let index = 0; index < 12; index += 1) {
+        await admin.query(
+          `INSERT INTO personal.decisions (tenant_id, brand_id, kind, subject_id, contact_id, arm, choice, channel, context, latency_ms, decided_at, evaluated_at, converted_at)
+           VALUES ($1, $2, 'discount', $3, $4, 'personal', '20', 'email', '{"band":"low","how":"explore"}', 1, now() - interval '14 days' + make_interval(hours => $5), now(), now() - interval '8 days')`,
+          [LOTUS_ID, home, ladderId, someone, index * 12],
+        );
+      }
+    });
+    const low = (await viewer.get(`/v1/personal/ladders/${ladderId}/results`).expect(200)).body.bands.find((band: { band: string }) => band.band === 'low');
+    expect(low.levels.find((level: { level: number }) => level.level === 20)).toMatchObject({ people: 1, bought: 1 });
+    expect(low.missing.find((item: { level: number }) => item.level === 20)).toEqual({ level: 20, have: 1, need: 30 });
   });
 
   it('try for a person; the email value; the SDK call (visitor only on public keys)', async () => {

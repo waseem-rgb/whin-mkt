@@ -45,6 +45,7 @@
   "personal.ladder.explore": "आज़माते रहें (%)",
   "personal.ladder.gets": "उन्हें {level}% मिलेगा",
   "personal.ladder.holdout": "0% पर होल्डआउट (%)",
+  "personal.ladder.holdoutLine": "होल्डआउट (हमेशा 0%, स्तरों में नहीं गिना जाता): {people} लोग, {bought} ने खरीदा ({rate})",
   "personal.ladder.how.chosen": "उनके समूह का चुना स्तर ({band})।",
   "personal.ladder.how.default": "प्रोफ़ाइलिंग सहमति नहीं: सीढ़ी का डिफ़ॉल्ट स्तर।",
   "personal.ladder.how.explore": "आज़माना: बराबर संभावना वाला कोई स्तर ({band})।",

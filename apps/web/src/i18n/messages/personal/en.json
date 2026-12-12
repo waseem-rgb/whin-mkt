@@ -45,6 +45,7 @@
   "personal.ladder.explore": "Keeps exploring (%)",
   "personal.ladder.gets": "They get {level}%",
   "personal.ladder.holdout": "Holdout at 0% (%)",
+  "personal.ladder.holdoutLine": "Holdout (always 0%, not counted in the levels): {people} people, {bought} bought ({rate})",
   "personal.ladder.how.chosen": "Their group's chosen level ({band}).",
   "personal.ladder.how.default": "No profiling consent: the ladder's default level.",
   "personal.ladder.how.explore": "Exploring: an even random level ({band}).",

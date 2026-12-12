@@ -157,6 +157,7 @@ export function LaddersTab(props: { items: Ladder[]; options: PersonalOptions })
                   </li>
                 ))}
               </ul>
+              {band.holdout && <p className="personal-muted">{t('personal.ladder.holdoutLine', { people: band.holdout.people, bought: band.holdout.bought, rate: band.holdout.rate === null ? '–' : `${points(band.holdout.rate)}%` })}</p>}
               {band.status === 'learning' ? (
                 <p className="personal-muted">{t('personal.ladder.missing', { levels: band.missing.map((item) => t('personal.ladder.missingOne', { level: item.level, have: item.have, need: item.need })).join('; ') })}</p>
               ) : (
