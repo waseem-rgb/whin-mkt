@@ -25,6 +25,10 @@ describe('M26-06 live content (pure)', () => {
     expect(readLive('another-secret-0123456789012345678901', token)).toBeNull();
     const swapped = `${token.slice(0, 30)}${token[30] === 'A' ? 'B' : 'A'}${token.slice(31)}`;
     expect(readLive(SECRET, swapped)).toBeNull();
+    // Every other spelling of the signature's last character (spare bits included) is refused too.
+    for (const last of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.replace(token.at(-1)!, '')) {
+      expect(readLive(SECRET, `${token.slice(0, -1)}${last}`)).toBeNull();
+    }
     expect(readLive(SECRET, signLive(SECRET, { ...parts, contactId: null }))).toEqual({ ...parts, contactId: null });
   });
 

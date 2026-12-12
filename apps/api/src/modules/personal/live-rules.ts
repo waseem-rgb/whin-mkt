@@ -28,8 +28,10 @@ export function readLive(secret: string, text: string): LiveToken | null {
   const match = TOKEN.exec(text);
   if (!match) return null;
   const body = text.slice(0, -22);
-  const given = Buffer.from(match[5]!, 'base64url');
-  const expected = Buffer.from(mac(secret, body), 'base64url');
+  // Compare the written characters, not the decoded bytes: the last base64url character carries
+  // spare bits, so two spellings decode alike and a changed signature must still be refused.
+  const given = Buffer.from(match[5]!, 'utf8');
+  const expected = Buffer.from(mac(secret, body), 'utf8');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   const tenantId = b64ToUuid(match[1]!);
   const itemId = b64ToUuid(match[2]!);
