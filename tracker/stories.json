@@ -4804,7 +4804,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M28-07-own-revenue-and-finance-cap-note",
    "startedAt": "2026-12-12",
