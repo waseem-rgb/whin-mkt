@@ -112,6 +112,13 @@ describe('M28-04 opportunities and the B2B pipeline', () => {
     const listed = (await viewer.get(`/v1/attribution/opportunities?outcome=won`).expect(200)).body;
     expect(listed.canEdit).toBe(false);
     expect(listed.items.map((item: { id: string }) => item.id)).toContain(opportunity.id);
+    // The Viewer has no contacts:view: who the deal is with stays hidden (person and lead title).
+    const seenByViewer = listed.items.find((item: { id: string }) => item.id === opportunity.id);
+    expect(seenByViewer).toMatchObject({ contactId: buyer, contactName: null, leadId: lead, leadTitle: null, accountName: `Acme ${tag}` });
+    expect(JSON.stringify(listed)).not.toContain('Meera');
+    const seenByOwner = (await owner.get(`/v1/attribution/opportunities?outcome=won`).expect(200)).body.items.find((item: { id: string }) => item.id === opportunity.id);
+    expect(seenByOwner.contactName).toBe('Meera Iyer');
+    expect(seenByOwner.leadTitle).not.toBeNull();
     const report = (await owner.get(`/v1/attribution/pipeline?from=${fixture.day(60)}&to=${fixture.day(0)}`).expect(200)).body;
     expect(report.accounts.find((item: { accountId: string | null }) => item.accountId === account)).toMatchObject({ won: 1, wonAmount: '520000.00', winRate: '100.0' });
     const extra = (await owner.post('/v1/attribution/opportunities').send({ name: 'Spare', leadId: lead }).expect(201)).body;
