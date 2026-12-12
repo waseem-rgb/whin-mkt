@@ -36,4 +36,9 @@ export const ATTRIBUTION_MESSAGES = {
     ar: 'لا يمكن أن تكون المدينة مدينة اختبار ومدينة مقارنة معاً.',
     hi: 'कोई शहर टेस्ट शहर और कंट्रोल शहर दोनों नहीं हो सकता।',
   },
+  opportunity_from_crm: {
+    en: 'This opportunity comes from WHIN-CRM: change it there (only its account can be set here).',
+    ar: 'هذه الفرصة واردة من WHIN-CRM: عدّلها هناك (يمكن هنا تعيين حسابها فقط).',
+    hi: 'यह अवसर WHIN-CRM से आया है: इसे वहीं बदलें (यहाँ केवल इसका खाता सेट किया जा सकता है)।',
+  },
 } as const;

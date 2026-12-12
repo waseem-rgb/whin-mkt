@@ -578,6 +578,12 @@ export class AnalyticsService {
     const crm = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'crm'`)).rows[0]?.status === 'connected';
     const paidStage = cohort.revenueSource === 'finance';
     const times = leads.map((lead) => ({ lead, ...stageTimes(lead) }));
+    // M28-04 (WD-404): when the brands' leads have opportunities (B2B deals), the funnel shows them between SQL and won.
+    const opportunityStage = Boolean((await client.query(`SELECT 1 FROM attribution.opportunities WHERE brand_id = ANY($1::uuid[]) LIMIT 1`, [cohort.brandIds])).rowCount);
+    const withOpportunity = opportunityStage
+      ? new Set((await client.query<{ lead_id: string }>(`SELECT DISTINCT lead_id FROM attribution.opportunities WHERE lead_id = ANY($1::uuid[])`, [leads.map((lead) => lead.id)])).rows.map((row) => row.lead_id))
+      : new Set<string>();
+    const opportunityFromCrm = opportunityStage && Boolean((await client.query(`SELECT 1 FROM attribution.opportunities WHERE origin = 'crm' AND brand_id = ANY($1::uuid[]) LIMIT 1`, [cohort.brandIds])).rowCount);
     const count = { leads: leads.length, mqls: times.filter((t) => t.mql !== null).length, sqls: times.filter((t) => t.sql !== null).length, won: times.filter((t) => t.won !== null).length, paid: paidStage ? leads.filter((lead) => lead.won && cohort.revenueOf(lead).length > 0).length : 0 };
     // CW-8 (WD-128): a stage reached "before" the one before it (dirty data) counts as 0 days.
     const gaps = {
@@ -605,7 +611,11 @@ export class AnalyticsService {
     push('leads', count.leads, 'mkt', null);
     push('mqls', count.mqls, 'mkt', medianDays(gaps.mqls), through.mqls);
     push('sqls', count.sqls, crm ? 'crm' : 'mkt', medianDays(gaps.sqls), through.sqls);
-    push('won', count.won, crm ? 'crm' : 'mkt', medianDays(gaps.won), through.won);
+    if (opportunityStage) {
+      const opportunities = times.filter((t) => withOpportunity.has(t.lead.id));
+      push('opportunities', opportunities.length, opportunityFromCrm ? 'crm' : 'mkt', null, opportunities.filter((t) => t.sql !== null).length);
+      push('won', count.won, crm ? 'crm' : 'mkt', medianDays(gaps.won), times.filter((t) => t.won !== null && withOpportunity.has(t.lead.id)).length);
+    } else push('won', count.won, crm ? 'crm' : 'mkt', medianDays(gaps.won), through.won);
     if (paidStage) push('paid', count.paid, 'finance', null, through.paid);
     // Cohorts by the week or month the lead came in (company time zone).
     const cohorts = new Map<string, { leads: number; mqls: number; sqls: number; won: number; paid: number }>();

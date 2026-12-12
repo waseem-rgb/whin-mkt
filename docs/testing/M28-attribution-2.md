@@ -85,3 +85,20 @@ Needs a finished practice run from 2.2.
 | 3.9 | Settings → Audit log, record type `lift_test`. | create / update (start, with the group sizes) / update (end) / delete entries. | | |
 | 3.10 | Sign in as the Viewer; then as the Agency user. | Viewer sees the tests and results but no **New lift test** or row actions that change them. The Agency user sees only Lotus Home's tests and may create them. | | |
 | 3.11 | Arabic and Hindi; 390 px. | Translated; percentages and numbers left to right; the table scrolls on the phone width. | | |
+
+---
+
+## M28-04 · Full funnel including B2B opportunities
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | Analytics → Measure → tab **B2B pipeline** (Lotus Retail, WHIN-CRM not linked). | Figures for open, won, lost and win rate (zero at first); the card **Opportunities** says "WHIN-CRM is not linked: add opportunities here from a lead…" and **No opportunities yet**. | | |
+| 4.2 | **Add opportunity**: name "Lotus Home annual supply", lead: one of the "Enquiry from Journey …" leads, account: leave "The lead's account" (or pick an account from Customers → Accounts), amount 250000, stage "proposal". Add. | "Opportunity added." The row shows the person, the account (if the person belongs to one), **Open**, proposal, ₹2,50,000.00, **Added here**. | | |
+| 4.3 | Add a second one from another sample lead whose journey came from a campaign, then mark the first **won** (row menu → **Mark as won**). | Figures: 1 open, 1 won, win rate 100%. **By account** lists the accounts with open and won amounts. **By campaign** lists the campaigns that sourced or influenced them (influence: anyone at the account touched the campaign in the 90 days before the opportunity opened). | | |
+| 4.4 | Open **Analytics → Funnel**, brand **Lotus Home**, range covering those leads. | A new stage **Opportunities** between SQL and Won, with its count and the rate from SQL. A brand without opportunities shows no such stage. | | |
+| 4.5 | Settings → Integrations: connect **WHIN-CRM** in practice mode and test the link. Back on **B2B pipeline**, press **Get deals from WHIN-CRM**. | "Read N stage changes: … new, … updated, … skipped." The practice deals appear with **WHIN-CRM** as their origin and their latest stage; pressing it again reads nothing new. | | |
+| 4.6 | On a WHIN-CRM opportunity try **Mark as won** (not offered) — its row menu has no change actions. | WHIN-CRM's deals are changed in WHIN-CRM (the API answers "This opportunity comes from WHIN-CRM…" if forced). | | |
+| 4.7 | Settings → Audit log, record type `opportunity`. | create / update / delete entries for hand-made ones, and one entry per "Get deals" with the counts. | | |
+| 4.8 | As the Viewer. | Sees the pipeline and the list with amounts; no **Add opportunity**, no row actions, no **Get deals**. | | |
+| 4.9 | As the Agency user (Lotus Home only). | Sees only Lotus Home's opportunities; may add one from a Lotus Home lead; no **Get deals** button. | | |
+| 4.10 | Arabic and Hindi; 390 px. | Translated; amounts left to right; the tables become cards. | | |

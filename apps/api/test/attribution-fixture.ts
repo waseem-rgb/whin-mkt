@@ -44,7 +44,11 @@ export class AttributionFixture {
 
   async campaign(client: pg.Client, brandId: string | null, name: string): Promise<string> {
     const id = randomUUID();
-    await client.query(`INSERT INTO campaigns.campaigns (id, tenant_id, brand_id, name, objective, currency, owner_name, status) VALUES ($1, $2, $3, $4, 'sales', 'INR', 'Owner', 'running')`, [id, this.tenantId, brandId, name]);
+    await client.query(
+      `INSERT INTO campaigns.campaigns (id, tenant_id, brand_id, name, objective, currency, owner_id, owner_name, status)
+       VALUES ($1, $2, $3, $4, 'sales', 'INR', (SELECT user_id FROM identity.memberships WHERE tenant_id = $2 AND role = 'owner' ORDER BY created_at LIMIT 1), 'Owner', 'running')`,
+      [id, this.tenantId, brandId, name],
+    );
     this.campaigns.push(id);
     return id;
   }
