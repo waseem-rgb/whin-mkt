@@ -10,10 +10,12 @@ import { api } from '@/lib/api-client';
 import { draftLink, type LoopRun, type LoopStep, OUTCOME_TONE, VERDICT_TONE } from '@/lib/agent-team';
 
 const keyOf = (value: string) => value.replace(/_/g, '-');
+/** An outcome, reason or error code (snake_case or kebab-case), not words. */
+const CODE = /^[a-z0-9]+([_-][a-z0-9]+)*$/;
 
 
 
-/** The words for an outcome, a policy reason, an error code (falls back on the code itself). */
+/** The words for an outcome, a policy reason, an error code (an unknown code: a general sentence). */
 export function useAgentWords() {
   const { t } = useI18n();
   const known = (key: string) => {
@@ -22,7 +24,8 @@ export function useAgentWords() {
   };
   return {
     outcome: (outcome: string) => known(`agentTeam.outcome.${keyOf(outcome)}`) ?? outcome,
-    reason: (reason: string) => known(`agentTeam.reason.${keyOf(reason)}`) ?? reason,
+    // M29 fix: a code without words of its own (any error a tool may give) is never shown raw.
+    reason: (reason: string) => known(`agentTeam.reason.${keyOf(reason)}`) ?? (CODE.test(reason) ? t('agentTeam.reason.other') : reason),
     phase: (phase: string | null) => (phase ? (known(`agentTeam.phase.${phase}`) ?? phase) : ''),
     agent: (agent: string, fallback: string) => known(`agentTeam.agent.${agent}`) ?? fallback,
     help: (agent: string) => known(`agentTeam.agentHelp.${agent}`),

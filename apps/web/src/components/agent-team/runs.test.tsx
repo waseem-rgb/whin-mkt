@@ -41,6 +41,21 @@ describe('Agents › Agent team › Runs (M29-08)', () => {
     expect(screen.getByRole('button', { name: 'تشغيل فعلي' })).toBeTruthy();
   });
 
+  it('M29 fix #5: outcome codes are words in every language, never raw codes', () => {
+    for (const language of ['en', 'ar', 'hi'] as const) {
+      const run = loopRun({ outcomeCode: 'ai_invalid_output' });
+      run.steps[0] = { ...run.steps[0]!, outcome: 'refused', outcomeCode: 'hygiene_finding_gone' };
+      run.steps[1] = { ...run.steps[1]!, outcome: 'refused', outcomeCode: 'some_new_tool_error' };
+      const { container, unmount } = renderIn(language, <RunDetail run={run} timeZone="Asia/Dubai" onChange={() => undefined} />);
+      const visible = Array.from(container.querySelectorAll('p')).filter((p) => !p.closest('details')).map((p) => p.textContent ?? '').join('\n');
+      for (const code of ['ai_invalid_output', 'hygiene_finding_gone', 'some_new_tool_error', 'ai-invalid-output']) expect(visible).not.toContain(code);
+      if (language === 'en') {
+        expect(visible).toContain('This step could not be done');
+      }
+      unmount();
+    }
+  });
+
   it('lists runs and the tools', async () => {
     const tool: ToolInfo = { name: 'segments.create', description: 'Create a segment', kind: 'write', actionType: 'segment', permission: 'segments:edit', agents: [{ key: 'campaign', name: 'Campaign agent' }], limits: null, inputSchema: {}, outputSchema: {}, undoable: true, preview: false };
     vi.stubGlobal(
