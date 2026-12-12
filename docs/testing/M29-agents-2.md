@@ -65,3 +65,19 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 9.5 | On the **Policies** tab press **Stop all agents** and confirm, then go back to **Run an agent**. | A red note: "All agent actions are stopped: only simulations can run." **Run now** is greyed out; **Simulate** still works and every step shows *All agent actions are stopped.* Switch agents back on afterwards. | | |
 | 9.6 | Open the **Runs** tab. | Simulations carry the **Simulation** chip in the list. | | |
 | 9.7 | Switch to Arabic and Hindi. | "محاكاة" / "सिमुलेशन" everywhere a simulation shows. | | |
+
+---
+
+## M29-10 · Agent memory and context builder
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 10.1 | As the Owner open **Agents → Agent team → Memory**. | A card **What the agents know** with **Add to memory** and (once there are items) **Erase all memory**, and a card **What an agent would be given**. | | |
+| 10.2 | **Add to memory**: kind **Brand fact**, text `We never discount more than 30%`, **Save**. Then add a **Goal** `Grow repeat buyers by 10% this quarter`. | "Memory saved"; both rows show with their kind chip, "Whole company", your name and the time. | | |
+| 10.3 | Add a **Learning** with the text `Send the offer to priya@example.com`; then one with `Call +91 98765 43210`; then one with the full name of a contact from the Contacts list. | Each is refused under the text box: memory cannot hold personal data. Nothing is saved. | | |
+| 10.4 | Change the goal's text (row menu → **Change**) and then delete the brand fact (row menu → **Delete**, confirm). | The goal shows the new text and time; the brand fact is gone. The audit log (record type `agent_memory`) shows create, update and delete with your name. | | |
+| 10.5 | In **What an agent would be given** type `repeat buyers offer` and press **Show**. | Blocks appear: **From the memory** (the goal first), and — when the company has them — **Current plan goals** (approved plans running today), **Brand voice** and **Best past messages**. | | |
+| 10.6 | Run any agent (Run an agent tab) and open the run on **Runs**. | The run used the memory (the API keeps which items on the run: `context` in GET /v1/agents/runs/:id). | | |
+| 10.7 | Sign in as the Marketer and open the Memory tab. | The items are listed read-only: no Add, Change, Delete or Erase all. | | |
+| 10.8 | As the Owner press **Erase all memory** and confirm. | A confirmation first; then "… memory items erased" and the list is empty. The audit log has one delete entry "All agent memory" with the number erased. | | |
+| 10.9 | Switch to Arabic and Hindi; narrow to 390 px. | Everything translated, Arabic right to left, the list becomes cards. | | |

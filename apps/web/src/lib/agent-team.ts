@@ -99,3 +99,11 @@ export const VERDICT_TONE: Record<string, 'success' | 'warning' | 'neutral'> = {
 // M29-09: the agents that can run, with their forms.
 export type LoopField = { key: string; kind: 'text' | 'number' | 'select'; options?: string[]; default?: string; required?: boolean };
 export type LoopAgent = { agent: string; name: string; fields: LoopField[]; max: number; enabled: boolean | null; autonomy: string | null };
+
+// M29-10: the agents' memory and what a run is given.
+export const MEMORY_KINDS = ['brand', 'goal', 'learning'] as const;
+export type MemoryKind = (typeof MEMORY_KINDS)[number];
+export type MemoryItem = { id: string; kind: MemoryKind; brandId: string | null; brandName: string | null; text: string; source: 'person' | 'agent'; agent: string | null; createdBy: string; createdAt: string; updatedBy: string | null; updatedAt: string };
+export type MemoryView = { items: MemoryItem[]; max: number; canEdit: boolean; canErase: boolean };
+export type ContextPreview = { blocks: { label: string; text: string }[]; used: { memories: string[]; voice: boolean; goals: number; examples: string[] } };
+export const MEMORY_TONE: Record<MemoryKind, 'info' | 'success' | 'neutral'> = { brand: 'info', goal: 'success', learning: 'neutral' };
