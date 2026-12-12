@@ -50,7 +50,10 @@ export function SimulatorTab(props: MeasureProps & { onOpenMix: () => void }) {
   const currency = ready?.currency ?? '';
   const money = (value: number) => moneyText(value, currency, props.grouping);
   /** A change in money with its sign ("+1,200", "−300"). */
-  const signed = (value: number) => (value > 0 ? `+${money(value)}` : value < 0 ? `−${money(-value)}` : money(0));
+  const signed = (value: number) => {
+    if (value === 0) return money(0);
+    return (value > 0 ? '+' : '−') + money(Math.abs(value));
+  };
   const budget = (): Record<string, number> | null => {
     const out: Record<string, number> = {};
     for (const [key, text] of Object.entries(inputs)) {
