@@ -102,6 +102,9 @@ describe('M26-03 recommendations over the API', () => {
     owner = await signedIn(app, mailer, LOTUS_OWNER);
     viewer = await signedIn(app, mailer, LOTUS_VIEWER);
     home = ((await owner.get('/v1/brands').expect(200)).body.items as { id: string; name: string }[]).find((brand) => brand.name === 'Lotus Home')!.id;
+    // Earlier runs' buyers (same database) are archived: their tagged products would otherwise pile up
+    // past the model's 400-product limit, and ties are cut by name, so this run's pan could fall out.
+    await asAdmin((admin) => admin.query(`UPDATE contacts.contacts SET status = 'archived' WHERE tenant_id = $1 AND first_name = 'Reco' AND status = 'active'`, [LOTUS_ID]));
     // 40 buyers with profiling consent and the two buying patterns; one more without consent.
     const pattern = shoppers(40, ` ${tag}`);
     for (const shopper of pattern) {
