@@ -143,3 +143,18 @@ Before: in **Audience**, add a contact with email `asha@gmial.com`, one whose ph
 | 5.5 | Approve the proposals as the Manager. | The email is now `asha@gmail.com`; the address that is not an email is on Email → Suppressions with the note "Data hygiene agent"; the bad phone's contact has the tag `phone-to-check` (the phone itself is kept); people with stale consent are on the list **Ask for consent again** (nothing is sent, no consent changed); the list is renamed `Spring offer`. The duplicates proposal only offers **Open the draft** to the Duplicates review: both contacts are still there until a person merges them (a merge there can be undone). | | |
 | 5.6 | On the run press **Undo** on each applied step. | The old email is back, the suppression is lifted, the tag is gone, the people are off the list, the old list name is back. The duplicates step has no Undo (it changed nothing). | | |
 | 5.7 | Arabic / Hindi, 390 px. | Translated; right to left; the counts list readable on the phone. | | |
+
+---
+
+## M29-06 · Support-to-Marketing agent
+
+Before: in the last 30 days, have customers ask about the same thing in at least two places — WhatsApp or SMS replies in **Inbox → Conversations** (practice provider) or text answers to a survey (Feedback → a survey's link). Put a customer's name, email and phone number in some of those answers.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | **Agents → Agent team → Run an agent**, choose **Support-to-marketing agent**, **Simulate**. | Steps: **Read the themes**; per theme (up to 3) **An FAQ email draft about "…"** and **A campaign idea about "…" (Draft)**; **A segment of the people who wrote to us**. Reasons give only words and counts ("6 messages and comments mention "warranty""). No customer name, email or phone appears anywhere on the run. | | |
+| 6.2 | **Run now**. | All steps **Done**. Open each with **Open the draft**: an email template *FAQ: …* in **Draft** with "[Answer 1]" placeholders for a person to write; a campaign *Answer: …* in **Draft** (nothing submitted, scheduled or sent); the segment *Wrote to us in the last 30 days*, rule "message replied in the last 30 days", consent filter on (email). | | |
+| 6.3 | Run it again. | No second segment is proposed (it exists); the drafts are proposed again for the themes. | | |
+| 6.4 | As a Viewer try to run it. | Not allowed (agents:use). | | |
+| 6.5 | Policies: set *Draft* to **Ask**, run again. | The drafts wait in the Inbox instead of being made. Set it back to **Act on its own**. | | |
+| 6.6 | Arabic / Hindi. | The agent's name and help, the run and its steps' labels are translated; right to left in Arabic. | | |

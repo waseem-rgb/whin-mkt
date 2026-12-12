@@ -187,7 +187,7 @@ export class CampaignAgentService implements OnModuleInit {
     this.registry.register<{ brandId: string; channel: string; language: string; name: string; body: Record<string, unknown> }>({
       name: 'content.draftMessage',
       description: 'Save a message template as a Draft (never submitted or approved; a person finishes and submits it).',
-      agentScope: ['campaign'],
+      agentScope: ['campaign', /* M29-06 */ 'support'],
       permission: 'content:edit',
       kind: 'write',
       actionType: 'draft',
