@@ -154,5 +154,6 @@
   "agentTeam.tools.col.kind": "قراءة أو تغيير",
   "agentTeam.tools.col.what": "ماذا تفعل",
   "agentTeam.tools.col.agents": "الوكلاء",
-  "agentTeam.tools.col.undo": "قابلة للتراجع"
+  "agentTeam.tools.col.undo": "قابلة للتراجع",
+  "agentTeam.run.title": "{agent} · تشغيل {at}"
 }

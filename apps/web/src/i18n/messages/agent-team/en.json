@@ -154,5 +154,6 @@
   "agentTeam.tools.col.kind": "Reads or changes",
   "agentTeam.tools.col.what": "What it does",
   "agentTeam.tools.col.agents": "Agents",
-  "agentTeam.tools.col.undo": "Can be undone"
+  "agentTeam.tools.col.undo": "Can be undone",
+  "agentTeam.run.title": "{agent} · run of {at}"
 }

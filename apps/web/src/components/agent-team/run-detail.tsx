@@ -65,7 +65,7 @@ export function RunDetail(props: { run: LoopRun; timeZone: string; onChange: (ru
   const tools = run.steps.filter((step) => step.kind === 'tool');
   return (
     <Card
-      title={`${words.agent(run.agent, run.agentName)} · ${formatDateTime(t, run.startedAt, props.timeZone)}`}
+      title={t('agentTeam.run.title', { agent: words.agent(run.agent, run.agentName), at: formatDateTime(t, run.startedAt, props.timeZone) })}
       titleAs="h2"
       actions={
         run.canRunForReal ? (

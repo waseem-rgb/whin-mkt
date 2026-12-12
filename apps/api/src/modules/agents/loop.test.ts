@@ -77,7 +77,7 @@ describe('M29-08 tool registry and agent loop', () => {
       handler: async () => ({ sent: true }),
     });
     registry.register({ name: 'test.loopDelete', description: 'Test only.', agentScope: ['lead'], permission: 'campaigns:edit', kind: 'write', actionType: 'delete', inputSchema: { type: 'object' }, handler: async () => ({}) });
-    loop.register({ agent: 'lead', max: 5, params: (body) => body as Record<string, unknown>, goal: (params) => `Loop test ${String(params.note ?? '')}`, candidates: async () => candidates(), instructions: '' });
+    loop.register({ agent: 'lead', max: 5, params: (body) => body as Record<string, unknown>, goal: (params) => `Loop check ${String(params.note ?? '')}`, candidates: async () => candidates(), instructions: '' });
   });
 
   beforeEach(async () => {
@@ -128,8 +128,8 @@ describe('M29-08 tool registry and agent loop', () => {
   });
 
   it('plans, runs each step through the policy, reviews; every step is logged with its phase and reason', async () => {
-    const run = (await owner.post('/v1/agents/lead/runs').send({ params: { note: 'one' } }).expect(200)).body;
-    expect(run).toMatchObject({ agent: 'lead', simulation: false, status: 'done', goal: 'Loop test one', trigger: 'person', plan: { source: 'model' }, review: { verdict: 'attention', counts: { done: 2, waiting: 1, refused: 1 } } });
+    const run = (await owner.post('/v1/agents/lead/runs').send({ params: { note: '101' } }).expect(200)).body;
+    expect(run).toMatchObject({ agent: 'lead', simulation: false, status: 'done', goal: 'Loop check 101', trigger: 'person', plan: { source: 'model' }, review: { verdict: 'attention', counts: { done: 2, waiting: 1, refused: 1 } } });
     expect(run.plan.steps.map((step: { key: string }) => step.key)).toEqual(['segment', 'draft', 'send', 'delete']);
     expect(run.steps.map((step: { phase: string; outcome: string }) => `${step.phase}:${step.outcome}`)).toEqual(['plan:ok', 'execute:executed', 'execute:executed', 'execute:approval_requested', 'execute:refused', 'review:ok']);
     const [, segmentStep, draftStep, sendStep, deleteStep] = run.steps;
@@ -171,12 +171,12 @@ describe('M29-08 tool registry and agent loop', () => {
 
   it('the planner can only pick the code’s candidates; with no model the plan falls back on the code’s order', async () => {
     fake.script({ summary: 'Picked', steps: [{ key: 'invented', why: 'x' }, { key: 'draft', why: 'Because it is a draft.' }] });
-    const picked = (await owner.post('/v1/agents/lead/runs').send({ params: { note: 'two' } }).expect(200)).body;
+    const picked = (await owner.post('/v1/agents/lead/runs').send({ params: { note: '102' } }).expect(200)).body;
     expect(picked.plan).toMatchObject({ source: 'model', summary: 'Picked', steps: [{ key: 'draft', why: 'Because it is a draft.' }] });
     expect(picked.steps.filter((step: { phase: string }) => step.phase === 'execute')).toHaveLength(1);
 
     fake.script(new AiProviderError('rejected', false), new AiProviderError('rejected', false));
-    const fallback = (await owner.post('/v1/agents/lead/runs').send({ params: { note: 'three' } }).expect(200)).body;
+    const fallback = (await owner.post('/v1/agents/lead/runs').send({ params: { note: '103' } }).expect(200)).body;
     expect(fallback.plan.source).toBe('rules');
     expect(fallback.steps[0]).toMatchObject({ phase: 'plan', outcome: 'fallback' });
     expect(fallback.plan.steps.map((step: { key: string }) => step.key)).toEqual(['segment', 'draft', 'send', 'delete']);
