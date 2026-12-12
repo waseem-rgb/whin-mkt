@@ -6,6 +6,16 @@ export const EXPERIMENT_MESSAGES = {
     ar: 'لا يمكن لاختبارات الإشعارات الإرسال الفعلي بعد. اختر وضع التدريب لاختبار الإشعارات، أو اختبر عبر البريد الإلكتروني أو الرسائل النصية أو واتساب.',
     hi: 'पुश टेस्ट अभी असली भेजाई नहीं कर सकते। पुश टेस्ट के लिए अभ्यास चुनें, या ईमेल, SMS या WhatsApp पर टेस्ट करें।',
   },
+  ab_bandit_real: {
+    en: 'Bandit mode needs a test that sends for real (email, SMS or WhatsApp) and tests one message, not send times.',
+    ar: 'يحتاج وضع الاختبار المتكيّف إلى اختبار يرسل فعليًا (بريد إلكتروني أو رسائل نصية أو واتساب) ويختبر الرسالة، لا أوقات الإرسال.',
+    hi: 'बैंडिट मोड के लिए ऐसा टेस्ट चाहिए जो असली भेजे (ईमेल, SMS या WhatsApp) और संदेश को परखे, भेजने का समय नहीं।',
+  },
+  experiment_bandit_kind: {
+    en: 'Only page and offer tests can run as a bandit. A journey test keeps an even split.',
+    ar: 'يمكن تشغيل اختبارات الصفحات والعروض فقط كاختبار متكيّف. يحتفظ اختبار الرحلة بتقسيم متساوٍ.',
+    hi: 'केवल पेज और ऑफ़र टेस्ट बैंडिट की तरह चल सकते हैं। जर्नी टेस्ट बराबर बँटवारा रखता है।',
+  },
   ab_real_needs_brand: {
     en: 'A test that really sends needs a campaign with a brand. Choose the campaign’s brand first.',
     ar: 'يحتاج الاختبار الذي يرسل فعليًا إلى حملة لها علامة تجارية. اختر العلامة التجارية للحملة أولًا.',

@@ -56,7 +56,7 @@ describe('M27-02 rules', () => {
       { value: 'Hello', n: 300, x: 42, rate: 0.14 },
     ]);
     expect(factors.content.map((level) => level.x)).toEqual([10 + 13, 11 + 14, 12 + 15]);
-    const base: AbDefinition = { name: 'MV', delivery: 'practice', method: 'fixed', plannedPerVariant: null, variable: 'multivariate', channel: 'email', activityId: null, metric: 'open', testPercent: '30', waitHours: 4, fallback: 'pick_best', startsAt: '2027-01-05T10:00', variants: [] };
+    const base: AbDefinition = { name: 'MV', delivery: 'practice', method: 'fixed', plannedPerVariant: null, bandit: false, variable: 'multivariate', channel: 'email', activityId: null, metric: 'open', testPercent: '30', waitHours: 4, fallback: 'pick_best', startsAt: '2027-01-05T10:00', variants: [] };
     const variants = (list: { subject: string; content: string }[]) => list.map((c, index) => ({ share: index === 0 ? String(100 - Math.floor(100 / list.length) * (list.length - 1)) : String(Math.floor(100 / list.length)), subject: c.subject, content: c.content, offer: '', sendAt: null }));
     expect(definitionProblems({ ...base, variants: variants(grid(['Hi', 'Hello', 'Hey'], ['a', 'b', 'c'])) })).toEqual([]);
     expect(definitionProblems({ ...base, variants: variants(grid(['Hi', 'Hello'], ['a', 'b'])).slice(0, 3) }).map((p) => p.code)).toContain('ab_split_total');

@@ -141,5 +141,19 @@
   "experiments.ab.mvCells": "{n} सेल, बराबर बँटे",
   "experiments.ab.factors": "दूसरे कारक पर हर संस्करण",
   "experiments.ab.factorSubject": "विषय",
-  "experiments.ab.factorContent": "सामग्री"
+  "experiments.ab.factorContent": "सामग्री",
+  "experiments.bandit.toggle": "बैंडिट मोड: चलते-चलते ज़्यादा लोगों को बेहतर वर्ज़न पर भेजें",
+  "experiments.bandit.help": "टेस्ट ग्रुप इंतज़ार के दौरान 4 चरणों में जाता है। पहला चरण बराबर बँटता है; हर अगला चरण अब तक सबसे अच्छे वर्ज़न को ज़्यादा लोग देता है (हर वर्ज़न को कम से कम 10%)। आख़िर में बाक़ी लोगों को सबसे संभावित बेहतर वर्ज़न मिलता है।",
+  "experiments.bandit.helpTests": "हर घंटे अब तक के नतीजों से हिस्से फिर से तय होते हैं: बेहतर विकल्प को ज़्यादा विज़िटर या लोग मिलते हैं, हर विकल्प को कम से कम 10%। विज़िटर या व्यक्ति हिस्से बदलने तक अपने विकल्प पर रहता है।",
+  "experiments.bandit.mode": "बैंडिट (हिस्से नतीजों के साथ बदलते हैं)",
+  "experiments.bandit.note": "बैंडिट चलते-चलते नतीजे बेहतर करता है, अंतर को ठीक-ठीक नहीं मापता, इसलिए p-वैल्यू नहीं दिखाई जाती। बाक़ी लोगों को विजेता भेजने से पहले जाँचें फिर भी लागू रहती हैं।",
+  "experiments.bandit.probBest": "सबसे अच्छा होने की संभावना और अपेक्षित नुक़सान",
+  "experiments.bandit.armLine": "{label}: {best} (नुक़सान {loss})",
+  "experiments.bandit.steps": "समय के साथ हर वर्ज़न का हिस्सा",
+  "experiments.bandit.step": "चरण",
+  "experiments.bandit.at": "कब",
+  "experiments.bandit.wave": "चरण {n}",
+  "experiments.bandit.recompute": "अपडेट {n}",
+  "experiments.bandit.final": "अंतिम चुनाव",
+  "experiments.bandit.reason": "बैंडिट: आख़िरी चरण के बाद सबसे संभावित बेहतर वर्ज़न।"
 }

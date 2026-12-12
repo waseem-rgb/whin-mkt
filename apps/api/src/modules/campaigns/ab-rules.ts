@@ -57,9 +57,11 @@ export type AbInput = {
   /** M27-03: fixed, sequential or Bayesian statistics, and a fixed test's planned people per variant. */
   method?: Method;
   plannedPerVariant?: number | null;
+  /** M27-04: bandit mode (real email, SMS or WhatsApp tests). */
+  bandit?: boolean;
 };
 
-export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants', 'delivery', 'method', 'plannedPerVariant'] as const;
+export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants', 'delivery', 'method', 'plannedPerVariant', 'bandit'] as const;
 const VARIANT_FIELDS = ['share', 'subject', 'content', 'offer', 'sendAt'];
 
 const PERCENT = /^\d{1,3}(\.\d)?$/;
@@ -110,6 +112,10 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   choice('fallback', AB_FALLBACKS);
   choice('delivery', AB_DELIVERIES);
   choice('method', METHODS);
+  if (has('bandit')) {
+    if (typeof body.bandit === 'boolean') out.bandit = body.bandit;
+    else problems.push({ field: 'bandit', code: 'field_invalid' });
+  }
   if (has('plannedPerVariant')) {
     const planned = body.plannedPerVariant;
     if (planned === null || planned === '') out.plannedPerVariant = null;
@@ -184,6 +190,8 @@ export function definitionProblems(d: AbDefinition): FieldProblem[] {
   if (metric) problems.push(metric);
   if (d.variable === 'subject' && !SUBJECT_CHANNELS.includes(d.channel)) problems.push({ field: 'variable', code: 'ab_subject_channel' });
   if (d.delivery === 'real' && !REAL_CHANNELS.includes(d.channel)) problems.push({ field: 'delivery', code: 'ab_real_channel' });
+  // M27-04: a bandit really sends (its waves follow measured results) and goes in waves, not at set times.
+  if (d.bandit && (d.delivery !== 'real' || d.variable === 'send_time')) problems.push({ field: 'bandit', code: 'ab_bandit_real' });
   if (!splitTotalsHundred(d.variants.map((v) => v.share))) problems.push({ field: 'variants', code: 'ab_split_total' });
   d.variants.forEach((v, index) => {
     if (SUBJECT_CHANNELS.includes(d.channel) && !v.subject) problems.push({ field: `variants.${index}.subject`, code: 'field_required' });

@@ -141,5 +141,19 @@
   "experiments.ab.mvCells": "{n} cells, split evenly",
   "experiments.ab.factors": "Each version over the other factor",
   "experiments.ab.factorSubject": "Subjects",
-  "experiments.ab.factorContent": "Contents"
+  "experiments.ab.factorContent": "Contents",
+  "experiments.bandit.toggle": "Bandit mode: move more people to the better version while it runs",
+  "experiments.bandit.help": "The test group goes in 4 waves across the wait. The first wave is split evenly; each later wave gives more people to the version doing best so far (every version keeps at least 10%). At the end the rest get the most likely best version.",
+  "experiments.bandit.helpTests": "Every hour the shares are recomputed from the results so far: the better arm gets more visitors or people, every arm keeps at least 10%. A visitor or person keeps their arm until the shares change.",
+  "experiments.bandit.mode": "Bandit (shares move with the results)",
+  "experiments.bandit.note": "A bandit optimises results while it runs rather than measuring the difference exactly, so no p-value is shown. The checks still hold before the rest get a winner.",
+  "experiments.bandit.probBest": "Chance to be best and expected loss",
+  "experiments.bandit.armLine": "{label}: {best} (loss {loss})",
+  "experiments.bandit.steps": "Share of each version over time",
+  "experiments.bandit.step": "Step",
+  "experiments.bandit.at": "When",
+  "experiments.bandit.wave": "Wave {n}",
+  "experiments.bandit.recompute": "Update {n}",
+  "experiments.bandit.final": "Final choice",
+  "experiments.bandit.reason": "Bandit: the version most likely to be best after the last wave."
 }

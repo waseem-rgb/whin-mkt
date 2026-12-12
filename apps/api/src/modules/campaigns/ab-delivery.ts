@@ -18,6 +18,9 @@ export type RealTest = {
   startsAt: Date;
   /** UTC send moment per variant label (send-time tests); otherwise every variant goes at startsAt. */
   sendAtUtc: Record<string, Date>;
+  /** M27-04: a bandit sends the test group in waves, the later ones by the results so far. */
+  bandit?: boolean;
+  metric?: 'open' | 'click' | 'order';
 };
 
 export type MeasuredResult = VariantResult & { queued: number; skipped: number; failed: number; unsubscribes: number };
@@ -38,4 +41,8 @@ export interface AbRealDelivery {
   restProgress(client: pg.PoolClient, testId: string): Promise<{ queued: number; sent: number; skipped: number; failed: number } | null>;
   /** Stops what has not gone yet (the test or its campaign ended). */
   cancel(client: pg.PoolClient, testId: string, why: string): Promise<number>;
+  /** M27-04: a bandit's final choice, kept with its waves. */
+  banditFinal(client: pg.PoolClient, testId: string, probBest: Record<string, number>, figures: Record<string, { n: number; x: number }>, now: Date): Promise<void>;
+  /** M27-04: a bandit's waves and final choice. */
+  banditSteps(client: pg.PoolClient, testId: string): Promise<{ step: number; kind: string; shares: Record<string, number>; people: number | null; at: string }[]>;
 }

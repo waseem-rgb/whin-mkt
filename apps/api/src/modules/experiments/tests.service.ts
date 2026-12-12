@@ -3,7 +3,10 @@
 // Completed (a person names the winner) or Stopped; a completed test can apply its winner with one
 // click. Arms are chosen by a stable hash (test-rules.ts); the hooks below are called by the journey
 // engine, the public landing pages and the offer chooser while a test runs.
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { registerLoop } from '../../background/loops.js';
+import { onlyActive } from '../platform/site-settings.js';
+import { banditShares, RECOMPUTE_MS } from './bandit-rules.js';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
@@ -26,6 +29,8 @@ type TestRow = {
   arms: Arm[];
   shares: number[];
   method: Method;
+  bandit: boolean;
+  shares_at: Date | null;
   outcome_days: number;
   status: TestStatus;
   started_at: Date | null;
@@ -43,11 +48,13 @@ type Figures = { label: string; n: number; x: number };
 /** What a running test needs on the hot paths (cached briefly per process). */
 type Running = { id: string; arms: Arm[]; shares: number[]; status: TestStatus; winner: string | null };
 
-const COLUMNS = `id, brand_id, kind, name, arms, shares, method, outcome_days, status, started_at, ended_at, winner, winner_by_name, applied_at, applied_by_name, seq_p::float8 AS seq_p, created_by_name, created_at, updated_at`;
+const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
+const COLUMNS = `id, brand_id, kind, name, arms, shares, method, bandit, shares_at, outcome_days, status, started_at, ended_at, winner, winner_by_name, applied_at, applied_by_name, seq_p::float8 AS seq_p, created_by_name, created_at, updated_at`;
 const CACHE_MS = 30_000;
 
 @Injectable()
 export class ExperimentTestsService implements OnModuleInit {
+  private readonly logger = new Logger('ExperimentTests');
   private readonly cache = new Map<string, { at: number; value: Running[] }>();
 
   constructor(
@@ -70,6 +77,8 @@ export class ExperimentTestsService implements OnModuleInit {
       seen: (client, testId, arm, now) => this.bump(client, testId, arm, now, 'exposures'),
       converted: (client, pageId, now) => this.pageConverted(client, pageId, now),
     });
+    // M27-04: page and offer bandits recompute their shares every hour.
+    registerLoop({ name: 'experiments.bandits', everyMs: 5 * 60_000, firstAfterMs: 20_000, run: () => this.recomputeEverywhere() });
     this.offers.useTests({
       running: (client, slotId) => this.offerTest(client, slotId),
       exposed: (client, testId, arm, contactId, now) => this.exposed(client, testId, arm, contactId, now),
@@ -193,7 +202,9 @@ export class ExperimentTestsService implements OnModuleInit {
   private async view(client: pg.PoolClient, company: CompanyContext, row: TestRow, now = new Date()) {
     const figures = await this.figures(client, row, now);
     const names = await this.names(client, row);
-    const assessment = assess({ method: row.method, arms: figures, shares: row.shares, ended: row.status !== 'running', previousSeqP: row.seq_p, seed: row.id });
+    // M27-04: a bandit is read the Bayesian way (no p-value); its shares move, so no split check.
+    const assessment = assess({ method: row.bandit ? 'bayesian' : row.method, arms: figures, ...(row.bandit ? {} : { shares: row.shares }), ended: row.status !== 'running', previousSeqP: row.seq_p, seed: row.id });
+    const steps = row.bandit ? (await client.query<{ step: number; shares: Record<string, number>; at: Date }>(`SELECT step, shares, at FROM experiments.bandit_steps WHERE test_kind = 'test' AND test_id = $1 ORDER BY step`, [row.id])).rows : [];
     const editable = can(company, 'campaigns:edit');
     return {
       id: row.id,
@@ -201,6 +212,8 @@ export class ExperimentTestsService implements OnModuleInit {
       name: row.name,
       brandId: row.brand_id,
       method: row.method,
+      bandit: row.bandit,
+      banditSteps: row.bandit ? steps.map((s) => ({ step: s.step, shares: s.shares, at: s.at.toISOString() })) : null,
       outcomeDays: row.outcome_days,
       status: row.status,
       arms: row.arms.map((arm, index) => ({
@@ -288,6 +301,8 @@ export class ExperimentTestsService implements OnModuleInit {
       if (!input.name) problems.push({ field: 'name', code: 'field_required' });
       if (!input.kind) problems.push({ field: 'kind', code: 'field_required' });
       if (!input.arms) problems.push({ field: 'arms', code: 'experiment_arm_count' });
+      // M27-04: page and offer tests may run as a bandit; a journey enrols each person once.
+      if (input.bandit && input.kind === 'journey') problems.push({ field: 'bandit', code: 'experiment_bandit_kind' });
     }
     if (problems.length) throw ApiError.invalidFields(problems);
     return this.database.inTenant(company.tenantId, async (client) => {
@@ -295,12 +310,12 @@ export class ExperimentTestsService implements OnModuleInit {
       const arms: Arm[] = input.arms!.map((ref, index) => ({ label: ARM_LABELS[index]!, ref }));
       const row = (
         await client.query<TestRow>(
-          `INSERT INTO experiments.tests (brand_id, kind, name, arms, shares, method, outcome_days, created_by, created_by_name)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
-          [brandId, input.kind, input.name, JSON.stringify(arms), JSON.stringify(evenShares(arms.length)), input.method ?? 'fixed', input.outcomeDays ?? OUTCOME_DAYS.default, company.userId, company.userName],
+          `INSERT INTO experiments.tests (brand_id, kind, name, arms, shares, method, outcome_days, created_by, created_by_name, bandit)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${COLUMNS}`,
+          [brandId, input.kind, input.name, JSON.stringify(arms), JSON.stringify(evenShares(arms.length)), input.method ?? 'fixed', input.outcomeDays ?? OUTCOME_DAYS.default, company.userId, company.userName, input.bandit ?? false],
         )
       ).rows[0]!;
-      await this.audit.record(client, { action: 'create', record: { type: 'experiment', id: row.id, label: row.name }, after: { kind: row.kind, arms: arms.map((a) => `${a.label}: ${a.ref}`), method: row.method, outcomeDays: row.outcome_days } });
+      await this.audit.record(client, { action: 'create', record: { type: 'experiment', id: row.id, label: row.name }, after: { kind: row.kind, arms: arms.map((a) => `${a.label}: ${a.ref}`), method: row.method, bandit: row.bandit, outcomeDays: row.outcome_days } });
       return this.view(client, company, row);
     });
   }
@@ -314,6 +329,7 @@ export class ExperimentTestsService implements OnModuleInit {
     return this.database.inTenant(company.tenantId, async (client) => {
       const before = await this.row(client, company, id);
       if (before.status !== 'draft') throw new ApiError(409, 'experiment_not_draft');
+      if (input.bandit && before.kind === 'journey') throw ApiError.invalidFields([{ field: 'bandit', code: 'experiment_bandit_kind' }]);
       let arms = before.arms;
       let brandId = before.brand_id;
       if (input.arms) {
@@ -322,15 +338,15 @@ export class ExperimentTestsService implements OnModuleInit {
       }
       const row = (
         await client.query<TestRow>(
-          `UPDATE experiments.tests SET name = $2, arms = $3, shares = $4, method = $5, outcome_days = $6, brand_id = $7, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
-          [id, input.name ?? before.name, JSON.stringify(arms), JSON.stringify(input.arms ? evenShares(arms.length) : before.shares), input.method ?? before.method, input.outcomeDays ?? before.outcome_days, brandId],
+          `UPDATE experiments.tests SET name = $2, arms = $3, shares = $4, method = $5, outcome_days = $6, brand_id = $7, bandit = $8, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
+          [id, input.name ?? before.name, JSON.stringify(arms), JSON.stringify(input.arms ? evenShares(arms.length) : before.shares), input.method ?? before.method, input.outcomeDays ?? before.outcome_days, brandId, input.bandit ?? before.bandit],
         )
       ).rows[0]!;
       await this.audit.record(client, {
         action: 'update',
         record: { type: 'experiment', id, label: row.name },
-        before: { name: before.name, arms: before.arms.map((a) => `${a.label}: ${a.ref}`), method: before.method, outcomeDays: before.outcome_days },
-        after: { name: row.name, arms: row.arms.map((a) => `${a.label}: ${a.ref}`), method: row.method, outcomeDays: row.outcome_days },
+        before: { name: before.name, arms: before.arms.map((a) => `${a.label}: ${a.ref}`), method: before.method, bandit: before.bandit, outcomeDays: before.outcome_days },
+        after: { name: row.name, arms: row.arms.map((a) => `${a.label}: ${a.ref}`), method: row.method, bandit: row.bandit, outcomeDays: row.outcome_days },
       });
       return this.view(client, company, row);
     });
@@ -354,7 +370,8 @@ export class ExperimentTestsService implements OnModuleInit {
           [id, before.arms.map((a) => a.ref)],
         );
         if (busy.rows.length) throw new ApiError(409, 'experiment_arm_busy');
-        row = (await client.query<TestRow>(`UPDATE experiments.tests SET status = 'running', started_at = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`, [id, now])).rows[0]!;
+        row = (await client.query<TestRow>(`UPDATE experiments.tests SET status = 'running', started_at = $2, shares_at = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`, [id, now])).rows[0]!;
+        if (row.bandit) await this.logStep(client, row, 1, row.shares, [], now);
       } else {
         if (before.status !== 'running') throw new ApiError(409, 'experiment_not_running');
         if (action === 'stop') {
@@ -383,6 +400,53 @@ export class ExperimentTestsService implements OnModuleInit {
     });
     this.forget();
     return result;
+  }
+
+  // ------------------------------------------------------------ M27-04 bandits
+
+  private async logStep(client: pg.PoolClient, row: TestRow, step: number, shares: number[], figures: { label: string; n: number; x: number }[], now: Date) {
+    const byLabel = Object.fromEntries(row.arms.map((arm, index) => [arm.label, shares[index] ?? 0]));
+    const counted = Object.fromEntries(figures.map((f) => [f.label, { n: f.n, x: f.x }]));
+    await client.query(`INSERT INTO experiments.bandit_steps (test_kind, test_id, step, kind, shares, figures, at) VALUES ('test', $1, $2, 'recompute', $3, $4, $5) ON CONFLICT DO NOTHING`, [row.id, step, JSON.stringify(byLabel), JSON.stringify(counted), now]);
+    if (step > 1) await this.audit.record(client, { action: 'update', record: { type: 'experiment', id: row.id, label: row.name }, after: { bandit: 'recompute', step, shares: byLabel } });
+  }
+
+  /** Every company with running page or offer bandits (the hourly loop). */
+  async recomputeEverywhere(now = new Date()): Promise<number> {
+    const { rows } = await this.database.inTenant(NO_COMPANY, (client) => client.query<{ id: string }>('SELECT experiments.companies_with_bandits() AS id'));
+    let moved = 0;
+    for (const { id } of await onlyActive(this.database.pool, rows)) {
+      try {
+        moved += await this.recompute(id, now);
+      } catch (error) {
+        this.logger.warn(`Bandit recompute failed for a company: ${(error as Error).message.split('\n')[0]}`);
+      }
+    }
+    return moved;
+  }
+
+  /**
+   * M27-04: a running page or offer bandit's shares from its results so far, once an hour —
+   * Thompson sampling (seeded by test and step), at least 10% each. A visitor or person keeps their
+   * arm until the shares change.
+   */
+  async recompute(tenantId: string, now = new Date()): Promise<number> {
+    const moved = await this.database.inTenant(tenantId, async (client) => {
+      const { rows } = await client.query<TestRow>(
+        `SELECT ${COLUMNS} FROM experiments.tests WHERE status = 'running' AND bandit AND (shares_at IS NULL OR shares_at <= $1) FOR UPDATE`,
+        [new Date(now.getTime() - RECOMPUTE_MS)],
+      );
+      for (const row of rows) {
+        const figures = await this.figures(client, row, now);
+        const step = Number((await client.query<{ n: number }>(`SELECT coalesce(max(step), 0)::int AS n FROM experiments.bandit_steps WHERE test_kind = 'test' AND test_id = $1`, [row.id])).rows[0]!.n) + 1;
+        const shares = banditShares(figures, `${row.id}:${step}`);
+        await client.query(`UPDATE experiments.tests SET shares = $2, shares_at = $3, updated_at = now() WHERE id = $1`, [row.id, JSON.stringify(shares), now]);
+        await this.logStep(client, row, step, shares, figures, now);
+      }
+      return rows.length;
+    });
+    if (moved) this.forget();
+    return moved;
   }
 
   /**

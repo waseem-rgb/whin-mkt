@@ -255,6 +255,9 @@ export type AbTest = {
   /** M27-03: how the test is judged, its planned people per variant and what the numbers say. */
   method: Method;
   plannedPerVariant: number | null;
+  /** M27-04: a bandit sends in waves, each later wave by the results so far. */
+  bandit: boolean;
+  banditSteps: import('./experiments').BanditStep[] | null;
   assessment: Assessment | null;
   guardrail: Guardrail['code'] | null;
   /** M27-02: a multivariate test's results per factor. */
@@ -264,7 +267,7 @@ export type AbTest = {
   variants: AbVariant[];
   results: { source: 'mock' | 'hand' | 'measured' | null; at: string | null } | null;
   analysis: AbAnalysis;
-  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a' | 'early'; p: number | null; decidedAt: string; by: string | null } | null;
+  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a' | 'early' | 'bandit'; p: number | null; decidedAt: string; by: string | null } | null;
   restStep: { at: string; count: number | null; recorded: boolean; progress?: { queued: number; sent: number; skipped: number; failed: number } | null } | null;
   inboxRequestId: string | null;
   /** M04 system test (MF4): started, but the campaign is not Running: the winner waits. */

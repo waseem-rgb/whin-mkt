@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, DataGrid, EmptyState, ErrorState, FactList, SelectField, SideSheet, Skeleton, StatusChip, TextField, useToast } from '@whinora/whin-ui';
+import { Button, CheckboxField, DataGrid, EmptyState, ErrorState, FactList, SelectField, SideSheet, Skeleton, StatusChip, TextField, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
@@ -8,6 +8,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
 import { type AbSummary, type Assessment, choicesOf, type ExperimentTest, groupOf, keyPart, type Method, METHODS, type TestKind, TEST_KINDS, type TestOptions, type TestsPage } from '@/lib/experiments';
 import { AssessmentView } from './assessment-view';
+import { BanditSteps } from './bandit-steps';
 
 const STATUS_TONE = { draft: 'neutral', scheduled: 'info', running: 'info', needs_decision: 'warning', completed: 'success', stopped: 'neutral', cancelled: 'neutral' } as const;
 const pct = (value: number | null) => (value === null ? '–' : `${(Math.round(value * 1000) / 10).toFixed(1)}%`);
@@ -81,14 +82,14 @@ export function TestsPanel() {
   );
 }
 
-type Draft = { name: string; kind: TestKind; arms: string[]; method: Method; outcomeDays: string };
+type Draft = { name: string; kind: TestKind; arms: string[]; method: Method; outcomeDays: string; bandit: boolean };
 
 function TestSheet(props: { test: ExperimentTest | null; number: (value: number) => string; onClose: () => void; onChanged: (test: ExperimentTest) => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const test = props.test;
   const [options, setOptions] = useState<TestOptions | null>(null);
-  const [draft, setDraft] = useState<Draft>(test ? { name: test.name, kind: test.kind, arms: test.arms.map((arm) => arm.ref), method: test.method, outcomeDays: String(test.outcomeDays) } : { name: '', kind: 'journey', arms: ['', ''], method: 'fixed', outcomeDays: '7' });
+  const [draft, setDraft] = useState<Draft>(test ? { name: test.name, kind: test.kind, arms: test.arms.map((arm) => arm.ref), method: test.method, outcomeDays: String(test.outcomeDays), bandit: test.bandit } : { name: '', kind: 'journey', arms: ['', ''], method: 'fixed', outcomeDays: '7', bandit: false });
   const [winner, setWinner] = useState(test?.assessment?.leader ?? test?.arms[0]?.label ?? 'A');
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -114,7 +115,7 @@ function TestSheet(props: { test: ExperimentTest | null; number: (value: number)
   }
   const save = () => {
     const days = /^\d{1,2}$/.test(draft.outcomeDays.trim()) ? Number(draft.outcomeDays.trim()) : -1;
-    const body = { name: draft.name, arms: draft.arms.filter(Boolean), method: draft.method, outcomeDays: days };
+    const body = { name: draft.name, arms: draft.arms.filter(Boolean), method: draft.method, outcomeDays: days, bandit: draft.bandit };
     return test ? call(`/v1/experiments/tests/${test.id}`, 'PUT', body, 'experiments.tests.saved') : call('/v1/experiments/tests', 'POST', { ...body, kind: draft.kind }, 'experiments.tests.saved');
   };
   const choices = options ? choicesOf(options, draft.kind) : [];
@@ -143,7 +144,7 @@ function TestSheet(props: { test: ExperimentTest | null; number: (value: number)
             facts={[
               { id: 'kind', label: t('experiments.col.kind'), value: t(`experiments.kind.${test.kind}` as MessageKey) },
               { id: 'status', label: t('experiments.col.status'), value: <StatusChip tone={STATUS_TONE[test.status]}>{t(`experiments.status.${test.status}` as MessageKey)}</StatusChip> },
-              { id: 'method', label: t('experiments.field.method'), value: t(`experiments.method.${test.method}` as MessageKey) },
+              { id: 'method', label: t('experiments.field.method'), value: test.bandit ? t('experiments.bandit.mode') : t(`experiments.method.${test.method}` as MessageKey) },
               { id: 'days', label: t('experiments.field.outcomeDays'), value: test.kind === 'page' ? t('experiments.tests.pageOutcome') : t('experiments.tests.days', { n: String(test.outcomeDays) }) },
               ...(test.winner ? [{ id: 'winner', label: t('experiments.tests.winner'), value: `${test.winner.label}${test.applied ? ` · ${t('experiments.tests.applied')}` : ''}` }] : []),
             ]}
@@ -174,7 +175,8 @@ function TestSheet(props: { test: ExperimentTest | null; number: (value: number)
             </tbody>
           </table>
         )}
-        {test?.assessment && <AssessmentView assessment={test.assessment} armName={(label) => `${label} · ${test.arms.find((arm) => arm.label === label)?.name ?? ''}`} />}
+        {test?.assessment && <AssessmentView assessment={test.assessment} armName={(label) => `${label} · ${test.arms.find((arm) => arm.label === label)?.name ?? ''}`} bandit={test.bandit} />}
+        {test?.banditSteps && <BanditSteps steps={test.banditSteps} labels={test.arms.map((arm) => arm.label)} />}
         {editing && (
           <>
             <TextField label={t('experiments.field.name')} value={draft.name} maxLength={120} required onChange={(e) => set({ name: e.target.value })} error={errors.name} />
@@ -203,6 +205,8 @@ function TestSheet(props: { test: ExperimentTest | null; number: (value: number)
               {draft.arms.length > 2 && <Button onClick={() => set({ arms: draft.arms.slice(0, -1) })}>{t('experiments.tests.removeArm')}</Button>}
             </div>
             <SelectField label={t('experiments.field.method')} value={draft.method} options={METHODS.map((m) => ({ value: m, label: t(`experiments.method.${m}` as MessageKey) }))} onChange={(e) => set({ method: e.target.value as Method })} help={t('experiments.methodHelp')} error={errors.method} />
+            {draft.kind !== 'journey' && <CheckboxField label={t('experiments.bandit.toggle')} checked={draft.bandit} onChange={(e) => set({ bandit: e.target.checked })} />}
+            {draft.bandit && draft.kind !== 'journey' && <p className="campaign-muted">{t('experiments.bandit.helpTests')}</p>}
             {draft.kind !== 'page' && <TextField label={t('experiments.field.outcomeDays')} value={draft.outcomeDays} inputMode="numeric" required onChange={(e) => set({ outcomeDays: e.target.value })} help={t('experiments.outcomeHelp')} error={errors.outcomeDays} />}
           </>
         )}
