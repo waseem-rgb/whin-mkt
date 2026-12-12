@@ -8,7 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOTUS_ID, LOTUS_MANAGER, LOTUS_OWNER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
-import { parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
+import { backdateCampaigns, parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
 import { AbTestsService } from '../campaigns/ab-tests.service.js';
 import { type CapturedEmail, type DefaultEmailDelivery, EMAIL_DELIVERY } from '../email/delivery.js';
 import { AbDeliveryService } from './ab-delivery.service.js';
@@ -53,6 +53,7 @@ describe('M27-04 bandits over the API', () => {
   let list: string;
   const people: { id: string; email: string }[] = [];
   let parked: string[] = [];
+  const made: string[] = [];
   const day = istDay(3);
 
   async function person() {
@@ -66,6 +67,7 @@ describe('M27-04 bandits over the API', () => {
     const body = { name: `Bandit ${unique()}`, objective: 'sales', brandId: home, segmentIds: [list], channels: ['email'], message: 'Brief', startsOn: istDay(0), endsOn: istDay(20), budget: '5000' };
     const campaign = (await manager.post('/v1/campaigns').send(body).expect(201)).body;
     await asAdmin((admin) => admin.query(`UPDATE campaigns.campaigns SET status = 'running' WHERE id = $1`, [campaign.id]));
+    made.push(campaign.id);
     return campaign as { id: string };
   }
   const banditTest = (overrides: Record<string, unknown> = {}) => ({
@@ -100,6 +102,7 @@ describe('M27-04 bandits over the API', () => {
   }, 90_000);
   afterAll(async () => {
     await unparkTests(parked);
+    await backdateCampaigns(made);
     await app?.close();
   });
 

@@ -13,7 +13,7 @@ import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } 
 import { AbTestsService } from '../campaigns/ab-tests.service.js';
 import { type CapturedEmail, type DefaultEmailDelivery, EMAIL_DELIVERY } from '../email/delivery.js';
 import { AbDeliveryService } from './ab-delivery.service.js';
-import { parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
+import { backdateCampaigns, parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
 import { abEmail, linksIn, readAbToken, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
@@ -71,6 +71,7 @@ describe('M27-01 real A/B sends over the API', () => {
   let list: string;
   const people: { id: string; email: string }[] = [];
   let seededRunning: string[] = [];
+  const made: string[] = [];
   const tomorrow = istDay(1);
 
   async function person(consent = true) {
@@ -84,6 +85,7 @@ describe('M27-01 real A/B sends over the API', () => {
     const body = { name: `Real AB ${unique()}`, objective: 'sales', brandId: home, segmentIds: [list], channels: ['email'], message: 'Brief', startsOn: istDay(0), endsOn: istDay(20), budget: '5000', ...extra };
     const campaign = (await manager.post('/v1/campaigns').send(body).expect(201)).body;
     await asAdmin((admin) => admin.query(`UPDATE campaigns.campaigns SET status = 'running' WHERE id = $1`, [campaign.id]));
+    made.push(campaign.id);
     return campaign as { id: string };
   }
   const realTest = (overrides: Record<string, unknown> = {}) => ({
@@ -118,6 +120,7 @@ describe('M27-01 real A/B sends over the API', () => {
   }, 90_000);
   afterAll(async () => {
     await unparkTests(seededRunning);
+    await backdateCampaigns(made);
     await app?.close();
   });
 
