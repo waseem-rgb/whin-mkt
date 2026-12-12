@@ -4672,7 +4672,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M28-01-placeholder-keys-not-counted",
    "startedAt": "2026-12-12",
