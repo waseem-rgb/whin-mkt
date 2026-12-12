@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 201 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 201
+**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 200
 
 ## Modules
 
@@ -36,7 +36,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 | M27 | Experimentation 2 | P5 | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M27-review.md) | [guide](../docs/testing/M27-experimentation-2.md) |
-| M28 | Attribution 2 | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
+| M28 | Attribution 2 | P5 | Fixing | 7/8 | █████████░ 88% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -427,7 +427,7 @@ Tests that really send and decide honestly: A/B tests go out through the real se
 | M27-05 | Always-on holdout groups | Must | M | Done | `story/M27-05-always-on-holdout-groups` | 2026-12-12 |
 | M27-06 | AI test ideas | Must | M | Done | `story/M27-06-ai-test-ideas` | 2026-12-12 |
 
-## M28 · Attribution 2 — In review
+## M28 · Attribution 2 — Fixing
 
 Attribution and ROI a finance team can trust, computed in-house on the company's own data: a data-driven (Markov removal-effect) attribution model beside first, last, linear, time-decay and position-based; weekly marketing mix modelling (Bayesian-style regression with adstock and saturation, credible intervals) run as a background job; a budget simulator from the mix model; incrementality from geo and audience holdouts with lift and confidence intervals; the full funnel including B2B opportunities (standalone, optional WHIN-CRM link); ad platform cost with ROAS, CAC and payback; offline conversions matched back by hashed identifiers with consent respected; and a one-click CFO report that matches WHIN-Finance revenue when the Finance link is on, otherwise MKT's own revenue with a clear note. Every figure says when the data is too thin to trust; no paid services, no real sends.
 
@@ -438,6 +438,6 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-03 | Incrementality: geo and audience holdouts | Must | L | Done | `story/M28-03-incrementality-geo-and-audience-holdouts` | 2026-12-12 |
 | M28-04 | Full funnel including B2B opportunities | Must | L | Done | `story/M28-04-full-funnel-including-b2b-opportunities` | 2026-12-12 |
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | Done | `story/M28-05-ad-platform-cost-roas-cac-and-payback` | 2026-12-12 |
-| M28-06 | Offline conversions matched back | Must | L | Done | `story/M28-06-offline-conversions-matched-back` | 2026-12-12 |
+| M28-06 | Offline conversions matched back | Must | L | Fixing | `fix/M28-06-offline-consent-and-erasure` | 2026-12-12 |
 | M28-07 | One-click CFO report | Must | L | Done | `story/M28-07-one-click-cfo-report` | 2026-12-12 |
 | M28-08 | Budget simulator from the mix model | Must | M | Done | `story/M28-08-budget-simulator-from-the-mix-model` | 2026-12-12 |
