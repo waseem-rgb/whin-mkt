@@ -280,7 +280,7 @@ export class AgentsService implements OnModuleInit {
     // WD-222: a segment `score` rule needs scores:view, which the AI agent role never has; refused
     // before anything runs or waits in the Inbox (a segment built on scores is refused when it runs).
     if (!roleHas(AGENT_ROLE, 'scores:view') && (hasScoreRule(call.input) || hasScoreRule(call.input.rules))) return refuse('tool_forbidden', { code: 'segment_score_forbidden' });
-    const usage = tool.usage?.(call.input) ?? {};
+    const usage = (await tool.usage?.(call.input, { company: call.company, agent: call.agent, language: call.language, runId: call.runId })) ?? {};
     if (!usageWithin(usage, tool.limits)) return refuse('tool_limit_exceeded', { asked: usage, limit: tool.limits });
 
     if (tool.kind === 'read') {
@@ -594,10 +594,6 @@ export class AgentsService implements OnModuleInit {
     // M29-07: the kill switch and a "never" policy set since the request also stop the approval.
     if (await this.policies.stopped(client)) throw new ApiError(409, 'agents_stopped');
     if ((await this.policies.evaluate(client, { tool, usage: {}, autonomy: 'limits', role: 'owner' })).decision === 'never') throw new ApiError(409, 'agent_policy_never');
-    const usage = tool.usage?.(step.raw_input) ?? {};
-    const facts = await this.settings.companyFacts(client, decider.tenantId);
-    const today = await todayUsage(client, step.agent, facts.timeZone);
-    if (today.sends + (usage.sends ?? 0) > settings.dailySends || compareAmounts(addAmounts(today.spend, usage.spend ?? '0'), settings.dailySpend) > 0) throw new ApiError(409, 'agent_daily_cap');
     const company: CompanyContext = {
       tenantId: decider.tenantId,
       role,
@@ -608,6 +604,10 @@ export class AgentsService implements OnModuleInit {
         ? (await client.query<{ brand_id: string }>('SELECT brand_id FROM identity.membership_brands WHERE user_id = $1', [step.on_behalf_of])).rows.map((row) => row.brand_id)
         : null,
     };
+    const usage = (await tool.usage?.(step.raw_input, { company, agent: step.agent, language: step.language, runId: step.run_id, client })) ?? {};
+    const facts = await this.settings.companyFacts(client, decider.tenantId);
+    const today = await todayUsage(client, step.agent, facts.timeZone);
+    if (today.sends + (usage.sends ?? 0) > settings.dailySends || compareAmounts(addAmounts(today.spend, usage.spend ?? '0'), settings.dailySpend) > 0) throw new ApiError(409, 'agent_daily_cap');
     // The tool's own service writes in its own transaction (tools take the person's context, not a
     // client); the audit entry, the step and the Inbox decision commit together (KNOWN_GAPS).
     const output = await this.execute(tool, { runId: step.run_id, agent: step.agent, language: step.language, dryRun: false, input: step.raw_input }, company, client);

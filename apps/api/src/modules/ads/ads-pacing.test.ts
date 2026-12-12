@@ -96,6 +96,7 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
       await client.query(`DELETE FROM ads.pacing_settings WHERE tenant_id = $1`, [LOTUS_ID]);
       await client.query(`DELETE FROM ai.agent_settings WHERE tenant_id = $1 AND agent = 'ads'`, [LOTUS_ID]);
       await client.query(`DELETE FROM agents.policies WHERE tenant_id = $1`, [LOTUS_ID]);
+      await client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'ai_agent'`, [LOTUS_ID]);
       await client.query(`UPDATE inbox.requests SET status = 'withdrawn' WHERE type IN ('ads.pacing', 'agent.action') AND status = 'awaiting_approval' AND tenant_id = $1`, [LOTUS_ID]);
     });
     app.get(AiProviderHolder).use(new FakeAiProvider());
@@ -160,6 +161,12 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
     await viewer.put('/v1/ads/pacing/settings').send({ mode: 'act' }).expect(403);
     await manager.put('/v1/ads/pacing/settings').send({ maxChangePercent: 80 }).expect(400);
     expect((await manager.put('/v1/ads/pacing/settings').send({ mode: 'act', maxChangesPerDay: 20 }).expect(200)).body.settings).toMatchObject({ mode: 'act', maxChangesPerDay: 20, updatedBy: expect.any(String) });
+    const step = async () => asAdmin(async (client) => (await client.query(`SELECT outcome, outcome_code, spend::text AS spend, policy FROM ai.run_steps WHERE tenant_id = $1 AND tool = 'ads.setDailyBudget' ORDER BY created_at DESC LIMIT 1`, [LOTUS_ID])).rows[0]);
+    // M29 fix #1 (WD-430): a raise is spend (the sum of the raises): with the agent's daily spend
+    // cap at 0 (the default: no spend until an Owner raises it) the change is refused.
+    await owner.post('/v1/ads/pacing/check').expect(200);
+    expect(await step()).toMatchObject({ outcome: 'refused', outcome_code: 'agent_daily_cap' });
+    await owner.patch('/v1/ai/agents/ads').send({ dailySpend: '100000' }).expect(200);
     // The Ads agent starts on "Act with approval": its change waits in the Inbox.
     await owner.post('/v1/ads/pacing/check').expect(200);
     const waiting = await asAdmin(async (client) => (await client.query(`SELECT id, title FROM inbox.requests WHERE type = 'agent.action' AND tenant_id = $1 AND status = 'awaiting_approval' AND title LIKE '%ads.setDailyBudget%'`, [LOTUS_ID])).rows);
@@ -168,8 +175,19 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
     // "Act within limits" (the Owner sets the agent's autonomy) and the M29-07 policy lets budget
     // changes act on their own (the default asks): the agent changes them itself.
     await owner.patch('/v1/ai/agents/ads').send({ autonomy: 'limits' }).expect(200);
-    await owner.put('/v1/agents/policies/budget_change').send({ decision: 'auto' }).expect(200);
+    // A spend line under the raise asks (with the AI agent role's approval limit raised).
+    await owner.put('/v1/agents/policies/budget_change').send({ decision: 'auto', autoSpendMax: '0.01' }).expect(200);
+    await asAdmin(async (client) => {
+      await client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'ai_agent'`, [LOTUS_ID]);
+      await client.query(`INSERT INTO identity.approval_limits (tenant_id, role, max_audience, max_spend) VALUES ($1, 'ai_agent', 0, 100000)`, [LOTUS_ID]);
+    });
+    await owner.post('/v1/ads/pacing/check').expect(200);
+    expect(await step()).toMatchObject({ outcome: 'approval_requested' });
+    expect(await budget(ids.r1)).toBe('1000.0000');
+    await owner.put('/v1/agents/policies/budget_change').send({ decision: 'auto', autoSpendMax: null }).expect(200);
     const after = (await owner.post('/v1/ads/pacing/check').expect(200)).body;
+    expect(await step()).toMatchObject({ outcome: 'executed' });
+    expect(Number((await step()).spend)).toBeGreaterThanOrEqual(200);
     expect(after.latestCheck.applied).toBeGreaterThanOrEqual(1);
     expect(mine(after.changes, ids.r1)[0]).toMatchObject({ status: 'applied', madeBy: 'agent', after: '1200' });
     expect(await budget(ids.r1)).toBe('1200.0000');
@@ -182,7 +200,9 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
 
   it('the tool enforces the limits in code: over the cap, over the per-change percent, the daily number, Suggest mode', async () => {
     await asAdmin((client) => client.query(`UPDATE ads.campaigns SET daily_budget = CASE WHEN id = $1 THEN 1500 WHEN id = $2 THEN 1000 ELSE 1000 END WHERE id = ANY($3::uuid[])`, [ids.l1, ids.l2, [ids.l1, ids.l2, ids.r1]]));
-    // Whatever the model asks: a scripted model sets 9,99,999 a day.
+    // Whatever the model asks: a scripted model sets 9,99,999 a day (caps that let the tool itself refuse).
+    await owner.patch('/v1/ai/agents/ads').send({ dailySpend: '10000000' }).expect(200);
+    await asAdmin((client) => client.query(`UPDATE identity.approval_limits SET max_spend = 10000000 WHERE tenant_id = $1 AND role = 'ai_agent'`, [LOTUS_ID]));
     const fake = new FakeAiProvider().script(
       { action: 'tool', tool: 'ads.pacingFigures', input: {} },
       { action: 'tool', tool: 'ads.setDailyBudget', input: { changes: [{ adCampaignId: ids.r1, dailyBudget: '999999' }, { adCampaignId: ids.l1, dailyBudget: '1700' }] } },

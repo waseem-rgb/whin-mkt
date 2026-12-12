@@ -60,7 +60,11 @@ export type AgentTool<Input = Record<string, unknown>> = {
   outputSchema?: JsonSchema;
   /** The most one call may send or spend. Enforced by the runtime, whatever the model asks. */
   limits?: { sends?: number; spend?: string };
-  usage?: (input: Input) => ToolUsage;
+  /**
+   * What one call would send and spend; checked against the limits, the policy's spend line, the
+   * approval limits and the agent's daily caps. M29 fix: may look things up (e.g. today's budgets).
+   */
+  usage?: (input: Input, context: ToolContext) => ToolUsage | Promise<ToolUsage>;
   /** Dry run of a write tool: what it would do (no side effects). */
   preview?: (input: Input) => unknown;
   handler: (context: ToolContext, input: Input) => Promise<unknown>;
