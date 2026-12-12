@@ -175,9 +175,27 @@ export type PipelineReport = {
 
 // M28-05 costs per result.
 
-export type CostRow = { key: string; spend: string; leads: number; customers: number; revenue: string; cpl: string | null; cac: string | null; roas: string | null; paybackMonths: string | null };
+export type CostReason = 'no_spend' | 'no_leads' | 'no_customers' | 'no_revenue';
+export type SpendSource = 'ad_sync' | 'entered';
+/** spendSources and reasons are missing in CFO copies saved before the M28 review fix. */
+export type CostRow = { key: string; spend: string; spendSources?: SpendSource[]; leads: number; customers: number; revenue: string; cpl: string | null; cac: string | null; roas: string | null; paybackMonths: string | null; reasons?: { cpl: CostReason | null; cac: CostReason | null; roas: CostReason | null; payback: CostReason | null } };
+export type AdCampaignCostRow = CostRow & { name: string; platform: string };
 
-export type CostsReport = { from: string; to: string; currency: string; grossMarginPct: number | null; canEditMargin: boolean; rows: CostRow[]; total: CostRow };
+export type CostsReport = {
+  from: string;
+  to: string;
+  currency: string;
+  brandId: string | null;
+  brands: { id: string; name: string }[];
+  grossMarginPct: number | null;
+  paybackBasis: 'margin' | 'revenue';
+  paybackValueMonths: number;
+  canEditMargin: boolean;
+  rows: CostRow[];
+  platforms: CostRow[];
+  adCampaigns: AdCampaignCostRow[];
+  total: CostRow;
+};
 
 // M28-06 offline conversions.
 export type OfflineProblem = { row: number; code: 'order_id' | 'identifier' | 'amount' | 'currency' | 'date' };

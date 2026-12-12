@@ -71,7 +71,7 @@ export class CfoService {
   private async build(company: CompanyContext, query: Record<string, unknown>): Promise<CfoReport> {
     CostsService.check(company);
     const base = await this.database.inTenant(company.tenantId, async (client) => {
-      const costs = await this.costs.build(client, company, query);
+      const costs = await this.costs.build(client, company, { from: query.from, to: query.to });
       const finance = (await client.query<{ status: string }>(`SELECT status FROM integrations.connections WHERE system = 'finance'`)).rows[0]?.status === 'connected';
       const emails = finance
         ? (await client.query<{ id: string; email: string | null }>(`SELECT r.id, lower(c.email) AS email FROM pipeline.records r LEFT JOIN contacts.contacts c ON c.id = r.contact_id WHERE r.kind = 'lead'`)).rows

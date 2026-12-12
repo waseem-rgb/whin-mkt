@@ -4753,21 +4753,21 @@
    "title": "Ad platform cost: ROAS, CAC and payback",
    "story": "As a performance marketer, I want spend from the ad platforms joined to the customers and revenue it brought, with ROAS, customer acquisition cost and payback months, so that I can see which platforms and campaigns pay for themselves and how fast.",
    "acceptance": [
-    "A Costs tab for a range and brand: per channel, per ad platform and per ad campaign, spend from the ad platforms (the M13/M20 adapters' daily spend; practice mode by default, live off) and other spend entries, with leads, new customers (won deals and first purchases), attributed revenue (the company's default attribution model), ROAS, CPL, CAC and payback months",
-    "Payback months = CAC ÷ (average monthly revenue per new customer × gross margin); the company sets its gross margin % (company:edit; audited); while it is not set, payback uses revenue and says so",
+    "A Costs tab for a range and brand: per channel, per ad platform and per ad campaign, spend from the ad platforms (the M13/M20 adapters' daily spend; practice mode by default, live off) and other spend entries, with leads, new customers (won deals; first purchases left out, WD-405), revenue (won amounts on the lead's own channel, not the default attribution model, WD-405), ROAS, CPL, CAC and payback months",
+    "Payback months = CAC ÷ (average monthly revenue per new customer × gross margin), a new customer's won amount counted as 12 months of revenue so the range length does not change it; the company sets its gross margin % (company:edit; audited); while it is not set, payback uses revenue and says so",
     "Every figure says where it came from (ad platform sync or entered); currencies are never mixed; with no spend or no customers the figure is shown as \"–\" with the reason",
     "Money only with budget:view (checked in the API); CSV export (formula-safe; audited); EN/AR/HI"
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Done",
+   "status": "Built",
    "owner": "",
-   "branch": "story/M28-05-ad-platform-cost-roas-cac-and-payback",
+   "branch": "fix/M28-05-range-free-payback-and-fuller-costs-tab",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
    "commit": "f83f5fd",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force). | Fix 2026-12-12: range-free payback and fuller costs tab"
   },
   {
    "id": "M28-06",

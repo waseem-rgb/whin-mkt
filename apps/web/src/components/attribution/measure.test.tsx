@@ -248,14 +248,24 @@ describe('Analytics › Measure › B2B pipeline (M28-04)', () => {
   });
 });
 
+const reasonsNone = { cpl: null, cac: null, roas: null, payback: null };
 const costs: CostsReport = {
   from: '2026-09-14',
   to: '2026-12-12',
   currency: 'INR',
+  brandId: null,
+  brands: [{ id: 'b1', name: 'Lotus Home' }],
   grossMarginPct: null,
+  paybackBasis: 'revenue',
+  paybackValueMonths: 12,
   canEditMargin: true,
-  rows: [{ key: 'email', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null }],
-  total: { key: 'total', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null },
+  rows: [
+    { key: 'email', spend: '1000.00', spendSources: ['entered'], leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: '2.0', reasons: reasonsNone },
+    { key: 'events', spend: '250.00', spendSources: ['entered'], leads: 0, customers: 0, revenue: '0.00', cpl: null, cac: null, roas: '0.00', paybackMonths: null, reasons: { cpl: 'no_leads', cac: 'no_customers', roas: null, payback: 'no_customers' } },
+  ],
+  platforms: [{ key: 'google', spend: '300.00', spendSources: ['ad_sync'], leads: 1, customers: 1, revenue: '1200.00', cpl: '300.00', cac: '300.00', roas: '4.00', paybackMonths: '3.0', reasons: reasonsNone }],
+  adCampaigns: [{ key: 'ac1', name: 'Search · Brand', platform: 'google', spend: '300.00', spendSources: ['ad_sync'], leads: 1, customers: 1, revenue: '1200.00', cpl: '300.00', cac: '300.00', roas: '4.00', paybackMonths: '3.0', reasons: reasonsNone }],
+  total: { key: 'total', spend: '1550.00', spendSources: ['ad_sync', 'entered'], leads: 11, customers: 3, revenue: '7200.00', cpl: '140.91', cac: '516.67', roas: '4.65', paybackMonths: '2.6', reasons: reasonsNone },
 };
 
 describe('Analytics › Measure › Costs and payback (M28-05)', () => {
@@ -264,7 +274,14 @@ describe('Analytics › Measure › Costs and payback (M28-05)', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <MeasureHome {...props} initialTab="costs" />);
     expect((await screen.findAllByText('6.00×')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Set the gross margin to see payback').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('No gross margin set: payback is on revenue').length).toBeGreaterThan(0);
+    // By ad platform and by ad campaign, where the spend came from, and why a figure is "–".
+    expect(screen.getByRole('heading', { name: 'By ad platform' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'By ad campaign' })).toBeTruthy();
+    expect(screen.getAllByText(/no customers/).length).toBeGreaterThan(0);
+    // A brand narrows the report.
+    fireEvent.change(screen.getByLabelText('Brand'), { target: { value: 'b1' } });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('brandId=b1'))).toBe(true));
     fireEvent.change(screen.getByLabelText('Gross margin (%)'), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save margin' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')).toBe(true));
