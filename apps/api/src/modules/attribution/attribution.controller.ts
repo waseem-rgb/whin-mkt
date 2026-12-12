@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { CfoService } from './cfo.service.js';
 import { CostsService } from './costs.service.js';
 import { LiftService } from './lift.service.js';
 import { MmmService } from './mmm.service.js';
@@ -22,6 +23,7 @@ export class AttributionController {
     @Inject(OpportunitiesService) private readonly opportunitiesService: OpportunitiesService,
     @Inject(CostsService) private readonly costsService: CostsService,
     @Inject(OfflineService) private readonly offline: OfflineService,
+    @Inject(CfoService) private readonly cfoService: CfoService,
   ) {}
 
   // M28-02 marketing mix model.
@@ -195,5 +197,41 @@ export class AttributionController {
   @RequirePermission('integrations:manage')
   offlineRematch(@CurrentCompany() company: CompanyContext) {
     return this.offline.rematch(company);
+  }
+
+  // M28-07 the one-click CFO report and its saved copies.
+  @Get('cfo')
+  @RequirePermission('budget:view')
+  cfo(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.cfoService.preview(company, query);
+  }
+
+  @Get('cfo/export.csv')
+  @RequirePermission('budget:view')
+  async cfoCsv(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>, @Res({ passthrough: true }) response: Response): Promise<string> {
+    const result = await this.cfoService.exportCsv(company, query);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    return result.csv;
+  }
+
+  @Post('cfo/reports')
+  @RequirePermission('plan:edit')
+  saveCfo(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.cfoService.save(company, body);
+  }
+
+  @Get('cfo/reports/:id')
+  @RequirePermission('budget:view')
+  cfoCopy(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    return this.cfoService.get(company, id);
+  }
+
+  @Delete('cfo/reports/:id')
+  @RequirePermission('plan:edit')
+  @HttpCode(204)
+  async deleteCfo(@CurrentCompany() company: CompanyContext, @Param('id') id: string): Promise<void> {
+    await this.cfoService.remove(company, id);
   }
 }

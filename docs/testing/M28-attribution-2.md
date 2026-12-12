@@ -150,3 +150,21 @@ POS-1004,someone@example.com,,lots,INR,<yesterday>
 | 6.10 | Settings → Audit log, record type `offline_upload`. | One create entry per upload and an update per **Match again**, with counts only. | | |
 | 6.11 | As the Viewer; as the Agency user. | Viewer sees the uploads, no upload card or **Match again**; Agency gets "You do not have permission". | | |
 | 6.12 | Arabic and Hindi; 390 px. | Translated; numbers left to right; the table becomes cards. | | |
+
+---
+
+## M28-07 · One-click CFO report
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | Analytics → Measure → tab **CFO report** (Owner, WHIN-Finance not linked). | Period (last 90 days) and the line "Revenue: won deal amounts recorded in WHIN-MKT (WHIN-Finance is not linked)." Figures: spend, marketing revenue, ROAS, CAC (with customers), payback; the channel table; **How sure we are** with the latest mix model's return per channel and its 90% range (or "No mix model yet"), and lift tests that ended in the period with their verdict and range. | | |
+| 7.2 | Change the period to cover the sample lift tests (about 60 to 30 days ago). | The two sample lift tests appear with **Lift proven** and their ranges. | | |
+| 7.3 | Settings → Integrations: link **WHIN-Finance** (practice). Back on the CFO report. | "Revenue: paid invoices from WHIN-Finance in the period…"; marketing revenue with "…% of <all paid invoices>" under it. | | |
+| 7.4 | Type a title "Board pack December" and press **Save a copy**. | "Copy saved. Its figures will not change." It is listed under **Saved copies**. | | |
+| 7.5 | Open the copy. | The title, "saved by …", the same figures; **Back to the live report**; **Delete copy**. | | |
+| 7.6 | **Export CSV** on the copy and on the live report. | `cfo-report-<from>-<to>.csv` with the headline lines (period, revenue source, spend, revenue, ROAS, CAC, payback), the channel table, the mix model and the lift tests. | | |
+| 7.7 | **Print**. | The browser print preview shows the report without the menu, header and tabs. | | |
+| 7.8 | Turn WHIN-Finance off again; open the saved copy. | The copy still shows the Finance figures it was saved with. | | |
+| 7.9 | Settings → Audit log, record type `cfo_report`. | create, export and delete entries. | | |
+| 7.10 | As the Viewer; as the Agency user. | Viewer sees the report and copies, can export and print, cannot save or delete. Agency: "The CFO report needs budget access for every brand". | | |
+| 7.11 | Arabic and Hindi; 390 px. | Translated; amounts and ranges left to right; the channel table becomes cards. | | |
