@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 201 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 201
+**Progress:** 201 of 218 stories done (92%) · To do: 17 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 201
 
 ## Modules
 
@@ -37,6 +37,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 | M27 | Experimentation 2 | P5 | Fixing | 6/6 | ██████████ 100% | [review](../docs/reviews/M27-review.md) | [guide](../docs/testing/M27-experimentation-2.md) |
 | M28 | Attribution 2 | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
+| M29 | Agents 2 | P5 | Not started | 0/17 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -441,3 +442,27 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-06 | Offline conversions matched back | Must | L | Done | `story/M28-06-offline-conversions-matched-back` | 2026-12-12 |
 | M28-07 | One-click CFO report | Must | L | Done | `story/M28-07-one-click-cfo-report` | 2026-12-12 |
 | M28-08 | Budget simulator from the mix model | Must | M | Done | `story/M28-08-budget-simulator-from-the-mix-model` | 2026-12-12 |
+
+## M29 · Agents 2 — Not started
+
+An agent platform the company can trust to act: a policy engine (auto / ask / never per action type and spend) checked in the API on every agent action on top of modes, role limits and approval limits; every agent action a typed tool with a planner → executor → reviewer loop where each step is logged with its reason, inputs, outputs, approver and undo; a simulation (dry-run) mode that shows exactly what a run would do and sends and spends nothing; per-company memory of brand, goals and past learnings with a context builder over the company's own data (erasable, no personal data). On it: Campaign, Optimisation, Research, Data hygiene and Support-to-marketing agents, then the AI CMO, goal-seeking, the festival engine, ops autopilot, meeting-to-campaign, playbooks and an evaluation harness. Practice ads and mock research sources only; no paid services; every send through the Compliance guard and the Send Governor.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M29-07 | Policy engine for every agent action | Must | M | To do |  |  |
+| M29-08 | Typed tool registry and planner → executor → reviewer loop | Must | L | To do |  |  |
+| M29-09 | Simulation and dry-run mode | Must | M | To do |  |  |
+| M29-10 | Agent memory: brand, goals and learnings with a context builder | Must | M | To do |  |  |
+| M29-01 | Campaign Agent: brief to complete draft campaign | Must | L | To do |  |  |
+| M29-02 | Optimisation Agent on a loop | Must | L | To do |  |  |
+| M29-03 | Research Agent with practice sources | Must | M | To do |  |  |
+| M29-04 | Insights Agent joins the agent team | Should | S | To do |  |  |
+| M29-05 | Data Hygiene Agent | Must | M | To do |  |  |
+| M29-06 | Support-to-Marketing Agent | Must | M | To do |  |  |
+| M29-11 | AI CMO co-pilot: quarterly plan that updates itself | Must | L | To do |  |  |
+| M29-12 | Goal-seeking mode | Must | L | To do |  |  |
+| M29-13 | Festival and moment engine | Must | M | To do |  |  |
+| M29-14 | Marketing ops autopilot | Must | M | To do |  |  |
+| M29-15 | Meeting-to-campaign | Must | S | To do |  |  |
+| M29-16 | Skills and playbooks library | Must | M | To do |  |  |
+| M29-17 | Agent evaluation harness | Must | M | To do |  |  |

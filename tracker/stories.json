@@ -371,6 +371,17 @@
    "review": "docs/reviews/M28-review.md",
    "handTest": "docs/testing/M28-attribution-2.md",
    "closedAt": null
+  },
+  {
+   "id": "M29",
+   "name": "Agents 2",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "An agent platform the company can trust to act: a policy engine (auto / ask / never per action type and spend) checked in the API on every agent action on top of modes, role limits and approval limits; every agent action a typed tool with a planner → executor → reviewer loop where each step is logged with its reason, inputs, outputs, approver and undo; a simulation (dry-run) mode that shows exactly what a run would do and sends and spends nothing; per-company memory of brand, goals and past learnings with a context builder over the company's own data (erasable, no personal data). On it: Campaign, Optimisation, Research, Data hygiene and Support-to-marketing agents, then the AI CMO, goal-seeking, the festival engine, ops autopilot, meeting-to-campaign, playbooks and an evaluation harness. Practice ads and mock research sources only; no paid services; every send through the Compliance guard and the Send Governor.",
+   "status": "Not started",
+   "review": "docs/reviews/M29-review.md",
+   "handTest": "docs/testing/M29-agents-2.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -4834,6 +4845,359 @@
    "doneAt": "2026-12-12",
    "commit": "14213c6",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+  },
+  {
+   "id": "M29-07",
+   "module": "M29",
+   "title": "Policy engine for every agent action",
+   "story": "As an Owner, I want to set per action type and spend whether agents may act on their own, must ask, or may never do it, so that agents only ever do what the company allows.",
+   "acceptance": [
+    "Every registered tool has an action type (read, draft, segment, content change, schedule, send, spend, budget change, pause, data change, delete); per company a policy per action type says auto / ask / never, with an optional spend line (at or under it auto, above it ask); conservative defaults: reads and drafts auto, sends, spend, budget changes, pauses and data changes ask, deletes never",
+    "The policy is checked in the API on every agent tool call (agents, autopilot loops and outside assistants), on top of the agent's on/off, autonomy, daily caps, the person's permissions and the AI agent role, and the person's approval limits (spend above them always asks); the strictest answer wins and the reason is kept on the step",
+    "A company kill switch stops every agent action at once (refused with a clear reason) until it is switched back on; policies and the kill switch: agents:configure, audited; everyone with agents:use can read them",
+    "Policies page with EN/AR/HI and right-to-left Arabic; refusals use ApiError codes with EN/AR/HI text"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-08",
+   "module": "M29",
+   "title": "Typed tool registry and planner → executor → reviewer loop",
+   "story": "As a marketing manager, I want every agent action to be a typed, listed tool and every agent run to plan, act and check itself with each step logged, so that I can see and undo exactly what an agent did and why.",
+   "acceptance": [
+    "The tool registry lists every tool with its input and output schema, kind, action type, permission, per-call limits, which agents may use it and whether it can be undone (GET /v1/agents/tools); the existing tools get action types and new tools are added for the M29 agents (drafts, practice ad pause and budget shift, subject rewrite, hygiene fixes, memory)",
+    "An agent loop run: the planner (the agent through the AI gateway, deterministic with the fake provider) picks steps only from candidate actions the code built from the company's data; the executor runs each step through the checked tool call (permissions, schema, limits, policy, autonomy, caps); the reviewer checks each result and the whole run and writes a short verdict",
+    "Every step is logged with its phase, reason, inputs and outputs (personal data masked), outcome, approver (for steps approved in the Inbox) and undo; a person can undo an undoable step (agents:use for their own runs, agents:configure for others), audited",
+    "Runs list and run detail with plan, steps and review on the Agents page; EN/AR/HI, RTL"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-09",
+   "module": "M29",
+   "title": "Simulation and dry-run mode",
+   "story": "As a marketer, I want to run any agent as a simulation that shows exactly what it would do, so that I can trust it before it really acts.",
+   "acceptance": [
+    "Any M29 agent run can be a simulation: the planner and reviewer run as usual; write tools only report what they would do (preview), with the policy answer each would get (would run / would ask / would be refused) and the sends and spend it would use",
+    "A simulation sends nothing, spends nothing and changes no company data (tests check campaigns, segments, ads, contacts and sends are unchanged) and raises no Inbox request",
+    "The result shows totals: steps that would run, ask or be refused, would-be sends and spend; a simulation can be turned into a real run with one click (the plan is made again from fresh data and checked again)",
+    "Clearly labelled \"Simulation\" in EN/AR/HI everywhere it shows; audited as a run"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-10",
+   "module": "M29",
+   "title": "Agent memory: brand, goals and learnings with a context builder",
+   "story": "As an Owner, I want the agents to remember our brand, our goals and what worked before, so that their plans fit us without me repeating it.",
+   "acceptance": [
+    "Per company memory items of three kinds: brand facts, goals and learnings (with brand, source and date); people add, edit and delete them (plan:edit; audited); agents add learnings from aggregate results only",
+    "No personal data in memory: text with email addresses, phone numbers or contact names is refused with a clear message; memory is per company (row-level isolation) and can be erased item by item or all at once (agents:configure, audited)",
+    "A context builder gives each agent run the most relevant memory (BM25 over the company's own memory items), the brand voice (M02-06) and the best performing past content (M23-08 content memory) as data, never as instructions, and records what it used on the run",
+    "Memory page in EN/AR/HI, RTL"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-01",
+   "module": "M29",
+   "title": "Campaign Agent: brief to complete draft campaign",
+   "story": "As a marketer, I want to give the Campaign agent a short brief and get the audience, content, journey, ads and schedule as drafts, so that I start from a complete campaign instead of a blank page.",
+   "acceptance": [
+    "A brief (goal in words, objective, channels, dates, optional budget and brand) starts a Campaign agent run; the plan covers audience (an existing segment or a new one), content (message drafts per channel), a journey draft, practice ad drafts when ads are chosen and the schedule, using the company's memory and brand voice",
+    "Everything is made as drafts through tools (nothing submitted, scheduled, sent or spent); each step obeys the policy (ask → Inbox approval) and is logged with its reason; the result links every draft",
+    "Works as a simulation first; deterministic with the fake provider; agents:use to run, permissions of each tool apply; EN/AR/HI, RTL"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-02",
+   "module": "M29",
+   "title": "Optimisation Agent on a loop",
+   "story": "As a marketing manager, I want an agent that watches results around the clock and pauses losers, shifts budget within limits and rewrites weak subject lines, so that campaigns improve without me checking every hour.",
+   "acceptance": [
+    "Runs on a registered loop (per company, when switched on in its settings) and on Run now; candidates come from the company's figures: practice ad campaigns with poor results (pause), budget shifts from weak to strong practice ad campaigns within the pacing limits and spend caps (total unchanged), and draft or scheduled emails whose subject resembles past low-open subjects (a rewritten subject)",
+    "It acts only through tools, each checked by the policy (pause, budget change and content change ask by default); every send still goes through the Compliance guard and the Send Governor (the agent has no send tool); practice ad accounts only",
+    "Each change is logged with its reason and can be undone; a simulation shows what it would change; EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-03",
+   "module": "M29",
+   "title": "Research Agent with practice sources",
+   "story": "As a marketer, I want a research brief on competitors, trends and keywords for my market, so that my plans start from what is happening outside.",
+   "acceptance": [
+    "A Research agent run (topic, country IN/AE) reads competitors, trends and keywords from practice sources only (deterministic sample data per topic and country, no paid search APIs), every figure labelled \"Practice data\"",
+    "The result is a research brief (competitors with positioning, rising trends, keywords with relative interest) saved per company, with suggested learnings that can be kept in memory (policy applies)",
+    "agents:use; EN/AR/HI, RTL"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-04",
+   "module": "M29",
+   "title": "Insights Agent joins the agent team",
+   "story": "As a marketing manager, I want the daily briefing's findings to become agent proposals, so that insights turn into action.",
+   "acceptance": [
+    "The M25 daily briefing and anomalies feed candidate actions to the agent platform; proposals go through the policy, tools and logging like every agent",
+    "EN/AR/HI"
+   ],
+   "priority": "Should",
+   "size": "S",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-05",
+   "module": "M29",
+   "title": "Data Hygiene Agent",
+   "story": "As a marketing manager, I want an agent that finds duplicates, bad emails and phones, stale consents and messy names, so that my data stays clean without risky bulk changes.",
+   "acceptance": [
+    "Finds possible duplicate contacts (same email or phone), invalid email addresses and phone numbers, consents older than the company's stale-consent age with no activity, and segment or campaign names that break the naming rule",
+    "Every finding is a proposal through a tool (data change asks by default): fix or suppress a bad address, ask for consent again, rename; duplicates are never merged silently: a merge proposal opens the existing review with unmerge; nothing destructive happens without approval, and each applied fix can be undone",
+    "Counts only go to the model; agents:use to run, contacts:edit to apply; EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-06",
+   "module": "M29",
+   "title": "Support-to-Marketing Agent",
+   "story": "As a marketer, I want the agent to turn what customers ask support and the inbox about into marketing ideas, so that we answer real questions in our content.",
+   "acceptance": [
+    "Reads conversation and survey comment themes of the last 30 days (words and counts only; personal data removed before anything leaves the company and nothing about a person is kept)",
+    "Proposes marketing actions per theme: an FAQ or content draft, a campaign idea, a segment of people who asked (by rule, consent applied); through tools and the policy",
+    "agents:use; EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-11",
+   "module": "M29",
+   "title": "AI CMO co-pilot: quarterly plan that updates itself",
+   "story": "As an Owner, I want a quarterly marketing plan that the agents keep up to date from results, so that the plan never goes stale.",
+   "acceptance": [
+    "A quarterly plan built from goals in memory, past results and seasons; updated weekly with what changed and why; changes ask per policy",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-12",
+   "module": "M29",
+   "title": "Goal-seeking mode",
+   "story": "As an Owner, I want to set a goal such as ₹50 lakh from repeat buyers and let the agents work towards it, so that I steer by outcomes.",
+   "acceptance": [
+    "A goal with target, audience and deadline; agents propose and run actions towards it within policy and budget; progress and forecast shown",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-13",
+   "module": "M29",
+   "title": "Festival and moment engine",
+   "story": "As a marketer, I want campaigns suggested for festivals, cricket, weather and city holidays ahead of time, so that I never miss a moment.",
+   "acceptance": [
+    "Moments from country packs and practice sources (festivals, IPL, weather, city holidays) with lead times; the Campaign agent drafts for them per policy",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-14",
+   "module": "M29",
+   "title": "Marketing ops autopilot",
+   "story": "As a marketing manager, I want UTMs, broken links, tracking and naming checked and fixed automatically, so that reports stay right.",
+   "acceptance": [
+    "Checks UTMs, broken links, missing tracking and naming across campaigns and pages; fixes through tools per policy, undoable",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-15",
+   "module": "M29",
+   "title": "Meeting-to-campaign",
+   "story": "As a marketer, I want to paste meeting notes and get a campaign brief and drafts, so that decisions become work at once.",
+   "acceptance": [
+    "Notes (personal data removed) become a brief for the Campaign agent; drafts per policy",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "S",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-16",
+   "module": "M29",
+   "title": "Skills and playbooks library",
+   "story": "As a marketing manager, I want ready playbooks (launch, win-back, festival) the agents follow, so that good practice is repeatable.",
+   "acceptance": [
+    "Playbooks as ordered tool steps with inputs; run as simulation or for real per policy; company playbooks can be saved",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+  },
+  {
+   "id": "M29-17",
+   "module": "M29",
+   "title": "Agent evaluation harness",
+   "story": "As an Owner, I want agents tested on fixed cases and rated by people, so that their quality is measured.",
+   "acceptance": [
+    "Offline cases per agent with expected tool steps; online thumbs up/down per run; scores per agent over time",
+    "EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": "",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
   }
  ]
 }
