@@ -37,6 +37,7 @@ const finished: AbTest = {
   plannedPerVariant: null,
   assessment: null,
   guardrail: null,
+  factors: null,
   variable: 'subject',
   channel: 'email',
   activity: { id: 'a1', name: 'Diwali gift guide email', type: 'email' },

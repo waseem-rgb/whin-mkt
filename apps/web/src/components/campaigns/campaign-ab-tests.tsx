@@ -59,11 +59,20 @@ function variantError(errors: Record<string, string>, index: number, field: stri
 }
 
 /** The field a test varies, per variable. */
-const TESTED: Record<AbVariable, 'subject' | 'content' | 'offer' | 'sendAt'> = { subject: 'subject', content: 'content', offer: 'offer', send_time: 'sendAt' };
+const TESTED: Record<AbVariable, 'subject' | 'content' | 'offer' | 'sendAt'> = { subject: 'subject', content: 'content', offer: 'offer', send_time: 'sendAt', /* M27-02: both, per cell */ multivariate: 'subject' };
+/** M27-02: the variable's label (multivariate has its own words). */
+const variableKey = (v: AbVariable) => (v === 'multivariate' ? 'experiments.ab.variable.multivariate' : (`campaigns.ab.variable.${v === 'send_time' ? 'sendTime' : v}` as const));
+/** M27-02: the cells of a multivariate test, every subject with every content, split evenly. */
+export function gridOf(subjects: string[], contents: string[]): { share: string; subject: string; content: string }[] {
+  const cells = subjects.flatMap((subject) => contents.map((content) => ({ subject, content })));
+  const shares = evenShares(cells.length);
+  return cells.map((cell, index) => ({ ...cell, share: shares[index]! }));
+}
 
 /** What a variant says, for its row: the tested thing. */
 function variantTitle(t: Translate, test: AbTest, v: AbVariant): string {
   if (test.variable === 'send_time') return v.sendAt ? localTimeText(t, v.sendAt) : '–';
+  if (test.variable === 'multivariate') return `${v.subject} · ${v.content.slice(0, 40)}${v.content.length > 40 ? '…' : ''}`;
   return (test.variable === 'subject' ? v.subject : test.variable === 'offer' ? v.offer : v.content) || '–';
 }
 
@@ -239,7 +248,7 @@ function AbTestCard(props: {
       <FactList
         className="ab-facts"
         facts={[
-          { id: 'variable', label: t('campaigns.ab.field.variable'), value: t(`campaigns.ab.variable.${test.variable === 'send_time' ? 'sendTime' : test.variable}` as const) },
+          { id: 'variable', label: t('campaigns.ab.field.variable'), value: t(variableKey(test.variable)) },
           { id: 'channel', label: t('campaigns.ab.field.channel'), value: t(channelKey(test.channel)) },
           { id: 'activity', label: t('campaigns.ab.field.activity'), value: test.activity ? <bdi>{test.activity.name}</bdi> : t('campaigns.none') },
           { id: 'metric', label: t('campaigns.ab.field.metric'), value: t(`campaigns.ab.metric.${test.metric}` as const) },
@@ -262,6 +271,24 @@ function AbTestCard(props: {
         </p>
       )}
       <VariantResults label={t('campaigns.ab.resultsLabel', { name: test.name })} rows={rows} winnerText={t('campaigns.ab.winner')} leaderText={t('campaigns.ab.ahead')} />
+      {test.factors && (
+        <table className="experiments-table">
+          <caption className="campaign-muted">{t('experiments.ab.factors')}</caption>
+          <tbody>
+            {(['subject', 'content'] as const).map((factor) =>
+              test.factors![factor].map((level, index) => (
+                <tr key={`${factor}-${index}`}>
+                  <th scope="row">
+                    {t(factor === 'subject' ? 'experiments.ab.factorSubject' : 'experiments.ab.factorContent')} · <bdi>{level.value.slice(0, 60)}</bdi>
+                  </th>
+                  <td className="experiments-number">{`${number(level.x)} / ${number(level.n)}`}</td>
+                  <td className="experiments-number">{level.rate === null ? '–' : `${(Math.round(level.rate * 1000) / 10).toFixed(1)}%`}</td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      )}
       {test.status !== 'draft' && test.status !== 'scheduled' && test.status !== 'cancelled' && (
         <p className={test.analysis.kind === 'winner' ? 'campaign-banner campaign-banner-info ab-note' : 'campaign-banner ab-note'} role="status">
           <strong>{significanceNote(t, test, grouping)}</strong>
@@ -365,6 +392,9 @@ type Draft = {
   delivery: AbDelivery;
   method: Method;
   planned: string;
+  /** M27-02: a multivariate test's subjects and contents (the cells are every combination). */
+  mvSubjects: string[];
+  mvContents: string[];
   startDate: string;
   startTime: string;
   subject: string;
@@ -389,6 +419,8 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
       delivery: test.delivery,
       method: test.method,
       planned: test.plannedPerVariant ? String(test.plannedPerVariant) : '',
+      mvSubjects: test.variable === 'multivariate' ? [...new Set(test.variants.map((v) => v.subject))] : ['', ''],
+      mvContents: test.variable === 'multivariate' ? [...new Set(test.variants.map((v) => v.content))] : ['', ''],
       startDate: test.startsAt.slice(0, 10),
       startTime: test.startsAt.slice(11, 16),
       subject: first.subject,
@@ -415,6 +447,8 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
     delivery: channel === 'push' ? 'practice' : 'real',
     method: 'fixed',
     planned: '',
+    mvSubjects: ['', ''],
+    mvContents: ['', ''],
     startDate: day,
     startTime: '11:00',
     subject: '',
@@ -441,7 +475,10 @@ function bodyOf(d: Draft) {
     method: d.method,
     plannedPerVariant: d.method !== 'fixed' || d.planned.trim() === '' ? null : /^\d{1,8}$/.test(d.planned.trim()) ? Number(d.planned.trim()) : -1,
     startsAt: d.variable === 'send_time' || (d.activityId && !d.startDate) ? null : `${d.startDate}T${d.startTime}`,
-    variants: d.variants.map((v) => ({
+    variants:
+      d.variable === 'multivariate'
+        ? gridOf(d.mvSubjects, d.mvContents).map((cell) => ({ ...cell, offer: '', sendAt: null }))
+        : d.variants.map((v) => ({
       share: v.share.trim(),
       subject: subjects ? (key === 'subject' ? v.value : d.subject) : '',
       content: key === 'content' ? v.value : d.content,
@@ -498,7 +535,8 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
   }
 
   const details = problem?.details;
-  const variableLabel = (v: AbVariable) => t(`campaigns.ab.variable.${v === 'send_time' ? 'sendTime' : v}` as const);
+  const variableLabel = (v: AbVariable) => t(variableKey(v));
+  const multivariate = draft.variable === 'multivariate';
 
   return (
     <SideSheet
@@ -551,7 +589,7 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
             value={draft.variable}
             required
             readOnly={readOnly}
-            options={AB_VARIABLES.map((v) => ({ value: v, label: variableLabel(v), disabled: v === 'subject' && !subjects }))}
+            options={AB_VARIABLES.map((v) => ({ value: v, label: variableLabel(v), disabled: (v === 'subject' && !subjects) || (v === 'multivariate' && draft.channel !== 'email') }))}
             onChange={(e) => set({ variable: e.target.value as AbVariable, variants: draft.variants.map((v) => ({ ...v, value: '' })) })}
             error={errors.variable}
             help={!subjects ? t('campaigns.ab.noSubject') : undefined}
@@ -622,6 +660,34 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
             <TimeField label={t('campaigns.ab.field.startTime')} value={draft.startTime} required readOnly={readOnly} onChange={(e) => set({ startTime: e.target.value })} />
           </div>
         )}
+        {multivariate && (
+          <fieldset className="campaign-fieldset">
+            <legend className="h3">{t('campaigns.ab.variants')}</legend>
+            <p className="campaign-muted">{t('experiments.ab.mvHelp')}</p>
+            {errors.variants && (
+              <p className="campaign-error" role="alert">
+                {errors.variants}
+              </p>
+            )}
+            {draft.mvSubjects.map((value, index) => (
+              <TextField key={`s${index}`} label={t('experiments.ab.mvSubject', { n: String(index + 1) })} value={value} maxLength={150} required readOnly={readOnly} onChange={(e) => set({ mvSubjects: draft.mvSubjects.map((s, i) => (i === index ? e.target.value : s)) })} />
+            ))}
+            {draft.mvContents.map((value, index) => (
+              <TextAreaField key={`c${index}`} label={t('experiments.ab.mvContent', { n: String(index + 1) })} value={value} maxLength={2000} required readOnly={readOnly} onChange={(e) => set({ mvContents: draft.mvContents.map((c, i) => (i === index ? e.target.value : c)) })} />
+            ))}
+            {!readOnly && (
+              <div className="campaign-actions">
+                {draft.mvSubjects.length < 3 && <Button icon="add" onClick={() => set({ mvSubjects: [...draft.mvSubjects, ''] })}>{t('experiments.ab.mvAddSubject')}</Button>}
+                {draft.mvContents.length < 3 && <Button icon="add" onClick={() => set({ mvContents: [...draft.mvContents, ''] })}>{t('experiments.ab.mvAddContent')}</Button>}
+              </div>
+            )}
+            <p className="campaign-muted" role="status">
+              {t('experiments.ab.mvCells', { n: String(draft.mvSubjects.length * draft.mvContents.length) })}
+            </p>
+          </fieldset>
+        )}
+        {!multivariate && (
+          <>
         <fieldset className="campaign-fieldset">
           <legend className="h3">{t('campaigns.ab.shared')}</legend>
           <p className="campaign-muted">{t('campaigns.ab.sharedHelp')}</p>
@@ -680,6 +746,8 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
             </div>
           )}
         </fieldset>
+          </>
+        )}
         <p className="campaign-muted">{t('campaigns.ab.checksNote')}</p>
       </div>
     </SideSheet>

@@ -40,6 +40,29 @@ Result: Pending
 
 ---
 
+## M27-02 · Multivariate, journey, page and offer tests
+
+Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome A", "Welcome B"; one step each, e.g. add a tag); in Lotus Kids publish two landing pages on the same site ("Party page one", "Party page two", each with the same published form); in **Personalise → Offers** make a slot with two **Live** offers ("Ten off", "Free delivery").
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 2.1 | In the campaign "AB hand test" → **A/B tests** → **New test**, channel Email, choose **Several things at once (multivariate)**. Enter 2 subjects and 2 contents, add a third content. | The sheet shows the subject and content fields and "6 cells, split evenly". The choice is not offered for SMS, WhatsApp or push. | | |
+| 2.2 | Save with **Practice** delivery, schedule it; after the start press **Enter results** with different figures per cell. | The card lists cells A–F, each "subject · content", and a table "Each version over the other factor" with each subject and each content's totals and rate. The assessment names the best combination. | | |
+| 2.3 | Open **Experiments** → **All tests**. | Every test of the company is listed: the campaign A/B tests (with the campaign, kind "A/B test · 2 versions" or "Multivariate · 6 cells"), status, confidence, lift and the recommended action. Clicking an A/B test opens it on its campaign. | | |
+| 2.4 | **New test** → What to test **Journey test**, versions "Welcome A" and "Welcome B", days 7. Save, then **Start the test**. | The test is **Running**. Choosing a journey of another brand as version B is refused. | | |
+| 2.5 | Open "Welcome A" → **Enrol a contact** for 6 contacts of Lotus Home, then the same 6 in "Welcome B". | Each contact enters exactly one of the two journeys; the other says "This person is in another version of a running journey test…". The test shows the people per version. | | |
+| 2.6 | Make another journey test with "Welcome B" and press Start. | Refused: one of these is already in another running test. | | |
+| 2.7 | On the running test choose winner A and **Complete with this winner**, then **Apply: pause the other journeys**. | Completed, winner A, applied. "Welcome B" is now **Paused** (Journeys page); "Welcome A" stays Live. Settings → Audit log shows create, start, complete and apply of the test. | | |
+| 2.8 | **New test** → **Landing-page test** with "Party page one" and "Party page two"; start it. Open the first page's public address in two different browsers (or a private window). | Each browser sees one of the two pages and keeps seeing the same one on reload. The test counts visitors per version. | | |
+| 2.9 | Fill in the form on the page you were shown. | That version's form answers go up by one. | | |
+| 2.10 | Complete with the winner and **Apply: serve the winning page**. Open the first page's address again in both browsers. | Both browsers now get the winning page. | | |
+| 2.11 | **New test** → **Offer test** with the two offers; start it. In Personalise → the slot → **Try for a person** with a contact who has profiling consent. | The offer shown is the person's test version (the same every time); a person without profiling consent still gets the first offer; the slot's control group still gets none. | | |
+| 2.12 | Press **Stop without a winner**. | Stopped; Apply is not offered; the slot goes back to choosing by itself. | | |
+| 2.13 | Sign in as the agency user (Lotus Home only). Open Experiments. | Only Lotus Home tests are listed; the Lotus Kids page test is not. A Viewer sees the list but no **New test** or action buttons. | | |
+| 2.14 | Switch to العربية and हिन्दी. | All labels translated; Arabic right to left. | | |
+
+---
+
 ## M27-03 · Sequential and Bayesian statistics, sample-size calculator, guardrails
 
 | # | Steps | Expected result | Result | Notes |
@@ -63,6 +86,8 @@ Result: Pending
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Campaign → A/B tests tab (real test card) | | | | | | | | |
 | Experiments → sample-size calculator | | | | | | | | |
+| Experiments → All tests, test sheet | | | | | | | | |
+| A/B form: multivariate grid; card factor table | | | | | | | | |
 | A/B card: what the numbers say (assessment) | | | | | | | | |
 
 ## Sign-off

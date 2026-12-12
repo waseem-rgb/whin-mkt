@@ -8,7 +8,7 @@
 //   expected loss by seeded Monte Carlo (the same figures every time for the same data).
 // Guardrails run before any automatic winner; every test gets a confidence, the lift against the
 // first arm with a 95% interval and a recommended action.
-import { erfc, twoProportionZ } from '../campaigns/ab-stats.js';
+import { chiSquareSurvival, erfc, twoProportionZ } from '../campaigns/ab-stats.js';
 import { betaSample, seeded } from '../personal/personal-rules.js';
 
 export const METHODS = ['fixed', 'sequential', 'bayesian'] as const;
@@ -61,54 +61,8 @@ export function normalQuantile(p: number): number {
   return x - u / (1 + (x * u) / 2);
 }
 
-/** log Γ(x) (Lanczos, g = 7). */
-export function logGamma(x: number): number {
-  const g = [0.9999999999998099, 676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.984369578019572e-6, 1.5056327351493116e-7];
-  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
-  const z = x - 1;
-  let sum = g[0]!;
-  for (let i = 1; i < 9; i += 1) sum += g[i]! / (z + i);
-  const t = z + 7.5;
-  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(sum);
-}
-
-/** Upper regularised incomplete gamma Q(s, x) (series below s + 1, continued fraction above). */
-export function gammaQ(s: number, x: number): number {
-  if (x <= 0) return 1;
-  if (x < s + 1) {
-    let term = 1 / s;
-    let sum = term;
-    for (let n = 1; n < 500; n += 1) {
-      term *= x / (s + n);
-      sum += term;
-      if (Math.abs(term) < Math.abs(sum) * 1e-15) break;
-    }
-    return 1 - sum * Math.exp(-x + s * Math.log(x) - logGamma(s));
-  }
-  let b = x + 1 - s;
-  let c = 1e300;
-  let d = 1 / b;
-  let h = d;
-  for (let i = 1; i < 500; i += 1) {
-    const an = -i * (i - s);
-    b += 2;
-    d = an * d + b;
-    if (Math.abs(d) < 1e-300) d = 1e-300;
-    c = b + an / c;
-    if (Math.abs(c) < 1e-300) c = 1e-300;
-    d = 1 / d;
-    const delta = d * c;
-    h *= delta;
-    if (Math.abs(delta - 1) < 1e-15) break;
-  }
-  return Math.exp(-x + s * Math.log(x) - logGamma(s)) * h;
-}
-
-/** Upper tail of the chi-square distribution, any degrees of freedom. */
-export function chiSquareSurvival(statistic: number, df: number): number {
-  if (statistic <= 0) return 1;
-  return Math.min(1, Math.max(0, gammaQ(df / 2, statistic / 2)));
-}
+// logGamma, gammaQ and chiSquareSurvival live in ab-stats.ts (M27-02: multivariate tests need any df there).
+export { chiSquareSurvival, gammaQ, logGamma } from '../campaigns/ab-stats.js';
 
 /** Chi-square test of independence over k arms (successes and failures). */
 export function chiSquareArms(arms: readonly ArmFigures[]): { statistic: number; df: number; p: number } | null {

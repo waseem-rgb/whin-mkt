@@ -489,5 +489,6 @@
   "journeys.prediction.nextPurchase": "الشراء التالي",
   "journeys.prediction.nextPurchase.due7": "مستحق خلال 7 أيام",
   "journeys.prediction.nextPurchase.due30": "مستحق خلال 30 يومًا",
-  "journeys.prediction.nextPurchase.overdue": "متأخر"
+  "journeys.prediction.nextPurchase.overdue": "متأخر",
+  "journeys.outcome.otherArm": "ضمن نسخة أخرى من اختبار"
 }

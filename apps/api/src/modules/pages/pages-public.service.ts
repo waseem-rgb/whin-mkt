@@ -10,6 +10,7 @@
 // "landing page", the page or pop-up variant counts a conversion and the visit goes on the contact's
 // timeline as a page visit (a behaviour event for scoring).
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
@@ -29,6 +30,17 @@ const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lightho
 
 export type ServedPage = { html: string; csp: string };
 type Visit = { ip: string | null; userAgent: string | null; count: boolean };
+/** M27-02: page tests (the Experiments module plugs in; no import of it here). */
+export type PageTests = {
+  /** The page a visitor of this page's address gets while a test runs (or the applied winner); arm −1: not counted. */
+  route(client: pg.PoolClient, pageId: string, visitor: string): Promise<{ testId: string; arm: number; pageId: string } | null>;
+  seen(client: pg.PoolClient, testId: string, arm: number, now: Date): Promise<void>;
+  converted(client: pg.PoolClient, pageId: string, now: Date): Promise<void>;
+};
+/** M27-02: a landing-page visitor for page tests — a hash of the address and the browser (nothing stored about them). */
+export function visitorKey(ip: string | null, userAgent: string | null): string {
+  return createHash('sha256').update(`${ip ?? ''}\u0000${userAgent ?? ''}`).digest('hex').slice(0, 32);
+}
 type Site = { id: string; tenant_id: string; brand_id: string; slug: string; site_key: string };
 
 export type ScriptPopup = {
@@ -60,6 +72,12 @@ export class PagesPublicService implements OnModuleInit {
   ) {}
 
   private readonly extenders: ScriptExtender[] = [];
+  private tests: PageTests | null = null;
+
+  /** M27-02: page tests route the first page's visitors to their arm's page. */
+  useTests(tests: PageTests): void {
+    this.tests = tests;
+  }
 
   /** M11: another module adds its settings to the site script's (e.g. the consent banner). */
   onScriptConfig(extender: ScriptExtender): void {
@@ -80,14 +98,20 @@ export class PagesPublicService implements OnModuleInit {
   }
 
   private async serve(tenantId: string, where: string, params: unknown[], visit: Visit, now: Date): Promise<ServedPage> {
+    const counted = visit.count && !(visit.userAgent && BOT.test(visit.userAgent));
     const page = await this.database.inTenant(tenantId, async (client) => {
-      const { rows } = await client.query<{ id: string; html: string; csp: string }>(
-        `SELECT p.id, v.html, v.csp FROM pages.pages p JOIN pages.versions v ON v.page_id = p.id AND v.version = p.live_version
+      const sql = `SELECT p.id, v.html, v.csp FROM pages.pages p JOIN pages.versions v ON v.page_id = p.id AND v.version = p.live_version
            JOIN tenant.brands b ON b.id = p.brand_id AND b.status = 'active'
-          WHERE p.status = 'published' AND ${where}`,
-        params,
-      );
-      return rows[0] ?? null;
+          WHERE p.status = 'published' AND `;
+      const { rows } = await client.query<{ id: string; html: string; csp: string }>(`${sql}${where}`, params);
+      const first = rows[0] ?? null;
+      if (!first || !this.tests) return first;
+      // M27-02: a page test serves the visitor their arm's page (the same visitor the same page).
+      const routed = await this.tests.route(client, first.id, visitorKey(visit.ip, visit.userAgent));
+      if (!routed) return first;
+      const other = routed.pageId === first.id ? first : ((await client.query<{ id: string; html: string; csp: string }>(`${sql}p.id = $1`, [routed.pageId])).rows[0] ?? first);
+      if (counted && other.id === routed.pageId) await this.tests.seen(client, routed.testId, routed.arm, now);
+      return other;
     });
     if (!page) throw ApiError.notFound();
     if (visit.count && !(visit.userAgent && BOT.test(visit.userAgent)) && (await this.withinLimit(`page-view:ip:${visit.ip ?? 'unknown'}`, 120))) {
@@ -244,6 +268,8 @@ export class PagesPublicService implements OnModuleInit {
         proof: `Landing page "${page.name}" (${page.id}) version ${page.live_version}`,
         after: async (inner, outcome) => {
           await this.bump(inner, 'page', page.id, now, 'conversions');
+          // M27-02: a form answer on a page of a running page test counts for its arm.
+          if (this.tests) await this.tests.converted(inner, page.id, now);
           if (outcome.contactId) await this.events.record(inner, { contactId: outcome.contactId, type: 'page_visit', occurredAt: now, summary: { page: page.name.slice(0, 120), /* M09-02 */ pageId: page.id, version: page.live_version }, source: 'landing_page' });
         },
       };
