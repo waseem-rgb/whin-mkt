@@ -4573,7 +4573,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M27-03-guardrails-and-seq-p",
    "startedAt": "2026-12-12",
