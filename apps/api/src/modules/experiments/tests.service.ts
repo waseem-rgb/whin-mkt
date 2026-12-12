@@ -203,7 +203,13 @@ export class ExperimentTestsService implements OnModuleInit {
     const figures = await this.figures(client, row, now);
     const names = await this.names(client, row);
     // M27-04: a bandit is read the Bayesian way (no p-value); its shares move, so no split check.
-    const assessment = assess({ method: row.bandit ? 'bayesian' : row.method, arms: figures, ...(row.bandit ? {} : { shares: row.shares }), ended: row.status !== 'running', previousSeqP: row.seq_p, seed: row.id });
+    // Fix round 1 (WD-391): these tests have no planned end (a person completes them), so a fixed one is
+    // read as at its end — the enough_people guardrail still holds back a recommendation on too few people.
+    const assessment = assess({ method: row.bandit ? 'bayesian' : row.method, arms: figures, ...(row.bandit ? {} : { shares: row.shares }), ended: true, previousSeqP: row.seq_p, seed: row.id });
+    // A sequential test keeps the running minimum of its always-valid p over every look (as A/B tests do).
+    if (row.status === 'running' && !row.bandit && row.method === 'sequential' && assessment.seqP !== null && assessment.seqP !== row.seq_p && figures.some((f) => f.n > 0)) {
+      await client.query('UPDATE experiments.tests SET seq_p = $2 WHERE id = $1 AND (seq_p IS NULL OR seq_p > $2)', [row.id, assessment.seqP]);
+    }
     const steps = row.bandit ? (await client.query<{ step: number; shares: Record<string, number>; at: Date }>(`SELECT step, shares, at FROM experiments.bandit_steps WHERE test_kind = 'test' AND test_id = $1 ORDER BY step`, [row.id])).rows : [];
     const editable = can(company, 'campaigns:edit');
     return {

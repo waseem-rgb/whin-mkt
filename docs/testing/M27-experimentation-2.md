@@ -76,6 +76,8 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 | 3.7 | Make a **Bayesian** practice test; enter A 1000/200, B 1000/205. | The card shows the chance B is best (about 60–70 %), **Keep running** and about how many more people are needed. | | |
 | 3.8 | Make a **Fixed** practice test with **Pick the best one**, enter A sent 1000 opened 200, B sent 1400 opened 420 (the split was 50/50). Wait for the decision. | The test goes to **Needs decision** (not picked automatically), the card says **Check the set-up** (the split does not match the plan); the Inbox notice names the failed check. | | |
 | 3.9 | Make a **Fixed** test with planned people per variant 5000 and enter 1000 per variant with a clear difference. Wait for the decision. | The plan check shows as failed (1000 of 5000); the maths does not decide, the fallback does (here: pick the best). | | |
+| 3.9b | (Fix round 1) Make a **Fixed** practice test without a plan, fallback **Ask a person**; after the start enter A 5 sent / 0 opens, B 5 / 5; wait for the decision. | No automatic winner: the test asks a person (Inbox), and the card shows **Enough people** not passed. | | |
+| 3.9c | (Fix round 1) On **Experiments → All tests** open a running **Fixed** page test with some views. | Its recommendation is not "Wait for the planned end" (these tests have no planned end): *keep running* with few people, *send the winner* once clear. | | |
 | 3.10 | Switch the language to العربية and हिन्दी on the Experiments page and the A/B card. | Everything translated; Arabic is right to left; numbers in the chosen language. | | |
 
 ---
