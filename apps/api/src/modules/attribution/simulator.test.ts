@@ -62,9 +62,19 @@ describe('M28-08 budget simulator', () => {
     const more = (await owner.post('/v1/attribution/simulator/forecast').send({ source: 'practice', budget: { ...base, email: base.email! * 1.3 } }).expect(200)).body;
     expect(more.expected.total.mean).toBeGreaterThan(overview.current.expected.total.mean);
     expect(more.beyond).toEqual([]);
+    // Change vs the current split and return per 1 spent, with 90% intervals from paired draws.
+    expect(more.vsCurrent.mean).toBeGreaterThan(0);
+    expect(inside(more.vsCurrent)).toBe(true);
+    expect(inside(more.roi)).toBe(true);
+    expect(more.vsCurrent.mean).toBeCloseTo(more.expected.total.mean - overview.current.expected.total.mean, 0);
+    expect(overview.current.vsCurrent).toEqual({ mean: 0, low: 0, high: 0 });
+    expect(inside(overview.best.vsCurrent)).toBe(true);
+    // Paired draws: the change is far surer than the difference of the two separate intervals.
+    expect(more.vsCurrent.high - more.vsCurrent.low).toBeLessThan(more.expected.total.high - more.expected.total.low);
     const none = (await owner.post('/v1/attribution/simulator/forecast').send({ source: 'practice', budget: {} }).expect(200)).body;
     expect(none.total).toBe(0);
     expect(none.expected.total).toEqual({ mean: 0, low: 0, high: 0 });
+    expect(none.roi).toBeNull();
     // Far beyond what the data saw: still answered, and flagged.
     const huge = (await owner.post('/v1/attribution/simulator/forecast').send({ source: 'practice', budget: { paid_social: 10_000_000 } }).expect(200)).body;
     expect(huge.beyond).toEqual(['paid_social']);

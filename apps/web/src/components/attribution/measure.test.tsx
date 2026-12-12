@@ -103,14 +103,14 @@ const sim: SimOverview = {
     { key: 'paid_search', weeklyMean: 9000, weeklyMax: 12000, limit: 18000 },
   ],
   baseline: band(20000),
-  current: { budget: { email: 4000, paid_search: 9000 }, total: 13000, expected: { total: band(30000), perChannel: [{ key: 'email', ...band(12000) }, { key: 'paid_search', ...band(18000) }] } },
-  best: { budget: { email: 6000, paid_search: 7000 }, total: 13000, expected: { total: band(33000), perChannel: [{ key: 'email', ...band(16000) }, { key: 'paid_search', ...band(17000) }] } },
+  current: { budget: { email: 4000, paid_search: 9000 }, total: 13000, expected: { total: band(30000), perChannel: [{ key: 'email', ...band(12000) }, { key: 'paid_search', ...band(18000) }] }, vsCurrent: { mean: 0, low: 0, high: 0 }, roi: { mean: 2.31, low: 2.1, high: 2.5 } },
+  best: { budget: { email: 6000, paid_search: 7000 }, total: 13000, expected: { total: band(33000), perChannel: [{ key: 'email', ...band(16000) }, { key: 'paid_search', ...band(17000) }] }, vsCurrent: { mean: 3000, low: 1200, high: 4800 }, roi: { mean: 2.54, low: 2.3, high: 2.8 } },
   scenarios: [],
 };
 
 describe('Analytics › Measure › Budget simulator (M28-08)', () => {
   it('forecasts a typed budget, flags amounts beyond the data and saves it as a scenario', async () => {
-    const forecast: SimForecast = { runId: 'r1', currency: 'INR', budget: { email: 20000, paid_search: 9000 }, total: 29000, expected: { total: band(35000), perChannel: [{ key: 'email', ...band(17000) }, { key: 'paid_search', ...band(18000) }] }, beyond: ['email'], best: sim.best };
+    const forecast: SimForecast = { runId: 'r1', currency: 'INR', budget: { email: 20000, paid_search: 9000 }, total: 29000, expected: { total: band(35000), perChannel: [{ key: 'email', ...band(17000) }, { key: 'paid_search', ...band(18000) }] }, vsCurrent: { mean: 5000, low: -400, high: 9800 }, roi: { mean: 1.21, low: 1.05, high: 1.37 }, beyond: ['email'], best: (sim as Extract<SimOverview, { status: 'ready' }>).best };
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).endsWith('/forecast')) return answer(200, forecast);
       if (String(url).endsWith('/scenarios')) return answer(201, { id: 's1', name: 'More email', runId: 'r1', source: 'practice', currency: 'INR', budget: forecast.budget, weeklyTotal: 29000, expected: forecast.expected, createdBy: 'Asha Rao', createdAt: '2026-12-02T10:00:00Z', current: true });
@@ -123,6 +123,10 @@ describe('Analytics › Measure › Budget simulator (M28-08)', () => {
     fireEvent.change(email, { target: { value: '20000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
     expect(await screen.findByText(/Beyond what the data has seen/)).toBeTruthy();
+    // Change vs the current split and the return per 1 spent, each with its 90% range.
+    expect(screen.getByText(/Change a week against the current split/)).toBeTruthy();
+    expect(screen.getByText(/\+₹5,000 \(−₹400 – \+₹9,800\)|\+.*5,000.*−.*400.*\+.*9,800/)).toBeTruthy();
+    expect(screen.getByText('1.21× (1.05× – 1.37×)')).toBeTruthy();
     const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/forecast'))!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ source: 'practice', budget: { email: 20000, paid_search: 9000 } });
     fireEvent.click(screen.getByRole('button', { name: 'Save as scenario' }));

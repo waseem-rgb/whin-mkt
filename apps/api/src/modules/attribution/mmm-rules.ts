@@ -312,6 +312,21 @@ export function simulate(model: Pick<MmmResult, 'channels' | 'samples'>, budget:
 }
 
 /**
+ * M28 review fix (WD-402): a plan against a reference (the current split), draw by draw, so the
+ * uncertainty they share cancels: the change in expected media revenue per week (90% interval) and
+ * the plan's return per 1 spent (media revenue ÷ weekly budget; null when the budget is 0).
+ */
+export function compare(model: Pick<MmmResult, 'channels' | 'samples'>, budget: Record<string, number>, reference: Record<string, number>) {
+  const totalOf = (effects: number[], plan: Record<string, number>) => model.channels.reduce((sum, channel, c) => sum + effects[c]! * steadyResponse(plan[channel.key] ?? 0, channel.decay, channel.half), 0);
+  const spend = model.channels.reduce((sum, channel) => sum + (budget[channel.key] ?? 0), 0);
+  const plan = model.samples.map((effects) => totalOf(effects, budget));
+  return {
+    change: interval(model.samples.map((effects, s) => plan[s]! - totalOf(effects, reference))),
+    roi: spend > 0 ? interval(plan.map((value) => value / spend)) : null,
+  };
+}
+
+/**
  * The split of `total` per week that the model expects to add the most (greedy marginal returns in
  * 1% steps of the total), each channel kept within 0..1.5× the most it has spent in a week (WD-402).
  */
