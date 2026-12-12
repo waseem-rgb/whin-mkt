@@ -185,25 +185,40 @@ export class LaddersService {
     });
   }
 
-  /** Per band, the measured cells of the ladder's personalised decisions (holdout and default left out). */
+  /**
+   * Per band, the measured cells of the ladder: each person counts once per level (their first measured
+   * decision at that level decides whether they bought), so a person who got several emails or
+   * refreshed a page is still one person. The personalised arm's levels (exploring included) are
+   * compared with each other; the holdout (always 0%) is reported apart and never pooled into 0%.
+   * Default decisions (no profiling consent) are left out.
+   */
   private async analyse(client: pg.PoolClient, ladder: LadderRow, fresh = false): Promise<Map<Band, BandResult>> {
     const cached = this.results.get(ladder.id);
     if (!fresh && cached && Date.now() - cached.at < RESULTS_TTL_MS) return cached.value;
-    const { rows } = await client.query<{ band: string; level: string; people: number; bought: number }>(
-      `SELECT coalesce(context->>'band', 'none') AS band, choice AS level, count(*)::int AS people, count(converted_at)::int AS bought
-         FROM personal.decisions WHERE kind = 'discount' AND subject_id = $1 AND arm IN ('personal', 'control') AND evaluated_at IS NOT NULL AND channel IN ('email', 'sdk')
-        GROUP BY 1, 2`,
+    const { rows } = await client.query<{ band: string; arm: 'personal' | 'control'; level: string; people: number; bought: number }>(
+      `WITH firsts AS (
+         SELECT DISTINCT ON (contact_id, arm, choice) arm, choice, coalesce(context->>'band', 'none') AS band, converted_at
+           FROM personal.decisions
+          WHERE kind = 'discount' AND subject_id = $1 AND contact_id IS NOT NULL AND arm IN ('personal', 'control') AND evaluated_at IS NOT NULL AND channel IN ('email', 'sdk')
+          ORDER BY contact_id, arm, choice, decided_at)
+       SELECT band, arm, choice AS level, count(*)::int AS people, count(converted_at)::int AS bought FROM firsts GROUP BY 1, 2, 3`,
       [ladder.id],
     );
     const value = new Map<Band, BandResult>();
     for (const band of BANDS) {
       const cells = new Map<number, Cell>();
+      const holdout: Cell = { people: 0, bought: 0 };
       for (const row of rows.filter((item) => item.band === band)) {
+        if (row.arm === 'control') {
+          holdout.people += row.people;
+          holdout.bought += row.bought;
+          continue;
+        }
         const level = Number(row.level);
         const cell = cells.get(level) ?? { people: 0, bought: 0 };
         cells.set(level, { people: cell.people + row.people, bought: cell.bought + row.bought });
       }
-      value.set(band, analyseBand(band, ladder.levels, cells, ladder.tolerance_pct / 100));
+      value.set(band, analyseBand(band, ladder.levels, cells, ladder.tolerance_pct / 100, holdout));
     }
     this.results.set(ladder.id, { at: Date.now(), value });
     return value;
