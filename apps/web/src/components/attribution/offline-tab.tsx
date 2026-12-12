@@ -68,7 +68,7 @@ export function OfflineTab(props: MeasureProps) {
 
   async function rematch() {
     setBusy(true);
-    const result = await api<{ tried: number; matched: number; queuedForAds: number }>('/v1/attribution/offline/rematch', { method: 'POST' });
+    const result = await api<{ tried: number; matched: number; noConsent: number; queuedForAds: number }>('/v1/attribution/offline/rematch', { method: 'POST' });
     setBusy(false);
     if (!result.ok) return toast.show({ tone: 'error', message: result.problem.message });
     toast.show({ tone: 'success', message: t('attribution.offline.rematched', { matched: number(result.data.matched), tried: number(result.data.tried) }) });
@@ -82,6 +82,7 @@ export function OfflineTab(props: MeasureProps) {
     { id: 'rows', header: t('attribution.offline.col.rows'), value: (row) => row.rows, render: (row) => <span className="ltr">{number(row.rows)}</span>, align: 'end' },
     { id: 'matched', header: t('attribution.offline.col.matched'), value: (row) => row.matched, render: (row) => <span className="ltr">{number(row.matched)}</span>, align: 'end', mobile: 'subtitle' },
     { id: 'unmatched', header: t('attribution.offline.col.unmatched'), value: (row) => row.unmatched, render: (row) => <span className="ltr">{number(row.unmatched)}</span>, align: 'end' },
+    { id: 'noConsent', header: t('attribution.offline.col.noConsent'), value: (row) => row.noConsent, render: (row) => <span className="ltr">{number(row.noConsent)}</span>, align: 'end', desktopOnly: true },
     { id: 'duplicates', header: t('attribution.offline.col.duplicates'), value: (row) => row.duplicates, render: (row) => <span className="ltr">{number(row.duplicates)}</span>, align: 'end', desktopOnly: true },
     { id: 'invalid', header: t('attribution.offline.col.invalid'), value: (row) => row.invalid, render: (row) => <span className="ltr">{number(row.invalid)}</span>, align: 'end', desktopOnly: true },
     { id: 'ads', header: t('attribution.offline.col.ads'), value: (row) => row.queuedForAds, render: (row) => <span className="ltr">{number(row.queuedForAds)}</span>, align: 'end', desktopOnly: true },
