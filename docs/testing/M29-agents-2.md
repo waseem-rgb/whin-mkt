@@ -31,7 +31,7 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 7.4 | Change **Look things up** and look at the choices. | Only **Act on their own** and **Never** (asking makes no sense for looking up). | | |
 | 7.5 | On **Spend money** choose **Back to default**. | Back to **Ask first**, no line, **Default**. | | |
 | 7.6 | Press **Stop all agents** and confirm. | A confirmation first ("Stop every agent action?"). Then the card shows a red **Stopped** chip with your name and the time. | | |
-| 7.7 | With agents stopped, open **Ads → Pacing** and press **Check now** (the Ads agent tries a budget change). Then open **Inbox**. | No budget changes; in **Settings → AI & agents** the latest Ads agent run shows its step **refused** with "All agent actions are stopped…". | | |
+| 7.7 | With agents stopped, go to the **Run an agent** tab and run the **Data hygiene agent** (not as a simulation). | The run fails at once with "All agent actions are stopped for this company…"; nothing is changed. (Come back to this step after M29-08 is built.) | | |
 | 7.8 | Press **Let agents act again**. | The chip disappears; the help text is back. | | |
 | 7.9 | Open **Settings → Audit log** and filter on record type `agent_policy`, then `agent_kill_switch`. | One "update" per policy change (before and after), and "stop" / "resume" entries for the switch, each with your name. | | |
 | 7.10 | Sign in as the Marketer (`marketer@lotusretail.test`) and open Agents → Agent team. | The same table, read-only: "Only an Owner can change these."; no row menu and no stop button. | | |
