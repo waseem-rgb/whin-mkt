@@ -102,6 +102,8 @@ describe('M27-05 holdouts over the API', () => {
   });
 
   it('the guard holds the company-wide holdout out of marketing only; a share change starts a new period; audited', async () => {
+    // The company-wide holdout may exist already (off): another file's route check may have saved it.
+    const auditFrom = Number((await asAdmin((admin) => admin.query(`SELECT coalesce(max(seq), 0) AS seq FROM audit.entries`))).rows[0].seq);
     const on = (await manager.put('/v1/experiments/holdouts/company').send({ enabled: true, share: 20 }).expect(200)).body;
     const company = on.items.find((item: { scope: string }) => item.scope === 'company');
     expect(company).toMatchObject({ enabled: true, share: 20 });
@@ -129,10 +131,10 @@ describe('M27-05 holdouts over the API', () => {
     expect(changed.periods).toHaveLength(2);
     expect(changed.periods[1].endedAt).not.toBeNull();
     expect(changed.periods[0]).toMatchObject({ share: 10, endedAt: null });
-    const audit = (await asAdmin((admin) => admin.query(`SELECT action, after FROM audit.entries WHERE record_type = 'holdout' AND record_id = $1 ORDER BY seq`, [holdoutId]))).rows as { action: string; after: Record<string, unknown> }[];
-    // The same share again changed nothing (no entry); the new share is kept with its new period.
-    expect(audit.map((entry) => `${entry.action}:${entry.after.share}:${entry.after.newPeriod ?? false}`)).toEqual(['create:20:true', 'update:10:true']);
     await manager.put('/v1/experiments/holdouts/company').send({ enabled: false }).expect(200);
+    // Since this test began: on at 20 %, the new share 10 % (the same share again changed nothing), off.
+    const audit = (await asAdmin((admin) => admin.query(`SELECT after FROM audit.entries WHERE record_type = 'holdout' AND record_id = $1 AND seq > $2 ORDER BY seq`, [holdoutId, auditFrom]))).rows as { after: Record<string, unknown> }[];
+    expect(audit.map((entry) => `${entry.after.enabled ?? '-'}:${entry.after.share ?? '-'}:${entry.after.newPeriod ?? false}`)).toEqual(['true:20:true', '-:10:true', 'false:-:false']);
     const off = await guard.checkMany(LOTUS_ID, { channel: 'email', category: 'promotional', stage: 'schedule' }, held.map((contactId) => ({ contactId })));
     expect(off.every((result) => !result.reasons.some((r) => r.code === 'holdout'))).toBe(true);
   });
