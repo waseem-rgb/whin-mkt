@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 205 of 218 stories done (94%) · To do: 12 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 205
+**Progress:** 206 of 218 stories done (94%) · To do: 12 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 206
 
 ## Modules
 
@@ -37,7 +37,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 | M27 | Experimentation 2 | P5 | Fixing | 6/6 | ██████████ 100% | [review](../docs/reviews/M27-review.md) | [guide](../docs/testing/M27-experimentation-2.md) |
 | M28 | Attribution 2 | P5 | In review | 8/8 | ██████████ 100% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
-| M29 | Agents 2 | P5 | Building | 4/17 | ██░░░░░░░░ 24% | — | [guide](../docs/testing/M29-agents-2.md) |
+| M29 | Agents 2 | P5 | Building | 5/17 | ███░░░░░░░ 29% | — | [guide](../docs/testing/M29-agents-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -453,7 +453,7 @@ An agent platform the company can trust to act: a policy engine (auto / ask / ne
 | M29-08 | Typed tool registry and planner → executor → reviewer loop | Must | L | Done | `story/M29-08-typed-tool-registry-and-planner-executor` | 2026-12-12 |
 | M29-09 | Simulation and dry-run mode | Must | M | Done | `story/M29-09-simulation-and-dry-run-mode` | 2026-12-12 |
 | M29-10 | Agent memory: brand, goals and learnings with a context builder | Must | M | Done | `story/M29-10-agent-memory-brand-goals-and-learnings-w` | 2026-12-12 |
-| M29-01 | Campaign Agent: brief to complete draft campaign | Must | L | Built | `story/M29-01-campaign-agent-brief-to-complete-draft-c` |  |
+| M29-01 | Campaign Agent: brief to complete draft campaign | Must | L | Done | `story/M29-01-campaign-agent-brief-to-complete-draft-c` | 2026-12-12 |
 | M29-02 | Optimisation Agent on a loop | Must | L | To do |  |  |
 | M29-03 | Research Agent with practice sources | Must | M | To do |  |  |
 | M29-04 | Insights Agent joins the agent team | Should | S | To do |  |  |
