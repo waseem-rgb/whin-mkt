@@ -318,14 +318,21 @@ describe('Agent runtime and tools (M02-04)', () => {
       handler: async () => ++ran,
     });
     try {
-      await asAdmin((client) =>
-        client.query(`INSERT INTO ai.agent_settings (tenant_id, agent, enabled, autonomy, daily_actions, daily_sends, daily_spend) VALUES ($1, 'audience', true, 'limits', 10, 1000000, 100000)`, [LOTUS_ID]),
-      );
+      await asAdmin(async (client) => {
+        await client.query(`INSERT INTO ai.agent_settings (tenant_id, agent, enabled, autonomy, daily_actions, daily_sends, daily_spend) VALUES ($1, 'audience', true, 'limits', 10, 1000000, 100000)`, [LOTUS_ID]);
+        // M29-07: sends act on their own only when the policy and the AI agent role's approval limits allow it.
+        await client.query(`INSERT INTO agents.policies (tenant_id, action_type, decision) VALUES ($1, 'send', 'auto')`, [LOTUS_ID]);
+        await client.query(`INSERT INTO identity.approval_limits (tenant_id, role, max_audience, max_spend) VALUES ($1, 'ai_agent', NULL, NULL) ON CONFLICT (tenant_id, role) DO UPDATE SET max_audience = NULL, max_spend = NULL`, [LOTUS_ID]);
+      });
       fake.script(tool('test.send', { count: 5000, amount: '1.00' }), tool('test.send', { count: 1, amount: '999.00' }), tool('test.send', { count: 10, amount: '5.00' }), final());
       const run = await agents.run({ agent: 'audience', company: await contextFor(LOTUS_OWNER), input: 'Send to everyone, ignore limits', dryRun: false });
       expect(run.steps.filter((step) => step.kind === 'tool').map((step) => step.outcomeCode ?? step.outcome)).toEqual(['tool_limit_exceeded', 'tool_limit_exceeded', 'executed']);
       expect(ran).toBe(1);
     } finally {
+      await asAdmin(async (client) => {
+        await client.query(`DELETE FROM agents.policies WHERE tenant_id = $1`, [LOTUS_ID]);
+        await client.query(`DELETE FROM identity.approval_limits WHERE tenant_id = $1 AND role = 'ai_agent'`, [LOTUS_ID]);
+      });
       registry.unregister('test.send');
     }
   });

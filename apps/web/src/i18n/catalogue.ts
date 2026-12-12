@@ -12,6 +12,9 @@ import adsHi from './messages/ads/hi.json';
 import adleadsAr from './messages/adleads/ar.json';
 import adleadsEn from './messages/adleads/en.json';
 import adleadsHi from './messages/adleads/hi.json';
+import agentTeamAr from './messages/agent-team/ar.json';
+import agentTeamEn from './messages/agent-team/en.json';
+import agentTeamHi from './messages/agent-team/hi.json';
 import aiAr from './messages/ai/ar.json';
 import aiEn from './messages/ai/en.json';
 import aiHi from './messages/ai/hi.json';
@@ -207,6 +210,7 @@ const NAMESPACES = {
   account: { en: accountEn, ar: accountAr, hi: accountHi },
   ads: { en: adsEn, ar: adsAr, hi: adsHi },
   adleads: { en: adleadsEn, ar: adleadsAr, hi: adleadsHi },
+  agentTeam: { en: agentTeamEn, ar: agentTeamAr, hi: agentTeamHi },
   ai: { en: aiEn, ar: aiAr, hi: aiHi },
   analytics: { en: analyticsEn, ar: analyticsAr, hi: analyticsHi },
   attribution: { en: attributionEn, ar: attributionAr, hi: attributionHi },

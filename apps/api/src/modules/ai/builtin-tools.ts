@@ -125,6 +125,7 @@ export class BuiltinTools implements OnModuleInit {
       agentScope: WRITING_AGENTS,
       permission: 'segments:edit',
       kind: 'write',
+      actionType: 'segment',
       inputSchema: {
         type: 'object',
         properties: { name: { type: 'string', maxLength: 120 }, description: { type: 'string', maxLength: 500 }, rules: RULES, marketableFor: PURPOSES },

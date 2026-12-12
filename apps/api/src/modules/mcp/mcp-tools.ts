@@ -78,6 +78,7 @@ export class McpTools implements OnModuleInit {
       agentScope: [ASSISTANT],
       permission: 'campaigns:edit',
       kind: 'write',
+      actionType: 'draft',
       inputSchema: {
         type: 'object',
         properties: {
