@@ -5,6 +5,7 @@ import type { FieldProblem } from '../../errors/api-error.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { isLocalDateTime } from './activity-rules.js';
 import { isPlainName } from './name-rules.js';
+import { type Method, METHODS } from '../experiments/stats-rules.js';
 
 export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer'] as const;
 export type AbVariable = (typeof AB_VARIABLES)[number];
@@ -49,9 +50,12 @@ export type AbInput = {
   startsAt?: string | null;
   variants?: VariantInput[];
   delivery?: AbDelivery;
+  /** M27-03: fixed, sequential or Bayesian statistics, and a fixed test's planned people per variant. */
+  method?: Method;
+  plannedPerVariant?: number | null;
 };
 
-export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants', 'delivery'] as const;
+export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants', 'delivery', 'method', 'plannedPerVariant'] as const;
 const VARIANT_FIELDS = ['share', 'subject', 'content', 'offer', 'sendAt'];
 
 const PERCENT = /^\d{1,3}(\.\d)?$/;
@@ -101,6 +105,13 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   choice('metric', AB_METRICS);
   choice('fallback', AB_FALLBACKS);
   choice('delivery', AB_DELIVERIES);
+  choice('method', METHODS);
+  if (has('plannedPerVariant')) {
+    const planned = body.plannedPerVariant;
+    if (planned === null || planned === '') out.plannedPerVariant = null;
+    else if (typeof planned === 'number' && Number.isInteger(planned) && planned >= 1 && planned <= 10_000_000) out.plannedPerVariant = planned;
+    else problems.push({ field: 'plannedPerVariant', code: 'field_invalid' });
+  }
   if (has('activityId')) {
     if (body.activityId === null || body.activityId === '') out.activityId = null;
     else if (isUuid(body.activityId)) out.activityId = body.activityId;
@@ -156,7 +167,7 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   return out;
 }
 
-export type AbDefinition = Required<Omit<AbInput, 'activityId' | 'startsAt'>> & { activityId: string | null; startsAt: string | null };
+export type AbDefinition = Required<Omit<AbInput, 'activityId' | 'startsAt' | 'plannedPerVariant'>> & { activityId: string | null; startsAt: string | null; plannedPerVariant: number | null };
 
 /**
  * The rules over a whole test (after the fields are read): one variable only — the tested field

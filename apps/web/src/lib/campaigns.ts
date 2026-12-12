@@ -1,4 +1,5 @@
 // M04-01, M04-04, M04-06: what the campaign screens share — types, status tones and message keys.
+import type { Assessment, Guardrail, Method } from './experiments';
 import type { Hue, Tone } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
 import { keyPart } from './plans';
@@ -250,12 +251,17 @@ export type AbTest = {
   decideAt: string;
   status: AbStatus;
   delivery: AbDelivery;
+  /** M27-03: how the test is judged, its planned people per variant and what the numbers say. */
+  method: Method;
+  plannedPerVariant: number | null;
+  assessment: Assessment | null;
+  guardrail: Guardrail['code'] | null;
   audience: number | null;
   groups: { test: number; perVariant: number[]; rest: number } | null;
   variants: AbVariant[];
   results: { source: 'mock' | 'hand' | 'measured' | null; at: string | null } | null;
   analysis: AbAnalysis;
-  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a'; p: number | null; decidedAt: string; by: string | null } | null;
+  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a' | 'early'; p: number | null; decidedAt: string; by: string | null } | null;
   restStep: { at: string; count: number | null; recorded: boolean; progress?: { queued: number; sent: number; skipped: number; failed: number } | null } | null;
   inboxRequestId: string | null;
   /** M04 system test (MF4): started, but the campaign is not Running: the winner waits. */

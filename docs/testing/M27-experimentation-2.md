@@ -40,11 +40,30 @@ Result: Pending
 
 ---
 
+## M27-03 · Sequential and Bayesian statistics, sample-size calculator, guardrails
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | Open **Experiments** from the app menu (Insights group) → tab **How many people?**. Enter current rate 20 %, smallest lift 10 %, variants 2, confidence 95 %, power 80 %, people per day 1000. Press **Work it out**. | About **6,510 people per variant**, 13,020 in all, about **14 days**. | | |
+| 3.2 | Change variants to 3 and work it out again. | More people per variant than with 2 (each comparison is stricter). | | |
+| 3.3 | Enter baseline 0 and variants 12. | Both fields show an error; nothing is worked out. | | |
+| 3.4 | In the campaign "AB hand test" → **A/B tests** → **New test**, choose **Delivery: Practice**, look at **Statistics**. | Three choices: **Fixed** (judged once, at the planned end), **Sequential (look any time)** (may stop early), **Bayesian** (chance to be best), with help text. With Fixed, an optional **People per version planned** field (take the number from the calculator). | | |
+| 3.5 | Make a practice **Sequential** test starting in 10 minutes, schedule it; after it starts press **Enter results**: A sent 1000 opened 200, B sent 1000 opened 300. Wait a minute and refresh. | The test is **Completed** before its planned decision time: winner B, with the line **Stopped early: … found a clear winner and every check passed**. | | |
+| 3.6 | Make the same test with **Fixed** and the same figures. Refresh before the decision time. | Still **Running**; the card says **Wait for the planned end**, with the confidence (over 99 %) and the lift of B against A (+50 %, with its 95 % range). At the decision time B wins. | | |
+| 3.7 | Make a **Bayesian** practice test; enter A 1000/200, B 1000/205. | The card shows the chance B is best (about 60–70 %), **Keep running** and about how many more people are needed. | | |
+| 3.8 | Make a **Fixed** practice test with **Pick the best one**, enter A sent 1000 opened 200, B sent 1400 opened 420 (the split was 50/50). Wait for the decision. | The test goes to **Needs decision** (not picked automatically), the card says **Check the set-up** (the split does not match the plan); the Inbox notice names the failed check. | | |
+| 3.9 | Make a **Fixed** test with planned people per variant 5000 and enter 1000 per variant with a clear difference. Wait for the decision. | The plan check shows as failed (1000 of 5000); the maths does not decide, the fallback does (here: pick the best). | | |
+| 3.10 | Switch the language to العربية and हिन्दी on the Experiments page and the A/B card. | Everything translated; Arabic is right to left; numbers in the chosen language. | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Campaign → A/B tests tab (real test card) | | | | | | | | |
+| Experiments → sample-size calculator | | | | | | | | |
+| A/B card: what the numbers say (assessment) | | | | | | | | |
 
 ## Sign-off
 
