@@ -95,3 +95,7 @@ export const OUTCOME_TONE: Record<string, 'success' | 'warning' | 'error' | 'inf
   running: 'neutral',
 };
 export const VERDICT_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { ok: 'success', attention: 'warning', nothing: 'neutral' };
+
+// M29-09: the agents that can run, with their forms.
+export type LoopField = { key: string; kind: 'text' | 'number' | 'select'; options?: string[]; default?: string; required?: boolean };
+export type LoopAgent = { agent: string; name: string; fields: LoopField[]; max: number; enabled: boolean | null; autonomy: string | null };

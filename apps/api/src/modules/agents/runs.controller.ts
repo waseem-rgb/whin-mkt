@@ -38,6 +38,13 @@ export class AgentRunsController {
     };
   }
 
+  /** GET /v1/agents/loops: the agents that can run, with their forms (M29-09). */
+  @Get('loops')
+  @RequirePermission('agents:use')
+  loops(@CurrentCompany() company: CompanyContext) {
+    return this.loop.loops(company);
+  }
+
   @Get('runs')
   @RequirePermission('agents:use')
   runs(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
