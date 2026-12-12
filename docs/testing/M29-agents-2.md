@@ -37,3 +37,17 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 7.10 | Sign in as the Marketer (`marketer@lotusretail.test`) and open Agents → Agent team. | The same table, read-only: "Only an Owner can change these."; no row menu and no stop button. | | |
 | 7.11 | Sign in as the Viewer (`viewer@lotusretail.test`) and open http://localhost:3200/agents/team. | "No access" (the agent team needs the right to use agents). | | |
 | 7.12 | Switch to Arabic, then Hindi, and narrow the window to 390 px. | Every text translated; Arabic right to left; the table becomes cards on the phone width. | | |
+
+---
+
+## M29-08 · Typed tools and the plan → do → review loop
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 8.1 | Open **Agents → Agent team** and the **Tools** tab. | A table of every tool agents may use: its name (e.g. `segments.create`, `campaigns.draft`, `ads.setDailyBudget`), its kind of action, **Reads** or **Changes**, what it does, which agents use it and whether it **Can be undone**. | | |
+| 8.2 | Open the **Runs** tab before any agent has run. | "No agent runs yet" with a short help text. | | |
+| 8.3 | Run any agent of the team (see the agent sections below, e.g. M29-05 Data hygiene), then open its run on the **Runs** tab (row menu → **Open**). | The run shows the goal, the **Plan** (what and why), the counts, every **step** with its tool, kind of action, outcome chip, **Why: …**, **Policy: …** with the reason, and a **Review** at the end. **Inputs and outputs** opens the exact data of a step. | | |
+| 8.4 | On a step that is **Waiting for approval**, press **Open in Inbox** and approve it as the manager (`manager@lotusretail.test`). Open the run again. | The step shows **Approved and done** and "Approved by …" with the time. | | |
+| 8.5 | On a step with **Undo** (e.g. a segment the agent made), press **Undo**, then press it again if it is still shown. | "The step is undone"; the step shows **Undone by** your name and the Undo button is gone. The segment is archived. | | |
+| 8.6 | Sign in as the Marketer and open the **Runs** tab. | Only the Marketer's own runs (an Owner sees every run). | | |
+| 8.7 | Switch to Arabic and Hindi; narrow to 390 px. | All texts translated, Arabic right to left, the tables become cards. | | |

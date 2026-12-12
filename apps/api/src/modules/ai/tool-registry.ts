@@ -3,6 +3,7 @@
 // the tool's permission AND the AI agent role allows it, the input matches the tool's schema, the
 // per-call limits (sends, spend) and the agent's daily caps, and the agent's autonomy.
 import { Injectable } from '@nestjs/common';
+import type pg from 'pg';
 import type { Language } from '../../errors/messages.js';
 import type { Permission } from '../identity/permissions.js';
 import type { CompanyContext } from '../identity/session-context.js';
@@ -29,6 +30,8 @@ export type ToolContext = {
   agent: AgentKey;
   language: Language;
   runId: string | null;
+  /** M29-08: an undo runs inside the transaction that marks the step undone. */
+  client?: pg.PoolClient;
 };
 
 /** What one call would send and spend (spend: a decimal string in the company's currency). */
@@ -61,6 +64,13 @@ export type AgentTool<Input = Record<string, unknown>> = {
   /** Dry run of a write tool: what it would do (no side effects). */
   preview?: (input: Input) => unknown;
   handler: (context: ToolContext, input: Input) => Promise<unknown>;
+  /**
+   * M29-08: what undoing a call that ran needs, from its input and output (ids and values that are
+   * not personal data); kept on the step. Only for tools that can be undone.
+   */
+  undoData?: (input: Input, output: unknown) => unknown;
+  /** M29-08: undoes a call that ran (refuses with an ApiError when what it made has changed since). */
+  undo?: (context: ToolContext, data: unknown) => Promise<unknown>;
 };
 
 const NAME = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/;

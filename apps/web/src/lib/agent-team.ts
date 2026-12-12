@@ -19,3 +19,79 @@ export type PolicyRow = {
 export type PoliciesView = { canEdit: boolean; currency: string; stopped: boolean; stoppedBy: string | null; stoppedAt: string | null; policies: PolicyRow[] };
 
 export const DECISION_TONE: Record<PolicyDecision, 'success' | 'warning' | 'error'> = { auto: 'success', ask: 'warning', never: 'error' };
+
+// M29-08: the tool catalogue and loop runs.
+export type ToolInfo = {
+  name: string;
+  description: string;
+  kind: 'read' | 'write';
+  actionType: ActionType;
+  permission: string;
+  agents: { key: string; name: string }[];
+  limits: { sends?: number; spend?: string } | null;
+  inputSchema: unknown;
+  outputSchema: unknown;
+  undoable: boolean;
+  preview: boolean;
+};
+
+export type RunCounts = { done: number; waiting: number; simulated: number; suggested: number; refused: number; wouldRun: number; wouldAsk: number; sends: number; spend: string };
+
+export type LoopStep = {
+  seq: number;
+  phase: 'plan' | 'execute' | 'review' | null;
+  kind: 'model' | 'tool';
+  tool: string | null;
+  toolKind: 'read' | 'write' | null;
+  actionType: string | null;
+  summary: string | null;
+  reason: string | null;
+  input: unknown;
+  output: unknown;
+  outcome: string;
+  outcomeCode: string | null;
+  policy: { decision: string; reasons: string[]; actionType: string } | null;
+  inboxRequestId: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  undoable: boolean;
+  undoneAt: string | null;
+  undoneBy: string | null;
+  cost: string;
+};
+
+export type LoopRun = {
+  id: string;
+  agent: string;
+  agentName: string;
+  simulation: boolean;
+  status: 'running' | 'done' | 'failed' | 'stopped';
+  outcomeCode: string | null;
+  goal: string;
+  trigger: string;
+  params: Record<string, unknown> | null;
+  plan: { source: 'model' | 'rules'; summary: string; steps: { key: string; title: string; tool: string; why: string }[] } | null;
+  review: { verdict: 'ok' | 'attention' | 'nothing'; summary: string; counts: RunCounts } | null;
+  answer: { summary?: string } | null;
+  onBehalfOf: string;
+  startedAt: string;
+  finishedAt: string | null;
+  realRunId: string | null;
+  fromSimulation: string | null;
+  canRunForReal: boolean;
+  steps: LoopStep[];
+};
+
+export const OUTCOME_TONE: Record<string, 'success' | 'warning' | 'error' | 'info' | 'neutral'> = {
+  ok: 'success',
+  fallback: 'neutral',
+  executed: 'success',
+  approved: 'success',
+  approval_requested: 'warning',
+  suggested: 'info',
+  dry_run: 'info',
+  refused: 'error',
+  rejected: 'error',
+  running: 'neutral',
+};
+export const VERDICT_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { ok: 'success', attention: 'warning', nothing: 'neutral' };

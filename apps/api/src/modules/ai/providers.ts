@@ -4,6 +4,7 @@
 // or a key.
 import { fakeTestIdeas } from '../experiments/test-ideas.js';
 import { fakeAutopilotOutcome, fakeAutopilotPlan } from './fake-autopilot.js';
+import { fakeAgentPlan, fakeAgentReview } from './fake-agent-loop.js';
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
 import { guessCategory } from '../messaging/whatsapp-template-rules.js';
@@ -208,6 +209,9 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   // M16-03: the theme summary of survey comments (deterministic, in the asked language).
   // M17-01: the weekly autopilot plan (Strategist) and its outcome summary (Analyst).
   if (request.purpose === 'autopilot.plan') return fakeAutopilotPlan(request.meta as Parameters<typeof fakeAutopilotPlan>[0]);
+  // M29-08: the agent loop's planner and reviewer.
+  if (request.purpose === 'agents.plan') return fakeAgentPlan(request.meta as Parameters<typeof fakeAgentPlan>[0]);
+  if (request.purpose === 'agents.review') return fakeAgentReview(request.meta as Parameters<typeof fakeAgentReview>[0]);
   if (request.purpose === 'autopilot.outcome') return fakeAutopilotOutcome(request.meta as Parameters<typeof fakeAutopilotOutcome>[0]);
   if (request.purpose === 'summarise.survey_themes') return fakeSurveyThemes(request.meta as Parameters<typeof fakeSurveyThemes>[0]);
   // M27-06: test ideas from the figures (the same rules the fallback uses).

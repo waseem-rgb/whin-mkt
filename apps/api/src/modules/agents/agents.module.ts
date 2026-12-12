@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module.js';
 import { AgentPoliciesController } from './agents.controller.js';
+import { AgentLoopService } from './loop.service.js';
+import { AgentRunsController } from './runs.controller.js';
 
 /**
  * M29 Agents 2: the agent platform (policy engine, typed tools, planner → executor → reviewer
@@ -10,8 +12,8 @@ import { AgentPoliciesController } from './agents.controller.js';
  */
 @Module({
   imports: [AiModule],
-  controllers: [AgentPoliciesController],
-  providers: [],
-  exports: [],
+  controllers: [AgentPoliciesController, AgentRunsController],
+  providers: [AgentLoopService],
+  exports: [AgentLoopService],
 })
 export class AgentsModule {}
