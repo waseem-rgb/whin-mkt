@@ -38,6 +38,8 @@ const finished: AbTest = {
   assessment: null,
   guardrail: null,
   factors: null,
+  bandit: false,
+  banditSteps: null,
   variable: 'subject',
   channel: 'email',
   activity: { id: 'a1', name: 'Diwali gift guide email', type: 'email' },

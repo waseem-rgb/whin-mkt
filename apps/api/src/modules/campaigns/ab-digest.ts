@@ -15,6 +15,7 @@ export type DigestTest = {
   delivery?: 'real' | 'practice';
   /** M27-03: named only when not the classic fixed test. */
   method?: string;
+  bandit?: boolean;
   variants: { label: string; share: string; subject: string; content: string; offer: string; sendAt: string | null }[];
 };
 
@@ -24,7 +25,7 @@ export function abDigest(tests: readonly DigestTest[]): string | null {
   return tests
     .map((t, index) => {
       // The test's name is not content (renaming changes nothing that is sent).
-      const head = `Test ${index + 1} · ${t.variable} · ${t.channel} · ${t.metric} · ${t.testPercent}% test group · ${t.waitHours} h${t.startsAt ? ` · ${t.startsAt}` : ''}${t.delivery === 'real' ? ' · real send' : ''}${t.method && t.method !== 'fixed' ? ` · ${t.method}` : ''}`;
+      const head = `Test ${index + 1} · ${t.variable} · ${t.channel} · ${t.metric} · ${t.testPercent}% test group · ${t.waitHours} h${t.startsAt ? ` · ${t.startsAt}` : ''}${t.delivery === 'real' ? ' · real send' : ''}${t.method && t.method !== 'fixed' ? ` · ${t.method}` : ''}${t.bandit ? ' · bandit' : ''}`;
       const lines = t.variants.map((v) => {
         const parts = [`${v.label} ${v.share}%`, v.subject && `“${v.subject}”`, v.content, v.offer && `[${v.offer}]`, v.sendAt].filter(Boolean);
         return `  ${parts.join(' · ')}`;

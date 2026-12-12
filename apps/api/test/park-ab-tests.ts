@@ -22,3 +22,12 @@ export async function unparkTests(ids: string[]): Promise<void> {
     ),
   );
 }
+
+/**
+ * The campaigns a test file made move to January 2020 once it is done, so lists ordered by start
+ * date (such as Ask your data's "List all campaigns", 50 rows) still show the other files' fixtures.
+ */
+export async function backdateCampaigns(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  await asAdmin((admin) => admin.query(`UPDATE campaigns.campaigns SET starts_on = '2020-01-01', ends_on = '2020-01-31' WHERE id = ANY($1::uuid[])`, [ids]));
+}

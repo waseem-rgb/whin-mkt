@@ -32,6 +32,7 @@ const base: AbDefinition = {
   delivery: 'practice',
   method: 'fixed',
   plannedPerVariant: null,
+  bandit: false,
   variable: 'subject',
   channel: 'email',
   activityId: null,

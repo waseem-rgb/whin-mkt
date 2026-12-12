@@ -14,7 +14,7 @@ const signed = (value: number | null) => (value === null ? '–' : `${value > 0 
  * probability to be best), the lift against the first version with its 95% interval, the guardrails
  * and the recommended action in plain words.
  */
-export function AssessmentView(props: { assessment: Assessment; armName?: (label: string) => string }) {
+export function AssessmentView(props: { assessment: Assessment; armName?: (label: string) => string; bandit?: boolean }) {
   const { t } = useI18n();
   const a = props.assessment;
   const name = (label: string) => props.armName?.(label) ?? label;
@@ -36,6 +36,14 @@ export function AssessmentView(props: { assessment: Assessment; armName?: (label
           {t('experiments.assess.method')}: {t(`experiments.method.${a.method}` as MessageKey)}
         </li>
         <li>{confidence}</li>
+        {props.bandit && a.bayes && (
+          <li>
+            {t('experiments.bandit.probBest')}:{' '}
+            {Object.keys(a.bayes.probBest)
+              .map((label) => t('experiments.bandit.armLine', { label: name(label), best: pct(a.bayes!.probBest[label] ?? 0), loss: pct(a.bayes!.expectedLoss[label] ?? 0, 2) }))
+              .join(' · ')}
+          </li>
+        )}
         {a.lift && (
           <li>
             {t('experiments.assess.lift', {
@@ -54,6 +62,7 @@ export function AssessmentView(props: { assessment: Assessment; armName?: (label
           </li>
         ))}
       </ul>
+      {props.bandit && <p className="campaign-muted">{t('experiments.bandit.note')}</p>}
     </div>
   );
 }

@@ -17,6 +17,9 @@ export type Assessment = {
   recommendation: { code: Recommendation; params: Record<string, string | number> };
 };
 
+/** M27-04: one wave, recompute or final choice of a bandit — the share per version or arm. */
+export type BanditStep = { step: number; kind?: 'wave' | 'recompute' | 'final'; shares: Record<string, number>; people?: number | null; at: string };
+
 export type SampleSizeInput = { baselinePct: string; minLiftPct: string; variants: string; confidencePct: string; powerPct: string; dailyPeople: string };
 export type SampleSize = { perVariant: number; total: number; days: number | null; alphaPerComparison: number; target: number };
 
@@ -34,6 +37,9 @@ export type ExperimentTest = {
   name: string;
   brandId: string;
   method: Method;
+  /** M27-04 */
+  bandit: boolean;
+  banditSteps: BanditStep[] | null;
   outcomeDays: number;
   status: TestStatus;
   arms: ExperimentArm[];

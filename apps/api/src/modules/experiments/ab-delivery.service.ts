@@ -34,7 +34,9 @@ import { onlyActive } from '../platform/site-settings.js';
 import { PreferencesService } from '../privacy/preferences.service.js';
 import type { SegmentPurpose } from '../segments/segment-rules.js';
 import { SegmentsService } from '../segments/segments.service.js';
-import { abEmail, linksIn, MAX_LINKS, messageText, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
+import { AuditService } from '../audit/audit.service.js';
+import { abEmail, linksIn, MAX_LINKS, messageText, rankOf, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
+import { banditShares, countsOf, WAVES, waveAt, waveSizes } from './bandit-rules.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 /** How often the sender runs, and how many messages one company may claim per run. */
@@ -66,6 +68,7 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
     @Inject(MessagingSendService) private readonly sender: MessagingSendService,
     @Inject(MessagingChannelsService) private readonly messagingChannels: MessagingChannelsService,
     @Inject(ContactEventsService) private readonly contactEvents: ContactEventsService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   onModuleInit(): void {
@@ -90,6 +93,7 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
   async start(client: pg.PoolClient, test: RealTest & { brandId: string; segmentIds: string[] }, now: Date): Promise<{ audience: number; perVariant: number[]; rest: number }> {
     const audience = await this.audienceOf(client, test.brandId, test.segmentIds, test.channel, []);
     const sizes = groupSizes(audience.length, test.testPercent, test.variants.map((v) => v.share));
+    if (test.bandit) return this.startBandit(client, test, audience, sizes, now);
     const groups = splitAudience(test.id, audience, sizes.perVariant, test.variants.map((v) => v.label));
     const ids = [...groups.keys()];
     const dueOf = (label: string) => {
@@ -106,6 +110,103 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
       );
     }
     return { audience: audience.length, perVariant: sizes.perVariant, rest: sizes.rest };
+  }
+
+  /**
+   * M27-04: a bandit A/B test. The test group (the same people, in hash order) goes in 4 waves across
+   * the wait: wave 1 now, split evenly; waves 2–4 wait as 'planned' until their moment, when the
+   * results so far decide their split (banditWaves).
+   */
+  private async startBandit(client: pg.PoolClient, test: RealTest, audience: string[], sizes: { perVariant: number[]; rest: number }, now: Date) {
+    const total = sizes.perVariant.reduce((sum, n) => sum + n, 0);
+    const group = [...splitAudience(test.id, audience, [total], ['A']).keys()];
+    const waves = waveSizes(total);
+    const labels = test.variants.map((v) => v.label);
+    const first = countsOf(waves[0]!, labels.map(() => 1));
+    let at = 0;
+    const rows: { id: string; variant: string; wave: number; status: string; due: Date }[] = [];
+    first.forEach((count, index) => {
+      for (let n = 0; n < count; n += 1) rows.push({ id: group[at++]!, variant: labels[index]!, wave: 1, status: 'queued', due: test.startsAt.getTime() > now.getTime() ? test.startsAt : now });
+    });
+    for (let wave = 2; wave <= WAVES; wave += 1) {
+      for (let n = 0; n < waves[wave - 1]!; n += 1) rows.push({ id: group[at++]!, variant: labels[0]!, wave, status: 'planned', due: waveAt(test.startsAt, test.waitHours, wave) });
+    }
+    for (let index = 0; index < rows.length; index += 1000) {
+      const chunk = rows.slice(index, index + 1000);
+      await client.query(
+        `INSERT INTO experiments.ab_messages (test_id, contact_id, variant, phase, channel, wave, status, due_at)
+         SELECT $1, u.id, u.variant, 'test', $2, u.wave, u.status, u.due FROM unnest($3::uuid[], $4::text[], $5::int[], $6::text[], $7::timestamptz[]) AS u(id, variant, wave, status, due)
+         ON CONFLICT (tenant_id, test_id, contact_id) DO NOTHING`,
+        [test.id, test.channel, chunk.map((r) => r.id), chunk.map((r) => r.variant), chunk.map((r) => r.wave), chunk.map((r) => r.status), chunk.map((r) => r.due)],
+      );
+    }
+    const shares = Object.fromEntries(labels.map((label, index) => [label, Number((first[index]! / Math.max(waves[0]!, 1)).toFixed(6))]));
+    await this.logStep(client, test.id, 1, 'wave', shares, {}, waves[0]!, now);
+    const perVariant = labels.map((_, index) => first[index]!);
+    return { audience: audience.length, perVariant, rest: sizes.rest, waves };
+  }
+
+  /** A bandit step, kept and audited (the A/B test's audit trail). */
+  private async logStep(client: pg.PoolClient, testId: string, step: number, kind: 'wave' | 'final', shares: Record<string, number>, figures: Record<string, { n: number; x: number }>, people: number | null, now: Date) {
+    const inserted = await client.query(
+      `INSERT INTO experiments.bandit_steps (test_kind, test_id, step, kind, shares, figures, people, at) VALUES ('ab', $1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+      [testId, step, kind, JSON.stringify(shares), JSON.stringify(figures), people, now],
+    );
+    if (!inserted.rowCount) return;
+    const name = (await client.query<{ name: string }>('SELECT name FROM campaigns.ab_tests WHERE id = $1', [testId])).rows[0]?.name ?? '';
+    await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: testId, label: name }, after: { bandit: kind, step, shares, ...(people === null ? {} : { people }) } });
+  }
+
+  /**
+   * M27-04: the bandit waves that are due get their split from the results so far — Thompson
+   * sampling on each variant's Beta posterior (seeded by test and wave), at least 10% each.
+   */
+  async banditWaves(tenantId: string, now = new Date()): Promise<number> {
+    return this.database.inTenant(tenantId, async (client) => {
+      const { rows: due } = await client.query<{ test_id: string; wave: number }>(
+        `SELECT DISTINCT m.test_id, m.wave FROM experiments.ab_messages m JOIN campaigns.ab_tests t ON t.id = m.test_id
+          WHERE m.status = 'planned' AND m.due_at <= $1 AND t.status = 'running' ORDER BY m.test_id, m.wave`,
+        [now],
+      );
+      let moved = 0;
+      for (const { test_id: testId, wave } of due) {
+        const test = (await client.query<{ metric: 'open' | 'click' | 'order'; wait_hours: number; channel: AbChannel; variants: Variant[] }>('SELECT metric, wait_hours, channel, variants FROM campaigns.ab_tests WHERE id = $1', [testId])).rows[0];
+        if (!test) continue;
+        const results = await this.measured(client, { id: testId, channel: test.channel, waitHours: test.wait_hours, variants: test.variants });
+        const arms = results.map((r) => ({ label: r.label, n: r.sent, x: test.metric === 'open' ? (r.opens ?? 0) : test.metric === 'click' ? r.clicks : r.orders }));
+        const shares = banditShares(arms, `${testId}:wave${wave}`);
+        const { rows: people } = await client.query<{ id: string; contact_id: string | null }>(`SELECT id, contact_id FROM experiments.ab_messages WHERE test_id = $1 AND wave = $2 AND status = 'planned' FOR UPDATE`, [testId, wave]);
+        const ordered = [...people].sort((a, b) => (rankOf(testId, a.contact_id ?? a.id) < rankOf(testId, b.contact_id ?? b.id) ? -1 : 1));
+        const counts = countsOf(ordered.length, shares);
+        let at = 0;
+        const ids: string[] = [];
+        const variants: string[] = [];
+        counts.forEach((count, index) => {
+          for (let n = 0; n < count; n += 1) {
+            ids.push(ordered[at++]!.id);
+            variants.push(test.variants[index]!.label);
+          }
+        });
+        await client.query(`UPDATE experiments.ab_messages m SET variant = u.variant, status = 'queued', due_at = $3, updated_at = now() FROM unnest($1::uuid[], $2::text[]) AS u(id, variant) WHERE m.id = u.id`, [ids, variants, now]);
+        await this.logStep(client, testId, wave, 'wave', Object.fromEntries(test.variants.map((v, index) => [v.label, shares[index]!])), Object.fromEntries(arms.map((a) => [a.label, { n: a.n, x: a.x }])), ordered.length, now);
+        moved += ordered.length;
+      }
+      return moved;
+    });
+  }
+
+  /** M27-04: the final choice of a bandit A/B test (the most likely best variant), kept and audited. */
+  async banditFinal(client: pg.PoolClient, testId: string, probBest: Record<string, number>, figures: Record<string, { n: number; x: number }>, now: Date): Promise<void> {
+    await this.logStep(client, testId, WAVES + 1, 'final', probBest, figures, null, now);
+  }
+
+  /** M27-04: a bandit test's steps for its card. */
+  async banditSteps(client: pg.PoolClient, testId: string) {
+    const { rows } = await client.query<{ step: number; kind: string; shares: Record<string, number>; people: number | null; at: Date }>(
+      `SELECT step, kind, shares, people, at FROM experiments.bandit_steps WHERE test_kind = 'ab' AND test_id = $1 ORDER BY step`,
+      [testId],
+    );
+    return rows.map((row) => ({ step: row.step, kind: row.kind, shares: row.shares, people: row.people, at: row.at.toISOString() }));
   }
 
   async measured(client: pg.PoolClient, test: Pick<RealTest, 'id' | 'channel' | 'waitHours' | 'variants'>): Promise<MeasuredResult[]> {
@@ -173,7 +274,7 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
   }
 
   async cancel(client: pg.PoolClient, testId: string, why: string): Promise<number> {
-    const result = await client.query(`UPDATE experiments.ab_messages SET status = 'cancelled', reason = $2, updated_at = now() WHERE test_id = $1 AND status = 'queued'`, [testId, why]);
+    const result = await client.query(`UPDATE experiments.ab_messages SET status = 'cancelled', reason = $2, updated_at = now() WHERE test_id = $1 AND status IN ('queued', 'planned')`, [testId, why]);
     return result.rowCount ?? 0;
   }
 
@@ -222,6 +323,8 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
 
   /** One run for one company: what is due goes (the campaign Running), batch by batch. Returns how many went. */
   async runCompany(tenantId: string, now = new Date()): Promise<number> {
+    // M27-04: bandit waves that are due get their split first.
+    await this.banditWaves(tenantId, now);
     const claimed = await this.database.inTenant(tenantId, async (client) => {
       // A message left "sending" by a stopped process may have gone: it is never sent again.
       await client.query(`UPDATE experiments.ab_messages SET status = 'failed', reason = 'interrupted', updated_at = now() WHERE status = 'sending' AND claimed_at < $1`, [new Date(now.getTime() - INTERRUPTED_AFTER_MS)]);
@@ -229,7 +332,7 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
       await client.query(
         `UPDATE experiments.ab_messages m SET status = 'cancelled', reason = 'campaign_ended', updated_at = now()
            FROM campaigns.ab_tests t JOIN campaigns.campaigns c ON c.id = t.campaign_id
-          WHERE m.test_id = t.id AND m.status = 'queued' AND (c.status IN ('completed', 'archived') OR t.status = 'cancelled')`,
+          WHERE m.test_id = t.id AND m.status IN ('queued', 'planned') AND (c.status IN ('completed', 'archived') OR t.status = 'cancelled')`,
       );
       const { rows } = await client.query<Claimed>(
         `WITH picked AS MATERIALIZED (

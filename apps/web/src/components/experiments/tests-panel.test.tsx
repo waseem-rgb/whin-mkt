@@ -31,6 +31,8 @@ const journeyTest: ExperimentTest = {
   brandId: 'b1',
   method: 'fixed',
   outcomeDays: 7,
+  bandit: false,
+  banditSteps: null,
   status: 'running',
   arms: [
     { label: 'A', ref: 'j1', name: 'Welcome A', refStatus: 'live', share: 0.5, n: 120, x: 12, rate: 0.1 },
@@ -91,7 +93,7 @@ describe('M27-02 Experiments list', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/v1/experiments/tests') && init?.method === 'POST')).toBe(true));
     const sent = JSON.parse(String(fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/v1/experiments/tests') && init?.method === 'POST')![1].body));
-    expect(sent).toEqual({ name: 'Welcome', kind: 'journey', arms: ['j1', 'j2'], method: 'fixed', outcomeDays: 7 });
+    expect(sent).toEqual({ name: 'Welcome', kind: 'journey', arms: ['j1', 'j2'], method: 'fixed', outcomeDays: 7, bandit: false });
   });
 
   it('a running test: figures per version, then complete with the chosen winner', async () => {

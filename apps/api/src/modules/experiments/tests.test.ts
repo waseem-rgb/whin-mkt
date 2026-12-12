@@ -11,6 +11,7 @@ import { AGENCY, LOTUS_ID, LOTUS_MANAGER, LOTUS_OWNER, LOTUS_VIEWER } from '../.
 import { asAdmin, createTestApp, ORIGIN, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { definitionProblems, type AbDefinition } from '../campaigns/ab-rules.js';
 import { PersonalSendService } from '../personal/personal-send.service.js';
+import { backdateCampaigns } from '../../../test/park-ab-tests.js';
 import { armOf, evenShares, factorsOf, isFullGrid, readTestInput } from './test-rules.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
@@ -56,7 +57,7 @@ describe('M27-02 rules', () => {
       { value: 'Hello', n: 300, x: 42, rate: 0.14 },
     ]);
     expect(factors.content.map((level) => level.x)).toEqual([10 + 13, 11 + 14, 12 + 15]);
-    const base: AbDefinition = { name: 'MV', delivery: 'practice', method: 'fixed', plannedPerVariant: null, variable: 'multivariate', channel: 'email', activityId: null, metric: 'open', testPercent: '30', waitHours: 4, fallback: 'pick_best', startsAt: '2027-01-05T10:00', variants: [] };
+    const base: AbDefinition = { name: 'MV', delivery: 'practice', method: 'fixed', plannedPerVariant: null, bandit: false, variable: 'multivariate', channel: 'email', activityId: null, metric: 'open', testPercent: '30', waitHours: 4, fallback: 'pick_best', startsAt: '2027-01-05T10:00', variants: [] };
     const variants = (list: { subject: string; content: string }[]) => list.map((c, index) => ({ share: index === 0 ? String(100 - Math.floor(100 / list.length) * (list.length - 1)) : String(Math.floor(100 / list.length)), subject: c.subject, content: c.content, offer: '', sendAt: null }));
     expect(definitionProblems({ ...base, variants: variants(grid(['Hi', 'Hello', 'Hey'], ['a', 'b', 'c'])) })).toEqual([]);
     expect(definitionProblems({ ...base, variants: variants(grid(['Hi', 'Hello'], ['a', 'b'])).slice(0, 3) }).map((p) => p.code)).toContain('ab_split_total');
@@ -98,11 +99,16 @@ describe('M27-02 tests through the API', () => {
     home = brands.find((brand) => brand.name === 'Lotus Home')!.id;
     kids = brands.find((brand) => brand.name === 'Lotus Kids')!.id;
   }, 60_000);
-  afterAll(async () => app?.close());
+  const madeCampaigns: string[] = [];
+  afterAll(async () => {
+    await backdateCampaigns(madeCampaigns);
+    await app?.close();
+  });
 
   it('a multivariate email test: 2 subjects × 2 contents, results per cell and per factor', async () => {
     await owner.put('/v1/campaigns/approval-rules').send({ always: false, maxAudience: 5000, maxBudget: '100000' }).expect(200);
     const c = (await manager.post('/v1/campaigns').send({ name: `MV ${unique()}`, objective: 'sales', segmentIds: [VIP_LIST], channels: ['email'], message: 'Brief', startsOn: istDay(0), endsOn: istDay(20), budget: '5000' }).expect(201)).body;
+    madeCampaigns.push(c.id);
     const cells = grid(['Winter offers inside', 'Your winter picks'], ['Our winter range is here. Unsubscribe any time.', 'New for winter: see the range. Unsubscribe any time.']);
     const body = { name: 'Grid', delivery: 'practice', variable: 'multivariate', channel: 'email', metric: 'open', testPercent: '40', waitHours: 4, fallback: 'pick_best', startsAt: `${istDay(1)}T10:00`, variants: cells.map((cell) => ({ share: '25', ...cell })) };
     const made = (await manager.post(`/v1/campaigns/${c.id}/ab-tests`).send(body).expect(201)).body;

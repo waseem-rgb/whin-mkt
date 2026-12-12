@@ -141,5 +141,19 @@
   "experiments.ab.mvCells": "{n} خلايا بتقسيم متساوٍ",
   "experiments.ab.factors": "كل نسخة عبر العامل الآخر",
   "experiments.ab.factorSubject": "العناوين",
-  "experiments.ab.factorContent": "المحتويات"
+  "experiments.ab.factorContent": "المحتويات",
+  "experiments.bandit.toggle": "وضع الاختبار المتكيّف: نقل المزيد من الأشخاص إلى النسخة الأفضل أثناء التشغيل",
+  "experiments.bandit.help": "تُرسل مجموعة الاختبار على 4 دفعات خلال فترة الانتظار. تُقسَّم الدفعة الأولى بالتساوي، وتمنح كل دفعة لاحقة عددًا أكبر من الأشخاص للنسخة الأفضل حتى الآن (تحتفظ كل نسخة بنسبة 10% على الأقل). في النهاية يحصل الباقون على النسخة الأرجح أنها الأفضل.",
+  "experiments.bandit.helpTests": "يُعاد حساب الحصص كل ساعة من النتائج حتى الآن: يحصل الخيار الأفضل على عدد أكبر من الزوار أو الأشخاص، ويحتفظ كل خيار بنسبة 10% على الأقل. يبقى الزائر أو الشخص على خياره حتى تتغير الحصص.",
+  "experiments.bandit.mode": "متكيّف (تتغير الحصص مع النتائج)",
+  "experiments.bandit.note": "يحسّن الاختبار المتكيّف النتائج أثناء التشغيل بدلًا من قياس الفرق بدقة، لذا لا تُعرض قيمة p. تبقى الفحوصات سارية قبل أن يحصل الباقون على النسخة الفائزة.",
+  "experiments.bandit.probBest": "احتمال أن تكون الأفضل والخسارة المتوقعة",
+  "experiments.bandit.armLine": "{label}: {best} (الخسارة {loss})",
+  "experiments.bandit.steps": "حصة كل نسخة عبر الوقت",
+  "experiments.bandit.step": "الخطوة",
+  "experiments.bandit.at": "متى",
+  "experiments.bandit.wave": "الدفعة {n}",
+  "experiments.bandit.recompute": "التحديث {n}",
+  "experiments.bandit.final": "الاختيار النهائي",
+  "experiments.bandit.reason": "متكيّف: النسخة الأرجح أنها الأفضل بعد الدفعة الأخيرة."
 }

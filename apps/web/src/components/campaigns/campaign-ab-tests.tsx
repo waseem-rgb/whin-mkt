@@ -1,8 +1,9 @@
 'use client';
 
 import { AssessmentView } from '@/components/experiments/assessment-view';
+import { BanditSteps } from '@/components/experiments/bandit-steps';
 import { METHODS, type Method } from '@/lib/experiments';
-import { Button, Card, ConfirmDialog, DateField, EmptyState, ErrorState, FactList, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
+import { Button, Card, CheckboxField, ConfirmDialog, DateField, EmptyState, ErrorState, FactList, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
 import { VariantResults } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -231,7 +232,7 @@ function AbTestCard(props: {
       mark: test.winner?.label === v.label ? ('winner' as const) : live && leader === v.label ? ('leader' as const) : null,
     };
   });
-  const reason = test.winner?.reason === 'early' ? t('experiments.ab.reasonEarly') : test.winner ? t(`campaigns.ab.reason.${test.winner.reason === 'fallback_best' ? 'fallbackBest' : test.winner.reason === 'fallback_keep_a' ? 'fallbackKeepA' : test.winner.reason}` as const, { name: test.winner.by ?? '' }) : null;
+  const reason = test.winner?.reason === 'early' ? t('experiments.ab.reasonEarly') : test.winner?.reason === 'bandit' ? t('experiments.bandit.reason') : test.winner ? t(`campaigns.ab.reason.${test.winner.reason === 'fallback_best' ? 'fallbackBest' : test.winner.reason === 'fallback_keep_a' ? 'fallbackKeepA' : test.winner.reason}` as const, { name: test.winner.by ?? '' }) : null;
 
   return (
     <section className="ab-test" aria-labelledby={`ab-${test.id}`}>
@@ -262,7 +263,7 @@ function AbTestCard(props: {
           { id: 'wait', label: t('campaigns.ab.field.wait'), value: t('campaigns.ab.waitUntil', { hours: String(test.waitHours), at: localTimeText(t, test.decideAt) }) },
           { id: 'fallback', label: t('campaigns.ab.field.fallback'), value: t(`campaigns.ab.fallback.${test.fallback === 'ask_person' ? 'askPerson' : test.fallback === 'pick_best' ? 'pickBest' : 'keepA'}` as const) },
           // M27-03: how the test is judged.
-          { id: 'method', label: t('experiments.field.method'), value: test.plannedPerVariant ? `${t(`experiments.method.${test.method}` as const)} · ${t('experiments.ab.planned', { n: number(test.plannedPerVariant) })}` : t(`experiments.method.${test.method}` as const) },
+          { id: 'method', label: t('experiments.field.method'), value: test.bandit ? t('experiments.bandit.mode') : test.plannedPerVariant ? `${t(`experiments.method.${test.method}` as const)} · ${t('experiments.ab.planned', { n: number(test.plannedPerVariant) })}` : t(`experiments.method.${test.method}` as const) },
         ]}
       />
       {test.variable !== 'content' && test.variants[0] && (
@@ -295,7 +296,8 @@ function AbTestCard(props: {
           {detail && <span className="campaign-muted ab-detail">{detail}</span>}
         </p>
       )}
-      {test.assessment && test.status !== 'draft' && test.status !== 'scheduled' && test.status !== 'cancelled' && <AssessmentView assessment={test.assessment} />}
+      {test.assessment && test.status !== 'draft' && test.status !== 'scheduled' && test.status !== 'cancelled' && <AssessmentView assessment={test.assessment} bandit={test.bandit} />}
+      {test.banditSteps && <BanditSteps steps={test.banditSteps} labels={test.variants.map((v) => v.label)} />}
       {test.guardrail && test.status === 'needs_decision' && <p className="campaign-banner">{t('experiments.ab.guardrailStopped')}</p>}
       {test.status === 'needs_decision' && (
         <p className="campaign-banner">
@@ -392,6 +394,8 @@ type Draft = {
   delivery: AbDelivery;
   method: Method;
   planned: string;
+  /** M27-04 */
+  bandit: boolean;
   /** M27-02: a multivariate test's subjects and contents (the cells are every combination). */
   mvSubjects: string[];
   mvContents: string[];
@@ -419,6 +423,7 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
       delivery: test.delivery,
       method: test.method,
       planned: test.plannedPerVariant ? String(test.plannedPerVariant) : '',
+      bandit: test.bandit,
       mvSubjects: test.variable === 'multivariate' ? [...new Set(test.variants.map((v) => v.subject))] : ['', ''],
       mvContents: test.variable === 'multivariate' ? [...new Set(test.variants.map((v) => v.content))] : ['', ''],
       startDate: test.startsAt.slice(0, 10),
@@ -447,6 +452,7 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
     delivery: channel === 'push' ? 'practice' : 'real',
     method: 'fixed',
     planned: '',
+    bandit: false,
     mvSubjects: ['', ''],
     mvContents: ['', ''],
     startDate: day,
@@ -473,6 +479,7 @@ function bodyOf(d: Draft) {
     fallback: d.fallback,
     delivery: d.delivery,
     method: d.method,
+    bandit: d.bandit && d.delivery === 'real',
     plannedPerVariant: d.method !== 'fixed' || d.planned.trim() === '' ? null : /^\d{1,8}$/.test(d.planned.trim()) ? Number(d.planned.trim()) : -1,
     startsAt: d.variable === 'send_time' || (d.activityId && !d.startDate) ? null : `${d.startDate}T${d.startTime}`,
     variants:
@@ -640,6 +647,15 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
           help={t('experiments.ab.deliveryHelp')}
           error={errors.delivery}
         />
+        {draft.delivery === 'real' && draft.variable !== 'send_time' && (
+          <CheckboxField label={t('experiments.bandit.toggle')} checked={draft.bandit} disabled={readOnly} onChange={(e) => set({ bandit: e.target.checked })} aria-describedby="ab-bandit-help" />
+        )}
+        {draft.bandit && draft.delivery === 'real' && (
+          <p id="ab-bandit-help" className="campaign-muted">
+            {t('experiments.bandit.help')}
+          </p>
+        )}
+        {errors.bandit && <p role="alert" className="experiments-alert">{errors.bandit}</p>}
         <div className="campaign-row">
           <SelectField
             label={t('experiments.field.method')}

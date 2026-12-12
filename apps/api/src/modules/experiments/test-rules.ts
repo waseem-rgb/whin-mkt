@@ -16,8 +16,8 @@ export const MAX_ARMS = 4;
 /** Days after entering (journey) or being shown (offer) in which a purchase counts. */
 export const OUTCOME_DAYS = { min: 1, max: 60, default: 7 } as const;
 
-export type TestInput = { name?: string; kind?: TestKind; arms?: string[]; outcomeDays?: number; method?: Method };
-const FIELDS = ['name', 'kind', 'arms', 'outcomeDays', 'method'] as const;
+export type TestInput = { name?: string; kind?: TestKind; arms?: string[]; outcomeDays?: number; method?: Method; /* M27-04 */ bandit?: boolean };
+const FIELDS = ['name', 'kind', 'arms', 'outcomeDays', 'method', 'bandit'] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Reads the fields that are there (create: all needed; change: any). Unknown fields are refused. */
@@ -42,6 +42,10 @@ export function readTestInput(body: unknown, problems: FieldProblem[]): TestInpu
   if ('method' in raw) {
     if ((METHODS as readonly unknown[]).includes(raw.method)) out.method = raw.method as Method;
     else problems.push({ field: 'method', code: 'field_invalid' });
+  }
+  if ('bandit' in raw) {
+    if (typeof raw.bandit === 'boolean') out.bandit = raw.bandit;
+    else problems.push({ field: 'bandit', code: 'field_invalid' });
   }
   if ('outcomeDays' in raw) {
     const days = raw.outcomeDays;

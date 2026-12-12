@@ -8,7 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOTUS_ID, LOTUS_MANAGER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
-import { parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
+import { backdateCampaigns, parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
 import { AbTestsService } from '../campaigns/ab-tests.service.js';
 
 const VIP_LIST = '5e900000-0000-4000-8000-100000000010';
@@ -79,6 +79,7 @@ describe('M27-03 statistics through the API', () => {
   });
   afterAll(async () => {
     await unparkTests(parked);
+    if (shared) await backdateCampaigns([shared.id]);
     await app?.close();
   });
 

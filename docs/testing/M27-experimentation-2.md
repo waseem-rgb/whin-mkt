@@ -80,6 +80,22 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 
 ---
 
+## M27-04 · Bandit mode
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 4.1 | In the campaign "AB hand test" → **A/B tests** → **New test**, keep **Delivery: Send for real**. | A box **Bandit mode: move more people to the better version while it runs**; ticking it shows how the 4 waves work. With **Practice**, or when testing send times, the box is not offered. | | |
+| 4.2 | Make a real subject test (2 subjects, test group 80 %, wait 4 hours, Pick the best one) with bandit mode on, starting in 10 minutes; schedule it. | The card shows **Statistics: Bandit (shares move with the results)**. | | |
+| 4.3 | After it starts, open the mailbox (or **Outbox**). | Only the first wave has gone (about a quarter of the test group, split evenly). The card's table **Share of each version over time** shows **Wave 1: 50% / 50%**. | | |
+| 4.4 | Open and click the link in one B email. Wait for wave 2 (1 hour after the start) and refresh. | Wave 2 has gone; its row gives B more than A, and A keeps at least 10%. | | |
+| 4.5 | After the wait, refresh the card. | **Completed**, winner the version most likely best, with the line **Bandit: the version most likely to be best after the last wave**; a **Final choice** row; the numbers show each version's chance to be best and expected loss and say **no p-value is shown**. The rest of the audience get the winner. | | |
+| 4.6 | Open **Settings → Audit log** and filter on the test. | One entry per wave and the final choice, with the shares. | | |
+| 4.7 | On **Experiments → All tests → New test**, choose **Page** (or **Offer**): tick **Bandit mode**; choose **Journey**. | Page and offer tests offer the box with the hourly explanation; journey tests do not (the API refuses a journey bandit with a clear message). | | |
+| 4.8 | Start a page bandit and come back after an hour with some views and form answers on one page. | The test sheet shows **Update 2** with more share for the better page, at least 10% for the other; the audit log has the update. | | |
+| 4.9 | Switch to العربية and हिन्दी. | The bandit box, help, table and note are translated; Arabic is right to left. | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -89,6 +105,7 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 | Experiments → All tests, test sheet | | | | | | | | |
 | A/B form: multivariate grid; card factor table | | | | | | | | |
 | A/B card: what the numbers say (assessment) | | | | | | | | |
+| Bandit: toggle, share-over-time table, note | | | | | | | | |
 
 ## Sign-off
 

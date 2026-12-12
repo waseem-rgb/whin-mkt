@@ -66,6 +66,7 @@ type Row = {
   status: AbStatus;
   delivery: AbDelivery;
   method: Method;
+  bandit: boolean;
   planned_per_variant: number | null;
   seq_p: number | null;
   guardrail: string | null;
@@ -90,7 +91,7 @@ type Row = {
 };
 
 const COLUMNS = (tz: string) => `t.id, t.campaign_id, t.activity_id, a.name AS activity_name, a.type AS activity_type, t.name, t.variable, t.channel, t.metric, t.test_percent::text,
-  t.wait_hours, t.fallback, t.variants, t.delivery, t.method, t.planned_per_variant, t.seq_p::float8 AS seq_p, t.guardrail, to_char(t.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at,
+  t.wait_hours, t.fallback, t.variants, t.delivery, t.method, t.bandit, t.planned_per_variant, t.seq_p::float8 AS seq_p, t.guardrail, to_char(t.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at,
   to_char(t.last_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS last_send_at, to_char(t.decide_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS decide_at,
   t.starts_at AS starts_utc, t.decide_at AS decide_utc, t.status, t.audience, t.results, t.results_source, t.results_at, t.winner, t.winner_reason, t.winner_p::text,
   t.decided_at, t.decided_by_name, to_char(t.rest_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS rest_send_at, t.rest_count, t.inbox_request_id, t.decision_waiting_since, t.sample,
@@ -211,7 +212,7 @@ export class AbTestsService implements OnModuleInit {
         numberFormat: info.numberFormat,
         campaign: { id: campaign.id, name: campaign.name, status: campaign.status, channels: campaign.channels, startsOn: campaign.startsOn, endsOn: campaign.endsOn },
         activities: activities.map((a) => ({ id: a.id, name: a.name, type: a.type, startsAt: a.starts_at })),
-        items: await Promise.all(rows.map(async (row) => this.view(await this.withMeasured(client, row), company, campaign, await this.restOf(client, row)))),
+        items: await Promise.all(rows.map(async (row) => this.view(Object.assign(await this.withMeasured(client, row), { steps: await this.stepsOf(client, row) }), company, campaign, await this.restOf(client, row)))),
         can: { create: editable },
       };
     });
@@ -235,9 +236,9 @@ export class AbTestsService implements OnModuleInit {
       const d = prepared.definition;
       await client.query(
         `INSERT INTO campaigns.ab_tests (id, campaign_id, activity_id, name, variable, channel, metric, test_percent, wait_hours, fallback, variants, starts_at, last_send_at, decide_at,
-           created_by, created_by_name, updated_by, delivery, method, planned_per_variant)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $15, $17, $18, $19)`,
-        [id, campaignId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, company.userName, d.delivery, d.method, d.plannedPerVariant],
+           created_by, created_by_name, updated_by, delivery, method, planned_per_variant, bandit)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $15, $17, $18, $19, $20)`,
+        [id, campaignId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, company.userName, d.delivery, d.method, d.plannedPerVariant, d.bandit],
       );
       const after = this.definitionOf(d, prepared.variants);
       await this.campaigns.logEvent(client, campaignId, 'ab_test_added', null, { testId: id, name: d.name, variable: d.variable }, company);
@@ -273,8 +274,8 @@ export class AbTestsService implements OnModuleInit {
       if (!changed.length) return false;
       await client.query(
         `UPDATE campaigns.ab_tests SET activity_id = $2, name = $3, variable = $4, channel = $5, metric = $6, test_percent = $7, wait_hours = $8, fallback = $9, variants = $10,
-           starts_at = $11, last_send_at = $12, decide_at = $13, updated_by = $14, delivery = $15, method = $16, planned_per_variant = $17, updated_at = now() WHERE id = $1`,
-        [testId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, d.delivery, d.method, d.plannedPerVariant],
+           starts_at = $11, last_send_at = $12, decide_at = $13, updated_by = $14, delivery = $15, method = $16, planned_per_variant = $17, bandit = $18, updated_at = now() WHERE id = $1`,
+        [testId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, d.delivery, d.method, d.plannedPerVariant, d.bandit],
       );
       const pick = (source: Record<string, unknown>) => Object.fromEntries(changed.map((key) => [key, source[key] ?? null]));
       await this.campaigns.logEvent(client, campaignId, 'ab_test_changed', { testId, ...pick(before) }, { testId, name: d.name, ...pick(after) }, company);
@@ -460,6 +461,7 @@ export class AbTestsService implements OnModuleInit {
     // M27-03: the test's method decides, after the guardrails; a broken split or a leader losing more
     // subscribers never picks a winner automatically, whatever the fallback says: a person decides.
     const judged = this.assessmentOf(row, now, true);
+    if (row.bandit && row.delivery === 'real') return this.decideBandit(client, row, info, judged, now);
     if (judged.seqP !== null) await client.query('UPDATE campaigns.ab_tests SET seq_p = $2 WHERE id = $1', [row.id, judged.seqP]);
     const stopped = judged.guardrails.find((g) => !g.passed && (g.code === 'sample_ratio' || g.code === 'unsubscribes'));
     if (stopped) {
@@ -479,10 +481,32 @@ export class AbTestsService implements OnModuleInit {
     return this.askPerson(client, row, analysis.kind === 'too_early' && analysis.needMore !== null ? { code: 'ab_too_early', params: { needMore: analysis.needMore } } : { code: 'ab_level' });
   }
 
+  /**
+   * M27-04: a bandit's end — the rest get the most likely best variant (the highest probability to be
+   * best), unless a guardrail failed (a person decides) or nothing was measured (the fallback).
+   */
+  private async decideBandit(client: pg.PoolClient, row: Row, info: Info, judged: ReturnType<AbTestsService['assessmentOf']>, now: Date) {
+    const hurt = judged.guardrails.find((g) => !g.passed && g.code === 'unsubscribes');
+    if (hurt) {
+      await client.query('UPDATE campaigns.ab_tests SET guardrail = $2 WHERE id = $1', [row.id, hurt.code]);
+      return this.askPerson(client, row, { code: 'ab_guardrail', params: { guardrail: hurt.code } });
+    }
+    const probBest = judged.bayes?.probBest ?? {};
+    const best = Object.entries(probBest).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    const figures = Object.fromEntries((row.results ?? []).map((r) => [r.label, { n: r.sent, x: successesOf(r, row.metric) }]));
+    if (best && Object.values(figures).some((f) => f.n > 0)) {
+      await this.real?.banditFinal(client, row.id, probBest, figures, now);
+      return this.complete(client, row, info, best[0], 'bandit', null, now, null, 'en');
+    }
+    if (row.fallback === 'keep_a') return this.complete(client, row, info, 'A', 'fallback_keep_a', null, now, null, 'en');
+    if (row.fallback === 'pick_best') return this.complete(client, row, info, 'A', 'fallback_best', null, now, null, 'en');
+    return this.askPerson(client, row, { code: 'ab_level' });
+  }
+
   /** M27-03: a look at a running sequential or Bayesian test; a clear winner past the guardrails stops it early. */
   private async look(client: pg.PoolClient, rowIn: Row, info: Info, now: Date): Promise<number> {
-    // Simulated figures (a practice test before anyone typed results) never stop a test early.
-    if (rowIn.delivery !== 'real' && rowIn.results_source !== 'hand') return 0;
+    // Simulated figures (a practice test before anyone typed results) never stop a test early; a bandit runs its waves to the end.
+    if ((rowIn.delivery !== 'real' && rowIn.results_source !== 'hand') || rowIn.bandit) return 0;
     const row = await this.withMeasured(client, rowIn);
     const judged = this.assessmentOf(row, now, false);
     if (judged.seqP !== null && judged.seqP !== row.seq_p) await client.query('UPDATE campaigns.ab_tests SET seq_p = $2 WHERE id = $1', [row.id, judged.seqP]);
@@ -496,11 +520,13 @@ export class AbTestsService implements OnModuleInit {
   private assessmentOf(row: Row, now: Date, ended: boolean) {
     const results = row.results ?? [];
     const measured = row.results_source === 'measured';
+    // M27-04: a bandit is read the Bayesian way (no p-value) and its shares move, so no split check.
+    const bandit = row.bandit && row.delivery === 'real';
     return assess({
-      method: row.method,
+      method: bandit ? 'bayesian' : row.method,
       arms: results.map((r) => ({ label: r.label, n: r.sent, x: successesOf(r, row.metric), ...(measured ? { unsubscribes: (r as { unsubscribes?: number }).unsubscribes ?? 0 } : {}) })),
       // The split check only on figures that were counted or typed (simulated figures follow the plan).
-      ...(row.results_source === 'mock' ? {} : { shares: row.variants.map((v) => Number(v.share)) }),
+      ...(row.results_source === 'mock' || bandit ? {} : { shares: row.variants.map((v) => Number(v.share)) }),
       plannedPerArm: row.planned_per_variant,
       ended: ended || row.status === 'completed' || row.decide_utc.getTime() <= now.getTime(),
       previousSeqP: row.seq_p,
@@ -531,7 +557,7 @@ export class AbTestsService implements OnModuleInit {
    * The winner is set and the send to the rest is RECORDED (a mock step until M06/M07): at the
    * decision, or the next moment the country pack's promotional window allows.
    */
-  private async complete(client: pg.PoolClient, row: Row, info: Info, winner: string, reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a' | 'early', p: number | null, at: Date, by: { userId: string; userName: string } | null, language: Language) {
+  private async complete(client: pg.PoolClient, row: Row, info: Info, winner: string, reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a' | 'early' | 'bandit', p: number | null, at: Date, by: { userId: string; userName: string } | null, language: Language) {
     if (!by && (await this.contentApproval.approvedOnly(client))) {
       // M05 system test (WD-35): the winner's content is not approved: the send to the rest waits
       // (logged once) until it is approved or a person decides.
@@ -595,6 +621,7 @@ export class AbTestsService implements OnModuleInit {
         // M27-01: new tests really send unless practice is asked for.
         delivery: read.delivery ?? base?.delivery ?? 'real',
         method: read.method ?? base?.method ?? 'fixed',
+        bandit: read.bandit ?? base?.bandit ?? false,
         plannedPerVariant: read.plannedPerVariant !== undefined ? read.plannedPerVariant : (base?.plannedPerVariant ?? null),
       };
       let activity: { id: string; type: string; starts_at: string } | null = null;
@@ -694,7 +721,7 @@ export class AbTestsService implements OnModuleInit {
   private async digestOf(client: pg.PoolClient, campaignId: string): Promise<string | null> {
     const info = await this.info(client);
     const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$2')} FROM ${FROM} WHERE t.campaign_id = $1 ORDER BY t.created_at`, [campaignId, info.timeZone]);
-    return abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, delivery: row.delivery, method: row.method, variants: row.variants })));
+    return abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, delivery: row.delivery, method: row.method, bandit: row.bandit, variants: row.variants })));
   }
 
   /**
@@ -741,6 +768,11 @@ export class AbTestsService implements OnModuleInit {
   // ------------------------------------------------------------ helpers
 
   /** M27-01: the rest's progress of a real test that has picked its winner. */
+  /** M27-04: a bandit's waves and final choice (none for other tests). */
+  private async stepsOf(client: pg.PoolClient, row: Row) {
+    return row.bandit && this.real ? this.real.banditSteps(client, row.id) : null;
+  }
+
   private async restOf(client: pg.PoolClient, row: Row) {
     return row.delivery === 'real' && row.rest_send_at && this.real ? this.real.restProgress(client, row.id) : null;
   }
@@ -763,7 +795,7 @@ export class AbTestsService implements OnModuleInit {
     }
     const started = await this.real.start(
       client,
-      { id: row.id, campaignId: row.campaign_id, name: row.name, channel: row.channel, testPercent: row.test_percent, waitHours: row.wait_hours, variants: row.variants, startsAt: row.starts_utc, sendAtUtc, brandId: row.campaign_brand_id, segmentIds: row.campaign_segment_ids },
+      { id: row.id, campaignId: row.campaign_id, name: row.name, channel: row.channel, testPercent: row.test_percent, waitHours: row.wait_hours, variants: row.variants, startsAt: row.starts_utc, sendAtUtc, brandId: row.campaign_brand_id, segmentIds: row.campaign_segment_ids, bandit: row.bandit, metric: row.metric },
       now,
     );
     await client.query(`UPDATE campaigns.ab_tests SET status = 'running', audience = $2, results = NULL, results_source = 'measured', results_at = $3, decision_waiting_since = NULL, updated_at = now() WHERE id = $1`, [row.id, started.audience, now]);
@@ -798,6 +830,7 @@ export class AbTestsService implements OnModuleInit {
       delivery: row.delivery,
       method: row.method,
       plannedPerVariant: row.planned_per_variant,
+      bandit: row.bandit,
     };
   }
 
@@ -816,6 +849,7 @@ export class AbTestsService implements OnModuleInit {
       delivery: d.delivery,
       method: d.method,
       plannedPerVariant: d.plannedPerVariant,
+      bandit: d.bandit,
     };
   }
 
@@ -844,6 +878,9 @@ export class AbTestsService implements OnModuleInit {
       delivery: row.delivery,
       method: row.method,
       plannedPerVariant: row.planned_per_variant,
+      // M27-04: a bandit's waves and final choice (share per variant).
+      bandit: row.bandit,
+      banditSteps: (row as { steps?: unknown }).steps ?? null,
       // M27-03: confidence, lift, guardrails and the recommended action (once there are results).
       assessment: row.results?.length ? this.assessmentOf(row, new Date(), false) : null,
       guardrail: row.guardrail,
@@ -926,7 +963,7 @@ export class AbTestsService implements OnModuleInit {
       const info = await this.info(client);
       const campaign = await this.campaigns.forAbTests(client, company, campaignId);
       const row = await this.row(client, campaignId, testId, info.timeZone);
-      return this.view(await this.withMeasured(client, row), company, campaign, await this.restOf(client, row));
+      return this.view(Object.assign(await this.withMeasured(client, row), { steps: await this.stepsOf(client, row) }), company, campaign, await this.restOf(client, row));
     });
   }
 
