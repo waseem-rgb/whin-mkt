@@ -2,7 +2,8 @@
 
 import { AssessmentView } from '@/components/experiments/assessment-view';
 import { BanditSteps } from '@/components/experiments/bandit-steps';
-import { METHODS, type Method } from '@/lib/experiments';
+import { TestIdeasButton } from '@/components/experiments/test-ideas';
+import { METHODS, type Method, type TestIdea } from '@/lib/experiments';
 import { Button, Card, CheckboxField, ConfirmDialog, DateField, EmptyState, ErrorState, FactList, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
 import { VariantResults } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
@@ -104,6 +105,8 @@ export function CampaignAbTests(props: { campaignId: string }) {
   const [page, setPage] = useState<AbTestsPage | null | 'error'>(null);
   const [reload, setReload] = useState(0);
   const [editing, setEditing] = useState<AbTest | 'new' | null>(null);
+  // M27-06: "Use this idea" opens a new Draft filled from the idea (the person saves and starts it).
+  const [idea, setIdea] = useState<TestIdea | null>(null);
   const [entering, setEntering] = useState<AbTest | null>(null);
   const [picking, setPicking] = useState<AbTest | null>(null);
   const [cancelling, setCancelling] = useState<AbTest | null>(null);
@@ -143,13 +146,23 @@ export function CampaignAbTests(props: { campaignId: string }) {
       title={t('campaigns.tab.abTests')}
       actions={
         page.can.create ? (
-          <Button variant="primary" icon="add" onClick={() => setEditing('new')}>
+          <Button variant="primary" icon="add" onClick={() => { setIdea(null); setEditing('new'); }}>
             {t('campaigns.ab.add')}
           </Button>
         ) : undefined
       }
     >
       <p className="campaign-banner campaign-banner-info">{t('campaigns.ab.mockBanner')}</p>
+      {page.can.create && (
+        <TestIdeasButton
+          campaignId={page.campaign.id}
+          canUse={(i) => i.kind !== 'journey' && i.kind !== 'page'}
+          onUse={(i) => {
+            setIdea(i);
+            setEditing('new');
+          }}
+        />
+      )}
       {page.items.length === 0 ? (
         <EmptyState icon="empty" title={t('campaigns.abTests.emptyTitle')} text={t('campaigns.abTests.emptyText')} />
       ) : (
@@ -171,7 +184,7 @@ export function CampaignAbTests(props: { campaignId: string }) {
           ))}
         </div>
       )}
-      {editing !== null && <AbTestSheet key={editing === 'new' ? 'new' : editing.id} page={page} test={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={(saved, created) => done(t(created ? 'campaigns.ab.toast.added' : 'campaigns.ab.toast.updated'), saved.reapproval)} />}
+      {editing !== null && <AbTestSheet key={editing === 'new' ? `new-${idea?.hypothesis ?? ''}` : editing.id} page={page} test={editing === 'new' ? null : editing} idea={editing === 'new' ? idea : null} onClose={() => setEditing(null)} onSaved={(saved, created) => done(t(created ? 'campaigns.ab.toast.added' : 'campaigns.ab.toast.updated'), saved.reapproval)} />}
       {entering && <ResultsDialog page={page} test={entering} onClose={() => setEntering(null)} onSaved={() => done(t('campaigns.ab.toast.results'))} />}
       {picking && <PickDialog page={page} test={picking} grouping={grouping} onClose={() => setPicking(null)} onSaved={() => done(t('campaigns.ab.toast.picked'))} />}
       <ConfirmDialog
@@ -464,6 +477,26 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
   };
 }
 
+/** M27-06: a new Draft filled from a test idea: what to test, the channel, the metric and the versions. */
+function withIdea(draft: Draft, idea: TestIdea | null, page: AbTestsPage): Draft {
+  if (!idea || idea.kind === 'journey' || idea.kind === 'page') return draft;
+  const variable = idea.kind as AbVariable;
+  const channel = idea.channel && page.campaign.channels.includes(idea.channel) && (AB_CHANNELS as readonly string[]).includes(idea.channel) ? (idea.channel as AbChannel) : draft.channel;
+  const values = idea.variants.slice(0, 4);
+  const times = values.map((value) => (/^\d{2}:\d{2}$/.test(value) ? value : ''));
+  return {
+    ...draft,
+    name: idea.hypothesis.slice(0, 120),
+    variable,
+    channel,
+    metric: idea.metric === 'open' && NO_OPEN_CHANNELS.includes(channel) ? 'click' : idea.metric,
+    variants:
+      variable === 'multivariate'
+        ? draft.variants
+        : evenShares(Math.max(2, values.length)).map((share, index) => ({ share, value: variable === 'send_time' ? '' : (values[index] ?? ''), date: draft.startDate, time: variable === 'send_time' ? times[index] || '11:00' : '11:00' })),
+  };
+}
+
 /** The request body: the shared parts on every variant, the tested part per variant (one variable per test). */
 function bodyOf(d: Draft) {
   const key = TESTED[d.variable];
@@ -497,11 +530,11 @@ function bodyOf(d: Draft) {
 
 type Details = { quietHours?: { label: string | null; message: string }[]; contentChecks?: { label: string; code: string; term: string }[] };
 
-function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: () => void; onSaved: (test: AbTest, created: boolean) => void }) {
+function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; idea?: TestIdea | null; onClose: () => void; onSaved: (test: AbTest, created: boolean) => void }) {
   const { t } = useI18n();
   const { page, test } = props;
   const readOnly = test !== null && !test.can.edit;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(test, page));
+  const [draft, setDraft] = useState<Draft>(() => withIdea(draftOf(test, page), props.idea ?? null, page));
   const [problem, setProblem] = useState<(ApiProblem & { details?: Details }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);

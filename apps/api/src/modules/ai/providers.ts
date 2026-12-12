@@ -2,6 +2,7 @@
 // off, Cerebras (OpenAI-style HTTPS, no SDK) and Anthropic (Messages API over HTTPS). A provider
 // never sees the database, and its errors carry only a short reason: never the prompt, the answer
 // or a key.
+import { fakeTestIdeas } from '../experiments/test-ideas.js';
 import { fakeAutopilotOutcome, fakeAutopilotPlan } from './fake-autopilot.js';
 import { ANTHROPIC_DEFAULT_MODEL, CEREBRAS_TEXT_MODEL } from './ai-config.js';
 import { normaliseText } from './content-checks.js';
@@ -209,6 +210,8 @@ function defaultFakeAnswer(request: ProviderRequest): Record<string, unknown> {
   if (request.purpose === 'autopilot.plan') return fakeAutopilotPlan(request.meta as Parameters<typeof fakeAutopilotPlan>[0]);
   if (request.purpose === 'autopilot.outcome') return fakeAutopilotOutcome(request.meta as Parameters<typeof fakeAutopilotOutcome>[0]);
   if (request.purpose === 'summarise.survey_themes') return fakeSurveyThemes(request.meta as Parameters<typeof fakeSurveyThemes>[0]);
+  // M27-06: test ideas from the figures (the same rules the fallback uses).
+  if (request.purpose === 'suggest.test_ideas') return fakeTestIdeas(request.meta as Parameters<typeof fakeTestIdeas>[0]) as unknown as Record<string, unknown>;
   if (request.purpose === 'suggest.scoring_weights') return fakeScoringWeights(request.meta as Parameters<typeof fakeScoringWeights>[0]);
   if (request.purpose === 'suggest.conversation_reply') return fakeConversationReply((request.meta?.facts ?? {}) as { lastCustomer?: string; language?: string; windowOpen?: boolean | null });
   return { answer: 'Fake provider answer' };

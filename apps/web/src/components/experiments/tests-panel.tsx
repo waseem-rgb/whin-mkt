@@ -6,9 +6,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { type ApiProblem, api, fieldErrors } from '@/lib/api-client';
-import { type AbSummary, type Assessment, choicesOf, type ExperimentTest, groupOf, keyPart, type Method, METHODS, type TestKind, TEST_KINDS, type TestOptions, type TestsPage } from '@/lib/experiments';
+import { type AbSummary, type Assessment, choicesOf, type TestIdea, type ExperimentTest, groupOf, keyPart, type Method, METHODS, type TestKind, TEST_KINDS, type TestOptions, type TestsPage } from '@/lib/experiments';
 import { AssessmentView } from './assessment-view';
 import { BanditSteps } from './bandit-steps';
+import { TestIdeasButton } from './test-ideas';
 
 const STATUS_TONE = { draft: 'neutral', scheduled: 'info', running: 'info', needs_decision: 'warning', completed: 'success', stopped: 'neutral', cancelled: 'neutral' } as const;
 const pct = (value: number | null) => (value === null ? '–' : `${(Math.round(value * 1000) / 10).toFixed(1)}%`);
@@ -22,6 +23,8 @@ export function TestsPanel() {
   const [page, setPage] = useState<TestsPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<ExperimentTest | 'new' | null>(null);
+  // M27-06: "Use this idea" opens a new Draft with the idea's kind and name.
+  const [preset, setPreset] = useState<{ kind: TestKind; name: string } | null>(null);
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
 
   const load = useCallback(async () => {
@@ -46,11 +49,20 @@ export function TestsPanel() {
       <div className="experiments-toolbar">
         <p className="experiments-muted">{t('experiments.tests.intro')}</p>
         {page.can.create && (
-          <Button variant="primary" onClick={() => setOpen('new')}>
+          <Button variant="primary" onClick={() => { setPreset(null); setOpen('new'); }}>
             {t('experiments.tests.new')}
           </Button>
         )}
       </div>
+      {page.can.create && (
+        <TestIdeasButton
+          canUse={(idea: TestIdea) => idea.kind === 'journey' || idea.kind === 'page'}
+          onUse={(idea: TestIdea) => {
+            setPreset({ kind: idea.kind as TestKind, name: idea.hypothesis.slice(0, 120) });
+            setOpen('new');
+          }}
+        />
+      )}
       {rows.length === 0 ? (
         <EmptyState title={t('experiments.tests.emptyTitle')} text={t('experiments.tests.emptyText')} />
       ) : (
@@ -77,19 +89,19 @@ export function TestsPanel() {
           ]}
         />
       )}
-      {open && <TestSheet test={open === 'new' ? null : open} number={number} onClose={() => setOpen(null)} onChanged={(test) => { setOpen(test); void load(); }} />}
+      {open && <TestSheet test={open === 'new' ? null : open} preset={open === 'new' ? preset : null} number={number} onClose={() => setOpen(null)} onChanged={(test) => { setOpen(test); void load(); }} />}
     </div>
   );
 }
 
 type Draft = { name: string; kind: TestKind; arms: string[]; method: Method; outcomeDays: string; bandit: boolean };
 
-function TestSheet(props: { test: ExperimentTest | null; number: (value: number) => string; onClose: () => void; onChanged: (test: ExperimentTest) => void }) {
+function TestSheet(props: { test: ExperimentTest | null; preset?: { kind: TestKind; name: string } | null; number: (value: number) => string; onClose: () => void; onChanged: (test: ExperimentTest) => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const test = props.test;
   const [options, setOptions] = useState<TestOptions | null>(null);
-  const [draft, setDraft] = useState<Draft>(test ? { name: test.name, kind: test.kind, arms: test.arms.map((arm) => arm.ref), method: test.method, outcomeDays: String(test.outcomeDays), bandit: test.bandit } : { name: '', kind: 'journey', arms: ['', ''], method: 'fixed', outcomeDays: '7', bandit: false });
+  const [draft, setDraft] = useState<Draft>(test ? { name: test.name, kind: test.kind, arms: test.arms.map((arm) => arm.ref), method: test.method, outcomeDays: String(test.outcomeDays), bandit: test.bandit } : { name: props.preset?.name ?? '', kind: props.preset?.kind ?? 'journey', arms: ['', ''], method: 'fixed', outcomeDays: '7', bandit: false });
   const [winner, setWinner] = useState(test?.assessment?.leader ?? test?.arms[0]?.label ?? 'A');
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);

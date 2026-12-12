@@ -115,6 +115,20 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 
 ---
 
+## M27-06 · AI test ideas
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | As a marketing manager open **Experiments → All tests** and press **Suggest test ideas**. | Up to 3 idea cards with the AI chip (confidence and **Why?**): what to test, the metric, a hypothesis, versions A/B, about how many people per version (from the calculator) and why. A line says these are suggestions only. | | |
+| 6.2 | On a journey or page idea press **Use this idea**. | The **New test** sheet opens with the kind and a name filled in; nothing is saved until you save it. A/B ideas say to make them on a campaign's A/B tab. | | |
+| 6.3 | Open a campaign → **A/B tests** → **Suggest test ideas**, then **Use this idea** on one. | Only A/B ideas (subject, content, send time, offer, multivariate). The new-test form opens filled (what is tested, channel, metric, versions); the person saves and starts it. | | |
+| 6.4 | Switch the language to العربية and हिन्दी and ask again. | The ideas are written in that language; Arabic right to left. | | |
+| 6.5 | Sign in as a viewer. | No **Suggest test ideas** button (the API refuses too). | | |
+| 6.6 | Turn the AI off (or set this month's AI budget to 0 in Settings → AI) and ask again. | Ideas still come, labelled **Rule-based ideas** with the reason (AI off / budget used up); no confidence shown. | | |
+| 6.7 | Open **Settings → AI** usage. | Each AI request for test ideas is listed (suggest.test_ideas). | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -126,6 +140,7 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 | A/B card: what the numbers say (assessment) | | | | | | | | |
 | Bandit: toggle, share-over-time table, note | | | | | | | | |
 | Experiments → Holdout groups (cards, results table) | | | | | | | | |
+| Suggest test ideas (AI chip, rule-based label, Use this idea) | | | | | | | | |
 
 ## Sign-off
 
