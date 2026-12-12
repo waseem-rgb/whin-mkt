@@ -196,6 +196,7 @@
   "personal.reco.productsTitle": "उत्पाद",
   "personal.reco.recompute": "अभी दोबारा गणना करें",
   "personal.reco.recomputed": "दोबारा गणना हो गई।",
+  "personal.reco.refusal.modelTooLarge": "मॉडल को {have} हज़ार अक्षर चाहिए; अधिकतम {need} हज़ार रखे जा सकते हैं। बहुत लंबे उत्पाद नाम छोटे करें। कुछ नहीं बदला।",
   "personal.reco.refusal.tooFewBuyers": "प्रोफ़ाइलिंग सहमति वाले {have} खरीदार; कम से कम {need} चाहिए। कुछ नहीं बदला।",
   "personal.reco.refusal.tooFewProducts": "3 या ज़्यादा लोगों द्वारा खरीदे गए {have} उत्पाद; कम से कम {need} चाहिए। कुछ नहीं बदला।",
   "personal.reco.refused": "पर्याप्त डेटा नहीं",

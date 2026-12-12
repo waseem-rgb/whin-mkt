@@ -52,7 +52,7 @@ export type RecoModel = {
   outcome: 'fitted' | 'refused';
   trigger: 'schedule' | 'manual';
   metrics: { buyers: number; products: number; holdout: { judged: number; hitRate: number; baselineHitRate: number } } | null;
-  refusal: { code: 'too_few_buyers' | 'too_few_products'; have: number; need: number } | null;
+  refusal: { code: 'too_few_buyers' | 'too_few_products' | 'model_too_large'; have: number; need: number } | null;
   trainedAt: string;
   trainedBy: string | null;
 };
