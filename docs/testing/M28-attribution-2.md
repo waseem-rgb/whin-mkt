@@ -102,3 +102,21 @@ Needs a finished practice run from 2.2.
 | 4.8 | As the Viewer. | Sees the pipeline and the list with amounts; no **Add opportunity**, no row actions, no **Get deals**. | | |
 | 4.9 | As the Agency user (Lotus Home only). | Sees only Lotus Home's opportunities; may add one from a Lotus Home lead; no **Get deals** button. | | |
 | 4.10 | Arabic and Hindi; 390 px. | Translated; amounts left to right; the tables become cards. | | |
+
+---
+
+## M28-05 · Ad platform cost, ROAS, CAC and payback
+
+Practice ad accounts (M20) stand in for live ads; their daily spend counts like real spend.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | Analytics → Measure → tab **Costs and payback** (Owner of Lotus Retail). | Range from / to (last 90 days). Figures: spend, cost per lead (with the lead count), cost per customer (CAC, with the customer count), return on spend (ROAS, e.g. "3.20×") and payback "–" with "Set the gross margin to see payback". | | |
+| 5.2 | Look at **By channel**. | One row per channel: spend from the ad accounts (Google → paid search, Meta / LinkedIn / TikTok → paid social) and from the spend entries (email, WhatsApp, SMS, social; other channels such as events show as **Other**), with leads, customers (leads won in the range), revenue (their won amount in INR), cost per lead, CAC, ROAS. | | |
+| 5.3 | In **Gross margin** type 40 and press **Save margin**. | "Gross margin saved."; the payback figure becomes "… months" with "At 40% gross margin", and each channel with customers and revenue gets a payback. Type 150 → "not valid". Empty it and save → payback goes back to "–". | | |
+| 5.4 | Change the range to a quiet month long ago. | **No spend or leads in this range**. A range longer than two years or with "from" after "to" is refused. | | |
+| 5.5 | **Export CSV**. | `marketing-costs-<from>-<to>.csv`: channel, currency, spend, leads, customers, revenue, cost_per_lead, cac, roas, payback_months, then the total; opens in a spreadsheet. | | |
+| 5.6 | Settings → Audit log, record types `attribution_settings` and `attribution_costs`. | update with before / after margin; export with the range. | | |
+| 5.7 | As the Viewer. | Sees the figures and can export; the margin shows as text with no **Save margin**. | | |
+| 5.8 | As the Agency user (Lotus Home only). | "Costs need budget access for every brand"; the API answers 403. | | |
+| 5.9 | Arabic and Hindi; 390 px. | Translated; amounts left to right; the table becomes cards. | | |

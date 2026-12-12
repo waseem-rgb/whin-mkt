@@ -172,3 +172,9 @@ export type PipelineReport = {
   accounts: (PipelineSum & { accountId: string | null; accountName: string | null })[];
   campaigns: { campaignId: string; campaignName: string | null; sourced: PipelineSum; influenced: PipelineSum }[];
 };
+
+// M28-05 costs per result.
+
+export type CostRow = { key: string; spend: string; leads: number; customers: number; revenue: string; cpl: string | null; cac: string | null; roas: string | null; paybackMonths: string | null };
+
+export type CostsReport = { from: string; to: string; currency: string; grossMarginPct: number | null; canEditMargin: boolean; rows: CostRow[]; total: CostRow };
