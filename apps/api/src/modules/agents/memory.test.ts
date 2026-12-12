@@ -7,9 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOTUS_ID, LOTUS_MANAGER, LOTUS_MARKETER, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { AgentLoopService } from './loop.service.js';
+import { hasName, maskNames } from '../ai/redaction.js';
 import { rankMemories } from './memory.service.js';
 
-const tag = Math.random().toString(36).slice(2, 7);
+// One long made-up word (letters only), so it can never equal a contact's name or look like a phone number.
+const tag = `memtest${Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')}`;
 
 describe('M29-10 agent memory and context builder', () => {
   let app: INestApplication;
@@ -111,6 +113,25 @@ describe('M29-10 agent memory and context builder', () => {
     await owner.post(`/v1/agents/runs/${run.id}/steps/${tools[0].seq}/undo`).expect(200);
     const gone = (await owner.get('/v1/agents/memory').expect(200)).body.items.some((one: { id: string }) => one.id === kept.id);
     expect(gone).toBe(false);
+  });
+
+  it('M29 fix #7: a contact name counts only as a whole word (not inside another word), in every script', async () => {
+    expect(hasName('Annual report', 'Ann')).toBe(false);
+    expect(hasName('call Ann today', 'Ann')).toBe(true);
+    expect(maskNames('Annual report', ['Ann'])).toBe('Annual report');
+    expect(maskNames('call ANN today', ['Ann'])).toBe('call A*** today');
+    expect(hasName('اتصل سارة اليوم', 'سار')).toBe(false);
+    expect(hasName('اتصل سارة اليوم', 'سارة')).toBe(true);
+    expect(hasName('रामायण पढ़ें', 'राम')).toBe(false);
+    expect(hasName('राम को फ़ोन करें', 'राम')).toBe(true);
+    const brandId = (await asAdmin(async (client) => (await client.query(`SELECT id FROM tenant.brands WHERE tenant_id = $1 LIMIT 1`, [LOTUS_ID])).rows[0])).id;
+    const ann = await asAdmin(async (client) => (await client.query(`INSERT INTO contacts.contacts (tenant_id, display_name, first_name, brand_ids) VALUES ($1, 'Ann', 'Ann', ARRAY[$2]::uuid[]) RETURNING id`, [LOTUS_ID, brandId])).rows[0].id as string);
+    try {
+      await manager.post('/v1/agents/memory').send({ kind: 'learning', text: `Annual sale brings repeat buyers ${tag}` }).expect(201);
+      expect((await manager.post('/v1/agents/memory').send({ kind: 'learning', text: `call Ann today ${tag}` }).expect(400)).body.error.code).toBe('agent_memory_personal_data');
+    } finally {
+      await asAdmin((client) => client.query(`DELETE FROM contacts.contacts WHERE id = $1`, [ann]));
+    }
   });
 
   it('erases every item at once (agents:configure), audited', async () => {

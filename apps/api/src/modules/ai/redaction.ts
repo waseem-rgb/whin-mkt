@@ -65,6 +65,11 @@ export function replacePhones(text: string, replace: (phone: string) => string):
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * A name as a whole word (or words) of a text, case-insensitive and Unicode-aware (Arabic,
+ * Devanagari: letters, marks and digits are word characters): "Ann" is in "call Ann today", not in "Annual".
+ */
+const wholeName = (name: string) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escape(name)}(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
 
 export class Redactor {
   /** placeholder → original */
@@ -94,7 +99,7 @@ export class Redactor {
     let out = normaliseDigits(text).replace(EMAIL, (match) => this.placeholder('email', match));
     out = replacePhones(out, (match) => this.placeholder('phone', match));
     for (const name of this.names) {
-      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'giu'), (match) => this.placeholder('name', match));
+      out = out.replace(wholeName(name), (match) => this.placeholder('name', match));
     }
     return out;
   }
@@ -119,11 +124,18 @@ export function maskEmail(email: string): string {
   return `${local.slice(0, 1)}***@${domain}`;
 }
 
-/** Known names in free text (a question, a description) → masked, longest first. */
+
+/** M29 fix: whether a name appears in a text as a whole word (the rule maskNames uses). */
+export function hasName(text: string, name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed.length >= 3 && wholeName(trimmed).test(text);
+}
+
+/** Known names in free text (a question, a description) → masked as whole words, longest first. */
 export function maskNames(text: string, names: readonly string[]): string {
   let out = text;
   for (const name of [...new Set(names.map((item) => item.trim()).filter((item) => item.length >= 3))].sort((a, b) => b.length - a.length)) {
-    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'giu'), maskName);
+    out = out.replace(wholeName(name), maskName);
   }
   return out;
 }
