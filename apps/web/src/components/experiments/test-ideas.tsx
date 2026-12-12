@@ -9,7 +9,7 @@ import { useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import type { TestIdea, TestIdeas } from '@/lib/experiments';
+import { keyPart, type TestIdea, type TestIdeas } from '@/lib/experiments';
 
 export function TestIdeasButton(props: { campaignId?: string; canUse?: (idea: TestIdea) => boolean; onUse?: (idea: TestIdea) => void }) {
   const { t, locale } = useI18n();
@@ -31,7 +31,7 @@ export function TestIdeasButton(props: { campaignId?: string; canUse?: (idea: Te
   const body = (idea: TestIdea) => (
     <div className="experiments-idea">
       <p>
-        <strong>{t(`experiments.ideas.kind.${idea.kind}` as MessageKey)}</strong>
+        <strong>{t(`experiments.ideas.kind.${keyPart(idea.kind)}` as MessageKey)}</strong>
         {idea.channel ? ` · ${t(`experiments.ideas.channel.${idea.channel}` as MessageKey)}` : ''} · {t(`experiments.ideas.metric.${idea.metric}` as MessageKey)}
       </p>
       <p>{idea.hypothesis}</p>
@@ -69,13 +69,13 @@ export function TestIdeasButton(props: { campaignId?: string; canUse?: (idea: Te
       {failed && <p role="alert" className="experiments-alert">{failed}</p>}
       {answer && answer.source === 'rules' && (
         <p className="experiments-assessment-line">
-          <StatusChip tone="neutral" icon="info">{t('experiments.ideas.rules')}</StatusChip> {t(`experiments.ideas.fallback.${answer.fallback ?? 'ai_unavailable'}` as MessageKey)}
+          <StatusChip tone="neutral" icon="info">{t('experiments.ideas.rules')}</StatusChip> {t(`experiments.ideas.fallback.${keyPart(answer.fallback ?? 'ai_unavailable')}` as MessageKey)}
         </p>
       )}
       {answer &&
         answer.ideas.map((idea, index) =>
           answer.source === 'ai' ? (
-            <AiChip key={index} title={t('experiments.ideas.title', { n: String(index + 1) })} confidence={answer.confidence} reasons={answer.reasons.map((code) => t(`experiments.ideas.reason.${code}` as MessageKey))} labels={labels}>
+            <AiChip key={index} title={t('experiments.ideas.title', { n: String(index + 1) })} confidence={answer.confidence} reasons={answer.reasons.map((code) => t(`experiments.ideas.reason.${keyPart(code)}` as MessageKey))} labels={labels}>
               {body(idea)}
             </AiChip>
           ) : (
