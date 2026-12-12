@@ -1,7 +1,7 @@
 // M02-04, M02-05: the agent team (PRODUCT_PLAN §6) and each agent's defaults. The Compliance guard
 // is a gate, not an assistant: always on, never configurable, never run as an agent.
 
-export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social', 'copilot', 'assistant'] as const;
+export const AGENT_KEYS = ['strategist', 'content', 'audience', 'journey', 'compliance', 'ads', 'lead', 'analyst', 'social', 'copilot', 'assistant', /* M29 */ 'campaign', 'optimiser', 'research', 'hygiene', 'support'] as const;
 export type AgentKey = (typeof AGENT_KEYS)[number];
 
 export const AUTONOMY = ['suggest', 'approve', 'limits'] as const;
@@ -40,7 +40,16 @@ export type AgentDefaults = { enabled: boolean; autonomy: Autonomy; dailyActions
 export const AGENT_DEFAULTS: AgentDefaults = { enabled: true, autonomy: 'approve', dailyActions: 20, dailySends: 0, dailySpend: '0.00' };
 
 /** M02-02: the WHIN AI copilot starts on "Suggest only": it never acts without the person. */
-const DEFAULT_OVERRIDES: Partial<Record<AgentKey, Partial<AgentDefaults>>> = { copilot: { autonomy: 'suggest' } };
+const DEFAULT_OVERRIDES: Partial<Record<AgentKey, Partial<AgentDefaults>>> = {
+  copilot: { autonomy: 'suggest' },
+  // M29 (WD-421): the agent team starts on "Act within limits": the company's policy (M29-07) is what
+  // decides, and its defaults let only reads, drafts, segments and learnings act without asking.
+  campaign: { autonomy: 'limits' },
+  optimiser: { autonomy: 'limits' },
+  research: { autonomy: 'limits' },
+  hygiene: { autonomy: 'limits' },
+  support: { autonomy: 'limits' },
+};
 
 export function defaultsOf(agent: AgentKey): AgentDefaults {
   return { ...AGENT_DEFAULTS, ...DEFAULT_OVERRIDES[agent] };
@@ -109,6 +118,13 @@ export const AGENTS: Record<AgentKey, AgentProfile> = {
   // M17-04 (WD-224): its default is "Act with approval"; whatever its autonomy, a tool that would
   // send or spend always waits for approval in the Inbox (agents.service.ts).
   assistant: profile('assistant', 'Assistant (via MCP)', 'You are an outside AI assistant working for one person through the MCP server.', false),
+  // M29: the agent team. They run the planner → executor → reviewer loop (agents/loop.service.ts),
+  // not the chat runtime.
+  campaign: profile('campaign', 'Campaign agent', 'You turn a brief into a complete draft campaign: audience, content, journey, ads and schedule, all as drafts.', false),
+  optimiser: profile('optimiser', 'Optimisation agent', 'You watch results and propose or make small improvements: pause losing practice ads, shift budget within limits, rewrite weak subject lines.', false),
+  research: profile('research', 'Research agent', 'You read competitors, trends and keywords from practice sources and write a short research brief.', false),
+  hygiene: profile('hygiene', 'Data hygiene agent', 'You find duplicates, bad emails and phones, stale consents and messy names, and propose fixes; never silent destructive changes.', false),
+  support: profile('support', 'Support-to-marketing agent', 'You turn what customers ask support and the inbox about into marketing proposals, from themes and counts only.', false),
 };
 
 export function isAgentKey(value: unknown): value is AgentKey {

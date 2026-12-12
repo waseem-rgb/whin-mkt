@@ -4,7 +4,7 @@
 // back-nav.test.ts keeps it the same as the folders under app/(app).
 
 export const PAGE_ROUTES: readonly string[] = [
-  '/', '/account/password', '/ads', '/ads-mock/[platform]/authorize', '/ads/connect/callback', '/ads/connect/pick/[id]', '/agents',
+  '/', '/account/password', '/ads', '/ads-mock/[platform]/authorize', '/ads/connect/callback', '/ads/connect/pick/[id]', '/agents', /* M29 */ '/agents/team',
   '/analytics', '/analytics/attribution', '/analytics/dashboards', '/analytics/funnel', '/analytics/reports', '/analytics/reports/[id]', /* M28 */ '/analytics/measure',
   '/audience', '/audience/[id]', '/audience/duplicates', '/audience/matches', '/audience/accounts', '/audience/accounts/[id]', '/audience/import', '/audience/lists', '/audience/lists/[id]', '/audience/segments',
   '/audience/segments/[id]', '/audience/segments/new', '/budget', '/campaigns', '/campaigns/[id]', '/campaigns/[id]/edit',

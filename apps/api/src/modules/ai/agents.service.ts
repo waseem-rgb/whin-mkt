@@ -26,6 +26,8 @@ import type { AiMessage } from './providers.js';
 import { type AiFeature, countUse, purposeTag } from './ai-scope.js';
 import { maskNames, maskPersonalData, namesIn } from './redaction.js';
 import { type AgentTool, schemaIssues, ToolRegistry, type ToolUsage } from './tool-registry.js';
+import type { PolicyAnswer } from './action-policy.js';
+import { PolicyService } from './policy.service.js';
 
 export const MAX_STEPS = 6;
 export const MAX_RUN_TOKENS = 30_000;
@@ -58,7 +60,7 @@ const isStepAnswer = (value: unknown): value is StepAnswer => {
 };
 
 export type ToolOutcome = 'executed' | 'dry_run' | 'suggested' | 'approval_requested' | 'approved' | 'rejected' | 'refused';
-export type ToolResult = { outcome: ToolOutcome; code?: ErrorCode; output?: unknown; inboxRequestId?: string };
+export type ToolResult = { outcome: ToolOutcome; code?: ErrorCode; output?: unknown; inboxRequestId?: string; policy?: PolicyAnswer };
 
 export type RunInput = {
   agent: string;
@@ -125,6 +127,7 @@ export class AgentsService implements OnModuleInit {
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     @Inject(InboxService) private readonly inbox: InboxService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(PolicyService) private readonly policies: PolicyService,
   ) {}
 
   onModuleInit(): void {
@@ -238,7 +241,7 @@ export class AgentsService implements OnModuleInit {
 
   // ------------------------------------------------------------ one tool call, checked in code
 
-  async callTool(call: { runId: string; seq: number; agent: AgentKey; company: CompanyContext; language: Language; dryRun: boolean; name: string; input: Record<string, unknown>; only?: string[] }): Promise<ToolResult> {
+  async callTool(call: { runId: string; seq: number; agent: AgentKey; company: CompanyContext; language: Language; dryRun: boolean; name: string; input: Record<string, unknown>; only?: string[]; phase?: 'execute'; reason?: string }): Promise<ToolResult> {
     const started = performance.now();
     const tool = this.registry.get(call.name);
     const log = (result: ToolResult, usage: ToolUsage = {}, client?: pg.PoolClient) =>
@@ -259,6 +262,9 @@ export class AgentsService implements OnModuleInit {
           spend: result.outcome === 'executed' ? (usage.spend ?? '0') : '0',
           durationMs: Math.round(performance.now() - started),
           inboxRequestId: result.inboxRequestId ?? null,
+          policy: result.policy ?? null,
+          phase: call.phase ?? null,
+          reason: call.reason ?? null,
         },
         client,
       ).then(() => result);
@@ -283,9 +289,10 @@ export class AgentsService implements OnModuleInit {
       return log({ outcome: 'executed', output: output.value });
     }
 
-    // Write tools: daily caps, then autonomy. CW-2: the agent's settings row is locked for the
-    // check, and a step that runs now is reserved (counted) in the same transaction, so parallel
-    // runs cannot both fit under a cap.
+    // Write tools: daily caps, then the policy engine (M29-07: the company's policy per action type
+    // and spend, the kill switch, the approval limits and the agent's autonomy; the strictest wins).
+    // CW-2: the agent's settings row is locked for the check, and a step that runs now is reserved
+    // (counted) in the same transaction, so parallel runs cannot both fit under a cap.
     return this.database.inTenant(call.company.tenantId, async (client) => {
       const settings = await this.lockAgent(client, call.agent);
       if (!settings.enabled) return log({ outcome: 'refused', code: 'agent_off' }, usage, client);
@@ -296,21 +303,24 @@ export class AgentsService implements OnModuleInit {
         today.sends + (usage.sends ?? 0) > settings.dailySends ||
         compareAmounts(addAmounts(today.spend, usage.spend ?? '0'), settings.dailySpend) > 0;
       if (capped) return log({ outcome: 'refused', code: 'agent_daily_cap', output: { today, caps: { actions: settings.dailyActions, sends: settings.dailySends, spend: settings.dailySpend } } }, usage, client);
-      const proposal = { tool: tool.name, input: maskPersonalData(call.input), wouldDo: tool.preview?.(call.input) ?? null };
-      if (settings.autonomy === 'suggest') return log({ outcome: 'suggested', output: proposal }, usage, client);
-      if (call.dryRun) return log({ outcome: 'dry_run', output: { ...proposal, autonomy: settings.autonomy } }, usage, client);
       // M17-04 (WD-224): an outside assistant never sends or spends on its own: such a tool always
       // waits for approval, whatever the autonomy says.
       const mustAsk = call.agent === ASSISTANT && (Boolean(usage.sends) || compareAmounts(usage.spend ?? '0', '0') > 0 || tool.limits?.sends !== undefined || tool.limits?.spend !== undefined);
-      if (settings.autonomy === 'approve' || mustAsk) {
-        const stepId = await this.insertPendingStep(client, call, tool);
+      const policy = await this.policies.evaluate(client, { tool, usage, autonomy: settings.autonomy, role: call.company.role, assistantMustAsk: mustAsk });
+      if (policy.decision === 'never') return log({ outcome: 'refused', code: policy.reasons.includes('agents_stopped') ? 'agents_stopped' : 'agent_policy_never', policy }, usage, client);
+      const proposal = { tool: tool.name, input: maskPersonalData(call.input), wouldDo: tool.preview?.(call.input) ?? null };
+      if (policy.decision === 'suggest') return log({ outcome: 'suggested', output: proposal, policy }, usage, client);
+      // M29-09: a dry run says what it would do and what the policy would answer; nothing else.
+      if (call.dryRun) return log({ outcome: 'dry_run', output: { ...proposal, autonomy: settings.autonomy, decision: policy.decision, reasons: policy.reasons, sends: usage.sends ?? 0, spend: usage.spend ?? '0' }, policy }, usage, client);
+      if (policy.decision === 'ask') {
+        const stepId = await this.insertPendingStep(client, call, tool, policy);
         const requestId = await this.inbox.raise(client, {
           type: AGENT_ACTION_TYPE,
           title: `${AGENTS[call.agent].name}: ${tool.name}`.slice(0, 200),
           record: { type: 'agent_action', id: stepId, label: tool.name },
           requestedBy: { type: 'agent', agentName: AGENTS[call.agent].name, onBehalfOf: { id: call.company.userId, name: call.company.userName } },
           after: { tool: tool.name, input: JSON.stringify(maskPersonalData(call.input)).slice(0, 2000) },
-          reasons: [{ code: 'agent_action_needs_approval' }],
+          reasons: [{ code: 'agent_action_needs_approval' }, ...policy.reasons.filter((reason) => reason !== 'autonomy_approve').map((code) => ({ code: `agent_${code}` }))],
           audienceSize: usage.sends ?? null,
           spend: usage.spend ?? null,
         });
@@ -323,13 +333,13 @@ export class AgentsService implements OnModuleInit {
         await this.audit.record(client, {
           action: 'create',
           record: { type: 'agent_action', id: stepId, label: tool.name },
-          after: { tool: tool.name, outcome: 'approval_requested' },
+          after: { tool: tool.name, outcome: 'approval_requested', policy: policy.reasons.join(', ') },
           actor: asAgent(AGENTS[call.agent].name, { id: call.company.userId, name: call.company.userName }),
         });
-        return { outcome: 'approval_requested' as const, inboxRequestId: requestId, output: proposal };
+        return { outcome: 'approval_requested' as const, inboxRequestId: requestId, output: proposal, policy };
       }
       // "Act within limits": reserve the step (it counts against today's caps from now on).
-      await this.addStep(call.company.tenantId, call.runId, call.agent, call.seq, { kind: 'tool', tool: tool.name, toolKind: tool.kind, input: maskPersonalData(call.input), outcome: 'running', sends: usage.sends ?? 0, spend: usage.spend ?? '0', durationMs: 0 }, client);
+      await this.addStep(call.company.tenantId, call.runId, call.agent, call.seq, { kind: 'tool', tool: tool.name, toolKind: tool.kind, input: maskPersonalData(call.input), outcome: 'running', sends: usage.sends ?? 0, spend: usage.spend ?? '0', durationMs: 0, policy, phase: call.phase ?? null, reason: call.reason ?? null }, client);
       return null;
     }).then(async (result) => {
       if (result) return result;
@@ -339,7 +349,8 @@ export class AgentsService implements OnModuleInit {
         throw error;
       });
       const settled: ToolResult = output.refused ? { outcome: 'refused', code: output.refused.code, output: output.refused.output } : { outcome: 'executed', output: output.value };
-      await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: settled.outcome, code: settled.code ?? null, output: settled.output ?? null, usage: settled.outcome === 'executed' ? usage : {}, started });
+      const undoData = settled.outcome === 'executed' && tool.undo ? (tool.undoData?.(call.input, output.value) ?? output.value ?? null) : null;
+      await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: settled.outcome, code: settled.code ?? null, output: settled.output ?? null, usage: settled.outcome === 'executed' ? usage : {}, started, undoData });
       return settled;
     });
   }
@@ -372,9 +383,9 @@ export class AgentsService implements OnModuleInit {
     }
   }
 
-  private async settleStep(tenantId: string, runId: string, seq: number, step: { outcome: ToolOutcome; code?: string | null; output: unknown; usage: ToolUsage; started: number }): Promise<void> {
+  private async settleStep(tenantId: string, runId: string, seq: number, step: { outcome: ToolOutcome; code?: string | null; output: unknown; usage: ToolUsage; started: number; undoData?: unknown }): Promise<void> {
     await this.database.inTenant(tenantId, (client) =>
-      client.query(`UPDATE ai.run_steps SET outcome = $3, outcome_code = $4, output = $5, sends = $6, spend = $7, duration_ms = $8 WHERE run_id = $1 AND seq = $2`, [
+      client.query(`UPDATE ai.run_steps SET outcome = $3, outcome_code = $4, output = $5, sends = $6, spend = $7, duration_ms = $8, undo_data = $9 WHERE run_id = $1 AND seq = $2`, [
         runId,
         seq,
         step.outcome,
@@ -383,6 +394,7 @@ export class AgentsService implements OnModuleInit {
         step.usage.sends ?? 0,
         step.usage.spend ?? '0',
         Math.round(performance.now() - step.started),
+        step.undoData === undefined || step.undoData === null ? null : JSON.stringify(step.undoData),
       ]),
     );
   }
@@ -436,6 +448,10 @@ export class AgentsService implements OnModuleInit {
     return this.database.inTenant(company.tenantId, async (client) => {
       const settings = await this.lockAgent(client, agent);
       if (!settings.enabled) throw new ApiError(409, 'agent_off');
+      // M29-07: a draft saved by the feature itself is a "draft" action: the kill switch and a
+      // "never" policy stop it (the draft itself is what a person then reviews).
+      if (await this.policies.stopped(client)) throw new ApiError(409, 'agents_stopped');
+      if ((await this.policies.policy(client, 'draft')).decision === 'never') throw new ApiError(409, 'agent_policy_never');
       const facts = await this.settings.companyFacts(client, company.tenantId);
       const today = await todayUsage(client, agent, facts.timeZone);
       if (today.actions + 1 > settings.dailyActions) throw new ApiError(409, 'agent_daily_cap');
@@ -515,6 +531,32 @@ export class AgentsService implements OnModuleInit {
             'هذا الوكيل مضبوط على «التنفيذ بعد الموافقة»: لن يحدث شيء حتى يوافق أحد.',
             'यह एजेंट “मंज़ूरी के बाद काम करें” पर सेट है: मंज़ूरी मिलने तक कुछ नहीं होगा।',
           ),
+          // M29-07: why the policy engine asked.
+          agent_policy_ask: words(
+            'The company’s agent policy says this kind of action needs a person’s approval.',
+            'تنص سياسة الوكلاء في الشركة على أن هذا النوع من الإجراءات يحتاج إلى موافقة شخص.',
+            'कंपनी की एजेंट नीति के अनुसार इस तरह की कार्रवाई के लिए किसी व्यक्ति की मंज़ूरी चाहिए।',
+          ),
+          agent_policy_spend_over: words(
+            'The spend is above the amount the policy lets agents commit on their own.',
+            'الإنفاق أعلى من المبلغ الذي تسمح السياسة للوكلاء بالالتزام به بأنفسهم.',
+            'ख़र्च उस राशि से ज़्यादा है जितनी नीति एजेंटों को ख़ुद ख़र्च करने देती है।',
+          ),
+          agent_approval_limit_spend: words(
+            'The spend is above an approval limit (of the person or of the AI agent role).',
+            'الإنفاق أعلى من حد الموافقة (للشخص أو لدور وكيل الذكاء الاصطناعي).',
+            'ख़र्च मंज़ूरी की सीमा (व्यक्ति या AI एजेंट भूमिका की) से ज़्यादा है।',
+          ),
+          agent_approval_limit_audience: words(
+            'The number of people is above an approval limit (of the person or of the AI agent role).',
+            'عدد الأشخاص أعلى من حد الموافقة (للشخص أو لدور وكيل الذكاء الاصطناعي).',
+            'लोगों की संख्या मंज़ूरी की सीमा (व्यक्ति या AI एजेंट भूमिका की) से ज़्यादा है।',
+          ),
+          agent_assistant_sends_or_spends: words(
+            'An outside assistant never sends or spends on its own.',
+            'المساعد الخارجي لا يرسل ولا ينفق من تلقاء نفسه أبدًا.',
+            'बाहरी असिस्टेंट कभी अपने आप न भेजता है न ख़र्च करता है।',
+          ),
         },
       },
       onApproved: (client, request, decider) => this.approved(client, request, decider),
@@ -549,6 +591,9 @@ export class AgentsService implements OnModuleInit {
     // decision commits.
     const settings = await this.lockAgent(client, step.agent);
     if (!settings.enabled) throw new ApiError(409, 'agent_off');
+    // M29-07: the kill switch and a "never" policy set since the request also stop the approval.
+    if (await this.policies.stopped(client)) throw new ApiError(409, 'agents_stopped');
+    if ((await this.policies.evaluate(client, { tool, usage: {}, autonomy: 'limits', role: 'owner' })).decision === 'never') throw new ApiError(409, 'agent_policy_never');
     const usage = tool.usage?.(step.raw_input) ?? {};
     const facts = await this.settings.companyFacts(client, decider.tenantId);
     const today = await todayUsage(client, step.agent, facts.timeZone);
@@ -566,12 +611,12 @@ export class AgentsService implements OnModuleInit {
     // The tool's own service writes in its own transaction (tools take the person's context, not a
     // client); the audit entry, the step and the Inbox decision commit together (KNOWN_GAPS).
     const output = await this.execute(tool, { runId: step.run_id, agent: step.agent, language: step.language, dryRun: false, input: step.raw_input }, company, client);
-    await client.query(`UPDATE ai.run_steps SET outcome = 'approved', output = $2, raw_input = NULL, sends = $3, spend = $4 WHERE id = $1`, [
-      step.id,
-      JSON.stringify(maskPersonalData(output ?? null)),
-      usage.sends ?? 0,
-      usage.spend ?? '0',
-    ]);
+    // M29-08: who approved it, and what undoing it needs.
+    const undoData = tool.undo ? (tool.undoData?.(step.raw_input, output) ?? output ?? null) : null;
+    await client.query(
+      `UPDATE ai.run_steps SET outcome = 'approved', output = $2, raw_input = NULL, sends = $3, spend = $4, approved_by = $5, approved_by_name = $6, approved_at = now(), undo_data = $7 WHERE id = $1`,
+      [step.id, JSON.stringify(maskPersonalData(output ?? null)), usage.sends ?? 0, usage.spend ?? '0', decider.userId, decider.name.slice(0, 200), undoData === null ? null : JSON.stringify(undoData)],
+    );
     await client.query('UPDATE inbox.requests SET applied_at = now() WHERE id = $1', [request.id]);
   }
 
@@ -582,17 +627,18 @@ export class AgentsService implements OnModuleInit {
 
   // ------------------------------------------------------------ the run log
 
-  private async insertPendingStep(client: pg.PoolClient, call: { runId: string; seq: number; agent: AgentKey; language: Language; input: Record<string, unknown> }, tool: AgentTool): Promise<string> {
+  private async insertPendingStep(client: pg.PoolClient, call: { runId: string; seq: number; agent: AgentKey; language: Language; input: Record<string, unknown>; phase?: 'execute'; reason?: string }, tool: AgentTool, policy: PolicyAnswer): Promise<string> {
     // The exact input is kept only until the request is decided (the approval runs it), then cleared.
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, input, raw_input, language, outcome)
-       VALUES ($1, $2, $3, 'tool', $4, $5, $6, $7, $8, 'approval_requested') RETURNING id`,
-      [call.runId, call.agent, call.seq, tool.name, tool.kind, JSON.stringify(maskPersonalData(call.input)), JSON.stringify(call.input), call.language],
+      `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, input, raw_input, language, outcome, policy, phase, reason)
+       VALUES ($1, $2, $3, 'tool', $4, $5, $6, $7, $8, 'approval_requested', $9, $10, $11) RETURNING id`,
+      [call.runId, call.agent, call.seq, tool.name, tool.kind, JSON.stringify(maskPersonalData(call.input)), JSON.stringify(call.input), call.language, JSON.stringify(policy), call.phase ?? null, call.reason?.slice(0, 1000) ?? null],
     );
     return rows[0]!.id;
   }
 
-  private async addStep(
+  /** M29-08: also the loop's plan and review steps. */
+  async addStep(
     tenantId: string,
     runId: string,
     agent: AgentKey,
@@ -614,13 +660,16 @@ export class AgentsService implements OnModuleInit {
       durationMs: number;
       inboxRequestId?: string | null;
       flags?: string[];
+      policy?: PolicyAnswer | null;
+      phase?: 'plan' | 'execute' | 'review' | null;
+      reason?: string | null;
     },
     client?: pg.PoolClient,
   ): Promise<void> {
     const write = async (tx: pg.PoolClient) => {
       await tx.query(
-        `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, summary, input, output, outcome, outcome_code, sends, spend, input_tokens, output_tokens, cost, duration_ms, inbox_request_id, flags)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+        `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, summary, input, output, outcome, outcome_code, sends, spend, input_tokens, output_tokens, cost, duration_ms, inbox_request_id, flags, policy, phase, reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
         [
           runId,
           agent,
@@ -641,6 +690,9 @@ export class AgentsService implements OnModuleInit {
           step.durationMs,
           step.inboxRequestId ?? null,
           step.flags ?? [],
+          step.policy ? JSON.stringify(step.policy) : null,
+          step.phase ?? null,
+          step.reason?.slice(0, 1000) ?? null,
         ],
       );
       if (step.kind === 'model') {

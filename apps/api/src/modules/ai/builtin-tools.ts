@@ -125,6 +125,7 @@ export class BuiltinTools implements OnModuleInit {
       agentScope: WRITING_AGENTS,
       permission: 'segments:edit',
       kind: 'write',
+      actionType: 'segment',
       inputSchema: {
         type: 'object',
         properties: { name: { type: 'string', maxLength: 120 }, description: { type: 'string', maxLength: 500 }, rules: RULES, marketableFor: PURPOSES },
@@ -136,6 +137,12 @@ export class BuiltinTools implements OnModuleInit {
         // Never with the consent filter off: that stays an Owner's own decision (WD-26).
         const segment = await this.segments.create(company, 'segment', { name: input.name, description: input.description ?? null, rules: input.rules, ...(input.marketableFor ? { marketableFor: input.marketableFor } : {}) });
         return { id: segment.id, name: segment.name, memberCount: segment.memberCount, excludedCount: segment.excludedCount };
+      },
+      // M29-08: undo archives the segment (refused while another segment uses it).
+      undoData: (_input, output) => ({ id: (output as { id: string }).id }),
+      undo: async ({ company }, data) => {
+        const segment = await this.segments.setStatus(company, 'segment', (data as { id: string }).id, { status: 'archived' });
+        return { archived: segment.id };
       },
     });
 
