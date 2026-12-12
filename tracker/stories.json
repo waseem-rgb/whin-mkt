@@ -4738,7 +4738,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M28-04-mask-people-without-contacts-view",
    "startedAt": "2026-12-12",

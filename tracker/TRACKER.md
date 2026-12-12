@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 200
+**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 200
 
 ## Modules
 
@@ -436,7 +436,7 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-01 | Data-driven attribution from real journey paths | Must | L | Done | `story/M28-01-data-driven-attribution-from-real-journe` | 2026-12-12 |
 | M28-02 | Marketing mix modelling (weekly, Bayesian-style) | Must | L | Done | `story/M28-02-marketing-mix-modelling-weekly-bayesian-` | 2026-12-12 |
 | M28-03 | Incrementality: geo and audience holdouts | Must | L | Done | `story/M28-03-incrementality-geo-and-audience-holdouts` | 2026-12-12 |
-| M28-04 | Full funnel including B2B opportunities | Must | L | Fixing | `fix/M28-04-mask-people-without-contacts-view` | 2026-12-12 |
+| M28-04 | Full funnel including B2B opportunities | Must | L | Built | `fix/M28-04-mask-people-without-contacts-view` | 2026-12-12 |
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | Done | `story/M28-05-ad-platform-cost-roas-cac-and-payback` | 2026-12-12 |
 | M28-06 | Offline conversions matched back | Must | L | Done | `fix/M28-06-offline-consent-and-erasure` | 2026-12-12 |
 | M28-07 | One-click CFO report | Must | L | Done | `story/M28-07-one-click-cfo-report` | 2026-12-12 |
