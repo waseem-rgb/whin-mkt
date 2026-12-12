@@ -179,6 +179,15 @@ describe('Journeys screens (M09)', () => {
     expect(sent.nodes.find((node: { id: string }) => node.id === 'offer').position).toEqual({ x: -240, y: 420 });
   });
 
+  it('a send-email step whose template uses personal variables says it is sent with fallbacks (M26 review issue 9)', () => {
+    const personal = { ...options, templates: options.templates.map((item) => (item.id === 't2' ? { ...item, personal: true } : item)) };
+    renderIn('en', <JourneyDetail initial={detail()} options={personal} canViewContacts showMocks={false} timeZone="Asia/Kolkata" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit steps' }));
+    const sheet = screen.getByRole('dialog', { name: 'Edit steps' });
+    expect(within(sheet).getAllByText('Personal variables are not filled here')).toHaveLength(1);
+    expect(within(sheet).getByText(/Journey emails are not personalised/)).toBeInTheDocument();
+  });
+
   it('lays out branches side by side for the canvas', () => {
     const laid = layout(definition);
     expect(laid.nodes.map((node) => [node.id, node.position])).toEqual([

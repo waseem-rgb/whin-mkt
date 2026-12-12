@@ -165,6 +165,27 @@ describe('M26-01 per-person content blocks', () => {
     expect(outcomes.find((row) => row.contact_id === plainPerson)).toMatchObject({ bought: false, revenue: null });
   });
 
+  it('journey and auto-reply editors are told when an email template uses personal variables (they send fallbacks)', async () => {
+    const template = async (name: string, body: string) =>
+      (
+        await asAdmin((admin) =>
+          admin.query(
+            `WITH i AS (INSERT INTO content.items (tenant_id, kind, brand_id, name, channel, language, category) VALUES ($1, 'template', $2, $3, 'email', 'en', 'service') RETURNING id)
+             INSERT INTO content.item_versions (tenant_id, item_id, version, body, status) SELECT $1, id, 1, $4, 'approved' FROM i RETURNING item_id`,
+            [LOTUS_ID, home, name, JSON.stringify({ subject: 'Hello', body })],
+          ),
+        )
+      ).rows[0].item_id as string;
+    const personal = await template(`Uses blocks ${unique()}`, 'Hi.\n\n{{block_hero|Our picks}}');
+    const plain = await template(`Plain ${unique()}`, 'Your code {{offer_code}} at {{store_link}}');
+    const journeys = (await owner.get('/v1/journeys/options').expect(200)).body.templates as { id: string; personal: boolean }[];
+    expect(journeys.find((item) => item.id === personal)!.personal).toBe(true);
+    expect(journeys.find((item) => item.id === plain)!.personal).toBe(false);
+    const replies = (await owner.get(`/v1/leads/auto-replies?brandId=${home}`).expect(200)).body.options.email as { id: string; personal: boolean }[];
+    expect(replies.find((item) => item.id === personal)!.personal).toBe(true);
+    expect(replies.find((item) => item.id === plain)!.personal).toBe(false);
+  });
+
   it('at open time through the SDK; a public key cannot name another person', async () => {
     const key = `web_${unique()}`;
     const block = (await owner.post('/v1/personal/blocks').send({ brandId: home, key, name: 'Web block', controlPct: 5, variants: variants() }).expect(201)).body;

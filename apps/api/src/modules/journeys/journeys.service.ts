@@ -29,6 +29,7 @@ import { JourneyEngine, type JourneyRow } from './journey-engine.js';
 import { loadFacts } from './journey-facts.js';
 import { mocksAllowed } from '../../mocks.js';
 import { companyActive } from '../platform/site-settings.js';
+import { personalNamesIn } from '../personal/personal-send.service.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 const STEP_STATUSES = ['pending', 'running', 'done', 'blocked', 'skipped', 'failed'] as const;
@@ -221,8 +222,9 @@ export class JourneysService {
     return this.database.inTenant(company.tenantId, async (client) => {
       const brands = (await client.query<{ id: string; name: string }>(`SELECT id, name FROM tenant.brands WHERE status = 'active' ORDER BY name`)).rows.filter((brand) => mayUseBrand(company, brand.id));
       const ids = brands.map((brand) => brand.id);
-      const items = await client.query<{ id: string; brand_id: string; name: string; channel: string; category: string }>(
-        `SELECT i.id, i.brand_id, i.name, i.channel, i.category FROM content.items i WHERE i.brand_id = ANY($1::uuid[]) AND i.channel IN ('email', 'sms') AND i.archived_at IS NULL
+      // M26 review fix: whether an email template uses personal variables (journeys send their fallbacks).
+      const items = await client.query<{ id: string; brand_id: string; name: string; channel: string; category: string; body: unknown }>(
+        `SELECT i.id, i.brand_id, i.name, i.channel, i.category, CASE WHEN i.channel = 'email' THEN (SELECT v.body FROM content.item_versions v WHERE v.item_id = i.id AND v.status = 'approved' ORDER BY v.version DESC LIMIT 1) END AS body FROM content.items i WHERE i.brand_id = ANY($1::uuid[]) AND i.channel IN ('email', 'sms') AND i.archived_at IS NULL
             AND EXISTS (SELECT 1 FROM content.item_versions v WHERE v.item_id = i.id AND v.status = 'approved') ORDER BY i.name`,
         [ids],
       );
@@ -244,7 +246,7 @@ export class JourneysService {
       const campaigns = await client.query<{ id: string; name: string; brand_id: string | null }>(`SELECT id, name, brand_id FROM campaigns.campaigns WHERE status NOT IN ('archived', 'cancelled', 'completed') ORDER BY name LIMIT 200`).catch(() => ({ rows: [] as { id: string; name: string; brand_id: string | null }[] }));
       return {
         brands,
-        templates: items.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name, channel: item.channel, category: item.category })),
+        templates: items.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name, channel: item.channel, category: item.category, personal: personalNamesIn(item.body).length > 0 })),
         whatsapp: whatsapp.rows.map((item) => ({ brandId: item.brand_id, name: item.meta_name, language: item.language, category: item.category, label: item.label })),
         forms: forms.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),
         pages: pages.rows.map((item) => ({ id: item.id, brandId: item.brand_id, name: item.name })),

@@ -138,7 +138,8 @@ export type RunLog = Omit<Enrolment, 'currentNode' | 'nextDueAt'> & {
 };
 export type JourneyOptions = {
   brands: { id: string; name: string }[];
-  templates: { id: string; brandId: string; name: string; channel: 'email' | 'sms'; category: string }[];
+  /** personal: an email template that uses personal variables (journeys send their fallbacks). */
+  templates: { id: string; brandId: string; name: string; channel: 'email' | 'sms'; category: string; personal?: boolean }[];
   whatsapp: { brandId: string; name: string; language: string; category: string; label: string }[];
   forms: { id: string; brandId: string; name: string }[];
   pages: { id: string; brandId: string; name: string }[];

@@ -510,5 +510,7 @@
   "qualityReview.sourcesEmpty": "لا عملاء خلال آخر 90 يومًا.",
   "qualityReview.col.leads": "عدد العملاء",
   "qualityReview.col.junk": "غير صالح",
-  "qualityReview.col.junkShare": "نسبة غير الصالح"
+  "qualityReview.col.junkShare": "نسبة غير الصالح",
+  "leads.settings.personalFallbacks": "يستخدم قالب بريد مختار متغيرات شخصية ({{block_…}}، {{offer_…}}، {{reco_top}}، {{discount_…}}، {{live_…}}). الردود التلقائية لا تُخصَّص: يُرسل كل متغير بقيمته البديلة (أو فارغًا).",
+  "leads.settings.personalFallbacksTitle": "لا تُملأ المتغيرات الشخصية هنا"
 }
