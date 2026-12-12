@@ -35,7 +35,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
-| M27 | Experimentation 2 | P5 | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M27-experimentation-2.md) |
+| M27 | Experimentation 2 | P5 | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M27-review.md) | [guide](../docs/testing/M27-experimentation-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -413,7 +413,7 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | Done | `fix/M26-06-per-message-expiring-token-limits` | 2026-12-12 |
 | M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | Done | `fix/M26-07-decision-retention-bounded-uplift` | 2026-12-12 |
 
-## M27 · Experimentation 2 — Building
+## M27 · Experimentation 2 — In review
 
 Tests that really send and decide honestly: A/B tests go out through the real send path (Compliance guard and Send Governor, practice providers on localhost) and the winner goes to the rest automatically once the guardrails pass; multivariate tests and tests of journeys, landing pages and offers; fixed, sequential (always-valid, safe to look at any time) and Bayesian statistics with a sample-size calculator; a bandit mode that moves traffic to what works; always-on holdout groups (company-wide and per brand) that measure what marketing adds; AI test ideas that are suggestions only. Every test shows its confidence, the lift and a recommended action.
 
