@@ -793,6 +793,15 @@ export class RightsRequestsService implements OnModuleInit {
     await client.query(`UPDATE personal.decisions SET contact_id = NULL, context = '{}'::jsonb WHERE contact_id = $1`, [person.id]);
     // M26 review fix: when each pop-up was last given to them goes.
     await client.query('DELETE FROM personal.popup_given WHERE contact_id = $1', [person.id]);
+    // M28 review fix (WD-406): their offline sales stay counted once per order but no longer name
+    // them or keep the hashes of their email and phone; unmatched sales with those hashes go the same way.
+    await client.query(
+      `UPDATE attribution.offline_conversions SET status = 'erased', contact_id = NULL, email_hash = NULL, phone_hash = NULL
+        WHERE contact_id = $1
+           OR ($2::text IS NOT NULL AND email_hash = encode(sha256(convert_to(lower(btrim($2::text)), 'UTF8')), 'hex'))
+           OR phone_hash = ANY (SELECT encode(sha256(convert_to(p, 'UTF8')), 'hex') FROM unnest($3::text[]) p)`,
+      [person.id, person.email ?? null, phones],
+    );
     // M27: their A/B messages stay counted in the test's figures but no longer name them.
     await client.query(`UPDATE experiments.ab_messages SET contact_id = NULL WHERE contact_id = $1`, [person.id]);
     await client.query(`UPDATE experiments.exposures SET contact_id = NULL WHERE contact_id = $1`, [person.id]);

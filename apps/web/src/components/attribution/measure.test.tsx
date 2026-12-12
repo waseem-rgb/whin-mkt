@@ -281,7 +281,7 @@ describe('Analytics › Measure › Costs and payback (M28-05)', () => {
   });
 });
 
-const offlineUpload: OfflineUpload = { id: 'u1', name: 'shop', via: 'csv', rows: 5, matched: 2, unmatched: 1, duplicates: 1, invalid: 1, queuedForAds: 1, problems: [{ row: 5, code: 'amount' }], createdBy: 'Asha Rao', createdAt: '2026-12-10T10:00:00Z' };
+const offlineUpload: OfflineUpload = { id: 'u1', name: 'shop', via: 'csv', rows: 5, matched: 2, noConsent: 0, unmatched: 1, duplicates: 1, invalid: 1, queuedForAds: 1, problems: [{ row: 5, code: 'amount' }], createdBy: 'Asha Rao', createdAt: '2026-12-10T10:00:00Z' };
 
 describe('Analytics › Measure › Offline sales (M28-06)', () => {
   it('uploads a CSV file, shows the counts and the rows that could not be used, and matches again', async () => {
@@ -303,6 +303,7 @@ describe('Analytics › Measure › Offline sales (M28-06)', () => {
     await waitFor(() => expect((screen.getByLabelText('Upload name') as HTMLInputElement).value).toBe('shop'));
     fireEvent.click(screen.getByRole('button', { name: 'Upload and match' }));
     expect(await screen.findByText('Row 5: amount is not a number')).toBeTruthy();
+    expect(screen.getAllByText('No consent').length).toBeGreaterThan(0);
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'shop', csv });
     fireEvent.click(await screen.findByRole('button', { name: 'Match again (1 waiting)' }));

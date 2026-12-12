@@ -181,7 +181,7 @@ export type CostsReport = { from: string; to: string; currency: string; grossMar
 
 // M28-06 offline conversions.
 export type OfflineProblem = { row: number; code: 'order_id' | 'identifier' | 'amount' | 'currency' | 'date' };
-export type OfflineUpload = { id: string; name: string; via: 'csv' | 'api'; rows: number; matched: number; unmatched: number; duplicates: number; invalid: number; queuedForAds: number; problems: OfflineProblem[]; createdBy: string | null; createdAt: string };
+export type OfflineUpload = { id: string; name: string; via: 'csv' | 'api'; rows: number; matched: number; noConsent: number; unmatched: number; duplicates: number; invalid: number; queuedForAds: number; problems: OfflineProblem[]; createdBy: string | null; createdAt: string };
 export type OfflineList = { items: OfflineUpload[]; currency: string; unmatchedWaiting: number; maxRows: number; canUpload: boolean };
 
 // M28-07 CFO report.

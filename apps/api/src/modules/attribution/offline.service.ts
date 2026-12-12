@@ -5,7 +5,9 @@
 //    the company's country as default) and never stored or logged; only the hashes are kept.
 //  - A row matches a person whose email, phone or WhatsApp number has the same hash. Erased and merged
 //    people never match. A matched sale becomes a purchase on the person's timeline (source
-//    "offline_upload"); an order id is used once per company (a repeat is a duplicate, never counted
+//    "offline_upload") only when the person's latest profiling consent is "given"; without it the
+//    row is kept as "no consent" (counted in the upload's totals only, nothing written about the
+//    person, never sent to an ad platform). An order id is used once per company (a repeat is a duplicate, never counted
 //    twice). Unmatched rows keep only their hashes, so they can match when the person turns up.
 //  - A matched sale whose person came through an ad platform (their latest lead's click id, ad form
 //    or UTM source) is queued as a "paid" conversion for that platform's ad account when the account
@@ -23,6 +25,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { normaliseEmail, objectWithOnly, toE164 } from '../contacts/contact-input.js';
 import { readCsv } from '../contacts/spreadsheet.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
+import { PROFILING_GIVEN } from '../predictive/predictive.service.js';
 
 export const MAX_ROWS = 5000;
 const MAX_CSV_BYTES = 2_000_000;
@@ -86,7 +89,7 @@ export function cleanRow(input: OfflineRow, row: number, country: string, curren
   return { row, orderRef, emailHash, phoneHash, amount: Number(amountText).toFixed(2), currency: rowCurrency, occurredAt: at };
 }
 
-type UploadRow = { id: string; name: string; via: 'csv' | 'api'; rows_total: number; matched: number; unmatched: number; duplicates: number; invalid: number; queued_for_ads: number; problems: Problem[]; created_by_name: string | null; created_at: Date };
+type UploadRow = { id: string; name: string; via: 'csv' | 'api'; rows_total: number; matched: number; unmatched: number; no_consent: number; duplicates: number; invalid: number; queued_for_ads: number; problems: Problem[]; created_by_name: string | null; created_at: Date };
 
 @Injectable()
 export class OfflineService {
@@ -96,7 +99,7 @@ export class OfflineService {
   ) {}
 
   private static view(row: UploadRow) {
-    return { id: row.id, name: row.name, via: row.via, rows: row.rows_total, matched: row.matched, unmatched: row.unmatched, duplicates: row.duplicates, invalid: row.invalid, queuedForAds: row.queued_for_ads, problems: row.problems, createdBy: row.created_by_name, createdAt: row.created_at.toISOString() };
+    return { id: row.id, name: row.name, via: row.via, rows: row.rows_total, matched: row.matched, noConsent: row.no_consent, unmatched: row.unmatched, duplicates: row.duplicates, invalid: row.invalid, queuedForAds: row.queued_for_ads, problems: row.problems, createdBy: row.created_by_name, createdAt: row.created_at.toISOString() };
   }
 
   /** GET /v1/attribution/offline/uploads (integrations:view): the latest uploads, counts only. */
@@ -153,6 +156,7 @@ export class OfflineService {
       const fresh = clean.filter((row) => !known.has(row.orderRef));
       duplicates += clean.length - fresh.length;
       const people = await this.match(client, fresh);
+      const consented = await this.consented(client, [...new Set(people.values())]);
       const upload = (
         await client.query<UploadRow>(
           `INSERT INTO attribution.offline_uploads (name, via, rows_total, duplicates, invalid, problems, created_by_name) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
@@ -160,21 +164,25 @@ export class OfflineService {
         )
       ).rows[0]!;
       let matched = 0;
+      let noConsent = 0;
       let queued = 0;
       for (const row of fresh) {
         const contactId = (row.emailHash ? people.get(`e:${row.emailHash}`) : undefined) ?? (row.phoneHash ? people.get(`p:${row.phoneHash}`) : undefined) ?? null;
+        const status = !contactId ? 'unmatched' : consented.has(contactId) ? 'matched' : 'no_consent';
         await client.query(
           `INSERT INTO attribution.offline_conversions (upload_id, order_ref, email_hash, phone_hash, contact_id, amount, currency, occurred_at, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [upload.id, row.orderRef, row.emailHash, row.phoneHash, contactId, row.amount, row.currency, row.occurredAt, contactId ? 'matched' : 'unmatched'],
+          [upload.id, row.orderRef, row.emailHash, row.phoneHash, contactId, row.amount, row.currency, row.occurredAt, status],
         );
-        if (!contactId) continue;
+        if (status === 'no_consent') noConsent += 1;
+        if (status !== 'matched') continue;
         matched += 1;
-        queued += await this.record(client, contactId, row, upload.id, now);
+        queued += await this.record(client, contactId!, row, upload.id, now);
       }
+      const unmatched = fresh.length - matched - noConsent;
       const done = (
-        await client.query<UploadRow>(`UPDATE attribution.offline_uploads SET matched = $2, unmatched = $3, queued_for_ads = $4 WHERE id = $1 RETURNING *`, [upload.id, matched, fresh.length - matched, queued])
+        await client.query<UploadRow>(`UPDATE attribution.offline_uploads SET matched = $2, unmatched = $3, queued_for_ads = $4, no_consent = $5 WHERE id = $1 RETURNING *`, [upload.id, matched, unmatched, queued, noConsent])
       ).rows[0]!;
-      await this.audit.record(client, { action: 'create', record: { type: 'offline_upload', id: done.id, label: done.name }, after: { via, rows: raw.length, matched, unmatched: fresh.length - matched, duplicates, invalid: problems.length, queuedForAds: queued } });
+      await this.audit.record(client, { action: 'create', record: { type: 'offline_upload', id: done.id, label: done.name }, after: { via, rows: raw.length, matched, noConsent, unmatched, duplicates, invalid: problems.length, queuedForAds: queued } });
       return OfflineService.view(done);
     });
   }
@@ -202,6 +210,13 @@ export class OfflineService {
       for (const phone of [person.p, person.w]) if (phone && !found.has(`p:${phone}`)) found.set(`p:${phone}`, person.id);
     }
     return found;
+  }
+
+  /** The people whose latest profiling consent is "given" (WD-406): only their sales are recorded. */
+  private async consented(client: pg.PoolClient, ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const { rows } = await client.query<{ id: string }>(`SELECT c.id FROM contacts.contacts c WHERE c.id = ANY($1::uuid[]) AND ${PROFILING_GIVEN}`, [ids]);
+    return new Set(rows.map((row) => row.id));
   }
 
   /** The purchase on the timeline, and the "paid" conversion for the ad platform the person came from. */
@@ -244,11 +259,20 @@ export class OfflineService {
       ).rows;
       const rows: (Clean & { id: string; uploadId: string })[] = waiting.map((row, index) => ({ row: index + 1, id: row.id, uploadId: row.upload_id, orderRef: row.order_ref, emailHash: row.email_hash?.trim() ?? null, phoneHash: row.phone_hash?.trim() ?? null, amount: row.amount, currency: row.currency.trim(), occurredAt: row.occurred_at }));
       const people = await this.match(client, rows);
+      const consented = await this.consented(client, [...new Set(people.values())]);
       let matched = 0;
+      let noConsent = 0;
       let queued = 0;
       for (const row of rows) {
         const contactId = (row.emailHash ? people.get(`e:${row.emailHash}`) : undefined) ?? (row.phoneHash ? people.get(`p:${row.phoneHash}`) : undefined) ?? null;
         if (!contactId) continue;
+        if (!consented.has(contactId)) {
+          // Found, but no profiling consent: counted only, nothing recorded about the person.
+          await client.query(`UPDATE attribution.offline_conversions SET status = 'no_consent', contact_id = $2 WHERE id = $1`, [row.id, contactId]);
+          await client.query(`UPDATE attribution.offline_uploads SET no_consent = no_consent + 1, unmatched = unmatched - 1 WHERE id = $1`, [row.uploadId]);
+          noConsent += 1;
+          continue;
+        }
         await client.query(`UPDATE attribution.offline_conversions SET status = 'matched', contact_id = $2 WHERE id = $1`, [row.id, contactId]);
         await client.query(`UPDATE attribution.offline_uploads SET matched = matched + 1, unmatched = unmatched - 1 WHERE id = $1`, [row.uploadId]);
         matched += 1;
@@ -256,8 +280,8 @@ export class OfflineService {
         if (added) await client.query(`UPDATE attribution.offline_uploads SET queued_for_ads = queued_for_ads + $2 WHERE id = $1`, [row.uploadId, added]);
         queued += added;
       }
-      await this.audit.record(client, { action: 'update', record: { type: 'offline_upload', id: null, label: 'Match again' }, after: { tried: rows.length, matched, queuedForAds: queued } });
-      return { tried: rows.length, matched, queuedForAds: queued };
+      await this.audit.record(client, { action: 'update', record: { type: 'offline_upload', id: null, label: 'Match again' }, after: { tried: rows.length, matched, noConsent, queuedForAds: queued } });
+      return { tried: rows.length, matched, noConsent, queuedForAds: queued };
     });
   }
 }
