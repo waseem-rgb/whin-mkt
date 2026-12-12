@@ -80,3 +80,49 @@ export type SimOverview =
     };
 
 export type SimForecast = SimPlan & { runId: string; currency: string; beyond: string[]; best: SimPlan };
+
+export type LiftTest = {
+  id: string;
+  brandId: string;
+  name: string;
+  kind: 'audience' | 'geo';
+  metric: 'purchases' | 'leads';
+  status: 'draft' | 'running' | 'ended';
+  holdoutPct: number;
+  sourceId: string | null;
+  sourceName: string | null;
+  treatmentListId: string | null;
+  holdoutListId: string | null;
+  testCities: string[];
+  controlCities: string[];
+  preDays: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  canEdit: boolean;
+};
+
+export type LiftList = {
+  items: LiftTest[];
+  canEdit: boolean;
+  options: { brands: { id: string; name: string }[]; audiences: { id: string; name: string; kind: string; brandId: string | null; members: number }[]; cities: { city: string; people: number }[] };
+};
+
+type Estimate = { estimate: number; low: number; high: number };
+type LiftMissing = { what: 'treatment' | 'holdout' | 'converters' | 'pre_days' | 'test_days' | 'pre_outcomes' | 'control_outcomes'; have: number; need: number };
+type LiftVerdict = 'proven' | 'not_proven' | 'not_enough_data';
+type LiftGroup = { people: number; converters: number; rate: number | null; revenue: number | null; revenuePerPerson: number | null };
+
+export type LiftResults =
+  | { test: LiftTest; status: 'not_started'; from?: undefined; to?: undefined; currency?: undefined; moneyVisible?: undefined; audience?: undefined; geo?: undefined }
+  | {
+      test: LiftTest;
+      status: 'measured';
+      from: string;
+      to: string;
+      currency: string;
+      moneyVisible: boolean;
+      audience?: { verdict: LiftVerdict; missing: LiftMissing[]; difference: Estimate | null; relative: Estimate | null; extraConverters: Estimate | null; treatment: LiftGroup; holdout: LiftGroup };
+      geo?: { verdict: LiftVerdict; missing: LiftMissing[]; counterfactual: number | null; lift: Estimate | null; relative: Estimate | null; actual: number; controlDuring: number; testPre: number; controlPre: number; preDays: number; testDays: number };
+    };

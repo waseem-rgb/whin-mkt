@@ -11,4 +11,29 @@ export const ATTRIBUTION_MESSAGES = {
     ar: 'لا يوجد نموذج مزيج مكتمل لهذه البيانات بعد. شغّل نموذج المزيج أولاً.',
     hi: 'इस डेटा के लिए अभी कोई पूरा मिक्स मॉडल नहीं है। पहले मिक्स मॉडल चलाएँ।',
   },
+  lift_not_draft: {
+    en: 'Only a draft lift test can be changed or started.',
+    ar: 'يمكن تعديل اختبار الأثر أو بدؤه فقط وهو مسودة.',
+    hi: 'केवल ड्राफ़्ट लिफ़्ट टेस्ट ही बदला या शुरू किया जा सकता है।',
+  },
+  lift_not_running: {
+    en: 'This lift test is not running.',
+    ar: 'اختبار الأثر هذا ليس قيد التشغيل.',
+    hi: 'यह लिफ़्ट टेस्ट नहीं चल रहा है।',
+  },
+  lift_running: {
+    en: 'End the lift test before deleting it.',
+    ar: 'أنهِ اختبار الأثر قبل حذفه.',
+    hi: 'हटाने से पहले लिफ़्ट टेस्ट समाप्त करें।',
+  },
+  lift_no_members: {
+    en: 'The list or segment has no active people to split.',
+    ar: 'لا يوجد في القائمة أو الشريحة أشخاص نشطون لتقسيمهم.',
+    hi: 'सूची या सेगमेंट में बाँटने के लिए कोई सक्रिय व्यक्ति नहीं है।',
+  },
+  lift_cities_overlap: {
+    en: 'A city cannot be both a test city and a control city.',
+    ar: 'لا يمكن أن تكون المدينة مدينة اختبار ومدينة مقارنة معاً.',
+    hi: 'कोई शहर टेस्ट शहर और कंट्रोल शहर दोनों नहीं हो सकता।',
+  },
 } as const;
