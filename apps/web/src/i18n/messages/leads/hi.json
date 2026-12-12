@@ -510,5 +510,7 @@
   "qualityReview.sourcesEmpty": "पिछले 90 दिनों में कोई लीड नहीं।",
   "qualityReview.col.leads": "लीड की संख्या",
   "qualityReview.col.junk": "बेकार लीड",
-  "qualityReview.col.junkShare": "बेकार का हिस्सा"
+  "qualityReview.col.junkShare": "बेकार का हिस्सा",
+  "leads.settings.personalFallbacks": "चुना गया ईमेल टेम्पलेट निजी वेरिएबल ({{block_…}}, {{offer_…}}, {{reco_top}}, {{discount_…}}, {{live_…}}) इस्तेमाल करता है। स्वचालित जवाब निजीकृत नहीं होते: हर वेरिएबल अपने फ़ॉलबैक के साथ (या खाली) भेजा जाता है।",
+  "leads.settings.personalFallbacksTitle": "निजी वेरिएबल यहाँ नहीं भरे जाते"
 }

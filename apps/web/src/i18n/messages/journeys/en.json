@@ -489,5 +489,7 @@
   "journeys.prediction.nextPurchase": "Next purchase",
   "journeys.prediction.nextPurchase.due7": "Due within 7 days",
   "journeys.prediction.nextPurchase.due30": "Due within 30 days",
-  "journeys.prediction.nextPurchase.overdue": "Overdue"
+  "journeys.prediction.nextPurchase.overdue": "Overdue",
+  "journeys.editor.personalFallbacks": "This template uses personal variables ({{block_…}}, {{offer_…}}, {{reco_top}}, {{discount_…}}, {{live_…}}). Journey emails are not personalised: each one is sent with its fallback (or left empty).",
+  "journeys.editor.personalFallbacksTitle": "Personal variables are not filled here"
 }

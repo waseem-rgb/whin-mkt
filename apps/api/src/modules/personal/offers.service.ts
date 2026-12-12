@@ -227,14 +227,21 @@ export class OffersService {
 
   // ------------------------------------------------------------ learning
 
-  /** The measured results of a slot's offers per context (personalised decisions with an outcome). */
+  /**
+   * The measured results of a slot's offers per context (personalised decisions with an outcome): each
+   * person counts once per offer (their first measured decision with it decides the context and
+   * whether they bought), so many emails or page views of one person are one person.
+   */
   private async history(client: pg.PoolClient, slotId: string, fresh = false): Promise<Map<string, ArmHistory>> {
     const cached = this.histories.get(slotId);
     if (!fresh && cached && Date.now() - cached.at < HISTORY_TTL_MS) return cached.value;
     const { rows } = await client.query<{ choice: string; context: string; shown: number; bought: number }>(
-      `SELECT choice, coalesce(context->>'context', 'none|none') AS context, count(*)::int AS shown, count(converted_at)::int AS bought
-         FROM personal.decisions WHERE kind = 'offer' AND subject_id = $1 AND arm = 'personal' AND evaluated_at IS NOT NULL AND channel IN ('email', 'sdk')
-        GROUP BY 1, 2`,
+      `WITH firsts AS (
+         SELECT DISTINCT ON (contact_id, choice) choice, coalesce(context->>'context', 'none|none') AS context, converted_at
+           FROM personal.decisions
+          WHERE kind = 'offer' AND subject_id = $1 AND contact_id IS NOT NULL AND arm = 'personal' AND evaluated_at IS NOT NULL AND channel IN ('email', 'sdk')
+          ORDER BY contact_id, choice, decided_at)
+       SELECT choice, context, count(*)::int AS shown, count(converted_at)::int AS bought FROM firsts GROUP BY 1, 2`,
       [slotId],
     );
     const value = historiesOf(rows);

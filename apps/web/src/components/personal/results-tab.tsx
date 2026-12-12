@@ -65,9 +65,9 @@ export function ResultsTab(props: { data: Results }) {
         <p className="personal-muted">{t('personal.results.speedAbout', { n: data.limitMs })}</p>
         <DataGrid label={t('personal.results.speedTitle')} columns={speed} rows={data.kinds} rowKey={(row) => row.kind} total={data.kinds.length} />
       </Card>
-      <Card title={t('personal.results.upliftTitle')} titleAs="h2">
+      <Card title={t('personal.results.upliftTitle', { days: data.upliftDays ?? 90 })} titleAs="h2">
         <p className="personal-muted">{t('personal.results.upliftAbout', { people: data.minPeople, buyers: data.minBuyers })}</p>
-        {data.uplift.length === 0 ? <EmptyState title={t('personal.results.empty')} text={t('personal.results.emptyText')} /> : <DataGrid label={t('personal.results.upliftTitle')} columns={uplift} rows={data.uplift} rowKey={(row) => `${row.kind}:${row.subjectId}`} total={data.uplift.length} />}
+        {data.uplift.length === 0 ? <EmptyState title={t('personal.results.empty')} text={t('personal.results.emptyText')} /> : <DataGrid label={t('personal.results.upliftTitle', { days: data.upliftDays ?? 90 })} columns={uplift} rows={data.uplift} rowKey={(row) => `${row.kind}:${row.subjectId}`} total={data.uplift.length} />}
       </Card>
     </div>
   );

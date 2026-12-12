@@ -1,5 +1,6 @@
-// M26-06: live email content (WD-356). A live item (countdown, stock or weather) is placed in an email
-// as {{live_<key>}}; each message gets its own signed picture address, and the picture is drawn when
+// M26-06: live email content (WD-356, WD-390). A live item (countdown, stock or weather) is placed in an
+// email as {{live_<key>}}; each message gets its own signed, expiring picture address (it names the
+// message, not the person), and the picture is drawn when
 // the email is opened: the time left now, the product's stock now, the weather for the person's city
 // today (PRACTICE weather: seasonal values, no paid service). People without profiling consent see
 // the item's own city, not theirs.
@@ -11,14 +12,22 @@ import { Database } from '../../database/database.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
+import { checkLimits, firstInWindow } from '../identity/request-limits.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { MOVES, type Status, visibleBrand } from './blocks.service.js';
-import { countdownFace, NEUTRAL, drawFace, type LiveFace, LIVE_KINDS, type LiveKind, liveMarker, readLive, signLive, stockFace, weatherFace } from './live-rules.js';
+import { countdownFace, NEUTRAL, drawFace, type LiveFace, LIVE_KINDS, type LiveKind, liveMarker, liveSignature, readLive, signLive, stockFace, weatherFace } from './live-rules.js';
 import { loadPerson } from './person-context.js';
 import { KEY, type Language, LANGUAGES, textIn } from './personal-rules.js';
 import { PRACTICE_CITIES, PracticeWeather, type WeatherSource } from './weather.js';
 
 type Caption = { text: string };
+
+/** Public picture limits: per address and per live item, a minute (email image proxies share addresses). */
+export const LIVE_PER_IP = 300;
+export const LIVE_PER_ITEM = 6000;
+/** An open of one message's picture is counted at most once in this many seconds. */
+export const OPEN_COUNT_SECONDS = 60;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type LiveRow = {
   id: string;
   brand_id: string;
@@ -215,16 +224,20 @@ export class LiveService {
     return this.database.inTenant(company.tenantId, async (client) => drawFace(await this.face(client, await this.row(client, company, id), null, now)));
   }
 
-  /** Send time: the {{live_<key>}} markers of the recipients (finished into pictures by finishLive). */
-  async valuesForSend(client: pg.PoolClient, tenantId: string, brandId: string, keys: string[], recipients: { contactId: string | null; ref: string }[], language: Language): Promise<Map<string, Record<string, string>>> {
+  /**
+   * Send time: the {{live_<key>}} markers of the recipients (finished into pictures by finishLive). The
+   * recipient ref is the email message id: the token names the message, never the person.
+   */
+  async valuesForSend(client: pg.PoolClient, tenantId: string, brandId: string, keys: string[], recipients: { contactId: string | null; ref: string }[], language: Language, now = new Date()): Promise<Map<string, Record<string, string>>> {
     const out = new Map<string, Record<string, string>>();
     const rows = (await client.query<LiveRow>(`SELECT * FROM personal.live_items WHERE brand_id = $1 AND key = ANY($2::text[]) AND status = 'live'`, [brandId, keys])).rows;
     if (!rows.length) return out;
     for (const recipient of recipients) {
       const values: Record<string, string> = {};
+      const messageId = UUID.test(recipient.ref) ? recipient.ref : null;
       for (const row of rows) {
         const caption = textIn(row.caption, language);
-        const token = signLive(this.config.authSecret, { tenantId, itemId: row.id, contactId: recipient.contactId, language });
+        const token = signLive(this.config.authSecret, { tenantId, itemId: row.id, messageId, language }, now);
         values[`live_${row.key}`] = liveMarker(token, caption?.text.text ?? row.name);
       }
       out.set(recipient.ref, values);
@@ -232,17 +245,27 @@ export class LiveService {
     return out;
   }
 
-  /** GET /v1/public/live/:token.png: the picture at open time (never cached); 404 when the token does not verify or the item is gone. */
-  async picture(token: string, now = new Date()): Promise<Buffer> {
+  /**
+   * GET /v1/public/live/:token.png: the picture at open time (never cached). Limited per address and per
+   * item; 404 when the token does not verify or the item is gone; a neutral picture when the item is
+   * paused or archived or the token's last day has passed. An open is counted at most once a minute per
+   * message. The person (for their city) is found from the message, on the server.
+   */
+  async picture(token: string, clientIp: string | null, now = new Date()): Promise<Buffer> {
+    await checkLimits(this.database.pool, [{ key: `live:ip:${clientIp || 'unknown'}`, max: LIVE_PER_IP, seconds: 60 }]);
     const parts = readLive(this.config.authSecret, token);
     if (!parts) throw ApiError.notFound();
+    await checkLimits(this.database.pool, [{ key: `live:item:${parts.itemId}`, max: LIVE_PER_ITEM, seconds: 60 }]);
     return this.database.inTenant(parts.tenantId, async (client) => {
       const row = (await client.query<LiveRow>('SELECT * FROM personal.live_items WHERE id = $1', [parts.itemId])).rows[0];
       if (!row) throw ApiError.notFound();
-      // Paused or archived: a neutral picture (the email was already sent; it must not break).
-      if (row.status !== 'live') return drawFace(NEUTRAL);
-      await client.query('UPDATE personal.live_items SET opens = opens + 1, last_opened_at = $2 WHERE id = $1', [row.id, now]);
-      return drawFace(await this.face(client, row, parts.contactId, now));
+      // Paused, archived or past its last day: a neutral picture (the email was sent; it must not break).
+      if (row.status !== 'live' || now >= parts.expiresAt) return drawFace(NEUTRAL);
+      if (await firstInWindow(this.database.pool, `live-open:${liveSignature(token)}`, OPEN_COUNT_SECONDS)) {
+        await client.query('UPDATE personal.live_items SET opens = opens + 1, last_opened_at = $2 WHERE id = $1', [row.id, now]);
+      }
+      const contactId = parts.messageId ? ((await client.query<{ contact_id: string | null }>('SELECT contact_id FROM email.send_messages WHERE id = $1', [parts.messageId])).rows[0]?.contact_id ?? null) : null;
+      return drawFace(await this.face(client, row, contactId, now));
     });
   }
 }

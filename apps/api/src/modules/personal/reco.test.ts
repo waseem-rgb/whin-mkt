@@ -9,7 +9,7 @@ import { LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.j
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { PersonalSendService } from './personal-send.service.js';
 import { inControl } from './personal-rules.js';
-import { bestSellers, type Bought, cosine, embed, fitReco, type Product, recommend, type Rules } from './reco-rules.js';
+import { bestSellers, type Bought, buildModel, cosine, embed, fitReco, MAX_STORED_CHARS, packParams, type Product, recommend, type Rules, storable, unpackParams } from './reco-rules.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 
@@ -30,6 +30,27 @@ function shoppers(count: number, tag = ''): Bought[] {
 const product = (key: string, extra: Partial<Product> = {}): Product => ({ key, name: key, category: '', description: '', marginPct: null, stock: null, active: true, never: false, ...extra });
 
 describe('M26-03 recommendations (pure)', () => {
+  it('a catalogue of ~800 products with 50-character names is stored compactly within the limit; else refused cleanly', () => {
+    // 400 catalogue products and 400 bought ones (3 buyers each), every name 50 characters.
+    const name = (prefix: string, index: number) => `${prefix} handwoven cotton cushion cover no ${String(index).padStart(4, '0')}`.padEnd(50, 'x').slice(0, 50);
+    const catalogue = Array.from({ length: 400 }, (_, index) => product(name('catalogue', index)));
+    const people: Bought[] = Array.from({ length: 1200 }, (_, index) => ({ id: `b${index}`, items: [{ key: name('bought', index % 400), day: 1 }, { key: name('bought', (index * 7 + 3) % 400), day: 2 }] }));
+    const params = buildModel(people, catalogue);
+    const keys = new Set([...Object.keys(params.neighbours), ...Object.values(params.neighbours).flatMap((list) => list.map(([key]) => key))]);
+    expect(keys.size).toBeGreaterThanOrEqual(780);
+    // The first stored form would not have fitted the column (600,000 characters).
+    expect(JSON.stringify(params).length).toBeGreaterThan(600_000);
+    const stored = storable(params);
+    if (!('json' in stored)) throw new Error('refused');
+    expect(stored.json.length).toBeLessThanOrEqual(MAX_STORED_CHARS);
+    // Nothing lost: read back it is the same model.
+    expect(unpackParams(JSON.parse(stored.json))).toEqual(params);
+    expect(unpackParams(params)).toBe(params);
+    expect(packParams(params).keys.length).toBe(new Set([...keys, ...params.popular]).size);
+    // Too large even trimmed: a clean refusal that says what it would take.
+    expect(storable(params, 20_000)).toEqual({ refusal: { code: 'model_too_large', have: expect.any(Number), need: 20 } });
+  });
+
   it('refuses with too few buyers or products, says what is missing', () => {
     expect(fitReco(shoppers(20), [])).toEqual({ outcome: 'refused', refusal: { code: 'too_few_buyers', have: 20, need: 30 } });
     const few = Array.from({ length: 40 }, (_, index) => ({ id: `q${index}`, items: [{ key: 'one', day: 1 }, { key: 'two', day: 2 }] }));

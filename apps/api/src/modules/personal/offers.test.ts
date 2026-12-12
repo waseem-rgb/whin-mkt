@@ -44,6 +44,13 @@ describe('M26-02 contextual bandit (pure)', () => {
     // The prior is at most 20 pseudo-observations from the overall results.
     const { alpha, beta } = posterior(histories.get('a'), 'nowhere');
     expect(alpha + beta).toBeCloseTo(22, 5);
+    // The prior comes from the other contexts only: this context's own results are not counted twice.
+    const alone = historiesOf([{ choice: 'a', context: 'x', shown: 50, bought: 40 }]);
+    expect(posterior(alone.get('a'), 'x')).toEqual({ alpha: 41, beta: 11 });
+    const own = posterior(histories.get('a'), 'top|none');
+    // Elsewhere (low|high): 6 of 200 → mean 7/202; strength 20; plus top|none's own 60 of 200.
+    expect(own.alpha).toBeCloseTo(1 + (20 * 7) / 202 + 60, 6);
+    expect(own.beta).toBeCloseTo(1 + 20 * (1 - 7 / 202) + 140, 6);
     expect(contextOf({ clvBand: null, discountBand: 'high' })).toBe('none|high');
   });
 });
@@ -65,6 +72,19 @@ describe('M26-02 next-best-offer over the API', () => {
     const id = (await owner.post('/v1/contacts').send({ firstName: 'Offer', email, brandIds: [home] }).expect(201)).body.id as string;
     if (profiling) await owner.post(`/v1/contacts/${id}/consent`).send({ purpose: 'profiling', status: 'given' }).expect(201);
     return id;
+  }
+
+  /** n contacts straight into the database (their ids). */
+  async function people(n: number): Promise<string[]> {
+    return asAdmin(async (admin) =>
+      (
+        await admin.query<{ id: string }>(
+          `INSERT INTO contacts.contacts (tenant_id, display_name, email, country, language, brand_ids, source)
+           SELECT $1, 'Offer ' || g, 'offer.' || $3 || '.' || g || '@example.in', 'IN', 'en', ARRAY[$2::uuid], 'import' FROM generate_series(1, $4::int) g RETURNING id`,
+          [LOTUS_ID, home, unique(), n],
+        )
+      ).rows.map((row) => row.id),
+    );
   }
 
   beforeAll(async () => {
@@ -112,6 +132,7 @@ describe('M26-02 next-best-offer over the API', () => {
   it('learning: measured results per offer and context; still learning below 30; the better offer gets more choices', async () => {
     const empty = (await viewer.get(`/v1/personal/slots/${slotId}/learning`).expect(200)).body;
     expect(empty.totals.every((item: { learning: boolean }) => item.learning)).toBe(true);
+    const ids = await people(60);
     await asAdmin(async (admin) => {
       for (let index = 0; index < 60; index += 1) {
         const [good, poor] = offerIds;
@@ -119,7 +140,7 @@ describe('M26-02 next-best-offer over the API', () => {
           `INSERT INTO personal.decisions (tenant_id, brand_id, kind, subject_id, contact_id, arm, choice, channel, context, latency_ms, decided_at, evaluated_at, converted_at)
            VALUES ($1, $2, 'offer', $3, $4, 'personal', $5, 'email', '{"context":"top|high"}', 1, now() - interval '9 days', now(), CASE WHEN $6 THEN now() - interval '8 days' END),
                   ($1, $2, 'offer', $3, $4, 'personal', $7, 'email', '{"context":"top|high"}', 1, now() - interval '9 days', now(), CASE WHEN $8 THEN now() - interval '8 days' END)`,
-          [LOTUS_ID, home, slotId, consented, good, index % 3 === 0, poor, index % 20 === 0],
+          [LOTUS_ID, home, slotId, ids[index], good, index % 3 === 0, poor, index % 20 === 0],
         );
       }
     });
@@ -128,6 +149,23 @@ describe('M26-02 next-best-offer over the API', () => {
     const context = learnt.contexts.find((item: { context: string }) => item.context === 'top|high');
     const share = Object.fromEntries(context.offers.map((item: { offerId: string; share: number }) => [item.offerId, item.share]));
     expect(share[offerIds[0]!]).toBeGreaterThan(0.9);
+  });
+
+  it('one person with many decisions and one purchase is 1 shown and 1 bought for the offer', async () => {
+    const [someone] = await people(1);
+    const third = (await owner.post('/v1/personal/offers').send(offer(`Third ${unique()}`)).expect(201)).body.id as string;
+    await owner.post(`/v1/personal/offers/${third}/status`).send({ status: 'live' }).expect(200);
+    await asAdmin(async (admin) => {
+      for (let index = 0; index < 15; index += 1) {
+        await admin.query(
+          `INSERT INTO personal.decisions (tenant_id, brand_id, kind, subject_id, contact_id, arm, choice, channel, context, latency_ms, decided_at, evaluated_at, converted_at)
+           VALUES ($1, $2, 'offer', $3, $4, 'personal', $5, 'sdk', '{"context":"low|low"}', 1, now() - interval '14 days' + make_interval(hours => $6), now(), now() - interval '8 days')`,
+          [LOTUS_ID, home, slotId, someone, third, index * 8],
+        );
+      }
+    });
+    const learnt = (await viewer.get(`/v1/personal/slots/${slotId}/learning`).expect(200)).body;
+    expect(learnt.totals.find((item: { offerId: string }) => item.offerId === third)).toMatchObject({ shown: 1, bought: 1, learning: true });
   });
 
   it('email value and the SDK: decisions logged with their context; a public key cannot name someone', async () => {

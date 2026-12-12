@@ -52,7 +52,7 @@ export type RecoModel = {
   outcome: 'fitted' | 'refused';
   trigger: 'schedule' | 'manual';
   metrics: { buyers: number; products: number; holdout: { judged: number; hitRate: number; baselineHitRate: number } } | null;
-  refusal: { code: 'too_few_buyers' | 'too_few_products'; have: number; need: number } | null;
+  refusal: { code: 'too_few_buyers' | 'too_few_products' | 'model_too_large'; have: number; need: number } | null;
   trainedAt: string;
   trainedBy: string | null;
 };
@@ -72,6 +72,8 @@ export type Interval = { diff: number; low: number; high: number };
 export type BandResult = {
   band: Band;
   levels: { level: number; people: number; bought: number; rate: number | null; uplift: Interval | null }[];
+  /** The holdout (always 0%), reported apart from the levels. */
+  holdout?: { people: number; bought: number; rate: number | null };
   status: 'chosen' | 'learning';
   chosen: number | null;
   missing: { level: number; have: number; need: number }[];
@@ -119,6 +121,8 @@ export type Results = {
   limitMs: number;
   minPeople: number;
   minBuyers: number;
+  /** The uplift reads the decisions of this many days. */
+  upliftDays?: number;
   kinds: { kind: DecisionKind; count: number; p50: number | null; p95: number | null; p99: number | null; underShare: number | null }[];
   uplift: UpliftRow[];
 };

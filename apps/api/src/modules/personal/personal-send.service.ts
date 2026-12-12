@@ -55,7 +55,7 @@ export class PersonalSendService {
       const ladderSlots = keysOf('discount_');
       if (ladderSlots.length) merge(await this.ladders.valuesForSend(client, input.brandId, ladderSlots, input.recipients, input.language, now));
       const liveKeys = keysOf('live_');
-      if (liveKeys.length) merge(await this.live.valuesForSend(client, tenantId, input.brandId, liveKeys, input.recipients, input.language));
+      if (liveKeys.length) merge(await this.live.valuesForSend(client, tenantId, input.brandId, liveKeys, input.recipients, input.language, now));
       if (input.names.includes('reco_top')) merge(await this.reco.valuesForSend(client, tenantId, input.brandId, input.recipients, now));
     });
     return out;
