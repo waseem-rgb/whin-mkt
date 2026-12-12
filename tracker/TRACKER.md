@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 200
+**Progress:** 201 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 201
 
 ## Modules
 
@@ -36,7 +36,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 | M27 | Experimentation 2 | P5 | In review | 6/6 | ██████████ 100% | [review](../docs/reviews/M27-review.md) | [guide](../docs/testing/M27-experimentation-2.md) |
-| M28 | Attribution 2 | P5 | Fixing | 7/8 | █████████░ 88% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
+| M28 | Attribution 2 | P5 | Fixing | 8/8 | ██████████ 100% | [review](../docs/reviews/M28-review.md) | [guide](../docs/testing/M28-attribution-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -440,4 +440,4 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | Done | `fix/M28-05-range-free-payback-and-fuller-costs-tab` | 2026-12-12 |
 | M28-06 | Offline conversions matched back | Must | L | Done | `fix/M28-06-offline-consent-and-erasure` | 2026-12-12 |
 | M28-07 | One-click CFO report | Must | L | Done | `fix/M28-07-own-revenue-and-finance-cap-note` | 2026-12-12 |
-| M28-08 | Budget simulator from the mix model | Must | M | Built | `fix/M28-08-intervals-for-change-and-roi` | 2026-12-12 |
+| M28-08 | Budget simulator from the mix model | Must | M | Done | `fix/M28-08-intervals-for-change-and-roi` | 2026-12-12 |
