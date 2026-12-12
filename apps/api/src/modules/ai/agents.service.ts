@@ -24,7 +24,7 @@ import { type AgentKey, AGENTS, ASSISTANT, isAgentKey } from './agents.js';
 import { frame } from './injection.js';
 import type { AiMessage } from './providers.js';
 import { type AiFeature, countUse, purposeTag } from './ai-scope.js';
-import { maskNames, maskPersonalData, namesIn } from './redaction.js';
+import { hasName, maskNames, maskPersonalData, namesIn } from './redaction.js';
 import { type AgentTool, schemaIssues, ToolRegistry, type ToolUsage } from './tool-registry.js';
 import type { PolicyAnswer } from './action-policy.js';
 import { PolicyService } from './policy.service.js';
@@ -772,18 +772,19 @@ function addAmounts(a: string, b: string): string {
 }
 
 /**
- * CW-4: the contact names (display, first or last name, 3+ letters) that appear in a text the
+ * CW-4: the contact names (display, first or last name, 3+ letters) that appear as whole words in a text the
  * person typed, so they are redacted before the first call. Company data only (RLS).
  */
 async function contactNamesIn(client: pg.PoolClient, text: string): Promise<string[]> {
   if (text.trim().length < 3) return [];
   const { rows } = await client.query<{ name: string }>(
     `SELECT DISTINCT name FROM (SELECT unnest(ARRAY[display_name, first_name, last_name]) AS name FROM contacts.contacts) names
-      WHERE name IS NOT NULL AND length(name) >= 3 AND strpos(lower($1), lower(name)) > 0
-      LIMIT 50`,
+      WHERE name IS NOT NULL AND length(btrim(name)) >= 3 AND strpos(lower($1), lower(btrim(name))) > 0
+      LIMIT 500`,
     [text],
   );
-  return rows.map((row) => row.name);
+  // M29 fix: whole words only (a contact "Ann" is not in "Annual"), the rule maskNames masks by.
+  return rows.map((row) => row.name).filter((name) => hasName(text, name)).slice(0, 50);
 }
 
 /** Today's write actions, sends and spend of one agent, from midnight in the company's time zone. */
