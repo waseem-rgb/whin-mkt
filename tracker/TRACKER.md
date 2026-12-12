@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 189 of 195 stories done (97%) · To do: 5 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 189
+**Progress:** 190 of 195 stories done (97%) · To do: 5 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 190
 
 ## Modules
 
@@ -35,7 +35,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
-| M28 | Attribution 2 | P5 | Building | 2/8 | ███░░░░░░░ 25% | — | [guide](../docs/testing/M28-attribution-2.md) |
+| M28 | Attribution 2 | P5 | Building | 3/8 | ████░░░░░░ 38% | — | [guide](../docs/testing/M28-attribution-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -426,4 +426,4 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | To do |  |  |
 | M28-06 | Offline conversions matched back | Must | L | To do |  |  |
 | M28-07 | One-click CFO report | Must | L | To do |  |  |
-| M28-08 | Budget simulator from the mix model | Must | M | Built | `story/M28-08-budget-simulator-from-the-mix-model` |  |
+| M28-08 | Budget simulator from the mix model | Must | M | Done | `story/M28-08-budget-simulator-from-the-mix-model` | 2026-12-12 |
