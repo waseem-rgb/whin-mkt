@@ -24,3 +24,16 @@ export async function checkLimits(pool: Pick<pg.Pool, 'query'>, limits: Limit[])
   }
   if (over) throw new ApiError(429, 'too_many_requests');
 }
+
+/** True only for the first call with this key in each window of `seconds` (counts, never refuses). */
+export async function firstInWindow(pool: Pick<pg.Pool, 'query'>, key: string, seconds: number): Promise<boolean> {
+  const { rows } = await pool.query<{ count: number }>(
+    `INSERT INTO identity.rate_limits (key, count, last_request) VALUES ($1, 1, $2)
+     ON CONFLICT (key) DO UPDATE SET
+       count = CASE WHEN rate_limits.last_request <= $2 - $3 THEN 1 ELSE rate_limits.count + 1 END,
+       last_request = CASE WHEN rate_limits.last_request <= $2 - $3 THEN $2 ELSE rate_limits.last_request END
+     RETURNING count`,
+    [`v1:${key}`, Date.now(), seconds * 1000],
+  );
+  return rows[0]!.count === 1;
+}
