@@ -118,6 +118,9 @@ const LINKS: Record<string, (id: string) => string> = {
   'journeys.draftFromStarter': (id) => `/journeys/${id}`,
 };
 export function draftLink(step: LoopStep): string | null {
+  // M29-05: a hygiene proposal opens the existing review (Duplicates, the list of people to ask again).
+  const review = (step.output as { review?: unknown } | null)?.review;
+  if (step.tool?.startsWith('hygiene.') && typeof review === 'string' && review.startsWith('/audience/') && !step.undoneAt && ['executed', 'approved'].includes(step.outcome)) return review;
   const id = (step.output as { id?: unknown } | null)?.id;
   if (!step.tool || !LINKS[step.tool] || typeof id !== 'string' || step.undoneAt || !['executed', 'approved'].includes(step.outcome)) return null;
   return LINKS[step.tool]!(id);
@@ -137,3 +140,9 @@ export type ResearchBrief = {
   createdBy: string;
   createdAt: string;
 };
+
+// M29-05: the Data hygiene agent's findings (counts only) and the stale-consent age.
+export const HYGIENE_KINDS = ['duplicates', 'emailTypos', 'badEmails', 'badPhones', 'staleConsents', 'names'] as const;
+export type HygieneKind = (typeof HYGIENE_KINDS)[number];
+export type HygieneOverview = { counts: Record<HygieneKind, number>; staleConsentMonths: number; limits: { min: number; max: number }; canConfigure: boolean; canApply: boolean };
+export const HYGIENE_REVIEW = '/audience/duplicates';

@@ -8,6 +8,9 @@ import { CampaignAgentService } from './campaign-agent.service.js';
 import { OptimiserAgentService } from './optimiser-agent.service.js';
 import { ResearchBriefsController } from './research.controller.js';
 import { ResearchAgentService } from './research-agent.service.js';
+import { HygieneController } from './hygiene.controller.js';
+import { HygieneAgentService } from './hygiene-agent.service.js';
+import { ContactsModule } from '../contacts/contacts.module.js';
 import { AgentPoliciesController } from './agents.controller.js';
 import { AgentLoopService } from './loop.service.js';
 import { AgentMemoryController } from './memory.controller.js';
@@ -21,9 +24,9 @@ import { AgentRunsController } from './runs.controller.js';
  * the agent runtime checks it on every tool call.
  */
 @Module({
-  imports: [AiModule, StudioModule, ContentModule, JourneysModule, AdsModule],
-  controllers: [AgentPoliciesController, AgentRunsController, AgentMemoryController, ResearchBriefsController],
-  providers: [AgentLoopService, AgentMemoryService, /* M29-01 */ CampaignAgentService, /* M29-02 */ OptimiserAgentService, /* M29-03 */ ResearchAgentService],
+  imports: [AiModule, StudioModule, ContentModule, JourneysModule, AdsModule, ContactsModule],
+  controllers: [AgentPoliciesController, AgentRunsController, AgentMemoryController, ResearchBriefsController, HygieneController],
+  providers: [AgentLoopService, AgentMemoryService, /* M29-01 */ CampaignAgentService, /* M29-02 */ OptimiserAgentService, /* M29-03 */ ResearchAgentService, /* M29-05 */ HygieneAgentService],
   exports: [AgentLoopService, AgentMemoryService],
 })
 export class AgentsModule {}

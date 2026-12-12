@@ -127,3 +127,19 @@ Before you start: the practice ad accounts (Ads → Accounts) have practice camp
 | 3.6 | As the Marketer, run it. | The brief is saved; the learnings are refused (keeping memory needs the right to change the plan). The Marketer can read briefs but not delete them. | | |
 | 3.7 | As the Owner delete a brief. | Asked first; gone; audit log *research_brief* create and delete. | | |
 | 3.8 | Arabic / Hindi, 390 px. | Translated; right to left; lists readable on the phone. | | |
+
+---
+
+## M29-05 · Data hygiene agent
+
+Before: in **Audience**, add a contact with email `asha@gmial.com`, one whose phone is `+91 00000 12345` (if the form refuses it, ask a developer to load one), and make a list named `Spring offer (copy)`. Two contacts where one's phone is the other's WhatsApp number make a duplicate pair.
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | **Agents → Agent team → Data hygiene**. | Counts only, by kind: possible duplicate pairs (same email or phone), emails with a mistyped domain, email values that are not real addresses, phones that are not real numbers, people whose consent is older than the stale-consent age with no activity since, names that break the naming rule. **Open the Duplicates review** goes to Audience → Duplicates. No names or addresses are shown here. | | |
+| 5.2 | As the Owner set **Stale-consent age** to `3`, then `36`, then back to `24`, pressing **Save** each time. | `3` is refused (6 to 60 months); `36` and `24` are saved and the count of stale consents changes. Audit log: *hygiene_settings* update. The Marketer sees the age as a sentence, without a field. | | |
+| 5.3 | Press **Run the Data hygiene agent** → choose **Data hygiene agent** → **Simulate**. | One step per kind of finding, each **Would ask for approval first**. On the run's plan and reasons only counts appear (no names, emails or phones). | | |
+| 5.4 | **Run now**. | Every proposal waits in the **Inbox** (data changes ask by default). Nothing changed yet: `asha@gmial.com` is still as it was. | | |
+| 5.5 | Approve the proposals as the Manager. | The email is now `asha@gmail.com`; the address that is not an email is on Email → Suppressions with the note "Data hygiene agent"; the bad phone's contact has the tag `phone-to-check` (the phone itself is kept); people with stale consent are on the list **Ask for consent again** (nothing is sent, no consent changed); the list is renamed `Spring offer`. The duplicates proposal only offers **Open the draft** to the Duplicates review: both contacts are still there until a person merges them (a merge there can be undone). | | |
+| 5.6 | On the run press **Undo** on each applied step. | The old email is back, the suppression is lifted, the tag is gone, the people are off the list, the old list name is back. The duplicates step has no Undo (it changed nothing). | | |
+| 5.7 | Arabic / Hindi, 390 px. | Translated; right to left; the counts list readable on the phone. | | |
