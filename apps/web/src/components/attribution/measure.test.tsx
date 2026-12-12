@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { CostsReport, LiftList, OfflineList, OfflineUpload, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
+import type { CfoPreview, CfoReport, CostsReport, LiftList, OfflineList, OfflineUpload, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { MeasureHome } from './measure-home';
 
@@ -315,5 +315,47 @@ describe('Analytics › Measure › Offline sales (M28-06)', () => {
     expect(await screen.findByText('يتطلب رفع المبيعات خارج الإنترنت صلاحية إدارة التكاملات لكل العلامات التجارية.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /المطابقة مرة أخرى/ })).toBeNull();
     expect(screen.getAllByText('shop').length).toBeGreaterThan(0);
+  });
+});
+
+const cfoReport: CfoReport = {
+  from: '2026-09-14',
+  to: '2026-12-12',
+  currency: 'INR',
+  revenueSource: 'mkt',
+  revenueNote: 'mkt_revenue',
+  headline: { spend: '1000.00', revenue: '6000.00', totalRevenue: null, marketingShare: null, roas: '6.00', leads: 10, customers: 2, cac: '500.00', paybackMonths: null, grossMarginPct: null },
+  channels: [{ key: 'email', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null }],
+  mmm: { finishedAt: '2026-12-01T10:00:05Z', source: 'company', weeks: 104, channels: [{ key: 'email', roi: { mean: 3.07, low: 2.77, high: 3.39 }, share: 0.25 }] },
+  lift: [{ id: 't1', name: 'Diwali holdout', kind: 'audience', endedAt: '2026-11-20T10:00:00Z', verdict: 'proven', relative: { estimate: 0.42, low: 0.12, high: 0.71 } }],
+  generatedAt: '2026-12-12T10:00:00Z',
+};
+
+describe('Analytics › Measure › CFO report (M28-07)', () => {
+  it('shows the headline, the note about revenue, the proof, and saves a copy', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? answer(201, { id: 's1', title: 'Board pack', from: cfoReport.from, to: cfoReport.to, revenueSource: 'mkt', createdBy: 'Asha Rao', createdAt: '2026-12-12T10:00:00Z', report: cfoReport })
+        : answer(200, { report: cfoReport, saved: [], canSave: true } satisfies CfoPreview),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} initialTab="cfo" />);
+    expect(await screen.findByText('Revenue: won deal amounts recorded in WHIN-MKT (WHIN-Finance is not linked).')).toBeTruthy();
+    expect(screen.getAllByText('6.00×').length).toBeGreaterThan(0);
+    expect(screen.getByText('3.07 (2.77 to 3.39)')).toBeTruthy();
+    expect(screen.getByText(/Diwali holdout/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Title of the copy'), { target: { value: 'Board pack' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(true));
+    const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ title: 'Board pack', from: cfoReport.from, to: cfoReport.to });
+  });
+
+  it('says where revenue came from when WHIN-Finance is linked (Arabic), without a save card for viewers', async () => {
+    const finance: CfoReport = { ...cfoReport, revenueSource: 'finance', revenueNote: null, headline: { ...cfoReport.headline, totalRevenue: '20000.00', marketingShare: '30.0' } };
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { report: finance, saved: [], canSave: false } satisfies CfoPreview)));
+    renderIn('ar', <MeasureHome {...props} initialTab="cfo" />);
+    expect(await screen.findByText('الإيراد: الفواتير المدفوعة من WHIN-Finance في الفترة؛ وإيراد التسويق هو الجزء المرتبط بعميل محتمل.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'حفظ نسخة' })).toBeNull();
   });
 });

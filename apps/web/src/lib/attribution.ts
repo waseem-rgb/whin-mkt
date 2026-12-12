@@ -183,3 +183,19 @@ export type CostsReport = { from: string; to: string; currency: string; grossMar
 export type OfflineProblem = { row: number; code: 'order_id' | 'identifier' | 'amount' | 'currency' | 'date' };
 export type OfflineUpload = { id: string; name: string; via: 'csv' | 'api'; rows: number; matched: number; unmatched: number; duplicates: number; invalid: number; queuedForAds: number; problems: OfflineProblem[]; createdBy: string | null; createdAt: string };
 export type OfflineList = { items: OfflineUpload[]; currency: string; unmatchedWaiting: number; maxRows: number; canUpload: boolean };
+
+// M28-07 CFO report.
+export type CfoReport = {
+  from: string;
+  to: string;
+  currency: string;
+  revenueSource: 'finance' | 'mkt';
+  revenueNote: 'mkt_revenue' | 'finance_unavailable' | null;
+  headline: { spend: string; revenue: string; totalRevenue: string | null; marketingShare: string | null; roas: string | null; leads: number; customers: number; cac: string | null; paybackMonths: string | null; grossMarginPct: number | null };
+  channels: CostRow[];
+  mmm: { finishedAt: string; source: string; weeks: number; channels: { key: string; roi: { mean: number; low: number; high: number } | null; share: number }[] } | null;
+  lift: { id: string; name: string; kind: 'audience' | 'geo'; endedAt: string; verdict: string; relative: { estimate: number; low: number; high: number } | null }[];
+  generatedAt: string;
+};
+export type CfoSaved = { id: string; title: string; from: string; to: string; revenueSource: 'finance' | 'mkt'; createdBy: string | null; createdAt: string };
+export type CfoPreview = { report: CfoReport; saved: CfoSaved[]; canSave: boolean };

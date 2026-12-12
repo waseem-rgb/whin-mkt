@@ -86,3 +86,17 @@ html[lang='hi'] {
   flex-wrap: wrap;
   gap: var(--sp-1);
 }
+
+/* ===== Printing (M28-07 CFO report) =====
+   A printed page shows the report only: no app header, menus, tabs or buttons marked no-print. */
+@media print {
+  .skip-link,
+  .app-header,
+  .nav-rail,
+  .tab-bar,
+  .nav-strip,
+  .tabs,
+  .no-print {
+    display: none !important;
+  }
+}

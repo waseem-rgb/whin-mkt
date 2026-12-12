@@ -6,6 +6,7 @@ import { AnalyticsNav } from '@/components/analytics/analytics-bits';
 import type { MessageKey } from '@/i18n/catalogue';
 import type { Grouping } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n-provider';
+import { CfoTab } from './cfo-tab';
 import { CostsTab } from './costs-tab';
 import { LiftTab } from './lift-tab';
 import { MixTab } from './mix-tab';
@@ -14,8 +15,8 @@ import { PipelineTab } from './pipeline-tab';
 import { SimulatorTab } from './simulator-tab';
 
 export type MeasureProps = { canMoney: boolean; allBrands: boolean; grouping: Grouping; timeZone: string };
-type Tab = 'mix' | 'simulator' | 'lift' | 'pipeline' | 'costs' | 'offline';
-const TABS: readonly Tab[] = ['mix', 'simulator', 'lift', 'pipeline', 'costs', 'offline'];
+type Tab = 'mix' | 'simulator' | 'lift' | 'pipeline' | 'costs' | 'offline' | 'cfo';
+const TABS: readonly Tab[] = ['mix', 'simulator', 'lift', 'pipeline', 'costs', 'offline', 'cfo'];
 
 /**
  * M28 Analytics › Measure: what marketing really adds, computed in-house — the mix model and the
@@ -49,6 +50,9 @@ export function MeasureHome(props: MeasureProps & { initialTab?: string }) {
       </TabPanel>
       <TabPanel tabsId="measure" id="offline" selected={tab === 'offline'}>
         {tab === 'offline' && <OfflineTab {...props} />}
+      </TabPanel>
+      <TabPanel tabsId="measure" id="cfo" selected={tab === 'cfo'}>
+        {tab === 'cfo' && <CfoTab {...props} />}
       </TabPanel>
     </div>
   );
