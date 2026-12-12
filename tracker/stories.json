@@ -4474,7 +4474,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M26-06-per-message-expiring-token-limits",
    "startedAt": "2026-12-12",
