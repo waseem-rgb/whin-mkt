@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 190 of 193 stories done (98%) · To do: 2 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 190
+**Progress:** 190 of 193 stories done (98%) · To do: 2 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 190
 
 ## Modules
 
@@ -422,6 +422,6 @@ Tests that really send and decide honestly: A/B tests go out through the real se
 | M27-01 | Real A/B sends with auto-winner | Must | L | Done | `story/M27-01-real-a-b-sends-with-auto-winner` | 2026-12-12 |
 | M27-02 | Multivariate, journey, page and offer tests | Must | L | Done | `story/M27-02-multivariate-journey-page-and-offer-test` | 2026-12-12 |
 | M27-03 | Sequential and Bayesian statistics, sample-size calculator, guardrails | Must | L | Done | `story/M27-03-sequential-and-bayesian-statistics-sampl` | 2026-12-12 |
-| M27-04 | Bandit mode | Must | M | In progress | `story/M27-04-bandit-mode` |  |
+| M27-04 | Bandit mode | Must | M | Built | `story/M27-04-bandit-mode` |  |
 | M27-05 | Always-on holdout groups | Must | M | To do |  |  |
 | M27-06 | AI test ideas | Must | M | To do |  |  |
