@@ -14,7 +14,7 @@ import { AbTestsService } from '../campaigns/ab-tests.service.js';
 import { type CapturedEmail, type DefaultEmailDelivery, EMAIL_DELIVERY } from '../email/delivery.js';
 import { AbDeliveryService } from './ab-delivery.service.js';
 import { backdateCampaigns, parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
-import { abEmail, linksIn, readAbToken, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
+import { abEmail, fillLinks, linksIn, personalBody, readAbToken, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
 const SECRET = 'x'.repeat(40);
@@ -49,6 +49,21 @@ describe('M27-01 real A/B messages: the pure parts', () => {
     expect(arabic).toMatchObject({ language: 'ar' });
     expect(arabic.html).toContain('dir="rtl"');
     expect(arabic.html).toContain('إلغاء الاشتراك');
+  });
+
+  it('fix round 1: links are numbered as written, before merge fields are filled; a merge field in a link gives this person’s address', () => {
+    const values: Record<string, string> = { first_name: 'Asha', city: 'https://other.example/x', company: 'A&B / Co' };
+    const fill = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name] ?? '');
+    const fillUrl = (url: string) => url.replace(/\{\{(\w+)\}\}/g, (_, name: string) => encodeURIComponent(values[name] ?? ''));
+    // A filled https value (the city) neither becomes a tracked link nor shifts the numbers.
+    const raw = 'Hi {{first_name}} from {{city}}: https://lotus.example/a and https://lotus.example/shop?c={{company}}';
+    const made = personalBody(raw, fill, fillUrl);
+    expect(made.targets).toEqual(['https://lotus.example/a', 'https://lotus.example/shop?c=A%26B%20%2F%20Co']);
+    expect(fillLinks(made.body, (n) => `[${n}]`)).toBe('Hi Asha from https://other.example/x: [0] and [1]');
+    const email = abEmail({ body: made.body, targets: made.targets, brand: 'Lotus', unsubscribe: 'u', preferences: 'p', pixel: 'o', click: (n) => `https://api.example/c/${n}` });
+    expect(email.html).toContain('<a href="https://api.example/c/1">https://lotus.example/shop?c=A%26B%20%2F%20Co</a>');
+    expect(email.html).not.toContain('href="https://other.example');
+    expect(email.text).toContain('from https://other.example/x: https://api.example/c/0 and https://api.example/c/1');
   });
 
   it('the split: exact group sizes in hash order, the same people every time, whatever order they come in', () => {
@@ -207,6 +222,31 @@ describe('M27-01 real A/B sends over the API', () => {
 
     const audit = (await asAdmin((admin) => admin.query(`SELECT action, after FROM audit.entries WHERE record_type = 'ab_test' AND record_id = $1 ORDER BY seq`, [created.id]))).rows as { action: string; after: Record<string, unknown> }[];
     expect(audit.filter((entry) => entry.action === 'send').map((entry) => entry.after.status)).toEqual(['running', 'completed']);
+  });
+
+  it('fix round 1: a click on a link with a merge field leads to the address made for that person; other links as written', async () => {
+    const day = istDay(4);
+    const campaign = await runningCampaign();
+    const content = 'Hello {{first_name}}, your page https://lotus.example/p/{{first_name}} and https://lotus.example/winter';
+    const created = (await manager.post(`/v1/campaigns/${campaign.id}/ab-tests`).send(realTest({ startsAt: `${day}T10:00`, variants: [{ share: '50', subject: 'One', content }, { share: '50', subject: 'Two', content }] })).expect(201)).body;
+    await manager.post(`/v1/campaigns/${campaign.id}/ab-tests/${created.id}/status`).send({ action: 'schedule' }).expect(200);
+    const sender = app.get(AbDeliveryService);
+    while ((await sender.runCompany(LOTUS_ID, at(`${day}T09:00`))) > 0);
+    await app.get(AbTestsService).runDue(LOTUS_ID, at(`${day}T10:00`));
+    const delivery = app.get<DefaultEmailDelivery>(EMAIL_DELIVERY);
+    const before = delivery.captured.length;
+    expect(await sender.runCompany(LOTUS_ID, at(`${day}T10:00`))).toBeGreaterThan(0);
+    const mail = (delivery.captured.slice(before) as CapturedEmail[])[0]!;
+    const email = people.find((p) => mail.envelope.to.includes(p.email))!.email;
+    const firstName = `Ab${email.slice(2, email.indexOf('@'))}`;
+    const html = mail.message.html as string;
+    expect(html).toContain(`>https://lotus.example/p/${firstName}</a>`);
+    const clicks = [...html.matchAll(/\/v1\/public\/ab\/c\/([^"]+)"/g)].map((match) => match[1]!);
+    expect(clicks).toHaveLength(2);
+    const server = request(app.getHttpServer());
+    expect((await server.get(`/v1/public/ab/c/${clicks[0]}`).expect(302)).headers.location).toBe(`https://lotus.example/p/${firstName}`);
+    expect((await server.get(`/v1/public/ab/c/${clicks[1]}`).expect(302)).headers.location).toBe('https://lotus.example/winter');
+    await manager.post(`/v1/campaigns/${campaign.id}/ab-tests/${created.id}/status`).send({ action: 'cancel' }).expect(200);
   });
 
   it('a cancelled real test stops what has not gone yet', async () => {
