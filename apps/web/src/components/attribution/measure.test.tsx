@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { CostsReport, LiftList, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
+import type { CostsReport, LiftList, OfflineList, OfflineUpload, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { MeasureHome } from './measure-home';
 
@@ -278,5 +278,42 @@ describe('Analytics › Measure › Costs and payback (M28-05)', () => {
     renderIn('hi', <MeasureHome {...props} canMoney={false} initialTab="costs" />);
     expect(await screen.findByText('लागत के लिए हर ब्रांड की बजट पहुँच चाहिए')).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+const offlineUpload: OfflineUpload = { id: 'u1', name: 'shop', via: 'csv', rows: 5, matched: 2, unmatched: 1, duplicates: 1, invalid: 1, queuedForAds: 1, problems: [{ row: 5, code: 'amount' }], createdBy: 'Asha Rao', createdAt: '2026-12-10T10:00:00Z' };
+
+describe('Analytics › Measure › Offline sales (M28-06)', () => {
+  it('uploads a CSV file, shows the counts and the rows that could not be used, and matches again', async () => {
+    let list: OfflineList = { items: [], currency: 'INR', unmatchedWaiting: 0, maxRows: 5000, canUpload: true };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(url).includes('/rematch')) return answer(201, { tried: 1, matched: 1, queuedForAds: 0 });
+      if (init?.method === 'POST') {
+        list = { ...list, items: [offlineUpload], unmatchedWaiting: 1 };
+        return answer(201, offlineUpload);
+      }
+      return answer(200, list);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} initialTab="offline" />);
+    expect(await screen.findByText('No offline sales yet')).toBeTruthy();
+    const csv = 'order id,email,amount\nPOS-1,a@b.example,2500';
+    const file = new File([csv], 'shop.csv', { type: 'text/csv' });
+    fireEvent.change(screen.getByLabelText('CSV file'), { target: { files: [file] } });
+    await waitFor(() => expect((screen.getByLabelText('Upload name') as HTMLInputElement).value).toBe('shop'));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload and match' }));
+    expect(await screen.findByText('Row 5: amount is not a number')).toBeTruthy();
+    const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'shop', csv });
+    fireEvent.click(await screen.findByRole('button', { name: 'Match again (1 waiting)' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/rematch'))).toBe(true));
+  });
+
+  it('shows the log without the upload card to someone who may not upload (Arabic)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { items: [offlineUpload], currency: 'INR', unmatchedWaiting: 1, maxRows: 5000, canUpload: false } satisfies OfflineList)));
+    renderIn('ar', <MeasureHome {...props} initialTab="offline" />);
+    expect(await screen.findByText('يتطلب رفع المبيعات خارج الإنترنت صلاحية إدارة التكاملات لكل العلامات التجارية.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /المطابقة مرة أخرى/ })).toBeNull();
+    expect(screen.getAllByText('shop').length).toBeGreaterThan(0);
   });
 });

@@ -41,4 +41,14 @@ export const ATTRIBUTION_MESSAGES = {
     ar: 'هذه الفرصة واردة من WHIN-CRM: عدّلها هناك (يمكن هنا تعيين حسابها فقط).',
     hi: 'यह अवसर WHIN-CRM से आया है: इसे वहीं बदलें (यहाँ केवल इसका खाता सेट किया जा सकता है)।',
   },
+  offline_columns: {
+    en: 'The file needs a header line with at least the columns "order id" and "amount", and an "email" or "phone" column.',
+    ar: 'يحتاج الملف إلى سطر عناوين يتضمن على الأقل العمودين "order id" و"amount"، وعمود "email" أو "phone".',
+    hi: 'फ़ाइल में हेडर लाइन चाहिए, जिसमें कम से कम "order id" और "amount" कॉलम हों, और एक "email" या "phone" कॉलम हो।',
+  },
+  offline_too_many_rows: {
+    en: 'Too many rows: upload at most 5,000 sales at a time.',
+    ar: 'عدد الصفوف كبير جداً: ارفع 5,000 عملية بيع كحد أقصى في كل مرة.',
+    hi: 'बहुत अधिक पंक्तियाँ: एक बार में अधिकतम 5,000 बिक्री अपलोड करें।',
+  },
 } as const;
