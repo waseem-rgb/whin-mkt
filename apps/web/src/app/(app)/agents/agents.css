@@ -76,3 +76,14 @@
   word-break: break-word;
   margin: 0;
 }
+
+/* M29-05: the Data hygiene tab. */
+.agent-team-list {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+  display: grid;
+  gap: var(--sp-2);
+}
+.agent-team-inline-link {
+  margin-inline-start: var(--sp-2);
+}
