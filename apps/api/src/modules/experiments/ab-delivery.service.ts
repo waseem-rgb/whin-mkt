@@ -35,7 +35,7 @@ import { PreferencesService } from '../privacy/preferences.service.js';
 import type { SegmentPurpose } from '../segments/segment-rules.js';
 import { SegmentsService } from '../segments/segments.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { abEmail, linksIn, MAX_LINKS, messageText, rankOf, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
+import { abEmail, fillLinks, linksIn, MAX_LINKS, messageText, personalBody, rankOf, signAbToken, splitAudience } from './ab-links.js';
 import { banditShares, countsOf, WAVES, waveAt, waveSizes } from './bandit-rules.js';
 
 const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
@@ -385,10 +385,16 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
   }
 
   /** The variant's text for a person: {{first_name}} and friends filled in. */
-  private textFor(variant: Variant, person: Person | undefined, brand: string): string {
+  /** The variant's message for this person: links numbered as written, merge fields filled (WD-391). */
+  private textFor(variant: Variant, person: Person | undefined, brand: string): { body: string; targets: string[]; personal: string[] | null } {
     const first = person?.first_name?.trim() || person?.display_name.trim().split(/\s+/)[0] || '';
     const values = { first_name: first, last_name: person?.last_name ?? '', name: person?.display_name ?? '', company: person?.company_name ?? '', city: person?.city ?? '', brand_name: brand };
-    return renderText(messageText(variant.content, variant.offer), values);
+    const encoded = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeURIComponent(value)]));
+    const raw = messageText(variant.content, variant.offer);
+    const { body, targets } = personalBody(raw, (text) => renderText(text, values), (url) => renderText(url, encoded));
+    const written = linksIn(raw).slice(0, MAX_LINKS);
+    // Kept with the message only when a merge field changed an address.
+    return { body, targets, personal: targets.some((target, index) => target !== written[index]) ? targets : null };
   }
 
   private track(tenantId: string, messageId: string, link: number | null): string {
@@ -443,7 +449,8 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
         continue;
       }
       const unsubscribe = headers['List-Unsubscribe'].replace(/^<|>$/g, '');
-      const email = abEmail({ body: this.textFor(variant, person, test.brand_name), brand: test.brand_name, unsubscribe, preferences: headers.preferencesUrl, pixel: this.track(tenantId, item.id, null), click: (link) => this.track(tenantId, item.id, link) });
+      const message = this.textFor(variant, person, test.brand_name);
+      const email = abEmail({ body: message.body, targets: message.targets, brand: test.brand_name, unsubscribe, preferences: headers.preferencesUrl, pixel: this.track(tenantId, item.id, null), click: (link) => this.track(tenantId, item.id, link) });
       const subject = renderText(variant.subject || test.name, { first_name: person.first_name ?? '', brand_name: test.brand_name }).slice(0, 300);
       const answer = await this.sends.deliver(setup.config, {
         from: { email: from, name: test.brand_name },
@@ -461,7 +468,7 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
         continue;
       }
       sent += 1;
-      await this.markSent(tenantId, item, answer.messageId, verdict.compliance, { subject: subject.slice(0, 200), test: test.name.slice(0, 120) }, 'email');
+      await this.markSent(tenantId, item, answer.messageId, verdict.compliance, { subject: subject.slice(0, 200), test: test.name.slice(0, 120) }, 'email', message.personal);
     }
     return sent;
   }
@@ -476,7 +483,8 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
         await this.finish(tenantId, [item.id], 'skipped', 'recipient_address_missing');
         continue;
       }
-      const text = wrapLinks(this.textFor(variant, people.get(item.contact_id), test.brand_name), (link) => this.track(tenantId, item.id, link));
+      const message = this.textFor(variant, people.get(item.contact_id), test.brand_name);
+      const text = fillLinks(message.body, (link) => this.track(tenantId, item.id, link));
       let result: Awaited<ReturnType<MessagingSendService['send']>>;
       try {
         result = await this.sender.send(
@@ -512,17 +520,17 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
       } else if (result.status === 'failed') await this.finish(tenantId, [item.id], 'failed', result.failure ?? 'failed');
       else {
         sent += 1;
-        await this.markSent(tenantId, item, result.providerMessageId, null, { test: test.name.slice(0, 120) }, channel);
+        await this.markSent(tenantId, item, result.providerMessageId, null, { test: test.name.slice(0, 120) }, channel, message.personal);
       }
     }
     return sent;
   }
 
-  private markSent(tenantId: string, item: Claimed, providerId: string | null, compliance: StoredGuardResult | null, summary: Record<string, string>, channel: string) {
+  private markSent(tenantId: string, item: Claimed, providerId: string | null, compliance: StoredGuardResult | null, summary: Record<string, string>, channel: string, links: string[] | null) {
     return this.database.inTenant(tenantId, async (client) => {
       await client.query(
-        `UPDATE experiments.ab_messages SET status = 'sent', reason = NULL, sent_at = now(), provider_message_id = $2, compliance = coalesce($3, compliance), updated_at = now() WHERE id = $1`,
-        [item.id, providerId, compliance ? JSON.stringify(compliance) : null],
+        `UPDATE experiments.ab_messages SET status = 'sent', reason = NULL, sent_at = now(), provider_message_id = $2, compliance = coalesce($3, compliance), links = $4, updated_at = now() WHERE id = $1`,
+        [item.id, providerId, compliance ? JSON.stringify(compliance) : null, links],
       );
       // WhatsApp and SMS write their own timeline entry in MessagingSendService.
       if (item.contact_id && channel === 'email') await this.contactEvents.record(client, { contactId: item.contact_id, type: 'message_sent', channel: 'email', summary, source: 'email' });
@@ -552,18 +560,21 @@ export class AbDeliveryService implements AbRealDelivery, OnModuleInit {
   /** A tracked link was clicked: the first click is kept (it also counts as opened); the address to go to. */
   async clicked(tenantId: string, messageId: string, link: number, at = new Date()): Promise<string | null> {
     return this.database.inTenant(tenantId, async (client) => {
-      const { rows } = await client.query<{ variants: Variant[]; variant: string }>(
+      const { rows } = await client.query<{ variants: Variant[]; variant: string; links: string[] | null }>(
         `UPDATE experiments.ab_messages m SET clicked_at = coalesce(m.clicked_at, $2), opened_at = CASE WHEN m.channel = 'email' THEN coalesce(m.opened_at, $2) END, updated_at = now()
            FROM campaigns.ab_tests t WHERE m.id = $1 AND t.id = m.test_id AND m.status = 'sent'
-         RETURNING t.variants, m.variant`,
+         RETURNING t.variants, m.variant, m.links`,
         [messageId, at],
       );
       const row = rows[0];
       if (!row) return null;
       const variant = row.variants.find((v) => v.label === row.variant);
       if (!variant) return null;
-      // The links are read from the variant as written (a filled-in {{…}} never forms an address).
-      return linksIn(messageText(variant.content, variant.offer)).slice(0, MAX_LINKS)[link] ?? null;
+      // The links are numbered on the variant as written (a filled-in https value never forms one); a
+      // link with merge fields leads to the address made for this person when it was sent (WD-391).
+      const written = linksIn(messageText(variant.content, variant.offer)).slice(0, MAX_LINKS);
+      if (link < 0 || link >= written.length) return null;
+      return row.links?.[link] ?? written[link]!;
     });
   }
 }
