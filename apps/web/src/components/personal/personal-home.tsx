@@ -3,17 +3,18 @@
 import { Card, PageHeader, TabPanel, Tabs } from '@whinora/whin-ui';
 import { useState } from 'react';
 import { useI18n } from '@/i18n/i18n-provider';
-import type { Block, Ladder, LiveList, Offer, OfferSlot, PersonalOptions, Placement, RecoOverview } from '@/lib/personal';
+import type { Block, Ladder, LiveList, Offer, Results, OfferSlot, PersonalOptions, Placement, RecoOverview } from '@/lib/personal';
 import { BlocksTab } from './blocks-tab';
 import { LaddersTab } from './ladders-tab';
 import { LiveTab } from './live-tab';
 import { OffersTab } from './offers-tab';
+import { ResultsTab } from './results-tab';
 import { PlacementsTab } from './placements-tab';
 import { ProductsTab } from './products-tab';
 
-export type PersonalData = { options: PersonalOptions; blocks: Block[]; offers: { items: Offer[]; slots: OfferSlot[] }; reco: RecoOverview; placements: Placement[]; ladders: Ladder[]; live: LiveList };
-type Tab = 'blocks' | 'offers' | 'products' | 'placements' | 'ladders' | 'live';
-const TABS: readonly Tab[] = ['blocks', 'offers', 'products', 'placements', 'ladders', 'live'];
+export type PersonalData = { options: PersonalOptions; blocks: Block[]; offers: { items: Offer[]; slots: OfferSlot[] }; reco: RecoOverview; placements: Placement[]; ladders: Ladder[]; live: LiveList; results: Results };
+type Tab = 'blocks' | 'offers' | 'products' | 'placements' | 'ladders' | 'live' | 'results';
+const TABS: readonly Tab[] = ['blocks', 'offers', 'products', 'placements', 'ladders', 'live', 'results'];
 
 /**
  * M26: the Personalise page — what each person sees, decided in-house per person, always measured
@@ -47,6 +48,9 @@ export function PersonalHome(props: { data: PersonalData; initialTab?: string })
       </TabPanel>
       <TabPanel tabsId="personal" id="live" selected={tab === 'live'}>
         <LiveTab list={props.data.live} products={props.data.reco.products} options={props.data.options} />
+      </TabPanel>
+      <TabPanel tabsId="personal" id="results" selected={tab === 'results'}>
+        <ResultsTab data={props.data.results} />
       </TabPanel>
     </div>
   );

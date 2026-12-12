@@ -52,6 +52,7 @@ const rest: Omit<PersonalData, 'options' | 'blocks'> = {
   placements: [],
   ladders: [],
   live: { items: [], cities: ['Mumbai', 'Dubai'], practiceWeather: true },
+  results: { limitMs: 100, minPeople: 100, minBuyers: 10, kinds: [], uplift: [] },
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -193,5 +194,26 @@ describe('Personalise › Live content (M26-06)', () => {
     const body = JSON.parse(String(((fetchMock.mock.calls[0] as unknown[])[1] as RequestInit).body));
     expect(body).toMatchObject({ brandId: 'b1', key: 'ends2', kind: 'countdown', caption: { en: 'Ends soon' } });
     expect(body.endsAt).toMatch(/^2026-12-2/);
+  });
+});
+
+describe('Personalise › Results (M26-07)', () => {
+  it('shows speed per kind, proven uplift and what is missing when there is not enough data', () => {
+    const group = (people: number, buyers: number) => ({ people, buyers, revenue: 0, rate: people ? buyers / people : null, revenuePerPerson: null });
+    const results = {
+      limitMs: 100,
+      minPeople: 100,
+      minBuyers: 10,
+      kinds: [{ kind: 'offer' as const, count: 300, p50: 4, p95: 12, p99: 20, underShare: 1 }],
+      uplift: [
+        { kind: 'block' as const, subjectId: 's1', name: 'Hero', status: 'proven' as const, missing: [], difference: { diff: 0.1, low: 0.05, high: 0.15 }, personal: group(1000, 200), control: group(1000, 100) },
+        { kind: 'discount' as const, subjectId: 's2', name: 'Sale', status: 'not_enough_data' as const, missing: [{ what: 'control' as const, have: 20, need: 100 }], difference: null, personal: group(150, 12), control: group(20, 1) },
+      ],
+    };
+    renderIn('en', <PersonalHome data={{ options, blocks: [], ...rest, results }} initialTab="results" />);
+    expect(screen.getByText('How fast decisions are (last 7 days)')).toBeTruthy();
+    expect(screen.getAllByText('Offers').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Uplift proven').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/control group 20 of 100 people/).length).toBeGreaterThan(0);
   });
 });

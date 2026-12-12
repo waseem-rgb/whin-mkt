@@ -56,10 +56,11 @@ const settings = {
 };
 const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? args[onlyAt + 1] : null;
-if (only !== null && !['core', 'cdp', 'channels'].includes(only)) fail('--only takes core, cdp or channels.');
+if (only !== null && !['core', 'cdp', 'channels', 'decisions'].includes(only)) fail('--only takes core, cdp, channels or decisions.');
 /**
  * Which group of scenarios runs: core (M19-06: messages, profile, event to action, decision), cdp
- * (M21-08) and channels (M20-13: the send path through the Send Governor). With no --only: all three.
+ * (M21-08), channels (M20-13: the send path through the Send Governor) and decisions (M26-07: the
+ * personalisation engine's decisions per kind). With no --only: all four.
  */
 const wanted = (group) => only === null || only === group;
 
@@ -163,6 +164,8 @@ const { RedisClient } = await dist('cache/redis-client.js');
 const { ContactProfileService } = await dist('modules/contacts/contact-profile.service.js');
 const { ConsentService } = await dist('modules/contacts/consent.service.js');
 const { ComplianceGuardService } = await dist('modules/compliance/compliance-guard.service.js');
+const { PersonalSendService } = await dist('modules/personal/personal-send.service.js');
+const { RecoService } = await dist('modules/personal/reco.service.js');
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
 const jobs = app.get(JobsService);
 const eventLog = app.get(EventLogService);
@@ -652,6 +655,58 @@ if (wanted('channels')) {
   log(`channels outcomes: ${JSON.stringify(outcomes)}`);
 }
 
+// ------------------------------------------------------------------ 9. personalisation decisions (M26-07)
+if (wanted('decisions')) {
+  const company = companies[0];
+  const brandId = (await admin.query('SELECT id FROM tenant.brands WHERE tenant_id = $1 ORDER BY created_at LIMIT 1', [company.id])).rows[0].id;
+  // Generated people with profiling consent (every second one) and named purchases (two patterns).
+  await admin.query(
+    `INSERT INTO contacts.consent_records (tenant_id, contact_id, purpose, status, source, occurred_at)
+     SELECT tenant_id, id, 'profiling', 'given', 'import', now() - interval '1 day' FROM contacts.contacts c
+      WHERE tenant_id = $1 AND seq % 2 = 0 AND NOT EXISTS (SELECT 1 FROM contacts.consent_records r WHERE r.contact_id = c.id AND r.purpose = 'profiling')`,
+    [company.id],
+  );
+  await admin.query(
+    `INSERT INTO contacts.events (tenant_id, contact_id, type, occurred_at, source, amount, currency, summary)
+     SELECT c.tenant_id, c.id, 'purchase', now() - make_interval(days => 10 + n), 'store', 500, 'INR',
+            jsonb_build_object('item', (ARRAY['Steel pan','Chef knife','Bread board','Apron','Clay pot','Seeds','Gloves','Hose'])[1 + ((c.seq + n) % 4) + 4 * (c.seq % 2)])
+       FROM contacts.contacts c CROSS JOIN generate_series(0, 2) n
+      WHERE c.tenant_id = $1 AND c.seq <= 4000 AND NOT EXISTS (SELECT 1 FROM contacts.events e WHERE e.contact_id = c.id AND e.type = 'purchase')`,
+    [company.id],
+  );
+  const text = (title) => JSON.stringify({ en: { title, text: `${title} text`, button: null, url: null, imageUrl: null } });
+  await admin.query(
+    `INSERT INTO personal.blocks (tenant_id, brand_id, key, name, variants, status) VALUES ($1, $2, 'load_hero', 'Load hero', $3, 'live') ON CONFLICT (tenant_id, brand_id, key) DO NOTHING`,
+    [company.id, brandId, JSON.stringify([{ id: 'v1', name: 'Top', rule: { kind: 'clv_band', value: 'top' }, content: JSON.parse(text('Top')) }, { id: 'v2', name: 'Everyone', rule: { kind: 'default', value: null }, content: JSON.parse(text('Everyone')) }])],
+  );
+  const slot = (await admin.query(`INSERT INTO personal.offer_slots (tenant_id, brand_id, key) VALUES ($1, $2, 'load') ON CONFLICT (tenant_id, brand_id, key) DO UPDATE SET key = EXCLUDED.key RETURNING id`, [company.id, brandId])).rows[0].id;
+  if (!(await admin.query('SELECT 1 FROM personal.offers WHERE slot_id = $1', [slot])).rowCount) {
+    for (const [name, cost] of [['Ten off', 10], ['Free delivery', 4]]) await admin.query(`INSERT INTO personal.offers (tenant_id, brand_id, slot_id, name, kind, cost_pct, content, status) VALUES ($1, $2, $3, $4, 'discount', $5, $6, 'live')`, [company.id, brandId, slot, name, cost, text(name)]);
+  }
+  await admin.query(`INSERT INTO personal.discount_ladders (tenant_id, brand_id, slot, name, levels, status) VALUES ($1, $2, 'load', 'Load ladder', '{0,5,10,15}', 'live') ON CONFLICT (tenant_id, brand_id, slot) DO NOTHING`, [company.id, brandId]);
+  await admin.query(
+    `INSERT INTO personal.products (tenant_id, key, name, source, stock, margin_pct, practice)
+     SELECT $1, lower(item), item, 'purchases', 50, 30, true FROM unnest(ARRAY['Steel pan','Chef knife','Bread board','Apron','Clay pot','Seeds','Gloves','Hose']) AS item
+     ON CONFLICT (tenant_id, key) DO NOTHING`,
+    [company.id],
+  );
+  await app.get(RecoService).fit(company.id, 'manual', null);
+  const send = app.get(PersonalSendService);
+  const names = { block: 'block_load_hero', offer: 'offer_load', recommendation: 'reco_top', discount: 'discount_load' };
+  const byKind = {};
+  for (const [kind, name] of Object.entries(names)) {
+    const times = [];
+    for (let i = 0; i < settings.samples; i++) {
+      const started = performance.now();
+      await send.valuesFor(company.id, { brandId, names: [name], recipients: [{ contactId: pick(company), ref: `load-${i}` }], language: 'en' });
+      times.push(performance.now() - started);
+    }
+    byKind[kind] = { p50: round(percentile(times, 50)), p95: round(percentile(times, 95)), p99: round(percentile(times, 99)) };
+  }
+  results.decisions = { samples: settings.samples, byKind };
+  log(`decisions: ${JSON.stringify(results.decisions)}`);
+}
+
 await app.close();
 
 // ------------------------------------------------------------------ report
@@ -688,6 +743,13 @@ if (results.channels) {
   );
 }
 rows.push(...channelRows);
+const decisionRows = [];
+if (results.decisions) {
+  for (const [kind, value] of Object.entries(results.decisions.byKind)) {
+    decisionRows.push([`Personalisation decision p95: ${kind}`, `${value.p95} ms (p50 ${value.p50} ms, p99 ${value.p99} ms)`, `< ${TARGETS.decisionP95Ms} ms`, pass(value.p95 !== null && value.p95 < TARGETS.decisionP95Ms), { code: `personal_${kind}`, value: value.p95, unit: 'ms', target: TARGETS.decisionP95Ms, size: results.decisions.samples }]);
+  }
+}
+rows.push(...decisionRows);
 const now = new Date();
 const stamp = now.toISOString().replace(/[:.]/g, '-');
 const report = `# Load test ${now.toISOString()}
@@ -697,7 +759,7 @@ const report = `# Load test ${now.toISOString()}
 | Machine | ${os.hostname()} · ${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()} ${os.release()} |
 | Database | ${loadDb} on ${host} (generated data only) |
 | Data | ${companies.length} companies × ${settings.people.toLocaleString('en-US')} people |
-| Run | ${[wanted('core') && `core: ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events`, wanted('cdp') && `CDP: ${settings.rtEvents} real-time events at ${settings.rtRate}/s, ${settings.cdpEvents.toLocaleString('en-US')} batch events`, wanted('channels') && `channels: ${settings.messages.toLocaleString('en-US')} messages over 5 channels, ${settings.workers} workers`].filter(Boolean).join('; ')} |
+| Run | ${[wanted('core') && `core: ${settings.messages.toLocaleString('en-US')} messages, ${settings.workers} workers, ${settings.samples} lookups / decisions, ${settings.events} events`, wanted('cdp') && `CDP: ${settings.rtEvents} real-time events at ${settings.rtRate}/s, ${settings.cdpEvents.toLocaleString('en-US')} batch events`, wanted('channels') && `channels: ${settings.messages.toLocaleString('en-US')} messages over 5 channels, ${settings.workers} workers`, wanted('decisions') && `decisions: ${settings.samples} per kind`].filter(Boolean).join('; ')} |
 | Cache | ${redis} |
 
 | Measure | Result | Target | |
@@ -712,6 +774,7 @@ Decision: \`ComplianceGuardService.check\` for an email marketing send (p50 ${re
 Real-time: page views written to the timeline at ${settings.rtRate} a second for people with email consent; the subscriber \`segments.realtime\` at the live 1-second delivery interval; latency is the segment's own measure (event recorded → membership; p50 ${results.cdpRealtime.p50} ms, max ${results.cdpRealtime.max} ms).
 Batch: \`CdpIngestService.ingest\` with 100 events a request, ${settings.workers} senders (two write keys each); nine in ten anonymous, one in ten a known app user (on the timeline). Kept ${results.cdpBatch.kept}, counted ${results.cdpBatch.counted}, refused ${results.cdpBatch.refused}, rate-limit waits ${results.cdpBatch.rateLimitWaits}.
 ` : ''}${results.channels ? `Channels: batches of ${results.channels.batch} people, one channel and one of seven campaigns (the message key) each, ${settings.workers} workers at once over ${companies.length} companies; every batch through \`ComplianceGuardService.checkMany\` at stage "send" (the Send Governor admits the allowed ones under per-person locks), then each allowed message handed to its channel's practice provider in memory (email JSON transport, mock WhatsApp and SMS, mock push, practice RCS agent); a message the provider did not take is released. Rules: ${JSON.stringify(results.channels.rules)}; decided as at noon in India. By channel: ${JSON.stringify(results.channels.byChannel)}. Outcomes: ${JSON.stringify(results.channels.outcomes)}.
+` : ''}${results.decisions ? `Decisions (M26-07): \`PersonalSendService.valuesFor\` for one person at a time (their context read, the choice made and logged), per kind: a content block with a rule, an offer slot with two offers (the bandit), the recommendations (model fitted on generated purchases) and a discount ladder.
 ` : ''}
 \`\`\`json
 ${JSON.stringify({ settings, results }, null, 2)}
@@ -728,7 +791,7 @@ try {
   await main.connect();
   const machine = `${os.cpus()[0]?.model ?? 'CPU'} × ${os.cpus().length} · ${Math.round(os.totalmem() / 2 ** 30)} GB · ${os.platform()}`;
   const toRow = (row) => ({ ...row[4], pass: row[3] === 'Pass' });
-  for (const [kind, list] of [['cdp', cdpRows], ['channels', channelRows], ['core', rows.filter((row) => !cdpRows.includes(row) && !channelRows.includes(row))]]) {
+  for (const [kind, list] of [['cdp', cdpRows], ['channels', channelRows], ['decisions', decisionRows], ['core', rows.filter((row) => !cdpRows.includes(row) && !channelRows.includes(row) && !decisionRows.includes(row))]]) {
     if (list.length) await main.query('INSERT INTO platform.speed_runs (kind, machine, settings, results) VALUES ($1, $2, $3::jsonb, $4::jsonb)', [kind, machine.slice(0, 300), JSON.stringify(settings), JSON.stringify(list.map(toRow))]);
   }
   await main.end();

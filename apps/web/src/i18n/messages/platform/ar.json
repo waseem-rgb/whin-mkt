@@ -187,5 +187,10 @@
   "platform.speed.unit.count": "العدد {n}",
   "platform.speed.measure.channelsMessages": "الرسائل عبر المنظّم وحارس الامتثال والمزوّدين (البريد وواتساب والرسائل القصيرة والإشعارات وRCS)",
   "platform.speed.measure.governorDecision": "قرار منظّم الإرسال لدفعة من 100 (المئين 95)",
-  "platform.speed.measure.governorCorrect": "أشخاص تجاوزوا الحد أو أُرسلت إليهم رسالة مكررة (يجب أن يكون 0)"
+  "platform.speed.measure.governorCorrect": "أشخاص تجاوزوا الحد أو أُرسلت إليهم رسالة مكررة (يجب أن يكون 0)",
+  "platform.speed.kind.decisions": "قرارات التخصيص",
+  "platform.speed.measure.personalBlock": "قرار كتلة المحتوى (المئين 95)",
+  "platform.speed.measure.personalOffer": "قرار العرض (المئين 95)",
+  "platform.speed.measure.personalRecommendation": "قرار التوصيات (المئين 95)",
+  "platform.speed.measure.personalDiscount": "قرار الخصم (المئين 95)"
 }

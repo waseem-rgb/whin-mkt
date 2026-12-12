@@ -117,3 +117,16 @@ Result: Pending
 | 6.7 | Back on the tab. | "Drawn" counts the openings. **Pause** the item and reopen the email: a neutral (blank) frame, not counted. | | |
 | 6.8 | A person with profiling consent and a city of Dubai gets the weather email. | Dubai's practice weather; a person without profiling consent gets the item's city (Mumbai). | | |
 | 6.9 | **Settings → Audit log**, filter *live_item*. | Create, change and status changes. | | |
+
+---
+
+## M26-07 · Decisions under 100 ms; uplift against control shown
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 7.1 | **Personalise → Results** (any role with campaigns:view, e.g. the Viewer). | "How fast decisions are (last 7 days)": per kind (content blocks, offers, recommendations, website and app, discounts) the number of decisions, the median, 95th and 99th percentile in ms and the share under 100 ms (after the earlier sections' tries). | | |
+| 7.2 | Look at "Uplift against the control group". | One row per block, offer slot, recommendations, placement and ladder that has measured decisions; each with personalised and control people, buyers and rate. With fewer than 100 people in a group or fewer than 10 buyers: **Not enough data yet** and what is missing. | | |
+| 7.3 | (With enough measured data, e.g. the API test data.) | The difference with its 95% interval and revenue per person; **Uplift proven** only when the whole interval is above zero, otherwise **Not proven**. No figure is shown that was not measured. | | |
+| 7.4 | Switch the language to Arabic. | The tab is right to left and in Arabic; Hindi likewise. | | |
+| 7.5 | Developers: `pnpm --filter @whin-mkt/api exec vitest run src/modules/personal/speed.test.ts`. | 300 decisions of each kind against the database; it prints each kind's 95th percentile (all under 100 ms) and passes. | | |
+| 7.6 | Developers: `pnpm --filter @whin-mkt/api build && pnpm load:test --only decisions --companies 1 --people 20000 --samples 500`. | The report (qa/load/reports/…) has "Personalisation decisions p95" per kind with Pass against 100 ms; **Platform admin → Background work → Speed tests** shows it. | | |

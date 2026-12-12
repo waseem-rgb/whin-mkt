@@ -27,12 +27,20 @@ pnpm load:test --people 100000 --messages 100000 --workers 4 --samples 1000 --ev
 
 Options: `--companies`, `--people` (per company), `--messages`, `--workers`, `--samples` (profile
 lookups and decisions), `--events`, `--keep` (leave the test subscriber's cursor).
-Customer data platform (M21-08) and the send path (M20-13): `--only core|cdp|channels` (run one part; default all), `--rt-events`
+Customer data platform (M21-08), the send path (M20-13) and personalisation decisions (M26-07): `--only core|cdp|channels|decisions` (run one part; default all), `--rt-events`
 (page visits for the real-time test, default 500), `--rt-rate` (visits per second, default 50),
 `--cdp-events` (events for the batch test, default 20,000).
 
 ```
 pnpm load:test --only cdp --companies 1 --people 100000 --samples 1000 --rt-events 500 --cdp-events 1000000
+```
+
+Personalisation decisions (M26-07): `--samples` decisions of each kind (content block, offer,
+recommendations, discount) for one person at a time through `PersonalSendService.valuesFor`; each
+kind's 95th percentile must be under 100 ms.
+
+```
+pnpm --filter @whin-mkt/api build && pnpm load:test --only decisions --companies 1 --people 20000 --samples 500
 ```
 
 Each run also saves its numbers to `platform.speed_runs` in your main database: Platform admin →
