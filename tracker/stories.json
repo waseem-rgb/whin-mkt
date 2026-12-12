@@ -4760,7 +4760,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M28-05-range-free-payback-and-fuller-costs-tab",
    "startedAt": "2026-12-12",
