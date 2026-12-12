@@ -1,7 +1,10 @@
-// M26-06: live email content, the pure part (WD-356). A {{live_<key>}} variable becomes, per message, a
-// picture whose address carries a signed token (company, item, person, language): the picture is
-// drawn when the email is opened, so a countdown, a stock count or the weather is right at that time.
-// A token that does not verify is refused (404); nothing in it can be changed or guessed.
+// M26-06: live email content, the pure part (WD-356, WD-390). A {{live_<key>}} variable becomes, per
+// message, a picture whose address carries a signed token (company, item, the email message, language
+// and the last day it is drawn): the picture is drawn when the email is opened, so a countdown, a stock
+// count or the weather is right at that time. The token names the message, never the person: the
+// person (for their city) is looked up from the message on the server. A token that does not verify
+// is refused (404); nothing in it can be changed or guessed; after its last day it draws a neutral
+// picture.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { b64ToUuid, uuidToB64 } from '../privacy/preferences.service.js';
 import { Canvas, encodePng, type Rgb } from './png.js';
@@ -10,39 +13,52 @@ import type { Language } from './personal-rules.js';
 
 export const LIVE_KINDS = ['countdown', 'stock', 'weather'] as const;
 export type LiveKind = (typeof LIVE_KINDS)[number];
-export type LiveToken = { tenantId: string; itemId: string; contactId: string | null; language: Language };
+/** A live picture is drawn for this many days after the email was sent; then a neutral picture. */
+export const LIVE_DAYS = 60;
+const DAY_MS = 86_400_000;
+export type LiveToken = { tenantId: string; itemId: string; messageId: string | null; language: Language };
+export type LiveParts = LiveToken & { expiresAt: Date };
 
 const LANGUAGE_CODE: Record<Language, string> = { en: 'e', ar: 'a', hi: 'h' };
 const CODE_LANGUAGE: Record<string, Language> = { e: 'en', a: 'ar', h: 'hi' };
 const NO_ONE = 'AAAAAAAAAAAAAAAAAAAAAA';
-const TOKEN = /^([A-Za-z0-9_-]{22})([A-Za-z0-9_-]{22})([A-Za-z0-9_-]{22})([eah])([A-Za-z0-9_-]{22})$/;
+/** tenant, item, message (22 each), language (1), last day (4, base 36 days since 1970), signature (22). */
+export const LIVE_TOKEN_LENGTH = 93;
+const TOKEN = /^([A-Za-z0-9_-]{22})([A-Za-z0-9_-]{22})([A-Za-z0-9_-]{22})([eah])([0-9a-z]{4})([A-Za-z0-9_-]{22})$/;
 
 const mac = (secret: string, body: string) => createHmac('sha256', `${secret}:personal-live`).update(body).digest().subarray(0, 16).toString('base64url');
 
-export function signLive(secret: string, token: LiveToken): string {
-  const body = `${uuidToB64(token.tenantId)}${uuidToB64(token.itemId)}${token.contactId ? uuidToB64(token.contactId) : NO_ONE}${LANGUAGE_CODE[token.language]}`;
+/** The message's token; it is drawn live until LIVE_DAYS after now. */
+export function signLive(secret: string, token: LiveToken, now = new Date()): string {
+  const lastDay = Math.floor(now.getTime() / DAY_MS) + LIVE_DAYS;
+  const body = `${uuidToB64(token.tenantId)}${uuidToB64(token.itemId)}${token.messageId ? uuidToB64(token.messageId) : NO_ONE}${LANGUAGE_CODE[token.language]}${lastDay.toString(36).padStart(4, '0')}`;
   return `${body}${mac(secret, body)}`;
 }
 
-export function readLive(secret: string, text: string): LiveToken | null {
+/** The parts of a correctly signed token (expired or not: the caller decides), else null. */
+export function readLive(secret: string, text: string): LiveParts | null {
   const match = TOKEN.exec(text);
   if (!match) return null;
   const body = text.slice(0, -22);
   // Compare the written characters, not the decoded bytes: the last base64url character carries
   // spare bits, so two spellings decode alike and a changed signature must still be refused.
-  const given = Buffer.from(match[5]!, 'utf8');
+  const given = Buffer.from(match[6]!, 'utf8');
   const expected = Buffer.from(mac(secret, body), 'utf8');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   const tenantId = b64ToUuid(match[1]!);
   const itemId = b64ToUuid(match[2]!);
-  const contactId = match[3] === NO_ONE ? null : b64ToUuid(match[3]!);
-  if (!tenantId || !itemId || (match[3] !== NO_ONE && !contactId)) return null;
-  return { tenantId, itemId, contactId, language: CODE_LANGUAGE[match[4]!]! };
+  const messageId = match[3] === NO_ONE ? null : b64ToUuid(match[3]!);
+  if (!tenantId || !itemId || (match[3] !== NO_ONE && !messageId)) return null;
+  const lastDay = parseInt(match[5]!, 36);
+  return { tenantId, itemId, messageId, language: CODE_LANGUAGE[match[4]!]!, expiresAt: new Date((lastDay + 1) * DAY_MS) };
 }
+
+/** The signature part of a token (used to count an open at most once a minute). */
+export const liveSignature = (token: string) => token.slice(-22);
 
 /** The marker a {{live_<key>}} value carries until the email's HTML is finished. */
 export const liveMarker = (token: string, caption: string) => `[[whin-live:${token}|${Buffer.from(caption).toString('base64url')}]]`;
-const MARKER = /\[\[whin-live:([A-Za-z0-9_-]{89})\|([A-Za-z0-9_-]*)\]\]/g;
+const MARKER = /\[\[whin-live:([A-Za-z0-9_-]{93})\|([A-Za-z0-9_-]*)\]\]/g;
 
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

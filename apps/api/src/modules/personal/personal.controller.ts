@@ -5,6 +5,7 @@ import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { BlocksService } from './blocks.service.js';
 import { LaddersService } from './ladders.service.js';
+import { LIVE_TOKEN_LENGTH } from './live-rules.js';
 import { LiveService } from './live.service.js';
 import { ResultsService } from './results.service.js';
 import { OffersService } from './offers.service.js';
@@ -339,6 +340,8 @@ export class PublicPersonalController {
   }
 }
 
+const LIVE_FILE = new RegExp(`^([A-Za-z0-9_-]{${LIVE_TOKEN_LENGTH}})\\.png$`);
+
 /** M26-06: the live picture an email asks for when it is opened (the signed token is the key). */
 @Controller('public/live')
 export class PublicLiveController {
@@ -346,10 +349,10 @@ export class PublicLiveController {
 
   @Get(':file')
   @Public()
-  async picture(@Param('file') file: string, @Res() response: Response) {
-    const token = /^([A-Za-z0-9_-]{89})\.png$/.exec(file)?.[1];
+  async picture(@Req() request: Request, @Param('file') file: string, @Res() response: Response) {
+    const token = LIVE_FILE.exec(file)?.[1];
     if (!token) throw ApiError.notFound();
-    const png = await this.live.picture(token);
+    const png = await this.live.picture(token, PublicPersonalController.meta(request).clientIp);
     response.setHeader('Content-Type', 'image/png');
     response.setHeader('Cache-Control', 'no-store, max-age=0');
     response.status(200).end(png);
