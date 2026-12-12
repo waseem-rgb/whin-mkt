@@ -34,7 +34,7 @@ export const keyPart = (code: string) => code.replace(/_(\w)/g, (_match, letter:
 
 export function useModelLabel() {
   const { t } = useI18n();
-  return (model: Model) => t(`analytics.model.${keyPart(model)}` as MessageKey);
+  return (model: Model | 'data_driven') => t(`analytics.model.${keyPart(model)}` as MessageKey);
 }
 
 export function useChannelLabel() {

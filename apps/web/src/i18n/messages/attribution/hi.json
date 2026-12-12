@@ -1,0 +1,20 @@
+{
+  "attribution.dd.title": "डेटा-आधारित मॉडल",
+  "attribution.dd.help": "आपके अपने ग्राहकों की असली यात्राओं से सीखा गया: हर रास्ते के कैंपेन या चैनलों पर एक मार्कोव चेन। किसी कैंपेन या चैनल का वज़न उसका रिमूवल इफ़ेक्ट है — उसके बिना कितने कन्वर्ज़न खो जाते।",
+  "attribution.dd.early": "शुरुआती: कम भरोसा",
+  "attribution.dd.confident": "पर्याप्त डेटा",
+  "attribution.dd.notEnough": "पर्याप्त डेटा नहीं",
+  "attribution.dd.learned": "{stage} चरण से सीखा: {converting} रास्ते वहाँ पहुँचे और {nonConverting} नहीं पहुँचे।",
+  "attribution.dd.earlyHelp": "300 से कम रास्ते इस चरण तक पहुँचे, इसलिए वज़न अभी काफ़ी बदल सकते हैं। इन्हें दिशा समझें, अंतिम उत्तर नहीं।",
+  "attribution.dd.tried": "सीखने के लिए अभी पर्याप्त रास्ते नहीं हैं (सबसे अच्छा चरण: {stage}, {converting} पहुँचे, {nonConverting} नहीं)। डेटा-आधारित आँकड़े नहीं दिखाए जाते।",
+  "attribution.dd.missing.converting": "चरण तक पहुँचे रास्ते: ज़रूरी {need} में से {have}",
+  "attribution.dd.missing.nonConverting": "चरण तक न पहुँचे रास्ते: ज़रूरी {need} में से {have}",
+  "attribution.dd.missing.keys": "रास्तों में अलग-अलग कैंपेन या चैनल: ज़रूरी {need} में से {have}",
+  "attribution.dd.effects": "हर कैंपेन या चैनल का रिमूवल इफ़ेक्ट",
+  "attribution.dd.col.key": "कैंपेन या चैनल",
+  "attribution.dd.col.effect": "इसके बिना खोए कन्वर्ज़न",
+  "attribution.dd.col.share": "क्रेडिट में हिस्सा",
+  "attribution.dd.stage.won": "जीती गई डील",
+  "attribution.dd.stage.sql": "SQL (बिक्री-योग्य)",
+  "attribution.dd.stage.mql": "MQL (मार्केटिंग-योग्य)"
+}
