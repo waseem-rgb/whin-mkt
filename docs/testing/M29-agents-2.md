@@ -112,3 +112,18 @@ Before you start: the practice ad accounts (Ads → Accounts) have practice camp
 | 2.6 | As the Marketer open the same card. | Read-only: the state, no buttons. | | |
 | 2.7 | Check that no step of the agent sends anything. | The Tools tab shows the Optimisation agent's tools only pause, move budget and rewrite a subject; sends still go only through people, the Compliance guard and the Send Governor. | | |
 | 2.8 | Arabic / Hindi. | Translated, right to left in Arabic. | | |
+
+---
+
+## M29-03 · Research agent with practice sources
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | **Run an agent** → **Research agent**, topic `brass lamps`, country **India**, **Simulate**. | Steps: read the practice sources, save the brief, keep two learnings — each starting "Practice data (IN)…". Nothing saved. | | |
+| 3.2 | **Run now**. | All steps **Done**. | | |
+| 3.3 | Open the **Research** tab and open the brief. | Every brief carries the amber **Practice data** chip; inside: "Every figure below is practice data…", competitors (names end in "(practice)") with positioning and price level, rising trends ("… up 64%"), keywords with interest out of 100, the suggested learnings. | | |
+| 3.4 | Run it again with the same topic and India. | Exactly the same figures (deterministic). With **UAE** the figures differ (Dubai / Ramadan keywords). | | |
+| 3.5 | Open **Memory**. | The two learnings are there as *Learning*, added by the Research agent, starting "Practice data". | | |
+| 3.6 | As the Marketer, run it. | The brief is saved; the learnings are refused (keeping memory needs the right to change the plan). The Marketer can read briefs but not delete them. | | |
+| 3.7 | As the Owner delete a brief. | Asked first; gone; audit log *research_brief* create and delete. | | |
+| 3.8 | Arabic / Hindi, 390 px. | Translated; right to left; lists readable on the phone. | | |

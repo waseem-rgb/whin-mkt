@@ -122,3 +122,18 @@ export function draftLink(step: LoopStep): string | null {
   if (!step.tool || !LINKS[step.tool] || typeof id !== 'string' || step.undoneAt || !['executed', 'approved'].includes(step.outcome)) return null;
   return LINKS[step.tool]!(id);
 }
+
+// M29-03: research briefs (practice data).
+export type ResearchBrief = {
+  id: string;
+  topic: string;
+  country: 'IN' | 'AE';
+  practice: true;
+  competitors: { name: string; positioning: string; priceLevel: 'budget' | 'mid' | 'premium'; channels: string[] }[];
+  trends: { term: string; growthPercent: number }[];
+  keywords: { keyword: string; interest: number }[];
+  learnings: string[];
+  runId: string | null;
+  createdBy: string;
+  createdAt: string;
+};
