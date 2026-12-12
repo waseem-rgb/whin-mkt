@@ -345,7 +345,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "One decision engine, computed in-house, that picks what each person sees: 1:1 content blocks at send and open time, next-best-offer with a contextual bandit, recommendations (collaborative filtering, in-house item embeddings, margin and stock rules), website and app personalisation through the SDKs (banners, product sort, pop-ups), the smallest discount that still converts (uplift by discount-sensitivity band with a holdout), live email content rendered at open (countdown, stock, practice weather), decisions under 100 ms and uplift against an always-on control group shown honestly (no claim without enough data). Only people with profiling consent are personalised; everyone else gets the default. Every send still passes the Compliance guard and the Send Governor.",
-   "status": "Building",
+   "status": "In review",
    "review": "docs/reviews/M26-review.md",
    "handTest": "docs/testing/M26-personalisation.md",
    "closedAt": null
