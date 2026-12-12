@@ -51,3 +51,17 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 8.5 | On a step with **Undo** (e.g. a segment the agent made), press **Undo**, then press it again if it is still shown. | "The step is undone"; the step shows **Undone by** your name and the Undo button is gone. The segment is archived. | | |
 | 8.6 | Sign in as the Marketer and open the **Runs** tab. | Only the Marketer's own runs (an Owner sees every run). | | |
 | 8.7 | Switch to Arabic and Hindi; narrow to 390 px. | All texts translated, Arabic right to left, the tables become cards. | | |
+
+---
+
+## M29-09 · Simulation and dry-run mode
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 9.1 | Open **Agents → Agent team**; the **Run an agent** tab opens first. | A form with **Agent** (the agents of the team), a short help line for the chosen agent, its own fields, and two buttons: **Simulate** and **Run now**. | | |
+| 9.2 | Choose the **Data hygiene agent** and press **Simulate**. | A run card labelled **Simulation** (blue chip) with the note "Simulation: nothing was sent, spent or changed…". Counts: **Would do on its own**, **Would ask first**, **Refused**, **Would send … messages · would spend …**. Each step says **Would do this on its own** / **Would ask for approval first** and why; the review starts with "Simulation only…". | | |
+| 9.3 | Open the Inbox, the contacts list and the audit log. | No Inbox request from the simulation; no contact changed. The audit log has one *agent_run* "create" entry for the simulation. | | |
+| 9.4 | Back on the run card press **Run for real**. | A new run appears (not labelled Simulation) made again from fresh data: steps that may run on their own ran, the others wait in the Inbox. The simulation now says "This simulation has been run for real" and has no **Run for real** button any more. | | |
+| 9.5 | On the **Policies** tab press **Stop all agents** and confirm, then go back to **Run an agent**. | A red note: "All agent actions are stopped: only simulations can run." **Run now** is greyed out; **Simulate** still works and every step shows *All agent actions are stopped.* Switch agents back on afterwards. | | |
+| 9.6 | Open the **Runs** tab. | Simulations carry the **Simulation** chip in the list. | | |
+| 9.7 | Switch to Arabic and Hindi. | "محاكاة" / "सिमुलेशन" everywhere a simulation shows. | | |

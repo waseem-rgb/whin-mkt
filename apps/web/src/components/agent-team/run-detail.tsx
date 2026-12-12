@@ -23,8 +23,23 @@ export function useAgentWords() {
     reason: (reason: string) => known(`agentTeam.reason.${keyOf(reason)}`) ?? reason,
     phase: (phase: string | null) => (phase ? (known(`agentTeam.phase.${phase}`) ?? phase) : ''),
     agent: (agent: string, fallback: string) => known(`agentTeam.agent.${agent}`) ?? fallback,
+    help: (agent: string) => known(`agentTeam.agentHelp.${agent}`),
     type: (type: string | null) => (type ? (known(`agentTeam.type.${keyOf(type)}`) ?? type) : ''),
   };
+}
+
+/** M29-09: what a simulated step would do — the policy's answer, the sends and spend it would use. */
+function WouldDo(props: { step: LoopStep }) {
+  const { t } = useI18n();
+  const output = (props.step.output ?? {}) as { decision?: string; sends?: number; spend?: string };
+  const decision = output.decision === 'auto' ? 'wouldRun' : output.decision === 'ask' ? 'wouldAsk' : 'wouldSuggest';
+  return (
+    <p>
+      <strong>{t(`agentTeam.sim.${decision}` as MessageKey)}</strong>
+      {output.sends ? ` · ${t('agentTeam.sim.sends', { count: output.sends })}` : ''}
+      {output.spend && output.spend !== '0' && output.spend !== '0.00' ? ` · ${t('agentTeam.sim.spend', { spend: output.spend })}` : ''}
+    </p>
+  );
 }
 
 function Json(props: { value: unknown }) {
@@ -143,6 +158,7 @@ export function RunDetail(props: { run: LoopRun; timeZone: string; onChange: (ru
                     )}
                   </div>
                   {step.reason && <p>{t('agentTeam.run.why', { reason: step.reason })}</p>}
+                  {step.outcome === 'dry_run' && <WouldDo step={step} />}
                   {step.policy && (
                     <p className="muted">
                       {t('agentTeam.run.policy', { decision: t(`agentTeam.decision.${step.policy.decision === 'suggest' ? 'ask' : step.policy.decision}` as MessageKey) })} {step.policy.reasons.map((reason) => words.reason(reason)).join(' · ')}

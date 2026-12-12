@@ -16,7 +16,7 @@ import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import type { ErrorCode, Language } from '../../errors/messages.js';
-import { type AgentKey, AGENTS, isAgentKey } from '../ai/agents.js';
+import { AGENT_KEYS as AGENT_KEYS_ORDER, type AgentKey, AGENTS, isAgentKey } from '../ai/agents.js';
 import { AgentsService, type ToolResult } from '../ai/agents.service.js';
 import { AiGateway } from '../ai/ai-gateway.js';
 import { purposeTag } from '../ai/ai-scope.js';
@@ -35,9 +35,14 @@ export type Candidate = { key: string; tool: string; input: Record<string, unkno
 
 export type ContextBlock = { label: string; text: string };
 
+/** One parameter a person fills in before a run (M29-09: the Run an agent form). */
+export type ParamField = { key: string; kind: 'text' | 'number' | 'select'; options?: string[]; default?: string; required?: boolean };
+
 /** What an agent of the team brings to the loop. */
 export type AgentSpec = {
   agent: AgentKey;
+  /** The form a person fills in before a run (checked again by `params`). */
+  fields?: ParamField[];
   /** The most steps one run may take. */
   max: number;
   /** Reads and checks the run's parameters (ApiError 400 on bad input). */
@@ -180,6 +185,20 @@ export class AgentLoopService {
 
   agentsWithLoops(): AgentKey[] {
     return [...this.specs.keys()];
+  }
+
+  /** GET /v1/agents/loops: the agents of the team that can run, with their forms and settings. */
+  async loops(company: CompanyContext) {
+    return this.database.inTenant(company.tenantId, async (client) => {
+      const settings = (await client.query<{ agent: string; enabled: boolean; autonomy: string }>(`SELECT agent, enabled, autonomy FROM ai.agent_settings`)).rows;
+      const items = [...this.specs.values()]
+        .sort((a, b) => AGENT_KEYS_ORDER.indexOf(a.agent) - AGENT_KEYS_ORDER.indexOf(b.agent))
+        .map((spec) => {
+          const row = settings.find((one) => one.agent === spec.agent);
+          return { agent: spec.agent, name: AGENTS[spec.agent].name, fields: spec.fields ?? [], max: spec.max, enabled: row?.enabled ?? null, autonomy: row?.autonomy ?? null };
+        });
+      return { items, stopped: await this.policies.stopped(client) };
+    });
   }
 
   /**
