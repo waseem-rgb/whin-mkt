@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 187 of 187 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 187
+**Progress:** 186 of 187 stories done (99%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 186
 
 ## Modules
 
@@ -34,7 +34,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
-| M26 | Personalisation engine | P5 | In review | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
+| M26 | Personalisation engine | P5 | Fixing | 6/7 | █████████░ 86% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -398,7 +398,7 @@ One studio for every format: ad copy, blogs, landing pages and video scripts; pr
 | M23-10 | Auto-accessibility: alt text, contrast, readability | Must | M | Done | `story/M23-10-auto-accessibility-alt-text-contrast-rea` | 2026-12-11 |
 | M23-11 | One-click multi-channel campaign kit in under 60 seconds | Must | L | Done | `fix/M23-11-kit-retry-once-masked-briefs-erasure` | 2026-12-11 |
 
-## M26 · Personalisation engine — In review
+## M26 · Personalisation engine — Fixing
 
 One decision engine, computed in-house, that picks what each person sees: 1:1 content blocks at send and open time, next-best-offer with a contextual bandit, recommendations (collaborative filtering, in-house item embeddings, margin and stock rules), website and app personalisation through the SDKs (banners, product sort, pop-ups), the smallest discount that still converts (uplift by discount-sensitivity band with a holdout), live email content rendered at open (countdown, stock, practice weather), decisions under 100 ms and uplift against an always-on control group shown honestly (no claim without enough data). Only people with profiling consent are personalised; everyone else gets the default. Every send still passes the Compliance guard and the Send Governor.
 
@@ -408,6 +408,6 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | M26-02 | Next-best-offer with a contextual bandit | Must | L | Done | `story/M26-02-next-best-offer-with-a-contextual-bandit` | 2026-12-11 |
 | M26-03 | Recommendations: collaborative filtering, item embeddings, margin and stock rules | Must | L | Done | `story/M26-03-recommendations-collaborative-filtering-` | 2026-12-11 |
 | M26-04 | Website and app personalisation: banners, product sort, pop-ups | Must | L | Done | `story/M26-04-website-and-app-personalisation-banners-` | 2026-12-11 |
-| M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | Done | `story/M26-05-smallest-discount-that-still-converts-up` | 2026-12-12 |
+| M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | Fixing | `fix/M26-05-people-not-decisions-holdout-apart` | 2026-12-12 |
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | Done | `story/M26-06-live-email-content-countdown-stock-and-w` | 2026-12-12 |
 | M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | Done | `story/M26-07-decisions-under-100-ms-uplift-against-co` | 2026-12-12 |
