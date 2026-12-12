@@ -11,16 +11,19 @@ import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
 import { AdsPacingService } from '../ads/ads-pacing.service.js';
+import { AGENTS } from '../ai/agents.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
 import { AuditService } from '../audit/audit.service.js';
 import { TemplatesService } from '../content/templates.service.js';
 import { isUuid } from '../contacts/contact-input.js';
-import { type CompanyContext, mayUseBrand } from '../identity/session-context.js';
+import { can, type CompanyContext, mayUseBrand } from '../identity/session-context.js';
 import { type Candidate, AgentLoopService } from './loop.service.js';
 import { type AdFigures, budgetShift, losers, type PastSubject, type PlannedEmail, weakSubjects } from './optimiser-rules.js';
 
 const money = (cents: number) => `${Math.trunc(cents / 100)}.${String(Math.abs(cents % 100)).padStart(2, '0')}`;
 const centsOf = (amount: string) => Math.round(Number(amount) * 100);
+/** A shift amount in cents (0 when it is not a plain positive amount). */
+const shiftCents = (amount: unknown) => (typeof amount === 'string' && /^\d{1,10}(\.\d{1,2})?$/.test(amount) ? centsOf(amount) : 0);
 
 type PracticeCampaign = AdFigures & { status: string; accountId: string; brandId: string; currency: string };
 
@@ -79,31 +82,48 @@ export class OptimiserAgentService implements OnModuleInit {
         additionalProperties: false,
       },
       preview: (input) => ({ wouldMove: input.amount, from: input.fromId, to: input.toId }),
+      // M29 fix (WD-430): the amount moved is what the shift spends (the raise), so the
+      // budget_change spend line, the approval limits and the agent's daily spend cap apply.
+      usage: (input) => ({ spend: shiftCents(input.amount) > 0 ? money(shiftCents(input.amount)) : '0.00' }),
       handler: async ({ company, runId }, input) => {
-        const amount = /^\d{1,10}(\.\d{1,2})?$/.test(input.amount) ? centsOf(input.amount) : 0;
+        // WD-430: changing budgets needs budget:edit of the person the agent works for (as pacing).
+        if (!can(company, 'budget:edit')) throw ApiError.forbidden();
+        const amount = shiftCents(input.amount);
         if (amount <= 0 || input.fromId === input.toId) throw new ApiError(400, 'ads_shift_invalid');
         const [from, to] = await this.database.inTenant(company.tenantId, async (client) => [await this.practice(client, company, input.fromId), await this.practice(client, company, input.toId)]);
         if (from.status !== 'active' || to.status !== 'active' || from.dailyCents === null || to.dailyCents === null || from.currency !== to.currency || from.dailyCents - amount < 100) throw new ApiError(409, 'ads_shift_invalid');
-        // Lower first (never over a cap), then raise; a refused raise puts the first back.
-        const lowered = await this.pacing.applyChange(company, from.id, from.dailyCents - amount, { by: 'person', runId });
-        try {
-          const raised = await this.pacing.applyChange(company, to.id, to.dailyCents + amount, { by: 'person', runId });
-          return { from: { id: from.id, changeId: lowered.id, before: lowered.before, after: lowered.after }, to: { id: to.id, changeId: raised.id, before: raised.before, after: raised.after }, moved: money(amount) };
-        } catch (error) {
-          await this.pacing.applyChange(company, from.id, from.dailyCents, { by: 'person', runId, undoOf: lowered.id });
-          throw error;
-        }
+        // An agent change (pacing on "Act", its per-change percent and daily number of changes);
+        // both sides are checked before either is applied.
+        const [lowered, raised] = await this.pacing.applyChanges(
+          company,
+          [
+            { adCampaignId: from.id, afterCents: from.dailyCents - amount },
+            { adCampaignId: to.id, afterCents: to.dailyCents + amount },
+          ],
+          { by: 'agent', agentName: AGENTS.optimiser.name, runId },
+        );
+        return { from: { id: from.id, changeId: lowered!.id, before: lowered!.before, after: lowered!.after }, to: { id: to.id, changeId: raised!.id, before: raised!.before, after: raised!.after }, moved: money(amount) };
       },
       undoData: (_input, output) => output,
-      undo: async ({ company }, data) => {
+      undo: async ({ company, client }, data) => {
+        if (!can(company, 'budget:edit')) throw ApiError.forbidden();
         const shift = data as { from: { id: string; changeId: string; before: string; after: string }; to: { id: string; changeId: string; before: string; after: string } };
-        const now = await this.database.inTenant(company.tenantId, async (client) => {
-          const rows = (await client.query<{ id: string; daily_budget: string }>(`SELECT id, daily_budget::text FROM ads.campaigns WHERE id = ANY($1::uuid[])`, [[shift.from.id, shift.to.id]])).rows;
+        const read = async (tx: pg.PoolClient) => {
+          const rows = (await tx.query<{ id: string; daily_budget: string }>(`SELECT id, daily_budget::text FROM ads.campaigns WHERE id = ANY($1::uuid[])`, [[shift.from.id, shift.to.id]])).rows;
           return new Map(rows.map((row) => [row.id, centsOf(row.daily_budget)]));
-        });
+        };
+        const now = client ? await read(client) : await this.database.inTenant(company.tenantId, read);
         if (now.get(shift.from.id) !== centsOf(shift.from.after) || now.get(shift.to.id) !== centsOf(shift.to.after)) throw new ApiError(409, 'agent_undo_changed');
-        await this.pacing.applyChange(company, shift.to.id, centsOf(shift.to.before), { by: 'person', undoOf: shift.to.changeId });
-        await this.pacing.applyChange(company, shift.from.id, centsOf(shift.from.before), { by: 'person', undoOf: shift.from.changeId });
+        // Both put back or neither: lowered "to" first, then "from" raised, each checked before either applies.
+        await this.pacing.applyChanges(
+          company,
+          [
+            { adCampaignId: shift.to.id, afterCents: centsOf(shift.to.before), undoOf: shift.to.changeId },
+            { adCampaignId: shift.from.id, afterCents: centsOf(shift.from.before), undoOf: shift.from.changeId },
+          ],
+          { by: 'person' },
+          client,
+        );
         return { restored: true };
       },
     });
@@ -173,7 +193,8 @@ export class OptimiserAgentService implements OnModuleInit {
       active.filter((campaign) => !paused.has(campaign.id)),
       maxRaise,
     );
-    if (shift) {
+    // WD-430: a budget shift only for a person who may change budgets (budget:edit).
+    if (shift && can(company, 'budget:edit')) {
       const currency = campaigns.find((campaign) => campaign.id === shift.from.id)!.currency;
       out.push({
         key: 'shift',
