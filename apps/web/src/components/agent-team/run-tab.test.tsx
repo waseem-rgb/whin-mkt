@@ -40,4 +40,35 @@ describe('Agents › Agent team › Run an agent (M29-09)', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'تشغيل الآن' }) as HTMLButtonElement).disabled).toBe(true));
     expect(screen.getByRole('button', { name: 'محاكاة' })).toBeTruthy();
   });
+
+  it('the Campaign agent brief form, and links to the drafts it made (M29-01)', async () => {
+    const campaign: LoopAgent = {
+      agent: 'campaign',
+      name: 'Campaign agent',
+      max: 9,
+      enabled: true,
+      autonomy: 'limits',
+      fields: [
+        { key: 'name', kind: 'text', required: true },
+        { key: 'goal', kind: 'text', required: true },
+        { key: 'objective', kind: 'select', options: ['sales', 'retention'], default: 'sales' },
+        { key: 'channels', kind: 'select', options: ['email', 'email-sms-ads'], default: 'email' },
+        { key: 'startsOn', kind: 'date' },
+      ],
+    };
+    const made = loopRun({ agent: 'campaign', agentName: 'Campaign agent' });
+    made.steps = [made.steps[0]!, { ...made.steps[0]!, seq: 2, tool: 'campaigns.draft', actionType: 'draft', undoable: false, output: { id: 'c1' } }];
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (String(url).endsWith('/v1/agents/loops') ? answer(200, { items: [campaign], stopped: false }) : answer(200, made)));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <TeamHome timeZone="Asia/Kolkata" canConfigure initialTab="run" />);
+    fireEvent.change(await screen.findByLabelText(/Campaign name/), { target: { value: 'Diwali lamps' } });
+    fireEvent.change(screen.getByLabelText(/Goal in your words/), { target: { value: 'Bring back buyers' } });
+    fireEvent.change(screen.getByLabelText(/Channels/), { target: { value: 'email-sms-ads' } });
+    expect(screen.getByRole('option', { name: 'Bring customers back' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    const links = await screen.findAllByRole('link', { name: 'Open the draft' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/audience/segments/s1', '/campaigns/c1']);
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/v1/agents/campaign/runs'))!;
+    expect(JSON.parse(String(call[1]!.body))).toEqual({ params: { name: 'Diwali lamps', goal: 'Bring back buyers', objective: 'sales', channels: 'email-sms-ads' }, simulation: false });
+  });
 });

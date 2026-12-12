@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, EmptyState, SelectField, StatusChip, TextField, useToast } from '@whinora/whin-ui';
+import { Button, Card, DateField, EmptyState, SelectField, StatusChip, TextField, useToast } from '@whinora/whin-ui';
 import { useEffect, useState } from 'react';
 import type { MessageKey } from '@/i18n/catalogue';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -81,6 +81,8 @@ export function RunTab(props: { timeZone: string }) {
                 onChange={(event) => set(event.target.value)}
                 options={(field.options ?? []).map((option) => ({ value: option, label: t(`agentTeam.option.${chosen.agent}.${field.key}.${option}` as MessageKey) }))}
               />
+            ) : field.kind === 'date' ? (
+              <DateField key={id} label={label(field)} value={value} onChange={(event) => set(event.target.value)} />
             ) : (
               <TextField key={id} label={label(field)} value={value} required={field.required} type={field.kind === 'number' ? 'number' : 'text'} onChange={(event) => set(event.target.value)} />
             );

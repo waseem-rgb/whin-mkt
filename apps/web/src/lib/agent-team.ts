@@ -97,7 +97,7 @@ export const OUTCOME_TONE: Record<string, 'success' | 'warning' | 'error' | 'inf
 export const VERDICT_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { ok: 'success', attention: 'warning', nothing: 'neutral' };
 
 // M29-09: the agents that can run, with their forms.
-export type LoopField = { key: string; kind: 'text' | 'number' | 'select'; options?: string[]; default?: string; required?: boolean };
+export type LoopField = { key: string; kind: 'text' | 'number' | 'select' | 'date'; options?: string[]; default?: string; required?: boolean };
 export type LoopAgent = { agent: string; name: string; fields: LoopField[]; max: number; enabled: boolean | null; autonomy: string | null };
 
 // M29-10: the agents' memory and what a run is given.
@@ -107,3 +107,16 @@ export type MemoryItem = { id: string; kind: MemoryKind; brandId: string | null;
 export type MemoryView = { items: MemoryItem[]; max: number; canEdit: boolean; canErase: boolean };
 export type ContextPreview = { blocks: { label: string; text: string }[]; used: { memories: string[]; voice: boolean; goals: number; examples: string[] } };
 export const MEMORY_TONE: Record<MemoryKind, 'info' | 'success' | 'neutral'> = { brand: 'info', goal: 'success', learning: 'neutral' };
+
+/** M29-01: where a draft an agent made can be opened. */
+const LINKS: Record<string, (id: string) => string> = {
+  'segments.create': (id) => `/audience/segments/${id}`,
+  'campaigns.draft': (id) => `/campaigns/${id}`,
+  'content.draftMessage': (id) => `/content/templates/${id}`,
+  'journeys.draftFromStarter': (id) => `/journeys/${id}`,
+};
+export function draftLink(step: LoopStep): string | null {
+  const id = (step.output as { id?: unknown } | null)?.id;
+  if (!step.tool || !LINKS[step.tool] || typeof id !== 'string' || step.undoneAt || !['executed', 'approved'].includes(step.outcome)) return null;
+  return LINKS[step.tool]!(id);
+}

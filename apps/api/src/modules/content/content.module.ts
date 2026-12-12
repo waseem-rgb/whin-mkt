@@ -21,6 +21,6 @@ import { PublicAssetsController } from './public-assets.js';
   imports: [AiModule, AuditModule, CountryPacksModule, InboxModule],
   controllers: [BrandKitsController, AssetsController, AssetFoldersController, CampaignAssetsController, TemplatesController, ContentSettingsController, /* M08-02 */ PublicAssetsController],
   providers: [BrandKitsService, AssetsService, AssetAltText, ContentApprovalService, TemplatesService, /* M05-05 */ ContentDraftService],
-  exports: [BrandKitsService, AssetsService, ContentApprovalService, ContentDraftService],
+  exports: [BrandKitsService, AssetsService, ContentApprovalService, ContentDraftService, /* M29-01 */ TemplatesService],
 })
 export class ContentModule {}

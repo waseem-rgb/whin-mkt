@@ -7,9 +7,11 @@ import type { MessageKey } from '@/i18n/catalogue';
 import { formatDateTime } from '@/i18n/dates';
 import { useI18n } from '@/i18n/i18n-provider';
 import { api } from '@/lib/api-client';
-import { type LoopRun, type LoopStep, OUTCOME_TONE, VERDICT_TONE } from '@/lib/agent-team';
+import { draftLink, type LoopRun, type LoopStep, OUTCOME_TONE, VERDICT_TONE } from '@/lib/agent-team';
 
 const keyOf = (value: string) => value.replace(/_/g, '-');
+
+
 
 /** The words for an outcome, a policy reason, an error code (falls back on the code itself). */
 export function useAgentWords() {
@@ -153,6 +155,7 @@ export function RunDetail(props: { run: LoopRun; timeZone: string; onChange: (ru
                         {t('agentTeam.run.undo')}
                       </Button>
                     )}
+                    {draftLink(step) && <Link href={draftLink(step)!}>{t('agentTeam.run.openDraft')}</Link>}
                     {step.inboxRequestId && step.outcome === 'approval_requested' && (
                       <Link href={`/inbox/${step.inboxRequestId}`}>{t('agentTeam.run.openInbox')}</Link>
                     )}
