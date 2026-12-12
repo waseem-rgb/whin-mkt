@@ -144,7 +144,7 @@ export class SendingGateService {
       const results = toCheck.length
         ? await this.guard.checkMany(
             tenantId,
-            { channel: 'email', category: input.category, stage: input.stage ?? 'send', ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}), sender: { emailFrom: from ?? input.from, hasUnsubscribeLink: input.hasUnsubscribeLink } },
+            { channel: 'email', category: input.category, stage: input.stage ?? 'send', brandId: input.brandId, ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}), sender: { emailFrom: from ?? input.from, hasUnsubscribeLink: input.hasUnsubscribeLink } },
             toCheck.map((item) => ({ contactId: item.contactId, governorRef: item.ref, dedupKey: item.dedupKey })),
             language,
             now,

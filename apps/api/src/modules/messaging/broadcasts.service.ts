@@ -536,7 +536,7 @@ export class BroadcastsService {
     breakdown.notThisBrand = ids.length - people.length;
     const link = this.tracksLinks(ctx) && row.offer_values.store_link ? this.sampleTrackedLink(tenantId) : null;
     const sample = this.render(ctx, people[0] ?? null, link);
-    const context = this.guardContext(ctx, 'schedule', at, sample.text);
+    const context = { ...this.guardContext(ctx, 'schedule', at, sample.text), brandId: row.brand_id };
     const { results } = await this.guard.checkAudience(tenantId, context, people.map((person) => ({ contactId: person.id })), language, now);
     const due = new Map<string, { at: Date; moved: boolean }>();
     const totals = new CurrencyTotals();

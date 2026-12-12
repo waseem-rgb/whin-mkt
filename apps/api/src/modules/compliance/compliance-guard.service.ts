@@ -22,6 +22,7 @@ import { DND_REGISTRY, type DndRegistry, dndStatusOf } from './dnd-registry.js';
 import { matchesDlt } from './dlt-match.js';
 import { type TemplateCategory, templateCategoryFits } from './template-category.js';
 import { type GuardCode, guardTexts } from './guard-messages.js';
+import { inHoldout } from '../experiments/holdout-rules.js';
 
 export type GuardDecision = 'allow' | 'warn' | 'block';
 export type GuardStage = 'schedule' | 'send' | 'check';
@@ -57,6 +58,8 @@ export type GuardContext = {
   content?: { text?: string; language?: string };
   /** M07-06: what the brand's set-up says about the sending company (UAE: a verified local entity). */
   company?: { hasLocalEntity?: boolean };
+  /** M27-05: the brand the message goes out for (its holdout applies too); missing: only the company-wide one. */
+  brandId?: string | null;
 };
 
 /** A contact (preferred: consent is read from the ledger), or a bare number / address. */
@@ -147,9 +150,14 @@ export class ComplianceGuardService {
   /** The guard for many recipients at once (the consent ledger and the registry are read in bulk). */
   async checkMany(tenantId: string, context: GuardContext, recipients: readonly GuardRecipient[], language: Language = 'en', now = new Date()): Promise<GuardResult[]> {
     const ids = [...new Set(recipients.map((recipient) => recipient.contactId).filter((id): id is string => typeof id === 'string'))];
-    const { company, contacts } = await this.database.inTenant(tenantId, async (client) => ({
+    const { company, contacts, holdouts } = await this.database.inTenant(tenantId, async (client) => ({
       company: (await client.query<{ country: string; jurisdiction: string | null; time_zone: string }>(`SELECT country, jurisdiction, time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
       contacts: await this.contactFacts(client, ids, context.channel),
+      // M27-05 (WD-387): the holdouts that are on — company-wide, and the message's brand's.
+      holdouts:
+        context.category === 'promotional' && ids.length
+          ? (await client.query<{ id: string; share: number }>(`SELECT id, share::float8 AS share FROM experiments.holdouts WHERE enabled AND (brand_id IS NULL OR brand_id = $1::uuid)`, [context.brandId ?? null])).rows
+          : [],
     }));
 
     // Who each message goes to, under which pack.
@@ -187,6 +195,8 @@ export class ComplianceGuardService {
       };
       if (recipient.contactId && (!contact || !contact.active)) own('recipient_inactive', 'guard.recipient');
       if (!address) own('recipient_address_missing', 'guard.recipient', { channel: context.channel });
+      // M27-05: people in a holdout get no marketing messages (service and transactional ones still go).
+      if (recipient.contactId && holdouts.some((holdout) => inHoldout(holdout.id, recipient.contactId!, holdout.share))) own('holdout', 'guard.holdout');
 
       const sender: NonNullable<Send['sender']> = { ...(context.sender ?? {}) };
       const template = context.template ?? null;
