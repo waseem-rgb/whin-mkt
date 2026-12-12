@@ -241,7 +241,7 @@
   "personal.results.speedAbout": "يسجّل كل قرار المدة التي استغرقها بالمللي ثانية. الهدف أقل من {n} مللي ثانية.",
   "personal.results.speedTitle": "سرعة القرارات (آخر 7 أيام)",
   "personal.results.upliftAbout": "قياسات فقط: من اشترى خلال 7 أيام بعد القرار، المخصَّصون مقابل مجموعة المقارنة، وكل شخص يُحسب مرة. مع أقل من {people} شخص في مجموعة أو أقل من {buyers} مشترين تظهر عبارة لا توجد بيانات كافية بعد. تثبت الزيادة فقط عندما تكون فترة 95% كلها فوق الصفر.",
-  "personal.results.upliftTitle": "الزيادة مقارنة بمجموعة المقارنة",
+  "personal.results.upliftTitle": "الزيادة مقارنة بمجموعة المقارنة (آخر {days} يومًا)",
   "personal.rule.affinity": "يُرجَّح أن يرغب في منتج",
   "personal.rule.bestChannel": "أفضل قناة",
   "personal.rule.clvBand": "فئة القيمة مدى الحياة",

@@ -13,6 +13,8 @@ export const KINDS = ['block', 'offer', 'recommendation', 'page', 'discount'] as
 export const SPEED_LIMIT_MS = 100;
 export const MIN_PEOPLE = 100;
 export const MIN_BUYERS = 10;
+/** The uplift reads the decisions of this many days (bounded; WD-390). */
+export const UPLIFT_DAYS = 90;
 
 type Group = { people: number; buyers: number; revenue: number };
 
@@ -56,16 +58,18 @@ export class ResultsService {
         const row = speed.find((item) => item.kind === kind);
         return { kind, count: row?.count ?? 0, p50: round(row?.p50 ?? null), p95: round(row?.p95 ?? null), p99: round(row?.p99 ?? null), underShare: row?.count ? Math.round((row.under / row.count) * 1000) / 1000 : null };
       });
-      // One person counts once per subject and group (their first measured decision decides the group).
+      // One person counts once per subject and group (their first measured decision decides the group),
+      // from the decisions of the last UPLIFT_DAYS only.
       const groups = (
         await client.query<{ kind: string; subject_id: string; brand_id: string | null; arm: string; people: number; buyers: number; revenue: string }>(
           `WITH firsts AS (
              SELECT DISTINCT ON (kind, subject_id, contact_id) kind, subject_id, brand_id, contact_id, arm, converted_at, revenue
                FROM personal.decisions
-              WHERE evaluated_at IS NOT NULL AND contact_id IS NOT NULL AND arm IN ('personal', 'control') AND channel IN ('email', 'sdk')
+              WHERE decided_at >= $1 AND evaluated_at IS NOT NULL AND contact_id IS NOT NULL AND arm IN ('personal', 'control') AND channel IN ('email', 'sdk')
               ORDER BY kind, subject_id, contact_id, decided_at)
            SELECT kind, subject_id, max(brand_id::text) AS brand_id, arm, count(*)::int AS people, count(converted_at)::int AS buyers, coalesce(sum(revenue), 0)::text AS revenue
              FROM firsts GROUP BY kind, subject_id, arm`,
+          [new Date(now.getTime() - UPLIFT_DAYS * 86_400_000)],
         )
       ).rows.filter((row) => visibleBrand(company, row.brand_id));
       const names = new Map<string, string>();
@@ -87,7 +91,7 @@ export class ResultsService {
       const uplift = [...subjects.values()]
         .map((subject) => ({ kind: subject.kind, subjectId: subject.subjectId, name: names.get(subject.subjectId) ?? null, ...upliftOf(subject.personal, subject.control) }))
         .sort((a, b) => KINDS.indexOf(a.kind as (typeof KINDS)[number]) - KINDS.indexOf(b.kind as (typeof KINDS)[number]) || String(a.name).localeCompare(String(b.name)));
-      return { limitMs: SPEED_LIMIT_MS, minPeople: MIN_PEOPLE, minBuyers: MIN_BUYERS, kinds, uplift };
+      return { limitMs: SPEED_LIMIT_MS, minPeople: MIN_PEOPLE, minBuyers: MIN_BUYERS, upliftDays: UPLIFT_DAYS, kinds, uplift };
     });
   }
 }
