@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 207 of 218 stories done (95%) · To do: 10 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 207
+**Progress:** 207 of 218 stories done (95%) · To do: 10 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 207
 
 ## Modules
 
@@ -455,7 +455,7 @@ An agent platform the company can trust to act: a policy engine (auto / ask / ne
 | M29-10 | Agent memory: brand, goals and learnings with a context builder | Must | M | Done | `story/M29-10-agent-memory-brand-goals-and-learnings-w` | 2026-12-12 |
 | M29-01 | Campaign Agent: brief to complete draft campaign | Must | L | Done | `story/M29-01-campaign-agent-brief-to-complete-draft-c` | 2026-12-12 |
 | M29-02 | Optimisation Agent on a loop | Must | L | Done | `story/M29-02-optimisation-agent-on-a-loop` | 2026-12-12 |
-| M29-03 | Research Agent with practice sources | Must | M | In progress | `story/M29-03-research-agent-with-practice-sources` |  |
+| M29-03 | Research Agent with practice sources | Must | M | Built | `story/M29-03-research-agent-with-practice-sources` |  |
 | M29-04 | Insights Agent joins the agent team | Should | S | To do |  |  |
 | M29-05 | Data Hygiene Agent | Must | M | To do |  |  |
 | M29-06 | Support-to-Marketing Agent | Must | M | To do |  |  |
