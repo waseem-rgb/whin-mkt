@@ -208,7 +208,9 @@ export type CfoReport = {
   to: string;
   currency: string;
   revenueSource: 'finance' | 'mkt';
-  revenueNote: 'mkt_revenue' | 'finance_unavailable' | null;
+  revenueNote: 'mkt_revenue' | 'finance_unavailable' | 'finance_partial' | null;
+  /** Missing in copies saved before the M28 review fix. */
+  mktRevenue?: { wonDeals: string; purchases: string } | null;
   headline: { spend: string; revenue: string; totalRevenue: string | null; marketingShare: string | null; roas: string | null; leads: number; customers: number; cac: string | null; paybackMonths: string | null; grossMarginPct: number | null };
   channels: CostRow[];
   mmm: { finishedAt: string; source: string; weeks: number; channels: { key: string; roi: { mean: number; low: number; high: number } | null; share: number }[] } | null;

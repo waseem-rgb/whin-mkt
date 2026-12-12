@@ -18,6 +18,7 @@
   "roi.revenueMkt": "Revenue: the amounts entered when deals were marked Won.",
   "roi.revenueFinance": "Revenue: paid invoices from WHIN-Finance for these leads.",
   "roi.financeUnavailable": "WHIN-Finance could not be reached, so the Won amounts are used.",
+  "roi.financePartial": "WHIN-Finance has more invoices than one report reads (2,000): revenue may be understated.",
   "roi.wonWithoutAmount": "{count} won deals have no amount yet.",
   "roi.countsAllCurrencies": "Leads, MQL and SQL have no currency: each table counts every lead in the range. Won deals and their revenue are counted only in their own currency's table.",
   "roi.tableTitle": "Amounts in {currency}",
