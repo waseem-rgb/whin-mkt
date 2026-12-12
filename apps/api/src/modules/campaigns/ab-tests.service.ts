@@ -468,9 +468,10 @@ export class AbTestsService implements OnModuleInit {
       await client.query('UPDATE campaigns.ab_tests SET guardrail = $2 WHERE id = $1', [row.id, stopped.code]);
       return this.askPerson(client, row, { code: 'ab_guardrail', params: { guardrail: stopped.code } });
     }
-    // A fixed test keeps the M04 verdict at its end, unless its planned people were not reached.
-    const planShort = judged.guardrails.some((g) => g.code === 'enough_plan' && !g.passed);
-    if (row.method === 'fixed' && analysis.kind === 'winner' && !planShort) return this.complete(client, row, info, analysis.leader, 'significant', analysis.p, now, null, 'en');
+    // A fixed test keeps the M04 verdict at its end, unless its planned people were not reached or,
+    // without a plan, there are too few people (fix round 1: the enough_people guardrail the card shows).
+    const tooFew = judged.guardrails.some((g) => (g.code === 'enough_plan' || g.code === 'enough_people') && !g.passed);
+    if (row.method === 'fixed' && analysis.kind === 'winner' && !tooFew) return this.complete(client, row, info, analysis.leader, 'significant', analysis.p, now, null, 'en');
     if (row.method !== 'fixed' && judged.winner) return this.complete(client, row, info, judged.winner, 'significant', judged.p, now, null, 'en');
     if (row.fallback === 'pick_best') {
       // M27-03: also when the maths found a winner a guardrail (the plan) kept from deciding.

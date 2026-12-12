@@ -170,7 +170,9 @@ describe('M27-02 tests through the API', () => {
     if (ofB[0]) await purchase(ofB[0].contact_id, new Date(ofB[0].exposed_at.getTime() + 8 * 86_400_000));
     const running = (await viewer.get(`/v1/experiments/tests/${created.id}`).expect(200)).body;
     expect(running.arms.map((arm: { n: number; x: number }) => [arm.n, arm.x])).toEqual([[inA, Math.min(2, inA)], [12 - inA, 0]]);
-    expect(running.assessment.recommendation.code).toBe('wait_for_end');
+    // Fix round 1: no planned end for these tests — read as at its end, but too few people: keep running.
+    expect(running.assessment.recommendation.code).toBe('keep_running');
+    expect(running.assessment.guardrails).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'enough_people', passed: false })]));
     // Complete with a winner (a person decides), then apply: B is paused, through the journeys' own rules.
     expect((await manager.post(`/v1/experiments/tests/${created.id}/status`).send({ action: 'complete', winner: 'E' }).expect(400)).body.error.fields[0].code).toBe('experiment_winner_invalid');
     const done = (await manager.post(`/v1/experiments/tests/${created.id}/status`).send({ action: 'complete', winner: 'A' }).expect(200)).body;
@@ -227,6 +229,41 @@ describe('M27-02 tests through the API', () => {
     await manager.post(`/v1/experiments/tests/${test.id}/status`).send({ action: 'complete', winner: 'B' }).expect(200);
     await manager.post(`/v1/experiments/tests/${test.id}/apply`).expect(200);
     for (let i = 0; i < 4; i += 1) expect((await publicApi().get(address).set('User-Agent', `After ${i}`).expect(200)).body.html).toContain('Party page two');
+  });
+
+  it('fix round 1: a fixed page test is read as at its end (no "wait for the planned end"); a sequential one keeps the running minimum of its p', async () => {
+    const page = async (heading: string) => {
+      const made = (await owner.post('/v1/pages').send({ brandId: kids, name: `${heading} ${unique()}`, language: 'en', template: 'blank' }).expect(201)).body;
+      await owner.put(`/v1/pages/${made.id}`).send({ document: { seo: { title: heading, description: 'Stats' }, blocks: [{ id: 'hero', type: 'hero', heading, text: 'Fun', buttonLabel: 'Book', buttonUrl: 'https://lotus.example/book' }, { type: 'footer' }] } }).expect(200);
+      return (await owner.post(`/v1/pages/${made.id}/publish`).expect(200)).body as { id: string };
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    const stats = (testId: string, a: [number, number], b: [number, number]) =>
+      asAdmin((client) =>
+        client.query(
+          `INSERT INTO experiments.arm_stats (tenant_id, test_id, arm, day, exposures, conversions) VALUES ($1, $2, 0, $3, $4, $5), ($1, $2, 1, $3, $6, $7)
+           ON CONFLICT (test_id, arm, day) DO UPDATE SET exposures = experiments.arm_stats.exposures + EXCLUDED.exposures, conversions = experiments.arm_stats.conversions + EXCLUDED.conversions`,
+          [LOTUS_ID, testId, today, a[0], a[1], b[0], b[1]],
+        ),
+      );
+    const fixed = (await manager.post('/v1/experiments/tests').send({ name: `Fixed pages ${unique()}`, kind: 'page', arms: [(await page('Fixed one')).id, (await page('Fixed two')).id], method: 'fixed' }).expect(201)).body;
+    await manager.post(`/v1/experiments/tests/${fixed.id}/status`).send({ action: 'start' }).expect(200);
+    await stats(fixed.id, [400, 12], [400, 40]);
+    const fixedView = (await viewer.get(`/v1/experiments/tests/${fixed.id}`).expect(200)).body;
+    expect(fixedView.assessment.recommendation).toMatchObject({ code: 'send_winner', params: { label: 'B' } });
+
+    const seq = (await manager.post('/v1/experiments/tests').send({ name: `Sequential pages ${unique()}`, kind: 'page', arms: [(await page('Seq one')).id, (await page('Seq two')).id], method: 'sequential' }).expect(201)).body;
+    await manager.post(`/v1/experiments/tests/${seq.id}/status`).send({ action: 'start' }).expect(200);
+    await stats(seq.id, [400, 12], [400, 40]);
+    const strong = (await viewer.get(`/v1/experiments/tests/${seq.id}`).expect(200)).body.assessment.p as number;
+    const stored = Number((await asAdmin((client) => client.query('SELECT seq_p FROM experiments.tests WHERE id = $1', [seq.id]))).rows[0].seq_p);
+    expect(stored).toBeCloseTo(strong, 8);
+    expect(strong).toBeLessThan(0.05);
+    // Later figures that alone say much less: the running minimum stays.
+    await stats(seq.id, [2000, 200], [2000, 160]);
+    const later = (await viewer.get(`/v1/experiments/tests/${seq.id}`).expect(200)).body.assessment.p as number;
+    expect(later).toBeCloseTo(strong, 8);
+    for (const id of [fixed.id, seq.id]) await manager.post(`/v1/experiments/tests/${id}/status`).send({ action: 'stop' }).expect(200);
   });
 
   it('an offer test: people get their arm’s offer instead of the bandit’s; control group and consent unchanged; stop', async () => {
