@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOTUS_ID, LOTUS_OWNER, LOTUS_VIEWER } from '../../../test/sample-data.js';
 import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } from '../../../test/test-app.js';
 import { PersonalSendService } from './personal-send.service.js';
+import { inControl } from './personal-rules.js';
 import { bestSellers, type Bought, cosine, embed, fitReco, type Product, recommend, type Rules } from './reco-rules.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
@@ -121,10 +122,13 @@ describe('M26-03 recommendations over the API', () => {
   });
 
   it('a person: never what they bought or out of stock; without consent best sellers; email and SDK logged', async () => {
-    await viewer.get(`/v1/personal/recommendations/person?contact=${people[0]}`).expect(403);
-    const mine = (await owner.get(`/v1/personal/recommendations/person?contact=${people[0]}`).expect(200)).body;
+    // A kitchen buyer who left pan out (every fourth person from the first), not in the control group (5%).
+    const settingsId = (await asAdmin((admin) => admin.query<{ id: string }>('SELECT id FROM personal.reco_settings WHERE tenant_id = $1', [LOTUS_ID]))).rows[0]!.id;
+    const chosen = people.find((id, index) => index % 8 === 0 && !inControl(settingsId, id, 5))!;
+    await viewer.get(`/v1/personal/recommendations/person?contact=${chosen}`).expect(403);
+    const mine = (await owner.get(`/v1/personal/recommendations/person?contact=${chosen}`).expect(200)).body;
     const keys = mine.items.map((item: { key: string }) => item.key);
-    // The first person bought knife, board and apron (pan left out): pan comes first, nothing bought again.
+    // They bought knife, board and apron (pan left out): pan comes first, nothing bought again.
     expect(keys[0]).toBe(`pan ${tag}`);
     for (const bought of ['knife', 'board', 'apron']) expect(keys).not.toContain(`${bought} ${tag}`);
     expect(mine.items.length).toBe(3);

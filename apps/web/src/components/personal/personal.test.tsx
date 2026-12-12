@@ -50,6 +50,7 @@ const rest: Omit<PersonalData, 'options' | 'blocks'> = {
   offers: { items: [], slots: [] },
   reco: { products: [], settings: { marginWeight: 30, controlPct: 10 }, inUse: null, model: null, can: { edit: true, train: true, contacts: true } },
   placements: [],
+  ladders: [],
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -145,5 +146,28 @@ describe('Personalise › Website and app (M26-04)', () => {
     expect(screen.getByText('120 people · 12 in the control group (10%)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Test page snippet' }));
     expect(screen.getByText(/whin\.personalise\('\/'/)).toBeTruthy();
+  });
+});
+
+describe('Personalise › Discounts (M26-05)', () => {
+  it('results per group: still learning with what is missing, a chosen level with its interval and the margin kept', async () => {
+    const ladder = { id: 'l1', brandId: 'b1', slot: 'sale', variable: '{{discount_sale}}', name: 'Winter sale', levels: [0, 10, 20], codes: { '10': 'SAVE10' }, defaultLevel: 10, explorePct: 20, tolerancePct: 90, holdoutPct: 10, status: 'live' as const };
+    const level = (value: number, people: number, bought: number, uplift: { diff: number; low: number; high: number } | null) => ({ level: value, people, bought, rate: people ? bought / people : null, uplift });
+    const results = {
+      ladder,
+      minPerLevel: 30,
+      bands: [
+        { band: 'high', levels: [level(0, 40, 4, null), level(10, 40, 12, { diff: 0.2, low: 0.03, high: 0.37 }), level(20, 40, 13, { diff: 0.225, low: 0.05, high: 0.4 })], status: 'chosen', chosen: 10, missing: [], savedPoints: 10 },
+        { band: 'low', levels: [level(0, 5, 0, null), level(10, 0, 0, null), level(20, 0, 0, null)], status: 'learning', chosen: null, missing: [{ level: 0, have: 5, need: 30 }, { level: 10, have: 0, need: 30 }, { level: 20, have: 0, need: 30 }], savedPoints: null },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, results)));
+    renderIn('en', <PersonalHome data={{ options, blocks: [], ...rest, ladders: [ladder] }} initialTab="ladders" />);
+    expect(screen.getByText('{{discount_sale}}')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    await waitFor(() => expect(screen.getByText('Chosen: 10%')).toBeTruthy());
+    expect(screen.getByText('Margin kept compared with always giving the highest level: 10 points of the order value.')).toBeTruthy();
+    expect(screen.getByText('Still needed: 0%: 5 of 30 people; 10%: 0 of 30 people; 20%: 0 of 30 people')).toBeTruthy();
+    expect(screen.getAllByText(/against 0%: 20 points/).length).toBe(1);
   });
 });

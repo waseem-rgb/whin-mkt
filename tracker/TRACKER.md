@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 173 of 176 stories done (98%) · To do: 3 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 173
+**Progress:** 173 of 176 stories done (98%) · To do: 2 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 173
 
 ## Modules
 
@@ -389,6 +389,6 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | M26-02 | Next-best-offer with a contextual bandit | Must | L | Done | `story/M26-02-next-best-offer-with-a-contextual-bandit` | 2026-12-11 |
 | M26-03 | Recommendations: collaborative filtering, item embeddings, margin and stock rules | Must | L | Done | `story/M26-03-recommendations-collaborative-filtering-` | 2026-12-11 |
 | M26-04 | Website and app personalisation: banners, product sort, pop-ups | Must | L | Done | `story/M26-04-website-and-app-personalisation-banners-` | 2026-12-11 |
-| M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | To do |  |  |
+| M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | Built | `story/M26-05-smallest-discount-that-still-converts-up` |  |
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | To do |  |  |
 | M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | To do |  |  |
