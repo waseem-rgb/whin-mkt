@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, ColumnChart, DataGrid, EmptyState, FactList, KpiCard, KpiStrip, PageHeader, SegmentedControl, SelectField, StatusChip, TabPanel, Tabs, useToast } from '@whinora/whin-ui';
+import { Button, buttonClass, Card, ColumnChart, DataGrid, EmptyState, FactList, KpiCard, KpiStrip, PageHeader, SegmentedControl, SelectField, StatusChip, TabPanel, Tabs, useToast } from '@whinora/whin-ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -90,7 +90,15 @@ export function AgentsHome(props: { view: AutopilotView; sendTimes: SendTimesOve
 
   return (
     <div className="autopilot-page">
-      <PageHeader title={t('autopilot.title')} subtitle={t('autopilot.subtitle')} />
+      <PageHeader
+        title={t('autopilot.title')}
+        subtitle={t('autopilot.subtitle')}
+        actions={
+          <Link href="/agents/team" className={buttonClass('outline')}>
+            {t('agentTeam.openTeam')}
+          </Link>
+        }
+      />
       <ModeSwitch initial={view.mode} />
       <Tabs id="agents" label={t('autopilot.tab.label')} items={tabs} selected={tab} onSelect={(id) => setTab(id as Tab)} />
 

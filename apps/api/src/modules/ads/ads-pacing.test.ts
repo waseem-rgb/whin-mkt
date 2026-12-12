@@ -95,6 +95,7 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
       await client.query(`UPDATE campaigns.campaigns SET status = 'archived' WHERE id = ANY($1::uuid[])`, [[ids.low, ids.up]]);
       await client.query(`DELETE FROM ads.pacing_settings WHERE tenant_id = $1`, [LOTUS_ID]);
       await client.query(`DELETE FROM ai.agent_settings WHERE tenant_id = $1 AND agent = 'ads'`, [LOTUS_ID]);
+      await client.query(`DELETE FROM agents.policies WHERE tenant_id = $1`, [LOTUS_ID]);
       await client.query(`UPDATE inbox.requests SET status = 'withdrawn' WHERE type IN ('ads.pacing', 'agent.action') AND status = 'awaiting_approval' AND tenant_id = $1`, [LOTUS_ID]);
     });
     app.get(AiProviderHolder).use(new FakeAiProvider());
@@ -164,8 +165,10 @@ describe('Ads pacing by the Ads agent (M13-04)', () => {
     const waiting = await asAdmin(async (client) => (await client.query(`SELECT id, title FROM inbox.requests WHERE type = 'agent.action' AND tenant_id = $1 AND status = 'awaiting_approval' AND title LIKE '%ads.setDailyBudget%'`, [LOTUS_ID])).rows);
     expect(waiting.length).toBeGreaterThanOrEqual(1);
     expect(await budget(ids.r1)).toBe('1000.0000');
-    // "Act within limits" (the Owner sets the agent's autonomy): the agent changes them itself.
+    // "Act within limits" (the Owner sets the agent's autonomy) and the M29-07 policy lets budget
+    // changes act on their own (the default asks): the agent changes them itself.
     await owner.patch('/v1/ai/agents/ads').send({ autonomy: 'limits' }).expect(200);
+    await owner.put('/v1/agents/policies/budget_change').send({ decision: 'auto' }).expect(200);
     const after = (await owner.post('/v1/ads/pacing/check').expect(200)).body;
     expect(after.latestCheck.applied).toBeGreaterThanOrEqual(1);
     expect(mine(after.changes, ids.r1)[0]).toMatchObject({ status: 'applied', madeBy: 'agent', after: '1200' });

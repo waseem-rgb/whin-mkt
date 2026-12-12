@@ -46,3 +46,33 @@
 .autopilot-score + .autopilot-score {
   margin-block-start: var(--sp-3);
 }
+
+/* M29 Agents › Agent team. Tokens and logical properties only. */
+.agent-team-page,
+.agent-team-stack {
+  display: grid;
+  gap: var(--sp-4);
+}
+.agent-team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.agent-team-form {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.agent-team-steps {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+}
+.agent-team-code {
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}

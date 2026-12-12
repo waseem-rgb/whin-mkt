@@ -165,6 +165,7 @@ export class AdsPacingService implements OnModuleInit {
       agentScope: ['ads'],
       permission: 'campaigns:edit',
       kind: 'write',
+      actionType: 'budget_change',
       inputSchema: {
         type: 'object',
         properties: {

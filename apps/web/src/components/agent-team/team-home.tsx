@@ -1,0 +1,38 @@
+'use client';
+
+import { buttonClass, PageHeader, TabPanel, Tabs } from '@whinora/whin-ui';
+import Link from 'next/link';
+import { useState } from 'react';
+import type { MessageKey } from '@/i18n/catalogue';
+import { useI18n } from '@/i18n/i18n-provider';
+import { PoliciesTab } from './policies-tab';
+
+export type TeamProps = { timeZone: string; canConfigure: boolean };
+type Tab = 'policies';
+const TABS: readonly Tab[] = ['policies'];
+
+/**
+ * M29 Agents › Agent team: the agent platform — policies and the kill switch (M29-07). The API
+ * decides who may do what; this page only hides what the person cannot do.
+ */
+export function TeamHome(props: TeamProps & { initialTab?: string }) {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<Tab>(TABS.includes(props.initialTab as Tab) ? (props.initialTab as Tab) : TABS[0]!);
+  return (
+    <div className="agent-team-page">
+      <PageHeader
+        title={t('agentTeam.title')}
+        subtitle={t('agentTeam.subtitle')}
+        actions={
+          <Link href="/agents" className={buttonClass('outline')}>
+            {t('agentTeam.weeklyPlan')}
+          </Link>
+        }
+      />
+      <Tabs id="agent-team" label={t('agentTeam.tab.label')} items={TABS.map((id) => ({ id, label: t(`agentTeam.tab.${id}` as MessageKey) }))} selected={tab} onSelect={(id) => setTab(id as Tab)} />
+      <TabPanel tabsId="agent-team" id="policies" selected={tab === 'policies'}>
+        {tab === 'policies' && <PoliciesTab timeZone={props.timeZone} />}
+      </TabPanel>
+    </div>
+  );
+}

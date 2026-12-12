@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import type { Language } from '../../errors/messages.js';
 import type { Permission } from '../identity/permissions.js';
 import type { CompanyContext } from '../identity/session-context.js';
+import type { ActionType } from './action-policy.js';
 import type { AgentKey } from './agents.js';
 
 export type JsonSchema = {
@@ -47,6 +48,11 @@ export type AgentTool<Input = Record<string, unknown>> = {
   permission: Permission;
   /** read: looks things up (no side effects). write: changes data, contacts customers or spends; obeys autonomy. */
   kind: 'read' | 'write';
+  /**
+   * M29-07: what kind of action it is, for the company's policy (auto / ask / never). Default:
+   * reads "read"; writes "send" or "spend" by their limits, else "data_change".
+   */
+  actionType?: ActionType;
   inputSchema: JsonSchema;
   outputSchema?: JsonSchema;
   /** The most one call may send or spend. Enforced by the runtime, whatever the model asks. */
@@ -77,6 +83,11 @@ export class ToolRegistry {
 
   get(name: string): AgentTool | undefined {
     return this.tools.get(name);
+  }
+
+  /** M29-08: every registered tool (the tool catalogue). */
+  all(): AgentTool[] {
+    return [...this.tools.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   forAgent(agent: AgentKey): AgentTool[] {
