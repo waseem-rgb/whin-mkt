@@ -89,6 +89,8 @@ export type Lift = { diff: number; low: number; high: number; relative: number |
  */
 export function liftOf(control: ArmFigures, arm: ArmFigures, confidence = 0.95): Lift | null {
   if (control.n <= 0 || arm.n <= 0) return null;
+  // Fix round 1: never more successes than trials (a rate above 100 % gives NaN intervals).
+  if (control.x > control.n || arm.x > arm.n) return liftOf({ ...control, x: Math.min(control.x, control.n) }, { ...arm, x: Math.min(arm.x, arm.n) }, confidence);
   const z = normalQuantile(1 - (1 - confidence) / 2);
   const p0 = control.x / control.n;
   const p1 = arm.x / arm.n;
@@ -123,8 +125,31 @@ export function msprtP(control: ArmFigures, arm: ArmFigures, tau2 = MSPRT_TAU2):
 
 export type Bayes = { probBest: Record<string, number>; expectedLoss: Record<string, number>; liftLow: Record<string, number>; liftHigh: Record<string, number> };
 
+/**
+ * Fix round 1 (WD-391): the draws are seeded, so the same figures always give the same answer; the
+ * answers are kept (the newest BAYES_KEPT per process) and a page listing many tests — most of them
+ * finished, their figures unchanged — does not draw again. The results are identical.
+ */
+const BAYES_KEPT = 1000;
+const bayesKept = new Map<string, Bayes>();
+const copyBayes = (b: Bayes): Bayes => ({ probBest: { ...b.probBest }, expectedLoss: { ...b.expectedLoss }, liftLow: { ...b.liftLow }, liftHigh: { ...b.liftHigh } });
+
 /** Beta posteriors (uniform prior): each arm's probability to be best, expected loss and relative-lift interval vs the first arm. */
 export function bayesOf(arms: readonly ArmFigures[], seed: string, draws = DRAWS): Bayes {
+  const key = `${seed}|${draws}|${arms.map((arm) => `${arm.label}:${arm.n}:${arm.x}`).join(',')}`;
+  const kept = bayesKept.get(key);
+  if (kept) {
+    bayesKept.delete(key);
+    bayesKept.set(key, kept);
+    return copyBayes(kept);
+  }
+  const out = drawBayes(arms, seed, draws);
+  bayesKept.set(key, copyBayes(out));
+  if (bayesKept.size > BAYES_KEPT) bayesKept.delete(bayesKept.keys().next().value!);
+  return out;
+}
+
+export function drawBayes(arms: readonly ArmFigures[], seed: string, draws: number): Bayes {
   const random = seeded(Array.from(seed).reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0, 7));
   const wins = new Map(arms.map((arm) => [arm.label, 0]));
   const loss = new Map(arms.map((arm) => [arm.label, 0]));

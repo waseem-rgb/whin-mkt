@@ -17,7 +17,7 @@ import { ApiError } from '../../errors/api-error.js';
 import { ContactEventsService } from '../contacts/contact-events.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import { checkLimits } from '../identity/request-limits.js';
-import { FormsPublicService, type ViaResult } from '../leads/forms-public.service.js';
+import { FormsPublicService, type ViaFound, type ViaResult } from '../leads/forms-public.service.js';
 import { hostOf } from './page-domains.js';
 import { pageFormIds, type PageDocument, SLUG } from './page-blocks.js';
 import { dayOf } from './pages.service.js';
@@ -34,8 +34,14 @@ type Visit = { ip: string | null; userAgent: string | null; count: boolean };
 export type PageTests = {
   /** The page a visitor of this page's address gets while a test runs (or the applied winner); arm −1: not counted. */
   route(client: pg.PoolClient, pageId: string, visitor: string): Promise<{ testId: string; arm: number; pageId: string } | null>;
-  seen(client: pg.PoolClient, testId: string, arm: number, now: Date): Promise<void>;
-  converted(client: pg.PoolClient, pageId: string, now: Date): Promise<void>;
+  /**
+   * Fix round 1 (WD-391): a counted view of this page — an exposure of the test arm it is, when the
+   * visitor belongs to that arm (routed from the first address, or come straight to the arm's page);
+   * at most once per visitor and test a day.
+   */
+  seen(client: pg.PoolClient, pageId: string, visitor: string, now: Date): Promise<void>;
+  /** A form answer on this page — a conversion only for a visitor of that arm, once per visitor and test a day. */
+  converted(client: pg.PoolClient, pageId: string, visitor: string | null, now: Date): Promise<void>;
 };
 /** M27-02: a landing-page visitor for page tests — a hash of the address and the browser (nothing stored about them). */
 export function visitorKey(ip: string | null, userAgent: string | null): string {
@@ -110,12 +116,15 @@ export class PagesPublicService implements OnModuleInit {
       const routed = await this.tests.route(client, first.id, visitorKey(visit.ip, visit.userAgent));
       if (!routed) return first;
       const other = routed.pageId === first.id ? first : ((await client.query<{ id: string; html: string; csp: string }>(`${sql}p.id = $1`, [routed.pageId])).rows[0] ?? first);
-      if (counted && other.id === routed.pageId) await this.tests.seen(client, routed.testId, routed.arm, now);
       return other;
     });
     if (!page) throw ApiError.notFound();
-    if (visit.count && !(visit.userAgent && BOT.test(visit.userAgent)) && (await this.withinLimit(`page-view:ip:${visit.ip ?? 'unknown'}`, 120))) {
-      await this.database.inTenant(tenantId, (client) => this.bump(client, 'page', page.id, now, 'views'));
+    // Views and page-test exposures are counted only within the per-address limit (a flood is not counted).
+    if (counted && (await this.withinLimit(`page-view:ip:${visit.ip ?? 'unknown'}`, 120))) {
+      await this.database.inTenant(tenantId, async (client) => {
+        await this.bump(client, 'page', page.id, now, 'views');
+        if (this.tests) await this.tests.seen(client, page.id, visitorKey(visit.ip, visit.userAgent), now);
+      });
     }
     return { html: page.html, csp: page.csp };
   }
@@ -253,7 +262,7 @@ export class PagesPublicService implements OnModuleInit {
    * A form answer that names a landing page (lp_<key>) or a pop-up variant (pu_<id>_<a|b>) of the
    * same brand: the source and what happens after the lead is in. Anything else is ignored.
    */
-  async resolveVia(client: pg.PoolClient, found: { tenantId: string; brandId: string; formId: string }, via: string, now: Date): Promise<ViaResult | null> {
+  async resolveVia(client: pg.PoolClient, found: ViaFound, via: string, now: Date): Promise<ViaResult | null> {
     if (via.startsWith('lp_')) {
       const { rows } = await client.query<{ id: string; name: string; live_version: number; document: PageDocument }>(
         `SELECT p.id, p.name, p.live_version, v.document FROM pages.pages p JOIN pages.versions v ON v.page_id = p.id AND v.version = p.live_version
@@ -269,7 +278,7 @@ export class PagesPublicService implements OnModuleInit {
         after: async (inner, outcome) => {
           await this.bump(inner, 'page', page.id, now, 'conversions');
           // M27-02: a form answer on a page of a running page test counts for its arm.
-          if (this.tests) await this.tests.converted(inner, page.id, now);
+          if (this.tests) await this.tests.converted(inner, page.id, found.visitor ? visitorKey(found.visitor.ip, found.visitor.userAgent) : null, now);
           if (outcome.contactId) await this.events.record(inner, { contactId: outcome.contactId, type: 'page_visit', occurredAt: now, summary: { page: page.name.slice(0, 120), /* M09-02 */ pageId: page.id, version: page.live_version }, source: 'landing_page' });
         },
       };
