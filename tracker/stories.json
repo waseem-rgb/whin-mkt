@@ -4826,7 +4826,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M28-08-intervals-for-change-and-roi",
    "startedAt": "2026-12-12",

@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 1 · Done: 200
+**Progress:** 200 of 201 stories done (100%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 200
 
 ## Modules
 
@@ -440,4 +440,4 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | Done | `fix/M28-05-range-free-payback-and-fuller-costs-tab` | 2026-12-12 |
 | M28-06 | Offline conversions matched back | Must | L | Done | `fix/M28-06-offline-consent-and-erasure` | 2026-12-12 |
 | M28-07 | One-click CFO report | Must | L | Done | `fix/M28-07-own-revenue-and-finance-cap-note` | 2026-12-12 |
-| M28-08 | Budget simulator from the mix model | Must | M | Fixing | `fix/M28-08-intervals-for-change-and-roi` | 2026-12-12 |
+| M28-08 | Budget simulator from the mix model | Must | M | Built | `fix/M28-08-intervals-for-change-and-roi` | 2026-12-12 |
