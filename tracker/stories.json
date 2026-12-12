@@ -378,7 +378,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "An agent platform the company can trust to act: a policy engine (auto / ask / never per action type and spend) checked in the API on every agent action on top of modes, role limits and approval limits; every agent action a typed tool with a planner → executor → reviewer loop where each step is logged with its reason, inputs, outputs, approver and undo; a simulation (dry-run) mode that shows exactly what a run would do and sends and spends nothing; per-company memory of brand, goals and past learnings with a context builder over the company's own data (erasable, no personal data). On it: Campaign, Optimisation, Research, Data hygiene and Support-to-marketing agents, then the AI CMO, goal-seeking, the festival engine, ops autopilot, meeting-to-campaign, playbooks and an evaluation harness. Practice ads and mock research sources only; no paid services; every send through the Compliance guard and the Send Governor.",
-   "status": "Not started",
+   "status": "Building",
    "review": "docs/reviews/M29-review.md",
    "handTest": "docs/testing/M29-agents-2.md",
    "closedAt": null
@@ -4859,14 +4859,14 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "To do",
+   "status": "In progress",
    "owner": "",
-   "branch": "",
-   "startedAt": null,
+   "branch": "story/M29-07-policy-engine-for-every-agent-action",
+   "startedAt": "2026-12-12",
    "builtAt": null,
    "doneAt": null,
    "commit": "",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack."
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md §3.4, §7), keeping the current stack. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26, M27, M28 closed (--force)."
   },
   {
    "id": "M29-08",
