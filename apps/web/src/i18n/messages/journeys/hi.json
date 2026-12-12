@@ -491,5 +491,6 @@
   "journeys.prediction.nextPurchase.due30": "30 दिनों के भीतर",
   "journeys.prediction.nextPurchase.overdue": "देर हो चुकी",
   "journeys.editor.personalFallbacks": "यह टेम्पलेट निजी वेरिएबल ({{block_…}}, {{offer_…}}, {{reco_top}}, {{discount_…}}, {{live_…}}) इस्तेमाल करता है। जर्नी ईमेल निजीकृत नहीं होते: हर वेरिएबल अपने फ़ॉलबैक के साथ (या खाली) भेजा जाता है।",
-  "journeys.editor.personalFallbacksTitle": "निजी वेरिएबल यहाँ नहीं भरे जाते"
+  "journeys.editor.personalFallbacksTitle": "निजी वेरिएबल यहाँ नहीं भरे जाते",
+  "journeys.outcome.otherArm": "टेस्ट के दूसरे संस्करण में"
 }

@@ -48,7 +48,12 @@ export type JourneyRow = {
 };
 type EventRow = { id: string; source: string; source_id: string; type: string; contact_id: string | null; email: string | null; data: Record<string, unknown>; occurred_at: Date };
 export type StepRow = { id: string; enrolment_id: string; journey_id: string; version: number; node_id: string; node_type: string; status: string; due_at: Date; attempts: number; detail: Record<string, unknown> };
-export type EnrolOutcome = 'enrolled' | 'already_in' | 'not_again' | 'too_soon' | 'contact_not_active' | 'not_brand_contact' | 'no_contact';
+export type EnrolOutcome = 'enrolled' | 'already_in' | 'not_again' | 'too_soon' | 'contact_not_active' | 'not_brand_contact' | 'no_contact' | /* M27-02 */ 'other_arm';
+/** M27-02: journey tests (the Experiments module plugs in; no import of it here). */
+export type JourneyTests = {
+  route(client: pg.PoolClient, journeyId: string, contactId: string): Promise<{ testId: string; arm: number; own: boolean } | null>;
+  exposed(client: pg.PoolClient, testId: string, arm: number, contactId: string, now: Date): Promise<void>;
+};
 export type TickResult = { events: number; enrolled: number; steps: number };
 
 @Injectable()
@@ -56,6 +61,12 @@ export class JourneyEngine implements OnModuleInit {
   private readonly logger = new Logger('Journeys');
   /** Published versions never change: their definitions are kept here. */
   private readonly definitions = new Map<string, Definition>();
+  private tests: JourneyTests | null = null;
+
+  /** M27-02: a running journey test enters each person only in their own arm. */
+  useTests(tests: JourneyTests): void {
+    this.tests = tests;
+  }
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -144,6 +155,9 @@ export class JourneyEngine implements OnModuleInit {
     const contact = (await client.query<{ brand_ids: string[]; status: string; erased_at: Date | null; merged_into: string | null; display_name: string }>('SELECT brand_ids, status, erased_at, merged_into, display_name FROM contacts.contacts WHERE id = $1', [contactId])).rows[0];
     if (!contact || contact.status !== 'active' || contact.erased_at || contact.merged_into) return log('contact_not_active');
     if (!contact.brand_ids.includes(journey.brand_id)) return log('not_brand_contact');
+    // M27-02: in a running journey test the person enters only their own arm's journey.
+    const routed = this.tests ? await this.tests.route(client, journey.id, contactId) : null;
+    if (routed && !routed.own) return log('other_arm');
     const past = (await client.query<{ active: number; total: number; last: Date | null }>(
       `SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total, max(entered_at) AS last FROM journeys.enrolments WHERE journey_id = $1 AND contact_id = $2`,
       [journey.id, contactId],
@@ -169,6 +183,7 @@ export class JourneyEngine implements OnModuleInit {
       record: { type: 'journey_enrolment', id, label: journey.name },
       after: { journeyId: journey.id, version, contactId, source: input.source },
     });
+    if (routed) await this.tests!.exposed(client, routed.testId, routed.arm, contactId, input.now);
     return log('enrolled', id);
   }
 

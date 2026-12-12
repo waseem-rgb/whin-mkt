@@ -7,6 +7,12 @@ import { GOVERNOR_MESSAGES } from '../channels/governor-messages.js';
 const GUARD_MESSAGES = {
   // M20-11: the Send Governor's reasons.
   ...GOVERNOR_MESSAGES,
+  // M27-05: an always-on holdout group.
+  holdout: {
+    en: 'This person is in the holdout group: they get no marketing messages while it is on, so the company can see what marketing adds.',
+    ar: 'هذا الشخص في المجموعة المستبعدة: لا يتلقى رسائل تسويقية ما دامت مفعّلة، لتعرف الشركة ما يضيفه التسويق.',
+    hi: 'यह व्यक्ति होल्डआउट ग्रुप में है: इसके चालू रहते इसे कोई मार्केटिंग संदेश नहीं मिलता, ताकि कंपनी देख सके कि मार्केटिंग क्या जोड़ती है।',
+  },
   recipient_inactive: {
     en: 'This person is no longer an active contact (archived, merged or erased).',
     ar: 'لم يعد هذا الشخص جهة اتصال نشطة (مؤرشف أو مدمج أو محذوف).',

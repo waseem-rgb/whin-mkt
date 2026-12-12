@@ -1,4 +1,6 @@
 // M04-01, M04-04, M04-06: what the campaign screens share — types, status tones and message keys.
+import type { Assessment, Guardrail, Method } from './experiments';
+export type FactorLevel = { value: string; n: number; x: number; rate: number | null };
 import type { Hue, Tone } from '@whinora/whin-ui';
 import type { MessageKey } from '@/i18n/catalogue';
 import { keyPart } from './plans';
@@ -188,7 +190,7 @@ export const MESSAGING_CHANNEL: Partial<Record<ActivityType, string>> = { email:
 
 // ------------------------------------------------------------ M04-05: A/B tests
 
-export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer'] as const;
+export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer', /* M27-02 */ 'multivariate'] as const;
 export type AbVariable = (typeof AB_VARIABLES)[number];
 export const AB_CHANNELS = ['email', 'whatsapp', 'sms', 'push'] as const;
 export type AbChannel = (typeof AB_CHANNELS)[number];
@@ -203,10 +205,30 @@ export const AB_TONE: Record<AbStatus, Tone> = { draft: 'neutral', scheduled: 'i
 export const NO_OPEN_CHANNELS: readonly string[] = ['whatsapp', 'sms'];
 /** Email has a subject line, push a title. */
 export const SUBJECT_CHANNELS: readonly string[] = ['email', 'push'];
-export const LETTERS = ['A', 'B', 'C', 'D'] as const;
+export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'] as const;
 export const abStatusKey = (status: string) => `campaigns.ab.status.${keyPart(status)}` as MessageKey;
 
-export type AbResult = { label: string; sent: number; opens: number | null; clicks: number; orders: number; rate: string | null; openRate: string | null; clickRate: string | null; orderRate: string | null };
+export type AbResult = {
+  label: string;
+  sent: number;
+  opens: number | null;
+  clicks: number;
+  orders: number;
+  rate: string | null;
+  openRate: string | null;
+  clickRate: string | null;
+  orderRate: string | null;
+  /** M27-01: a real test's figures are measured from its own messages. */
+  measured?: boolean;
+  delivered?: number;
+  unsubscribes?: number;
+  queued?: number;
+  skipped?: number;
+  failed?: number;
+};
+/** M27-01: real (every message really goes) or practice (nothing is sent). */
+export type AbDelivery = 'real' | 'practice';
+export const AB_DELIVERIES: readonly AbDelivery[] = ['real', 'practice'];
 export type AbVariant = { label: string; share: string; subject: string; content: string; offer: string; sendAt: string | null; plannedSize: number | null; result: AbResult | null };
 export type AbAnalysis =
   | { kind: 'no_data' }
@@ -229,13 +251,24 @@ export type AbTest = {
   lastSendAt: string;
   decideAt: string;
   status: AbStatus;
+  delivery: AbDelivery;
+  /** M27-03: how the test is judged, its planned people per variant and what the numbers say. */
+  method: Method;
+  plannedPerVariant: number | null;
+  /** M27-04: a bandit sends in waves, each later wave by the results so far. */
+  bandit: boolean;
+  banditSteps: import('./experiments').BanditStep[] | null;
+  assessment: Assessment | null;
+  guardrail: Guardrail['code'] | null;
+  /** M27-02: a multivariate test's results per factor. */
+  factors: { subject: FactorLevel[]; content: FactorLevel[] } | null;
   audience: number | null;
   groups: { test: number; perVariant: number[]; rest: number } | null;
   variants: AbVariant[];
-  results: { source: 'mock' | 'hand' | null; at: string | null } | null;
+  results: { source: 'mock' | 'hand' | 'measured' | null; at: string | null } | null;
   analysis: AbAnalysis;
-  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a'; p: number | null; decidedAt: string; by: string | null } | null;
-  restStep: { at: string; count: number | null; recorded: true } | null;
+  winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a' | 'early' | 'bandit'; p: number | null; decidedAt: string; by: string | null } | null;
+  restStep: { at: string; count: number | null; recorded: boolean; progress?: { queued: number; sent: number; skipped: number; failed: number } | null } | null;
   inboxRequestId: string | null;
   /** M04 system test (MF4): started, but the campaign is not Running: the winner waits. */
   waitsForCampaign?: boolean;

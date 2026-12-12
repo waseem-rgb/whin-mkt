@@ -1,6 +1,10 @@
 'use client';
 
-import { Button, Card, ConfirmDialog, DateField, EmptyState, ErrorState, FactList, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
+import { AssessmentView } from '@/components/experiments/assessment-view';
+import { BanditSteps } from '@/components/experiments/bandit-steps';
+import { TestIdeasButton } from '@/components/experiments/test-ideas';
+import { METHODS, type Method, type TestIdea } from '@/lib/experiments';
+import { Button, Card, CheckboxField, ConfirmDialog, DateField, EmptyState, ErrorState, FactList, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
 import { VariantResults } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -15,7 +19,9 @@ import {
   AB_METRICS,
   AB_TONE,
   AB_VARIABLES,
+  AB_DELIVERIES,
   type AbChannel,
+  type AbDelivery,
   type AbFallback,
   type AbMetric,
   type AbTest,
@@ -55,11 +61,20 @@ function variantError(errors: Record<string, string>, index: number, field: stri
 }
 
 /** The field a test varies, per variable. */
-const TESTED: Record<AbVariable, 'subject' | 'content' | 'offer' | 'sendAt'> = { subject: 'subject', content: 'content', offer: 'offer', send_time: 'sendAt' };
+const TESTED: Record<AbVariable, 'subject' | 'content' | 'offer' | 'sendAt'> = { subject: 'subject', content: 'content', offer: 'offer', send_time: 'sendAt', /* M27-02: both, per cell */ multivariate: 'subject' };
+/** M27-02: the variable's label (multivariate has its own words). */
+const variableKey = (v: AbVariable) => (v === 'multivariate' ? 'experiments.ab.variable.multivariate' : (`campaigns.ab.variable.${v === 'send_time' ? 'sendTime' : v}` as const));
+/** M27-02: the cells of a multivariate test, every subject with every content, split evenly. */
+export function gridOf(subjects: string[], contents: string[]): { share: string; subject: string; content: string }[] {
+  const cells = subjects.flatMap((subject) => contents.map((content) => ({ subject, content })));
+  const shares = evenShares(cells.length);
+  return cells.map((cell, index) => ({ ...cell, share: shares[index]! }));
+}
 
 /** What a variant says, for its row: the tested thing. */
 function variantTitle(t: Translate, test: AbTest, v: AbVariant): string {
   if (test.variable === 'send_time') return v.sendAt ? localTimeText(t, v.sendAt) : '–';
+  if (test.variable === 'multivariate') return `${v.subject} · ${v.content.slice(0, 40)}${v.content.length > 40 ? '…' : ''}`;
   return (test.variable === 'subject' ? v.subject : test.variable === 'offer' ? v.offer : v.content) || '–';
 }
 
@@ -90,6 +105,8 @@ export function CampaignAbTests(props: { campaignId: string }) {
   const [page, setPage] = useState<AbTestsPage | null | 'error'>(null);
   const [reload, setReload] = useState(0);
   const [editing, setEditing] = useState<AbTest | 'new' | null>(null);
+  // M27-06: "Use this idea" opens a new Draft filled from the idea (the person saves and starts it).
+  const [idea, setIdea] = useState<TestIdea | null>(null);
   const [entering, setEntering] = useState<AbTest | null>(null);
   const [picking, setPicking] = useState<AbTest | null>(null);
   const [cancelling, setCancelling] = useState<AbTest | null>(null);
@@ -129,13 +146,23 @@ export function CampaignAbTests(props: { campaignId: string }) {
       title={t('campaigns.tab.abTests')}
       actions={
         page.can.create ? (
-          <Button variant="primary" icon="add" onClick={() => setEditing('new')}>
+          <Button variant="primary" icon="add" onClick={() => { setIdea(null); setEditing('new'); }}>
             {t('campaigns.ab.add')}
           </Button>
         ) : undefined
       }
     >
       <p className="campaign-banner campaign-banner-info">{t('campaigns.ab.mockBanner')}</p>
+      {page.can.create && (
+        <TestIdeasButton
+          campaignId={page.campaign.id}
+          canUse={(i) => i.kind !== 'journey' && i.kind !== 'page'}
+          onUse={(i) => {
+            setIdea(i);
+            setEditing('new');
+          }}
+        />
+      )}
       {page.items.length === 0 ? (
         <EmptyState icon="empty" title={t('campaigns.abTests.emptyTitle')} text={t('campaigns.abTests.emptyText')} />
       ) : (
@@ -157,7 +184,7 @@ export function CampaignAbTests(props: { campaignId: string }) {
           ))}
         </div>
       )}
-      {editing !== null && <AbTestSheet key={editing === 'new' ? 'new' : editing.id} page={page} test={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={(saved, created) => done(t(created ? 'campaigns.ab.toast.added' : 'campaigns.ab.toast.updated'), saved.reapproval)} />}
+      {editing !== null && <AbTestSheet key={editing === 'new' ? `new-${idea?.hypothesis ?? ''}` : editing.id} page={page} test={editing === 'new' ? null : editing} idea={editing === 'new' ? idea : null} onClose={() => setEditing(null)} onSaved={(saved, created) => done(t(created ? 'campaigns.ab.toast.added' : 'campaigns.ab.toast.updated'), saved.reapproval)} />}
       {entering && <ResultsDialog page={page} test={entering} onClose={() => setEntering(null)} onSaved={() => done(t('campaigns.ab.toast.results'))} />}
       {picking && <PickDialog page={page} test={picking} grouping={grouping} onClose={() => setPicking(null)} onSaved={() => done(t('campaigns.ab.toast.picked'))} />}
       <ConfirmDialog
@@ -199,6 +226,11 @@ function AbTestCard(props: {
           ...(r.opens !== null ? [t('campaigns.ab.fig.opened', { n: number(r.opens) })] : []),
           t('campaigns.ab.fig.clicked', { n: number(r.clicks) }),
           t('campaigns.ab.fig.ordered', { n: number(r.orders) }),
+          // M27-01: a real test's own messages: unsubscribes, and who the checks held back or is still waiting.
+          ...(r.measured && r.unsubscribes ? [t('experiments.ab.fig.unsubscribed', { n: number(r.unsubscribes) })] : []),
+          ...(r.measured && r.skipped ? [t('experiments.ab.fig.skipped', { n: number(r.skipped) })] : []),
+          ...(r.measured && r.queued ? [t('experiments.ab.fig.waiting', { n: number(r.queued) })] : []),
+          ...(r.measured && r.failed ? [t('experiments.ab.fig.failed', { n: number(r.failed) })] : []),
         ].join(' · ')
       : v.plannedSize !== null
         ? t('campaigns.ab.fig.planned', { n: number(v.plannedSize), share: v.share })
@@ -213,7 +245,7 @@ function AbTestCard(props: {
       mark: test.winner?.label === v.label ? ('winner' as const) : live && leader === v.label ? ('leader' as const) : null,
     };
   });
-  const reason = test.winner ? t(`campaigns.ab.reason.${test.winner.reason === 'fallback_best' ? 'fallbackBest' : test.winner.reason === 'fallback_keep_a' ? 'fallbackKeepA' : test.winner.reason}` as const, { name: test.winner.by ?? '' }) : null;
+  const reason = test.winner?.reason === 'early' ? t('experiments.ab.reasonEarly') : test.winner?.reason === 'bandit' ? t('experiments.bandit.reason') : test.winner ? t(`campaigns.ab.reason.${test.winner.reason === 'fallback_best' ? 'fallbackBest' : test.winner.reason === 'fallback_keep_a' ? 'fallbackKeepA' : test.winner.reason}` as const, { name: test.winner.by ?? '' }) : null;
 
   return (
     <section className="ab-test" aria-labelledby={`ab-${test.id}`}>
@@ -222,12 +254,15 @@ function AbTestCard(props: {
           <bdi>{test.name}</bdi>
         </h3>
         <StatusChip tone={AB_TONE[test.status]}>{t(abStatusKey(test.status))}</StatusChip>
-        {test.results && <StatusChip tone="neutral" icon="info">{t(test.results.source === 'hand' ? 'campaigns.ab.source.hand' : 'campaigns.ab.source.mock')}</StatusChip>}
+        <StatusChip tone={test.delivery === 'real' ? 'info' : 'neutral'} icon={test.delivery === 'real' ? 'mail' : 'info'}>
+          {t(test.delivery === 'real' ? 'experiments.ab.chip.real' : 'experiments.ab.chip.practice')}
+        </StatusChip>
+        {test.results && <StatusChip tone="neutral" icon="info">{t(test.results.source === 'measured' ? 'experiments.ab.source.measured' : test.results.source === 'hand' ? 'campaigns.ab.source.hand' : 'campaigns.ab.source.mock')}</StatusChip>}
       </div>
       <FactList
         className="ab-facts"
         facts={[
-          { id: 'variable', label: t('campaigns.ab.field.variable'), value: t(`campaigns.ab.variable.${test.variable === 'send_time' ? 'sendTime' : test.variable}` as const) },
+          { id: 'variable', label: t('campaigns.ab.field.variable'), value: t(variableKey(test.variable)) },
           { id: 'channel', label: t('campaigns.ab.field.channel'), value: t(channelKey(test.channel)) },
           { id: 'activity', label: t('campaigns.ab.field.activity'), value: test.activity ? <bdi>{test.activity.name}</bdi> : t('campaigns.none') },
           { id: 'metric', label: t('campaigns.ab.field.metric'), value: t(`campaigns.ab.metric.${test.metric}` as const) },
@@ -240,6 +275,8 @@ function AbTestCard(props: {
           { id: 'start', label: t('campaigns.ab.field.starts'), value: localTimeText(t, test.startsAt) },
           { id: 'wait', label: t('campaigns.ab.field.wait'), value: t('campaigns.ab.waitUntil', { hours: String(test.waitHours), at: localTimeText(t, test.decideAt) }) },
           { id: 'fallback', label: t('campaigns.ab.field.fallback'), value: t(`campaigns.ab.fallback.${test.fallback === 'ask_person' ? 'askPerson' : test.fallback === 'pick_best' ? 'pickBest' : 'keepA'}` as const) },
+          // M27-03: how the test is judged.
+          { id: 'method', label: t('experiments.field.method'), value: test.bandit ? t('experiments.bandit.mode') : test.plannedPerVariant ? `${t(`experiments.method.${test.method}` as const)} · ${t('experiments.ab.planned', { n: number(test.plannedPerVariant) })}` : t(`experiments.method.${test.method}` as const) },
         ]}
       />
       {test.variable !== 'content' && test.variants[0] && (
@@ -248,12 +285,33 @@ function AbTestCard(props: {
         </p>
       )}
       <VariantResults label={t('campaigns.ab.resultsLabel', { name: test.name })} rows={rows} winnerText={t('campaigns.ab.winner')} leaderText={t('campaigns.ab.ahead')} />
+      {test.factors && (
+        <table className="experiments-table">
+          <caption className="campaign-muted">{t('experiments.ab.factors')}</caption>
+          <tbody>
+            {(['subject', 'content'] as const).map((factor) =>
+              test.factors![factor].map((level, index) => (
+                <tr key={`${factor}-${index}`}>
+                  <th scope="row">
+                    {t(factor === 'subject' ? 'experiments.ab.factorSubject' : 'experiments.ab.factorContent')} · <bdi>{level.value.slice(0, 60)}</bdi>
+                  </th>
+                  <td className="experiments-number">{`${number(level.x)} / ${number(level.n)}`}</td>
+                  <td className="experiments-number">{level.rate === null ? '–' : `${(Math.round(level.rate * 1000) / 10).toFixed(1)}%`}</td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      )}
       {test.status !== 'draft' && test.status !== 'scheduled' && test.status !== 'cancelled' && (
         <p className={test.analysis.kind === 'winner' ? 'campaign-banner campaign-banner-info ab-note' : 'campaign-banner ab-note'} role="status">
           <strong>{significanceNote(t, test, grouping)}</strong>
           {detail && <span className="campaign-muted ab-detail">{detail}</span>}
         </p>
       )}
+      {test.assessment && test.status !== 'draft' && test.status !== 'scheduled' && test.status !== 'cancelled' && <AssessmentView assessment={test.assessment} bandit={test.bandit} />}
+      {test.banditSteps && <BanditSteps steps={test.banditSteps} labels={test.variants.map((v) => v.label)} />}
+      {test.guardrail && test.status === 'needs_decision' && <p className="campaign-banner">{t('experiments.ab.guardrailStopped')}</p>}
       {test.status === 'needs_decision' && (
         <p className="campaign-banner">
           {t('campaigns.ab.needsDecision')}
@@ -271,7 +329,20 @@ function AbTestCard(props: {
           <p className="ab-winner-line">
             <strong>{t('campaigns.ab.winnerIs', { label: test.winner.label })}</strong> {reason}
           </p>
-          {test.restStep && (
+          {test.restStep && !test.restStep.recorded && (
+            <p className="campaign-muted">
+              <StatusChip tone="info" icon="mail">{t('experiments.ab.restRealChip')}</StatusChip>{' '}
+              {t('experiments.ab.restReal', {
+                label: test.winner.label,
+                n: number(test.restStep.count ?? 0),
+                at: localTimeText(t, test.restStep.at),
+                sent: number(test.restStep.progress?.sent ?? 0),
+                queued: number(test.restStep.progress?.queued ?? 0),
+                skipped: number((test.restStep.progress?.skipped ?? 0) + (test.restStep.progress?.failed ?? 0)),
+              })}
+            </p>
+          )}
+          {test.restStep?.recorded && (
             <p className="campaign-muted">
               <StatusChip tone="neutral" icon="clock">{t('campaigns.ab.recorded')}</StatusChip>{' '}
               {t(test.activity ? 'campaigns.ab.restOnActivity' : 'campaigns.ab.rest', { label: test.winner.label, n: number(test.restStep.count ?? 0), at: localTimeText(t, test.restStep.at), activity: test.activity?.name ?? '' })}
@@ -333,6 +404,14 @@ type Draft = {
   testPercent: string;
   waitHours: string;
   fallback: AbFallback;
+  delivery: AbDelivery;
+  method: Method;
+  planned: string;
+  /** M27-04 */
+  bandit: boolean;
+  /** M27-02: a multivariate test's subjects and contents (the cells are every combination). */
+  mvSubjects: string[];
+  mvContents: string[];
   startDate: string;
   startTime: string;
   subject: string;
@@ -354,6 +433,12 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
       testPercent: test.testPercent,
       waitHours: String(test.waitHours),
       fallback: test.fallback,
+      delivery: test.delivery,
+      method: test.method,
+      planned: test.plannedPerVariant ? String(test.plannedPerVariant) : '',
+      bandit: test.bandit,
+      mvSubjects: test.variable === 'multivariate' ? [...new Set(test.variants.map((v) => v.subject))] : ['', ''],
+      mvContents: test.variable === 'multivariate' ? [...new Set(test.variants.map((v) => v.content))] : ['', ''],
       startDate: test.startsAt.slice(0, 10),
       startTime: test.startsAt.slice(11, 16),
       subject: first.subject,
@@ -376,12 +461,39 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
     testPercent: '20',
     waitHours: '4',
     fallback: 'ask_person',
+    // M27-01: new tests send for real (push only in practice).
+    delivery: channel === 'push' ? 'practice' : 'real',
+    method: 'fixed',
+    planned: '',
+    bandit: false,
+    mvSubjects: ['', ''],
+    mvContents: ['', ''],
     startDate: day,
     startTime: '11:00',
     subject: '',
     content: '',
     offer: '',
     variants: evenShares(2).map((share) => ({ share, value: '', date: day, time: '11:00' })),
+  };
+}
+
+/** M27-06: a new Draft filled from a test idea: what to test, the channel, the metric and the versions. */
+function withIdea(draft: Draft, idea: TestIdea | null, page: AbTestsPage): Draft {
+  if (!idea || idea.kind === 'journey' || idea.kind === 'page') return draft;
+  const variable = idea.kind as AbVariable;
+  const channel = idea.channel && page.campaign.channels.includes(idea.channel) && (AB_CHANNELS as readonly string[]).includes(idea.channel) ? (idea.channel as AbChannel) : draft.channel;
+  const values = idea.variants.slice(0, 4);
+  const times = values.map((value) => (/^\d{2}:\d{2}$/.test(value) ? value : ''));
+  return {
+    ...draft,
+    name: idea.hypothesis.slice(0, 120),
+    variable,
+    channel,
+    metric: idea.metric === 'open' && NO_OPEN_CHANNELS.includes(channel) ? 'click' : idea.metric,
+    variants:
+      variable === 'multivariate'
+        ? draft.variants
+        : evenShares(Math.max(2, values.length)).map((share, index) => ({ share, value: variable === 'send_time' ? '' : (values[index] ?? ''), date: draft.startDate, time: variable === 'send_time' ? times[index] || '11:00' : '11:00' })),
   };
 }
 
@@ -398,8 +510,15 @@ function bodyOf(d: Draft) {
     testPercent: d.testPercent.trim(),
     waitHours: /^\d{1,3}$/.test(d.waitHours.trim()) ? Number(d.waitHours.trim()) : -1,
     fallback: d.fallback,
+    delivery: d.delivery,
+    method: d.method,
+    bandit: d.bandit && d.delivery === 'real',
+    plannedPerVariant: d.method !== 'fixed' || d.planned.trim() === '' ? null : /^\d{1,8}$/.test(d.planned.trim()) ? Number(d.planned.trim()) : -1,
     startsAt: d.variable === 'send_time' || (d.activityId && !d.startDate) ? null : `${d.startDate}T${d.startTime}`,
-    variants: d.variants.map((v) => ({
+    variants:
+      d.variable === 'multivariate'
+        ? gridOf(d.mvSubjects, d.mvContents).map((cell) => ({ ...cell, offer: '', sendAt: null }))
+        : d.variants.map((v) => ({
       share: v.share.trim(),
       subject: subjects ? (key === 'subject' ? v.value : d.subject) : '',
       content: key === 'content' ? v.value : d.content,
@@ -411,11 +530,11 @@ function bodyOf(d: Draft) {
 
 type Details = { quietHours?: { label: string | null; message: string }[]; contentChecks?: { label: string; code: string; term: string }[] };
 
-function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: () => void; onSaved: (test: AbTest, created: boolean) => void }) {
+function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; idea?: TestIdea | null; onClose: () => void; onSaved: (test: AbTest, created: boolean) => void }) {
   const { t } = useI18n();
   const { page, test } = props;
   const readOnly = test !== null && !test.can.edit;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(test, page));
+  const [draft, setDraft] = useState<Draft>(() => withIdea(draftOf(test, page), props.idea ?? null, page));
   const [problem, setProblem] = useState<(ApiProblem & { details?: Details }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -439,6 +558,7 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
       activityId: '',
       metric: NO_OPEN_CHANNELS.includes(channel) && draft.metric === 'open' ? 'click' : draft.metric,
       variable: !SUBJECT_CHANNELS.includes(channel) && draft.variable === 'subject' ? 'content' : draft.variable,
+      delivery: channel === 'push' ? 'practice' : draft.delivery,
     });
   }
 
@@ -455,7 +575,8 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
   }
 
   const details = problem?.details;
-  const variableLabel = (v: AbVariable) => t(`campaigns.ab.variable.${v === 'send_time' ? 'sendTime' : v}` as const);
+  const variableLabel = (v: AbVariable) => t(variableKey(v));
+  const multivariate = draft.variable === 'multivariate';
 
   return (
     <SideSheet
@@ -508,7 +629,7 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
             value={draft.variable}
             required
             readOnly={readOnly}
-            options={AB_VARIABLES.map((v) => ({ value: v, label: variableLabel(v), disabled: v === 'subject' && !subjects }))}
+            options={AB_VARIABLES.map((v) => ({ value: v, label: variableLabel(v), disabled: (v === 'subject' && !subjects) || (v === 'multivariate' && draft.channel !== 'email') }))}
             onChange={(e) => set({ variable: e.target.value as AbVariable, variants: draft.variants.map((v) => ({ ...v, value: '' })) })}
             error={errors.variable}
             help={!subjects ? t('campaigns.ab.noSubject') : undefined}
@@ -550,12 +671,72 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
           onChange={(e) => set({ fallback: e.target.value as AbFallback })}
           help={t('campaigns.ab.fallbackHelp')}
         />
+        <SelectField
+          label={t('experiments.ab.delivery')}
+          value={draft.delivery}
+          readOnly={readOnly}
+          options={AB_DELIVERIES.filter((d) => d === 'practice' || draft.channel !== 'push').map((d) => ({ value: d, label: t(`experiments.ab.delivery.${d}` as const) }))}
+          onChange={(e) => set({ delivery: e.target.value as AbDelivery })}
+          help={t('experiments.ab.deliveryHelp')}
+          error={errors.delivery}
+        />
+        {draft.delivery === 'real' && draft.variable !== 'send_time' && (
+          <CheckboxField label={t('experiments.bandit.toggle')} checked={draft.bandit} disabled={readOnly} onChange={(e) => set({ bandit: e.target.checked })} aria-describedby="ab-bandit-help" />
+        )}
+        {draft.bandit && draft.delivery === 'real' && (
+          <p id="ab-bandit-help" className="campaign-muted">
+            {t('experiments.bandit.help')}
+          </p>
+        )}
+        {errors.bandit && <p role="alert" className="experiments-alert">{errors.bandit}</p>}
+        <div className="campaign-row">
+          <SelectField
+            label={t('experiments.field.method')}
+            value={draft.method}
+            readOnly={readOnly}
+            options={METHODS.map((m) => ({ value: m, label: t(`experiments.method.${m}` as const) }))}
+            onChange={(e) => set({ method: e.target.value as Method })}
+            help={t('experiments.methodHelp')}
+            error={errors.method}
+          />
+          {draft.method === 'fixed' && (
+            <TextField label={t('experiments.field.planned')} value={draft.planned} inputMode="numeric" readOnly={readOnly} help={t('experiments.plannedHelp')} onChange={(e) => set({ planned: e.target.value })} error={errors.plannedPerVariant} />
+          )}
+        </div>
         {draft.variable !== 'send_time' && (
           <div className="campaign-row">
             <DateField label={t('campaigns.ab.field.startDate')} value={draft.startDate} required readOnly={readOnly} onChange={(e) => set({ startDate: e.target.value })} error={errors.startsAt} />
             <TimeField label={t('campaigns.ab.field.startTime')} value={draft.startTime} required readOnly={readOnly} onChange={(e) => set({ startTime: e.target.value })} />
           </div>
         )}
+        {multivariate && (
+          <fieldset className="campaign-fieldset">
+            <legend className="h3">{t('campaigns.ab.variants')}</legend>
+            <p className="campaign-muted">{t('experiments.ab.mvHelp')}</p>
+            {errors.variants && (
+              <p className="campaign-error" role="alert">
+                {errors.variants}
+              </p>
+            )}
+            {draft.mvSubjects.map((value, index) => (
+              <TextField key={`s${index}`} label={t('experiments.ab.mvSubject', { n: String(index + 1) })} value={value} maxLength={150} required readOnly={readOnly} onChange={(e) => set({ mvSubjects: draft.mvSubjects.map((s, i) => (i === index ? e.target.value : s)) })} />
+            ))}
+            {draft.mvContents.map((value, index) => (
+              <TextAreaField key={`c${index}`} label={t('experiments.ab.mvContent', { n: String(index + 1) })} value={value} maxLength={2000} required readOnly={readOnly} onChange={(e) => set({ mvContents: draft.mvContents.map((c, i) => (i === index ? e.target.value : c)) })} />
+            ))}
+            {!readOnly && (
+              <div className="campaign-actions">
+                {draft.mvSubjects.length < 3 && <Button icon="add" onClick={() => set({ mvSubjects: [...draft.mvSubjects, ''] })}>{t('experiments.ab.mvAddSubject')}</Button>}
+                {draft.mvContents.length < 3 && <Button icon="add" onClick={() => set({ mvContents: [...draft.mvContents, ''] })}>{t('experiments.ab.mvAddContent')}</Button>}
+              </div>
+            )}
+            <p className="campaign-muted" role="status">
+              {t('experiments.ab.mvCells', { n: String(draft.mvSubjects.length * draft.mvContents.length) })}
+            </p>
+          </fieldset>
+        )}
+        {!multivariate && (
+          <>
         <fieldset className="campaign-fieldset">
           <legend className="h3">{t('campaigns.ab.shared')}</legend>
           <p className="campaign-muted">{t('campaigns.ab.sharedHelp')}</p>
@@ -614,6 +795,8 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
             </div>
           )}
         </fieldset>
+          </>
+        )}
         <p className="campaign-muted">{t('campaigns.ab.checksNote')}</p>
       </div>
     </SideSheet>

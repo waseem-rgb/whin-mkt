@@ -20,6 +20,6 @@ import { CampaignsService } from './campaigns.service.js';
   imports: [AiModule, ContentModule, CountryPacksModule, IdentityModule, InboxModule, PlanningModule, SegmentsModule, SpendModule],
   controllers: [CampaignsController, ActivitiesController, CalendarController, AbTestsController],
   providers: [CampaignsService, CampaignApprovalType, ActivitiesService, AbTestsService],
-  exports: [CampaignsService],
+  exports: [CampaignsService, /* M27-01 */ AbTestsService],
 })
 export class CampaignsModule {}

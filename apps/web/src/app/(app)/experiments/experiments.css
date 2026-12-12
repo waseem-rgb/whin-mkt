@@ -1,0 +1,90 @@
+/* M27: the Experiments page and the test assessment. Tokens and logical properties only. */
+.experiments-page,
+.experiments-stack,
+.experiments-calculator {
+  display: grid;
+  gap: var(--sp-4);
+}
+.experiments-row {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.experiments-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.experiments-muted {
+  color: var(--ink-2);
+  margin: 0;
+}
+.experiments-result {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+}
+.experiments-result p {
+  margin: 0;
+}
+/* M27-02, M27-03: the list toolbar, figures tables and what a test's numbers say (also on the campaign's A/B tab). */
+.experiments-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.experiments-alert {
+  margin: 0;
+  color: var(--error);
+}
+.experiments-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.experiments-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.experiments-table caption {
+  text-align: start;
+  padding-block-end: var(--sp-2);
+}
+.experiments-table th,
+.experiments-table td {
+  padding-block: var(--sp-2);
+  padding-inline: var(--sp-2);
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+.experiments-table td.experiments-number {
+  text-align: end;
+}
+.experiments-assessment {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+}
+.experiments-assessment-line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.experiments-facts {
+  margin: 0;
+  padding-inline-start: var(--sp-4);
+  display: grid;
+  gap: var(--sp-1);
+  color: var(--ink-2);
+}
+.experiments-guard-failed {
+  color: var(--error);
+}

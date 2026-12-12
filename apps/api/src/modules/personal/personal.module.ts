@@ -21,6 +21,6 @@ import { RecoService } from './reco.service.js';
   imports: [ComplianceModule],
   controllers: [PersonalController, PublicPersonalController, PublicLiveController],
   providers: [DecisionsService, BlocksService, OffersService, RecoService, PageService, LaddersService, LiveService, ResultsService, PersonalSendService],
-  exports: [PersonalSendService],
+  exports: [PersonalSendService, /* M27-02 */ OffersService],
 })
 export class PersonalModule {}

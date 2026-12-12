@@ -15,6 +15,7 @@ import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 import { type Arm, type ArmHistory, chooseArm, contextOf, historiesOf, LEARNING_MIN, posterior, shareOfChoices } from './bandit-rules.js';
 import { findContact, MOVES, readControl, readTexts, sdkIds, type Status, visibleBrand } from './blocks.service.js';
+import { armOf } from '../experiments/test-rules.js';
 import { DecisionsService, since } from './decisions.service.js';
 import { loadPeople, loadPerson } from './person-context.js';
 import { anonymous, type BlockText, inControl, KEY, type Language, LANGUAGES, type PersonContext, seeded, seedOf, textIn } from './personal-rules.js';
@@ -65,7 +66,13 @@ export function offerAsText(text: BlockText, code: string | null, codeWord: stri
 }
 const CODE_WORD: Record<Language, string> = { en: 'Code', ar: 'الرمز', hi: 'कोड' };
 
-export type OfferChoice = { offer: OfferRow | null; arm: 'personal' | 'control' | 'default'; context: string };
+export type OfferChoice = { offer: OfferRow | null; arm: 'personal' | 'control' | 'default'; context: string; /* M27-02 */ test?: { id: string; arm: number } };
+/** M27-02: offer tests (the Experiments module plugs in; no import of it here). */
+export type OfferTest = { id: string; offerIds: string[]; shares: number[] };
+export type OfferTests = {
+  running(client: pg.PoolClient, slotId: string): Promise<OfferTest | null>;
+  exposed(client: pg.PoolClient, testId: string, arm: number, contactId: string, now: Date): Promise<void>;
+};
 
 @Injectable()
 export class OffersService {
@@ -254,12 +261,29 @@ export class OffersService {
     return (await client.query<OfferRow>(`SELECT * FROM personal.offers WHERE slot_id = $1 AND status = 'live' ORDER BY position, created_at`, [slotId])).rows;
   }
 
+  private tests: OfferTests | null = null;
+
+  /** M27-02: while an offer test runs on a slot, people get their arm's offer instead of the bandit's choice. */
+  useTests(tests: OfferTests): void {
+    this.tests = tests;
+  }
+
+  private async testOf(client: pg.PoolClient, slotId: string): Promise<OfferTest | null> {
+    return this.tests ? this.tests.running(client, slotId) : null;
+  }
+
   /** The choice for one person (no database writes). */
-  decide(slot: SlotRow, offers: OfferRow[], histories: Map<string, ArmHistory>, person: PersonContext, personKey: string, now: Date): OfferChoice {
+  decide(slot: SlotRow, offers: OfferRow[], histories: Map<string, ArmHistory>, person: PersonContext, personKey: string, now: Date, test: OfferTest | null = null): OfferChoice {
     const context = contextOf(person);
     const open = offers.filter((offer) => !offer.segment_id);
     if (!person.profiling) return { offer: open[0] ?? null, arm: 'default', context: 'none|none' };
     if (inControl(slot.id, personKey, slot.control_pct)) return { offer: null, arm: 'control', context };
+    if (test) {
+      // M27-02: the consent rules and the control group above are unchanged; the arm replaces the bandit.
+      const arm = armOf(test.id, personKey, test.shares);
+      const offer = offers.find((item) => item.id === test.offerIds[arm]);
+      if (offer) return { offer, arm: 'personal', context, test: { id: test.id, arm } };
+    }
     const eligible = offers.filter((offer) => !offer.segment_id || person.segments.includes(offer.segment_id));
     if (!eligible.length) return { offer: null, arm: 'personal', context };
     const random = seeded(seedOf(`${slot.id}:${personKey}:${now.toISOString().slice(0, 10)}`));
@@ -300,7 +324,7 @@ export class OffersService {
       const contactId = await findContact(client, company, contact, slot.brand_id);
       const person = await loadPerson(client, contactId);
       if (!person) throw ApiError.invalidFields([{ field: 'contact', code: 'invalid_choice' }]);
-      const choice = this.decide(slot, await this.openOffers(client, slot.id), await this.history(client, slot.id), person, person.contactId, now);
+      const choice = this.decide(slot, await this.openOffers(client, slot.id), await this.history(client, slot.id), person, person.contactId, now, await this.testOf(client, slot.id));
       const text = choice.offer ? textIn(choice.offer.content, person.language) : null;
       return { arm: choice.arm, context: choice.arm === 'default' ? null : choice.context, offer: choice.offer ? { id: choice.offer.id, name: choice.offer.name, code: choice.offer.code, costPct: Number(choice.offer.cost_pct) } : null, language: text?.language ?? null, text: text?.text ?? null };
     });
@@ -313,16 +337,17 @@ export class OffersService {
     if (!slots.length) return out;
     const start = performance.now();
     const people = await loadPeople(client, recipients.map((item) => item.contactId).filter((id): id is string => Boolean(id)));
-    const loaded = await Promise.all(slots.map(async (slot) => ({ slot, offers: await this.openOffers(client, slot.id), histories: await this.history(client, slot.id) })));
+    const loaded = await Promise.all(slots.map(async (slot) => ({ slot, offers: await this.openOffers(client, slot.id), histories: await this.history(client, slot.id), test: await this.testOf(client, slot.id) })));
     const base = since(start) / recipients.length;
     const log = [];
     for (const recipient of recipients) {
       const person = (recipient.contactId && people.get(recipient.contactId)) || anonymous(language);
       const values: Record<string, string> = {};
-      for (const { slot, offers, histories } of loaded) {
+      for (const { slot, offers, histories, test } of loaded) {
         if (!offers.length) continue;
         const one = performance.now();
-        const choice = this.decide(slot, offers, histories, person, person.contactId || recipient.ref, now);
+        const choice = this.decide(slot, offers, histories, person, person.contactId || recipient.ref, now, test);
+        if (choice.test && person.contactId) await this.tests!.exposed(client, choice.test.id, choice.test.arm, person.contactId, now);
         const text = choice.offer ? textIn(choice.offer.content, choice.offer.content[language] ? language : person.language) : null;
         if (choice.offer && text) values[`offer_${slot.key}`] = offerAsText(text.text, choice.offer.code, CODE_WORD[text.language]);
         if (person.contactId) log.push({ brandId, kind: 'offer' as const, subjectId: slot.id, contactId: person.contactId, arm: choice.arm, choice: choice.offer?.id ?? 'none', channel: 'email' as const, context: { context: choice.context }, latencyMs: base + since(one) });
@@ -352,7 +377,8 @@ export class OffersService {
       const who = await sdkPerson(client, this.config.authSecret, source, sdkIds(body));
       const requested = typeof body.language === 'string' && (LANGUAGES as readonly string[]).includes(body.language) ? (body.language as Language) : null;
       const person: PersonContext = (who.contactId && (await loadPerson(client, who.contactId))) || anonymous(requested ?? 'en');
-      const choice = this.decide(slot, offers, await this.history(client, slot.id), person, person.contactId || who.device || 'visitor', now);
+      const choice = this.decide(slot, offers, await this.history(client, slot.id), person, person.contactId || who.device || 'visitor', now, await this.testOf(client, slot.id));
+      if (choice.test && person.contactId) await this.tests!.exposed(client, choice.test.id, choice.test.arm, person.contactId, now);
       const [decisionId] = await this.decisions.log(client, [{ brandId: slot.brand_id, kind: 'offer', subjectId: slot.id, contactId: person.contactId || null, arm: choice.arm, choice: choice.offer?.id ?? 'none', channel: 'sdk', context: { context: choice.context }, latencyMs: since(start) }], now);
       const text = choice.offer ? textIn(choice.offer.content, requested ?? person.language) : null;
       if (!choice.offer || !text) return { offer: null, decisionId };

@@ -5,8 +5,10 @@ import type { FieldProblem } from '../../errors/api-error.js';
 import { isUuid } from '../contacts/contact-input.js';
 import { isLocalDateTime } from './activity-rules.js';
 import { isPlainName } from './name-rules.js';
+import { type Method, METHODS } from '../experiments/stats-rules.js';
+import { isFullGrid } from '../experiments/test-rules.js';
 
-export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer'] as const;
+export const AB_VARIABLES = ['subject', 'content', 'send_time', 'offer', /* M27-02 */ 'multivariate'] as const;
 export type AbVariable = (typeof AB_VARIABLES)[number];
 export const AB_CHANNELS = ['email', 'whatsapp', 'sms', 'push'] as const;
 export type AbChannel = (typeof AB_CHANNELS)[number];
@@ -15,11 +17,19 @@ export type AbMetric = (typeof AB_METRICS)[number];
 /** What happens when the wait ends without a clear winner. Default: ask a person (WD-32). */
 export const AB_FALLBACKS = ['ask_person', 'pick_best', 'keep_a'] as const;
 export type AbFallback = (typeof AB_FALLBACKS)[number];
+/** M27-01: real (every message really goes, results measured) or practice (nothing sent, simulated results). */
+export const AB_DELIVERIES = ['real', 'practice'] as const;
+export type AbDelivery = (typeof AB_DELIVERIES)[number];
+/** M27-01: channels a real test can send on (push has no per-person A/B path yet: WD-381). */
+export const REAL_CHANNELS: readonly AbChannel[] = ['email', 'whatsapp', 'sms'];
 export const AB_STATUSES = ['draft', 'scheduled', 'running', 'needs_decision', 'completed', 'cancelled'] as const;
 export type AbStatus = (typeof AB_STATUSES)[number];
 /** Changes to the test itself are allowed only before it starts. */
 export const AB_EDITABLE: readonly AbStatus[] = ['draft', 'scheduled'];
-export const LABELS = ['A', 'B', 'C', 'D'] as const;
+/** A–D for a test of one variable; a multivariate test has up to 9 cells (A–I). */
+export const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'] as const;
+export const MAX_VARIANTS = 4;
+export const MAX_CELLS = 9;
 
 /** Channels with no "opened" signal: an open-rate metric is refused there. */
 export const NO_OPEN_CHANNELS: readonly AbChannel[] = ['whatsapp', 'sms'];
@@ -43,9 +53,15 @@ export type AbInput = {
   fallback?: AbFallback;
   startsAt?: string | null;
   variants?: VariantInput[];
+  delivery?: AbDelivery;
+  /** M27-03: fixed, sequential or Bayesian statistics, and a fixed test's planned people per variant. */
+  method?: Method;
+  plannedPerVariant?: number | null;
+  /** M27-04: bandit mode (real email, SMS or WhatsApp tests). */
+  bandit?: boolean;
 };
 
-export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants'] as const;
+export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants', 'delivery', 'method', 'plannedPerVariant', 'bandit'] as const;
 const VARIANT_FIELDS = ['share', 'subject', 'content', 'offer', 'sendAt'];
 
 const PERCENT = /^\d{1,3}(\.\d)?$/;
@@ -94,6 +110,18 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   choice('channel', AB_CHANNELS);
   choice('metric', AB_METRICS);
   choice('fallback', AB_FALLBACKS);
+  choice('delivery', AB_DELIVERIES);
+  choice('method', METHODS);
+  if (has('bandit')) {
+    if (typeof body.bandit === 'boolean') out.bandit = body.bandit;
+    else problems.push({ field: 'bandit', code: 'field_invalid' });
+  }
+  if (has('plannedPerVariant')) {
+    const planned = body.plannedPerVariant;
+    if (planned === null || planned === '') out.plannedPerVariant = null;
+    else if (typeof planned === 'number' && Number.isInteger(planned) && planned >= 1 && planned <= 10_000_000) out.plannedPerVariant = planned;
+    else problems.push({ field: 'plannedPerVariant', code: 'field_invalid' });
+  }
   if (has('activityId')) {
     if (body.activityId === null || body.activityId === '') out.activityId = null;
     else if (isUuid(body.activityId)) out.activityId = body.activityId;
@@ -117,7 +145,7 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   }
   if (has('variants')) {
     const list = body.variants;
-    if (!Array.isArray(list) || list.length < 2 || list.length > 4) problems.push({ field: 'variants', code: 'ab_variant_count' });
+    if (!Array.isArray(list) || list.length < 2 || list.length > MAX_CELLS) problems.push({ field: 'variants', code: 'ab_variant_count' });
     else {
       const variants: VariantInput[] = [];
       list.forEach((raw, index) => {
@@ -149,7 +177,7 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   return out;
 }
 
-export type AbDefinition = Required<Omit<AbInput, 'activityId' | 'startsAt'>> & { activityId: string | null; startsAt: string | null };
+export type AbDefinition = Required<Omit<AbInput, 'activityId' | 'startsAt' | 'plannedPerVariant'>> & { activityId: string | null; startsAt: string | null; plannedPerVariant: number | null };
 
 /**
  * The rules over a whole test (after the fields are read): one variable only — the tested field
@@ -161,6 +189,9 @@ export function definitionProblems(d: AbDefinition): FieldProblem[] {
   const metric = metricProblem(d.metric, d.channel);
   if (metric) problems.push(metric);
   if (d.variable === 'subject' && !SUBJECT_CHANNELS.includes(d.channel)) problems.push({ field: 'variable', code: 'ab_subject_channel' });
+  if (d.delivery === 'real' && !REAL_CHANNELS.includes(d.channel)) problems.push({ field: 'delivery', code: 'ab_real_channel' });
+  // M27-04: a bandit really sends (its waves follow measured results) and goes in waves, not at set times.
+  if (d.bandit && (d.delivery !== 'real' || d.variable === 'send_time')) problems.push({ field: 'bandit', code: 'ab_bandit_real' });
   if (!splitTotalsHundred(d.variants.map((v) => v.share))) problems.push({ field: 'variants', code: 'ab_split_total' });
   d.variants.forEach((v, index) => {
     if (SUBJECT_CHANNELS.includes(d.channel) && !v.subject) problems.push({ field: `variants.${index}.subject`, code: 'field_required' });
@@ -168,8 +199,16 @@ export function definitionProblems(d: AbDefinition): FieldProblem[] {
     if (d.variable === 'send_time' && !v.sendAt) problems.push({ field: `variants.${index}.sendAt`, code: 'field_required' });
   });
   if (d.variable !== 'send_time' && !d.startsAt) problems.push({ field: 'startsAt', code: 'field_required' });
+  if (d.variable !== 'multivariate' && d.variants.length > MAX_VARIANTS) problems.push({ field: 'variants', code: 'ab_variant_count' });
   if (problems.length) return problems;
-  const tested: Record<AbVariable, keyof VariantInput> = { subject: 'subject', content: 'content', send_time: 'sendAt', offer: 'offer' };
+  if (d.variable === 'multivariate') {
+    // M27-02: email only; 2–3 subjects × 2–3 contents, every combination once; nothing else differs.
+    if (d.channel !== 'email') problems.push({ field: 'variable', code: 'ab_multivariate_channel' });
+    else if (!isFullGrid(d.variants.map((v, index) => ({ label: LABELS[index]!, subject: v.subject, content: v.content })))) problems.push({ field: 'variants', code: 'ab_multivariate_grid' });
+    else if (new Set(d.variants.map((v) => v.offer)).size > 1) problems.push({ field: 'variants', code: 'ab_one_variable' });
+    return problems;
+  }
+  const tested: Record<Exclude<AbVariable, 'multivariate'>, keyof VariantInput> = { subject: 'subject', content: 'content', send_time: 'sendAt', offer: 'offer' };
   const key = tested[d.variable];
   const values = d.variants.map((v) => (key === 'sendAt' ? v.sendAt : (v[key] as string).toLowerCase()));
   if (new Set(values).size !== values.length) problems.push({ field: 'variants', code: 'ab_variants_same' });

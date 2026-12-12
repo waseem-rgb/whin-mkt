@@ -491,5 +491,6 @@
   "journeys.prediction.nextPurchase.due30": "مستحق خلال 30 يومًا",
   "journeys.prediction.nextPurchase.overdue": "متأخر",
   "journeys.editor.personalFallbacks": "يستخدم هذا القالب متغيرات شخصية ({{block_…}}، {{offer_…}}، {{reco_top}}، {{discount_…}}، {{live_…}}). رسائل الرحلات لا تُخصَّص: يُرسل كل متغير بقيمته البديلة (أو فارغًا).",
-  "journeys.editor.personalFallbacksTitle": "لا تُملأ المتغيرات الشخصية هنا"
+  "journeys.editor.personalFallbacksTitle": "لا تُملأ المتغيرات الشخصية هنا",
+  "journeys.outcome.otherArm": "ضمن نسخة أخرى من اختبار"
 }
