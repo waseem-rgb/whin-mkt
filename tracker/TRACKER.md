@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 186 of 187 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 186
+**Progress:** 187 of 187 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 187
 
 ## Modules
 
@@ -34,7 +34,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M22 | Integrations hub | P5 | Fixing | 10/10 | ██████████ 100% | [review](../docs/reviews/M22-review.md) | [guide](../docs/testing/M22-integrations-hub.md) |
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
-| M26 | Personalisation engine | P5 | Fixing | 6/7 | █████████░ 86% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
+| M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -410,4 +410,4 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | M26-04 | Website and app personalisation: banners, product sort, pop-ups | Must | L | Done | `fix/M26-04-erasure-of-popup-records` | 2026-12-12 |
 | M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | Done | `fix/M26-05-people-not-decisions-holdout-apart` | 2026-12-12 |
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | Done | `fix/M26-06-per-message-expiring-token-limits` | 2026-12-12 |
-| M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | Built | `fix/M26-07-decision-retention-bounded-uplift` | 2026-12-12 |
+| M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | Done | `fix/M26-07-decision-retention-bounded-uplift` | 2026-12-12 |
