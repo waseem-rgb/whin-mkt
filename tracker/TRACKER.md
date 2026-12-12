@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 193 of 195 stories done (99%) · To do: 2 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 193
+**Progress:** 193 of 195 stories done (99%) · To do: 1 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 193
 
 ## Modules
 
@@ -424,6 +424,6 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | M28-03 | Incrementality: geo and audience holdouts | Must | L | Done | `story/M28-03-incrementality-geo-and-audience-holdouts` | 2026-12-12 |
 | M28-04 | Full funnel including B2B opportunities | Must | L | Done | `story/M28-04-full-funnel-including-b2b-opportunities` | 2026-12-12 |
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | Done | `story/M28-05-ad-platform-cost-roas-cac-and-payback` | 2026-12-12 |
-| M28-06 | Offline conversions matched back | Must | L | To do |  |  |
+| M28-06 | Offline conversions matched back | Must | L | In progress | `story/M28-06-offline-conversions-matched-back` |  |
 | M28-07 | One-click CFO report | Must | L | To do |  |  |
 | M28-08 | Budget simulator from the mix model | Must | M | Done | `story/M28-08-budget-simulator-from-the-mix-model` | 2026-12-12 |
