@@ -13,6 +13,7 @@ import { asAdmin, createTestApp, RecordingMailer, resetSignInLimits, signedIn } 
 import { AbTestsService } from '../campaigns/ab-tests.service.js';
 import { type CapturedEmail, type DefaultEmailDelivery, EMAIL_DELIVERY } from '../email/delivery.js';
 import { AbDeliveryService } from './ab-delivery.service.js';
+import { parkOtherTests, unparkTests } from '../../../test/park-ab-tests.js';
 import { abEmail, linksIn, readAbToken, signAbToken, splitAudience, wrapLinks } from './ab-links.js';
 
 const unique = () => Math.random().toString(36).slice(2, 8);
@@ -111,11 +112,12 @@ describe('M27-01 real A/B sends over the API', () => {
     for (let index = 0; index < 10; index += 1) people.push(await person());
     const unconsented = await person(false);
     await owner.post(`/v1/lists/${list}/members`).send({ contactIds: [...people.map((p) => p.id), unconsented.id] }).expect(200);
-    // runDue decides every due Lotus test: the seeded Running ones stay out of reach (restored after).
-    seededRunning = (await asAdmin((admin) => admin.query<{ id: string }>(`UPDATE campaigns.ab_tests SET decide_at = decide_at + interval '100 years' WHERE tenant_id = $1 AND status = 'running' RETURNING id`, [LOTUS_ID]))).rows.map((row) => row.id);
+    // runDue starts and decides every due Lotus test: the ones already there (seeded, or left by other
+    // test files) stay out of reach, so no Inbox notice is raised for them (restored after).
+    seededRunning = await parkOtherTests(LOTUS_ID);
   }, 90_000);
   afterAll(async () => {
-    await asAdmin((admin) => admin.query(`UPDATE campaigns.ab_tests SET decide_at = decide_at - interval '100 years' WHERE id = ANY($1::uuid[])`, [seededRunning]));
+    await unparkTests(seededRunning);
     await app?.close();
   });
 
