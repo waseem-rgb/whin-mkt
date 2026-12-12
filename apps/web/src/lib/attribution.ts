@@ -126,3 +126,49 @@ export type LiftResults =
       audience?: { verdict: LiftVerdict; missing: LiftMissing[]; difference: Estimate | null; relative: Estimate | null; extraConverters: Estimate | null; treatment: LiftGroup; holdout: LiftGroup };
       geo?: { verdict: LiftVerdict; missing: LiftMissing[]; counterfactual: number | null; lift: Estimate | null; relative: Estimate | null; actual: number; controlDuring: number; testPre: number; controlPre: number; preDays: number; testDays: number };
     };
+
+export type Opportunity = {
+  id: string;
+  name: string;
+  outcome: 'open' | 'won' | 'lost';
+  stage: string | null;
+  /** Null without budget:view. */
+  amount: string | null;
+  currency: string;
+  origin: 'hand' | 'crm';
+  brandId: string | null;
+  brandName: string | null;
+  leadId: string | null;
+  leadTitle: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  accountId: string | null;
+  accountName: string | null;
+  openedAt: string;
+  closedAt: string | null;
+  createdBy: string | null;
+  updatedAt: string;
+};
+
+export type OpportunityList = {
+  items: Opportunity[];
+  currency: string;
+  crmConnected: boolean;
+  canEdit: boolean;
+  canSync: boolean;
+  moneyVisible: boolean;
+  options: { leads: { id: string; title: string; contactName: string | null; stage: string }[]; accounts: { id: string; name: string }[] };
+};
+
+export type PipelineSum = { count: number; open: number; won: number; lost: number; openAmount: string | null; wonAmount: string | null; winRate: string | null };
+
+export type PipelineReport = {
+  from: string;
+  to: string;
+  currency: string;
+  moneyVisible: boolean;
+  influenceDays: number;
+  totals: PipelineSum;
+  accounts: (PipelineSum & { accountId: string | null; accountName: string | null })[];
+  campaigns: { campaignId: string; campaignName: string | null; sourced: PipelineSum; influenced: PipelineSum }[];
+};

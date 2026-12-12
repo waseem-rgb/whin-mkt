@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { LiftList, LiftResults, MmmOverview, MmmRun, SimForecast, SimOverview } from '@/lib/attribution';
+import type { LiftList, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { MeasureHome } from './measure-home';
 
@@ -200,5 +200,50 @@ describe('Analytics › Measure › Lift tests (M28-03)', () => {
     fireEvent.change(screen.getByLabelText(MESSAGES.ar['attribution.lift.col.kind']), { target: { value: 'geo' } });
     fireEvent.click(screen.getByRole('button', { name: MESSAGES.ar['attribution.lift.save'] }));
     expect(await screen.findByText('لا يمكن أن تكون المدينة مدينة اختبار ومدينة مقارنة معاً.')).toBeTruthy();
+  });
+});
+
+const sum = (count: number, open: number, won: number, openAmount: string, wonAmount: string) => ({ count, open, won, lost: count - open - won, openAmount, wonAmount, winRate: won + (count - open - won) ? ((won / (count - open)) * 100).toFixed(1) : null });
+const pipeline: PipelineReport = {
+  from: '2026-06-15',
+  to: '2026-12-12',
+  currency: 'INR',
+  moneyVisible: true,
+  influenceDays: 90,
+  totals: sum(2, 1, 1, '500000.00', '250000.00'),
+  accounts: [{ accountId: 'a1', accountName: 'Acme Industries', ...sum(2, 1, 1, '500000.00', '250000.00') }],
+  campaigns: [{ campaignId: 'c1', campaignName: 'Webinar series', sourced: sum(1, 1, 0, '500000.00', '0.00'), influenced: sum(2, 1, 1, '500000.00', '250000.00') }],
+};
+const opportunities: OpportunityList = {
+  items: [{ id: 'o1', name: 'Acme rollout', outcome: 'open', stage: 'proposal', amount: '500000.00', currency: 'INR', origin: 'hand', brandId: 'b1', brandName: 'Lotus Home', leadId: 'l1', leadTitle: 'Enquiry', contactId: 'p1', contactName: 'Meera Iyer', accountId: 'a1', accountName: 'Acme Industries', openedAt: '2026-12-01T10:00:00Z', closedAt: null, createdBy: 'Asha Rao', updatedAt: '2026-12-01T10:00:00Z' }],
+  currency: 'INR',
+  crmConnected: false,
+  canEdit: true,
+  canSync: true,
+  moneyVisible: true,
+  options: { leads: [{ id: 'l1', title: 'Enquiry', contactName: 'Meera Iyer', stage: 'sql' }], accounts: [{ id: 'a1', name: 'Acme Industries' }] },
+};
+
+describe('Analytics › Measure › B2B pipeline (M28-04)', () => {
+  it('shows the pipeline by account and campaign, and adds an opportunity from a lead', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return answer(201, { ...opportunities.items[0], id: 'o2', name: 'Second deal' });
+      return String(url).includes('/pipeline') ? answer(200, pipeline) : answer(200, opportunities);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} initialTab="pipeline" />);
+    expect((await screen.findAllByText('Acme Industries')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Webinar series').length).toBeGreaterThan(0);
+    // Not linked to WHIN-CRM: no "Get deals" button, and the page says so.
+    expect(screen.queryByRole('button', { name: 'Get deals from WHIN-CRM' })).toBeNull();
+    expect(screen.getByText(/WHIN-CRM is not linked/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add opportunity' }));
+    fireEvent.change(await screen.findByLabelText('Opportunity'), { target: { value: 'Second deal' } });
+    fireEvent.change(screen.getByLabelText('Lead'), { target: { value: 'l1' } });
+    fireEvent.change(screen.getByLabelText('Amount (INR)'), { target: { value: '120000' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add opportunity' }).at(-1)!);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(true));
+    const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'Second deal', leadId: 'l1', accountId: null, amount: '120000', stage: null });
   });
 });

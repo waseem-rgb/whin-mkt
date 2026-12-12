@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
 import { LiftService } from './lift.service.js';
 import { MmmService } from './mmm.service.js';
+import { OpportunitiesService } from './opportunities.service.js';
 import { SimulatorService } from './simulator.service.js';
 
 /**
@@ -15,6 +16,7 @@ export class AttributionController {
     @Inject(MmmService) private readonly mmm: MmmService,
     @Inject(SimulatorService) private readonly simulatorService: SimulatorService,
     @Inject(LiftService) private readonly lift: LiftService,
+    @Inject(OpportunitiesService) private readonly opportunitiesService: OpportunitiesService,
   ) {}
 
   // M28-02 marketing mix model.
@@ -108,5 +110,43 @@ export class AttributionController {
   @RequirePermission('analytics:view')
   liftResults(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
     return this.lift.results(company, id);
+  }
+
+  // M28-04 opportunities and the B2B pipeline.
+  @Get('opportunities')
+  @RequirePermission('analytics:view')
+  opportunities(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.opportunitiesService.list(company, query);
+  }
+
+  @Post('opportunities')
+  @RequirePermission('contacts:edit')
+  opportunityCreate(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.opportunitiesService.create(company, body);
+  }
+
+  @Post('opportunities/sync')
+  @RequirePermission('integrations:manage')
+  opportunitySync(@CurrentCompany() company: CompanyContext) {
+    return this.opportunitiesService.sync(company);
+  }
+
+  @Patch('opportunities/:id')
+  @RequirePermission('contacts:edit')
+  opportunityUpdate(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.opportunitiesService.update(company, id, body);
+  }
+
+  @Delete('opportunities/:id')
+  @HttpCode(204)
+  @RequirePermission('contacts:edit')
+  async opportunityDelete(@CurrentCompany() company: CompanyContext, @Param('id') id: string) {
+    await this.opportunitiesService.remove(company, id);
+  }
+
+  @Get('pipeline')
+  @RequirePermission('analytics:view')
+  pipeline(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.opportunitiesService.pipeline(company, query);
   }
 }

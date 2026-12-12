@@ -92,7 +92,7 @@ export type CampaignRoiReport = {
 };
 
 /** `skipped`: leads that reached this stage without the one before it (WD-128; not in the rate). */
-export type FunnelStage = { key: 'visitors' | 'leads' | 'mqls' | 'sqls' | 'won' | 'paid'; count: number | null; source: 'mkt' | 'crm' | 'finance'; rate: string | null; dropOff: number | null; medianDays: string | null; level: string; skipped?: number };
+export type FunnelStage = { key: 'visitors' | 'leads' | 'mqls' | 'sqls' | 'opportunities' | 'won' | 'paid'; count: number | null; source: 'mkt' | 'crm' | 'finance'; rate: string | null; dropOff: number | null; medianDays: string | null; level: string; skipped?: number };
 export type FunnelReport = {
   from: string;
   to: string;
