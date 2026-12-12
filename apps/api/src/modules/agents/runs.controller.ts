@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { actionTypeOf } from '../ai/action-policy.js';
 import { AGENTS, type AgentKey } from '../ai/agents.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
@@ -69,6 +69,13 @@ export class AgentRunsController {
   @RequirePermission('agents:use')
   forReal(@CurrentCompany() company: CompanyContext, @CurrentAuth() auth: RequestAuth, @Param('id') id: string) {
     return this.loop.runForReal(company, id, auth.user.language);
+  }
+
+  /** PUT /v1/agents/:agent/schedule { enabled, everyHours } (M29-02; agents:configure, checked in the service). */
+  @Put(':agent/schedule')
+  @RequirePermission('agents:use')
+  schedule(@CurrentCompany() company: CompanyContext, @Param('agent') agent: string, @Body() body: unknown) {
+    return this.loop.setSchedule(company, agent, body);
   }
 
   /** POST /v1/agents/:agent/runs { params, simulation }: a run of one agent of the team. */

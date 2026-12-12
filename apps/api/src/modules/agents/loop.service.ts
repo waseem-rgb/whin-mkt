@@ -11,7 +11,8 @@
 //    inputs and outputs (personal data masked), outcome, approver and undo. A person can undo an
 //    undoable step that ran.
 //  - M29-09: a simulation runs the same loop with write tools only saying what they would do.
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { registerLoop } from '../../background/loops.js';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import { ApiError } from '../../errors/api-error.js';
@@ -27,8 +28,9 @@ import { maskPersonalData } from '../ai/redaction.js';
 import { AgentMemoryService, type ContextUsed } from './memory.service.js';
 import { ToolRegistry } from '../ai/tool-registry.js';
 import { asAgent, AuditService } from '../audit/audit.service.js';
-import { isUuid } from '../contacts/contact-input.js';
-import { AGENT_ROLE, roleHas } from '../identity/permissions.js';
+import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
+import { AGENT_ROLE, BRAND_SCOPED_ROLES, permissionsOf, roleHas } from '../identity/permissions.js';
+import type { RoleKey } from '../identity/roles.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
 
 /** One action the code found worth doing: a registered tool, its input, a title and why. */
@@ -44,6 +46,8 @@ export type AgentSpec = {
   agent: AgentKey;
   /** The form a person fills in before a run (checked again by `params`). */
   fields?: ParamField[];
+  /** M29-02: may run on a schedule (per company, switched on by agents:configure). */
+  schedulable?: boolean;
   /** The most steps one run may take. */
   max: number;
   /** Reads and checks the run's parameters (ApiError 400 on bad input). */
@@ -181,7 +185,7 @@ export function countOutcomes(results: { outcome: string; output?: unknown }[]):
 }
 
 @Injectable()
-export class AgentLoopService {
+export class AgentLoopService implements OnModuleInit {
   private readonly logger = new Logger('AgentLoop');
   private readonly specs = new Map<AgentKey, AgentSpec>();
 
@@ -194,6 +198,11 @@ export class AgentLoopService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(AgentMemoryService) private readonly memory: AgentMemoryService,
   ) {}
+
+  onModuleInit() {
+    // M29-02: agents that run on a schedule (every quarter of an hour: whatever is due).
+    registerLoop({ name: 'agents.schedules', everyMs: 15 * 60_000, firstAfterMs: 10 * 60_000, run: () => this.runDue() });
+  }
 
   /** Each agent of the team registers its spec (onModuleInit). */
   register(spec: AgentSpec): void {
@@ -220,14 +229,98 @@ export class AgentLoopService {
   async loops(company: CompanyContext) {
     return this.database.inTenant(company.tenantId, async (client) => {
       const settings = (await client.query<{ agent: string; enabled: boolean; autonomy: string }>(`SELECT agent, enabled, autonomy FROM ai.agent_settings`)).rows;
+      const schedules = (await client.query<{ agent: string; enabled: boolean; every_hours: number; run_as_name: string; last_run_at: Date | null; last_error: string | null }>(`SELECT * FROM agents.schedules`)).rows;
       const items = [...this.specs.values()]
         .sort((a, b) => AGENT_KEYS_ORDER.indexOf(a.agent) - AGENT_KEYS_ORDER.indexOf(b.agent))
         .map((spec) => {
           const row = settings.find((one) => one.agent === spec.agent);
-          return { agent: spec.agent, name: AGENTS[spec.agent].name, fields: spec.fields ?? [], max: spec.max, enabled: row?.enabled ?? null, autonomy: row?.autonomy ?? null };
+          const schedule = schedules.find((one) => one.agent === spec.agent);
+          return {
+            agent: spec.agent,
+            name: AGENTS[spec.agent].name,
+            fields: spec.fields ?? [],
+            max: spec.max,
+            enabled: row?.enabled ?? null,
+            autonomy: row?.autonomy ?? null,
+            schedule: spec.schedulable
+              ? { enabled: schedule?.enabled ?? false, everyHours: schedule?.every_hours ?? 24, runAs: schedule?.run_as_name || null, lastRunAt: schedule?.last_run_at?.toISOString() ?? null, lastError: schedule?.last_error ?? null }
+              : null,
+          };
         });
-      return { items, stopped: await this.policies.stopped(client) };
+      return { items, stopped: await this.policies.stopped(client), canSchedule: can(company, 'agents:configure') && company.brandIds === null };
     });
+  }
+
+  /**
+   * PUT /v1/agents/:agent/schedule { enabled, everyHours }: an agent's runs on a schedule
+   * (agents:configure, company-wide). Runs are made for the person who switched it on. Audited.
+   */
+  async setSchedule(company: CompanyContext, agent: string, body: unknown) {
+    const spec = this.spec(agent);
+    if (!spec.schedulable) throw ApiError.notFound();
+    if (!can(company, 'agents:configure') || company.brandIds !== null) throw ApiError.forbidden();
+    const input = objectWithOnly(body, ['enabled', 'everyHours']);
+    const problems: { field: string; code: 'field_invalid' }[] = [];
+    if (typeof input.enabled !== 'boolean') problems.push({ field: 'enabled', code: 'field_invalid' });
+    if (input.everyHours !== undefined && !(typeof input.everyHours === 'number' && Number.isInteger(input.everyHours) && input.everyHours >= 6 && input.everyHours <= 168)) problems.push({ field: 'everyHours', code: 'field_invalid' });
+    if (problems.length) throw ApiError.invalidFields(problems);
+    await this.database.inTenant(company.tenantId, async (client) => {
+      const before = (await client.query<{ enabled: boolean; every_hours: number }>(`SELECT enabled, every_hours FROM agents.schedules WHERE agent = $1 FOR UPDATE`, [spec.agent])).rows[0];
+      const everyHours = (input.everyHours as number | undefined) ?? before?.every_hours ?? 24;
+      await client.query(
+        `INSERT INTO agents.schedules (tenant_id, agent, enabled, every_hours, run_as, run_as_name, last_error, updated_by_name, updated_at)
+         VALUES (app.current_tenant_id(), $1, $2, $3, $4, $5, NULL, $5, now())
+         ON CONFLICT (tenant_id, agent) DO UPDATE SET enabled = EXCLUDED.enabled, every_hours = EXCLUDED.every_hours,
+           run_as = CASE WHEN EXCLUDED.enabled THEN EXCLUDED.run_as ELSE agents.schedules.run_as END,
+           run_as_name = CASE WHEN EXCLUDED.enabled THEN EXCLUDED.run_as_name ELSE agents.schedules.run_as_name END,
+           last_error = NULL, updated_by_name = EXCLUDED.updated_by_name, updated_at = now()`,
+        [spec.agent, input.enabled, everyHours, company.userId, company.userName.slice(0, 200)],
+      );
+      await this.audit.record(client, {
+        action: 'update',
+        record: { type: 'agent_schedule', id: null, label: AGENTS[spec.agent].name },
+        before: before ? { enabled: before.enabled, everyHours: before.every_hours } : { enabled: false },
+        after: { enabled: input.enabled, everyHours },
+      });
+    });
+    return this.loops(company);
+  }
+
+  /** The schedule loop: every due agent run of every company, one after the other. */
+  async runDue(): Promise<number> {
+    const { rows } = await this.database.pool.query<{ tenant_id: string; agent: string }>(`SELECT tenant_id, agent FROM agents.due_schedules()`);
+    let ran = 0;
+    for (const due of rows) {
+      const spec = isAgentKey(due.agent) ? this.specs.get(due.agent) : undefined;
+      if (!spec?.schedulable) continue;
+      try {
+        const found = await this.database.inTenant(due.tenant_id, async (client) => {
+          // Taken first, so a slow run is never started twice.
+          const row = (await client.query<{ run_as: string | null; run_as_name: string }>(`UPDATE agents.schedules SET last_run_at = now(), last_error = NULL WHERE agent = $1 RETURNING run_as, run_as_name`, [due.agent])).rows[0];
+          if (!row?.run_as) return null;
+          const member = (await client.query<{ role: RoleKey; language: Language | null }>(
+            `SELECT m.role, u.preferred_language AS language FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id WHERE m.user_id = $1`,
+            [row.run_as],
+          )).rows[0];
+          if (!member || !permissionsOf(member.role).includes('agents:use')) {
+            await client.query(`UPDATE agents.schedules SET enabled = false, last_error = 'agent_run_as_gone' WHERE agent = $1`, [due.agent]);
+            return null;
+          }
+          const brandIds = BRAND_SCOPED_ROLES.includes(member.role) ? (await client.query<{ brand_id: string }>('SELECT brand_id FROM identity.membership_brands WHERE user_id = $1', [row.run_as])).rows.map((one) => one.brand_id) : null;
+          const company: CompanyContext = { tenantId: due.tenant_id, role: member.role, userId: row.run_as, userName: row.run_as_name, permissions: permissionsOf(member.role), brandIds };
+          return { company, language: member.language ?? 'en' };
+        });
+        if (!found) continue;
+        const run = await this.run({ spec, company: found.company, language: found.language, params: spec.params({}), simulation: false, trigger: 'loop' });
+        await this.database.inTenant(due.tenant_id, (client) => client.query(`UPDATE agents.schedules SET last_run_id = $2 WHERE agent = $1`, [due.agent, run.id]));
+        ran += 1;
+      } catch (error) {
+        const code = error instanceof ApiError ? error.code : 'internal_error';
+        await this.database.inTenant(due.tenant_id, (client) => client.query(`UPDATE agents.schedules SET last_error = $2 WHERE agent = $1`, [due.agent, code])).catch(() => undefined);
+        if (!(error instanceof ApiError)) this.logger.warn(`Scheduled agent ${due.agent} failed: ${(error as Error).message.split('\n')[0]}`);
+      }
+    }
+    return ran;
   }
 
   /**

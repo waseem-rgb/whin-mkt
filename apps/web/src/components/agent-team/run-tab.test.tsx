@@ -71,4 +71,21 @@ describe('Agents › Agent team › Run an agent (M29-09)', () => {
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/v1/agents/campaign/runs'))!;
     expect(JSON.parse(String(call[1]!.body))).toEqual({ params: { name: 'Diwali lamps', goal: 'Bring back buyers', objective: 'sales', channels: 'email-sms-ads' }, simulation: false });
   });
+
+  it('switches the Optimisation agent on a schedule (M29-02)', async () => {
+    const optimiser: LoopAgent = { agent: 'optimiser', name: 'Optimisation agent', max: 7, enabled: true, autonomy: 'limits', fields: [], schedule: { enabled: false, everyHours: 24, runAs: null, lastRunAt: null, lastError: null } };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? answer(200, { items: [{ ...optimiser, schedule: { enabled: true, everyHours: 12, runAs: 'Asha Rao', lastRunAt: null, lastError: null } }], stopped: false })
+        : answer(200, { items: [optimiser], stopped: false, canSchedule: true }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <TeamHome timeZone="Asia/Kolkata" canConfigure initialTab="run" />);
+    fireEvent.change(await screen.findByLabelText(/How often/), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Switch on' }));
+    expect(await screen.findByText('Runs every 12 hours for Asha Rao.')).toBeTruthy();
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    expect(String(call[0])).toContain('/v1/agents/optimiser/schedule');
+    expect(JSON.parse(String(call[1]!.body))).toEqual({ enabled: true, everyHours: 12 });
+  });
 });
