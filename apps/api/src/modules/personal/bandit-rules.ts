@@ -1,7 +1,7 @@
 // M26-02: next-best-offer as a contextual bandit, the pure part (WD-352). Each offer in a slot is an
 // arm; the context is the person's lifetime-value band × discount sensitivity. Thompson sampling: for
 // each arm a Beta posterior of the chance to buy in this context, whose prior is the arm's results in
-// every context (shrunk: at most 20 pseudo-observations), so a new context starts from what the offer
+// every other context (shrunk: at most 20 pseudo-observations), so a new context starts from what the offer
 // does overall and moves to its own results as they come. The arm with the highest sampled kept value
 // (chance to buy × (1 − cost share)) wins. The same seed always gives the same choice.
 import { betaSample, type PersonContext, type Random, seeded } from './personal-rules.js';
@@ -24,12 +24,16 @@ export function contextOf(person: Pick<PersonContext, 'clvBand' | 'discountBand'
 
 const empty = (): ArmStats => ({ shown: 0, bought: 0 });
 
-/** The Beta(α, β) posterior of an arm in a context. */
+/**
+ * The Beta(α, β) posterior of an arm in a context. The prior comes from the arm's results in every
+ * other context (overall minus this one), so this context's own results are counted once, not twice.
+ */
 export function posterior(history: ArmHistory | undefined, context: string): { alpha: number; beta: number } {
   const overall = history?.overall ?? empty();
   const here = history?.byContext.get(context) ?? empty();
-  const mean = (1 + overall.bought) / (2 + overall.shown);
-  const strength = Math.min(overall.shown, PRIOR_STRENGTH);
+  const elsewhere = { shown: Math.max(0, overall.shown - here.shown), bought: Math.max(0, overall.bought - here.bought) };
+  const mean = (1 + elsewhere.bought) / (2 + elsewhere.shown);
+  const strength = Math.min(elsewhere.shown, PRIOR_STRENGTH);
   return { alpha: 1 + strength * mean + here.bought, beta: 1 + strength * (1 - mean) + (here.shown - here.bought) };
 }
 
