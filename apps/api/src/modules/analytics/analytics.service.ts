@@ -266,7 +266,8 @@ export class AnalyticsService {
         const end = at ?? touches.reduce((top, touch) => (touch.at > top ? touch.at : top), 0);
         return { keys: inWindow(touches, end, lookbackDays).map(keyOf), converted: at !== null };
       });
-      const ready = readiness(paths);
+      // Review fix: the "no campaign" placeholder is not a second campaign.
+      const ready = readiness(paths, [NO_CAMPAIGN, NO_TOUCH]);
       found = { stage, paths, ready, weights: null, effects: [] };
       if (ready.status === 'ready') break;
     }
