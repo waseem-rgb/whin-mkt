@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 187 of 187 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 187
+**Progress:** 187 of 195 stories done (96%) · To do: 8 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 187
 
 ## Modules
 
@@ -35,6 +35,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M26-review.md) | [guide](../docs/testing/M26-personalisation.md) |
+| M28 | Attribution 2 | P5 | Not started | 0/8 | ░░░░░░░░░░ 0% | — | — |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -411,3 +412,18 @@ One decision engine, computed in-house, that picks what each person sees: 1:1 co
 | M26-05 | Smallest discount that still converts (uplift and holdout) | Must | L | Done | `fix/M26-05-people-not-decisions-holdout-apart` | 2026-12-12 |
 | M26-06 | Live email content: countdown, stock and weather at open time | Must | M | Done | `fix/M26-06-per-message-expiring-token-limits` | 2026-12-12 |
 | M26-07 | Decisions under 100 ms; uplift against control shown | Must | M | Done | `fix/M26-07-decision-retention-bounded-uplift` | 2026-12-12 |
+
+## M28 · Attribution 2 — Not started
+
+Attribution and ROI a finance team can trust, computed in-house on the company's own data: a data-driven (Markov removal-effect) attribution model beside first, last, linear, time-decay and position-based; weekly marketing mix modelling (Bayesian-style regression with adstock and saturation, credible intervals) run as a background job; a budget simulator from the mix model; incrementality from geo and audience holdouts with lift and confidence intervals; the full funnel including B2B opportunities (standalone, optional WHIN-CRM link); ad platform cost with ROAS, CAC and payback; offline conversions matched back by hashed identifiers with consent respected; and a one-click CFO report that matches WHIN-Finance revenue when the Finance link is on, otherwise MKT's own revenue with a clear note. Every figure says when the data is too thin to trust; no paid services, no real sends.
+
+| Story | Title | Priority | Size | Status | Branch | Done |
+| --- | --- | --- | --- | --- | --- | --- |
+| M28-01 | Data-driven attribution from real journey paths | Must | L | To do |  |  |
+| M28-02 | Marketing mix modelling (weekly, Bayesian-style) | Must | L | To do |  |  |
+| M28-03 | Incrementality: geo and audience holdouts | Must | L | To do |  |  |
+| M28-04 | Full funnel including B2B opportunities | Must | L | To do |  |  |
+| M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | To do |  |  |
+| M28-06 | Offline conversions matched back | Must | L | To do |  |  |
+| M28-07 | One-click CFO report | Must | L | To do |  |  |
+| M28-08 | Budget simulator from the mix model | Must | M | To do |  |  |

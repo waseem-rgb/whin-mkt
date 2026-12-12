@@ -349,6 +349,17 @@
    "review": "docs/reviews/M26-review.md",
    "handTest": "docs/testing/M26-personalisation.md",
    "closedAt": null
+  },
+  {
+   "id": "M28",
+   "name": "Attribution 2",
+   "subModules": [],
+   "phase": "P5",
+   "summary": "Attribution and ROI a finance team can trust, computed in-house on the company's own data: a data-driven (Markov removal-effect) attribution model beside first, last, linear, time-decay and position-based; weekly marketing mix modelling (Bayesian-style regression with adstock and saturation, credible intervals) run as a background job; a budget simulator from the mix model; incrementality from geo and audience holdouts with lift and confidence intervals; the full funnel including B2B opportunities (standalone, optional WHIN-CRM link); ad platform cost with ROAS, CAC and payback; offline conversions matched back by hashed identifiers with consent respected; and a one-click CFO report that matches WHIN-Finance revenue when the Finance link is on, otherwise MKT's own revenue with a clear note. Every figure says when the data is too thin to trust; no paid services, no real sends.",
+   "status": "Not started",
+   "review": "docs/reviews/M28-review.md",
+   "handTest": "docs/testing/M28-attribution-2.md",
+   "closedAt": null
   }
  ],
  "stories": [
@@ -4504,6 +4515,182 @@
    "doneAt": "2026-12-12",
    "commit": "09f5172",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24 closed (--force). | Fix 2026-12-12: decision retention, bounded uplift"
+  },
+  {
+   "id": "M28-01",
+   "module": "M28",
+   "title": "Data-driven attribution from real journey paths",
+   "story": "As a marketing manager, I want an attribution model that learns from our own customers' real journeys which campaigns and channels actually move people to buy, shown beside the rule-based models, so that I stop arguing about first-touch versus last-touch and can see what really works.",
+   "acceptance": [
+    "Analytics › Attribution has a Data-driven model, computed in-house from the touchpoint paths of the leads in the range (the same touchpoints the other models use): a first-order Markov chain over the campaigns or channels, where each key's removal effect (the share of conversions lost if it were removed) sets its weight; credits are whole numbers that add up exactly to each conversion, like the other models",
+    "It is shown beside first, last, linear, time-decay, position-based and recorded in the comparison table and in each won deal's path; it learns from the deepest stage with enough paths (won, else SQL, else MQL) and says which stage it learned from, how many converting and non-converting paths it used, and each key's removal effect",
+    "Honest when data is thin: with fewer than 30 converting or 30 non-converting paths, or fewer than 2 campaigns or channels in the paths, it gives no data-driven figures and says what is missing (have / need) in EN/AR/HI; with fewer than 300 converting paths it is marked \"early: low confidence\"",
+    "Same rules as the other models: analytics:view to read (checked in the API), revenue only with budget:view, brand-limited people see only their brands; the same data always gives the same result; unit tests check the removal effect on known paths"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-02",
+   "module": "M28",
+   "title": "Marketing mix modelling (weekly, Bayesian-style)",
+   "story": "As a CMO, I want a weekly marketing mix model that estimates what each channel's spend really adds to revenue, with honest ranges, so that I can defend the budget without relying on click-based attribution alone.",
+   "acceptance": [
+    "A Mix model tab builds weekly series (up to 104 weeks, company currency only) of spend per channel (spend entries by channel, ad platform daily spend by platform) and revenue (won deal amounts by close week plus purchases), and fits a Bayesian-style regression with geometric adstock and Hill saturation per channel (non-negative effects, a grid over carry-over and saturation, seeded posterior samples): each channel's contribution, ROI with a 90% credible interval, the baseline, fit (R² and error on the last 8 weeks held out) and response curves",
+    "It runs as a background job on the M19 job queue: \"Run now\" (analytics:view and budget:view, checked in the API; audited) queues it, a weekly loop queues one per company with spend; each run shows queued → running → done, failed or not enough data, and the page never waits for it; earlier runs are kept and listed",
+    "With too little data (fewer than 26 weeks with revenue, or no channel whose spend changes) it gives no estimates and says what is missing; a clearly labelled practice data set (synthetic weeks with known true effects) lets anyone try it, and a test checks that the model recovers the known ROIs inside its intervals",
+    "Money only with budget:view; texts in EN/AR/HI; RTL; light/dark"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-03",
+   "module": "M28",
+   "title": "Incrementality: geo and audience holdouts",
+   "story": "As a growth marketer, I want to hold out part of an audience or some cities from a campaign and see the true lift it caused, with a confidence interval, so that I know what our marketing adds beyond what would have happened anyway.",
+   "acceptance": [
+    "Lift tests (read with analytics:view; create, start, end and delete with campaigns:edit and segments:edit, checked in the API; every change audited): an audience test splits a list or segment by a stable hash into treatment and holdout (holdout 5–50%, default 10%) and writes two static lists \"<name> · treatment\" and \"<name> · holdout\" so the campaign is sent to the treatment list only; a geo test picks test cities and control cities (from the contacts' cities) and a pre-period (14–90 days)",
+    "Draft → Running → Ended; the metric is buyers and revenue (purchases) or leads; erased and merged people are left out of the split; changing a running test's groups is refused",
+    "Results: audience tests give each group's people, converters, rate and revenue per person, the difference and relative lift with a 95% interval; geo tests compare test cities with a counterfactual from the control cities scaled on the pre-period, with a 95% interval from a seeded day-level bootstrap; \"proven\" only when the whole interval is above zero, otherwise \"not proven\", and \"not enough data\" with have / need when groups are too small",
+    "Texts in EN/AR/HI; brand-limited people see only their brands' tests; works without M27 (its own split)"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-04",
+   "module": "M28",
+   "title": "Full funnel including B2B opportunities",
+   "story": "As a B2B marketer, I want to follow leads through MQL, SQL, opportunity and won deal, by account, with the pipeline value marketing sourced and influenced, so that I can show marketing's part in revenue that closes months later.",
+   "acceptance": [
+    "Opportunities (read with analytics:view; create, change and close with contacts:edit, checked in the API; audited): from a lead, an optional B2B account (M21), a name, an amount and currency, a stage (qualification, proposal, negotiation, won, lost) and expected close date; when the WHIN-CRM link is on, \"Get from WHIN-CRM\" reads its deal stage changes (local mock) and creates or updates opportunities by our lead id (marked as from CRM); everything works without CRM (ADR-0002)",
+    "Analytics › Funnel shows an Opportunity stage between SQL and Won (count, conversion, drop-off, median days) for the cohort",
+    "A B2B pipeline view by account: leads, MQLs, SQLs, opportunities, won deals, open and won pipeline value per currency; and by campaign: pipeline sourced (first touch) and influenced (any touch in the lookback window)",
+    "Values only with budget:view; names masked without contacts:view; brand-limited people see only their brands; EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-05",
+   "module": "M28",
+   "title": "Ad platform cost: ROAS, CAC and payback",
+   "story": "As a performance marketer, I want spend from the ad platforms joined to the customers and revenue it brought, with ROAS, customer acquisition cost and payback months, so that I can see which platforms and campaigns pay for themselves and how fast.",
+   "acceptance": [
+    "A Costs tab for a range and brand: per channel, per ad platform and per ad campaign, spend from the ad platforms (the M13/M20 adapters' daily spend; practice mode by default, live off) and other spend entries, with leads, new customers (won deals and first purchases), attributed revenue (the company's default attribution model), ROAS, CPL, CAC and payback months",
+    "Payback months = CAC ÷ (average monthly revenue per new customer × gross margin); the company sets its gross margin % (company:edit; audited); while it is not set, payback uses revenue and says so",
+    "Every figure says where it came from (ad platform sync or entered); currencies are never mixed; with no spend or no customers the figure is shown as \"–\" with the reason",
+    "Money only with budget:view (checked in the API); CSV export (formula-safe; audited); EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-06",
+   "module": "M28",
+   "title": "Offline conversions matched back",
+   "story": "As a marketer, I want to upload sales that happened offline (in store, by phone, through a distributor) and have them matched back to the people and campaigns that brought them, without exposing personal data, so that attribution and ROI include all revenue.",
+   "acceptance": [
+    "Upload a CSV (or send JSON to the API) of offline conversions: date and time, value, currency, order reference and identifiers (email or phone, plain or already SHA-256 hashed); plain identifiers are normalised (email lower case, phone E.164) and hashed at once and never stored or logged; contacts:edit to upload (checked in the API); audited in counts only",
+    "Matching by hash against active people: erased and merged people are never matched; a person who refused or withdrew profiling consent is counted in totals only (nothing is added to their profile); matched rows are added once (dedupe by order reference) as purchases on the person's timeline (source: offline upload), so attribution, predictions and personalisation outcomes include them",
+    "Each upload shows rows, matched, unmatched, no consent, duplicates and invalid rows (line and reason), and the match rate; matched offline revenue is credited to campaigns and channels by the company's default attribution model",
+    "Matched conversions of people who came from an ad lead are queued to that ad account's conversion upload (practice mock) only when its conversions are on and the country pack's consent rule allows; EN/AR/HI"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-07",
+   "module": "M28",
+   "title": "One-click CFO report",
+   "story": "As a CFO, I want one report that shows what marketing spent, what revenue it brought and how sure we are, reconciled to the revenue in our books, so that I can trust marketing's numbers.",
+   "acceptance": [
+    "One click makes the report for a month or quarter: spend by channel and its source, revenue, marketing-attributed revenue (default model), ROAS, CAC, payback, the incremental ROI from the latest mix model and the ended lift tests, and the pipeline (open and won)",
+    "When the WHIN-Finance link is on, revenue is Finance's paid invoices for the period and the report reconciles it: Finance revenue = marketing-attributed + not attributed; when it is off or unreachable, it uses MKT's own revenue (won deals and purchases, including offline) and says so clearly",
+    "Exportable as CSV (formula-safe) and as a printable page (print to PDF); each report made is saved as a snapshot with who made it and when (audited) and can be opened again unchanged",
+    "Needs analytics:view and budget:view (checked in the API); brand-limited people see only their brands; EN/AR/HI, RTL"
+   ],
+   "priority": "Must",
+   "size": "L",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
+  },
+  {
+   "id": "M28-08",
+   "module": "M28",
+   "title": "Budget simulator from the mix model",
+   "story": "As a CMO, I want to try budget splits and see the revenue the mix model expects, with ranges, and a suggested best split for the same total, so that I can plan next quarter's budget on evidence.",
+   "acceptance": [
+    "From the latest finished mix model run: set a weekly budget per channel (or change the total) and see the predicted weekly revenue, the change against the current split and ROI, each with a 90% interval from the model's posterior samples",
+    "\"Best split\" suggests how to share the same total so the expected revenue is highest (diminishing returns), never moving a channel more than 50% beyond the spend the model has seen; it says when a budget is outside what the model has seen",
+    "Scenarios can be saved with a name (plan:edit; audited create and delete) and listed with the model run they used; with no finished model it says to run the mix model first",
+    "Money only with budget:view (checked in the API); EN/AR/HI, RTL"
+   ],
+   "priority": "Must",
+   "size": "M",
+   "status": "To do",
+   "owner": "",
+   "branch": "",
+   "startedAt": null,
+   "builtAt": null,
+   "doneAt": null,
+   "commit": null,
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M28-attribution-2."
   }
  ]
 }
