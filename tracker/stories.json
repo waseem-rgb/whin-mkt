@@ -4474,13 +4474,13 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Built",
+   "status": "Done",
    "owner": "",
    "branch": "fix/M26-06-per-message-expiring-token-limits",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
-   "commit": "9a42cee",
+   "commit": "3d9eae4",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24 closed (--force). | Fix 2026-12-12: per-message expiring token, limits"
   },
   {
