@@ -1,0 +1,15 @@
+{
+  "experiments.ab.chip.practice": "अभ्यास: कुछ नहीं भेजा जाता",
+  "experiments.ab.chip.real": "असल में भेजता है",
+  "experiments.ab.delivery": "भेजने का तरीका",
+  "experiments.ab.delivery.practice": "अभ्यास (कुछ नहीं भेजा जाता)",
+  "experiments.ab.delivery.real": "असल में भेजें",
+  "experiments.ab.deliveryHelp": "असल में भेजें: हर वेरिएंट टेस्ट ग्रुप के अपने हिस्से को कंप्लायंस गार्ड और सेंड गवर्नर से होकर सच में जाता है, और नतीजे मापे जाते हैं। अभ्यास: कुछ नहीं भेजा जाता और नतीजे नकली होते हैं।",
+  "experiments.ab.fig.failed": "{n} विफल",
+  "experiments.ab.fig.skipped": "{n} जाँच में रुके",
+  "experiments.ab.fig.unsubscribed": "{n} ने सदस्यता छोड़ी",
+  "experiments.ab.fig.waiting": "{n} इंतज़ार में",
+  "experiments.ab.restReal": "विजेता {label} {at} से {n} और लोगों को जाता है: {sent} भेजे गए, {queued} इंतज़ार में, {skipped} जाँच में रुके।",
+  "experiments.ab.restRealChip": "असल में भेज रहा है",
+  "experiments.ab.source.measured": "मापे गए नतीजे"
+}

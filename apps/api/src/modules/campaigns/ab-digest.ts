@@ -11,6 +11,8 @@ export type DigestTest = {
   testPercent: string;
   waitHours: number;
   startsAt: string | null;
+  /** M27-01: a real test says so (a practice test's text is as before). */
+  delivery?: 'real' | 'practice';
   variants: { label: string; share: string; subject: string; content: string; offer: string; sendAt: string | null }[];
 };
 
@@ -20,7 +22,7 @@ export function abDigest(tests: readonly DigestTest[]): string | null {
   return tests
     .map((t, index) => {
       // The test's name is not content (renaming changes nothing that is sent).
-      const head = `Test ${index + 1} · ${t.variable} · ${t.channel} · ${t.metric} · ${t.testPercent}% test group · ${t.waitHours} h${t.startsAt ? ` · ${t.startsAt}` : ''}`;
+      const head = `Test ${index + 1} · ${t.variable} · ${t.channel} · ${t.metric} · ${t.testPercent}% test group · ${t.waitHours} h${t.startsAt ? ` · ${t.startsAt}` : ''}${t.delivery === 'real' ? ' · real send' : ''}`;
       const lines = t.variants.map((v) => {
         const parts = [`${v.label} ${v.share}%`, v.subject && `“${v.subject}”`, v.content, v.offer && `[${v.offer}]`, v.sendAt].filter(Boolean);
         return `  ${parts.join(' · ')}`;

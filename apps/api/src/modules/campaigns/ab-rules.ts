@@ -15,6 +15,11 @@ export type AbMetric = (typeof AB_METRICS)[number];
 /** What happens when the wait ends without a clear winner. Default: ask a person (WD-32). */
 export const AB_FALLBACKS = ['ask_person', 'pick_best', 'keep_a'] as const;
 export type AbFallback = (typeof AB_FALLBACKS)[number];
+/** M27-01: real (every message really goes, results measured) or practice (nothing sent, simulated results). */
+export const AB_DELIVERIES = ['real', 'practice'] as const;
+export type AbDelivery = (typeof AB_DELIVERIES)[number];
+/** M27-01: channels a real test can send on (push has no per-person A/B path yet: WD-381). */
+export const REAL_CHANNELS: readonly AbChannel[] = ['email', 'whatsapp', 'sms'];
 export const AB_STATUSES = ['draft', 'scheduled', 'running', 'needs_decision', 'completed', 'cancelled'] as const;
 export type AbStatus = (typeof AB_STATUSES)[number];
 /** Changes to the test itself are allowed only before it starts. */
@@ -43,9 +48,10 @@ export type AbInput = {
   fallback?: AbFallback;
   startsAt?: string | null;
   variants?: VariantInput[];
+  delivery?: AbDelivery;
 };
 
-export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants'] as const;
+export const AB_FIELDS = ['name', 'variable', 'channel', 'activityId', 'metric', 'testPercent', 'waitHours', 'fallback', 'startsAt', 'variants', 'delivery'] as const;
 const VARIANT_FIELDS = ['share', 'subject', 'content', 'offer', 'sendAt'];
 
 const PERCENT = /^\d{1,3}(\.\d)?$/;
@@ -94,6 +100,7 @@ export function readAbInput(body: Record<string, unknown>, problems: FieldProble
   choice('channel', AB_CHANNELS);
   choice('metric', AB_METRICS);
   choice('fallback', AB_FALLBACKS);
+  choice('delivery', AB_DELIVERIES);
   if (has('activityId')) {
     if (body.activityId === null || body.activityId === '') out.activityId = null;
     else if (isUuid(body.activityId)) out.activityId = body.activityId;
@@ -161,6 +168,7 @@ export function definitionProblems(d: AbDefinition): FieldProblem[] {
   const metric = metricProblem(d.metric, d.channel);
   if (metric) problems.push(metric);
   if (d.variable === 'subject' && !SUBJECT_CHANNELS.includes(d.channel)) problems.push({ field: 'variable', code: 'ab_subject_channel' });
+  if (d.delivery === 'real' && !REAL_CHANNELS.includes(d.channel)) problems.push({ field: 'delivery', code: 'ab_real_channel' });
   if (!splitTotalsHundred(d.variants.map((v) => v.share))) problems.push({ field: 'variants', code: 'ab_split_total' });
   d.variants.forEach((v, index) => {
     if (SUBJECT_CHANNELS.includes(d.channel) && !v.subject) problems.push({ field: `variants.${index}.subject`, code: 'field_required' });

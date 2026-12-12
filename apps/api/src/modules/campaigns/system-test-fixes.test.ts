@@ -89,6 +89,8 @@ describe('M04 system test fixes over the API', () => {
   }
   const emailTest = (overrides: Record<string, unknown> = {}) => ({
     name: `Subject ${unique()}`,
+    // M27-01: these tests check the M04 behaviour (practice: nothing sent).
+    delivery: 'practice',
     variable: 'subject',
     channel: 'email',
     metric: 'open',

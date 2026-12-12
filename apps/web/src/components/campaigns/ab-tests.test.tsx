@@ -32,6 +32,7 @@ const finished: AbTest = {
   id: 't1',
   campaignId: 'c1',
   name: 'Gift guide subject line',
+  delivery: 'practice',
   variable: 'subject',
   channel: 'email',
   activity: { id: 'a1', name: 'Diwali gift guide email', type: 'email' },

@@ -1,0 +1,15 @@
+{
+  "experiments.ab.chip.practice": "تدريب: لا يُرسل شيء",
+  "experiments.ab.chip.real": "يرسل فعليًا",
+  "experiments.ab.delivery": "طريقة الإرسال",
+  "experiments.ab.delivery.practice": "تدريب (لا يُرسل شيء)",
+  "experiments.ab.delivery.real": "إرسال فعلي",
+  "experiments.ab.deliveryHelp": "الإرسال الفعلي: تصل كل نسخة فعلًا إلى حصتها من مجموعة الاختبار عبر حارس الامتثال ومنظّم الإرسال، وتُقاس النتائج. التدريب: لا يُرسل شيء وتكون النتائج محاكاة.",
+  "experiments.ab.fig.failed": "فشل {n}",
+  "experiments.ab.fig.skipped": "تخطّت الفحوصات {n}",
+  "experiments.ab.fig.unsubscribed": "ألغى {n} الاشتراك",
+  "experiments.ab.fig.waiting": "{n} بالانتظار",
+  "experiments.ab.restReal": "تذهب النسخة الفائزة {label} إلى {n} شخصًا آخرين ابتداءً من {at}: أُرسل {sent}، و{queued} بالانتظار، وتخطّت الفحوصات {skipped}.",
+  "experiments.ab.restRealChip": "يُرسل فعليًا",
+  "experiments.ab.source.measured": "نتائج مقيسة"
+}

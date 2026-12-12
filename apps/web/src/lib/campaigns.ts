@@ -206,7 +206,27 @@ export const SUBJECT_CHANNELS: readonly string[] = ['email', 'push'];
 export const LETTERS = ['A', 'B', 'C', 'D'] as const;
 export const abStatusKey = (status: string) => `campaigns.ab.status.${keyPart(status)}` as MessageKey;
 
-export type AbResult = { label: string; sent: number; opens: number | null; clicks: number; orders: number; rate: string | null; openRate: string | null; clickRate: string | null; orderRate: string | null };
+export type AbResult = {
+  label: string;
+  sent: number;
+  opens: number | null;
+  clicks: number;
+  orders: number;
+  rate: string | null;
+  openRate: string | null;
+  clickRate: string | null;
+  orderRate: string | null;
+  /** M27-01: a real test's figures are measured from its own messages. */
+  measured?: boolean;
+  delivered?: number;
+  unsubscribes?: number;
+  queued?: number;
+  skipped?: number;
+  failed?: number;
+};
+/** M27-01: real (every message really goes) or practice (nothing is sent). */
+export type AbDelivery = 'real' | 'practice';
+export const AB_DELIVERIES: readonly AbDelivery[] = ['real', 'practice'];
 export type AbVariant = { label: string; share: string; subject: string; content: string; offer: string; sendAt: string | null; plannedSize: number | null; result: AbResult | null };
 export type AbAnalysis =
   | { kind: 'no_data' }
@@ -229,13 +249,14 @@ export type AbTest = {
   lastSendAt: string;
   decideAt: string;
   status: AbStatus;
+  delivery: AbDelivery;
   audience: number | null;
   groups: { test: number; perVariant: number[]; rest: number } | null;
   variants: AbVariant[];
-  results: { source: 'mock' | 'hand' | null; at: string | null } | null;
+  results: { source: 'mock' | 'hand' | 'measured' | null; at: string | null } | null;
   analysis: AbAnalysis;
   winner: { label: string; reason: 'significant' | 'person' | 'fallback_best' | 'fallback_keep_a'; p: number | null; decidedAt: string; by: string | null } | null;
-  restStep: { at: string; count: number | null; recorded: true } | null;
+  restStep: { at: string; count: number | null; recorded: boolean; progress?: { queued: number; sent: number; skipped: number; failed: number } | null } | null;
   inboxRequestId: string | null;
   /** M04 system test (MF4): started, but the campaign is not Running: the winner waits. */
   waitsForCampaign?: boolean;
