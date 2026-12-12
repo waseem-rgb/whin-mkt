@@ -37,7 +37,7 @@ export type Candidate = { key: string; tool: string; input: Record<string, unkno
 export type ContextBlock = { label: string; text: string };
 
 /** One parameter a person fills in before a run (M29-09: the Run an agent form). */
-export type ParamField = { key: string; kind: 'text' | 'number' | 'select'; options?: string[]; default?: string; required?: boolean };
+export type ParamField = { key: string; kind: 'text' | 'number' | 'select' | 'date'; options?: string[]; default?: string; required?: boolean };
 
 /** What an agent of the team brings to the loop. */
 export type AgentSpec = {
@@ -128,6 +128,31 @@ export function readPlan(value: unknown, candidates: Candidate[], max: number): 
     steps.push({ key: raw.key, why: typeof raw.why === 'string' && raw.why.trim() ? raw.why.trim().slice(0, 500) : candidates.find((one) => one.key === raw.key)!.reason });
   }
   return { summary: answer.summary.trim().slice(0, 1000), steps };
+}
+
+/** Puts earlier steps' outputs in place of { $ref: "key.field" } (pure); unknown ones are left out. */
+export function resolveRefs(value: unknown, outputs: Record<string, unknown>): unknown {
+  const MISSING = Symbol('missing');
+  const walk = (item: unknown): unknown => {
+    if (Array.isArray(item)) return item.map(walk).filter((one) => one !== MISSING);
+    if (item && typeof item === 'object') {
+      const ref = (item as { $ref?: unknown }).$ref;
+      if (typeof ref === 'string' && Object.keys(item).length === 1) {
+        const [key, ...path] = ref.split('.');
+        let found: unknown = outputs[key!];
+        for (const part of path) found = found && typeof found === 'object' ? (found as Record<string, unknown>)[part] : undefined;
+        return found === undefined || found === null ? MISSING : found;
+      }
+      const out: Record<string, unknown> = {};
+      for (const [key, inner] of Object.entries(item)) {
+        const next = walk(inner);
+        if (next !== MISSING) out[key] = next;
+      }
+      return out;
+    }
+    return item;
+  };
+  return walk(value);
 }
 
 /** What a run's tool steps came to (pure). */
@@ -272,9 +297,13 @@ export class AgentLoopService {
       await this.database.inTenant(company.tenantId, (client) => client.query(`UPDATE ai.runs SET plan = $2 WHERE id = $1`, [runId, JSON.stringify(maskPersonalData(plan))]));
 
       // 2. The executor: each step through the checked tool call.
+      // M29-01: a candidate's input may use an earlier step's output ({ $ref: "key.field" }); a
+      // step that did not run (waiting, refused, simulated) gives nothing and the value is left out.
       const results: ToolResult[] = [];
+      const outputs: Record<string, unknown> = {};
       for (const step of steps) {
-        const result = await this.agents.callTool({ runId, seq: ++seq, agent, company, language, dryRun: simulation, name: step.candidate.tool, input: step.candidate.input, phase: 'execute', reason: step.why });
+        const result = await this.agents.callTool({ runId, seq: ++seq, agent, company, language, dryRun: simulation, name: step.candidate.tool, input: resolveRefs(step.candidate.input, outputs) as Record<string, unknown>, phase: 'execute', reason: step.why });
+        if (result.outcome === 'executed') outputs[step.key] = result.output;
         results.push(result);
       }
 

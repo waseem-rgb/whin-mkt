@@ -31,7 +31,7 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 7.4 | Change **Look things up** and look at the choices. | Only **Act on their own** and **Never** (asking makes no sense for looking up). | | |
 | 7.5 | On **Spend money** choose **Back to default**. | Back to **Ask first**, no line, **Default**. | | |
 | 7.6 | Press **Stop all agents** and confirm. | A confirmation first ("Stop every agent action?"). Then the card shows a red **Stopped** chip with your name and the time. | | |
-| 7.7 | With agents stopped, go to the **Run an agent** tab and run the **Data hygiene agent** (not as a simulation). | The run fails at once with "All agent actions are stopped for this company…"; nothing is changed. (Come back to this step after M29-08 is built.) | | |
+| 7.7 | With agents stopped, go to the **Run an agent** tab. | A red note says only simulations can run; **Run now** is greyed out. A run started anyway (e.g. from the API) is refused with "All agent actions are stopped…"; nothing is changed. | | |
 | 7.8 | Press **Let agents act again**. | The chip disappears; the help text is back. | | |
 | 7.9 | Open **Settings → Audit log** and filter on record type `agent_policy`, then `agent_kill_switch`. | One "update" per policy change (before and after), and "stop" / "resume" entries for the switch, each with your name. | | |
 | 7.10 | Sign in as the Marketer (`marketer@lotusretail.test`) and open Agents → Agent team. | The same table, read-only: "Only an Owner can change these."; no row menu and no stop button. | | |
@@ -81,3 +81,17 @@ Part A of M29 (this guide): M29-07 policies, M29-08 tools and the agent loop, M2
 | 10.7 | Sign in as the Marketer and open the Memory tab. | The items are listed read-only: no Add, Change, Delete or Erase all. | | |
 | 10.8 | As the Owner press **Erase all memory** and confirm. | A confirmation first; then "… memory items erased" and the list is empty. The audit log has one delete entry "All agent memory" with the number erased. | | |
 | 10.9 | Switch to Arabic and Hindi; narrow to 390 px. | Everything translated, Arabic right to left, the list becomes cards. | | |
+
+---
+
+## M29-01 · Campaign agent: brief to complete draft campaign
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1.1 | **Agents → Agent team → Run an agent**, choose **Campaign agent**. | The brief form: Campaign name, Goal in your words, Objective, Channels, Starts on, Ends on, Ad budget (optional). | | |
+| 1.2 | Fill: name `Diwali lamps`, goal `Bring back last year's Diwali buyers for the new lamp range`, objective **Bring customers back**, channels **Email, SMS and ads**, dates next month (10 days), budget `2000`. Press **Simulate**. | A **Simulation** run: the plan lists the audience (new segment), an email draft, an SMS draft, a journey draft (*win back*), two practice ad drafts (Meta and Google, *100.00 a day each*) and the campaign draft with its dates, each with **Why: …** and **Would do this on its own**. Nothing is created. | | |
+| 1.3 | Press **Run for real**. | A new run: every step **Done**, each with **Open the draft**. The campaign draft links the new segment. | | |
+| 1.4 | Open each draft. | The segment (consent filter on), the email and SMS templates in **Draft**, the journey in **Draft** (not active), the campaign in **Draft** with the dates — nothing submitted, scheduled or sent; no money spent (the ad drafts are practice only). | | |
+| 1.5 | On **Policies** set **Make drafts** to **Ask first**, run the brief again. | The draft steps wait in the **Inbox** (Waiting for approval); approve one as the manager and it is made. Set it back afterwards. | | |
+| 1.6 | Undo a practice ad draft step. | "The step is undone". | | |
+| 1.7 | Arabic / Hindi, 390 px. | The form and results translated, right to left in Arabic. | | |

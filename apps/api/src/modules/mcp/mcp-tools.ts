@@ -75,7 +75,7 @@ export class McpTools implements OnModuleInit {
     this.registry.register<{ name: string; objective: string; segmentIds?: string[]; channels?: string[]; message?: string; startsOn?: string; endsOn?: string; brandId?: string }>({
       name: 'campaigns.draft',
       description: 'Make a new campaign as a Draft (never submitted, scheduled or sent; a person submits it for approval in the app).',
-      agentScope: [ASSISTANT],
+      agentScope: [ASSISTANT, /* M29-01 */ 'campaign'],
       permission: 'campaigns:edit',
       kind: 'write',
       actionType: 'draft',
