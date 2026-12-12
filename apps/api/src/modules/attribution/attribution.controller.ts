@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { type CompanyContext, CurrentCompany, RequirePermission } from '../identity/session-context.js';
+import { CostsService } from './costs.service.js';
 import { LiftService } from './lift.service.js';
 import { MmmService } from './mmm.service.js';
 import { OpportunitiesService } from './opportunities.service.js';
@@ -17,6 +19,7 @@ export class AttributionController {
     @Inject(SimulatorService) private readonly simulatorService: SimulatorService,
     @Inject(LiftService) private readonly lift: LiftService,
     @Inject(OpportunitiesService) private readonly opportunitiesService: OpportunitiesService,
+    @Inject(CostsService) private readonly costsService: CostsService,
   ) {}
 
   // M28-02 marketing mix model.
@@ -148,5 +151,28 @@ export class AttributionController {
   @RequirePermission('analytics:view')
   pipeline(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
     return this.opportunitiesService.pipeline(company, query);
+  }
+
+  // M28-05 costs per result (company-wide money) and the gross margin setting.
+  @Get('costs')
+  @RequirePermission('budget:view')
+  costs(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>) {
+    return this.costsService.costs(company, query);
+  }
+
+  @Get('costs/export.csv')
+  @RequirePermission('budget:view')
+  async costsCsv(@CurrentCompany() company: CompanyContext, @Query() query: Record<string, unknown>, @Res({ passthrough: true }) response: Response): Promise<string> {
+    const result = await this.costsService.costsCsv(company, query);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    return result.csv;
+  }
+
+  @Put('settings')
+  @RequirePermission('company:edit')
+  saveSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.costsService.saveSettings(company, body);
   }
 }

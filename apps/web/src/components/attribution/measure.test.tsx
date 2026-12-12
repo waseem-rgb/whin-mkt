@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { LiftList, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
+import type { CostsReport, LiftList, LiftResults, MmmOverview, MmmRun, OpportunityList, PipelineReport, SimForecast, SimOverview } from '@/lib/attribution';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { MeasureHome } from './measure-home';
 
@@ -245,5 +245,38 @@ describe('Analytics › Measure › B2B pipeline (M28-04)', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(true));
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'Second deal', leadId: 'l1', accountId: null, amount: '120000', stage: null });
+  });
+});
+
+const costs: CostsReport = {
+  from: '2026-09-14',
+  to: '2026-12-12',
+  currency: 'INR',
+  grossMarginPct: null,
+  canEditMargin: true,
+  rows: [{ key: 'email', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null }],
+  total: { key: 'total', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null },
+};
+
+describe('Analytics › Measure › Costs and payback (M28-05)', () => {
+  it('shows CAC and ROAS by channel and saves the gross margin', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => (init?.method === 'PUT' ? answer(200, { grossMarginPct: 50 }) : answer(200, costs)));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} initialTab="costs" />);
+    expect((await screen.findAllByText('6.00×')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Set the gross margin to see payback').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Gross margin (%)'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save margin' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')).toBe(true));
+    const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')!;
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ grossMarginPct: 50 });
+  });
+
+  it('tells a person without budget access why, in Hindi, without calling the API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('hi', <MeasureHome {...props} canMoney={false} initialTab="costs" />);
+    expect(await screen.findByText('लागत के लिए हर ब्रांड की बजट पहुँच चाहिए')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
