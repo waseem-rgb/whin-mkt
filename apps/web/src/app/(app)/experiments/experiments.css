@@ -1,0 +1,32 @@
+/* M27: the Experiments page and the test assessment. Tokens and logical properties only. */
+.experiments-page,
+.experiments-stack,
+.experiments-calculator {
+  display: grid;
+  gap: var(--sp-4);
+}
+.experiments-row {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.experiments-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.experiments-muted {
+  color: var(--ink-2);
+  margin: 0;
+}
+.experiments-result {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+}
+.experiments-result p {
+  margin: 0;
+}

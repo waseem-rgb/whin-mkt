@@ -30,6 +30,8 @@ const istDay = (days: number) => new Date(Date.now() + 5.5 * 3_600_000 + days * 
 const base: AbDefinition = {
   name: 'Subject test',
   delivery: 'practice',
+  method: 'fixed',
+  plannedPerVariant: null,
   variable: 'subject',
   channel: 'email',
   activityId: null,

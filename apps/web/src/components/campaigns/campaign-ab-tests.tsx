@@ -1,5 +1,7 @@
 'use client';
 
+import { AssessmentView } from '@/components/experiments/assessment-view';
+import { METHODS, type Method } from '@/lib/experiments';
 import { Button, Card, ConfirmDialog, DateField, EmptyState, ErrorState, FactList, Modal, SelectField, SideSheet, Skeleton, StatusChip, TextAreaField, TextField, TimeField, useToast } from '@whinora/whin-ui';
 import { VariantResults } from '@whinora/whin-ui/mkt';
 import Link from 'next/link';
@@ -220,7 +222,7 @@ function AbTestCard(props: {
       mark: test.winner?.label === v.label ? ('winner' as const) : live && leader === v.label ? ('leader' as const) : null,
     };
   });
-  const reason = test.winner ? t(`campaigns.ab.reason.${test.winner.reason === 'fallback_best' ? 'fallbackBest' : test.winner.reason === 'fallback_keep_a' ? 'fallbackKeepA' : test.winner.reason}` as const, { name: test.winner.by ?? '' }) : null;
+  const reason = test.winner?.reason === 'early' ? t('experiments.ab.reasonEarly') : test.winner ? t(`campaigns.ab.reason.${test.winner.reason === 'fallback_best' ? 'fallbackBest' : test.winner.reason === 'fallback_keep_a' ? 'fallbackKeepA' : test.winner.reason}` as const, { name: test.winner.by ?? '' }) : null;
 
   return (
     <section className="ab-test" aria-labelledby={`ab-${test.id}`}>
@@ -250,6 +252,8 @@ function AbTestCard(props: {
           { id: 'start', label: t('campaigns.ab.field.starts'), value: localTimeText(t, test.startsAt) },
           { id: 'wait', label: t('campaigns.ab.field.wait'), value: t('campaigns.ab.waitUntil', { hours: String(test.waitHours), at: localTimeText(t, test.decideAt) }) },
           { id: 'fallback', label: t('campaigns.ab.field.fallback'), value: t(`campaigns.ab.fallback.${test.fallback === 'ask_person' ? 'askPerson' : test.fallback === 'pick_best' ? 'pickBest' : 'keepA'}` as const) },
+          // M27-03: how the test is judged.
+          { id: 'method', label: t('experiments.field.method'), value: test.plannedPerVariant ? `${t(`experiments.method.${test.method}` as const)} · ${t('experiments.ab.planned', { n: number(test.plannedPerVariant) })}` : t(`experiments.method.${test.method}` as const) },
         ]}
       />
       {test.variable !== 'content' && test.variants[0] && (
@@ -264,6 +268,8 @@ function AbTestCard(props: {
           {detail && <span className="campaign-muted ab-detail">{detail}</span>}
         </p>
       )}
+      {test.assessment && test.status !== 'draft' && test.status !== 'scheduled' && test.status !== 'cancelled' && <AssessmentView assessment={test.assessment} />}
+      {test.guardrail && test.status === 'needs_decision' && <p className="campaign-banner">{t('experiments.ab.guardrailStopped')}</p>}
       {test.status === 'needs_decision' && (
         <p className="campaign-banner">
           {t('campaigns.ab.needsDecision')}
@@ -357,6 +363,8 @@ type Draft = {
   waitHours: string;
   fallback: AbFallback;
   delivery: AbDelivery;
+  method: Method;
+  planned: string;
   startDate: string;
   startTime: string;
   subject: string;
@@ -379,6 +387,8 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
       waitHours: String(test.waitHours),
       fallback: test.fallback,
       delivery: test.delivery,
+      method: test.method,
+      planned: test.plannedPerVariant ? String(test.plannedPerVariant) : '',
       startDate: test.startsAt.slice(0, 10),
       startTime: test.startsAt.slice(11, 16),
       subject: first.subject,
@@ -403,6 +413,8 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
     fallback: 'ask_person',
     // M27-01: new tests send for real (push only in practice).
     delivery: channel === 'push' ? 'practice' : 'real',
+    method: 'fixed',
+    planned: '',
     startDate: day,
     startTime: '11:00',
     subject: '',
@@ -426,6 +438,8 @@ function bodyOf(d: Draft) {
     waitHours: /^\d{1,3}$/.test(d.waitHours.trim()) ? Number(d.waitHours.trim()) : -1,
     fallback: d.fallback,
     delivery: d.delivery,
+    method: d.method,
+    plannedPerVariant: d.method !== 'fixed' || d.planned.trim() === '' ? null : /^\d{1,8}$/.test(d.planned.trim()) ? Number(d.planned.trim()) : -1,
     startsAt: d.variable === 'send_time' || (d.activityId && !d.startDate) ? null : `${d.startDate}T${d.startTime}`,
     variants: d.variants.map((v) => ({
       share: v.share.trim(),
@@ -588,6 +602,20 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
           help={t('experiments.ab.deliveryHelp')}
           error={errors.delivery}
         />
+        <div className="campaign-row">
+          <SelectField
+            label={t('experiments.field.method')}
+            value={draft.method}
+            readOnly={readOnly}
+            options={METHODS.map((m) => ({ value: m, label: t(`experiments.method.${m}` as const) }))}
+            onChange={(e) => set({ method: e.target.value as Method })}
+            help={t('experiments.methodHelp')}
+            error={errors.method}
+          />
+          {draft.method === 'fixed' && (
+            <TextField label={t('experiments.field.planned')} value={draft.planned} inputMode="numeric" readOnly={readOnly} help={t('experiments.plannedHelp')} onChange={(e) => set({ planned: e.target.value })} error={errors.plannedPerVariant} />
+          )}
+        </div>
         {draft.variable !== 'send_time' && (
           <div className="campaign-row">
             <DateField label={t('campaigns.ab.field.startDate')} value={draft.startDate} required readOnly={readOnly} onChange={(e) => set({ startDate: e.target.value })} error={errors.startsAt} />
