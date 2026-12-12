@@ -4610,7 +4610,7 @@
    "title": "Always-on holdout groups",
    "story": "As the owner, I want a small group of customers who never get marketing messages, company-wide and per brand, so that I can see what marketing really adds to sales.",
    "acceptance": [
-    "Holdouts are set on the Experiments page (owner or admin with settings:edit to change, campaigns:view to read, checked in the API): one company-wide and one per brand, each 1–20% (default 5%), on or off, audited; the same people stay in it (stable hash); changing the share starts a new period",
+    "Holdouts are set on the Experiments page (company:edit to change, campaigns:view to read, checked in the API): one company-wide and one per brand, each 1–20% (default 5%), on or off, audited; the same people stay in it (stable hash); changing the share starts a new period",
     "While a holdout is on, its people get no marketing messages on any channel: the Compliance guard blocks them with the reason 'in the holdout group' (service and transactional messages still go); A/B tests, broadcasts, journeys and email sends all respect it because they pass the guard",
     "The holdout results page shows, for each holdout and period, people and buyers in the holdout and in the rest, purchase rate, revenue per person, the difference with a 95% interval and the lift; with fewer than 100 people in either group or fewer than 10 buyers it says 'not enough data yet' with what is missing; uplift is called proven only when the interval is above zero",
     "Erasing a person removes them from the counts; EN/AR/HI with right-to-left Arabic; only measured figures"
