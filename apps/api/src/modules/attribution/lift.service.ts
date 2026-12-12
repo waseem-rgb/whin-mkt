@@ -305,9 +305,11 @@ export class LiftService {
         const outcome =
           test.metric === 'purchases'
             ? `SELECT m.arm, count(DISTINCT m.contact_id)::int AS people,
-                      count(DISTINCT m.contact_id) FILTER (WHERE p.contact_id IS NOT NULL)::int AS converters, coalesce(sum(p.amount), 0)::float AS revenue
+                      count(DISTINCT m.contact_id) FILTER (WHERE p.bought)::int AS converters, coalesce(sum(p.amount), 0)::float AS revenue
                  FROM attribution.lift_members m
-                 LEFT JOIN (SELECT contact_id, sum(amount) FILTER (WHERE currency = $4) AS amount FROM contacts.events WHERE type = 'purchase' AND occurred_at >= $2 AND occurred_at < $3 GROUP BY contact_id) p ON p.contact_id = m.contact_id
+                 -- Revenue net of refunds in the window (review fix), as the forecasts count it.
+                 LEFT JOIN (SELECT contact_id, bool_or(type = 'purchase') AS bought, sum(CASE WHEN type = 'purchase' THEN amount ELSE -amount END) FILTER (WHERE currency = $4) AS amount
+                              FROM contacts.events WHERE type IN ('purchase', 'purchase_refunded') AND occurred_at >= $2 AND occurred_at < $3 GROUP BY contact_id) p ON p.contact_id = m.contact_id
                 WHERE m.test_id = $1 GROUP BY m.arm`
             : `SELECT m.arm, count(DISTINCT m.contact_id)::int AS people,
                       count(DISTINCT m.contact_id) FILTER (WHERE l.contact_id IS NOT NULL)::int AS converters, 0::float AS revenue
