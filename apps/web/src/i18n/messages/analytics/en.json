@@ -163,6 +163,7 @@
   "analytics.settings.saved": "Attribution settings saved.",
   "analytics.settings.updated": "Last changed by {name}.",
   "analytics.nav.dashboards": "Dashboards",
+  "analytics.nav.measure": "Measure",
   "analytics.nav.reports": "Weekly report",
   "home.figure.leads": "Leads",
   "home.figure.mqls": "MQLs",
