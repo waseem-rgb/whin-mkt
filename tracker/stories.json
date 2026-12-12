@@ -4364,11 +4364,11 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M26-01-fallback-notice-outside-campaigns",
    "startedAt": "2026-12-11",
-   "builtAt": "2026-12-11",
+   "builtAt": "2026-12-12",
    "doneAt": "2026-12-11",
    "commit": "2012a67",
    "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder A on build2/M26-personalisation. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24 closed (--force). | Fix 2026-12-12: fallback notice outside campaigns"
