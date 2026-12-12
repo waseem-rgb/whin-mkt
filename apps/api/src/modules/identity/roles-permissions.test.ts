@@ -114,6 +114,9 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/push/:siteKey',
         // M26-06: the live email picture (the signed token is the key).
         'GET /v1/public/live/:file',
+        // M27-01: a real A/B message's open pixel and click addresses (the signed token is the key).
+        'GET /v1/public/ab/o/:token',
+        'GET /v1/public/ab/c/:token',
         'GET /v1/sign-up',
         // Hosted test site: whether sign-up is open (the sign-up page's "closed" message), and the
         // platform admin portal, whose own guard answers 404 to anyone but a platform admin.

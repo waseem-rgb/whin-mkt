@@ -1,0 +1,51 @@
+# M27 · Experimentation 2 — hand-testing guide
+
+Result: Pending
+
+| | |
+| --- | --- |
+| Tester | |
+| Date | |
+| Commit | `git rev-parse --short HEAD` |
+| Browser / device | |
+| Companies used | India (Lotus Retail), UAE (Desert Bloom) |
+
+## Before you start
+
+1. `pnpm start:all` and open http://localhost:3200 (web) — the API is on http://localhost:4200. Emails from practice providers land in the test mailbox http://localhost:8026.
+2. Sign in as the Lotus Retail owner (`owner@lotusretail.test`, password from `SEED_USER_PASSWORD` in `.env`, code from the test mailbox).
+3. Make a small audience once: **Audience → Lists → New list** "AB hand test", brand **Lotus Home**; add 10 contacts of Lotus Home with an email address and **email consent given** (Contacts → a contact → Consent). Use addresses like `ab1@example.in` … `ab10@example.in`.
+4. Make a campaign once: **Campaigns → New campaign** "AB hand test", brand **Lotus Home**, channel **Email**, audience the list above, dates from today to 2 weeks ahead. Submit it and approve it (or set the approval rules so it needs none) and press **Start** so it is **Running**.
+5. Nothing here calls a paid service: email goes to the practice provider (the test mailbox); SMS and WhatsApp use the practice providers of Settings › Channels.
+
+---
+
+## M27-01 · Real A/B sends with auto-winner
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1.1 | Open the campaign → **A/B tests** → **New test**. Look at **Delivery**. | It says **Send for real** (the default) with help text: each variant really goes through the Compliance guard and the Send Governor; **Practice** sends nothing. | | |
+| 1.2 | Change the channel to **Push** (if the campaign has push) and open **Delivery**. | Only **Practice** is offered for push. Saving a real push test through the API is refused: "Push tests cannot send for real yet…". | | |
+| 1.3 | Make a test: name "Subject hand test", **Subject**, channel Email, metric **Click**, test group **60**, wait **1** hour, if no clear winner **Pick the best one**, start today 10–15 minutes from now (inside 9:00–21:00). Message: `Hello {{first_name}}, see https://lotus.example/winter`. Variant A subject "Winter offers inside", B "Your winter picks". Save, then **Schedule**. | The card shows **Scheduled**, the chip **Sends for real**, the test group 6 of 10 people and 4 for the rest. | | |
+| 1.4 | Try **Schedule** on a test in a campaign without a brand. | Refused: "A test that really sends needs a campaign with a brand…". | | |
+| 1.5 | Wait until the start time (the scheduler runs every minute, the sender every 10 seconds); refresh. Open the test mailbox. | The test is **Running**, chip **Measured results**. Six emails arrived: three with "Winter offers inside", three with "Your winter picks", each greeting the person by first name, with an unsubscribe and preferences link at the bottom. | | |
+| 1.6 | Before the start of another test, withdraw email consent of one person in its test group, then let it start. | That person gets no email; on the card the variant says "1 skipped by the checks" (the Compliance guard refused it). | | |
+| 1.7 | In the test mailbox open one "Your winter picks" email (images on) and click the link. | The link opens https://lotus.example/winter. After a refresh, variant B shows 1 opened and 1 clicked; the card's figures are measured, not typed. | | |
+| 1.8 | Look for **Enter results** / **Use mock results** on the running real test. | Not offered. (Through the API it is refused: "This test sends for real, so its results are measured…".) | | |
+| 1.9 | Wait for the decision (1 hour after the start) and refresh. | The test is **Completed**; with so few people there is no significant winner, so the fallback picks the best one (B). The winner line says it goes to 4 more people, with how many are sent, waiting and skipped. | | |
+| 1.10 | Open the test mailbox again. | Four more emails, all with the winner's subject "Your winter picks". The card's rest line says 4 sent. | | |
+| 1.11 | Make another real test, schedule it and press **Cancel test** after it started. | Its remaining emails are not sent. | | |
+| 1.12 | Open **Settings → Audit log**, filter on the A/B test. | Entries for the start (send, status Running, the people per variant) and for the winner (send, status Completed, the rest count). | | |
+| 1.13 | Switch the language to العربية and हिन्दी. | The delivery field, chips and figures are translated; Arabic is right to left. | | |
+
+---
+
+## Matrix checks (UI stories)
+
+| Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Campaign → A/B tests tab (real test card) | | | | | | | | |
+
+## Sign-off
+
+When every row is `Pass`, change the top line to `Result: Passed`.

@@ -29,6 +29,7 @@ const istDay = (days: number) => new Date(Date.now() + 5.5 * 3_600_000 + days * 
 
 const base: AbDefinition = {
   name: 'Subject test',
+  delivery: 'practice',
   variable: 'subject',
   channel: 'email',
   activityId: null,
@@ -161,6 +162,8 @@ describe('A/B tests over the API (M04-05)', () => {
   }
   const test = (overrides: Record<string, unknown> = {}) => ({
     name: 'Subject line',
+    // M27-01: these tests check the M04 behaviour (practice: nothing sent, simulated results).
+    delivery: 'practice',
     variable: 'subject',
     channel: 'email',
     metric: 'open',

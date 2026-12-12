@@ -15,11 +15,13 @@ import { ContentApprovalService } from '../content/content-approval.service.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { abDigest } from './ab-digest.js';
 import { type AbResultsSource, MockResultsSource, readHandResults, successesOf, type VariantResult } from './ab-results.js';
+import type { AbRealDelivery, MeasuredResult } from './ab-delivery.js';
 import {
   AB_EDITABLE,
   AB_FIELDS,
   type AbChannel,
   type AbDefinition,
+  type AbDelivery,
   type AbFallback,
   type AbInput,
   type AbMetric,
@@ -60,9 +62,10 @@ type Row = {
   starts_utc: Date;
   decide_utc: Date;
   status: AbStatus;
+  delivery: AbDelivery;
   audience: number | null;
   results: VariantResult[] | null;
-  results_source: 'mock' | 'hand' | null;
+  results_source: 'mock' | 'hand' | 'measured' | null;
   results_at: Date | null;
   winner: string | null;
   winner_reason: string | null;
@@ -81,7 +84,7 @@ type Row = {
 };
 
 const COLUMNS = (tz: string) => `t.id, t.campaign_id, t.activity_id, a.name AS activity_name, a.type AS activity_type, t.name, t.variable, t.channel, t.metric, t.test_percent::text,
-  t.wait_hours, t.fallback, t.variants, to_char(t.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at,
+  t.wait_hours, t.fallback, t.variants, t.delivery, to_char(t.starts_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS starts_at,
   to_char(t.last_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS last_send_at, to_char(t.decide_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS decide_at,
   t.starts_at AS starts_utc, t.decide_at AS decide_utc, t.status, t.audience, t.results, t.results_source, t.results_at, t.winner, t.winner_reason, t.winner_p::text,
   t.decided_at, t.decided_by_name, to_char(t.rest_send_at AT TIME ZONE ${tz}, 'YYYY-MM-DD"T"HH24:MI') AS rest_send_at, t.rest_count, t.inbox_request_id, t.decision_waiting_since, t.sample,
@@ -164,6 +167,19 @@ export class AbTestsService implements OnModuleInit {
     this.source = source;
   }
 
+  /** M27-01: the experiments module plugs in the real send path at start-up. */
+  private real: AbRealDelivery | null = null;
+  useRealDelivery(delivery: AbRealDelivery): void {
+    this.real = delivery;
+  }
+
+  /** M27-01: a real test's measured figures replace whatever is stored, once it has started. */
+  private async withMeasured(client: pg.PoolClient, row: Row): Promise<Row & { measured?: MeasuredResult[] }> {
+    if (row.delivery !== 'real' || !this.real || !['running', 'needs_decision', 'completed'].includes(row.status)) return row;
+    const measured = await this.real.measured(client, { id: row.id, channel: row.channel, waitHours: row.wait_hours, variants: row.variants });
+    return { ...row, results: measured, results_source: 'measured', measured };
+  }
+
   // ------------------------------------------------------------ reading
 
   list(company: CompanyContext, campaignId: string) {
@@ -184,7 +200,7 @@ export class AbTestsService implements OnModuleInit {
         numberFormat: info.numberFormat,
         campaign: { id: campaign.id, name: campaign.name, status: campaign.status, channels: campaign.channels, startsOn: campaign.startsOn, endsOn: campaign.endsOn },
         activities: activities.map((a) => ({ id: a.id, name: a.name, type: a.type, startsAt: a.starts_at })),
-        items: rows.map((row) => this.view(row, company, campaign)),
+        items: await Promise.all(rows.map(async (row) => this.view(await this.withMeasured(client, row), company, campaign, await this.restOf(client, row)))),
         can: { create: editable },
       };
     });
@@ -208,9 +224,9 @@ export class AbTestsService implements OnModuleInit {
       const d = prepared.definition;
       await client.query(
         `INSERT INTO campaigns.ab_tests (id, campaign_id, activity_id, name, variable, channel, metric, test_percent, wait_hours, fallback, variants, starts_at, last_send_at, decide_at,
-           created_by, created_by_name, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $15)`,
-        [id, campaignId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, company.userName],
+           created_by, created_by_name, updated_by, delivery)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $15, $17)`,
+        [id, campaignId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, company.userName, d.delivery],
       );
       const after = this.definitionOf(d, prepared.variants);
       await this.campaigns.logEvent(client, campaignId, 'ab_test_added', null, { testId: id, name: d.name, variable: d.variable }, company);
@@ -246,8 +262,8 @@ export class AbTestsService implements OnModuleInit {
       if (!changed.length) return false;
       await client.query(
         `UPDATE campaigns.ab_tests SET activity_id = $2, name = $3, variable = $4, channel = $5, metric = $6, test_percent = $7, wait_hours = $8, fallback = $9, variants = $10,
-           starts_at = $11, last_send_at = $12, decide_at = $13, updated_by = $14, updated_at = now() WHERE id = $1`,
-        [testId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId],
+           starts_at = $11, last_send_at = $12, decide_at = $13, updated_by = $14, delivery = $15, updated_at = now() WHERE id = $1`,
+        [testId, d.activityId, d.name, d.variable, d.channel, d.metric, d.testPercent, d.waitHours, d.fallback, JSON.stringify(prepared.variants), prepared.startsUtc, prepared.lastUtc, prepared.decideUtc, company.userId, d.delivery],
       );
       const pick = (source: Record<string, unknown>) => Object.fromEntries(changed.map((key) => [key, source[key] ?? null]));
       await this.campaigns.logEvent(client, campaignId, 'ab_test_changed', { testId, ...pick(before) }, { testId, name: d.name, ...pick(after) }, company);
@@ -284,6 +300,11 @@ export class AbTestsService implements OnModuleInit {
         if (!['scheduled', 'running', 'paused'].includes(campaign.status)) throw new ApiError(409, 'ab_test_campaign_not_approved');
         if (row.starts_utc.getTime() <= Date.now()) throw new ApiError(409, 'ab_test_start_passed');
         await this.contentApproval.refuseUnapproved(client, { abTestId: testId });
+        // M27-01: a real test needs the campaign's brand with the channel set up.
+        if (row.delivery === 'real') {
+          const refused = this.real ? await this.real.refusal(client, campaign.brandId, row.channel) : 'ab_real_unavailable';
+          if (refused) throw new ApiError(409, refused as never);
+        }
         const sizes = groupSizes(audience!.reachable, row.test_percent, row.variants.map((v) => v.share));
         if (sizes.perVariant.some((n) => n < 1)) throw new ApiError(409, 'ab_test_audience_too_small');
         await set('scheduled', { audience: audience!.reachable });
@@ -293,6 +314,8 @@ export class AbTestsService implements OnModuleInit {
       } else {
         if (!['draft', 'scheduled', 'running', 'needs_decision'].includes(row.status)) throw new ApiError(409, 'ab_test_transition_refused');
         if (row.inbox_request_id) await this.inbox.withdrawByModule(client, row.inbox_request_id, { type: 'user', id: company.userId, name: company.userName });
+        // M27-01: what has not gone yet of a real test does not go.
+        if (row.delivery === 'real' && this.real) await this.real.cancel(client, testId, 'test_cancelled');
         await set('cancelled');
       }
     });
@@ -308,6 +331,8 @@ export class AbTestsService implements OnModuleInit {
       await this.campaigns.forAbTests(client, company, campaignId);
       const row = await this.row(client, campaignId, testId, info.timeZone, true);
       if (row.status !== 'running' && row.status !== 'needs_decision') throw new ApiError(409, 'ab_test_not_running');
+      // M27-01: a real test's results are measured from its messages, never typed in.
+      if (row.delivery === 'real') throw new ApiError(409, 'ab_real_results_measured');
       const labels = row.variants.map((v) => v.label);
       let results: VariantResult[];
       let source: 'mock' | 'hand';
@@ -364,8 +389,8 @@ export class AbTestsService implements OnModuleInit {
   runDue(tenantId: string, now = new Date()): Promise<number> {
     return this.database.inTenant(tenantId, async (client) => {
       const info = await this.info(client);
-      const { rows } = await client.query<Row & { campaign_status: string }>(
-        `SELECT ${COLUMNS('$2')}, c.status AS campaign_status FROM ${FROM} JOIN campaigns.campaigns c ON c.id = t.campaign_id
+      const { rows } = await client.query<Row & { campaign_status: string; campaign_brand_id: string | null; campaign_segment_ids: string[] }>(
+        `SELECT ${COLUMNS('$2')}, c.status AS campaign_status, c.brand_id AS campaign_brand_id, c.segment_ids AS campaign_segment_ids FROM ${FROM} JOIN campaigns.campaigns c ON c.id = t.campaign_id
           WHERE (t.status = 'scheduled' AND t.starts_at <= $1) OR (t.status = 'running' AND t.decide_at <= $1)
           ORDER BY t.starts_at FOR UPDATE OF t`,
         [now.toISOString(), info.timeZone],
@@ -376,6 +401,9 @@ export class AbTestsService implements OnModuleInit {
           if (row.campaign_status === 'completed' || row.campaign_status === 'archived') {
             await this.systemMove(client, row, 'cancelled', 'ab_test_cancelled', { why: 'campaign_ended' });
             moved += 1;
+          } else if (row.campaign_status === 'running' && row.delivery === 'real') {
+            // M27-01: the test group really goes: listed once, queued per person for the sender.
+            moved += await this.startReal(client, row, info, now);
           } else if (row.campaign_status === 'running') {
             // The test group "goes out" (a recorded step) and the mock results arrive with it.
             const results = this.mockResults(row);
@@ -389,6 +417,7 @@ export class AbTestsService implements OnModuleInit {
         } else if (row.campaign_status === 'completed' || row.campaign_status === 'archived') {
           // MF4: the campaign has ended: no winner is sent to the rest; the test is cancelled.
           await this.systemMove(client, row, 'cancelled', 'ab_test_cancelled', { why: 'campaign_ended' });
+          if (row.delivery === 'real' && this.real) await this.real.cancel(client, row.id, 'campaign_ended');
           moved += 1;
         } else if (row.campaign_status !== 'running') {
           // MF4 (WD-32): Paused, waiting for approval again or a Draft: the decision (and the send to
@@ -407,7 +436,10 @@ export class AbTestsService implements OnModuleInit {
   }
 
   /** After the wait: the winner by the maths, else the fallback (ask a person by default). */
-  private async decide(client: pg.PoolClient, row: Row, info: Info, now: Date) {
+  private async decide(client: pg.PoolClient, rowIn: Row, info: Info, now: Date) {
+    // M27-01: a real test is decided on its measured figures, kept with the test.
+    const row = await this.withMeasured(client, rowIn);
+    if (row.delivery === 'real') await client.query(`UPDATE campaigns.ab_tests SET results = $2, results_source = 'measured', results_at = $3 WHERE id = $1`, [row.id, JSON.stringify(row.results), now]);
     const analysis = this.analysisOf(row);
     if (analysis.kind === 'winner') return this.complete(client, row, info, analysis.leader, 'significant', analysis.p, now, null, 'en');
     if (row.fallback === 'pick_best') {
@@ -452,14 +484,20 @@ export class AbTestsService implements OnModuleInit {
     }
     const restAt = this.allowedFrom(info.country, row.channel, at, language);
     const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
+    if (row.delivery === 'real') {
+      // M27-01: the winner really goes to the rest, through the same guard and Governor.
+      if (!this.real) throw new ApiError(409, 'ab_real_unavailable');
+      const campaign = (await client.query<{ brand_id: string; segment_ids: string[] }>('SELECT brand_id, segment_ids FROM campaigns.campaigns WHERE id = $1', [row.campaign_id])).rows[0]!;
+      sizes.rest = await this.real.queueRest(client, { id: row.id, channel: row.channel, brandId: campaign.brand_id, segmentIds: campaign.segment_ids }, winner, restAt);
+    }
     await client.query(
       `UPDATE campaigns.ab_tests SET status = 'completed', winner = $2, winner_reason = $3, winner_p = $4, decided_at = $5, decided_by = $6, decided_by_name = $7,
          rest_send_at = $8, rest_count = $9, updated_at = now() WHERE id = $1`,
       [row.id, winner, reason, p === null ? null : p.toFixed(6), at, by?.userId ?? null, by?.userName ?? null, restAt, sizes.rest],
     );
-    const after = { testId: row.id, name: row.name, status: 'completed', winner, reason, restSendAt: restAt.toISOString(), restCount: sizes.rest, activityId: row.activity_id, recorded: true };
+    const after = { testId: row.id, name: row.name, status: 'completed', winner, reason, restSendAt: restAt.toISOString(), restCount: sizes.rest, activityId: row.activity_id, recorded: row.delivery !== 'real', ...(row.delivery === 'real' ? { queued: sizes.rest } : {}) };
     await this.campaigns.logEvent(client, row.campaign_id, 'ab_winner_picked', { status: row.status }, after, by);
-    await this.audit.record(client, { action: 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status, winner: row.winner }, after: { status: 'completed', winner, reason, restSendAt: restAt.toISOString(), restCount: sizes.rest } });
+    await this.audit.record(client, { action: row.delivery === 'real' ? 'send' : 'update', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status, winner: row.winner }, after: { status: 'completed', winner, reason, restSendAt: restAt.toISOString(), restCount: sizes.rest, delivery: row.delivery } });
   }
 
   private async systemMove(client: pg.PoolClient, row: Row, to: AbStatus, event: string, extra: Record<string, unknown>) {
@@ -492,6 +530,8 @@ export class AbTestsService implements OnModuleInit {
         activityId: read.activityId !== undefined ? read.activityId : (base?.activityId ?? null),
         startsAt: read.startsAt !== undefined ? read.startsAt : (base?.startsAt ?? null),
         variants: read.variants ?? base!.variants,
+        // M27-01: new tests really send unless practice is asked for.
+        delivery: read.delivery ?? base?.delivery ?? 'real',
       };
       let activity: { id: string; type: string; starts_at: string } | null = null;
       if (definition.activityId) {
@@ -590,7 +630,7 @@ export class AbTestsService implements OnModuleInit {
   private async digestOf(client: pg.PoolClient, campaignId: string): Promise<string | null> {
     const info = await this.info(client);
     const { rows } = await client.query<Row>(`SELECT ${COLUMNS('$2')} FROM ${FROM} WHERE t.campaign_id = $1 ORDER BY t.created_at`, [campaignId, info.timeZone]);
-    return abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, variants: row.variants })));
+    return abDigest(rows.map((row) => ({ name: row.name, variable: row.variable, channel: row.channel, metric: row.metric, testPercent: row.test_percent.replace(/\.0$/, ''), waitHours: row.wait_hours, startsAt: row.variable === 'send_time' ? null : row.starts_at, delivery: row.delivery, variants: row.variants })));
   }
 
   /**
@@ -636,6 +676,39 @@ export class AbTestsService implements OnModuleInit {
 
   // ------------------------------------------------------------ helpers
 
+  /** M27-01: the rest's progress of a real test that has picked its winner. */
+  private async restOf(client: pg.PoolClient, row: Row) {
+    return row.delivery === 'real' && row.rest_send_at && this.real ? this.real.restProgress(client, row.id) : null;
+  }
+
+  /** M27-01: starts a real test: the audience listed once and the test group queued per person. */
+  private async startReal(client: pg.PoolClient, row: Row & { campaign_brand_id: string | null; campaign_segment_ids: string[] }, info: Info, now: Date): Promise<number> {
+    const refused = !this.real ? 'ab_real_unavailable' : !row.campaign_brand_id ? 'ab_real_needs_brand' : await this.real.refusal(client, row.campaign_brand_id, row.channel);
+    if (refused || !this.real || !row.campaign_brand_id) {
+      // Not set up any more: logged once, the test waits (a person fixes the set-up or cancels it).
+      if (!row.decision_waiting_since) {
+        await client.query('UPDATE campaigns.ab_tests SET decision_waiting_since = $2 WHERE id = $1', [row.id, now]);
+        await this.campaigns.logEvent(client, row.campaign_id, 'ab_decision_waits', null, { testId: row.id, name: row.name, why: refused }, null);
+      }
+      return 0;
+    }
+    const sendAtUtc: Record<string, Date> = {};
+    if (row.variable === 'send_time') {
+      const { rows } = await client.query<{ at: Date }>(`SELECT (x::timestamp AT TIME ZONE $2) AS at FROM unnest($1::text[]) WITH ORDINALITY AS u(x, n) ORDER BY n`, [row.variants.map((v) => v.sendAt), info.timeZone]);
+      row.variants.forEach((v, index) => (sendAtUtc[v.label] = rows[index]!.at));
+    }
+    const started = await this.real.start(
+      client,
+      { id: row.id, campaignId: row.campaign_id, name: row.name, channel: row.channel, testPercent: row.test_percent, waitHours: row.wait_hours, variants: row.variants, startsAt: row.starts_utc, sendAtUtc, brandId: row.campaign_brand_id, segmentIds: row.campaign_segment_ids },
+      now,
+    );
+    await client.query(`UPDATE campaigns.ab_tests SET status = 'running', audience = $2, results = NULL, results_source = 'measured', results_at = $3, decision_waiting_since = NULL, updated_at = now() WHERE id = $1`, [row.id, started.audience, now]);
+    const testGroup = started.perVariant.reduce((sum, n) => sum + n, 0);
+    await this.campaigns.logEvent(client, row.campaign_id, 'ab_test_started', { status: row.status }, { testId: row.id, name: row.name, status: 'running', testGroup, delivery: 'real' }, null);
+    await this.audit.record(client, { action: 'send', record: { type: 'ab_test', id: row.id, label: row.name }, before: { status: row.status }, after: { status: 'running', delivery: 'real', audience: started.audience, testGroup, perVariant: started.perVariant } });
+    return 1;
+  }
+
   private mockResults(row: Row): VariantResult[] {
     const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
     return this.source.results({ testId: row.id, channel: row.channel, perVariant: sizes.perVariant, labels: row.variants.map((v) => v.label) });
@@ -658,6 +731,7 @@ export class AbTestsService implements OnModuleInit {
       activityId: row.activity_id,
       startsAt: row.variable === 'send_time' ? null : row.starts_at,
       variants: row.variants.map(({ share, subject, content, offer, sendAt }) => ({ share, subject, content, offer, sendAt })),
+      delivery: row.delivery,
     };
   }
 
@@ -673,10 +747,11 @@ export class AbTestsService implements OnModuleInit {
       fallback: d.fallback,
       startsAt: d.variable === 'send_time' ? null : d.startsAt,
       variants: variants.map((v) => ({ label: v.label, share: v.share, subject: v.subject, content: v.content, offer: v.offer, sendAt: v.sendAt })),
+      delivery: d.delivery,
     };
   }
 
-  private view(row: Row, company: CompanyContext, campaign: Campaign) {
+  private view(row: Row & { measured?: MeasuredResult[] }, company: CompanyContext, campaign: Campaign, rest: Awaited<ReturnType<AbRealDelivery['restProgress']>> = null) {
     const sizes = groupSizes(row.audience ?? 0, row.test_percent, row.variants.map((v) => v.share));
     const analysis = this.analysisOf(row);
     const editable = can(company, 'campaigns:edit') && !['completed', 'archived'].includes(campaign.status);
@@ -698,6 +773,7 @@ export class AbTestsService implements OnModuleInit {
       lastSendAt: row.last_send_at,
       decideAt: row.decide_at,
       status: row.status,
+      delivery: row.delivery,
       audience: row.audience,
       groups: row.audience === null ? null : sizes,
       variants: row.variants.map((v, index) => {
@@ -706,13 +782,13 @@ export class AbTestsService implements OnModuleInit {
         return {
           ...v,
           plannedSize: row.audience === null ? null : (sizes.perVariant[index] ?? 0),
-          result: result ? { ...result, rate: ratePercent(successes!, result.sent), openRate: result.opens === null ? null : ratePercent(result.opens, result.sent), clickRate: ratePercent(result.clicks, result.sent), orderRate: ratePercent(result.orders, result.sent) } : null,
+          result: result ? { ...result, measured: row.delivery === 'real', rate: ratePercent(successes!, result.sent), openRate: result.opens === null ? null : ratePercent(result.opens, result.sent), clickRate: ratePercent(result.clicks, result.sent), orderRate: ratePercent(result.orders, result.sent) } : null,
         };
       }),
       results: row.results ? { source: row.results_source, at: row.results_at } : null,
       analysis: analysis.kind === 'no_data' ? analysis : { ...analysis, p: analysis.p === null ? null : Number(analysis.p.toFixed(6)), overallP: analysis.overallP === null ? null : Number(analysis.overallP.toFixed(6)) },
       winner: row.winner ? { label: row.winner, reason: row.winner_reason, p: row.winner_p === null ? null : Number(row.winner_p), decidedAt: row.decided_at, by: row.decided_by_name } : null,
-      restStep: row.rest_send_at ? { at: row.rest_send_at, count: row.rest_count, recorded: true } : null,
+      restStep: row.rest_send_at ? { at: row.rest_send_at, count: row.rest_count, recorded: row.delivery !== 'real', progress: rest } : null,
       inboxRequestId: row.inbox_request_id,
       waitsForCampaign,
       sample: row.sample,
@@ -723,7 +799,7 @@ export class AbTestsService implements OnModuleInit {
         schedule: editable && row.status === 'draft',
         unschedule: editable && row.status === 'scheduled',
         cancel: editable && ['draft', 'scheduled', 'running', 'needs_decision'].includes(row.status),
-        results: editable && live,
+        results: editable && live && row.delivery !== 'real',
         pick: editable && live && !waitsForCampaign && can(company, 'sends:send'),
       },
     };
@@ -733,7 +809,8 @@ export class AbTestsService implements OnModuleInit {
     return this.database.inTenant(company.tenantId, async (client) => {
       const info = await this.info(client);
       const campaign = await this.campaigns.forAbTests(client, company, campaignId);
-      return this.view(await this.row(client, campaignId, testId, info.timeZone), company, campaign);
+      const row = await this.row(client, campaignId, testId, info.timeZone);
+      return this.view(await this.withMeasured(client, row), company, campaign, await this.restOf(client, row));
     });
   }
 

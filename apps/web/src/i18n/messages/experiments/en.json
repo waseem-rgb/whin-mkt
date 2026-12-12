@@ -1,0 +1,15 @@
+{
+  "experiments.ab.chip.practice": "Practice: nothing is sent",
+  "experiments.ab.chip.real": "Sends for real",
+  "experiments.ab.delivery": "Delivery",
+  "experiments.ab.delivery.practice": "Practice (nothing is sent)",
+  "experiments.ab.delivery.real": "Send for real",
+  "experiments.ab.deliveryHelp": "Send for real: each variant really goes to its share of the test group through the Compliance guard and the Send Governor, and the results are measured. Practice: nothing is sent and the results are simulated.",
+  "experiments.ab.fig.failed": "{n} failed",
+  "experiments.ab.fig.skipped": "{n} skipped by the checks",
+  "experiments.ab.fig.unsubscribed": "{n} unsubscribed",
+  "experiments.ab.fig.waiting": "{n} waiting",
+  "experiments.ab.restReal": "The winner, {label}, goes to {n} more people from {at}: {sent} sent, {queued} waiting, {skipped} skipped by the checks.",
+  "experiments.ab.restRealChip": "Sending for real",
+  "experiments.ab.source.measured": "Measured results"
+}

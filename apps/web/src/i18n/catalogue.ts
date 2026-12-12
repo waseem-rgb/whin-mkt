@@ -45,6 +45,9 @@ import accountsHi from './messages/accounts/hi.json';
 import personalAr from './messages/personal/ar.json';
 import personalEn from './messages/personal/en.json';
 import personalHi from './messages/personal/hi.json';
+import experimentsAr from './messages/experiments/ar.json';
+import experimentsEn from './messages/experiments/en.json';
+import experimentsHi from './messages/experiments/hi.json';
 import predictAr from './messages/predict/ar.json';
 import predictEn from './messages/predict/en.json';
 import predictHi from './messages/predict/hi.json';
@@ -213,6 +216,8 @@ const NAMESPACES = {
   hub: { en: hubEn, ar: hubAr, hi: hubHi },
   // M24: Predictive 2.
   personal: { en: personalEn, ar: personalAr, hi: personalHi },
+  // M27: experimentation.
+  experiments: { en: experimentsEn, ar: experimentsAr, hi: experimentsHi },
   predict: { en: predictEn, ar: predictAr, hi: predictHi },
   identity: { en: identityEn, ar: identityAr, hi: identityHi },
   accounts: { en: accountsEn, ar: accountsAr, hi: accountsHi },

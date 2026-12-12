@@ -15,7 +15,9 @@ import {
   AB_METRICS,
   AB_TONE,
   AB_VARIABLES,
+  AB_DELIVERIES,
   type AbChannel,
+  type AbDelivery,
   type AbFallback,
   type AbMetric,
   type AbTest,
@@ -199,6 +201,11 @@ function AbTestCard(props: {
           ...(r.opens !== null ? [t('campaigns.ab.fig.opened', { n: number(r.opens) })] : []),
           t('campaigns.ab.fig.clicked', { n: number(r.clicks) }),
           t('campaigns.ab.fig.ordered', { n: number(r.orders) }),
+          // M27-01: a real test's own messages: unsubscribes, and who the checks held back or is still waiting.
+          ...(r.measured && r.unsubscribes ? [t('experiments.ab.fig.unsubscribed', { n: number(r.unsubscribes) })] : []),
+          ...(r.measured && r.skipped ? [t('experiments.ab.fig.skipped', { n: number(r.skipped) })] : []),
+          ...(r.measured && r.queued ? [t('experiments.ab.fig.waiting', { n: number(r.queued) })] : []),
+          ...(r.measured && r.failed ? [t('experiments.ab.fig.failed', { n: number(r.failed) })] : []),
         ].join(' · ')
       : v.plannedSize !== null
         ? t('campaigns.ab.fig.planned', { n: number(v.plannedSize), share: v.share })
@@ -222,7 +229,10 @@ function AbTestCard(props: {
           <bdi>{test.name}</bdi>
         </h3>
         <StatusChip tone={AB_TONE[test.status]}>{t(abStatusKey(test.status))}</StatusChip>
-        {test.results && <StatusChip tone="neutral" icon="info">{t(test.results.source === 'hand' ? 'campaigns.ab.source.hand' : 'campaigns.ab.source.mock')}</StatusChip>}
+        <StatusChip tone={test.delivery === 'real' ? 'info' : 'neutral'} icon={test.delivery === 'real' ? 'mail' : 'info'}>
+          {t(test.delivery === 'real' ? 'experiments.ab.chip.real' : 'experiments.ab.chip.practice')}
+        </StatusChip>
+        {test.results && <StatusChip tone="neutral" icon="info">{t(test.results.source === 'measured' ? 'experiments.ab.source.measured' : test.results.source === 'hand' ? 'campaigns.ab.source.hand' : 'campaigns.ab.source.mock')}</StatusChip>}
       </div>
       <FactList
         className="ab-facts"
@@ -271,7 +281,20 @@ function AbTestCard(props: {
           <p className="ab-winner-line">
             <strong>{t('campaigns.ab.winnerIs', { label: test.winner.label })}</strong> {reason}
           </p>
-          {test.restStep && (
+          {test.restStep && !test.restStep.recorded && (
+            <p className="campaign-muted">
+              <StatusChip tone="info" icon="mail">{t('experiments.ab.restRealChip')}</StatusChip>{' '}
+              {t('experiments.ab.restReal', {
+                label: test.winner.label,
+                n: number(test.restStep.count ?? 0),
+                at: localTimeText(t, test.restStep.at),
+                sent: number(test.restStep.progress?.sent ?? 0),
+                queued: number(test.restStep.progress?.queued ?? 0),
+                skipped: number((test.restStep.progress?.skipped ?? 0) + (test.restStep.progress?.failed ?? 0)),
+              })}
+            </p>
+          )}
+          {test.restStep?.recorded && (
             <p className="campaign-muted">
               <StatusChip tone="neutral" icon="clock">{t('campaigns.ab.recorded')}</StatusChip>{' '}
               {t(test.activity ? 'campaigns.ab.restOnActivity' : 'campaigns.ab.rest', { label: test.winner.label, n: number(test.restStep.count ?? 0), at: localTimeText(t, test.restStep.at), activity: test.activity?.name ?? '' })}
@@ -333,6 +356,7 @@ type Draft = {
   testPercent: string;
   waitHours: string;
   fallback: AbFallback;
+  delivery: AbDelivery;
   startDate: string;
   startTime: string;
   subject: string;
@@ -354,6 +378,7 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
       testPercent: test.testPercent,
       waitHours: String(test.waitHours),
       fallback: test.fallback,
+      delivery: test.delivery,
       startDate: test.startsAt.slice(0, 10),
       startTime: test.startsAt.slice(11, 16),
       subject: first.subject,
@@ -376,6 +401,8 @@ function draftOf(test: AbTest | null, page: AbTestsPage): Draft {
     testPercent: '20',
     waitHours: '4',
     fallback: 'ask_person',
+    // M27-01: new tests send for real (push only in practice).
+    delivery: channel === 'push' ? 'practice' : 'real',
     startDate: day,
     startTime: '11:00',
     subject: '',
@@ -398,6 +425,7 @@ function bodyOf(d: Draft) {
     testPercent: d.testPercent.trim(),
     waitHours: /^\d{1,3}$/.test(d.waitHours.trim()) ? Number(d.waitHours.trim()) : -1,
     fallback: d.fallback,
+    delivery: d.delivery,
     startsAt: d.variable === 'send_time' || (d.activityId && !d.startDate) ? null : `${d.startDate}T${d.startTime}`,
     variants: d.variants.map((v) => ({
       share: v.share.trim(),
@@ -439,6 +467,7 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
       activityId: '',
       metric: NO_OPEN_CHANNELS.includes(channel) && draft.metric === 'open' ? 'click' : draft.metric,
       variable: !SUBJECT_CHANNELS.includes(channel) && draft.variable === 'subject' ? 'content' : draft.variable,
+      delivery: channel === 'push' ? 'practice' : draft.delivery,
     });
   }
 
@@ -549,6 +578,15 @@ function AbTestSheet(props: { page: AbTestsPage; test: AbTest | null; onClose: (
           options={AB_FALLBACKS.map((f) => ({ value: f, label: t(`campaigns.ab.fallback.${f === 'ask_person' ? 'askPerson' : f === 'pick_best' ? 'pickBest' : 'keepA'}` as const) }))}
           onChange={(e) => set({ fallback: e.target.value as AbFallback })}
           help={t('campaigns.ab.fallbackHelp')}
+        />
+        <SelectField
+          label={t('experiments.ab.delivery')}
+          value={draft.delivery}
+          readOnly={readOnly}
+          options={AB_DELIVERIES.filter((d) => d === 'practice' || draft.channel !== 'push').map((d) => ({ value: d, label: t(`experiments.ab.delivery.${d}` as const) }))}
+          onChange={(e) => set({ delivery: e.target.value as AbDelivery })}
+          help={t('experiments.ab.deliveryHelp')}
+          error={errors.delivery}
         />
         {draft.variable !== 'send_time' && (
           <div className="campaign-row">
