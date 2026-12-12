@@ -85,3 +85,22 @@ export function choicesOf(options: TestOptions, kind: TestKind): { id: string; n
   if (kind === 'page') return options.pages.map((p) => ({ id: p.id, name: p.name, group: p.siteId }));
   return options.offers.map((o) => ({ id: o.id, name: `${o.slotKey} · ${o.name}`, group: o.slotId }));
 }
+
+// ------------------------------------------------------------ M27-05 holdouts
+
+export type HoldoutGroup = { people: number; buyers: number; revenue: number; rate: number | null; revenuePerPerson: number | null };
+export type HoldoutPeriod = {
+  id: string;
+  share: number;
+  startedAt: string;
+  endedAt: string | null;
+  holdout: HoldoutGroup;
+  rest: HoldoutGroup;
+  difference: { diff: number; low: number; high: number } | null;
+  lift: number | null;
+  enough: boolean;
+  missing: { holdoutPeople: number; restPeople: number; holdoutBuyers: number; restBuyers: number } | null;
+  verdict: 'not_enough' | 'proven' | 'no_proof' | 'negative';
+};
+export type Holdout = { scope: 'company' | 'brand'; brandId: string | null; brandName: string | null; enabled: boolean; share: number; since: string | null; updatedBy: string | null; updatedAt: string | null; periods: HoldoutPeriod[] };
+export type HoldoutsPage = { items: Holdout[]; currency: string; can: { edit: boolean }; limits: { min: number; max: number; default: number } };

@@ -96,6 +96,25 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 
 ---
 
+## M27-05 · Always-on holdout groups
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 5.1 | Sign in as the owner (or a marketing manager). Open **Experiments → Holdout groups**. | A **Company-wide holdout** card and one card per brand, each **Off** with 5 % and an explanation of what a holdout is. | | |
+| 5.2 | Sign in as a viewer and open the same tab. | The cards and results show, without the switch, share or Save. | | |
+| 5.3 | As the owner, tick **Hold this group out of marketing** on the company-wide card, type **25** in the share, Save. | The share shows an error (1–20 %); nothing changes. | | |
+| 5.4 | Type **10** and Save. | The card says **On**, "10% of the people held out since …" and a period row **Since … (10% held out)**. | | |
+| 5.5 | Send a promotional email campaign (or a broadcast) to a list of 30+ people. Open the send's report or the Outbox. | About 10 % of the people are skipped with the reason **This person is in the holdout group …**. A transactional/service message to the same people still goes. | | |
+| 5.6 | Change the share to **5** and Save. | A second period starts; the first one shows its end date. People who were in at 5 % were also in at 10 % (the same people stay in). | | |
+| 5.7 | Look at a period's table with few people. | People, buyers, purchase rate and revenue per person for the holdout and for everyone else, and **Not enough data yet** with what is missing (100 people and 10 buyers in each group). | | |
+| 5.8 | On a company with enough purchases (or after a while), look again. | The difference in purchase rate with its 95 % range and the lift; **Uplift proven** only when the whole range is above zero, otherwise **Not proven**. | | |
+| 5.9 | Switch a brand's holdout on; send a promotional email of that brand and one of another brand. | The brand's held-out people are skipped only for its own brand's messages. | | |
+| 5.10 | Open **Settings → Audit log**. | Each change of a holdout (on/off, share) is listed. | | |
+| 5.11 | Erase a person who is in the holdout (Privacy requests). | They drop out of the holdout's people count. | | |
+| 5.12 | Switch to العربية and हिन्दी. | Everything translated; Arabic right to left. Switch every holdout **off** at the end. | | |
+
+---
+
 ## Matrix checks (UI stories)
 
 | Check | EN | AR | HI | Light | Dark | 1440 | 834 | 390 |
@@ -106,6 +125,7 @@ Before: in Lotus Home make two **Live** journeys with a manual trigger ("Welcome
 | A/B form: multivariate grid; card factor table | | | | | | | | |
 | A/B card: what the numbers say (assessment) | | | | | | | | |
 | Bandit: toggle, share-over-time table, note | | | | | | | | |
+| Experiments → Holdout groups (cards, results table) | | | | | | | | |
 
 ## Sign-off
 

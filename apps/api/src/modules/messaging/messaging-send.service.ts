@@ -172,6 +172,7 @@ export class MessagingSendService {
         channel: request.channel,
         category: request.category,
         stage,
+        brandId: request.brandId,
         sender: guardSender,
         template: request.template,
         content: { ...(request.text ? { text: request.text } : {}), ...(request.language ? { language: request.language } : {}) },

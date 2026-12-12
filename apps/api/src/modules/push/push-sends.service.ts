@@ -211,7 +211,7 @@ export class PushSendsService {
 
   /** The guard's context for this push at `at`. */
   guardContext(row: SendRow, stage: 'schedule' | 'send', at: Date): GuardContext {
-    return { channel: 'push', category: row.category, stage, scheduledAt: at.toISOString(), sender: {}, template: null, content: { text: `${row.title}\n${row.body}`, language: row.language } };
+    return { channel: 'push', category: row.category, stage, brandId: row.brand_id, scheduledAt: at.toISOString(), sender: {}, template: null, content: { text: `${row.title}\n${row.body}`, language: row.language } };
   }
 
   /** Who gets it: the list or segment's people with an active subscription for the brand, through the guard. */

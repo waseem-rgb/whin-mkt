@@ -16,6 +16,11 @@ export const EXPERIMENT_MESSAGES = {
     ar: 'يمكن تشغيل اختبارات الصفحات والعروض فقط كاختبار متكيّف. يحتفظ اختبار الرحلة بتقسيم متساوٍ.',
     hi: 'केवल पेज और ऑफ़र टेस्ट बैंडिट की तरह चल सकते हैं। जर्नी टेस्ट बराबर बँटवारा रखता है।',
   },
+  holdout_share_invalid: {
+    en: 'Choose a share from 1 to 20 %, in steps of 0.1.',
+    ar: 'اختر نسبة من 1 إلى 20%، بخطوات 0.1.',
+    hi: '1 से 20% तक का हिस्सा चुनें, 0.1 के कदमों में।',
+  },
   ab_real_needs_brand: {
     en: 'A test that really sends needs a campaign with a brand. Choose the campaign’s brand first.',
     ar: 'يحتاج الاختبار الذي يرسل فعليًا إلى حملة لها علامة تجارية. اختر العلامة التجارية للحملة أولًا.',
