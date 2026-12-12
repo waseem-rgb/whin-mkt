@@ -75,6 +75,10 @@ describe('M29-03 Research agent', () => {
     await owner.get(`/v1/agents/research/briefs/${mine[0].id}`).expect(404);
     const audit = await asAdmin(async (client) => (await client.query(`SELECT action FROM audit.entries WHERE tenant_id = $1 AND record_type = 'research_brief' AND record_id = $2 ORDER BY occurred_at`, [LOTUS_ID, mine[0].id])).rows.map((row) => row.action));
     expect(audit).toEqual(['create', 'delete']);
+    // M29 fix #6: undoing the save deletes the brief, so it needs plan:edit like deleting it.
+    expect((await marketer.post(`/v1/agents/runs/${run.id}/steps/${tools[1].seq}/undo`).expect(403)).body.error.code).toBe('forbidden');
+    await owner.post(`/v1/agents/runs/${run.id}/steps/${tools[1].seq}/undo`).expect(200);
+    expect((await marketer.get('/v1/agents/research/briefs').expect(200)).body.items.filter((item: { topic: string; country: string }) => item.topic === topic && item.country === 'AE')).toEqual([]);
     await owner.post('/v1/agents/research/runs').send({ params: { topic: 'lamps', country: 'US' } }).expect(400);
   });
 });
