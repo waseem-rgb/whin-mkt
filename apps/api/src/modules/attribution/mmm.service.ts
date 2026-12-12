@@ -95,7 +95,7 @@ export class MmmService implements OnModuleInit {
       const runs = (await client.query<RunRow>(`SELECT id, source, trigger, status, currency, requested_by_name, created_at, started_at, finished_at, missing, error FROM attribution.mmm_runs ORDER BY created_at DESC LIMIT 20`)).rows;
       const latest = async (source: Source) => (await client.query<RunRow>(`SELECT * FROM attribution.mmm_runs WHERE source = $1 AND status IN ('done', 'not_enough_data') ORDER BY created_at DESC LIMIT 1`, [source])).rows[0] ?? null;
       const currency = (await client.query<{ currency: string }>(`SELECT currency FROM tenant.companies WHERE id = app.current_tenant_id()`)).rows[0]!.currency;
-      return { currency, canRun: can(company, 'plan:edit'), runs: runs.map((row) => this.view(row)), latest: { company: this.full(await latest('company')), practice: this.full(await latest('practice')) } };
+      return { currency, canRun: true, runs: runs.map((row) => this.view(row)), latest: { company: this.full(await latest('company')), practice: this.full(await latest('practice')) } };
     });
   }
 
@@ -144,8 +144,8 @@ export class MmmService implements OnModuleInit {
   /** POST /v1/attribution/mmm/runs { source } → the queued run (audited). */
   async request(company: CompanyContext, body: unknown) {
     MmmService.check(company);
-    // Starting a run changes the plan's numbers: plan:edit (a Viewer only reads).
-    if (!can(company, 'plan:edit')) throw ApiError.forbidden();
+    // Anyone who may see the mix model may run it (WD-401: analytics:view + budget:view, every brand);
+    // one waiting or running per data source per hour, and the route's rate limit, keep it cheap.
     const input = objectWithOnly(body ?? {}, ['source']);
     const source = (input.source === undefined ? 'company' : input.source) as Source;
     if (!SOURCES.includes(source)) throw ApiError.invalidFields([{ field: 'source', code: 'invalid_choice' }]);
@@ -249,8 +249,9 @@ export class MmmService implements OnModuleInit {
              FROM pipeline.records r WHERE r.kind = 'lead' AND r.status = 'won' AND r.won_currency = $1 AND r.won_amount > 0 AND r.closed_at IS NOT NULL
               AND (r.closed_at AT TIME ZONE '${tz}')::date >= $2::date AND (r.closed_at AT TIME ZONE '${tz}')::date < $3::date + 7
            UNION ALL
-           SELECT date_trunc('week', (e.occurred_at AT TIME ZONE '${tz}'))::date::text, e.amount
-             FROM contacts.events e WHERE e.type = 'purchase' AND e.currency = $1 AND e.amount > 0
+           -- Purchases net of refunds (review fix), as the forecasts count them.
+           SELECT date_trunc('week', (e.occurred_at AT TIME ZONE '${tz}'))::date::text, CASE WHEN e.type = 'purchase' THEN e.amount ELSE -e.amount END
+             FROM contacts.events e WHERE e.type IN ('purchase', 'purchase_refunded') AND e.currency = $1 AND e.amount > 0
               AND (e.occurred_at AT TIME ZONE '${tz}')::date >= $2::date AND (e.occurred_at AT TIME ZONE '${tz}')::date < $3::date + 7) x
          GROUP BY week`,
         [company.currency, firstAllowed, lastWeek],

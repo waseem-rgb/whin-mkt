@@ -69,6 +69,7 @@
   "attribution.mix.holdoutHelp": "Fitted without them, then predicted",
   "attribution.mix.channels": "What each channel adds",
   "attribution.mix.channelsHelp": "Each estimate shows the middle value and the 90% credible range. A wide range means the data cannot tell yet.",
+  "attribution.mix.intervalLimits": "The ranges cover how big each effect is, not how long it carries over or where it saturates (those are fixed at the best-fitting values), so the real uncertainty is wider.",
   "attribution.mix.col.channel": "Channel",
   "attribution.mix.col.spend": "Spend",
   "attribution.mix.col.contribution": "Revenue it added",
