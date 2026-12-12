@@ -241,7 +241,7 @@ export class AgentsService implements OnModuleInit {
 
   // ------------------------------------------------------------ one tool call, checked in code
 
-  async callTool(call: { runId: string; seq: number; agent: AgentKey; company: CompanyContext; language: Language; dryRun: boolean; name: string; input: Record<string, unknown>; only?: string[] }): Promise<ToolResult> {
+  async callTool(call: { runId: string; seq: number; agent: AgentKey; company: CompanyContext; language: Language; dryRun: boolean; name: string; input: Record<string, unknown>; only?: string[]; phase?: 'execute'; reason?: string }): Promise<ToolResult> {
     const started = performance.now();
     const tool = this.registry.get(call.name);
     const log = (result: ToolResult, usage: ToolUsage = {}, client?: pg.PoolClient) =>
@@ -263,6 +263,8 @@ export class AgentsService implements OnModuleInit {
           durationMs: Math.round(performance.now() - started),
           inboxRequestId: result.inboxRequestId ?? null,
           policy: result.policy ?? null,
+          phase: call.phase ?? null,
+          reason: call.reason ?? null,
         },
         client,
       ).then(() => result);
@@ -337,7 +339,7 @@ export class AgentsService implements OnModuleInit {
         return { outcome: 'approval_requested' as const, inboxRequestId: requestId, output: proposal, policy };
       }
       // "Act within limits": reserve the step (it counts against today's caps from now on).
-      await this.addStep(call.company.tenantId, call.runId, call.agent, call.seq, { kind: 'tool', tool: tool.name, toolKind: tool.kind, input: maskPersonalData(call.input), outcome: 'running', sends: usage.sends ?? 0, spend: usage.spend ?? '0', durationMs: 0, policy }, client);
+      await this.addStep(call.company.tenantId, call.runId, call.agent, call.seq, { kind: 'tool', tool: tool.name, toolKind: tool.kind, input: maskPersonalData(call.input), outcome: 'running', sends: usage.sends ?? 0, spend: usage.spend ?? '0', durationMs: 0, policy, phase: call.phase ?? null, reason: call.reason ?? null }, client);
       return null;
     }).then(async (result) => {
       if (result) return result;
@@ -347,7 +349,8 @@ export class AgentsService implements OnModuleInit {
         throw error;
       });
       const settled: ToolResult = output.refused ? { outcome: 'refused', code: output.refused.code, output: output.refused.output } : { outcome: 'executed', output: output.value };
-      await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: settled.outcome, code: settled.code ?? null, output: settled.output ?? null, usage: settled.outcome === 'executed' ? usage : {}, started });
+      const undoData = settled.outcome === 'executed' && tool.undo ? (tool.undoData?.(call.input, output.value) ?? output.value ?? null) : null;
+      await this.settleStep(call.company.tenantId, call.runId, call.seq, { outcome: settled.outcome, code: settled.code ?? null, output: settled.output ?? null, usage: settled.outcome === 'executed' ? usage : {}, started, undoData });
       return settled;
     });
   }
@@ -380,9 +383,9 @@ export class AgentsService implements OnModuleInit {
     }
   }
 
-  private async settleStep(tenantId: string, runId: string, seq: number, step: { outcome: ToolOutcome; code?: string | null; output: unknown; usage: ToolUsage; started: number }): Promise<void> {
+  private async settleStep(tenantId: string, runId: string, seq: number, step: { outcome: ToolOutcome; code?: string | null; output: unknown; usage: ToolUsage; started: number; undoData?: unknown }): Promise<void> {
     await this.database.inTenant(tenantId, (client) =>
-      client.query(`UPDATE ai.run_steps SET outcome = $3, outcome_code = $4, output = $5, sends = $6, spend = $7, duration_ms = $8 WHERE run_id = $1 AND seq = $2`, [
+      client.query(`UPDATE ai.run_steps SET outcome = $3, outcome_code = $4, output = $5, sends = $6, spend = $7, duration_ms = $8, undo_data = $9 WHERE run_id = $1 AND seq = $2`, [
         runId,
         seq,
         step.outcome,
@@ -391,6 +394,7 @@ export class AgentsService implements OnModuleInit {
         step.usage.sends ?? 0,
         step.usage.spend ?? '0',
         Math.round(performance.now() - step.started),
+        step.undoData === undefined || step.undoData === null ? null : JSON.stringify(step.undoData),
       ]),
     );
   }
@@ -607,12 +611,12 @@ export class AgentsService implements OnModuleInit {
     // The tool's own service writes in its own transaction (tools take the person's context, not a
     // client); the audit entry, the step and the Inbox decision commit together (KNOWN_GAPS).
     const output = await this.execute(tool, { runId: step.run_id, agent: step.agent, language: step.language, dryRun: false, input: step.raw_input }, company, client);
-    await client.query(`UPDATE ai.run_steps SET outcome = 'approved', output = $2, raw_input = NULL, sends = $3, spend = $4 WHERE id = $1`, [
-      step.id,
-      JSON.stringify(maskPersonalData(output ?? null)),
-      usage.sends ?? 0,
-      usage.spend ?? '0',
-    ]);
+    // M29-08: who approved it, and what undoing it needs.
+    const undoData = tool.undo ? (tool.undoData?.(step.raw_input, output) ?? output ?? null) : null;
+    await client.query(
+      `UPDATE ai.run_steps SET outcome = 'approved', output = $2, raw_input = NULL, sends = $3, spend = $4, approved_by = $5, approved_by_name = $6, approved_at = now(), undo_data = $7 WHERE id = $1`,
+      [step.id, JSON.stringify(maskPersonalData(output ?? null)), usage.sends ?? 0, usage.spend ?? '0', decider.userId, decider.name.slice(0, 200), undoData === null ? null : JSON.stringify(undoData)],
+    );
     await client.query('UPDATE inbox.requests SET applied_at = now() WHERE id = $1', [request.id]);
   }
 
@@ -623,17 +627,18 @@ export class AgentsService implements OnModuleInit {
 
   // ------------------------------------------------------------ the run log
 
-  private async insertPendingStep(client: pg.PoolClient, call: { runId: string; seq: number; agent: AgentKey; language: Language; input: Record<string, unknown> }, tool: AgentTool, policy: PolicyAnswer): Promise<string> {
+  private async insertPendingStep(client: pg.PoolClient, call: { runId: string; seq: number; agent: AgentKey; language: Language; input: Record<string, unknown>; phase?: 'execute'; reason?: string }, tool: AgentTool, policy: PolicyAnswer): Promise<string> {
     // The exact input is kept only until the request is decided (the approval runs it), then cleared.
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, input, raw_input, language, outcome, policy)
-       VALUES ($1, $2, $3, 'tool', $4, $5, $6, $7, $8, 'approval_requested', $9) RETURNING id`,
-      [call.runId, call.agent, call.seq, tool.name, tool.kind, JSON.stringify(maskPersonalData(call.input)), JSON.stringify(call.input), call.language, JSON.stringify(policy)],
+      `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, input, raw_input, language, outcome, policy, phase, reason)
+       VALUES ($1, $2, $3, 'tool', $4, $5, $6, $7, $8, 'approval_requested', $9, $10, $11) RETURNING id`,
+      [call.runId, call.agent, call.seq, tool.name, tool.kind, JSON.stringify(maskPersonalData(call.input)), JSON.stringify(call.input), call.language, JSON.stringify(policy), call.phase ?? null, call.reason?.slice(0, 1000) ?? null],
     );
     return rows[0]!.id;
   }
 
-  private async addStep(
+  /** M29-08: also the loop's plan and review steps. */
+  async addStep(
     tenantId: string,
     runId: string,
     agent: AgentKey,
@@ -656,13 +661,15 @@ export class AgentsService implements OnModuleInit {
       inboxRequestId?: string | null;
       flags?: string[];
       policy?: PolicyAnswer | null;
+      phase?: 'plan' | 'execute' | 'review' | null;
+      reason?: string | null;
     },
     client?: pg.PoolClient,
   ): Promise<void> {
     const write = async (tx: pg.PoolClient) => {
       await tx.query(
-        `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, summary, input, output, outcome, outcome_code, sends, spend, input_tokens, output_tokens, cost, duration_ms, inbox_request_id, flags, policy)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+        `INSERT INTO ai.run_steps (run_id, agent, seq, kind, tool, tool_kind, summary, input, output, outcome, outcome_code, sends, spend, input_tokens, output_tokens, cost, duration_ms, inbox_request_id, flags, policy, phase, reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
         [
           runId,
           agent,
@@ -684,6 +691,8 @@ export class AgentsService implements OnModuleInit {
           step.inboxRequestId ?? null,
           step.flags ?? [],
           step.policy ? JSON.stringify(step.policy) : null,
+          step.phase ?? null,
+          step.reason?.slice(0, 1000) ?? null,
         ],
       );
       if (step.kind === 'model') {

@@ -64,6 +64,12 @@ const AGENT_KEYS: Record<string, MessageKey> = {
   social: 'ai.agent.social',
   // M17-04: an outside assistant through the MCP server (Settings → Assistants).
   assistant: 'ai.agent.assistant',
+  // M29: the agent team.
+  campaign: 'agentTeam.agent.campaign',
+  optimiser: 'agentTeam.agent.optimiser',
+  research: 'agentTeam.agent.research',
+  hygiene: 'agentTeam.agent.hygiene',
+  support: 'agentTeam.agent.support',
 };
 const AUTONOMY_KEYS: Record<Autonomy, { label: MessageKey; help: MessageKey }> = {
   suggest: { label: 'ai.autonomy.suggest', help: 'ai.autonomy.suggestHelp' },

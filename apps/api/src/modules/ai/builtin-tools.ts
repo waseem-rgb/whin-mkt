@@ -138,6 +138,12 @@ export class BuiltinTools implements OnModuleInit {
         const segment = await this.segments.create(company, 'segment', { name: input.name, description: input.description ?? null, rules: input.rules, ...(input.marketableFor ? { marketableFor: input.marketableFor } : {}) });
         return { id: segment.id, name: segment.name, memberCount: segment.memberCount, excludedCount: segment.excludedCount };
       },
+      // M29-08: undo archives the segment (refused while another segment uses it).
+      undoData: (_input, output) => ({ id: (output as { id: string }).id }),
+      undo: async ({ company }, data) => {
+        const segment = await this.segments.setStatus(company, 'segment', (data as { id: string }).id, { status: 'archived' });
+        return { archived: segment.id };
+      },
     });
 
     this.registry.register<{ send: unknown }>({
