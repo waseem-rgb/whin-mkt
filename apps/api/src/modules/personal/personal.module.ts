@@ -4,6 +4,7 @@ import { BlocksService } from './blocks.service.js';
 import { DecisionsService } from './decisions.service.js';
 import { LaddersService } from './ladders.service.js';
 import { LiveService } from './live.service.js';
+import { ResultsService } from './results.service.js';
 import { OffersService } from './offers.service.js';
 import { PageService } from './page.service.js';
 import { PersonalController, PublicLiveController, PublicPersonalController } from './personal.controller.js';
@@ -19,7 +20,7 @@ import { RecoService } from './reco.service.js';
 @Module({
   imports: [ComplianceModule],
   controllers: [PersonalController, PublicPersonalController, PublicLiveController],
-  providers: [DecisionsService, BlocksService, OffersService, RecoService, PageService, LaddersService, LiveService, PersonalSendService],
+  providers: [DecisionsService, BlocksService, OffersService, RecoService, PageService, LaddersService, LiveService, ResultsService, PersonalSendService],
   exports: [PersonalSendService],
 })
 export class PersonalModule {}

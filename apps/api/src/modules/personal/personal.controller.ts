@@ -6,6 +6,7 @@ import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '
 import { BlocksService } from './blocks.service.js';
 import { LaddersService } from './ladders.service.js';
 import { LiveService } from './live.service.js';
+import { ResultsService } from './results.service.js';
 import { OffersService } from './offers.service.js';
 import { PageService } from './page.service.js';
 import { RecoService } from './reco.service.js';
@@ -20,6 +21,7 @@ export class PersonalController {
     @Inject(PageService) private readonly pages: PageService,
     @Inject(LaddersService) private readonly ladders: LaddersService,
     @Inject(LiveService) private readonly live: LiveService,
+    @Inject(ResultsService) private readonly results: ResultsService,
   ) {}
 
   @Get('options')
@@ -219,6 +221,13 @@ export class PersonalController {
   @RequirePermission('contacts:view')
   tryLadder(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('contact') contact?: string) {
     return this.ladders.tryFor(company, id, contact);
+  }
+
+  // M26-07 decision speed and uplift against control (measured only).
+  @Get('results')
+  @RequirePermission('campaigns:view')
+  resultsOverview(@CurrentCompany() company: CompanyContext) {
+    return this.results.overview(company);
   }
 
   // M26-06 live email content.

@@ -187,5 +187,10 @@
   "platform.speed.unit.count": "संख्या {n}",
   "platform.speed.measure.channelsMessages": "गवर्नर, कंप्लायंस गार्ड और प्रोवाइडर से होकर संदेश (ईमेल, WhatsApp, SMS, पुश, RCS)",
   "platform.speed.measure.governorDecision": "100 लोगों के बैच पर सेंड गवर्नर का फ़ैसला (95वाँ पर्सेंटाइल)",
-  "platform.speed.measure.governorCorrect": "सीमा से ऊपर गए या दोहराया संदेश पाने वाले लोग (0 होना चाहिए)"
+  "platform.speed.measure.governorCorrect": "सीमा से ऊपर गए या दोहराया संदेश पाने वाले लोग (0 होना चाहिए)",
+  "platform.speed.kind.decisions": "वैयक्तिकरण निर्णय",
+  "platform.speed.measure.personalBlock": "कंटेंट ब्लॉक निर्णय (95वाँ पर्सेंटाइल)",
+  "platform.speed.measure.personalOffer": "ऑफ़र निर्णय (95वाँ पर्सेंटाइल)",
+  "platform.speed.measure.personalRecommendation": "सिफ़ारिश निर्णय (95वाँ पर्सेंटाइल)",
+  "platform.speed.measure.personalDiscount": "छूट निर्णय (95वाँ पर्सेंटाइल)"
 }

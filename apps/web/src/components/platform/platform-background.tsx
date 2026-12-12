@@ -42,9 +42,14 @@ const MEASURE_KEYS: Record<string, MessageKey> = {
   channels_messages: 'platform.speed.measure.channelsMessages',
   governor_decision: 'platform.speed.measure.governorDecision',
   governor_correct: 'platform.speed.measure.governorCorrect',
+  // M26-07: personalisation decisions per kind.
+  personal_block: 'platform.speed.measure.personalBlock',
+  personal_offer: 'platform.speed.measure.personalOffer',
+  personal_recommendation: 'platform.speed.measure.personalRecommendation',
+  personal_discount: 'platform.speed.measure.personalDiscount',
 };
 const UNIT_KEYS: Record<SpeedMeasure['unit'], MessageKey> = { ms: 'platform.speed.unit.ms', min: 'platform.speed.unit.min', per_hour: 'platform.speed.unit.perHour', count: 'platform.speed.unit.count' };
-const KIND_KEYS: Record<string, MessageKey> = { cdp: 'platform.speed.kind.cdp', channels: 'platform.speed.kind.channels' };
+const KIND_KEYS: Record<string, MessageKey> = { cdp: 'platform.speed.kind.cdp', channels: 'platform.speed.kind.channels', decisions: 'platform.speed.kind.decisions' };
 const kindKey = (kind: string): MessageKey => KIND_KEYS[kind] ?? 'platform.speed.kind.core';
 
 type T = ReturnType<typeof useI18n>['t'];

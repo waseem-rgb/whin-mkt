@@ -101,3 +101,24 @@ export type LiveItem = {
   lastOpenedAt: string | null;
 };
 export type LiveList = { items: LiveItem[]; cities: string[]; practiceWeather: boolean };
+
+// M26-07 decision speed and uplift against control.
+export type DecisionKind = 'block' | 'offer' | 'recommendation' | 'page' | 'discount';
+export type GroupFigures = { people: number; buyers: number; revenue: number; rate: number | null; revenuePerPerson: number | null };
+export type UpliftRow = {
+  kind: DecisionKind;
+  subjectId: string;
+  name: string | null;
+  status: 'not_enough_data' | 'proven' | 'not_proven';
+  missing: { what: 'personal' | 'control' | 'buyers'; have: number; need: number }[];
+  difference: { diff: number; low: number; high: number } | null;
+  personal: GroupFigures;
+  control: GroupFigures;
+};
+export type Results = {
+  limitMs: number;
+  minPeople: number;
+  minBuyers: number;
+  kinds: { kind: DecisionKind; count: number; p50: number | null; p95: number | null; p99: number | null; underShare: number | null }[];
+  uplift: UpliftRow[];
+};
