@@ -65,8 +65,41 @@ Copied into `docs/reviews/<Mxx>-review.md` by `pnpm module review <Mxx>`. Tick e
 
 | # | Story | Severity (Blocker/Major/Minor) | Issue | Fixed in | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
+| 1 | M26-05/02 | Major | The ladder and the bandit count decisions, not people, and one purchase converts every decision in the 7-day window: one person refreshing a page or getting 3 emails inflates the 30-per-level minimum, the rates, the chosen level and the posteriors. (ladders.service.ts:193, offers.service.ts:235) | | Open |
+| 2 | M26-06 | Major | The live-picture token is not per message (WD-356 and the AC): it signs only tenant, item, contact and language, has no expiry, and its body exposes the contact UUID in every email. (live-rules.ts:22, live.service.ts:225) | | Open |
+| 3 | M26-04 | Minor | Erasure does not delete personal.popup_given rows; there is no erasure test for the M26 tables. (privacy/requests.service.ts:793) | | Open |
+| 4 | M26-06 | Minor | GET /v1/public/live/:file has no rate limit; each hit is a transaction, a hot-row open counter and a PNG render. (personal.controller.ts:349, live.service.ts:236) | | Open |
+| 5 | M26-01..07 | Minor | Every SDK call writes a decisions row (also anonymous); there is no retention, and the Results overview scans all decisions. (decisions.service.ts, blocks/page services, results.service.ts) | | Open |
+| 6 | M26-03 | Minor | The recommendations params can pass the 600k CHECK with a realistic catalogue, so the fit throws instead of refusing. (migration 1773000000200:52, reco-rules.ts:71-96) | | Open |
+| 7 | M26-05 | Nit | The ladder query pools holdout ('control') into the 0% cell, contrary to its comment and WD-355. (ladders.service.ts:188,194) | | Open |
+| 8 | M26-02 | Nit | The bandit prior includes this context's own data, which is then added again (counted twice). (bandit-rules.ts:28-33) | | Open |
+| 9 | M26-01 | Nit | Journey emails and lead auto-replies silently get fallbacks for personal variables; nothing tells the user. (journey-actions.ts:504, lead-auto-reply.service.ts:297) | | Open |
 
 ## Decision
 
 Change the line at the top to `Result: Passed` only when no Blocker or Major issue is open and the hand test has passed.
+
+## Review summary (fresh reviewer, 12 Dec 2026, main 7d0de46)
+
+2 major, 4 minor, 3 nit.
+
+Checked and passed:
+- Public endpoints use brand write keys with per-IP and per-company limits; they resolve people only from hashed anonymous or device ids, return no bands or reasons, and require the source's brand.
+- Profiling consent is checked on every decision path.
+- Control groups use a stable hash and are excluded from the bandit history.
+- Uplift uses the first measured decision per person, a Wald 95% interval and minimums, and says "proven" only when the lower bound is above 0.
+- The ladder rule is correct.
+- Recommendations exclude bought, out-of-stock and inactive items; practice values are refused in production.
+- Pop-ups go through the guard and the Governor.
+- Personal values are filled only for passed recipients and are escaped.
+- Token MACs are compared on the written characters.
+- RLS and minimal grants are on all 9 tables; permissions and audit are in place; EN/AR/HI text is complete.
+
+Tests: personal API 33/33 (including speed), web 17, cdp-sdk 18.
+
+Residual:
+- The pop-up check-then-insert is not atomic.
+- Model caches last 1 minute.
+- Merged contacts' decisions are not re-pointed.
+- The reco fit reads at most 500k rows.
+- The load kit and RTL screens were not checked.
