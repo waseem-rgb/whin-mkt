@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { type Brand, MODELS, type Model } from '@/lib/analytics';
 
 /** Analytics › Campaign ROI | Funnel | Attribution | Dashboards | Weekly report, as links (each its own address). */
-export function AnalyticsNav(props: { current: 'roi' | 'funnel' | 'attribution' | 'dashboards' | 'reports' }) {
+export function AnalyticsNav(props: { current: 'roi' | 'funnel' | 'attribution' | 'dashboards' | 'reports' | 'measure' }) {
   const { t } = useI18n();
   const items = [
     { id: 'roi', href: '/analytics', label: t('analytics.nav.roi') },
@@ -17,6 +17,8 @@ export function AnalyticsNav(props: { current: 'roi' | 'funnel' | 'attribution' 
     // M10-01, M10-05.
     { id: 'dashboards', href: '/analytics/dashboards', label: t('analytics.nav.dashboards') },
     { id: 'reports', href: '/analytics/reports', label: t('analytics.nav.reports') },
+    // M28 Attribution 2.
+    { id: 'measure', href: '/analytics/measure', label: t('analytics.nav.measure') },
   ] as const;
   return (
     <nav className="analytics-nav" aria-label={t('analytics.nav.label')}>

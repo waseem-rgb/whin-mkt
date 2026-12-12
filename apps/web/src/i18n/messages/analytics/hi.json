@@ -163,6 +163,7 @@
   "analytics.settings.saved": "एट्रिब्यूशन सेटिंग सहेजी गईं।",
   "analytics.settings.updated": "आख़िरी बदलाव: {name}।",
   "analytics.nav.dashboards": "डैशबोर्ड",
+  "analytics.nav.measure": "माप",
   "analytics.nav.reports": "साप्ताहिक रिपोर्ट",
   "home.figure.leads": "लीड",
   "home.figure.mqls": "MQL लीड",

@@ -163,6 +163,7 @@
   "analytics.settings.saved": "حُفظت إعدادات الإسناد.",
   "analytics.settings.updated": "آخر تغيير بواسطة {name}.",
   "analytics.nav.dashboards": "لوحات المعلومات",
+  "analytics.nav.measure": "القياس",
   "analytics.nav.reports": "التقرير الأسبوعي",
   "home.figure.leads": "العملاء المحتملون",
   "home.figure.mqls": "عملاء مؤهلون تسويقيًا",

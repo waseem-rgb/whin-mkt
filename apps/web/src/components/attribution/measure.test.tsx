@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+// M28 Analytics › Measure: the mix model tab (results with ranges, thin data, a run, no access) in
+// English and Arabic.
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MESSAGES } from '@/i18n/catalogue';
+import { I18nProvider } from '@/i18n/i18n-provider';
+import type { Locale } from '@/i18n/locale-basics';
+import type { MmmOverview, MmmRun } from '@/lib/attribution';
+import { WhinUiProviders } from '../whin-ui-providers';
+import { MeasureHome } from './measure-home';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/analytics/measure' }));
+
+function renderIn(locale: Locale, children: ReactNode) {
+  return render(
+    <I18nProvider locale={locale} messages={MESSAGES[locale]}>
+      <WhinUiProviders>{children}</WhinUiProviders>
+    </I18nProvider>,
+  );
+}
+const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const props = { canMoney: true, allBrands: true, grouping: 'international' as const, timeZone: 'Asia/Kolkata' };
+
+const doneRun: MmmRun = {
+  id: 'r1',
+  source: 'practice',
+  trigger: 'manual',
+  status: 'done',
+  currency: 'INR',
+  requestedBy: 'Asha Rao',
+  createdAt: '2026-12-01T10:00:00Z',
+  startedAt: '2026-12-01T10:00:01Z',
+  finishedAt: '2026-12-01T10:00:05Z',
+  missing: [],
+  error: null,
+  result: {
+    weeks: 104,
+    from: '2024-12-02',
+    to: '2026-11-23',
+    revenue: 5_000_000,
+    baseline: { mean: 2_000_000, low: 1_800_000, high: 2_200_000 },
+    channels: [
+      { key: 'email', decay: 0.3, half: 20_000, spend: 400_000, contribution: { mean: 1_228_000, low: 1_108_000, high: 1_356_000 }, roi: { mean: 3.07, low: 2.77, high: 3.39 }, share: 0.25, weeklyMean: 3800, weeklyMax: 6000, curve: [{ spend: 0, mean: 0, low: 0, high: 0 }] },
+      { key: 'ads_google', decay: 0.5, half: 30_000, spend: 900_000, contribution: { mean: 1_629_000, low: 1_548_000, high: 1_716_000 }, roi: { mean: 1.81, low: 1.72, high: 1.91 }, share: 0.33, weeklyMean: 8600, weeklyMax: 12000, curve: [{ spend: 0, mean: 0, low: 0, high: 0 }] },
+    ],
+    fit: { r2: 0.95, holdoutMape: 0.02 },
+    actual: [100, 120, 110],
+    fitted: [102, 118, 111],
+  },
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Analytics › Measure › Mix model (M28-02)', () => {
+  it('shows each channel with its 90% range and the fit, and starts a practice run', async () => {
+    const overview: MmmOverview = { currency: 'INR', canRun: true, runs: [doneRun], latest: { company: null, practice: doneRun } };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => (init?.method === 'POST' ? answer(202, { ...doneRun, id: 'r2', status: 'queued', result: undefined }) : answer(200, overview)));
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} />);
+    expect(await screen.findByText('No finished run yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Practice data' }));
+    expect(await screen.findByText('What each channel adds')).toBeTruthy();
+    expect(screen.getAllByText('Email').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Google Ads').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/3\.07.*2\.77.*3\.39/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Try with practice data' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/v1/attribution/mmm/runs') && (init as RequestInit | undefined)?.method === 'POST')).toBe(true));
+    const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ source: 'practice' });
+  });
+
+  it('explains thin data in Arabic', async () => {
+    const thin: MmmRun = { ...doneRun, id: 'r3', source: 'company', status: 'not_enough_data', result: null, missing: [{ what: 'weeks', have: 6, need: 26 }] };
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { currency: 'AED', canRun: false, runs: [thin], latest: { company: thin, practice: null } })));
+    renderIn('ar', <MeasureHome {...props} />);
+    expect(await screen.findByText(MESSAGES.ar['attribution.mix.notEnough'])).toBeTruthy();
+    expect(screen.getByText(MESSAGES.ar['attribution.mix.missing.weeks'].replace('{have}', '6').replace('{need}', '26'))).toBeTruthy();
+    // No run buttons for someone who may only read.
+    expect(screen.queryByRole('button', { name: MESSAGES.ar['attribution.mix.runCompany'] })).toBeNull();
+  });
+
+  it('tells a brand-limited person why the mix model is not for them, without calling the API', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} allBrands={false} />);
+    expect(screen.getByText('The mix model needs budget access for every brand')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

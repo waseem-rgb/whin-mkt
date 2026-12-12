@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 188 of 195 stories done (96%) · To do: 7 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 188
+**Progress:** 188 of 195 stories done (96%) · To do: 6 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 188
 
 ## Modules
 
@@ -420,7 +420,7 @@ Attribution and ROI a finance team can trust, computed in-house on the company's
 | Story | Title | Priority | Size | Status | Branch | Done |
 | --- | --- | --- | --- | --- | --- | --- |
 | M28-01 | Data-driven attribution from real journey paths | Must | L | Done | `story/M28-01-data-driven-attribution-from-real-journe` | 2026-12-12 |
-| M28-02 | Marketing mix modelling (weekly, Bayesian-style) | Must | L | To do |  |  |
+| M28-02 | Marketing mix modelling (weekly, Bayesian-style) | Must | L | Built | `story/M28-02-marketing-mix-modelling-weekly-bayesian-` |  |
 | M28-03 | Incrementality: geo and audience holdouts | Must | L | To do |  |  |
 | M28-04 | Full funnel including B2B opportunities | Must | L | To do |  |  |
 | M28-05 | Ad platform cost: ROAS, CAC and payback | Must | L | To do |  |  |
