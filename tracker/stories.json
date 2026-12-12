@@ -356,7 +356,7 @@
    "subModules": [],
    "phase": "P5",
    "summary": "Tests that really send and decide honestly: A/B tests go out through the real send path (Compliance guard and Send Governor, practice providers on localhost) and the winner goes to the rest automatically once the guardrails pass; multivariate tests and tests of journeys, landing pages and offers; fixed, sequential (always-valid, safe to look at any time) and Bayesian statistics with a sample-size calculator; a bandit mode that moves traffic to what works; always-on holdout groups (company-wide and per brand) that measure what marketing adds; AI test ideas that are suggestions only. Every test shows its confidence, the lift and a recommended action.",
-   "status": "In review",
+   "status": "Fixing",
    "review": "docs/reviews/M27-review.md",
    "handTest": "docs/testing/M27-experimentation-2.md",
    "closedAt": null
@@ -4542,12 +4542,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M27-01-real-a-b-sends-with-auto-winner",
+   "branch": "fix/M27-01-links-numbered-before-merge-fields",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
-   "commit": "d366361",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+   "commit": "a368bb7",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force). | Fix 2026-12-12: links numbered before merge fields"
   },
   {
    "id": "M27-02",
@@ -4564,12 +4564,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M27-02-multivariate-journey-page-and-offer-test",
+   "branch": "fix/M27-02-page-test-counts-and-faster-summaries",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
-   "commit": "5419375",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+   "commit": "43e97a3",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force). | Fix 2026-12-12: page test counts and faster summaries"
   },
   {
    "id": "M27-03",
@@ -4586,12 +4586,12 @@
    "size": "L",
    "status": "Done",
    "owner": "",
-   "branch": "story/M27-03-sequential-and-bayesian-statistics-sampl",
+   "branch": "fix/M27-03-guardrails-and-seq-p",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
-   "commit": "3e966b0",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+   "commit": "689d2af",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force). | Fix 2026-12-12: guardrails and seq p"
   },
   {
    "id": "M27-04",
@@ -4608,12 +4608,12 @@
    "size": "M",
    "status": "Done",
    "owner": "",
-   "branch": "story/M27-04-bandit-mode",
+   "branch": "fix/M27-04-bandit-winner-reaches-later-waves",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
-   "commit": "e0b78b1",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+   "commit": "cb55c58",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force). | Fix 2026-12-12: bandit winner reaches later waves"
   },
   {
    "id": "M27-05",
@@ -4630,12 +4630,12 @@
    "size": "M",
    "status": "Done",
    "owner": "",
-   "branch": "story/M27-05-always-on-holdout-groups",
+   "branch": "fix/M27-05-holdout-all-marketing-bounded-periods",
    "startedAt": "2026-12-12",
    "builtAt": "2026-12-12",
    "doneAt": "2026-12-12",
-   "commit": "f58e466",
-   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force)."
+   "commit": "7e774bc",
+   "notes": "Owner decision 11 Dec 2026: implement the AI-first suite blueprint (docs/plans/ai-suite-blueprint.md), keeping the current stack. Built by builder B on build2/M27-experimentation-2. | Started before M00, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M25, M21, M22, M24, M23, M26 closed (--force). | Fix 2026-12-12: holdout all marketing, bounded periods"
   },
   {
    "id": "M27-06",

@@ -9,6 +9,8 @@ import { liftOf } from './stats-rules.js';
 export const HOLDOUT_SHARE = { min: 1, max: 20, default: 5 } as const;
 export const HOLDOUT_MIN_PEOPLE = 100;
 export const HOLDOUT_MIN_BUYERS = 10;
+/** Fix round 1: the holdout page reads the newest periods only (older ones are counted, not read). */
+export const HOLDOUT_PERIODS_SHOWN = 12;
 
 /** In the holdout: the person's bucket for this holdout is below its share (per cent, 0.1 steps). */
 export function inHoldout(holdoutId: string, contactId: string, sharePct: number): boolean {

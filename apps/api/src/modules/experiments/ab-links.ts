@@ -40,11 +40,34 @@ export function linksIn(text: string): string[] {
 
 /** Every tracked link replaced by its address (the n-th distinct link → wrap(n)). */
 export function wrapLinks(text: string, wrap: (index: number) => string): string {
+  return fillLinks(marked(text).body, wrap);
+}
+
+const MARK = /\u0001(\d+)\u0001/g;
+
+/** The tracked links of a text as numbered marks (\u0001n\u0001), and the links in that order. */
+function marked(text: string): { body: string; targets: string[] } {
   const links = linksIn(text).slice(0, MAX_LINKS);
-  return text.replace(LINK, (url) => {
-    const index = links.indexOf(url);
-    return index >= 0 ? wrap(index) : url;
-  });
+  return { body: text.replace(LINK, (url) => (links.includes(url) ? `\u0001${links.indexOf(url)}\u0001` : url)), targets: links };
+}
+
+/**
+ * Fix round 1 (WD-391): a variant's message for one person. The links are numbered on the variant AS
+ * WRITTEN (so a filled-in https value never shifts the numbers or becomes a tracked link), then the
+ * merge fields are filled — in the text, and in each link (values URL-encoded) to give the address
+ * that link leads to for this person. The body keeps the links as marks for abEmail / fillLinks.
+ */
+export function personalBody(raw: string, fill: (text: string) => string, fillUrl: (url: string) => string): { body: string; targets: string[] } {
+  const { body, targets } = marked(raw);
+  const parts = body.split(MARK);
+  // split with one group: text, index, text, index, …; only the text parts are filled.
+  const filled = parts.map((part, index) => (index % 2 === 1 ? `\u0001${part}\u0001` : fill(part).replaceAll('\u0001', ''))).join('');
+  return { body: filled, targets: targets.map(fillUrl) };
+}
+
+/** Every link mark replaced by its tracked address. */
+export function fillLinks(body: string, wrap: (index: number) => string): string {
+  return body.replace(MARK, (_, index: string) => wrap(Number(index)));
 }
 
 /** The checks' language for a text: Arabic or Devanagari letters, else English. */
@@ -63,20 +86,20 @@ export function messageText(content: string, offer: string): string {
   return [content.trim(), offer.trim()].filter(Boolean).join('\n\n');
 }
 
-export type EmailParts = { body: string; brand: string; unsubscribe: string; preferences: string; pixel: string; click: (index: number) => string };
+/** body: plain text (its links are found here), or — with targets — a personalBody with link marks. */
+export type EmailParts = { body: string; targets?: string[]; brand: string; unsubscribe: string; preferences: string; pixel: string; click: (index: number) => string };
 
 /** The email of a real A/B test: escaped text in paragraphs, tracked links, the footer and the open pixel. */
 export function abEmail(parts: EmailParts): { html: string; text: string; language: Language } {
-  const language = languageOf(parts.body);
+  // The links are marks before escaping (their number is the message's, not the paragraph's).
+  const { body, targets: links } = parts.targets ? { body: parts.body, targets: parts.targets } : marked(parts.body);
+  const language = languageOf(body);
   const words = FOOTER[language];
   const dir = language === 'ar' ? 'rtl' : 'ltr';
-  const links = linksIn(parts.body).slice(0, MAX_LINKS);
-  const paragraphs = parts.body
+  const paragraphs = body
     .split(/\n{2,}/)
     .map((paragraph) => {
-      // Links become placeholders before escaping (their number is the message's, not the paragraph's).
-      const marked = paragraph.replace(LINK, (url) => (links.includes(url) ? `\u0000${links.indexOf(url)}\u0000` : url));
-      const linked = escape(marked).replace(/\u0000(\d)\u0000/g, (_, index: string) => `<a href="${escape(parts.click(Number(index)))}">${escape(links[Number(index)] ?? '')}</a>`);
+      const linked = escape(paragraph).replace(MARK, (_, index: string) => `<a href="${escape(parts.click(Number(index)))}">${escape(links[Number(index)] ?? '')}</a>`);
       return `<p style="margin:0 0 16px">${linked.replaceAll('\n', '<br>')}</p>`;
     })
     .join('');
@@ -87,7 +110,7 @@ export function abEmail(parts: EmailParts): { html: string; text: string; langua
     `<hr style="border:0;border-top:1px solid #d9dee5;margin:24px 0"><p style="font-size:12px;color:#52606d;margin:0">${why}<br>` +
     `<a href="${escape(parts.unsubscribe)}">${escape(words.unsubscribe)}</a> · <a href="${escape(parts.preferences)}">${escape(words.preferences)}</a></p>` +
     `<img src="${escape(parts.pixel)}" width="1" height="1" alt="" style="display:block;border:0"></div></body></html>`;
-  const text = `${wrapLinks(parts.body, parts.click)}\n\n--\n${words.why.replace('{brand}', parts.brand)}\n${words.unsubscribe}: ${parts.unsubscribe}\n${words.preferences}: ${parts.preferences}`;
+  const text = `${fillLinks(body, parts.click)}\n\n--\n${words.why.replace('{brand}', parts.brand)}\n${words.unsubscribe}: ${parts.unsubscribe}\n${words.preferences}: ${parts.preferences}`;
   return { html, text, language };
 }
 

@@ -85,6 +85,7 @@ function HoldoutCard({ item, page, onSaved }: { item: Holdout; page: HoldoutsPag
       ) : (
         item.periods.map((period) => <PeriodView key={period.id} period={period} number={number} money={money} zone={zone} />)
       )}
+      {(item.olderPeriods ?? 0) > 0 && <p className="experiments-muted">{t('experiments.holdouts.olderPeriods', { count: String(item.olderPeriods) })}</p>}
     </Card>
   );
 }

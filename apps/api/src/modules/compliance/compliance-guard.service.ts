@@ -15,6 +15,7 @@ import type pg from 'pg';
 import { Database } from '../../database/database.js';
 import type { Language } from '../../errors/messages.js';
 import { GovernorService } from '../channels/governor.service.js';
+import { isMarketing } from '../channels/governor-rules.js';
 import { PURPOSE_OF_CHANNEL } from '../contacts/consent.service.js';
 import { CountryPacksService } from '../country-packs/country-packs.service.js';
 import type { Category, Channel, ConsentStatus, LoadedPack, Send } from '../country-packs/pack-types.js';
@@ -153,9 +154,10 @@ export class ComplianceGuardService {
     const { company, contacts, holdouts } = await this.database.inTenant(tenantId, async (client) => ({
       company: (await client.query<{ country: string; jurisdiction: string | null; time_zone: string }>(`SELECT country, jurisdiction, time_zone FROM tenant.companies WHERE id = current_setting('app.tenant_id')::uuid`)).rows[0]!,
       contacts: await this.contactFacts(client, ids, context.channel),
-      // M27-05 (WD-387): the holdouts that are on — company-wide, and the message's brand's.
+      // M27-05 (WD-387): the holdouts that are on — company-wide, and the message's brand's. Every
+      // marketing category is held out (promotional, WhatsApp marketing, India service-explicit SMS).
       holdouts:
-        context.category === 'promotional' && ids.length
+        isMarketing(context.category) && ids.length
           ? (await client.query<{ id: string; share: number }>(`SELECT id, share::float8 AS share FROM experiments.holdouts WHERE enabled AND (brand_id IS NULL OR brand_id = $1::uuid)`, [context.brandId ?? null])).rows
           : [],
     }));

@@ -171,6 +171,7 @@
   "experiments.holdouts.saved": "تم حفظ المجموعة المستبعدة.",
   "experiments.holdouts.noPeriods": "لا نتائج بعد",
   "experiments.holdouts.noPeriodsText": "تبدأ النتائج عند تفعيل المجموعة المستبعدة.",
+  "experiments.holdouts.olderPeriods": "فترات أقدم غير معروضة: {count}.",
   "experiments.holdouts.periodOpen": "منذ {from} ({share}% مستبعدون)",
   "experiments.holdouts.periodClosed": "من {from} إلى {to} ({share}% مستبعدون)",
   "experiments.holdouts.group": "المجموعة",

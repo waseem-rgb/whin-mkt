@@ -9,6 +9,7 @@ import { onlyActive } from '../platform/site-settings.js';
 import { banditShares, RECOMPUTE_MS } from './bandit-rules.js';
 import type pg from 'pg';
 import { Database } from '../../database/database.js';
+import { firstInWindow } from '../identity/request-limits.js';
 import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AbTestsService } from '../campaigns/ab-tests.service.js';
@@ -74,8 +75,8 @@ export class ExperimentTestsService implements OnModuleInit {
     });
     this.pages.useTests({
       route: (client, pageId, visitor) => this.pageArm(client, pageId, visitor),
-      seen: (client, testId, arm, now) => this.bump(client, testId, arm, now, 'exposures'),
-      converted: (client, pageId, now) => this.pageConverted(client, pageId, now),
+      seen: (client, pageId, visitor, now) => this.pageCounted(client, pageId, visitor, now, 'exposures'),
+      converted: (client, pageId, visitor, now) => (visitor ? this.pageCounted(client, pageId, visitor, now, 'conversions') : Promise.resolve()),
     });
     // M27-04: page and offer bandits recompute their shares every hour.
     registerLoop({ name: 'experiments.bandits', everyMs: 5 * 60_000, firstAfterMs: 20_000, run: () => this.recomputeEverywhere() });
@@ -124,10 +125,18 @@ export class ExperimentTestsService implements OnModuleInit {
     return { testId: test.id, arm, pageId: test.arms[arm]!.ref };
   }
 
-  private async pageConverted(client: pg.PoolClient, pageId: string, now: Date) {
+  /**
+   * Fix round 1 (WD-391): a view of (or a form answer on) a page of a running page test counts for its
+   * arm only when the visitor belongs to that arm — the arm the first address routes them to — so every
+   * conversion has its exposure; once per visitor, test and kind a day (repeat views add nothing).
+   */
+  private async pageCounted(client: pg.PoolClient, pageId: string, visitor: string, now: Date, column: 'exposures' | 'conversions') {
     const test = (await this.live(client, 'page')).find((t) => t.status === 'running' && t.arms.some((arm) => arm.ref === pageId));
     if (!test) return;
-    await this.bump(client, test.id, test.arms.findIndex((arm) => arm.ref === pageId), now, 'conversions');
+    const arm = test.arms.findIndex((entry) => entry.ref === pageId);
+    if (armOf(test.id, visitor, test.shares) !== arm) return;
+    if (!(await firstInWindow(this.database.pool, `page-test:${column}:${test.id}:${visitor}`, 24 * 3600))) return;
+    await this.bump(client, test.id, arm, now, column);
   }
 
   private async offerTest(client: pg.PoolClient, slotId: string) {
@@ -185,7 +194,8 @@ export class ExperimentTestsService implements OnModuleInit {
       );
       for (const r of rows) counts.set(r.arm, { n: r.n, x: r.x });
     }
-    return row.arms.map((arm, index) => ({ label: arm.label, n: counts.get(index)?.n ?? 0, x: counts.get(index)?.x ?? 0 }));
+    // Never more successes than people (older page-test figures could have more answers than views).
+    return row.arms.map((arm, index) => ({ label: arm.label, n: counts.get(index)?.n ?? 0, x: Math.min(counts.get(index)?.x ?? 0, counts.get(index)?.n ?? 0) }));
   }
 
   private async names(client: pg.PoolClient, row: TestRow): Promise<Map<string, { name: string; status: string }>> {
@@ -203,7 +213,13 @@ export class ExperimentTestsService implements OnModuleInit {
     const figures = await this.figures(client, row, now);
     const names = await this.names(client, row);
     // M27-04: a bandit is read the Bayesian way (no p-value); its shares move, so no split check.
-    const assessment = assess({ method: row.bandit ? 'bayesian' : row.method, arms: figures, ...(row.bandit ? {} : { shares: row.shares }), ended: row.status !== 'running', previousSeqP: row.seq_p, seed: row.id });
+    // Fix round 1 (WD-391): these tests have no planned end (a person completes them), so a fixed one is
+    // read as at its end — the enough_people guardrail still holds back a recommendation on too few people.
+    const assessment = assess({ method: row.bandit ? 'bayesian' : row.method, arms: figures, ...(row.bandit ? {} : { shares: row.shares }), ended: true, previousSeqP: row.seq_p, seed: row.id });
+    // A sequential test keeps the running minimum of its always-valid p over every look (as A/B tests do).
+    if (row.status === 'running' && !row.bandit && row.method === 'sequential' && assessment.seqP !== null && assessment.seqP !== row.seq_p && figures.some((f) => f.n > 0)) {
+      await client.query('UPDATE experiments.tests SET seq_p = $2 WHERE id = $1 AND (seq_p IS NULL OR seq_p > $2)', [row.id, assessment.seqP]);
+    }
     const steps = row.bandit ? (await client.query<{ step: number; shares: Record<string, number>; at: Date }>(`SELECT step, shares, at FROM experiments.bandit_steps WHERE test_kind = 'test' AND test_id = $1 ORDER BY step`, [row.id])).rows : [];
     const editable = can(company, 'campaigns:edit');
     return {

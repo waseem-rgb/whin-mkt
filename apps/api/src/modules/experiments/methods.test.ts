@@ -157,4 +157,19 @@ describe('M27-03 statistics through the API', () => {
     const detail = (await owner.get(`/v1/inbox/${broken.inboxRequestId}`).expect(200)).body;
     expect(JSON.stringify(detail.reasons)).toContain('ab_guardrail');
   });
+
+  it('fix round 1: a fixed test without a plan and too few people (5 against 5) picks no winner by the maths', async () => {
+    const c = await runningCampaign();
+    const [ask, best] = await started(c.id, { method: 'fixed', fallback: 'ask_person' }, { method: 'fixed', fallback: 'pick_best' });
+    const few = [{ sent: 5, opens: 0, clicks: 0, orders: 0 }, { sent: 5, opens: 5, clicks: 0, orders: 0 }];
+    await figures(c.id, ask.id, few);
+    await figures(c.id, best.id, few);
+    await service.runDue(LOTUS_ID, at(`${tomorrow}T14:00`));
+    const asked = await one(c.id, ask.id);
+    expect(asked).toMatchObject({ status: 'needs_decision', winner: null });
+    expect(asked.assessment.winner).toBeNull();
+    expect(asked.assessment.guardrails).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'enough_people', passed: false })]));
+    // The fallback still decides, but not as a significant winner.
+    expect((await one(c.id, best.id)).winner).toMatchObject({ label: 'B', reason: 'fallback_best' });
+  });
 });

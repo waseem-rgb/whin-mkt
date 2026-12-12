@@ -5,7 +5,7 @@
 // before a fixed test's end, guardrails before any automatic winner, and a recommended action.
 import { describe, expect, it } from 'vitest';
 import { chiSquareP, sampleSizePerVariant } from '../campaigns/ab-stats.js';
-import { assess, bayesOf, chiSquareSurvival, liftOf, msprtP, normalQuantile, sampleSize, srmP } from './stats-rules.js';
+import { assess, bayesOf, chiSquareSurvival, DRAWS, drawBayes, liftOf, msprtP, normalQuantile, sampleSize, srmP } from './stats-rules.js';
 
 describe('M27-03 statistics', () => {
   it('the normal quantile and chi-square agree with the tables and with the M04 closed forms', () => {
@@ -25,6 +25,10 @@ describe('M27-03 statistics', () => {
     expect(lift.relative).toBeCloseTo(0.25, 10);
     expect(lift.relLow!).toBeGreaterThan(0);
     expect(liftOf({ label: 'A', n: 0, x: 0 }, { label: 'B', n: 10, x: 1 })).toBeNull();
+    // Fix round 1: more successes than trials never gives NaN (counted as every trial a success).
+    const over = liftOf({ label: 'A', n: 10, x: 2 }, { label: 'B', n: 3, x: 5 })!;
+    expect([over.diff, over.low, over.high, over.relative].every((value) => Number.isFinite(value))).toBe(true);
+    expect(over.diff).toBeCloseTo(0.8, 10);
   });
 
   it('the sequential p-value is large on small samples, small on a clear difference, and its running minimum is kept', () => {
@@ -45,6 +49,11 @@ describe('M27-03 statistics', () => {
     const arms = [{ label: 'A', n: 2000, x: 200 }, { label: 'B', n: 2000, x: 260 }];
     const one = bayesOf(arms, 'test-1');
     expect(one).toEqual(bayesOf(arms, 'test-1'));
+    // Fix round 1: a kept answer is the same as drawing again, and changing a returned answer changes nothing kept.
+    expect(one).toEqual(drawBayes(arms, 'test-1', DRAWS));
+    const changed = bayesOf(arms, 'test-1');
+    changed.probBest.A = 42;
+    expect(bayesOf(arms, 'test-1')).toEqual(drawBayes(arms, 'test-1', DRAWS));
     expect(one.probBest.B!).toBeGreaterThan(0.99);
     expect(one.probBest.A! + one.probBest.B!).toBeCloseTo(1, 10);
     expect(one.expectedLoss.B!).toBeLessThan(0.0005);

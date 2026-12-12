@@ -154,6 +154,33 @@ describe('M27-04 bandits over the API', () => {
     expect(audit.map((entry) => `${entry.after.step}:${entry.after.bandit}`)).toEqual(['1:wave', '2:wave', '3:wave', '4:wave', '5:final']);
   });
 
+  it('fix round 1: a winner picked while the bandit runs sends it to the later waves too — everyone in the audience gets exactly one message', async () => {
+    const later = istDay(5);
+    const campaign = await runningCampaign();
+    const created = (await manager.post(`/v1/campaigns/${campaign.id}/ab-tests`).send(banditTest({ startsAt: `${later}T10:00` })).expect(201)).body;
+    await manager.post(`/v1/campaigns/${campaign.id}/ab-tests/${created.id}/status`).send({ action: 'schedule' }).expect(200);
+    const sender = app.get(AbDeliveryService);
+    // Whatever earlier tests left queued goes first.
+    while ((await sender.runCompany(LOTUS_ID, at(`${later}T09:00`))) > 0);
+    await app.get(AbTestsService).runDue(LOTUS_ID, at(`${later}T10:00`));
+    expect(await sender.runCompany(LOTUS_ID, at(`${later}T10:00`))).toBe(2);
+    // Waves 2–4 (6 people) are still planned when a person picks B.
+    await owner.post(`/v1/campaigns/${campaign.id}/ab-tests/${created.id}/winner`).send({ label: 'B' }).expect(200);
+    const rest = (await asAdmin((admin) => admin.query(`SELECT rest_send_at FROM campaigns.ab_tests WHERE id = $1`, [created.id]))).rows[0].rest_send_at as Date;
+    const when = new Date(Math.max(rest.getTime(), at(`${later}T10:05`).getTime()));
+    await sender.runCompany(LOTUS_ID, when);
+    await sender.runCompany(LOTUS_ID, when);
+    const rows = (await asAdmin((admin) => admin.query(`SELECT contact_id, variant, status, phase FROM experiments.ab_messages WHERE test_id = $1`, [created.id]))).rows as { contact_id: string; variant: string; status: string; phase: string }[];
+    expect(rows.filter((r) => r.status === 'planned')).toHaveLength(0);
+    expect(rows).toHaveLength(people.length);
+    expect(new Set(rows.map((r) => r.contact_id)).size).toBe(people.length);
+    expect(rows.every((r) => r.status === 'sent')).toBe(true);
+    // The 2 of wave 1 kept their test version; the 6 of the later waves and the 2 outside the test group got B.
+    expect(rows.filter((r) => r.phase === 'rest').map((r) => r.variant)).toEqual(Array(8).fill('B'));
+    const done = (await manager.get(`/v1/campaigns/${campaign.id}/ab-tests`).expect(200)).body.items.find((item: { id: string }) => item.id === created.id);
+    expect(done).toMatchObject({ status: 'completed', winner: { label: 'B', reason: 'person' }, restStep: { count: 8 } });
+  });
+
   it('a page bandit recomputes its shares from its results once an hour (audited, shown on the test)', async () => {
     const page = async (heading: string) => {
       const made = (await owner.post('/v1/pages').send({ brandId: kids, name: `${heading} ${unique()}`, language: 'en', template: 'blank' }).expect(201)).body;

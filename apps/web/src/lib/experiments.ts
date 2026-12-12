@@ -102,7 +102,7 @@ export type HoldoutPeriod = {
   missing: { holdoutPeople: number; restPeople: number; holdoutBuyers: number; restBuyers: number } | null;
   verdict: 'not_enough' | 'proven' | 'no_proof' | 'negative';
 };
-export type Holdout = { scope: 'company' | 'brand'; brandId: string | null; brandName: string | null; enabled: boolean; share: number; since: string | null; updatedBy: string | null; updatedAt: string | null; periods: HoldoutPeriod[] };
+export type Holdout = { scope: 'company' | 'brand'; brandId: string | null; brandName: string | null; enabled: boolean; share: number; since: string | null; updatedBy: string | null; updatedAt: string | null; periods: HoldoutPeriod[]; olderPeriods?: number };
 export type HoldoutsPage = { items: Holdout[]; currency: string; can: { edit: boolean }; limits: { min: number; max: number; default: number } };
 
 // ------------------------------------------------------------ M27-06 test ideas
