@@ -101,3 +101,19 @@ Result: Pending
 | 5.6 | Email: a Lotus Home template with `{{discount_sale|No discount this time}}`, approved and sent. | People get e.g. "10% off (Code: SAVE10)" (Arabic/Hindi in those languages); people at 0% (the holdout) get the fallback text. | | |
 | 5.7 | SDK: `curl -s -X POST http://localhost:4200/v1/public/cdp/discount -H "Authorization: Bearer <JavaScript key>" -H 'Content-Type: text/plain' -d '{"slot":"sale","anonymousId":"visitor-1"}'` | `{"discount":{"level":10,"code":"SAVE10","text":"10% off (Code: SAVE10)",…}}` — an unknown visitor gets the default level. | | |
 | 5.8 | **Settings → Audit log**, filter *discount_ladder*. | Create, change and status changes. | | |
+
+---
+
+## M26-06 · Live email content: countdown, stock and weather at open time
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | **Personalise → Live content**. | The tab says weather is **Practice** data (seasonal values for Indian and UAE cities; no weather service is called). | | |
+| 6.2 | **New live item**: brand Lotus Home, key `sale_ends`, name "Sale ends", kind **Countdown**, ends in 2 days, captions EN "The sale ends soon", AR and HI too. Save, **Go live**. Make a **Stock** item (`pan_stock`, a product from the Recommendations tab, low at 10) and a **Weather** item (`weather`, city **Mumbai**). | Three items with `{{live_…}}`, "Drawn 0" times. | | |
+| 6.3 | Try a countdown without a date, a weather city "Atlantis", or no caption. | Refused, with the field marked. | | |
+| 6.4 | Press **Preview now** on each. | A picture drawn now: "02:23:59 / DAYS HRS MIN" style countdown; "N LEFT" (with HURRY at or below 10), "SOLD OUT" or "IN STOCK"; the temperature with a sun, cloud or rain icon and the city. | | |
+| 6.5 | Email: a Lotus Home template with `{{live_sale_ends}}`, approved and sent to a list. Open the email in the test mailbox (http://localhost:8026). | The picture shows the time left **at the moment of opening**; reopen a minute later: it has changed. The plain-text version shows the caption. Its address ends with a long signed token and `.png`. | | |
+| 6.6 | Copy the picture address and change one letter of the token; open it. | **404**: a changed signature is refused. | | |
+| 6.7 | Back on the tab. | "Drawn" counts the openings. **Pause** the item and reopen the email: a neutral (blank) frame, not counted. | | |
+| 6.8 | A person with profiling consent and a city of Dubai gets the weather email. | Dubai's practice weather; a person without profiling consent gets the item's city (Mumbai). | | |
+| 6.9 | **Settings → Audit log**, filter *live_item*. | Create, change and status changes. | | |

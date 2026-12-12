@@ -112,6 +112,8 @@ describe('roles and permissions (M00-05)', () => {
         'GET /v1/public/preferences/:token',
         // M07-07: the push subscribe prompt (the public site key names the brand).
         'GET /v1/public/push/:siteKey',
+        // M26-06: the live email picture (the signed token is the key).
+        'GET /v1/public/live/:file',
         'GET /v1/sign-up',
         // Hosted test site: whether sign-up is open (the sign-up page's "closed" message), and the
         // platform admin portal, whose own guard answers 404 to anyone but a platform admin.

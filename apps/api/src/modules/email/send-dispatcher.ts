@@ -34,6 +34,7 @@ import { onlyActive } from '../platform/site-settings.js';
 import { registerLoop } from '../../background/loops.js';
 import { GovernorService } from '../channels/governor.service.js';
 import { windowMove } from '../messaging/broadcast-rules.js';
+import { finishLive } from '../personal/live-rules.js';
 import { personalNamesIn, PersonalSendService } from '../personal/personal-send.service.js';
 
 /** How often the dispatcher runs, and how many seconds of sending one run may do. */
@@ -258,7 +259,8 @@ export class SendDispatcher implements OnModuleInit {
       }
       const links = { unsubscribe: oneClick, preferences };
       const person = people.rows.find((row) => row.id === message.contact_id) ?? null;
-      const email = renderFor(kit, { ...valuesFor(kit, person ?? {}, send.offer_values, links), ...personal?.get(message.id) }, links);
+      // M26-06: {{live_<key>}} markers become this message's signed live pictures.
+      const email = finishLive(renderFor(kit, { ...valuesFor(kit, person ?? {}, send.offer_values, links), ...personal?.get(message.id) }, links), this.config.apiPublicUrl);
       // M06-05: every https link goes through this message's signed click address (not ours).
       email.html = await this.database.inTenant(tenantId, (client) => this.reports.trackLinks(client, tenantId, send.id, message.id, email.html, [oneClick, preferences]));
       const answer = await this.sends.deliver(config, {

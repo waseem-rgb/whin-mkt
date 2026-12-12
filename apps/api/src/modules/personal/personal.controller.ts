@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, Inject, Options, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ApiError } from '../../errors/api-error.js';
 import { CLIENT_IP_HEADER } from '../identity/client-ip.js';
 import { type CompanyContext, CurrentCompany, Public, RequirePermission } from '../identity/session-context.js';
 import { BlocksService } from './blocks.service.js';
 import { LaddersService } from './ladders.service.js';
+import { LiveService } from './live.service.js';
 import { OffersService } from './offers.service.js';
 import { PageService } from './page.service.js';
 import { RecoService } from './reco.service.js';
@@ -17,6 +19,7 @@ export class PersonalController {
     @Inject(RecoService) private readonly reco: RecoService,
     @Inject(PageService) private readonly pages: PageService,
     @Inject(LaddersService) private readonly ladders: LaddersService,
+    @Inject(LiveService) private readonly live: LiveService,
   ) {}
 
   @Get('options')
@@ -217,6 +220,41 @@ export class PersonalController {
   tryLadder(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Query('contact') contact?: string) {
     return this.ladders.tryFor(company, id, contact);
   }
+
+  // M26-06 live email content.
+  @Get('live')
+  @RequirePermission('campaigns:view')
+  liveList(@CurrentCompany() company: CompanyContext) {
+    return this.live.list(company);
+  }
+
+  @Post('live')
+  @RequirePermission('content:edit')
+  createLive(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.live.create(company, body);
+  }
+
+  @Put('live/:id')
+  @RequirePermission('content:edit')
+  updateLive(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.live.update(company, id, body);
+  }
+
+  @Post('live/:id/status')
+  @HttpCode(200)
+  @RequirePermission('content:edit')
+  liveStatus(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.live.setStatus(company, id, body);
+  }
+
+  @Get('live/:id/picture')
+  @RequirePermission('campaigns:view')
+  async livePicture(@CurrentCompany() company: CompanyContext, @Param('id') id: string, @Res() response: Response) {
+    const png = await this.live.preview(company, id);
+    response.setHeader('Content-Type', 'image/png');
+    response.setHeader('Cache-Control', 'no-store');
+    response.status(200).end(png);
+  }
 }
 
 /** M26: the SDK's personalisation endpoints (brand write key; any site or app may call them). */
@@ -289,5 +327,22 @@ export class PublicPersonalController {
   discount(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
     PublicPersonalController.cors(response);
     return this.ladders.fetch(body, PublicPersonalController.meta(request));
+  }
+}
+
+/** M26-06: the live picture an email asks for when it is opened (the signed token is the key). */
+@Controller('public/live')
+export class PublicLiveController {
+  constructor(@Inject(LiveService) private readonly live: LiveService) {}
+
+  @Get(':file')
+  @Public()
+  async picture(@Param('file') file: string, @Res() response: Response) {
+    const token = /^([A-Za-z0-9_-]{89})\.png$/.exec(file)?.[1];
+    if (!token) throw ApiError.notFound();
+    const png = await this.live.picture(token);
+    response.setHeader('Content-Type', 'image/png');
+    response.setHeader('Cache-Control', 'no-store, max-age=0');
+    response.status(200).end(png);
   }
 }
