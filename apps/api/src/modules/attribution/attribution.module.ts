@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AttributionController } from './attribution.controller.js';
+import { LiftService } from './lift.service.js';
 import { MmmService } from './mmm.service.js';
 import { SimulatorService } from './simulator.service.js';
 
@@ -9,7 +10,7 @@ import { SimulatorService } from './simulator.service.js';
  */
 @Module({
   controllers: [AttributionController],
-  providers: [MmmService, SimulatorService],
+  providers: [MmmService, SimulatorService, LiftService],
   exports: [MmmService],
 })
 export class AttributionModule {}

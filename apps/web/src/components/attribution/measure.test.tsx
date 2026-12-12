@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { MmmOverview, MmmRun, SimForecast, SimOverview } from '@/lib/attribution';
+import type { LiftList, LiftResults, MmmOverview, MmmRun, SimForecast, SimOverview } from '@/lib/attribution';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { MeasureHome } from './measure-home';
 
@@ -136,5 +136,69 @@ describe('Analytics › Measure › Budget simulator (M28-08)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer(200, { source: 'practice', status: 'no_model', canSave: false, scenarios: [] })));
     renderIn('hi', <MeasureHome {...props} initialTab="simulator" />);
     expect(await screen.findByText(MESSAGES.hi['attribution.sim.noModel'])).toBeTruthy();
+  });
+});
+
+const liftTest = {
+  id: 'l1',
+  brandId: 'b1',
+  name: 'Diwali holdout',
+  kind: 'audience' as const,
+  metric: 'purchases' as const,
+  status: 'running' as const,
+  holdoutPct: 20,
+  sourceId: 's1',
+  sourceName: 'VIP list',
+  treatmentListId: 't1',
+  holdoutListId: 'h1',
+  testCities: [],
+  controlCities: [],
+  preDays: 28,
+  startedAt: '2026-12-01T10:00:00Z',
+  endedAt: null,
+  createdBy: 'Asha Rao',
+  createdAt: '2026-12-01T09:00:00Z',
+  canEdit: true,
+};
+const liftList: LiftList = { items: [liftTest], canEdit: true, options: { brands: [{ id: 'b1', name: 'Lotus Home' }], audiences: [{ id: 's1', name: 'VIP list', kind: 'list', brandId: 'b1', members: 1200 }], cities: [{ city: 'Pune', people: 300 }] } };
+
+describe('Analytics › Measure › Lift tests (M28-03)', () => {
+  it('lists the tests and shows a proven lift with its 95% range', async () => {
+    const results: LiftResults = {
+      test: liftTest,
+      status: 'measured',
+      from: '2026-12-01T10:00:00Z',
+      to: '2026-12-11T10:00:00Z',
+      currency: 'INR',
+      moneyVisible: true,
+      audience: {
+        verdict: 'proven',
+        missing: [],
+        difference: { estimate: 0.15, low: 0.11, high: 0.19 },
+        relative: { estimate: 3, low: 2.2, high: 3.8 },
+        extraConverters: { estimate: 144, low: 105, high: 182 },
+        treatment: { people: 960, converters: 192, rate: 0.2, revenue: 192000, revenuePerPerson: 200 },
+        holdout: { people: 240, converters: 12, rate: 0.05, revenue: 12000, revenuePerPerson: 50 },
+      },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).endsWith('/results') ? answer(200, results) : answer(200, liftList))));
+    renderIn('en', <MeasureHome {...props} initialTab="lift" />);
+    expect((await screen.findAllByText('Diwali holdout')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('VIP list, 20% held out').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByText('Diwali holdout')[0]!);
+    expect(await screen.findByText('Lift proven')).toBeTruthy();
+    expect(screen.getByText(/Difference: 15\.0% points \(95% range 11\.0% to 19\.0%\)/)).toBeTruthy();
+  });
+
+  it('shows the field problems of a new geo test in Arabic', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? answer(400, { error: { code: 'validation_failed', message: 'x', fields: [{ field: 'controlCities', code: 'lift_cities_overlap', message: 'لا يمكن أن تكون المدينة مدينة اختبار ومدينة مقارنة معاً.' }] } }) : answer(200, { ...liftList, items: [] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('ar', <MeasureHome {...props} initialTab="lift" />);
+    fireEvent.click(await screen.findByRole('button', { name: MESSAGES.ar['attribution.lift.new'] }));
+    fireEvent.change(screen.getByLabelText(MESSAGES.ar['attribution.lift.col.kind']), { target: { value: 'geo' } });
+    fireEvent.click(screen.getByRole('button', { name: MESSAGES.ar['attribution.lift.save'] }));
+    expect(await screen.findByText('لا يمكن أن تكون المدينة مدينة اختبار ومدينة مقارنة معاً.')).toBeTruthy();
   });
 });

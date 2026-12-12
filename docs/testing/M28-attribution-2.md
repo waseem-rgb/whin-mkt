@@ -13,7 +13,7 @@ Result: Pending
 ## Before you start
 
 1. `pnpm start:all` and open http://localhost:3200 (web) — the API is on http://localhost:4200.
-2. Add the M28 sample data once: `pnpm --filter @whin-mkt/api attribution:sample` (Lotus Retail, brand **Lotus Home**: 240 people with journeys and leads; running it again changes nothing).
+2. Add the M28 sample data once: `pnpm --filter @whin-mkt/api attribution:sample` (Lotus Retail, brand **Lotus Home**: 240 people with journeys and leads, the list "Sample M28 lift audience" and two finished sample lift tests; running it again changes nothing).
 3. Sign in as the Lotus Retail owner (`owner@lotusretail.test`, password from `SEED_USER_PASSWORD` in `.env`, code from the test mailbox http://localhost:8026).
 4. Everything is computed inside WHIN-MKT from the company's own data. No paid service is called and nothing is sent for real; ad platforms, WHIN-Finance and WHIN-CRM are the local practice mocks.
 
@@ -67,3 +67,21 @@ Needs a finished practice run from 2.2.
 | 8.8 | Switch **Data** to **Our data** (Lotus Retail has no finished model of its own). | "No mix model to simulate with yet" with a button **Open the mix model** that opens the Mix model tab. | | |
 | 8.9 | As the Viewer. | Can forecast (nothing is saved) but has no **Save as scenario** button and no delete in the scenario menu. | | |
 | 8.10 | Arabic and Hindi; 390 px wide. | Translated; amounts left to right; fields stack on the phone width. | | |
+
+---
+
+## M28-03 · Incrementality: geo and audience holdouts
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 3.1 | Analytics → Measure → tab **Lift tests**. | The two sample tests: **Sample M28 lift (audience)** ("Sample M28 lift audience, 50% held out", Ended) and **Sample M28 lift (cities)** ("Mumbai, Pune against Delhi, Bengaluru", Ended). | | |
+| 3.2 | Open the audience test (click its row). | Card **Results**: chip **Lift proven**; a table Treatment / Holdout with people (about 120 each), converted, conversion rate (treatment much higher) and revenue per person; a sentence "Difference: … points (95% range … to …)" with the low end above 0, and about how many extra people converted because of the campaign. | | |
+| 3.3 | Open the cities test. | **Lift proven**; a line with the test cities' purchases during the test, before it, and the control cities'; "Expected without the campaign: …. Lift: … (95% range … to …)". | | |
+| 3.4 | Press **New lift test**: brand Lotus Home, name "Holdout check", kind **Audience holdout**, outcome Purchases, list "Sample M28 lift audience", holdout 60. Save. | The holdout field says the value is not valid (5 to 50). Change to 20 and save: "Lift test saved."; the test is a **Draft**. | | |
+| 3.5 | Row menu → **Start (split the groups)**. | "Started. Send the campaign to the treatment list only." Status **Running**. In **Contacts → Lists**, two new static lists "Holdout check · treatment" (about 80% of the people) and "Holdout check · holdout" (about 20%). | | |
+| 3.6 | Open its results right away. | **Not enough data yet** with the missing items, e.g. "People in the holdout group: 48 of the 100 needed" and "People who converted (both groups): 0 of the 10 needed". | | |
+| 3.7 | Try to delete it while running; then **End** it and delete it. | Deleting a running test says "End the lift test before deleting it." After ending, delete works ("Lift test deleted."); its two lists stay. | | |
+| 3.8 | New lift test, kind **Geo (cities)**: tick **Mumbai** in both test and control cities, save. | The control cities show "A city cannot be both a test city and a control city." | | |
+| 3.9 | Settings → Audit log, record type `lift_test`. | create / update (start, with the group sizes) / update (end) / delete entries. | | |
+| 3.10 | Sign in as the Viewer; then as the Agency user. | Viewer sees the tests and results but no **New lift test** or row actions that change them. The Agency user sees only Lotus Home's tests and may create them. | | |
+| 3.11 | Arabic and Hindi; 390 px. | Translated; percentages and numbers left to right; the table scrolls on the phone width. | | |
