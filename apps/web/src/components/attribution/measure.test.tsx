@@ -342,6 +342,7 @@ const cfoReport: CfoReport = {
   currency: 'INR',
   revenueSource: 'mkt',
   revenueNote: 'mkt_revenue',
+  mktRevenue: { wonDeals: '5000.00', purchases: '1000.00' },
   headline: { spend: '1000.00', revenue: '6000.00', totalRevenue: null, marketingShare: null, roas: '6.00', leads: 10, customers: 2, cac: '500.00', paybackMonths: null, grossMarginPct: null },
   channels: [{ key: 'email', spend: '1000.00', leads: 10, customers: 2, revenue: '6000.00', cpl: '100.00', cac: '500.00', roas: '6.00', paybackMonths: null }],
   mmm: { finishedAt: '2026-12-01T10:00:05Z', source: 'company', weeks: 104, channels: [{ key: 'email', roi: { mean: 3.07, low: 2.77, high: 3.39 }, share: 0.25 }] },
@@ -358,7 +359,8 @@ describe('Analytics › Measure › CFO report (M28-07)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     renderIn('en', <MeasureHome {...props} initialTab="cfo" />);
-    expect(await screen.findByText('Revenue: won deal amounts recorded in WHIN-MKT (WHIN-Finance is not linked).')).toBeTruthy();
+    expect(await screen.findByText('Revenue: won deals and purchases recorded in WHIN-MKT, offline sales included (WHIN-Finance is not linked).')).toBeTruthy();
+    expect(screen.getByText(/^Won deals .*5,000\.00 \+ purchases less refunds .*1,000\.00/)).toBeTruthy();
     expect(screen.getAllByText('6.00×').length).toBeGreaterThan(0);
     expect(screen.getByText('3.07 (2.77 to 3.39)')).toBeTruthy();
     expect(screen.getByText(/Diwali holdout/)).toBeTruthy();
@@ -370,10 +372,11 @@ describe('Analytics › Measure › CFO report (M28-07)', () => {
   });
 
   it('says where revenue came from when WHIN-Finance is linked (Arabic), without a save card for viewers', async () => {
-    const finance: CfoReport = { ...cfoReport, revenueSource: 'finance', revenueNote: null, headline: { ...cfoReport.headline, totalRevenue: '20000.00', marketingShare: '30.0' } };
+    const finance: CfoReport = { ...cfoReport, revenueSource: 'finance', revenueNote: 'finance_partial', mktRevenue: null, headline: { ...cfoReport.headline, totalRevenue: '20000.00', marketingShare: '30.0' } };
     vi.stubGlobal('fetch', vi.fn(async () => answer(200, { report: finance, saved: [], canSave: false } satisfies CfoPreview)));
     renderIn('ar', <MeasureHome {...props} initialTab="cfo" />);
     expect(await screen.findByText('الإيراد: الفواتير المدفوعة من WHIN-Finance في الفترة؛ وإيراد التسويق هو الجزء المرتبط بعميل محتمل.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'حفظ نسخة' })).toBeNull();
+    expect(screen.getByText('لدى WHIN-Finance فواتير أكثر مما يقرأه تقرير واحد (2,000): قد يكون الإيراد أقل من الحقيقي.')).toBeTruthy();
   });
 });

@@ -238,8 +238,10 @@ export class LeadRoiService {
     const revenueOf = new Map<string, { amount: bigint; currency: string }[]>();
     if (finance && won.length) {
       try {
-        const invoices = await this.financeInvoices(company.tenantId);
+        const { items: invoices, partial } = await this.financeInvoices(company.tenantId);
         revenueSource = 'finance';
+        // M28 review fix: more invoices than one report reads → say the revenue may be short.
+        if (partial) financeNote = 'finance_partial';
         for (const lead of won) {
           const since = lead.created_at.toISOString().slice(0, 10);
           const paid = invoices.filter((invoice) => (invoice.marketingReference === `lead:${lead.id}` || (lead.email && invoice.contactEmail?.toLowerCase() === lead.email.toLowerCase())) && invoice.date >= since && ['paid', 'partly_paid'].includes(invoice.status));
@@ -455,18 +457,18 @@ export class LeadRoiService {
     };
   }
 
-  /** WHIN-Finance's invoices (mock on this computer), every page (at most 20 × 100). */
-  private async financeInvoices(tenantId: string): Promise<Invoice[]> {
+  /** WHIN-Finance's invoices (mock on this computer), every page (at most 20 × 100; `partial` when more were left). */
+  private async financeInvoices(tenantId: string): Promise<{ items: Invoice[]; partial: boolean }> {
     const link = await this.integrations.finance(tenantId);
     const out: Invoice[] = [];
     let since: string | null = null;
     for (let page = 0; page < 20; page++) {
       const result = await link.listInvoices(since, 100);
       out.push(...result.items);
-      if (!result.hasMore) break;
+      if (!result.hasMore) return { items: out, partial: false };
       since = result.nextCursor;
     }
-    return out;
+    return { items: out, partial: true };
   }
 
   /**

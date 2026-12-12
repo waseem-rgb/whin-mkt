@@ -2,8 +2,10 @@
 // what it brought back, and how sure we are, for a period.
 //  - Spend, leads, customers, CAC, ROAS and payback per channel come from the cost report (M28-05).
 //  - Revenue: WHIN-Finance's paid invoices in the period when the Finance link is on (the share that
-//    came from marketing = invoices tied to a lead or to a lead's email); otherwise WHIN-MKT's won
-//    deal amounts, and the report says so (revenueNote). Finance down → MKT revenue + a note.
+//    came from marketing = invoices tied to a lead or to a lead's email); otherwise WHIN-MKT's own
+//    revenue: won deal amounts + purchases (net of refunds, offline uploads included) in the company
+//    currency, a purchase that is the same sale as a won deal counted once (WD-407), and the report
+//    says so (revenueNote). Finance down → MKT revenue + a note; more invoices than read → a note.
 //  - Proof: the latest mix model (M28-02) channel ROI with its interval, and lift tests (M28-03)
 //    that ended in the period with their verdict.
 // Saving keeps a frozen copy (a snapshot) so the figures the CFO saw can be opened again and
@@ -24,6 +26,10 @@ import { LiftService } from './lift.service.js';
 import type { MmmResult } from './mmm-rules.js';
 
 const MAX_LIFT = 10;
+/** Finance invoices read per report: at most this many pages of 100 (WD-407). */
+export const MAX_INVOICE_PAGES = 20;
+/** A purchase of a won deal's person, of the same amount, this close to the deal's close is the same sale (WD-407). */
+export const SAME_SALE_DAYS = 30;
 const PAID = ['paid', 'partly_paid'];
 
 type CostsReport = Awaited<ReturnType<CostsService['build']>>;
@@ -33,8 +39,13 @@ export type CfoReport = {
   to: string;
   currency: string;
   revenueSource: 'finance' | 'mkt';
-  /** null, 'mkt_revenue' (no Finance link: won deal amounts) or 'finance_unavailable' (Finance did not answer). */
-  revenueNote: 'mkt_revenue' | 'finance_unavailable' | null;
+  /**
+   * null, 'mkt_revenue' (no Finance link: won deals and purchases), 'finance_unavailable' (Finance did
+   * not answer) or 'finance_partial' (Finance had more invoices than one report reads).
+   */
+  revenueNote: 'mkt_revenue' | 'finance_unavailable' | 'finance_partial' | null;
+  /** WHIN-MKT's own revenue in parts (when it is the revenue shown); missing in older saved copies. */
+  mktRevenue?: { wonDeals: string; purchases: string } | null;
   headline: { spend: string; revenue: string; totalRevenue: string | null; marketingShare: string | null; roas: string | null; leads: number; customers: number; cac: string | null; paybackMonths: string | null; grossMarginPct: number | null };
   channels: CostsReport['rows'];
   mmm: { finishedAt: string; source: string; weeks: number; channels: { key: string; roi: { mean: number; low: number; high: number } | null; share: number }[] } | null;
@@ -54,17 +65,47 @@ export class CfoService {
     @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
   ) {}
 
-  private async invoices(tenantId: string): Promise<Invoice[]> {
+  /**
+   * Finance's invoices, at most MAX_INVOICE_PAGES pages. Pages come in the order invoices changed (not
+   * by date), so a page past the period cannot end the reading early; `partial` says more were left.
+   */
+  private async invoices(tenantId: string): Promise<{ items: Invoice[]; partial: boolean }> {
     const link = await this.integrations.finance(tenantId);
     const out: Invoice[] = [];
     let since: string | null = null;
-    for (let page = 0; page < 20; page++) {
+    for (let page = 0; page < MAX_INVOICE_PAGES; page++) {
       const result = await link.listInvoices(since, 100);
       out.push(...result.items);
-      if (!result.hasMore) break;
+      if (!result.hasMore) return { items: out, partial: false };
       since = result.nextCursor;
     }
-    return out;
+    return { items: out, partial: true };
+  }
+
+  /**
+   * WHIN-MKT's own revenue for the period (WD-407): won deal amounts (closed in the period) plus
+   * purchases less refunds (every source, offline uploads included), in the company currency. A
+   * purchase by a won deal's person of the same amount within SAME_SALE_DAYS of the close is the
+   * same sale and is counted once (as the deal).
+   */
+  private async mktRevenue(client: pg.PoolClient, from: string, to: string): Promise<{ wonDeals: number; purchases: number }> {
+    const row = (
+      await client.query<{ won: string; purchases: string }>(
+        `WITH company AS (SELECT currency, time_zone FROM tenant.companies WHERE id = app.current_tenant_id()),
+              won AS (
+                SELECT r.contact_id, r.won_amount AS amount, r.closed_at FROM pipeline.records r, company
+                 WHERE r.kind = 'lead' AND r.status = 'won' AND r.closed_at IS NOT NULL AND r.won_currency = company.currency AND r.won_amount IS NOT NULL
+                   AND (r.closed_at AT TIME ZONE company.time_zone)::date BETWEEN $1::date AND $2::date)
+         SELECT (SELECT coalesce(sum(amount), 0) FROM won)::text AS won,
+                (SELECT coalesce(sum(CASE WHEN e.type = 'purchase' THEN e.amount ELSE -e.amount END), 0) FROM contacts.events e, company
+                  WHERE e.type IN ('purchase', 'purchase_refunded') AND e.currency = company.currency AND e.amount IS NOT NULL
+                    AND (e.occurred_at AT TIME ZONE company.time_zone)::date BETWEEN $1::date AND $2::date
+                    AND NOT (e.type = 'purchase' AND EXISTS (
+                      SELECT 1 FROM won w WHERE w.contact_id = e.contact_id AND w.amount = e.amount AND abs(extract(epoch FROM e.occurred_at - w.closed_at)) <= ${SAME_SALE_DAYS} * 86400)))::text AS purchases`,
+        [from, to],
+      )
+    ).rows[0]!;
+    return { wonDeals: Number(row.won), purchases: Number(row.purchases) };
   }
 
   /** The report for a period, built now (not saved). */
@@ -88,17 +129,21 @@ export class CfoService {
           [costs.from, costs.to],
         )
       ).rows;
-      return { costs, finance, emails, mmm, ended };
+      const own = finance ? null : await this.mktRevenue(client, costs.from, costs.to);
+      return { costs, finance, emails, mmm, ended, own };
     });
     const { costs } = base;
-    // Revenue: Finance's paid invoices when the link is on, else the won deals' amounts.
+    // Revenue: Finance's paid invoices when the link is on, else WHIN-MKT's won deals and purchases.
     let revenueSource: CfoReport['revenueSource'] = 'mkt';
     let revenueNote: CfoReport['revenueNote'] = base.finance ? null : 'mkt_revenue';
-    let revenue = units(costs.total.revenue);
+    let own = base.own;
     let totalRevenue: number | null = null;
+    let revenue = 0;
     if (base.finance) {
       try {
-        const invoices = (await this.invoices(company.tenantId)).filter((invoice) => PAID.includes(invoice.status) && invoice.total.currency === costs.currency && invoice.date >= costs.from && invoice.date <= costs.to);
+        const read = await this.invoices(company.tenantId);
+        if (read.partial) revenueNote = 'finance_partial';
+        const invoices = read.items.filter((invoice) => PAID.includes(invoice.status) && invoice.total.currency === costs.currency && invoice.date >= costs.from && invoice.date <= costs.to);
         const leadIds = new Set(base.emails.map((row) => `lead:${row.id}`));
         const leadEmails = new Set(base.emails.map((row) => row.email).filter((email): email is string => !!email));
         const paid = (invoice: Invoice) => units(invoice.total.amount) - units(invoice.amountDue.amount);
@@ -107,8 +152,10 @@ export class CfoService {
         revenueSource = 'finance';
       } catch {
         revenueNote = 'finance_unavailable';
+        own = await this.database.inTenant(company.tenantId, (client) => this.mktRevenue(client, costs.from, costs.to));
       }
     }
+    if (own) revenue = own.wonDeals + own.purchases;
     const spend = units(costs.total.spend);
     const lift: LiftLine[] = [];
     for (const { id } of base.ended) {
@@ -124,6 +171,7 @@ export class CfoService {
       currency: costs.currency,
       revenueSource,
       revenueNote,
+      mktRevenue: own ? { wonDeals: own.wonDeals.toFixed(2), purchases: own.purchases.toFixed(2) } : null,
       headline: {
         spend: costs.total.spend,
         revenue: revenue.toFixed(2),
@@ -208,6 +256,10 @@ export class CfoService {
     if (report.revenueNote) line(['note', report.revenueNote]);
     line(['marketing_spend', head.spend]);
     line(['marketing_revenue', head.revenue]);
+    if (report.mktRevenue) {
+      line(['won_deals', report.mktRevenue.wonDeals]);
+      line(['purchases_net', report.mktRevenue.purchases]);
+    }
     if (head.totalRevenue !== null) line(['total_revenue', head.totalRevenue]);
     if (head.marketingShare !== null) line(['marketing_share_percent', head.marketingShare]);
     line(['roas', head.roas]);
