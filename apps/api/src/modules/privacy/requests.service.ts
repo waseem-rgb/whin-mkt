@@ -791,6 +791,8 @@ export class RightsRequestsService implements OnModuleInit {
     await client.query('DELETE FROM predict.lookalike_members WHERE contact_id = $1', [person.id]);
     // M26: their personalisation decisions stay counted but no longer name them or what they were.
     await client.query(`UPDATE personal.decisions SET contact_id = NULL, context = '{}'::jsonb WHERE contact_id = $1`, [person.id]);
+    // M26 review fix: when each pop-up was last given to them goes.
+    await client.query('DELETE FROM personal.popup_given WHERE contact_id = $1', [person.id]);
     // M12-03 (WD-153): their social comments, direct messages and mentions (and our answers) go —
     // every item of the same person on the same account, not only the one the lead came from.
     await client.query(
