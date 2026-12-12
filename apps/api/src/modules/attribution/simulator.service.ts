@@ -12,7 +12,7 @@ import { ApiError, type FieldProblem } from '../../errors/api-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isUuid, objectWithOnly } from '../contacts/contact-input.js';
 import { can, type CompanyContext } from '../identity/session-context.js';
-import { bestSplit, type MmmResult, simulate } from './mmm-rules.js';
+import { bestSplit, compare, type MmmResult, simulate } from './mmm-rules.js';
 import { MmmService } from './mmm.service.js';
 
 const SOURCES = ['company', 'practice'] as const;
@@ -27,6 +27,11 @@ type Forecast = { total: Band; perChannel: ({ key: string } & Band)[] };
 const round = (value: number) => Math.round(value * 100) / 100;
 const roundBand = <T extends Band>(band: T): T => ({ ...band, mean: round(band.mean), low: round(band.low), high: round(band.high) });
 const roundForecast = (forecast: Forecast): Forecast => ({ total: roundBand(forecast.total), perChannel: forecast.perChannel.map(roundBand) });
+/** Change vs the current split (money per week) and return per 1 spent, each with its 90% interval (paired draws). */
+const versus = (result: MmmResult, budget: Record<string, number>, current: Record<string, number>) => {
+  const { change, roi } = compare(result, budget, current);
+  return { vsCurrent: roundBand(change), roi: roi && { mean: Math.round(roi.mean * 1000) / 1000, low: Math.round(roi.low * 1000) / 1000, high: Math.round(roi.high * 1000) / 1000 } };
+};
 const sum = (budget: Record<string, number>) => round(Object.values(budget).reduce((total, value) => total + value, 0));
 
 @Injectable()
@@ -98,8 +103,8 @@ export class SimulatorService {
         stretch: STRETCH,
         channels: result.channels.map((channel) => ({ key: channel.key, weeklyMean: round(channel.weeklyMean), weeklyMax: round(channel.weeklyMax), limit: round(Math.max(channel.weeklyMax, 1) * STRETCH) })),
         baseline: roundBand({ mean: result.baseline.mean / result.weeks, low: result.baseline.low / result.weeks, high: result.baseline.high / result.weeks }),
-        current: { budget: current, total, expected: roundForecast(simulate(result, current)) },
-        best: { budget: best, total: sum(best), expected: roundForecast(simulate(result, best)) },
+        current: { budget: current, total, expected: roundForecast(simulate(result, current)), ...versus(result, current, current) },
+        best: { budget: best, total: sum(best), expected: roundForecast(simulate(result, best)), ...versus(result, best, current) },
         scenarios,
       };
     });
@@ -117,14 +122,16 @@ export class SimulatorService {
       const total = sum(budget);
       const best = bestSplit(latest.result, total);
       const limits = Object.fromEntries(latest.result.channels.map((channel) => [channel.key, Math.max(channel.weeklyMax, 1) * STRETCH]));
+      const current = SimulatorService.current(latest.result);
       return {
         runId: latest.id,
         currency: latest.currency,
         budget,
         total,
         expected: roundForecast(simulate(latest.result, budget)),
+        ...versus(latest.result, budget, current),
         beyond: Object.entries(budget).filter(([key, value]) => value > limits[key]!).map(([key]) => key),
-        best: { budget: best, total: sum(best), expected: roundForecast(simulate(latest.result, best)) },
+        best: { budget: best, total: sum(best), expected: roundForecast(simulate(latest.result, best)), ...versus(latest.result, best, current) },
       };
     });
   }

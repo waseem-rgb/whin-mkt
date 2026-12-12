@@ -61,7 +61,8 @@ export type BudgetScenario = {
   current: boolean;
 };
 
-type SimPlan = { budget: Record<string, number>; total: number; expected: SimForecastBand };
+/** vsCurrent: change in weekly media revenue vs the current split; roi: media revenue per 1 spent (90% intervals, paired draws). */
+type SimPlan = { budget: Record<string, number>; total: number; expected: SimForecastBand; vsCurrent: Band; roi: Band | null };
 
 export type SimOverview =
   | { source: 'company' | 'practice'; status: 'no_model'; canSave: boolean; scenarios: BudgetScenario[] }
