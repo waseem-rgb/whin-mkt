@@ -75,7 +75,9 @@ export type ViaResult = {
   proof?: string;
   after?: (client: pg.PoolClient, outcome: { contactId: string | null; leadId: string | null }) => Promise<void>;
 };
-export type ViaResolver = (client: pg.PoolClient, found: { tenantId: string; brandId: string; formId: string }, via: string, now: Date) => Promise<ViaResult | null>;
+/** The form, and the browser that sent the answer (M27 fix round 1: page tests count a visitor's own arm). */
+export type ViaFound = { tenantId: string; brandId: string; formId: string; visitor?: { ip: string | null; userAgent: string | null } };
+export type ViaResolver = (client: pg.PoolClient, found: ViaFound, via: string, now: Date) => Promise<ViaResult | null>;
 
 @Injectable()
 export class FormsPublicService {
@@ -88,7 +90,7 @@ export class FormsPublicService {
   }
 
   /** The first resolver that knows this `via` answers it. */
-  private async resolveVia(client: pg.PoolClient, found: { tenantId: string; brandId: string; formId: string }, via: string, now: Date): Promise<ViaResult | null> {
+  private async resolveVia(client: pg.PoolClient, found: ViaFound, via: string, now: Date): Promise<ViaResult | null> {
     for (const resolver of this.viaResolvers) {
       const result = await resolver(client, found, via, now);
       if (result) return result;
@@ -244,7 +246,7 @@ export class FormsPublicService {
         consentStatus: emailConsents.length ? (doubleOptIn ? 'pending' : 'recorded') : 'none',
         fingerprint: print,
       });
-      const via = tracking.via ? await this.resolveVia(client, { tenantId: found.tenant_id, brandId: found.brand_id, formId: found.id }, tracking.via, now) : null;
+      const via = tracking.via ? await this.resolveVia(client, { tenantId: found.tenant_id, brandId: found.brand_id, formId: found.id, visitor: { ip: proof.ip, userAgent: proof.userAgent } }, tracking.via, now) : null;
       const where = via?.proof ? ` on ${via.proof}` : tracking.page ? ` on ${tracking.page}` : '';
       const intakeInput: IntakeInput = {
         brandId: found.brand_id,

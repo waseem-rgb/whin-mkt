@@ -207,19 +207,30 @@ describe('M27-02 tests through the API', () => {
     await manager.post(`/v1/experiments/tests/${test.id}/status`).send({ action: 'start' }).expect(200);
     const address = `/v1/public/pages/${first.site.slug}/${first.slug}`;
     const seen: Record<string, number> = { one: 0, two: 0 };
+    const agents: Record<string, string[]> = { one: [], two: [] };
     for (let i = 0; i < 16; i += 1) {
-      const agent = `Visitor ${i} browser`;
+      const agent = `Visitor ${i} browser ${unique()}`;
       const html = (await publicApi().get(`${address}?count=1`).set('User-Agent', agent).expect(200)).body.html as string;
-      const again = (await publicApi().get(address).set('User-Agent', agent).expect(200)).body.html as string;
-      // The same visitor gets the same page.
+      // The same visitor gets the same page; fix round 1: a repeat view the same day is not another exposure.
+      const again = (await publicApi().get(`${address}?count=1`).set('User-Agent', agent).expect(200)).body.html as string;
       expect(again.includes('Party page two')).toBe(html.includes('Party page two'));
-      seen[html.includes('Party page two') ? 'two' : 'one']! += 1;
+      const arm = html.includes('Party page two') ? 'two' : 'one';
+      seen[arm]! += 1;
+      agents[arm]!.push(agent);
     }
     expect(seen.one! + seen.two!).toBe(16);
-    // A form answer on the second page counts for B.
+    expect(agents.one!.length).toBeGreaterThan(0);
+    expect(agents.two!.length).toBeGreaterThan(0);
+    // A form answer on the second page counts for B — from a visitor of B, once a day however often they answer.
     const key = (await asAdmin((client) => client.query<{ public_key: string }>('SELECT public_key FROM pages.pages WHERE id = $1', [second.id]))).rows[0]!.public_key;
-    const token = (await publicApi().get(`/v1/public/forms/${published.publicKey}`).expect(200)).body.token;
-    await publicApi().post(`/v1/public/forms/${published.publicKey}/submit`).set('Origin', ORIGIN).send({ token, language: 'en', answers: { name: 'Meera Shah', email: `party.${unique()}@example.in` }, tracking: { via: key } }).expect(201);
+    const answer = async (agent: string) => {
+      const token = (await publicApi().get(`/v1/public/forms/${published.publicKey}`).set('User-Agent', agent).expect(200)).body.token;
+      await publicApi().post(`/v1/public/forms/${published.publicKey}/submit`).set('Origin', ORIGIN).set('User-Agent', agent).send({ token, language: 'en', answers: { name: 'Meera Shah', email: `party.${unique()}@example.in` }, tracking: { via: key } }).expect(201);
+    };
+    await answer(agents.two![0]!);
+    await answer(agents.two![0]!);
+    // Fix round 1: an answer on page two from a visitor of A (who came straight to it) is not B's conversion.
+    await answer(agents.one![0]!);
     const view = (await viewer.get(`/v1/experiments/tests/${test.id}`).expect(200)).body;
     expect(view.arms.map((arm: { n: number; x: number }) => [arm.n, arm.x])).toEqual([[seen.one, 0], [seen.two, 1]]);
     // The agency (Lotus Home only) does not see this Lotus Kids test.
