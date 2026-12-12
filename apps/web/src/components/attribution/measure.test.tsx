@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '@/i18n/catalogue';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import type { Locale } from '@/i18n/locale-basics';
-import type { MmmOverview, MmmRun } from '@/lib/attribution';
+import type { MmmOverview, MmmRun, SimForecast, SimOverview } from '@/lib/attribution';
 import { WhinUiProviders } from '../whin-ui-providers';
 import { MeasureHome } from './measure-home';
 
@@ -87,5 +87,54 @@ describe('Analytics › Measure › Mix model (M28-02)', () => {
     renderIn('en', <MeasureHome {...props} allBrands={false} />);
     expect(screen.getByText('The mix model needs budget access for every brand')).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+const band = (mean: number) => ({ mean, low: mean * 0.9, high: mean * 1.1 });
+const sim: SimOverview = {
+  source: 'practice',
+  status: 'ready',
+  canSave: true,
+  run: { id: 'r1', finishedAt: '2026-12-01T10:00:05Z', from: '2024-12-02', to: '2026-11-23', weeks: 104 },
+  currency: 'INR',
+  stretch: 1.5,
+  channels: [
+    { key: 'email', weeklyMean: 4000, weeklyMax: 6000, limit: 9000 },
+    { key: 'paid_search', weeklyMean: 9000, weeklyMax: 12000, limit: 18000 },
+  ],
+  baseline: band(20000),
+  current: { budget: { email: 4000, paid_search: 9000 }, total: 13000, expected: { total: band(30000), perChannel: [{ key: 'email', ...band(12000) }, { key: 'paid_search', ...band(18000) }] } },
+  best: { budget: { email: 6000, paid_search: 7000 }, total: 13000, expected: { total: band(33000), perChannel: [{ key: 'email', ...band(16000) }, { key: 'paid_search', ...band(17000) }] } },
+  scenarios: [],
+};
+
+describe('Analytics › Measure › Budget simulator (M28-08)', () => {
+  it('forecasts a typed budget, flags amounts beyond the data and saves it as a scenario', async () => {
+    const forecast: SimForecast = { runId: 'r1', currency: 'INR', budget: { email: 20000, paid_search: 9000 }, total: 29000, expected: { total: band(35000), perChannel: [{ key: 'email', ...band(17000) }, { key: 'paid_search', ...band(18000) }] }, beyond: ['email'], best: sim.best };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/forecast')) return answer(200, forecast);
+      if (String(url).endsWith('/scenarios')) return answer(201, { id: 's1', name: 'More email', runId: 'r1', source: 'practice', currency: 'INR', budget: forecast.budget, weeklyTotal: 29000, expected: forecast.expected, createdBy: 'Asha Rao', createdAt: '2026-12-02T10:00:00Z', current: true });
+      return init?.method && init.method !== 'GET' ? answer(404, {}) : answer(200, sim);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderIn('en', <MeasureHome {...props} initialTab="simulator" />);
+    const email = await screen.findByLabelText('Email');
+    expect((email as HTMLInputElement).value).toBe('4000');
+    fireEvent.change(email, { target: { value: '20000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
+    expect(await screen.findByText(/Beyond what the data has seen/)).toBeTruthy();
+    const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/forecast'))!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ source: 'practice', budget: { email: 20000, paid_search: 9000 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as scenario' }));
+    fireEvent.change(await screen.findByLabelText('Scenario name'), { target: { value: 'More email' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save as scenario' }).at(-1)!);
+    expect((await screen.findAllByText('More email')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Saved scenarios')).toBeTruthy();
+  });
+
+  it('points to the mix model when there is none yet (Hindi)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { source: 'practice', status: 'no_model', canSave: false, scenarios: [] })));
+    renderIn('hi', <MeasureHome {...props} initialTab="simulator" />);
+    expect(await screen.findByText(MESSAGES.hi['attribution.sim.noModel'])).toBeTruthy();
   });
 });
