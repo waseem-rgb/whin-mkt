@@ -124,6 +124,20 @@ describe('M27-05 holdouts over the API', () => {
     expect(blocked.reasons.find((r) => r.code === 'holdout')!.message).toMatch(/holdout group/);
     const service = await guard.checkMany(LOTUS_ID, { channel: 'email', category: 'transactional', stage: 'schedule' }, held.map((contactId) => ({ contactId })));
     expect(service.every((result) => !result.reasons.some((r) => r.code === 'holdout'))).toBe(true);
+    // Fix round 1: every marketing category is held out — WhatsApp 'marketing' and India SMS
+    // 'service-explicit' too; service and transactional ones still go.
+    const heldCodes = async (channel: 'whatsapp' | 'sms', category: 'marketing' | 'service-explicit' | 'service' | 'transactional') =>
+      (await guard.checkMany(LOTUS_ID, { channel, category, stage: 'schedule', brandId: home }, held.map((contactId) => ({ contactId })))).map((result) => ({
+        held: result.reasons.some((r) => r.code === 'holdout'),
+        decision: result.decision,
+      }));
+    for (const [channel, category] of [['whatsapp', 'marketing'], ['sms', 'service-explicit']] as const) {
+      const results = await heldCodes(channel, category);
+      expect(results.every((result) => result.held && result.decision === 'block')).toBe(true);
+    }
+    for (const [channel, category] of [['sms', 'service'], ['whatsapp', 'transactional'], ['sms', 'transactional']] as const) {
+      expect((await heldCodes(channel, category)).some((result) => result.held)).toBe(false);
+    }
 
     // The same share again: still one period; a new share: a new one.
     await manager.put('/v1/experiments/holdouts/company').send({ share: 20 }).expect(200);
@@ -169,5 +183,21 @@ describe('M27-05 holdouts over the API', () => {
     const after = await read();
     expect(after.holdout.people).toBe(before.holdout.people - 1);
     expect(after.holdout.buyers).toBe(1);
+  });
+
+  it('fix round 1: the page reads the newest 12 periods only, in one pass; each period still splits its own share', async () => {
+    await manager.put(`/v1/experiments/holdouts/brands/${kids}`).send({ enabled: true, share: 1 }).expect(200);
+    for (let share = 2; share <= 15; share += 1) await manager.put(`/v1/experiments/holdouts/brands/${kids}`).send({ share }).expect(200);
+    const item = (await viewer.get('/v1/experiments/holdouts').expect(200)).body.items.find((entry: { brandId: string }) => entry.brandId === kids);
+    expect(item.periods).toHaveLength(12);
+    expect(item.olderPeriods).toBe(3);
+    expect(item.periods.map((period: { share: number }) => period.share)).toEqual([15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
+    const holdoutId = (await asAdmin((admin) => admin.query(`SELECT id FROM experiments.holdouts WHERE tenant_id = $1 AND brand_id = $2`, [LOTUS_ID, kids]))).rows[0].id as string;
+    const kidsPeople = (await asAdmin((admin) => admin.query(`SELECT id FROM contacts.contacts WHERE tenant_id = $1 AND status = 'active' AND erased_at IS NULL AND merged_into IS NULL AND $2::uuid = ANY(brand_ids)`, [LOTUS_ID, kids]))).rows.map((row) => row.id as string);
+    for (const period of item.periods as { share: number; holdout: { people: number }; rest: { people: number } }[]) {
+      expect(period.holdout.people + period.rest.people).toBe(kidsPeople.length);
+      expect(period.holdout.people).toBe(kidsPeople.filter((id) => inHoldout(holdoutId, id, period.share)).length);
+    }
+    await manager.put(`/v1/experiments/holdouts/brands/${kids}`).send({ enabled: false }).expect(200);
   });
 });

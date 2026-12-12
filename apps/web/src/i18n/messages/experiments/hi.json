@@ -171,6 +171,7 @@
   "experiments.holdouts.saved": "होल्डआउट सहेजा गया।",
   "experiments.holdouts.noPeriods": "अभी कोई नतीजे नहीं",
   "experiments.holdouts.noPeriodsText": "होल्डआउट चालू होने पर नतीजे शुरू होते हैं।",
+  "experiments.holdouts.olderPeriods": "पुरानी अवधियाँ नहीं दिखाई गईं: {count}।",
   "experiments.holdouts.periodOpen": "{from} से ({share}% होल्डआउट में)",
   "experiments.holdouts.periodClosed": "{from} से {to} तक ({share}% होल्डआउट में)",
   "experiments.holdouts.group": "ग्रुप",
