@@ -4782,7 +4782,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M28-06-offline-consent-and-erasure",
    "startedAt": "2026-12-12",
