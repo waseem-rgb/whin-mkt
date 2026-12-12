@@ -120,3 +120,33 @@ Practice ad accounts (M20) stand in for live ads; their daily spend counts like 
 | 5.7 | As the Viewer. | Sees the figures and can export; the margin shows as text with no **Save margin**. | | |
 | 5.8 | As the Agency user (Lotus Home only). | "Costs need budget access for every brand"; the API answers 403. | | |
 | 5.9 | Arabic and Hindi; 390 px. | Translated; amounts left to right; the table becomes cards. | | |
+
+---
+
+## M28-06 · Offline conversions
+
+Make a small file `shop.csv` first (UTF-8):
+
+```
+order id,email,phone,amount,currency,date
+POS-1001,<the email of a Lotus contact>,,2500,INR,<a date last week>
+POS-1002,,<the mobile of another Lotus contact, without +91>,1200,,<yesterday>
+POS-1003,nobody@example.com,,900,INR,<yesterday>
+POS-1001,<same email as the first row>,,2500,INR,<a date last week>
+POS-1004,someone@example.com,,lots,INR,<yesterday>
+```
+
+| # | Steps | Expected result | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 6.1 | Analytics → Measure → tab **Offline sales** (Owner). | The upload card with the columns line and the privacy note (emails and phones become SHA-256 hashes and are never stored); **No offline sales yet**. | | |
+| 6.2 | Choose `shop.csv` (the name fills in as "shop") and press **Upload and match**. | "Matched 2 of 5 rows." The table: rows 5, matched 2, not matched 1, repeats 1, not usable 1. Card **Rows that could not be used**: "Row 5: amount is not a number". | | |
+| 6.3 | Open the first contact (Contacts → the person → timeline). | A **purchase** of ₹2,500.00 on the date of the file, channel offline. The second contact has ₹1,200.00. | | |
+| 6.4 | Upload the same file again. | "Matched 0 of 5 rows."; repeats 4 (each order id counts once, ever). No second purchase on the timelines. | | |
+| 6.5 | Add a contact with the email `nobody@example.com`, back on **Offline sales** press **Match again (1 waiting)**. | "Matched 1 of 1 waiting sales."; the first upload now shows matched 3, not matched 0; the new contact has the ₹900.00 purchase. | | |
+| 6.6 | Ads (practice): on a Google Ads practice account turn on conversions with **Paid**; make a lead for a contact with UTM source google (or a gclid), then upload a sale for that contact's email. | The upload shows **Sent to ads** 1; Ads → the account's conversions show a **Paid** conversion waiting; it goes out only when the person's consent allows it (otherwise "No consent"). Live ads stay off. | | |
+| 6.7 | A file without an "order id" or "amount" column; a file over 2 MB. | "The file needs a header line with at least the columns …"; the bigger file is refused before upload. | | |
+| 6.8 | API: `POST /v1/attribution/offline/uploads` with `{ "rows": [{ "orderId": "API-1", "emailSha256": "<sha256 of a lower-case email>", "amount": 4100 }] }` (signed in as Owner). | 201 with the counts; the upload shows **Via API**. | | |
+| 6.9 | Database check (developer): `SELECT * FROM attribution.offline_conversions`. | Only hashes, order ids, amounts and dates: no email, no phone. | | |
+| 6.10 | Settings → Audit log, record type `offline_upload`. | One create entry per upload and an update per **Match again**, with counts only. | | |
+| 6.11 | As the Viewer; as the Agency user. | Viewer sees the uploads, no upload card or **Match again**; Agency gets "You do not have permission". | | |
+| 6.12 | Arabic and Hindi; 390 px. | Translated; numbers left to right; the table becomes cards. | | |

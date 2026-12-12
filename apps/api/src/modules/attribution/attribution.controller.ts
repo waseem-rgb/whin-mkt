@@ -4,6 +4,7 @@ import { type CompanyContext, CurrentCompany, RequirePermission } from '../ident
 import { CostsService } from './costs.service.js';
 import { LiftService } from './lift.service.js';
 import { MmmService } from './mmm.service.js';
+import { OfflineService } from './offline.service.js';
 import { OpportunitiesService } from './opportunities.service.js';
 import { SimulatorService } from './simulator.service.js';
 
@@ -20,6 +21,7 @@ export class AttributionController {
     @Inject(LiftService) private readonly lift: LiftService,
     @Inject(OpportunitiesService) private readonly opportunitiesService: OpportunitiesService,
     @Inject(CostsService) private readonly costsService: CostsService,
+    @Inject(OfflineService) private readonly offline: OfflineService,
   ) {}
 
   // M28-02 marketing mix model.
@@ -174,5 +176,24 @@ export class AttributionController {
   @RequirePermission('company:edit')
   saveSettings(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
     return this.costsService.saveSettings(company, body);
+  }
+
+  // M28-06 offline conversions (CSV or API rows; hashed matching).
+  @Get('offline/uploads')
+  @RequirePermission('integrations:view')
+  offlineUploads(@CurrentCompany() company: CompanyContext) {
+    return this.offline.list(company);
+  }
+
+  @Post('offline/uploads')
+  @RequirePermission('integrations:manage')
+  offlineUpload(@CurrentCompany() company: CompanyContext, @Body() body: unknown) {
+    return this.offline.upload(company, body);
+  }
+
+  @Post('offline/rematch')
+  @RequirePermission('integrations:manage')
+  offlineRematch(@CurrentCompany() company: CompanyContext) {
+    return this.offline.rematch(company);
   }
 }

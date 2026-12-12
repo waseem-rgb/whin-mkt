@@ -4,6 +4,7 @@ import { AttributionController } from './attribution.controller.js';
 import { CostsService } from './costs.service.js';
 import { LiftService } from './lift.service.js';
 import { MmmService } from './mmm.service.js';
+import { OfflineService } from './offline.service.js';
 import { OpportunitiesService } from './opportunities.service.js';
 import { SimulatorService } from './simulator.service.js';
 
@@ -14,7 +15,7 @@ import { SimulatorService } from './simulator.service.js';
 @Module({
   imports: [IntegrationsModule],
   controllers: [AttributionController],
-  providers: [MmmService, SimulatorService, LiftService, OpportunitiesService, CostsService],
+  providers: [MmmService, SimulatorService, LiftService, OpportunitiesService, CostsService, OfflineService],
   exports: [MmmService],
 })
 export class AttributionModule {}
