@@ -4595,7 +4595,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M27-04-bandit-winner-reaches-later-waves",
    "startedAt": "2026-12-12",
