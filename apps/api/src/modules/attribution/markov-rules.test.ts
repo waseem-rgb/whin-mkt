@@ -68,5 +68,10 @@ describe('M28-01 data-driven attribution (Markov removal effect)', () => {
     ]);
     const enough = [...Array.from({ length: 30 }, () => ({ keys: ['a', 'b'], converted: true })), ...Array.from({ length: 30 }, () => ({ keys: ['b'], converted: false }))];
     expect(readiness(enough)).toEqual({ status: 'ready', confidence: 'early' });
+    // A placeholder ("no campaign") is not a second key.
+    const placeholder = enough.map((path) => ({ ...path, keys: path.keys.map((key) => (key === 'b' ? '_none' : key)) }));
+    expect(readiness(placeholder)).toEqual({ status: 'ready', confidence: 'early' });
+    const withoutIt = readiness(placeholder, ['_none', '_no_touch']);
+    expect(withoutIt.status === 'not_enough_data' && withoutIt.missing).toEqual([{ what: 'keys', have: 1, need: 2 }]);
   });
 });

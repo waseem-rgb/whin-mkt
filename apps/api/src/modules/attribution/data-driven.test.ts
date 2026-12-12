@@ -23,6 +23,7 @@ describe('M28-01 data-driven attribution', () => {
   const fixture = new AttributionFixture();
   let brand: string;
   let thinBrand: string;
+  let oneCampaignBrand: string;
   const tag = Math.random().toString(36).slice(2, 8);
 
   beforeAll(async () => {
@@ -34,6 +35,7 @@ describe('M28-01 data-driven attribution', () => {
     await fixture.start();
     brand = await fixture.brand(`M28 data-driven ${tag}`);
     thinBrand = await fixture.brand(`M28 thin ${tag}`);
+    oneCampaignBrand = await fixture.brand(`M28 one campaign ${tag}`);
     await asAdmin(async (client) => {
       // 40 people come by email (30 buy), 40 by search (5 buy), 10 search first then email (6 buy).
       const group = async (count: number, buyers: number, first: string | null, last: string) => {
@@ -59,6 +61,13 @@ describe('M28-01 data-driven attribution', () => {
       await group(40, 30, null, 'email');
       await group(40, 5, null, 'cpc');
       await group(10, 6, 'cpc', 'email');
+      // A brand with one real campaign and leads with no campaign: the placeholder is not a second campaign.
+      const only = await fixture.campaign(client, oneCampaignBrand, `M28 only campaign ${tag}`);
+      for (let i = 0; i < 80; i++) {
+        const person = await fixture.person(client, oneCampaignBrand);
+        const won = i % 2 === 0;
+        await fixture.lead(client, oneCampaignBrand, { contact: person, campaign: i < 40 ? only : null, status: won ? 'won' : 'new', stage: won ? 'sql' : 'new', closed: won ? fixture.ago(5) : null, amount: won ? '100' : null, currency: won ? 'INR' : null, created: fixture.ago(10) });
+      }
       // A brand with three leads: too little to learn from.
       for (let i = 0; i < 3; i++) {
         const person = await fixture.person(client, thinBrand);
@@ -101,9 +110,15 @@ describe('M28-01 data-driven attribution', () => {
     expect(second.dataDriven).toEqual(first.dataDriven);
     expect(second.models).toEqual(first.models);
     const byCampaign = await report(owner, brand, 'campaign');
-    // Every touchpoint here has no campaign: one key only, so nothing can be learned.
+    // Every touchpoint here has no campaign: "no campaign" is not a key, so nothing can be learned.
     expect(byCampaign.dataDriven.status).toBe('not_enough_data');
-    expect(byCampaign.dataDriven.missing).toContainEqual({ what: 'keys', have: 1, need: 2 });
+    expect(byCampaign.dataDriven.missing).toContainEqual({ what: 'keys', have: 0, need: 2 });
+  });
+
+  it('does not count "no campaign" towards the two campaigns it needs', async () => {
+    const byCampaign = await report(owner, oneCampaignBrand, 'campaign');
+    expect(byCampaign.dataDriven.status).toBe('not_enough_data');
+    expect(byCampaign.dataDriven.missing).toEqual([{ what: 'keys', have: 1, need: 2 }]);
   });
 
   it('says what is missing when the data is thin, and gives no data-driven figures', async () => {
