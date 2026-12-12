@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 192 of 193 stories done (99%) · To do: 0 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 192
+**Progress:** 193 of 193 stories done (100%) · To do: 0 · In progress: 0 · Built: 0 · In review: 0 · Fixing: 0 · Done: 193
 
 ## Modules
 
@@ -35,7 +35,7 @@ _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand �
 | M24 | Predictive 2 | P5 | Fixing | 7/7 | ██████████ 100% | [review](../docs/reviews/M24-review.md) | [guide](../docs/testing/M24-predictive-2.md) |
 | M23 | AI Content Studio 2 | P5 | Fixing | 11/11 | ██████████ 100% | [review](../docs/reviews/M23-review.md) | [guide](../docs/testing/M23-content-studio-2.md) |
 | M26 | Personalisation engine | P5 | Building | 7/7 | ██████████ 100% | — | [guide](../docs/testing/M26-personalisation.md) |
-| M27 | Experimentation 2 | P5 | Building | 5/6 | ████████░░ 83% | — | [guide](../docs/testing/M27-experimentation-2.md) |
+| M27 | Experimentation 2 | P5 | Building | 6/6 | ██████████ 100% | — | [guide](../docs/testing/M27-experimentation-2.md) |
 
 ## M00 · Foundation and app shell — Fixing
 
@@ -424,4 +424,4 @@ Tests that really send and decide honestly: A/B tests go out through the real se
 | M27-03 | Sequential and Bayesian statistics, sample-size calculator, guardrails | Must | L | Done | `story/M27-03-sequential-and-bayesian-statistics-sampl` | 2026-12-12 |
 | M27-04 | Bandit mode | Must | M | Done | `story/M27-04-bandit-mode` | 2026-12-12 |
 | M27-05 | Always-on holdout groups | Must | M | Done | `story/M27-05-always-on-holdout-groups` | 2026-12-12 |
-| M27-06 | AI test ideas | Must | M | Built | `story/M27-06-ai-test-ideas` |  |
+| M27-06 | AI test ideas | Must | M | Done | `story/M27-06-ai-test-ideas` | 2026-12-12 |
