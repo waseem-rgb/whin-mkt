@@ -4617,7 +4617,7 @@
    ],
    "priority": "Must",
    "size": "M",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M27-05-holdout-all-marketing-bounded-periods",
    "startedAt": "2026-12-12",
