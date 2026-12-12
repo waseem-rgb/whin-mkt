@@ -104,3 +104,20 @@ export type HoldoutPeriod = {
 };
 export type Holdout = { scope: 'company' | 'brand'; brandId: string | null; brandName: string | null; enabled: boolean; share: number; since: string | null; updatedBy: string | null; updatedAt: string | null; periods: HoldoutPeriod[] };
 export type HoldoutsPage = { items: Holdout[]; currency: string; can: { edit: boolean }; limits: { min: number; max: number; default: number } };
+
+// ------------------------------------------------------------ M27-06 test ideas
+
+export type TestIdea = {
+  kind: 'subject' | 'content' | 'send_time' | 'offer' | 'multivariate' | 'journey' | 'page';
+  channel: string | null;
+  metric: 'open' | 'click' | 'order';
+  hypothesis: string;
+  variants: string[];
+  why: string;
+  reason: string;
+  baselinePct: number;
+  minLiftPct: number;
+  peoplePerVariant: number | null;
+  days: number | null;
+};
+export type TestIdeas = { suggestionId: string; source: 'ai' | 'rules'; fallback: string | null; confidence: number | null; reasons: string[]; language: string; ideas: TestIdea[] };
