@@ -4452,7 +4452,7 @@
    ],
    "priority": "Must",
    "size": "L",
-   "status": "Fixing",
+   "status": "Built",
    "owner": "",
    "branch": "fix/M26-05-people-not-decisions-holdout-apart",
    "startedAt": "2026-12-11",
