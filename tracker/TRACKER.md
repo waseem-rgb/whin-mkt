@@ -2,7 +2,7 @@
 
 _Generated from `tracker/stories.json` by `pnpm tracker`. Do not edit by hand — use the `pnpm story` / `pnpm module` commands._
 
-**Progress:** 209 of 218 stories done (96%) · To do: 8 · In progress: 1 · Built: 0 · In review: 0 · Fixing: 0 · Done: 209
+**Progress:** 209 of 218 stories done (96%) · To do: 8 · In progress: 0 · Built: 1 · In review: 0 · Fixing: 0 · Done: 209
 
 ## Modules
 
@@ -458,7 +458,7 @@ An agent platform the company can trust to act: a policy engine (auto / ask / ne
 | M29-03 | Research Agent with practice sources | Must | M | Done | `story/M29-03-research-agent-with-practice-sources` | 2026-12-12 |
 | M29-04 | Insights Agent joins the agent team | Should | S | To do |  |  |
 | M29-05 | Data Hygiene Agent | Must | M | Done | `story/M29-05-data-hygiene-agent` | 2026-12-12 |
-| M29-06 | Support-to-Marketing Agent | Must | M | In progress | `story/M29-06-support-to-marketing-agent` |  |
+| M29-06 | Support-to-Marketing Agent | Must | M | Built | `story/M29-06-support-to-marketing-agent` |  |
 | M29-11 | AI CMO co-pilot: quarterly plan that updates itself | Must | L | To do |  |  |
 | M29-12 | Goal-seeking mode | Must | L | To do |  |  |
 | M29-13 | Festival and moment engine | Must | M | To do |  |  |
