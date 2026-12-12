@@ -70,6 +70,9 @@ const idsSchema = {
 const onlyUuids = (ids: string[]) => [...new Set(ids.filter(isUuid))];
 const gone = () => new ApiError(409, 'hygiene_finding_gone');
 
+/** The domain of an email address (after the last @). */
+const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
+
 @Injectable()
 export class HygieneAgentService implements OnModuleInit {
   constructor(
@@ -130,7 +133,7 @@ export class HygieneAgentService implements OnModuleInit {
       preview: (input) => ({ wouldFixEmails: input.contactIds.length }),
       handler: async ({ company }, input) =>
         this.database.inTenant(company.tenantId, async (client) => {
-          const fixed: { id: string; from: string; to: string }[] = [];
+          const fixed: { id: string; fromDomain: string; toDomain: string }[] = [];
           for (const row of await this.contactRows(client, company, onlyUuids(input.contactIds))) {
             const problem = row.email ? emailProblem(row.email) : null;
             if (problem?.kind !== 'typo') continue;
@@ -151,7 +154,8 @@ export class HygieneAgentService implements OnModuleInit {
                 by: 'data hygiene agent',
               },
             });
-            fixed.push({ id: row.id, from: row.email!, to: problem.fixed });
+            // M29 fix: only the contact id and the two domains are kept (no address), on the step too.
+            fixed.push({ id: row.id, fromDomain: domainOf(row.email!), toDomain: domainOf(problem.fixed) });
           }
           if (!fixed.length) throw gone();
           return { fixed: fixed.length, changes: fixed };
@@ -161,10 +165,15 @@ export class HygieneAgentService implements OnModuleInit {
       }),
       undo: async (context, data) => {
         let restored = 0;
-        for (const change of (data as { changes: { id: string; from: string; to: string }[] }).changes) {
-          const taken = await context.client!.query(`SELECT 1 FROM contacts.contacts WHERE email = $1 AND status = 'active' AND id <> $2`, [change.from, change.id]);
+        for (const change of (data as { changes: { id: string; fromDomain: string; toDomain: string }[] }).changes) {
+          // The address is rebuilt from the contact's current one: put back only when it still has the fixed domain.
+          const now = (await context.client!.query<{ email: string | null }>(`SELECT email FROM contacts.contacts WHERE id = $1`, [change.id])).rows[0]?.email;
+          if (!now || domainOf(now) !== change.toDomain) continue;
+          const to = now;
+          const from = `${now.slice(0, now.lastIndexOf('@'))}@${change.fromDomain}`;
+          const taken = await context.client!.query(`SELECT 1 FROM contacts.contacts WHERE email = $1 AND status = 'active' AND id <> $2`, [from, change.id]);
           if (taken.rowCount) continue;
-          const { rowCount } = await context.client!.query(`UPDATE contacts.contacts SET email = $2, updated_at = now() WHERE id = $1 AND email = $3`, [change.id, change.from, change.to]);
+          const { rowCount } = await context.client!.query(`UPDATE contacts.contacts SET email = $2, updated_at = now() WHERE id = $1 AND email = $3`, [change.id, from, to]);
           if (!rowCount) continue;
           restored += 1;
           await this.audit.record(context.client!, {
@@ -172,10 +181,10 @@ export class HygieneAgentService implements OnModuleInit {
             record: {
               type: 'contact',
               id: change.id,
-              label: maskEmail(change.from),
+              label: maskEmail(from),
             },
-            before: { email: maskEmail(change.to) },
-            after: { email: maskEmail(change.from), undo: true },
+            before: { email: maskEmail(to) },
+            after: { email: maskEmail(from), undo: true },
           });
         }
         return { restored };
