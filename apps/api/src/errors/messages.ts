@@ -7,6 +7,7 @@ export type Language = (typeof LANGUAGES)[number];
 import { CHANNEL_MESSAGES } from './messages-channels.js';
 import { PERSONAL_MESSAGES } from './messages-personal.js';
 import { EXPERIMENT_MESSAGES } from './messages-experiments.js';
+import { ATTRIBUTION_MESSAGES } from './messages-attribution.js';
 
 const MESSAGES = {
   // M20: real channels and the Send Governor (their own file).
@@ -15,6 +16,8 @@ const MESSAGES = {
   ...PERSONAL_MESSAGES,
   // M27: experimentation (its own file).
   ...EXPERIMENT_MESSAGES,
+  // M28: Attribution 2 (its own file).
+  ...ATTRIBUTION_MESSAGES,
   bad_request: {
     en: 'The request could not be understood.',
     ar: 'تعذّر فهم الطلب.',

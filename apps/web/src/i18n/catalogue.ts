@@ -18,6 +18,9 @@ import aiHi from './messages/ai/hi.json';
 import analyticsAr from './messages/analytics/ar.json';
 import analyticsEn from './messages/analytics/en.json';
 import analyticsHi from './messages/analytics/hi.json';
+import attributionAr from './messages/attribution/ar.json';
+import attributionEn from './messages/attribution/en.json';
+import attributionHi from './messages/attribution/hi.json';
 import assistantsAr from './messages/assistants/ar.json';
 import assistantsEn from './messages/assistants/en.json';
 import assistantsHi from './messages/assistants/hi.json';
@@ -206,6 +209,7 @@ const NAMESPACES = {
   adleads: { en: adleadsEn, ar: adleadsAr, hi: adleadsHi },
   ai: { en: aiEn, ar: aiAr, hi: aiHi },
   analytics: { en: analyticsEn, ar: analyticsAr, hi: analyticsHi },
+  attribution: { en: attributionEn, ar: attributionAr, hi: attributionHi },
   assistants: { en: assistantsEn, ar: assistantsAr, hi: assistantsHi },
   audit: { en: auditEn, ar: auditAr, hi: auditHi },
   auth: { en: authEn, ar: authAr, hi: authHi },

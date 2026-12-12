@@ -89,6 +89,7 @@
   "analytics.model.linear": "लीनियर",
   "analytics.model.timeDecay": "टाइम डीके",
   "analytics.model.position": "पोज़िशन-आधारित (40/20/40)",
+  "analytics.model.dataDriven": "डेटा-आधारित (सीखा हुआ)",
   "analytics.model.recorded": "लीड का कैंपेन (जैसा दर्ज है)",
   "analytics.modelHelp.first": "पूरा श्रेय लुकबैक विंडो के पहले टचपॉइंट को।",
   "analytics.modelHelp.last": "पूरा श्रेय कन्वर्ज़न से पहले के आख़िरी टचपॉइंट को।",
@@ -162,6 +163,7 @@
   "analytics.settings.saved": "एट्रिब्यूशन सेटिंग सहेजी गईं।",
   "analytics.settings.updated": "आख़िरी बदलाव: {name}।",
   "analytics.nav.dashboards": "डैशबोर्ड",
+  "analytics.nav.measure": "माप",
   "analytics.nav.reports": "साप्ताहिक रिपोर्ट",
   "home.figure.leads": "लीड",
   "home.figure.mqls": "MQL लीड",
@@ -340,5 +342,6 @@
   "report.heldText": "यह रिपोर्ट नहीं भेजी गई: आँकड़ों में किसी अभियान या स्रोत का नाम AI के लिए निर्देश जैसा लगता है। रिपोर्ट पढ़ें; ठीक हो तो इनबॉक्स सूचना और ईमेल भेजने के लिए इसे जारी करें।",
   "report.release": "जारी करें और भेजें",
   "report.releasedToast": "रिपोर्ट जारी करके भेज दी गई।",
-  "dash.widget.insight": "सहेजा गया सवाल"
+  "dash.widget.insight": "सहेजा गया सवाल",
+  "analytics.stage.opportunities": "अवसर"
 }

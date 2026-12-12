@@ -43,6 +43,7 @@ import { OpenApiModule } from './modules/open-api/open-api.module.js';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module.js';
 import { PersonalModule } from './modules/personal/personal.module.js';
 import { ExperimentsModule } from './modules/experiments/experiments.module.js';
+import { AttributionModule } from './modules/attribution/attribution.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { BackgroundModule } from './background/background.module.js';
 import { EventLogModule } from './eventlog/eventlog.module.js';
@@ -141,6 +142,8 @@ import { ChannelsModule } from './modules/channels/channels.module.js';
     PersonalModule,
     // M27: experimentation (real A/B sends, tests, holdouts).
     ExperimentsModule,
+    // M28: Attribution 2 (data-driven attribution, mix model, lift tests, full funnel, CFO report).
+    AttributionModule,
     // Hosted test site: the platform admin portal (/v1/platform, PLATFORM_ADMIN_EMAILS only).
     PlatformModule,
   ],

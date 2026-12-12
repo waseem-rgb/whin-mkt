@@ -89,6 +89,7 @@
   "analytics.model.linear": "Linear",
   "analytics.model.timeDecay": "Time decay",
   "analytics.model.position": "Position-based (40/20/40)",
+  "analytics.model.dataDriven": "Data-driven (learned)",
   "analytics.model.recorded": "Lead's campaign (as recorded)",
   "analytics.modelHelp.first": "All the credit goes to the first touchpoint in the lookback window.",
   "analytics.modelHelp.last": "All the credit goes to the last touchpoint before the conversion.",
@@ -162,6 +163,7 @@
   "analytics.settings.saved": "Attribution settings saved.",
   "analytics.settings.updated": "Last changed by {name}.",
   "analytics.nav.dashboards": "Dashboards",
+  "analytics.nav.measure": "Measure",
   "analytics.nav.reports": "Weekly report",
   "home.figure.leads": "Leads",
   "home.figure.mqls": "MQLs",
@@ -340,5 +342,6 @@
   "report.heldText": "This report was not sent: a campaign or source name in the figures looks like an instruction to the AI. Read the report; if it is fine, release it to send the Inbox notice and the emails.",
   "report.release": "Release and send",
   "report.releasedToast": "The report was released and sent.",
-  "dash.widget.insight": "Saved question"
+  "dash.widget.insight": "Saved question",
+  "analytics.stage.opportunities": "Opportunities"
 }

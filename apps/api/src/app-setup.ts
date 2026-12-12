@@ -73,6 +73,8 @@ export function setUpApp(app: INestApplication): INestApplication {
   server.post('/v1/spend/receipts', express.json({ limit: '8mb' }));
   // M05-02: asset uploads (≤ 15 MB, sent as base64).
   server.post('/v1/assets', express.json({ limit: '21mb' }), uploadBodyTooLarge);
+  // M28-06: offline sales as CSV text (the service allows 2 MB of CSV).
+  server.post('/v1/attribution/offline/uploads', express.json({ limit: '3mb' }));
   // Only JSON bodies (the app is created with bodyParser: false, so no form or text parsers).
   server.use(express.json({ limit: '1mb' }));
   server.use(requestContextMiddleware);
